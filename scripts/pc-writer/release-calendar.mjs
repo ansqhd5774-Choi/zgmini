@@ -1,9 +1,10 @@
-// R25 PC-only candidate: preserve installed R24, add independent CFTC events.
+// R26 PC-only candidate: preserve installed R25, add independent Treasury events.
 // No new scheduler, collection trigger, publisher, or DB schema.
 import {RELEASE_CALENDAR_KEY,RELEASE_SOURCES,parseReleaseCalendar} from '../../lib/release-calendar.mjs';
 import {EIA_SOURCE_URLS,parseEiaScheduleHtml,parseEiaWpsrCalendarJson} from '../../lib/eia-calendar.mjs';
 import {USDA_WASDE_URL,parseUsdaWasdeHtml} from '../../lib/usda-calendar.mjs';
 import {CFTC_COT_URL,parseCftcCotHtml} from '../../lib/cftc-calendar.mjs';
+import {TREASURY_CUSIP_XML_URL,parseTreasuryCusipXml} from '../../lib/treasury-calendar.mjs';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 
@@ -109,6 +110,33 @@ async function collectCftcSource({store,key,now,fetchImpl,countRequest,previous}
   coveredYears:[...coveredYears].sort()}};
 }
 
+async function collectTreasurySource({store,key,now,fetchImpl,countRequest,previous}){
+ const url=TREASURY_CUSIP_XML_URL;
+ countRequest();
+ const response=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:requestHeaders});
+ if(!response.ok)throw Error('TREASURY_HTTP_'+response.status);
+ if(response.url&&response.url!==url)throw Error('TREASURY_REDIRECT_NOT_ALLOWED');
+ const xml=await response.text();
+ if(!xml||xml.length>3*1024*1024)throw Error('TREASURY_XML_TOO_LARGE_OR_EMPTY');
+ const official=parseTreasuryCusipXml(xml,{fromDate:'2025-01-01'});
+ if(!official.length)throw Error('TREASURY_DATES_UNAVAILABLE');
+ const inputKey=key+':treasury';
+ await store.writeInput(inputKey,{text:xml,sourceUrl:url},now);
+ const saved=await store.readInput(inputKey);
+ const observed=parseTreasuryCusipXml(saved.body.text,{fromDate:'2025-01-01'});
+ if(!observed.length)throw Error('TREASURY_STORED_DATES_UNAVAILABLE');
+ const today=new Date(now).toISOString().slice(0,10);
+ const observedIds=new Set(observed.map(e=>e.id));
+ // This is a rotating weekly release: older still-upcoming auctions may no
+ // longer appear in the current batch, and must not vanish from the calendar.
+ // Same CUSIP+kind in the new batch supersedes its prior future date.
+ const older=(previous?.body?.events??[]).filter(e=>e.source==='treasury'&&
+  (e.date<today||!observedIds.has(e.id)));
+ const events=[...new Map([...older,...observed].map(e=>[e.id+':'+e.date,e])).values()];
+ return {events,state:{status:'READY',checkedAt:new Date(now).toISOString(),
+  sourceUrl:RELEASE_SOURCES.treasury.page,coveredCusips:[...new Set(observed.map(e=>e.id.split('-').at(-1)))].length}};
+}
+
 async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest}){
  const [year,number]=month.split('-').map(Number);
  const url=spec.url.replace('{year}',String(year)).replace('{month}',monthName[number-1]);
@@ -185,6 +213,12 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
      const cftc=await collectCftcSource({store,key,now,fetchImpl,countRequest:()=>requests++,previous});
      sources.cftc=cftc.state;
      events.push(...cftc.events);
+     continue;
+    }
+    if(source==='treasury'){
+     const treasury=await collectTreasurySource({store,key,now,fetchImpl,countRequest:()=>requests++,previous});
+     sources.treasury=treasury.state;
+     events.push(...treasury.events);
      continue;
     }
     if(source==='fed_calendar'){
