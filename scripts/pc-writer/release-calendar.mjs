@@ -1,11 +1,32 @@
-// R21 PC-only candidate: year-aware Census calendar URLs with official fallback.
-// No new scheduler, collection trigger, publisher, DB schema or provider.
+// R22 PC-only candidate: preserve R21 Census year fallback; add observed
+// Federal Reserve monthly calendar rows under a separate fed_calendar key.
+// No new scheduler, collection trigger, publisher, or DB schema.
 import {RELEASE_CALENDAR_KEY,RELEASE_SOURCES,parseReleaseCalendar} from '../../lib/release-calendar.mjs';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 
 const requestHeaders={'user-agent':'ZGMINI/1.0 (+https://zgmini.kr/about/)'};
 const isoYear=(date,year)=>date.startsWith(String(year)+'-');
+const monthName=['january','february','march','april','may','june','july','august','september','october','november','december'];
+
+async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest}){
+ const [year,number]=month.split('-').map(Number);
+ const url=spec.url.replace('{year}',String(year)).replace('{month}',monthName[number-1]);
+ countRequest();
+ const response=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:requestHeaders});
+ if(!response.ok)throw Error('CALENDAR_HTTP_'+response.status);
+ const text=await response.text();
+ if(!text||text.length>1000000)throw Error('CALENDAR_TOO_LARGE_OR_EMPTY');
+ const options={yearMonth:month,sourceUrl:url};
+ const observed=parseReleaseCalendar(text,source,options);
+ if(!observed.length)throw Error('FED_MONTH_EVENTS_EMPTY');
+ const inputKey=key+':'+source+':'+month;
+ await store.writeInput(inputKey,{text,sourceUrl:url},now);
+ const saved=await store.readInput(inputKey);
+ const events=parseReleaseCalendar(saved.body.text,source,options);
+ if(!events.length)throw Error('FED_MONTH_STORED_EVENTS_EMPTY');
+ return events;
+}
 
 // Keep the legacy current-year input key; next-year raw observations have their
 // own key. An empty/incorrect-year HTML fallback must not overwrite valid input.
@@ -48,6 +69,33 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
   const year=new Date(now).getUTCFullYear();
   for(const [source,spec] of Object.entries(RELEASE_SOURCES)){
    try{
+    if(source==='fed_calendar'){
+     const available=[],missing=[],captured=[];
+     // The rolling three-month request horizon must not erase previously
+     // published observations when the calendar advances to a new month.
+     const firstMonth=`${year}-${String(new Date(now).getUTCMonth()+1).padStart(2,'0')}`;
+     captured.push(...(previous?.body?.events??[]).filter(e=>e.source===source&&e.date<firstMonth+'-01'));
+     for(let offset=0;offset<3;offset++){
+      const monthDate=new Date(Date.UTC(year,new Date(now).getUTCMonth()+offset,1));
+      const month=`${monthDate.getUTCFullYear()}-${String(monthDate.getUTCMonth()+1).padStart(2,'0')}`;
+      try{
+       captured.push(...await fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest:()=>requests++}));
+       available.push(month);
+      }catch{
+       missing.push(month);
+       // A transient failure of a single future month cannot erase earlier
+       // approved observations for that same month.
+       captured.push(...(previous?.body?.events??[]).filter(e=>e.source===source&&e.date.startsWith(month+'-')));
+      }
+     }
+     if(!available.length)throw Error('FED_ALL_MONTHS_UNAVAILABLE');
+     events.push(...new Map(captured.map(e=>[e.id+':'+e.date,e])).values());
+     const current=`${year}-${String(new Date(now).getUTCMonth()+1).padStart(2,'0')}`;
+     const ready=available.includes(current);
+     sources[source]={status:ready?'READY':'PARTIAL',checkedAt:ready?new Date(now).toISOString():null,
+      attemptedAt:new Date(now).toISOString(),sourceUrl:spec.page,coveredMonths:available,missingMonths:missing};
+     continue;
+    }
     if(source==='census'){
      const current=await fetchCensusYear({store,key,source,spec,year,now,fetchImpl,countRequest:()=>requests++});
      let following=[];
