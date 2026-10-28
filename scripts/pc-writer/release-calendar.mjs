@@ -1,8 +1,9 @@
-// R24 PC-only candidate: preserve installed R23, add independent USDA events.
+// R25 PC-only candidate: preserve installed R24, add independent CFTC events.
 // No new scheduler, collection trigger, publisher, or DB schema.
 import {RELEASE_CALENDAR_KEY,RELEASE_SOURCES,parseReleaseCalendar} from '../../lib/release-calendar.mjs';
 import {EIA_SOURCE_URLS,parseEiaScheduleHtml,parseEiaWpsrCalendarJson} from '../../lib/eia-calendar.mjs';
 import {USDA_WASDE_URL,parseUsdaWasdeHtml} from '../../lib/usda-calendar.mjs';
+import {CFTC_COT_URL,parseCftcCotHtml} from '../../lib/cftc-calendar.mjs';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 
@@ -84,6 +85,30 @@ async function collectUsdaSource({store,key,now,fetchImpl,countRequest,previous}
   coveredYears:[...coveredYears].sort()}};
 }
 
+async function collectCftcSource({store,key,now,fetchImpl,countRequest,previous}){
+ const url=CFTC_COT_URL;
+ countRequest();
+ const response=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:requestHeaders});
+ if(!response.ok)throw Error('CFTC_HTTP_'+response.status);
+ if(response.url&&response.url!==url)throw Error('CFTC_REDIRECT_NOT_ALLOWED');
+ const html=await response.text();
+ if(!html||html.length>2*1024*1024)throw Error('CFTC_SOURCE_TOO_LARGE_OR_EMPTY');
+ const official=parseCftcCotHtml(html,{fromDate:'2025-01-01'});
+ if(!official.length)throw Error('CFTC_DATES_UNAVAILABLE');
+ const inputKey=key+':cftc';
+ await store.writeInput(inputKey,{text:html,sourceUrl:url},now);
+ const saved=await store.readInput(inputKey);
+ const observed=parseCftcCotHtml(saved.body.text,{fromDate:'2025-01-01'});
+ if(!observed.length)throw Error('CFTC_STORED_DATES_UNAVAILABLE');
+ const nowDay=new Date(now).toISOString().slice(0,10);
+ const coveredYears=new Set(observed.map(e=>e.date.slice(0,4)));
+ const preserved=(previous?.body?.events??[]).filter(e=>e.source==='cftc'&&
+  (e.date<nowDay||!coveredYears.has(e.date.slice(0,4))));
+ const events=[...new Map([...preserved,...observed].map(e=>[e.id+':'+e.date,e])).values()];
+ return {events,state:{status:'READY',checkedAt:new Date(now).toISOString(),sourceUrl:url,
+  coveredYears:[...coveredYears].sort()}};
+}
+
 async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest}){
  const [year,number]=month.split('-').map(Number);
  const url=spec.url.replace('{year}',String(year)).replace('{month}',monthName[number-1]);
@@ -154,6 +179,12 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
      const usda=await collectUsdaSource({store,key,now,fetchImpl,countRequest:()=>requests++,previous});
      sources.usda=usda.state;
      events.push(...usda.events);
+     continue;
+    }
+    if(source==='cftc'){
+     const cftc=await collectCftcSource({store,key,now,fetchImpl,countRequest:()=>requests++,previous});
+     sources.cftc=cftc.state;
+     events.push(...cftc.events);
      continue;
     }
     if(source==='fed_calendar'){
