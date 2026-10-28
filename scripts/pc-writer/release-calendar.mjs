@@ -1,7 +1,8 @@
-// R23 PC-only candidate: preserve installed R22, add independent EIA events.
+// R24 PC-only candidate: preserve installed R23, add independent USDA events.
 // No new scheduler, collection trigger, publisher, or DB schema.
 import {RELEASE_CALENDAR_KEY,RELEASE_SOURCES,parseReleaseCalendar} from '../../lib/release-calendar.mjs';
 import {EIA_SOURCE_URLS,parseEiaScheduleHtml,parseEiaWpsrCalendarJson} from '../../lib/eia-calendar.mjs';
+import {USDA_WASDE_URL,parseUsdaWasdeHtml} from '../../lib/usda-calendar.mjs';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 
@@ -57,6 +58,30 @@ async function collectEiaSource({store,key,now,fetchImpl,countRequest,previous})
    previous?.body?.sources?.eia?.checkedAt??null,
   attemptedAt:new Date(now).toISOString(),sourceUrl:RELEASE_SOURCES.eia.page,
   coveredParts:covered,missingParts:missing}};
+}
+
+async function collectUsdaSource({store,key,now,fetchImpl,countRequest,previous}){
+ const url=USDA_WASDE_URL;
+ countRequest();
+ const response=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:requestHeaders});
+ if(!response.ok)throw Error('USDA_HTTP_'+response.status);
+ if(response.url&&response.url!==url)throw Error('USDA_REDIRECT_NOT_ALLOWED');
+ const html=await response.text();
+ if(!html||html.length>1000000)throw Error('USDA_SOURCE_TOO_LARGE_OR_EMPTY');
+ const official=parseUsdaWasdeHtml(html,{fromDate:'2025-01-01'});
+ if(!official.length)throw Error('USDA_DATES_UNAVAILABLE');
+ const inputKey=key+':usda';
+ await store.writeInput(inputKey,{text:html,sourceUrl:url},now);
+ const stored=await store.readInput(inputKey);
+ const observed=parseUsdaWasdeHtml(stored.body.text,{fromDate:'2025-01-01'});
+ if(!observed.length)throw Error('USDA_STORED_DATES_UNAVAILABLE');
+ const nowDay=new Date(now).toISOString().slice(0,10);
+ const coveredYears=new Set(observed.map(e=>e.date.slice(0,4)));
+ const preserved=(previous?.body?.events??[]).filter(e=>e.source==='usda'&&
+  (e.date<nowDay||!coveredYears.has(e.date.slice(0,4))));
+ const events=[...new Map([...preserved,...observed].map(e=>[e.id+':'+e.date,e])).values()];
+ return {events,state:{status:'READY',checkedAt:new Date(now).toISOString(),sourceUrl:url,
+  coveredYears:[...coveredYears].sort()}};
 }
 
 async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest}){
@@ -123,6 +148,12 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
      const eia=await collectEiaSource({store,key,now,fetchImpl,countRequest:()=>requests++,previous});
      sources.eia=eia.state;
      events.push(...eia.events);
+     continue;
+    }
+    if(source==='usda'){
+     const usda=await collectUsdaSource({store,key,now,fetchImpl,countRequest:()=>requests++,previous});
+     sources.usda=usda.state;
+     events.push(...usda.events);
      continue;
     }
     if(source==='fed_calendar'){
