@@ -1,13 +1,63 @@
-// R22 PC-only candidate: preserve R21 Census year fallback; add observed
-// Federal Reserve monthly calendar rows under a separate fed_calendar key.
+// R23 PC-only candidate: preserve installed R22, add independent EIA events.
 // No new scheduler, collection trigger, publisher, or DB schema.
 import {RELEASE_CALENDAR_KEY,RELEASE_SOURCES,parseReleaseCalendar} from '../../lib/release-calendar.mjs';
+import {EIA_SOURCE_URLS,parseEiaScheduleHtml,parseEiaWpsrCalendarJson} from '../../lib/eia-calendar.mjs';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 
 const requestHeaders={'user-agent':'ZGMINI/1.0 (+https://zgmini.kr/about/)'};
 const isoYear=(date,year)=>date.startsWith(String(year)+'-');
 const monthName=['january','february','march','april','may','june','july','august','september','october','november','december'];
+
+async function fetchEiaPart({store,key,kind,now,fetchImpl,countRequest}){
+ const url=EIA_SOURCE_URLS[kind];
+ if(!url)throw Error('EIA_KIND_UNSUPPORTED');
+ countRequest();
+ const response=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:requestHeaders});
+ if(!response.ok)throw Error('EIA_HTTP_'+response.status);
+ if(response.url&&response.url!==url)throw Error('EIA_REDIRECT_NOT_ALLOWED');
+ const input=await response.text();
+ if(!input||input.length>1000000)throw Error('EIA_SOURCE_TOO_LARGE_OR_EMPTY');
+ const parse=text=>kind==='wpsr-json'?parseEiaWpsrCalendarJson(text):
+  parseEiaScheduleHtml(text,kind,{fromDate:'2025-01-01'});
+ if(!parse(input).length)throw Error('EIA_NO_OFFICIAL_DATES');
+ const inputKey=key+':eia:'+kind;
+ await store.writeInput(inputKey,{text:input,sourceUrl:url},now);
+ const stored=await store.readInput(inputKey);
+ const observed=parse(stored.body.text);
+ if(!observed.length)throw Error('EIA_STORED_DATES_EMPTY');
+ return observed;
+}
+
+async function collectEiaSource({store,key,now,fetchImpl,countRequest,previous}){
+ const required=[['wpsr-json','eia-wpsr'],['wngsr-schedule','eia-wngsr'],['steo-schedule','eia-steo']];
+ const fallback={'wpsr-json':'wpsr-schedule','steo-schedule':'steo-next'};
+ const covered=[],missing=[],all=[];
+ const today=new Date(now).toISOString().slice(0,10);
+ for(const [kind,id] of required){
+  let live=[],ok=false;
+  try{
+   live=await fetchEiaPart({store,key,kind,now,fetchImpl,countRequest});
+   covered.push(kind);ok=true;
+  }catch{
+   missing.push(kind);
+   if(fallback[kind]){
+    try{live=await fetchEiaPart({store,key,kind:fallback[kind],now,fetchImpl,countRequest});}
+    catch{ /* The current official fallback is optional, never synthetic. */ }
+   }
+  }
+  const historic=(previous?.body?.events??[]).filter(e=>e.source==='eia'&&e.id===id&&(ok?e.date<today:true));
+  // On failure, keep earlier future observations and merge any official
+  // exception/next-release fallback; on success, latest official data wins.
+  const combined=[...historic,...live];
+  all.push(...new Map(combined.map(e=>[e.id+':'+e.date,e])).values());
+ }
+ const status=covered.length===required.length?'READY':covered.length?'PARTIAL':'SOURCE_FAILED';
+ return {events:all,state:{status,checkedAt:status==='READY'?new Date(now).toISOString():
+   previous?.body?.sources?.eia?.checkedAt??null,
+  attemptedAt:new Date(now).toISOString(),sourceUrl:RELEASE_SOURCES.eia.page,
+  coveredParts:covered,missingParts:missing}};
+}
 
 async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest}){
  const [year,number]=month.split('-').map(Number);
@@ -69,6 +119,12 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
   const year=new Date(now).getUTCFullYear();
   for(const [source,spec] of Object.entries(RELEASE_SOURCES)){
    try{
+    if(source==='eia'){
+     const eia=await collectEiaSource({store,key,now,fetchImpl,countRequest:()=>requests++,previous});
+     sources.eia=eia.state;
+     events.push(...eia.events);
+     continue;
+    }
     if(source==='fed_calendar'){
      const available=[],missing=[],captured=[];
      // The rolling three-month request horizon must not erase previously
