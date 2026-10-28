@@ -1,5 +1,5 @@
-// R27 PC-only candidate: preserve installed R26, add independent TIC events.
-// No new scheduler, collection trigger, publisher, or DB schema.
+// R29 PC private earnings extension; R27 official events remain unchanged.
+// No new task, DB table, forced collection or public vendor feed output.
 import {RELEASE_CALENDAR_KEY,RELEASE_SOURCES,parseReleaseCalendar} from '../../lib/release-calendar.mjs';
 import {EIA_SOURCE_URLS,parseEiaScheduleHtml,parseEiaWpsrCalendarJson} from '../../lib/eia-calendar.mjs';
 import {USDA_WASDE_URL,parseUsdaWasdeHtml} from '../../lib/usda-calendar.mjs';
@@ -8,6 +8,7 @@ import {TREASURY_CUSIP_XML_URL,parseTreasuryCusipXml} from '../../lib/treasury-c
 import {TIC_RELEASE_DATES_URL,parseTicReleaseDatesHtml} from '../../lib/tic-calendar.mjs';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
+import {collectEarningsApiLocal} from './earnings-api-local.mjs';
 
 const requestHeaders={'user-agent':'ZGMINI/1.0 (+https://zgmini.kr/about/)'};
 const isoYear=(date,year)=>date.startsWith(String(year)+'-');
@@ -213,6 +214,11 @@ async function fetchCensusYear({store,key,source,spec,year,now,fetchImpl,countRe
 
 export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}={}){
  const store=publicFeedStore(db),locks=marketOperationalStore(db),key=RELEASE_CALENDAR_KEY;
+ // PC private vendor raw inputs are independent from the R27 public calendar.
+ try{
+  await collectEarningsApiLocal({db,apiKey:globalThis.__zgminiLocalProviderEnv?.EARNINGS_API_KEY,
+   now,fetchImpl});
+ }catch{ /* Never let an optional vendor block official release collection. */ }
  const attempt=await store.readAttempt(key);
  if(attempt&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000)return {status:'CACHED',providerRequests:0};
  const lease=await locks.claim('release-calendar',now);
