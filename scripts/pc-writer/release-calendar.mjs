@@ -186,10 +186,29 @@ async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countReq
 
 // Keep the legacy current-year input key; next-year raw observations have their
 // own key. An empty/incorrect-year HTML fallback must not overwrite valid input.
+function censusDiagnosticCode(error){
+ const message=typeof error?.message==='string'?error.message:'';
+ const http=/^CALENDAR_HTTP_([1-5]\d\d)$/.exec(message);
+ if(http)return 'HTTP_'+http[1];
+ if(error?.name==='TimeoutError'||error?.name==='AbortError')return 'REQUEST_TIMEOUT_OR_ABORT';
+ if(message==='CALENDAR_YEAR_EVENTS_EMPTY')return 'YEAR_EVENTS_EMPTY_OR_WRONG_YEAR';
+ if(message==='CALENDAR_TOO_LARGE')return 'SOURCE_TOO_LARGE';
+ if(message==='CALENDAR_STORED_YEAR_EVENTS_EMPTY')return 'STORED_EVENTS_EMPTY';
+ if(message.startsWith('CALENDAR_'))return 'SOURCE_PARSE_OR_FORMAT_FAILED';
+ if(error instanceof TypeError)return 'NETWORK_OR_RESPONSE_ERROR';
+ return 'SOURCE_UNCLASSIFIED';
+}
+async function saveCensusPrivateDiagnostic(store,key,year,now,status,attempts){
+ // Private input only. Failure to save a diagnostic cannot block official data.
+ try{await store.writeInput(key+':census:diagnostic:'+year,
+  {year,status,attempts,attemptedAt:new Date(now).toISOString()},now);}catch{}
+}
+
 async function fetchCensusYear({store,key,source,spec,year,now,fetchImpl,countRequest}){
  const annual=spec.url.replace('{year}',String(year));
  const urls=[...new Set([annual,spec.page])];
- for(const url of urls){
+ const attempts=[];
+ for(const [index,url] of urls.entries()){
   try{
    countRequest();
    const response=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:requestHeaders});
@@ -203,12 +222,14 @@ async function fetchCensusYear({store,key,source,spec,year,now,fetchImpl,countRe
    const saved=await store.readInput(inputKey);
    const events=parseReleaseCalendar(saved.body.text,source).filter(event=>isoYear(event.date,year));
    if(!events.length)throw Error('CALENDAR_STORED_YEAR_EVENTS_EMPTY');
+   await saveCensusPrivateDiagnostic(store,key,year,now,attempts.length?'READY_WITH_FALLBACK':'READY',attempts);
    return events;
-  }catch{
-   // Year-specific URLs may return HTTP 200 with a generic non-calendar page.
-   // Only the official generic list is tried; no synthetic dates are emitted.
+  }catch(error){
+   // Only static endpoint role and allowlisted error category are stored.
+   attempts.push({endpoint:index===0?'annual':'official-list',code:censusDiagnosticCode(error)});
   }
  }
+ await saveCensusPrivateDiagnostic(store,key,year,now,'SOURCE_FAILED',attempts);
  throw Error('CENSUS_OFFICIAL_YEAR_UNAVAILABLE');
 }
 
