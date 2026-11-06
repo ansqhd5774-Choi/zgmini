@@ -1,6 +1,6 @@
 // R29 PC private earnings extension; R27 official events remain unchanged.
 // No new task, DB table, forced collection or public vendor feed output.
-import {RELEASE_CALENDAR_KEY,RELEASE_SOURCES,parseReleaseCalendar} from '../../lib/release-calendar.mjs';
+import {RELEASE_CALENDAR_KEY,RELEASE_SOURCES,parseReleaseCalendar,nyFedCalendarPages} from '../../lib/release-calendar.mjs';
 import {EIA_SOURCE_URLS,parseEiaScheduleHtml,parseEiaWpsrCalendarJson} from '../../lib/eia-calendar.mjs';
 import {USDA_WASDE_URL,parseUsdaWasdeHtml} from '../../lib/usda-calendar.mjs';
 import {CFTC_COT_URL,parseCftcCotHtml} from '../../lib/cftc-calendar.mjs';
@@ -241,13 +241,19 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
    now,fetchImpl});
  }catch{ /* Never let an optional vendor block official release collection. */ }
  const attempt=await store.readAttempt(key);
- if(attempt&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000)return {status:'CACHED',providerRequests:0};
+ const previous=await store.readOutput(key);
+ // New source definitions should be picked up by the next normal Core cycle,
+ // even if the earlier, smaller source set is inside the six-hour cache.
+ const sourceSetComplete=Object.keys(RELEASE_SOURCES)
+  .every(source=>Object.hasOwn(previous?.body?.sources??{},source));
+ if(attempt&&sourceSetComplete&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000)
+  return {status:'CACHED',providerRequests:0};
  const lease=await locks.claim('release-calendar',now);
  if(!lease)return {status:'RUNNING',providerRequests:0};
  let requests=0;
  try{
   await store.writeAttempt(key,now);
-  const previous=await store.readOutput(key),sources={},events=[];
+  const sources={},events=[];
   const year=new Date(now).getUTCFullYear();
   for(const [source,spec] of Object.entries(RELEASE_SOURCES)){
    try{
@@ -306,6 +312,44 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
      const ready=available.includes(current);
      sources[source]={status:ready?'READY':'PARTIAL',checkedAt:ready?new Date(now).toISOString():null,
       attemptedAt:new Date(now).toISOString(),sourceUrl:spec.page,coveredMonths:available,missingMonths:missing};
+     continue;
+    }
+    if(source==='nyfed'){
+     const pages=nyFedCalendarPages(now),available=[],missing=[],captured=[];
+     const previousEvents=(previous?.body?.events??[]).filter(e=>e.source===source);
+     const firstMonth=`${pages[0].year}-${String(pages[0].month).padStart(2,'0')}`;
+     // Keep historic observations outside the two-month rolling horizon.
+     captured.push(...previousEvents.filter(e=>e.date<firstMonth+'-01'));
+     for(const page of pages){
+      const month=`${page.year}-${String(page.month).padStart(2,'0')}`;
+      try{
+       requests++;
+       const response=await fetchImpl(page.url,{signal:AbortSignal.timeout(15000),headers:requestHeaders});
+       if(!response.ok)throw Error('CALENDAR_HTTP_'+response.status);
+       if(response.url&&response.url!==page.url)throw Error('NYFED_REDIRECT_NOT_ALLOWED');
+       const html=await response.text();
+       if(!html||html.length>1000000)throw Error('CALENDAR_TOO_LARGE_OR_EMPTY');
+       // An official month with zero target releases is valid; a wrong-month
+       // or malformed page must not overwrite a previously valid input.
+       parseReleaseCalendar(html,source,page);
+       const inputKey=`${key}:${source}:${month}`;
+       await store.writeInput(inputKey,{text:html,sourceUrl:page.url},now);
+       const saved=await store.readInput(inputKey);
+       captured.push(...parseReleaseCalendar(saved.body.text,source,page));
+       available.push(month);
+      }catch{
+       missing.push(month);
+       // Only restore dates sourced from the failed official month.
+       captured.push(...previousEvents.filter(e=>e.sourceUrl===page.url&&e.date.startsWith(month+'-')));
+      }
+     }
+     if(!available.length)throw Error('NYFED_MONTHS_UNAVAILABLE');
+     events.push(...new Map(captured.map(e=>[e.id+':'+e.date,e])).values());
+     const complete=!missing.length;
+     sources[source]={status:complete?'READY':'SOURCE_FAILED',
+      checkedAt:complete?new Date(now).toISOString():previous?.body?.sources?.[source]?.checkedAt??null,
+      attemptedAt:new Date(now).toISOString(),sourceUrl:spec.page,
+      ...(complete?{}:{partial:true})};
      continue;
     }
     if(source==='census'){
