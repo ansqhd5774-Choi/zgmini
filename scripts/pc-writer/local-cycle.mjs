@@ -21,6 +21,14 @@ if(fs.existsSync(file)){
 fs.writeFileSync(file,JSON.stringify({pid:process.pid,at:Date.now()}),{flag:'wx'});
 try{
  const lane=process.argv.includes('--korea')?'korea':'core';
+ // Isolated inflation candidate collection: default disabled; never changes Core publication.
+ if(lane==='core'){
+  try{
+   const {runInflationCandidatesFromCore}=await import('./inflation-causal-candidate-core-bridge.mjs');
+   const candidateResult=await runInflationCandidatesFromCore(base);
+   console.log('INFLATION_CANDIDATE_CORE '+candidateResult.status);
+  }catch{console.warn('INFLATION_CANDIDATE_CORE_FAILED_PREVIOUS_INPUTS_PRESERVED');}
+ }
  let usProvisional=null;
  let usProvisionalEarlyPublication=null;
  if(lane==='core'){
