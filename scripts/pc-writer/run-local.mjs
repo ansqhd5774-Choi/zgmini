@@ -229,6 +229,15 @@ try{
   const existing=await core.prepare('SELECT body FROM market_public_snapshots_v1 WHERE snapshot_key=?').bind(PUBLIC_PROJECTION_KEYS[id]).first('body');
   const envelope=existing?JSON.parse(existing):null;
   const p=envelope?.projection;
+  if(id==='inflation'&&p?.status==='READY'&&p.sourceVersion===checkpoint.sourceVersion&&p.sourceStoredAt===checkpoint.sourceStoredAt){
+   const {inflationR2AsOfTrendCompatibility}=await import('./inflation-r2-trend-date-refresh.mjs');
+   const corrected=inflationR2AsOfTrendCompatibility(envelope?.payload);
+   if(corrected!==envelope?.payload){
+    await projectionWriter(core).write(id,corrected,Date.now(),checkpoint);
+    report.projections.push({id,status:'LOCAL_READY'});
+    return;
+   }
+  }
   const recessionR3Refresh=id==='recession'&&requiresRecessionR3DisplayRefresh(envelope);
   const liquidityR2Refresh=id==='liquidityCrisis'&&requiresLiquidityR2DisplayRefresh(envelope);
   const creditR2Refresh=id==='creditRisk'&&requiresCreditR2DisplayRefresh(envelope);
@@ -236,6 +245,17 @@ try{
   if(p?.status!=='READY'||p.sourceVersion!==checkpoint.sourceVersion||p.sourceStoredAt!==checkpoint.sourceStoredAt||recessionR3Refresh||liquidityR2Refresh||creditR2Refresh||debtHistoryRefresh){
    const input=r10?.status==='READY'?null:await loadProjectionSource(id,scope,{now:checkpoint.sourceStoredAt});
    const payload=r10?.status==='READY'?r10.payload:await builders[id](input);
+   // Same saved-input repair must apply after a changed projection checkpoint.
+   // The installed legacy scorer is left intact; only its produced trend is corrected.
+   if(id==='inflation'){
+    const {inflationR2AsOfTrendCompatibility}=await import('./inflation-r2-trend-date-refresh.mjs');
+    const repaired=inflationR2AsOfTrendCompatibility(payload);
+    if(repaired!==payload){
+     await projectionWriter(core).write(id,repaired,Date.now(),checkpoint);
+     report.projections.push({id,status:'LOCAL_READY'});
+     return;
+    }
+   }
    await projectionWriter(core).write(id,payload,Date.now(),checkpoint);
   }
   report.projections.push({id,status:'LOCAL_READY'});
