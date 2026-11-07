@@ -243,6 +243,12 @@ try{
  // Score only complete future monthly cohorts from already-saved PC inputs.
  // This local calculation also runs without --publish; an unavailable D1
  // cannot prevent the derived score from being stored for a later publication.
+ // R44 market-cap from pinned private CSV, independently of ER1 score.
+ await attemptOutput(report,'market-calendar-r44-delta',async()=>{
+  const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
+  const {refreshSavedDeltaR44Output}=await import('./market-calendar-deltascreener-output.mjs');
+  report.deltaR44=await refreshSavedDeltaR44Output({store:publicFeedStore(core),now,pcHome:base});
+ });
  await attemptOutput(report,'market-calendar-er1-future',async()=>{
   const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
   const {refreshSavedER1MonthlyOutputs}=await import('./market-calendar-er1-auto-output.mjs');
