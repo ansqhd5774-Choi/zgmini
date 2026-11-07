@@ -149,11 +149,15 @@ export async function runPaidUsR2StoredCycle(base,options={}){
   if(options.publish===true&&options.store==null)await runOptionalNasdaq(base,options);
  }
 }
+// Use the existing Writer atomic checkpoint, independently of console retention.
 async function runOptionalNasdaq(base,options){
+ let approved,backfill=null,calculation=null;
+ const safeCode=e=>/^(?:MP_PAID|ETF_FG|US_PAID_R2)_[A-Z0-9_]{1,96}$/.test(e?.code??'')
+  ?e.code:'NASDAQ_ETF_RUNTIME_FAILED';
  try{
   const {takeRemainingPaidCoreBudget}=await import('./marketparquet-paid-store.mjs');
   const budget=takeRemainingPaidCoreBudget(base);
-  const approved=checkApprovedPcRuntime(base);
+  approved=checkApprovedPcRuntime(base);
   if(!approved.ok){
    console.log('NASDAQ_ETF '+JSON.stringify({status:approved.status,d1Writes:0,providerCalls:0}));
    return;
@@ -162,12 +166,29 @@ async function runOptionalNasdaq(base,options){
   if(Number.isSafeInteger(budget)&&budget>0&&budget<=40){
    try{
     const {backfillPaidEtfMarketHistory}=await import('./etf-market-fear-greed-stored-r2.mjs');
-    console.log('NASDAQ_ETF_BACKFILL '+JSON.stringify(await backfillPaidEtfMarketHistory(base,{budget,now})));
-   }catch{console.warn('NASDAQ_ETF_BACKFILL_FAILED_PREVIOUS_INPUTS_PRESERVED');}
+    backfill=await backfillPaidEtfMarketHistory(base,{budget,now});
+   }catch(e){backfill={status:'FAILED_PREVIOUS_INPUTS_PRESERVED',code:safeCode(e),downloaded:null};}
   }else{
-   console.log('NASDAQ_ETF_BACKFILL '+JSON.stringify({status:budget===0?'BUDGET_EXHAUSTED':'BUDGET_UNVERIFIED_NO_COLLECTION',downloaded:0}));
+   backfill={status:budget===0?'BUDGET_EXHAUSTED':'BUDGET_UNVERIFIED_NO_COLLECTION',downloaded:0};
   }
+  console.log('NASDAQ_ETF_BACKFILL '+JSON.stringify(backfill));
   const {runPaidEtfNasdaqCycle}=await import('./etf-market-fear-greed-cycle-r2.mjs');
-  console.log('NASDAQ_ETF '+JSON.stringify(await runPaidEtfNasdaqCycle(base,{now})));
- }catch{console.warn('NASDAQ_ETF_OUTCOME_UNVERIFIED');}
+  calculation=await runPaidEtfNasdaqCycle(base,{now});
+  console.log('NASDAQ_ETF '+JSON.stringify(calculation));
+ }catch(e){
+  calculation={status:'NASDAQ_ETF_OUTCOME_UNVERIFIED',code:safeCode(e),d1Writes:null};
+  console.warn('NASDAQ_ETF_OUTCOME_UNVERIFIED');
+ }finally{
+  // No checkpoint writes for an unapproved runtime. A report I/O failure
+  // must never mask the original US result or prevent other Core lanes.
+  if(approved?.ok===true){
+   try{
+    const {save}=await import('./d1.mjs');
+    save(path.join(base,'marketparquet-paid','nasdaq-last-run.json'),{
+     schema:'ZGMINI_NASDAQ_ETF_LAST_RUN_V1',at:new Date().toISOString(),
+     source:approved.config.source,backfill,calculation,
+    });
+   }catch{console.warn('NASDAQ_ETF_CHECKPOINT_WRITE_FAILED');}
+  }
+ }
 }
