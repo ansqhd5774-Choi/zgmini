@@ -8,6 +8,7 @@ import {assertFeedInput,assertFeedOutput} from '../../worker/public-feed-input-s
 import {gunzipSync} from 'node:zlib';
 import {providerRoleDefinitions,calendarRoleBindings} from './functional-provider-receipt-join-1980.mjs';
 import expected from './provider-task-scope-1980.mjs';
+import {readStoredProviderProofs} from './functional-provider-stored-proofs.mjs';
 const stamp=x=>typeof x==='number'?x:Date.parse(x??'');
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const TASK_SCRIPT=String.raw`$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
@@ -118,6 +119,7 @@ export async function buildRuntimeProviderEvidence(core,base,now=Date.now(),{tas
  for(const job of MARKET_COLLECTION_JOBS)try{jobs[job]=await core.prepare('SELECT finished_at,status FROM market_collection_jobs_v1 WHERE job=?').bind(job).first();}catch{}
  const calendar=await store.readOutput('release-calendar');
  const storedRoles=[];
+ try{storedRoles.push(...(await readStoredProviderProofs(core,home,now)).roles);}catch{}
  const decode=text=>JSON.parse(text.startsWith('gzip:')?gunzipSync(Buffer.from(text.slice(5),'base64'),{maxOutputLength:32000000}).toString('utf8'):text);
  const bindingsByInput={macro:[['api.stlouisfed.org','API','macro']],credit:[['data.financialresearch.gov','API','credit']],supply:[['thedocs.worldbank.org','HTTP','commodity-history'],['www.newyorkfed.org','HTTP','gscpi']],fundFlows:[['www.sec.gov','HTTP','fundflows']],bisDsr:[['data.bis.org','HTTP','bisdsr']],bisTc:[['data.bis.org','HTTP','bistc']],rates:[['markets.newyorkfed.org','API','rates'],['www.federalreserve.gov','HTTP','rates']]};
  for(const [key,bindings] of Object.entries(bindingsByInput))try{
