@@ -51,7 +51,7 @@ try{
  }
  let source;
  try{
-  source=buildSectorFearGreedR3RollingLocalSource(base,{now:new Date(),write:true});
+  source=buildSectorFearGreedR3RollingLocalSource(base,{now:new Date(),write:true,onCache:state=>{report.calculation=state;}});
  }catch(error){
   report.error=/^[A-Z0-9_:.-]+$/.test(error?.message??'')?error.message:'SECTOR_FEAR_GREED_R3_ROLLING_INPUT_FAILED';
   if(existing){
@@ -90,8 +90,8 @@ try{
     report.status='LOCAL_READY';
     report.dbWrites=2;
     report.storedAt=check.storedAt;
-    // D05 verifies only the already calculated 11 final sector scores.
-    // Do not change the existing R3 publication or any source indicators.
+    // D05 verifies only the 11 final already-written sector scores. A failure
+    // cannot invalidate the approved R3 calculation/storage or alter its feed.
     try{
      const {readVerifiedSectorFinalOutputs}=await import('../../lib/score-history/d05-final-sector-local-readback-r1.mjs');
      report.d05FinalOutputReadback=await readVerifiedSectorFinalOutputs(core,{
