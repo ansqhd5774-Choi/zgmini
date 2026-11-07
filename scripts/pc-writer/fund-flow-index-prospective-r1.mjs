@@ -107,6 +107,15 @@ export function evaluateFundFlowProspectiveLedger(signals=[],benchmarkRows=[]){
   };
 }
 
+export function buildWaitingFundFlowReport(current,ledger,benchmark){
+  const report={status:"WAITING_SOURCE",reason:current.reason,initialized:false,recorded:false};
+  if(!ledger)return report;
+  report.totalSignals=ledger.signals.length;
+  if(benchmark.length<250)return {...report,evaluationStatus:"WAITING_BENCHMARK"};
+  const evaluated=evaluateFundFlowProspectiveLedger(ledger.signals,benchmark);
+  return {...report,evaluationStatus:"PASS",eligible1m:evaluated.maturity.eligible1m,eligible3m:evaluated.maturity.eligible3m,metrics:evaluated.metrics};
+}
+
 export async function runFundFlowIndexProspectiveR1(base=process.env.ZGMINI_PC_HOME??DEFAULT_BASE,{now=Date.now()}={}){
   const core=localDatabase(path.join(base,"storage","core.sqlite"));
   const ledgerFile=path.join(base,LEDGER_NAME),reportFile=path.join(base,REPORT_NAME);
@@ -124,14 +133,6 @@ export async function runFundFlowIndexProspectiveR1(base=process.env.ZGMINI_PC_H
     ]);
     const current=extractLatestFundFlowRelease(fundBatch?.body??null);
     const benchmark=normalizeBenchmark(benchmarkBatch?.body?.series?.SP500??[]);
-    if(current.status!=="READY"){
-      report.status="WAITING_SOURCE";
-      report.reason=current.reason;
-      save(reportFile,report);
-      return {ledger:ledgerFile,report:reportFile,...report};
-    }
-    if(benchmark.length<250)throw new Error("SP500_SHADOW_BENCHMARK_MISSING");
-
     let ledger=null;
     if(fs.existsSync(ledgerFile)){
       try{
@@ -143,6 +144,13 @@ export async function runFundFlowIndexProspectiveR1(base=process.env.ZGMINI_PC_H
         throw new Error("FUND_FLOW_PROSPECTIVE_LEDGER_CORRUPT");
       }
     }
+
+    if(current.status!=="READY"){
+      Object.assign(report,buildWaitingFundFlowReport(current,ledger,benchmark));
+      save(reportFile,report);
+      return {ledger:ledgerFile,report:reportFile,...report};
+    }
+    if(benchmark.length<250)throw new Error("SP500_SHADOW_BENCHMARK_MISSING");
 
     if(!ledger){
       ledger={
