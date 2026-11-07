@@ -141,6 +141,11 @@ try{
    currentDate:body.asOfDate??new Date(now).toISOString().slice(0,10),
   });
  }
+ const consumption=body.domains?.find(d=>d.id==='consumption');
+ if(consumption?.methodologyVersion==='CONSUMPTION_R65'&&consumption.status==='READY'){
+  const {attachConsumptionDailyHistory}=await import('../../worker/consumption-daily-history.mjs');
+  attachConsumptionDailyHistory(consumption,storedHistory,new Date(now).toISOString().slice(0,10),oneYearHistoryStart(now));
+ }
  attachStoredDomainScoreComparisons(body,storedHistory);
  // Compare published-calculation snapshots from distinct dates, not reconstructed curves.
  const priorRows=(await core.prepare("SELECT snapshot_key,body FROM market_public_snapshots_v1 WHERE snapshot_key!='current' AND snapshot_key<? ORDER BY snapshot_key DESC LIMIT 30").bind(body.asOfDate).all()).results;
