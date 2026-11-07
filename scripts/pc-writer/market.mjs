@@ -63,6 +63,10 @@ export async function calculateMarket(root,db,now,{onInputEvidence}={}){
    return mergeEarningsProductionCandidate(riskInput,candidate);
   }catch{return riskInput;}
  };
+ const readBreadthB1R5StoredPublicDomainR1=async()=>{
+  const {paidCompositeBreadthDomain}=await import('./paid-composite-breadth.mjs');
+  return paidCompositeBreadthDomain(base,now);
+ };
  const handler=createMarketScoreR1Handler({env:{DB:db},fetchImpl:async()=>{throw Error('PROVIDER_NETWORK_FORBIDDEN')},collectInputs,orchestrate:buildStoredDiagnostic,collectBreadthDomain:readBreadthB1R5StoredPublicDomainR1,now:()=>new Date(now)});
  const response=await handler(new Request('https://zgmini.kr/api/market-score'));
  const body=await response.json();
