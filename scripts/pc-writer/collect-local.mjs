@@ -24,6 +24,9 @@ import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 // Shared unregistered BLS reservations require an explicit trusted B host
 // option or an independently sealed CLI grant; no env toggle activates it.
 export async function collectLocal(base,{lane='core',importOnly=false,job=null,blsUnregistered=undefined}={}){
+ const {attachSecSharedPermitToQuota}=await import('./sec-legacy-quota-bridge.mjs');
+ const {secGuardOptionsFromEnv}=await import('./sec-guard-runtime-config.mjs');
+ const secGuardOptions=secGuardOptionsFromEnv();
  const core=localDatabase(path.join(base,'storage','core.sqlite'));
  const history=localDatabase(path.join(base,'storage','history.sqlite'));
  const env={...loadLocalProviders(base),DB:core,DB_CORE:core,DB_HISTORY:history,ZGMINI_COMPUTE_TARGET:'pc'};
@@ -32,6 +35,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null,b
  let providerDiagnosticWriteFailures=0;
  const recordProviderFailure=(input,event)=>{try{appendProviderFailure(base,input,event);}catch{providerDiagnosticWriteFailures++;}};
  const quota=createQuotaFetch({base,originalFetch,blsUnregistered});
+ attachSecSharedPermitToQuota(quota,secGuardOptions);
  globalThis.fetch=async(input,init)=>{
   const host=new URL(typeof input==='string'||input instanceof URL?input:input.url).hostname;
   const item=providers[host]??={requests:0,statuses:{}};item.requests++;
