@@ -447,6 +447,9 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
   }catch{ /* An unreadable input cannot validate completed annual collection. */ }
  }
  const sourceSetComplete=Object.keys(RELEASE_SOURCES)
+  // A changed official NASS URL invalidates the old cached attempt once.
+  .concat(previous?.body?.sources?.usda_nass?.sourceUrl===RELEASE_SOURCES.usda_nass.page
+   ?[]:['__obsolete_nass_official_url__'])
   .every(source=>Object.hasOwn(previous?.body?.sources??{},source))&&
   previous?.body?.sources?.bls?.annualCollectorVersion===1&&annualTreasuryAttempted;
  if(attempt&&sourceSetComplete&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000){
