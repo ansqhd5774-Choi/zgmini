@@ -6,19 +6,15 @@ import {createHash} from 'node:crypto';
 import {checkApprovedPcRuntime} from './us-breadth-paid-r2-cycle.mjs';
 import {paidDates} from './marketparquet-paid-store.mjs';
 import {calculateStoredEtfMarketHistory} from './etf-market-fear-greed-stored-r2.mjs';
-import {ETF_FG_REVISION,DOW_ETF_FG_REVISION,RUSSELL_ETF_FG_REVISION} from '../../lib/etf-market-fear-greed-r2.mjs';
+import {GF_REVISIONS} from '../../lib/etf-market-fear-greed-gf-r1.mjs';
 import {latestCompletedSession} from '../../lib/market-score/breadth-b1-r3-calendar.mjs';
-import {NASDAQ_FG_PUBLIC_KEY,DOW_FG_PUBLIC_KEY,RUSSELL_FG_PUBLIC_KEY,projectNasdaqStoredScore,projectDowStoredScore,projectRussellStoredScore} from '../../worker/nasdaq-fg-public-r1.mjs';
+import {ETF_GF_PUBLIC_CONTRACTS,projectEtfGFStoredScore} from '../../worker/nasdaq-fg-public-r1.mjs';
 import {client,credential} from './d1.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const select="SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'";
 const stop=(status,details={})=>({status,d1Writes:0,providerCalls:0,...details});
-const NASDAQ_PUBLICATION=Object.freeze({market:'nasdaq',key:NASDAQ_FG_PUBLIC_KEY,schema:'ZGMINI_NASDAQ_ETF_FG_PUBLIC_V2',
- revision:ETF_FG_REVISION,filePrefix:'nasdaq-etf-r2-',project:projectNasdaqStoredScore});
-const DOW_PUBLICATION=Object.freeze({market:'dow',key:DOW_FG_PUBLIC_KEY,schema:'ZGMINI_DOW_ETF_FG_PUBLIC_V1',
- revision:DOW_ETF_FG_REVISION,filePrefix:'dow-etf-r1-',project:projectDowStoredScore});
-const RUSSELL_PUBLICATION=Object.freeze({market:'russell',key:RUSSELL_FG_PUBLIC_KEY,schema:'ZGMINI_RUSSELL_ETF_FG_PUBLIC_V1',
- revision:RUSSELL_ETF_FG_REVISION,filePrefix:'russell-etf-r1-',project:projectRussellStoredScore});
+const publication=market=>Object.freeze({...ETF_GF_PUBLIC_CONTRACTS[market],revision:GF_REVISIONS[market],filePrefix:market+'-etf-gf-r1-',project:(row,options)=>projectEtfGFStoredScore(row,market,options)});
+const NASDAQ_PUBLICATION=publication('nasdaq'),DOW_PUBLICATION=publication('dow'),RUSSELL_PUBLICATION=publication('russell');
 export async function runPaidEtfRussellCycle(base,options={}){
  return runPaidEtfCycle(base,RUSSELL_PUBLICATION,options);
 }
@@ -45,11 +41,11 @@ async function runPaidEtfCycle(base,contract,{now=Date.now()}={}){
    if(previous.observationDate>=throughDate)return stop('ETF_FG_EXISTING_DATE_PRESERVED',{observationDate:previous.observationDate});
   }
  }catch{return stop('ETF_FG_PREIMAGE_UNKNOWN_NO_RETRY');}
- const result=await calculateStoredEtfMarketHistory(base,{now,throughDate,market:contract.market});
+ const result=await calculateStoredEtfMarketHistory(base,{now,throughDate,market:contract.market,formula:'GF'});
  if(result.status!=='CANDIDATE'||result.ready!==250)return stop('ETF_FG_INPUTS_INCOMPLETE',{reason:result.status,missingDates:result.missingDates?.length??null,missingSymbols:result.missingSymbols??null,ready:result.ready??0});
  // The candidate is produced by the authenticated paid receipt reader in this
  // process, not from an arbitrary supplied publication flag or JSON document.
- if(contract.market!=='nasdaq'&&(result.market!==contract.market||result.revision!==contract.revision))return stop('ETF_FG_PUBLIC_RECORD_NOT_READY');
+ if(result.market!==contract.market||result.revision!==contract.revision)return stop('ETF_FG_PUBLIC_RECORD_NOT_READY');
  const bytes=Buffer.from(JSON.stringify(result)+'\n'),fingerprint=sha(bytes);
  const dir=path.join(base,'marketparquet-paid','derived'),file=path.join(dir,contract.filePrefix+fingerprint+'.json');
  fs.mkdirSync(dir,{recursive:true});
