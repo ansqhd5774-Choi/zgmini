@@ -3,7 +3,7 @@
 import {RELEASE_CALENDAR_KEY,RELEASE_SOURCES,parseReleaseCalendar,parseBlsAnnualCalendar,parseBlsBedNextRelease,parseFomcAnnualCalendar,nyFedCalendarPages} from '../../lib/release-calendar.mjs';
 import {EIA_SOURCE_URLS,parseEiaScheduleHtml,parseEiaWpsrCalendarJson} from '../../lib/eia-calendar.mjs';
 import {USDA_WASDE_URL,parseUsdaWasdeHtml} from '../../lib/usda-calendar.mjs';
-import {collectNassReportSchedule} from '../../lib/market-calendar-usda-nass.mjs';
+import {collectNassReportSchedule,collectNassOfficialClocks} from '../../lib/market-calendar-usda-nass.mjs';
 import {CFTC_COT_URL,parseCftcCotHtml} from '../../lib/cftc-calendar.mjs';
 import {TREASURY_CUSIP_XML_URL,parseTreasuryCusipXml} from '../../lib/treasury-calendar.mjs';
 import {TREASURY_AUCTION_HISTORY_URL,fetchTreasuryAuctionHistoryPages} from '../../lib/treasury-auction-history-source.mjs';
@@ -564,8 +564,18 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
     if(source==='usda_nass'){
      const nass=await collectNassReportSchedule({store,key,now,fetchImpl,
       countRequest:()=>requests++,previous});
-     sources.usda_nass=nass.state;
-     events.push(...nass.events);
+     const prior=new Map((previous?.body?.events??[]).filter(e=>e.source==='usda_nass'&&e.releaseAt).map(e=>[e.id+'|'+e.date,e.releaseAt]));
+     let timingStatus='SOURCE_FAILED',clocks=new Map();
+     try{
+      const observed=await collectNassOfficialClocks({store,key,now,fetchImpl,countRequest:()=>requests++});
+      for(const e of observed){const k=e.id+'|'+e.date;if(!clocks.has(k))clocks.set(k,new Set());clocks.get(k).add(e.releaseAt);}
+      timingStatus='READY';
+     }catch{ /* Date catalogue remains usable even when the clock supplement fails. */ }
+     sources.usda_nass={...nass.state,timingStatus,timingVersion:1};
+     events.push(...nass.events.map(e=>{
+      const k=e.id+'|'+e.date,t=clocks.get(k),clock=t?.size===1?[...t][0]:prior.get(k);
+      return clock?{...e,releaseAt:clock}:e;
+     }));
      continue;
     }
     if(source==='cftc'){
