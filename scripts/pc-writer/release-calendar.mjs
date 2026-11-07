@@ -13,6 +13,19 @@ import {TIC_RELEASE_DATES_URL,parseTicReleaseDatesHtml} from '../../lib/tic-cale
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 import {collectEarningsApiLocal,collectEarningsApiForwardLocal} from './earnings-api-local.mjs';
+import {assessFedResource,safeResourceAssessment} from '../../lib/collection-resource-assessment.mjs';
+
+export function safeNyFedCalendarFailure(error){
+ const code=error?.message;
+ if(typeof code==='string'&&/^(?:CALENDAR_HTTP_[1-5]\d{2}|NYFED_REDIRECT_NOT_ALLOWED|CALENDAR_TOO_LARGE_OR_EMPTY|NYFED_[A-Z_]{1,60})$/.test(code))return code;
+ if(error?.name==='TimeoutError'||error?.name==='AbortError')return 'NYFED_TIMEOUT';
+ return 'NYFED_COLLECTION_FAILED';
+}
+export function optionalNyFedMonthUnpublished(page,current,code){
+ return Number.isInteger(page?.year)&&Number.isInteger(page?.month)&&
+  page.year*12+page.month===current?.year*12+current?.month+1&&
+  ['CALENDAR_HTTP_404','CALENDAR_HTTP_410'].includes(code);
+}
 
 const requestHeaders={'user-agent':'ZGMINI/1.0 (+https://zgmini.kr/about/)'};
 const isoYear=(date,year)=>date.startsWith(String(year)+'-');
@@ -20,6 +33,7 @@ const monthName=['january','february','march','april','may','june','july','augus
 const TREASURY_FAILURE_CODE=/^TREASURY_(?:HTTP_[1-5]\d{2}|REDIRECT_NOT_ALLOWED|XML_TOO_LARGE_OR_EMPTY|OFFICIAL_XML_INVALID|RELEASE_ENTRIES_MISSING|ENTRY_SECTIONS_MISSING|ENTRY_FIELD_INVALID|DATES_UNAVAILABLE|STORED_DATES_UNAVAILABLE|DUPLICATE_CUSIP_DATE|FROM_DATE_INVALID|TIMEOUT|FETCH_FAILED|COLLECTION_FAILED)$/;
 const TREASURY_HISTORY_FAILURE_CODE=/^TREASURY_HISTORY_(?:HTTP_[1-5]\d{2}|WINDOW_INVALID|PAGE_INVALID|CLIENT_INVALID|TIMEOUT|FETCH_FAILED|REDIRECT_NOT_ALLOWED|CONTENT_TYPE_INVALID|PAGE_TOO_LARGE|BODY_READ_FAILED|JSON_INVALID|PAGE_META_INVALID|PAGE_COUNT_MISMATCH|ROW_KEY_INVALID|PAGE_DUPLICATE|TOTAL_MISMATCH|READBACK_INVALID|ROWS_INVALID|ROW_INVALID|CUSIP_INVALID|AUCTION_DATE_INVALID|ANNOUNCEMENT_DATE_INVALID|REOPENING_INVALID|EVENT_CONFLICT|COLLECTION_FAILED)$/;
 const TREASURY_TAWS_FAILURE_CODE=/^TREASURY_TAWS_(?:HTTP_[1-5]\d{2}|WINDOW_INVALID|CLIENT_INVALID|TIMEOUT|FETCH_FAILED|REDIRECT_NOT_ALLOWED|CONTENT_TYPE_INVALID|TOO_LARGE|BODY_READ_FAILED|JSON_INVALID|ROWS_INVALID|ROW_INVALID|AUCTION_DATE_INVALID|RESULT_INVALID|CUSIP_INVALID|CHRONOLOGY_INVALID|TYPE_INVALID|REOPENING_INVALID|TERM_INVALID|DUPLICATE_AUCTION|AWARDED_DATES_MISSING|READBACK_INVALID)$/;
+
 
 // Only bounded, non-sensitive codes are returned to the existing PC-local
 // collection report. The public calendar source contract stays unchanged.
@@ -31,6 +45,7 @@ const safeTreasuryFailureCode=error=>{
  if(error?.name==='TypeError')return 'TREASURY_FETCH_FAILED';
  return 'TREASURY_COLLECTION_FAILED';
 };
+
 const safeTreasuryHistoryFailureCode=error=>{
  const code=typeof error?.message==='string'?error.message:'';
  return TREASURY_HISTORY_FAILURE_CODE.test(code)||TREASURY_TAWS_FAILURE_CODE.test(code)?
@@ -265,11 +280,12 @@ async function collectTicSource({store,key,now,fetchImpl,countRequest,previous})
   coveredYears:[...coveredYears].sort(),eventCount:observed.length}};
 }
 
-async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest}){
+async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest,receipt}){
  const [year,number]=month.split('-').map(Number);
  const url=spec.url.replace('{year}',String(year)).replace('{month}',monthName[number-1]);
  countRequest();
  const response=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:requestHeaders});
+ if(receipt)receipt.status=response.status;
  if(!response.ok)throw Error('CALENDAR_HTTP_'+response.status);
  const text=await response.text();
  if(!text||text.length>1000000)throw Error('CALENDAR_TOO_LARGE_OR_EMPTY');
@@ -281,6 +297,7 @@ async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countReq
  const saved=await store.readInput(inputKey);
  const events=parseReleaseCalendar(saved.body.text,source,options);
  if(!events.length)throw Error('FED_MONTH_STORED_EVENTS_EMPTY');
+ if(receipt){receipt.inputVerified=saved?.storedAt===now&&saved?.body?.text===text&&saved?.body?.sourceUrl===url;receipt.eventCount=events.length;}
  return events;
 }
 
@@ -415,9 +432,10 @@ async function collectBlsSource({store,key,spec,year,now,fetchImpl,countRequest,
   annualCollectorVersion:1,annualEventCount:annual.length,bedEventCount:bed.length}};
 }
 
-export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}={}){
+export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,onResourceAssessment}={}){
  const store=publicFeedStore(db),locks=marketOperationalStore(db),key=RELEASE_CALENDAR_KEY;
  const treasuryDiagnosticKey=key+':treasury:failure-code-r1';
+ let fedResourceAttempts=null;
  const treasuryHistoryDiagnosticKey=key+':treasury:history:failure-code-r1';
  // PC private vendor raw inputs are independent from the R27 public calendar.
  try{
@@ -434,9 +452,9 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
  const previous=await store.readOutput(key);
  // New source definitions should be picked up by the next normal Core cycle,
  // even if the earlier, smaller source set is inside the six-hour cache.
- // A legacy SOURCE_FAILED public flag does not prove that the new annual
- // collection was ever attempted; only same-attempt private evidence does.
- let annualTreasuryAttempted=false;
+ // A corrected official NASS page URL invalidates only the old cached source
+ // snapshot. Do not change the six-hour TTL or retry unchanged failures.
+  let annualTreasuryAttempted=false;
  if(attempt){
   try{
    const officialYear=await locks.readInput(key+':treasury:taws');
@@ -446,13 +464,14 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
     failure?.storedAt===attempt.storedAt;
   }catch{ /* An unreadable input cannot validate completed annual collection. */ }
  }
+ const nassUrlCurrent=previous?.body?.sources?.usda_nass?.sourceUrl===
+  RELEASE_SOURCES.usda_nass.page;
  const sourceSetComplete=Object.keys(RELEASE_SOURCES)
-  // A changed official NASS URL invalidates the old cached attempt once.
-  .concat(previous?.body?.sources?.usda_nass?.sourceUrl===RELEASE_SOURCES.usda_nass.page
-   ?[]:['__obsolete_nass_official_url__'])
   .every(source=>Object.hasOwn(previous?.body?.sources??{},source))&&
-  previous?.body?.sources?.bls?.annualCollectorVersion===1&&annualTreasuryAttempted;
- if(attempt&&sourceSetComplete&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000){
+  nassUrlCurrent&&previous?.body?.sources?.bls?.annualCollectorVersion===1&&annualTreasuryAttempted;
+ const recoverNyFedPublicationPolicy=sourceSetComplete&&attempt&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000&&previous?.body?.sources?.nyfed?.status==='SOURCE_FAILED'&&
+  previous.body.sources.nyfed.monthPublicationPolicyVersion!==1;
+ if(attempt&&sourceSetComplete&&!recoverNyFedPublicationPolicy&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000){
   // The next Core cycle overwrites the PC-local last-run report. Preserve only
   // a bounded failure code for the same private six-hour collection attempt.
   let treasuryFailureCode=null,treasuryHistoryFailureCode=null;
@@ -485,11 +504,16 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
  if(!lease)return {status:'RUNNING',providerRequests:0};
  let requests=0;
  try{
-  await store.writeAttempt(key,now);
+  if(!recoverNyFedPublicationPolicy)await store.writeAttempt(key,now);
   const sources={},events=[];
   let treasuryFailureCode=null,treasuryHistoryFailureCode=null;
   const year=new Date(now).getUTCFullYear();
   for(const [source,spec] of Object.entries(RELEASE_SOURCES)){
+   if(recoverNyFedPublicationPolicy&&source!=='nyfed'){
+    sources[source]=previous.body.sources[source];
+    events.push(...previous.body.events.filter(e=>e.source===source));
+    continue;
+   }
    try{
     if(source==='bls'){
      const bls=await collectBlsSource({store,key,spec,year,now,fetchImpl,countRequest:()=>requests++,previous});
@@ -537,7 +561,8 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
      continue;
     }
     if(source==='fed_calendar'){
-     const available=[],missing=[],captured=[];
+     const available=[],missing=[],captured=[],attempts=[];
+     fedResourceAttempts=attempts;
      // The rolling three-month request horizon must not erase previously
      // published observations when the calendar advances to a new month.
      const firstMonth=`${year}-${String(new Date(now).getUTCMonth()+1).padStart(2,'0')}`;
@@ -545,8 +570,9 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
      for(let offset=0;offset<3;offset++){
       const monthDate=new Date(Date.UTC(year,new Date(now).getUTCMonth()+offset,1));
       const month=`${monthDate.getUTCFullYear()}-${String(monthDate.getUTCMonth()+1).padStart(2,'0')}`;
+      const receipt={month,status:null};attempts.push(receipt);
       try{
-       captured.push(...await fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest:()=>requests++}));
+       captured.push(...await fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest:()=>requests++,receipt}));
        available.push(month);
       }catch{
        missing.push(month);
@@ -593,7 +619,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
      continue;
     }
     if(source==='nyfed'){
-     const pages=nyFedCalendarPages(now),available=[],missing=[],captured=[];
+     const pages=nyFedCalendarPages(now),available=[],missing=[],captured=[],monthFailures=[];
      const previousEvents=(previous?.body?.events??[]).filter(e=>e.source===source);
      const firstMonth=`${pages[0].year}-${String(pages[0].month).padStart(2,'0')}`;
      // Keep historic observations outside the two-month rolling horizon.
@@ -615,16 +641,21 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
        const saved=await store.readInput(inputKey);
        captured.push(...parseReleaseCalendar(saved.body.text,source,page));
        available.push(month);
-      }catch{
-       missing.push(month);
+      }catch(error){
+       const code=safeNyFedCalendarFailure(error);
+       const optional=optionalNyFedMonthUnpublished(page,pages[0],code);
+       if(!optional)missing.push(month);
+       monthFailures.push({month,code,...(optional?{required:false}: {})});
        // Only restore dates sourced from the failed official month.
        captured.push(...previousEvents.filter(e=>e.sourceUrl===page.url&&e.date.startsWith(month+'-')));
       }
      }
+     if(monthFailures.length)try{await store.writeInput(key+':nyfed:diagnostic',{version:1,monthFailures},now);}catch{}
      if(!available.length)throw Error('NYFED_MONTHS_UNAVAILABLE');
      events.push(...new Map(captured.map(e=>[e.id+':'+e.date,e])).values());
      const complete=!missing.length;
      sources[source]={status:complete?'READY':'SOURCE_FAILED',
+      monthPublicationPolicyVersion:1,
       checkedAt:complete?new Date(now).toISOString():previous?.body?.sources?.[source]?.checkedAt??null,
       attemptedAt:new Date(now).toISOString(),sourceUrl:spec.page,
       ...(complete?{}:{partial:true})};
@@ -664,6 +695,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
     if(source==='treasury')treasuryFailureCode=safeTreasuryFailureCode(error);
     sources[source]={status:'SOURCE_FAILED',checkedAt:previous?.body?.sources?.[source]?.checkedAt??null,
      attemptedAt:new Date(now).toISOString(),sourceUrl:spec.page,
+     ...(source==='nyfed'?{monthPublicationPolicyVersion:1}:{}),
      ...(source==='bls'?{annualCollectorVersion:1,coveredYears:[],missingYears:[year,year+1]}:{})};
     events.push(...(previous?.body?.events??[]).filter(e=>e.source===source));
    }
@@ -671,6 +703,13 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
   const body={status:Object.values(sources).every(s=>s.status==='READY')?'READY':'PARTIAL',
    updatedAt:new Date(now).toISOString(),sources,events:events.sort((a,b)=>a.date.localeCompare(b.date))};
   await store.writeOutput(key,body,now);
+  // Only the affected optional 404 path incurs one bounded existing-output read.
+  // Diagnostics never alter a collector result or block another job.
+  if(typeof onResourceAssessment==='function'&&fedResourceAttempts?.slice(1).some(r=>r.status===404))try{
+   const saved=await store.readOutput(key);
+   const assessment=safeResourceAssessment(assessFedResource({currentMonth:fedResourceAttempts[0]?.month,attempts:fedResourceAttempts,outputVerified:saved?.storedAt===now&&JSON.stringify(saved?.body)===JSON.stringify(body),source:sources.fed_calendar}));
+   if(assessment)onResourceAssessment(assessment);
+  }catch{}
   // Only the local SQLite input lane receives this non-sensitive diagnostic.
   // The public output body and normal six-hour attempt time remain untouched.
   if(treasuryFailureCode)try{await store.writeInput(treasuryDiagnosticKey,
