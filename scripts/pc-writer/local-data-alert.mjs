@@ -138,6 +138,11 @@ export function launchLocalWarning(base){
  return {status:'WINDOW_STARTED'};
 }
 export function alertCollectionReport(base,report,notify){
+ if(report.job==='consumption'&&report.status==='PARTIAL'&&report.sourceStatus==='PARTIAL'&&report.reason==='R5_INPUT_INCOMPLETE'&&report.phase==='CALCULATE'){
+  const now=Number.isFinite(Date.parse(report.at))?Date.parse(report.at):Date.now();
+  if(MARKET_COLLECTION_JOBS.includes(report.job))updateRecoveryState(base,{key:report.job,failed:false,now});
+  return;
+ }
  const failed=['ERROR','FAILED','SOURCE_FAILED','CONFIGURATION_MISSING'].includes(report.status);
  const success=['COMPLETE','WAITING_PUBLICATION'].includes(report.status);
  const now=Number.isFinite(Date.parse(report.at))?Date.parse(report.at):Date.now();

@@ -54,6 +54,9 @@ function normalizeFred(current,initial){
  if(!series.some(x=>isNumber(x.value)))throw Error('R5_FRED_SCHEMA');
  return series;
 }
+function storedPartial(result,providerRequests,resumed=false){
+ return {status:'PARTIAL',reason:'R5_INPUT_INCOMPLETE',missingFactors:result.missingFactors,providerRequests,...(resumed?{resumed:true}:{})};
+}
 function validStage(id,row,now){
  const x=row?.body;
  if(!x||x.version!==R5_STAGE_VERSION||x.group!==id||!fresh(x.acquiredAt,now)||row.storedAt!==x.acquiredAt||
@@ -77,6 +80,11 @@ export async function collectConsumptionR5({db,fetchImpl=globalThis.fetch,now=Da
    if(accepted?.storedAt!==pending.storedAt||hash(accepted?.body)!==hash(pending.body))throw Error('R5_READBACK');
    return {status:'COMPLETE',providerRequests:0,resumed:true,score:result.score,observationDate:result.updatedAt,trendPoints:result.trend.length};
   }
+  // A fresh, integrity-checked staged batch was already collected and stored.
+  // Do not renew its timestamp, repeat assembly, or imply provider failure.
+  const {sourceVersion,...payload}=pending.body;
+  if(result.status==='PARTIAL'&&payload.collectionEvidence?.version===R5_STAGE_VERSION
+    &&sourceVersion==='CONSUMPTION_R5:'+hash(payload))return storedPartial(result,0,true);
  }
  const env=providers??loadLocalProviders(process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer'));
  if(!env.FRED_API_KEY||!env.BEA_API_KEY)return {status:'FAILED',reason:'R5_PROVIDER_CONFIGURATION_MISSING',providerRequests:0};
@@ -146,7 +154,7 @@ export async function collectConsumptionR5({db,fetchImpl=globalThis.fetch,now=Da
   await store.writeInput('consumption-r5-pending',body,assembledAt);
   const pendingCheck=await store.readInput('consumption-r5-pending');if(pendingCheck?.storedAt!==assembledAt||hash(pendingCheck?.body)!==hash(body))throw Error('R5_READBACK');
   const result=calculateConsumptionR5(pendingCheck.body,{asOfDate:new Date(now).toISOString().slice(0,10)});
-  if(result.status!=='READY')return {status:'FAILED',reason:'R5_INPUT_INCOMPLETE',missingFactors:result.missingFactors,providerRequests:requests};
+  if(result.status!=='READY')return storedPartial(result,requests);
   await store.writeInput('consumption-r5',pendingCheck.body,assembledAt);
   const check=await store.readInput('consumption-r5');if(check?.storedAt!==assembledAt||hash(check?.body)!==hash(body))throw Error('R5_READBACK');
   return {status:'COMPLETE',providerRequests:requests,observationDate:result.updatedAt,score:result.score,trendPoints:result.trend.length,areas:result.areas};

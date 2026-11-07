@@ -7,6 +7,7 @@ import {buildCmR1DomainResults} from "../lib/market-score/domain-adapter-r1.mjs"
 import {buildConsumptionC1} from "../lib/market-score/public-domain-producers-r1.mjs";
 import {buildCommoditiesK1R2} from "../lib/market-score/public-domain-producers-r2.mjs";
 import {loadStoredConsumptionR5} from "./consumption-r5-reader.mjs";
+import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {loadEmploymentR54CandidateFromStored,EMPLOYMENT_R54_METHOD} from "../lib/market-score/employment-r54-candidate.mjs";
 import {
   buildDollarFxR54,
@@ -302,6 +303,12 @@ function composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,sto
           ? {...domain,methodologyVersion:consumptionDomain?.methodologyVersion??'CONSUMPTION_R5',asOfDate:asOf,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false}
           : domain);
 
+      // #1999: optional display only; never modify composite scores or other domains.
+      const consumptionGapTarget=publicCompositeDomains.find(d=>d.id==='consumption');
+      if(consumptionGapTarget){
+       const gapDisplay=verifiedConsumptionGapDisplay({...consumptionGapTarget,consumptionDisplay:consumptionDomain?.consumptionDisplay},asOf);
+       if(gapDisplay)Object.assign(consumptionGapTarget,{consumptionDisplay:gapDisplay});
+      }
       const publicResult={
         status:"SUCCESS",
         modelVersion:composite.modelVersion,

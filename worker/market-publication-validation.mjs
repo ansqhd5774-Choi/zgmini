@@ -2,6 +2,7 @@ import {DOMAIN_WEIGHTS,COMPOSITE_MODEL_VERSION} from '../lib/market-score/compos
 import {MARKETPARQUET_REMOVED_CODE} from '../lib/marketparquet-retirement.mjs';
 import {maskRetiredMarketPublicSnapshot} from './market-retired-public-snapshot-mask.mjs';
 import {verifiedEconomicInflationScore,verifiedEconomicInflationChart} from '../lib/economic-inflation-stored-display-r4.mjs';
+import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';
 
 const score=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100;
 const emptyList=value=>Array.isArray(value)&&value.length===0;
@@ -60,6 +61,7 @@ export function isOfficialConsumptionGapPartialMarket(body){
   if(matches.length!==1)return false;
   const d=matches[0];
   if(spec.id==='consumption'){
+   if(Object.hasOwn(d,'consumptionDisplay')&&!verifiedConsumptionGapDisplay(d,body.asOfDate))return false;
    if(d.status!=='PARTIAL'||d.score!==null||d.state!==null||d.methodologyVersion!=='CONSUMPTION_R5'||
       d.updatedAt!==null||d.freshness!==null||d.asOfDate!==body.asOfDate||
       !emptyList(d.indicators)||!emptyList(d.trend)||

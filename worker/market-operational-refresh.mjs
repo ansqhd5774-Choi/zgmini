@@ -160,6 +160,10 @@ export async function runMarketOperationalRefresh({env,job,store,now=Date.now(),
    return {status:'SOURCE_FAILED',job:selected,sourceStatus:collectedStatus,...(sourceDiagnostic?{sourceDiagnostic}:{})};
   }
   const disposition=collectionDisposition(selected,collectedStatus);
+  if(selected==='consumption'&&disposition==='PARTIAL'&&collectedStatus==='PARTIAL'&&collected?.reason==='R5_INPUT_INCOMPLETE'){
+   await store.finish(selected,jobLease,now,disposition);
+   return {status:disposition,job:selected,sourceStatus:collectedStatus,reason:'R5_INPUT_INCOMPLETE',phase:'CALCULATE'};
+  }
   if(disposition!=='COMPLETE'){
    await store.finish(selected,jobLease,now,disposition);
    return {status:disposition,job:selected,sourceStatus:collectedStatus??'UNKNOWN'};
