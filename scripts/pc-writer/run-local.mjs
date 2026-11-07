@@ -341,6 +341,12 @@ try{
    report.marketCalendarTaxonomy=await refreshSavedMarketCalendarTaxonomy({store:publicFeedStore(core),now});
   });
  });
+ // SEC classification is independent of proprietary grades and their availability.
+ await attemptOutput(report,'market-calendar-sec-taxonomy',async()=>{
+  const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
+  const {refreshSavedSecCalendarTaxonomy}=await import('./market-calendar-sec-taxonomy-output.mjs');
+  report.marketCalendarSecTaxonomy=await refreshSavedSecCalendarTaxonomy({store:publicFeedStore(core),pcHome:base,now});
+ });
  await attemptOutput(report,'market-calendar-er1-future',async()=>{
   const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
   const {refreshSavedER1MonthlyOutputs}=await import('./market-calendar-er1-auto-output.mjs');
