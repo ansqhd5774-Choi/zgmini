@@ -364,6 +364,25 @@ try{
    report.inflation7=await publishInflationCandidates7Auto({pcHome:base,remote,coreDb:config.core});
   });
   // Reuse the existing public snapshot table; publish only the bounded display score.
+  {
+   const W05_SAVED_SIDECARS_AUTO_PUBLICATION_APPROVED=true;
+  // W05 saved-only informational sidecars. Activation candidate for the
+  // three-key recurring D1 scope; install only through exact Writer B CAS.
+  // Reuse the existing run-local Writer lane and its attemptOutput isolation;
+  // never create a second Task, scheduler, provider call or DB writer.
+  if(W05_SAVED_SIDECARS_AUTO_PUBLICATION_APPROVED){
+   const {W05_SAVED_IDS,publishW05StoredSidecar}=await import(
+    './w05-stored-sidecar-publication-r1.mjs');
+   report.w05SavedSidecars={};
+   for(const id of W05_SAVED_IDS){
+    await attemptOutput(report,'w05-saved-sidecar:'+id,async()=>{
+     report.w05SavedSidecars[id]=await publishW05StoredSidecar({
+      id,pcHome:base,remote,coreDb:config.core,now,
+     });
+    });
+   }
+  }
+  }
   await attemptOutput(report,'rate-sentiment-publication',async()=>{report.rateSentiment.publication=(await publishPublicRateSentiment(remote,config.core,rateSentiment)).status;});
   try{report.stagflation.publication=(await publishStagflation(remote,config.core,stagflation)).status;}catch(error){report.stagflation.publication='UNVERIFIED';report.stagflation.reason=/^STAGFLATION_[A-Z_]+$/.test(error.message??'')?error.message:'STAGFLATION_PUBLICATION_FAILED';}
   try{report.stagflationLatest.publication=await publishLatestStagflation(remote,config.core,stagflationLatest);}catch{report.stagflationLatest.publication={status:'UNVERIFIED'};}
