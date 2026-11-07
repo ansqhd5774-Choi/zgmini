@@ -78,6 +78,8 @@ try{
    };
   }catch{}
  }
+ let nasdaqOutcome={nonBlocking:true,status:lane!=='core'?'SKIPPED_KOREA_LANE':
+  process.argv.includes('--publish')?'NASDAQ_ETF_OUTCOME_UNVERIFIED':'SKIPPED_READONLY_LANE'};
  // Paid sector/theme inputs share one stored archive; no extra Task or publisher.
  if(lane==='core'){
   try{const {collectPaidCurrent}=await import('./marketparquet-paid-store.mjs');
@@ -178,8 +180,12 @@ try{
  if(lane==='core'&&process.argv.includes('--publish')){
   try{
    const {runPaidUsR2StoredCycle}=await import('./us-breadth-paid-r2-cycle.mjs');
+   const runPaidUsR2WithOutcome=runPaidUsR2StoredCycle;
+   {
+    const runPaidUsR2StoredCycle=(root,options)=>runPaidUsR2WithOutcome(root,{...options,onNasdaqOutcome:outcome=>{nasdaqOutcome=outcome;}});
    console.log('US_BREADTH_PAID_R2 '+JSON.stringify(
     await runPaidUsR2StoredCycle(base,{publish:true})));
+   }
   }catch(e){
    const code=/^(?:US_PAID_R2_|PAID_R2_)[A-Z0-9_]+$/.test(String(e?.code??''))
     ?e.code:'US_PAID_R2_RUNTIME_FAILED';
@@ -361,6 +367,7 @@ try{
  report.coreProcessPid=process.pid;report.coreParentPid=process.ppid;
  report.coreOriginEvidence=coreOrigin.status==='PASS'?'TASK_ENGINE_WMI_CAPTURED_AT_START':'START_ONLY_UNVERIFIED';
  report.coreOriginCode=coreOrigin.code;report.coreNodeCreatedAtMs=coreOrigin.ownerCreatedAtMs;
+ report.nasdaq=nasdaqOutcome;
  save(path.join(base,'local-cycle-last-run.json'),report);console.log(JSON.stringify(report));
  if(publishRequested)try{updateDataAlert(base,{key:'publication',failed:publication.status!==0});}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
  if(publication.status!==0)process.exitCode=1;

@@ -159,7 +159,8 @@ async function runOptionalNasdaq(base,options){
   const budget=takeRemainingPaidCoreBudget(base);
   approved=checkApprovedPcRuntime(base);
   if(!approved.ok){
-   console.log('NASDAQ_ETF '+JSON.stringify({status:approved.status,d1Writes:0,providerCalls:0}));
+   calculation={status:approved.status,d1Writes:0,providerCalls:0};
+   console.log('NASDAQ_ETF '+JSON.stringify(calculation));
    return;
   }
   const now=options.now??Date.now();
@@ -190,5 +191,32 @@ async function runOptionalNasdaq(base,options){
     });
    }catch{console.warn('NASDAQ_ETF_CHECKPOINT_WRITE_FAILED');}
   }
+  // Report only fixed outcome categories and bounded counts to the existing
+  // Core report. No paths, scores, hashes, arbitrary error strings or raw data.
+  // The observer cannot change the US result or its original exception.
+  try{
+   if(typeof options.onNasdaqOutcome==='function')options.onNasdaqOutcome(nasdaqCoreOutcome(backfill,calculation));
+  }catch{console.warn('NASDAQ_ETF_CORE_OUTCOME_OBSERVER_FAILED');}
  }
+}
+
+// Internal outcome projection for the existing Core report; not a publication gate.
+const NASDAQ_CORE_CALC_STATUS=new Set([
+ 'US_PAID_R2_PC_CONFIG_UNAVAILABLE','US_PAID_R2_PC_ENTITLEMENT_OR_MODE_STOP',
+ 'US_PAID_R2_PC_SOURCE_PIN_STOP','US_PAID_R2_PC_CHECKOUT_UNVERIFIED',
+ 'ETF_ARCHIVE_NOT_CONNECTED','ETF_FG_PREIMAGE_INVALID_PRESERVED',
+ 'ETF_FG_EXISTING_DATE_PRESERVED','ETF_FG_PREIMAGE_UNKNOWN_NO_RETRY',
+ 'ETF_FG_INPUTS_INCOMPLETE','ETF_FG_PRIVATE_READBACK_FAILED','ETF_FG_PUBLIC_RECORD_NOT_READY',
+ 'ETF_FG_CAS_TIME_CONFLICT','ETF_FG_D1_OUTCOME_UNKNOWN_NO_RETRY',
+ 'ETF_FG_D1_CAS_READBACK_UNVERIFIED','ETF_FG_D1_CAS_READBACK_VERIFIED','NASDAQ_ETF_OUTCOME_UNVERIFIED',
+]);
+const NASDAQ_CORE_BACKFILL_STATUS=new Set(['STORED_READBACK_VERIFIED','RUNNING','PARTIAL',
+ 'RUNNING_OTHER_CONSUMER','FAILED_PREVIOUS_INPUTS_PRESERVED','BUDGET_EXHAUSTED',
+ 'BUDGET_UNVERIFIED_NO_COLLECTION','ETF_ARCHIVE_NOT_CONNECTED','DATES_PRESENT_UNVERIFIED']);
+export function nasdaqCoreOutcome(backfill,calculation){
+ const count=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max?v:null;
+ return {nonBlocking:true,status:NASDAQ_CORE_CALC_STATUS.has(calculation?.status)?calculation.status:'NASDAQ_ETF_OUTCOME_UNVERIFIED',
+  backfillStatus:NASDAQ_CORE_BACKFILL_STATUS.has(backfill?.status)?backfill.status:null,
+  downloaded:count(backfill?.downloaded,40),missingDates:count(calculation?.missingDates??backfill?.missing,753),
+  ready:count(calculation?.ready,250),d1Writes:count(calculation?.d1Writes,1)};
 }
