@@ -103,7 +103,7 @@ export async function calculateMarket(root,db,now,{onInputEvidence,onInflation30
  }catch{
   // A candidate failure must not replace a verified previously published score.
   const asOf=new Date(now).toISOString().slice(0,10);
-  if(previousInflation?.methodologyVersion==='CM_INFLATION_30_V1'&&verifiedEconomicInflationScore(previousInflation,asOf)!==null&&verifiedEconomicInflationChart(previousInflation,asOf,previousInflation.score).length>0)inflation30Domain=previousInflation;
+  if(['CM_INFLATION_30_V1','CM_INFLATION_30_V2'].includes(previousInflation?.methodologyVersion)&&verifiedEconomicInflationScore(previousInflation,asOf)!==null&&verifiedEconomicInflationChart(previousInflation,asOf,previousInflation.score).length>0)inflation30Domain=previousInflation;
   inflation30Evidence={status:'CALCULATION_FAILED',selectedMethodology:inflation30Domain?.methodologyVersion??null,selectedAsOfDate:inflation30Domain?.asOfDate??null};
  }
  // Reuse the existing local Writer report, with bounded factor IDs/codes only.

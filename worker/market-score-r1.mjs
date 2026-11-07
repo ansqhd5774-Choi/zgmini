@@ -56,7 +56,7 @@ export function projectInflationMethodologyVersion(compositeDomains=[],sourceDom
   const methodologyVersion=inflation?.methodologyVersion??null;
   return (Array.isArray(compositeDomains)?compositeDomains:[]).map(domain=>
     domain?.id==="inflation"
-      ? {...domain,methodologyVersion,...(methodologyVersion==='CM_INFLATION_30_V1'?{asOfDate:inflation.asOfDate??null}:{})}
+      ? {...domain,methodologyVersion,...(['CM_INFLATION_30_V1','CM_INFLATION_30_V2'].includes(methodologyVersion)?{asOfDate:inflation.asOfDate??null}:{})}
       : domain
   );
 }
