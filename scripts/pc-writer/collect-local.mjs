@@ -45,7 +45,9 @@ import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 export async function collectLocal(base,{lane='core',importOnly=false,job=null,blsUnregistered=undefined}={}){
  const {attachSecSharedPermitToQuota}=await import('./sec-legacy-quota-bridge.mjs');
  const {secGuardOptionsFromEnv}=await import('./sec-guard-runtime-config.mjs');
+ const {inspectSecGuardRuntimeContext}=await import('./sec-guard-runtime-config.mjs');
  const secGuardOptions=secGuardOptionsFromEnv();
+ const secGuardRuntime=lane==='core'?inspectSecGuardRuntimeContext():null;
  const core=localDatabase(path.join(base,'storage','core.sqlite'));
  const history=localDatabase(path.join(base,'storage','history.sqlite'));
  const env={...loadLocalProviders(base),DB:core,DB_CORE:core,DB_HISTORY:history,ZGMINI_COMPUTE_TARGET:'pc'};
@@ -142,6 +144,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null,b
   report.coreCycleId=coreCycleIdFromEnv();
   report.employmentR6Collection=employmentR6Collection;
   report.ionqSubmissions=ionqSubmissions;
+  if(secGuardRuntime)report.secGuardRuntime=secGuardRuntime;
   for(const key of ['phase','reason','sourceStatus'])if(typeof result?.[key]==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(result[key]))report[key]=result[key];
   report.releaseCalendar=releaseCalendar;
   report.deltaScreener=deltaScreener;
