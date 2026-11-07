@@ -280,6 +280,10 @@ try{
     report.inflation19=await publishInflation19Auto({pcHome:base,remote,coreDb:config.core});
    });
   }
+  await attemptOutput(report,'inflation-19-publication',async()=>{
+   const {publishInflation19Auto}=await import('./inflation-causal-public-auto-publication-r1.mjs');
+   report.inflation19=await publishInflation19Auto({pcHome:base,remote,coreDb:config.core});
+  });
   // Reuse the existing public snapshot table; publish only the bounded display score.
   await attemptOutput(report,'rate-sentiment-publication',async()=>{report.rateSentiment.publication=(await publishPublicRateSentiment(remote,config.core,rateSentiment)).status;});
   try{report.stagflation.publication=(await publishStagflation(remote,config.core,stagflation)).status;}catch{report.stagflation.publication='UNVERIFIED';}
