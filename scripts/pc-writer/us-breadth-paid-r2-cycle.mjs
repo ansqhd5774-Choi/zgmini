@@ -68,7 +68,7 @@ export function readyPaidUsR2FullYearPublication(result,maxPoints=250){
     &&result.privateSourceReceipts.length===251;
 }
 
-export async function runPaidUsR2StoredCycle(base,{
+async function runPaidUsR2StoredCycleImpl(base,{
   publish=false,maxPoints=250,now=Date.now(),store=null,
 }={}){
   if(typeof publish!=='boolean'||!Number.isSafeInteger(now)||now<=0)
@@ -137,4 +137,26 @@ export async function runPaidUsR2StoredCycle(base,{
     comparedSessions:result.comparedSessions,
     providerCalls:0,operationalWrites:save.operationalWrites,
   };
+}
+
+// Existing Core already invokes this entrypoint after the stock archive lane.
+// Preserve the US result and keep Nasdaq's optional work and errors separate.
+export async function runPaidUsR2StoredCycle(base,options={}){
+ const result=await runPaidUsR2StoredCycleImpl(base,options);
+ if(options.publish!==true||options.store!=null)return result;
+ try{
+  const {takeRemainingPaidCoreBudget}=await import('./marketparquet-paid-store.mjs');
+  const budget=takeRemainingPaidCoreBudget(base);
+  if(budget===null||!checkApprovedPcRuntime(base).ok)return result;
+  const now=options.now??Date.now();
+  if(budget>0){
+   try{
+    const {backfillPaidEtfMarketHistory}=await import('./etf-market-fear-greed-stored-r2.mjs');
+    console.log('NASDAQ_ETF_BACKFILL '+JSON.stringify(await backfillPaidEtfMarketHistory(base,{budget,now})));
+   }catch{console.warn('NASDAQ_ETF_BACKFILL_FAILED_PREVIOUS_INPUTS_PRESERVED');}
+  }
+  const {runPaidEtfNasdaqCycle}=await import('./etf-market-fear-greed-cycle-r2.mjs');
+  console.log('NASDAQ_ETF '+JSON.stringify(await runPaidEtfNasdaqCycle(base,{now})));
+ }catch{console.warn('NASDAQ_ETF_OUTCOME_UNVERIFIED');}
+ return result;
 }
