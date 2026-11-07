@@ -46,7 +46,8 @@ export async function calculateStoredEtfMarketHistory(base,options={}){
 }
 
 // The existing Core supplies only the unused portion of its 40-file budget.
-// Select a contiguous missing run to avoid repeatedly scanning old paid files.
+// Ask the existing collector to match all missing dates against its bounded
+// manifests, skipping already stored dates without consuming their file budget.
 export async function backfillPaidEtfMarketHistory(base,{budget=0,now=Date.now(),store={paidDates,collectPaidDaily}}={}){
  if(!Number.isSafeInteger(budget)||budget<0||budget>40)throw Error('ETF_FG_BUDGET_INVALID');
  const dates=store.paidDates(base,'etf_daily');
@@ -54,8 +55,13 @@ export async function backfillPaidEtfMarketHistory(base,{budget=0,now=Date.now()
  if(!throughDate)return {status:'ETF_ARCHIVE_NOT_CONNECTED',downloaded:0};
  const plan=planPaidEtfMarketHistory(base,{now,throughDate,store});
  if(!budget||!plan.missingDates.length)return {status:plan.missingDates.length?'BUDGET_EXHAUSTED':'DATES_PRESENT_UNVERIFIED',downloaded:0,missing:plan.missingDates.length,throughDate};
- const first=plan.sessions.indexOf(plan.missingDates[0]),missing=new Set(plan.missingDates),target=[];
- for(let i=first;i<plan.sessions.length&&target.length<budget&&missing.has(plan.sessions[i]);i++)target.push(plan.sessions[i]);
- const result=await store.collectPaidDaily(base,{start:target[0],end:target.at(-1),maxFiles:budget,assetTypes:['etf_daily']});
- return {status:result.status,downloaded:result.downloaded,remaining:result.remaining,requestedDates:target.length,throughDate};
+ const target=plan.missingDates;
+ const result=await store.collectPaidDaily(base,{start:target[0],end:target.at(-1),maxFiles:budget,assetTypes:['etf_daily'],targetDates:target});
+ const after=planPaidEtfMarketHistory(base,{now,throughDate,store});
+ // A provider manifest may omit dates. Zero remaining offered files is not
+ // evidence of a complete exchange-session window.
+ const status=result.status==='STORED_READBACK_VERIFIED'&&after.missingDates.length?'PARTIAL':result.status;
+ return {status,downloaded:result.downloaded,remaining:result.remaining,
+  requestedDates:Math.min(budget,target.length),targetDatesConsidered:target.length,
+  missing:after.missingDates.length,throughDate};
 }
