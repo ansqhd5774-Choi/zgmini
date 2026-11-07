@@ -63,15 +63,52 @@ function summarizeMonitoredSourceSnapshot(snapshot,now){
   const observed=summarizeApiConnectionHealth(snapshot.httpHosts,now);
   if(observed.coverage==='PARTIAL'&&observed.reason===null&&
     Number.isSafeInteger(observed.total)&&observed.total>0){
-   const repeated=observed.items.filter(item=>item.repeated);
-   const normalHosts=repeated.filter(item=>item.state==='normal').length;
-   // HTTP 429 / local quota guard are rate-limit deferrals, not connection
-   // outages. A true last-event transport failure or authorization/server
-   // error alone can produce a warning.
-   const realFailure=item=>item.state==='failed'&&Object.entries(item.lastEventStatuses??{})
-    .some(([status,count])=>count>0&&(status==='NETWORK_ERROR'||
-     (/^[45][0-9]{2}$/.test(status)&&status!=='429')));
-   const failedHosts=repeated.filter(realFailure).length;
+   // Validate historical evidence first, then exclude the owner-retired provider.
+   const repeated=observed.items.filter(item=>item.repeated&&item.host!=='data.alpaca.markets');
+   // HTTP measures host connectivity, not the availability of every resource.
+   // A 2xx in the last batch proves reachability despite another optional
+   // path's 404. A missing required resource remains a collector/source error.
+   // 404-only, 429-only and local quota deferrals cannot establish health.
+   const codes=item=>Object.entries(item.lastEventStatuses??{})
+    .filter(([,count])=>count>0).map(([status])=>status);
+   const hardFailure=status=>status==='NETWORK_ERROR'||
+    (/^[45][0-9]{2}$/.test(status)&&status!=='404'&&status!=='429');
+   // Inferred inter-request gaps are not a verified provider schedule.
+   // Only a real 2xx in the last 24 hours can neutralize an inferred
+   // cadence-overdue flag; all actual hard transport errors still fail.
+   const provenConnected=item=>{
+    const at=item.lastAttemptAt;
+    const freshObserved=Number.isSafeInteger(at)&&at<=now&&
+     now-at>=0&&now-at<=24*3600_000;
+    // The Census BFS CSV is a monthly, on-demand chart-history resource.
+    // Its proven 2xx in the existing 14-day observed-host cohort should
+    // not be marked unverified by the generic 36-hour daily-source rule.
+    // This is connectivity only, NOT proof of a refreshed D1 chart.
+    const monthlyBfsEvidence=item.host==='cdn.www.census.gov'&&
+     Number.isSafeInteger(at)&&at<=now&&now-at>=0&&
+     now-at<=15*86400_000&&item.lastOutcome==='success';
+    const eligible=item.state==='normal'||
+     (item.state==='failed'&&item.reasonCode==='LAST_EVENT_HAS_FAILURE')||
+     (item.state==='stale'&&item.reasonCode==='CADENCE_OVERDUE'&&freshObserved)||
+     monthlyBfsEvidence;
+    return eligible&&codes(item).some(s=>/^2[0-9]{2}$/.test(s))&&
+     !codes(item).some(hardFailure);
+   };
+   const normalHosts=repeated.filter(provenConnected).length;
+   const failedHosts=repeated.filter(item=>{
+    const at=item.lastAttemptAt;
+    const lastFresh=Number.isSafeInteger(at)&&at<=now&&
+     now-at>=0&&now-at<=24*3600_000;
+    // A verified fresh 503/network error outranks inferred cadence too;
+    // an ancient failed last contact remains unverified, not current red.
+    const monthlyBfsWindow=item.host==='cdn.www.census.gov'&&
+     Number.isSafeInteger(at)&&at<=now&&now-at>=0&&
+     now-at<=15*86400_000;
+    // A latest real 503/network failure remains red for the same monthly
+    // observation window; do not use schedule inference to hide an error.
+    return (item.state==='failed'||(item.state==='stale'&&lastFresh)||
+     monthlyBfsWindow)&&codes(item).some(hardFailure);
+   }).length;
    http={normal:normalHosts,failed:failedHosts,
     unknown:repeated.length-normalHosts-failedHosts,total:repeated.length};
   }
@@ -86,7 +123,35 @@ function summarizeMonitoredSourceSnapshot(snapshot,now){
 
 const UNKNOWN={status:'unknown',scope:'external-provider-hosts',coverage:'UNVERIFIED',normal:null,failed:null,unknown:null,total:null,items:[]};
 
+
+ // New snapshots contain only counts derived from the PC's existing verdicts.
+ // Keep legacy parsing for old stored observations/tools; do not apply its
+ // cadence, calendar or status-code exceptions to the new projection.
+ function summarizeCommunicationStateSnapshot(snapshot,now){
+  const unavailable=reason=>({...UNKNOWN,checkedAt:snapshot?.observedAt??null,reason});
+  const observed=Date.parse(snapshot?.observedAt??'');
+  if(snapshot?.version!==1||snapshot?.scope!=='monitored-source-endpoints'||
+    snapshot.coverage!=='PARTIAL'||snapshot.inventoryVerified!==true||snapshot.limitedCoverage!==false||
+    !Number.isFinite(now)||!Number.isFinite(observed)||observed>now+60_000)
+   return unavailable('INVALID_COMMUNICATION_PROJECTION');
+  if(now-observed>API_CONNECTION_SNAPSHOT_MAX_AGE_MS)return unavailable('SOURCE_STALE');
+  const line=(x,total)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===4&&
+   ['normal','failed','unknown','total'].every(k=>nonnegative(x[k])&&x[k]<=128)&&
+   x.total>0&&x.normal+x.failed+x.unknown===x.total&&(total===undefined||x.total===total);
+  const api=snapshot.api,http=snapshot.http,monitored=snapshot.monitored;
+  if(!line(api,MONITORED_CALENDAR_SOURCES.length)||!line(monitored,MONITORED_SOURCE_IDS.length)||
+    (http!==null&&!line(http))||['normal','failed','unknown'].some(k=>monitored[k]<api[k]))
+   return unavailable('INVALID_COMMUNICATION_PROJECTION');
+  const status=api.failed||(http?.failed??0)?'partial':api.unknown||!http||http.unknown?'unknown':'healthy';
+  if(status!==snapshot.status)return unavailable('INVALID_COMMUNICATION_PROJECTION');
+  return {version:1,scope:'monitored-source-endpoints',source:snapshot.source,coverage:'PARTIAL',
+   activeInventoryVerified:true,limitedCoverage:false,checkedAt:snapshot.observedAt,status,
+   normal:monitored.normal,failed:monitored.failed,unknown:monitored.unknown,total:monitored.total,
+   api,http,items:[]};
+ }
+
 export function summarizeApiConnectionHealth(snapshot,now=Date.now()){
+ if(snapshot?.source==='PC_COMMUNICATION_STATE_V1')return summarizeCommunicationStateSnapshot(snapshot,now);
  if(snapshot?.scope==='monitored-source-endpoints')return summarizeMonitoredSourceSnapshot(snapshot,now);
  if(!Number.isFinite(now)||snapshot?.version!==1||snapshot.scope!=='external-provider-hosts'||
    snapshot.source!=='PC_COLLECTION_EVENTS_FETCH_WRAPPER'||snapshot.coverage!=='PARTIAL'||
@@ -180,7 +245,7 @@ export async function readApiConnectionHealth(db,now=Date.now()){
   const row=await db.prepare("SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'")
     .bind(API_CONNECTION_HEALTH_KEY).first();
   const summary=summarizeApiConnectionHealth(row?JSON.parse(row.body):null,now);
-  return Response.json(summary,{status:['SOURCE_UNAVAILABLE','INVALID_OBSERVATION','INVALID_ENDPOINT_EVIDENCE','ENDPOINT_EVIDENCE_MISMATCH','MONITORED_INVENTORY_UNVERIFIED','INVALID_MONITORED_EVIDENCE','MONITORED_INVENTORY_INCOMPLETE'].includes(summary.reason)?503:200,headers});
+  return Response.json(summary,{status:['SOURCE_UNAVAILABLE','INVALID_OBSERVATION','INVALID_ENDPOINT_EVIDENCE','ENDPOINT_EVIDENCE_MISMATCH','MONITORED_INVENTORY_UNVERIFIED','INVALID_MONITORED_EVIDENCE','MONITORED_INVENTORY_INCOMPLETE','INVALID_COMMUNICATION_PROJECTION'].includes(summary.reason)?503:200,headers});
  }catch{return Response.json({...UNKNOWN,reason:'SOURCE_UNAVAILABLE'},{status:503,headers});}
 }
 
