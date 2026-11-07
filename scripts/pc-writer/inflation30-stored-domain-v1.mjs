@@ -3,7 +3,7 @@ import {previewInflation19} from './inflation-causal-public-preview-r1.mjs';
 import {previewInflationCandidates7} from './inflation-causal-candidates-public-7-preview-r1.mjs';
 import {loadStoredInflationSeries} from '../../worker/inflation-history-reader.mjs';
 import {calculateInflation30Backcast,normalizeInflation30InputsV2,selectInflation30SnapshotsAsOf,INFLATION30_MIXED_METHOD} from '../../lib/market-score/inflation30-inputs-v2.mjs';
-import {INFLATION30_WEIGHTS} from '../../lib/market-score/inflation30-v1.mjs';
+import {INFLATION30_WEIGHTS,INFLATION30_BACKCAST_POLICY} from '../../lib/market-score/inflation30-v1.mjs';
 import {INFLATION_CAUSAL_19} from '../../lib/inflation-causal-public-catalog.mjs';
 import {INFLATION_CANDIDATES_7} from '../../lib/inflation-causal-candidates-public-7-catalog.mjs';
 import {LEGACY_MARKET_INFLATION_PARTS} from '../../lib/market-score/inflation-legacy-public-domain.mjs';
@@ -86,7 +86,7 @@ export async function calculateStoredInflation30({base,db,now,previous,readLegac
  // every Writer cycle. A later actual PIT point always has display precedence.
  try{
   const prior=verifiedInflationBackcast(previous,asOf);
-  const backcast=prior?.asOfDate===asOf?prior:calculateInflation30Backcast({sources,asOf,now,trend});
+  const backcast=prior?.asOfDate===asOf&&prior.policy===INFLATION30_BACKCAST_POLICY?prior:calculateInflation30Backcast({sources,asOf,now,trend});
   if(backcast)domain.inflationBackcast=backcast;
  }catch{}
  return {domain,status:'READY',missingFactors:[],reasons:{}};
