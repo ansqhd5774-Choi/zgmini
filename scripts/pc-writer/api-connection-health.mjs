@@ -76,6 +76,7 @@ export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=
    hostEventRequests.set(obj.at+'|'+host,request.requests);
    if(success)h.lastSuccessAt=Math.max(h.lastSuccessAt??0,at);
    if(!h.last||h.last.at<=at)h.last={at,outcome:success&&!failures?'success':failures&&!success?'failure':'mixed'};
+   if(h.last?.at===at)h.last.statuses=Object.fromEntries(codes);
   }
  }
  // A separate fixed-path append-only receipt avoids changing the existing
@@ -132,6 +133,7 @@ export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=
     lastAttemptAt:h.last?.at??null,lastSuccessAt:h.lastSuccessAt,
     lastOutcome:h.last?.outcome??'unknown',expectedIntervalMs:cadence};
   });
+ for(const item of items)item.lastEventStatuses=hosts.get(item.host)?.last?.statuses??null;
  const observedEndpointFingerprints=items.reduce((sum,item)=>sum+item.endpointFingerprints,0);
  return {version:1,scope:'external-provider-hosts',source:'PC_COLLECTION_EVENTS_FETCH_WRAPPER',
   coverage:'PARTIAL',observedAt:new Date(now).toISOString(),windowHours:336,
