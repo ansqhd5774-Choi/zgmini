@@ -418,6 +418,11 @@ try{
    const {publishStoredIonq}=await import('./ionq-filing-publication.mjs');
    report.ionqFiling=await publishStoredIonq({pcHome:base,remote,coreDb:config.core,now});
   }catch{report.ionqFiling={status:'UNVERIFIED'};}
+  // #1883: independent SEC history lane; never alter the existing filing result.
+  try{
+   const {publishStoredIonqHistory}=await import('./ionq-financial-history-publication.mjs');
+   report.ionqHistory=await publishStoredIonqHistory({pcHome:base,remote,coreDb:config.core,now});
+  }catch(error){report.ionqHistory={status:'UNVERIFIED',reason:/^IONQ_HISTORY_[A-Z_]+$/.test(error?.message??'')?error.message:'IONQ_HISTORY_PUBLICATION_FAILED'};}
   // Reuse the existing public snapshot table; publish only the bounded display score.
   {
    const W05_SAVED_SIDECARS_AUTO_PUBLICATION_APPROVED=true;
