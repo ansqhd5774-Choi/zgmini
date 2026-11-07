@@ -7,7 +7,7 @@ import {buildCmR1DomainResults} from "../lib/market-score/domain-adapter-r1.mjs"
 import {buildConsumptionC1} from "../lib/market-score/public-domain-producers-r1.mjs";
 import {buildCommoditiesK1R2} from "../lib/market-score/public-domain-producers-r2.mjs";
 import {loadStoredConsumptionR5} from "./consumption-r5-reader.mjs";
-import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';
+import {verifiedConsumptionBackcast,verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {loadEmploymentR54CandidateFromStored,EMPLOYMENT_R54_METHOD} from "../lib/market-score/employment-r54-candidate.mjs";
 import {
   buildDollarFxR54,
@@ -302,7 +302,8 @@ function composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,sto
         : domain.id==='consumption'
           ? (()=>{const d={...domain,methodologyVersion:consumptionDomain?.methodologyVersion??'CONSUMPTION_R65',asOfDate:asOf,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false,...(consumptionDomain?.methodologyVersion==='CONSUMPTION_R65'?{coverageWeight:consumptionDomain.coverageWeight,alternativeWeight:consumptionDomain.alternativeWeight}:{})};
              const consumptionDisplay=verifiedConsumptionGapDisplay({...d,consumptionDisplay:consumptionDomain?.consumptionDisplay},asOf);
-             return consumptionDisplay?{...d,consumptionDisplay}:d;})()
+             const consumptionBackcast=verifiedConsumptionBackcast({...d,consumptionBackcast:consumptionDomain?.consumptionBackcast},asOf);
+             return {...d,...(consumptionDisplay?{consumptionDisplay}:{}),...(consumptionBackcast?{consumptionBackcast}:{})};})()
           : domain);
 
       const publicResult={

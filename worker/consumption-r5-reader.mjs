@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {calculateConsumptionBackcast} from '../lib/market-score/consumption-r65-backcast.mjs';
 import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {marketOperationalStore} from './candidate-market-operational-store.mjs';
 import {calculateConsumptionR5,CONSUMPTION_R5} from '../lib/market-score/consumption-r5.mjs';
@@ -207,6 +208,12 @@ export async function loadStoredConsumptionR5(db,{asOf}={}){
   // A private partial score is not a publicly accepted READY score.
   if(result.status!=='READY')return {...domain,score:null,freshness:'STORED_MONTHLY_R65',sourceStoredAt:input.storedAt,sourceVersion:input.body.sourceVersion};
   if(domain.indicators.slice(0,13).some(row=>!row.availableAt))return unavailable('R5_STORAGE_INVALID');
-  return {...domain,freshness:'STORED_MONTHLY_R65',sourceStoredAt:input.storedAt,sourceVersion:input.body.sourceVersion};
+  let consumptionBackcast=null;
+  try{
+   const {sourceVersion,...payload}=input.body;
+   if(sourceVersion==='CONSUMPTION_R5:'+createHash('sha256').update(JSON.stringify(payload)).digest('hex'))
+    consumptionBackcast=calculateConsumptionBackcast(input.body,{asOf,sourceStoredAt:input.storedAt,currentScore:domain.score});
+  }catch{/* optional chart reconstruction must not block current READY */}
+  return {...domain,freshness:'STORED_MONTHLY_R65',sourceStoredAt:input.storedAt,sourceVersion:input.body.sourceVersion,...(consumptionBackcast?{consumptionBackcast}:{})};
  }catch{return unavailable('R5_STORAGE_INVALID');}
 }
