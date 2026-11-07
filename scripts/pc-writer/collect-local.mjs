@@ -135,6 +135,42 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null,b
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{
+  // Explicit W06 CLI lane: leave legacy Core/BLS/SEC code and reports intact.
+  if(process.argv.includes('--cnn-minute')){
+   const {writeSync,existsSync}=await import('node:fs');
+   const receipt={at:new Date().toISOString(),lane:'cnn-minute',status:'FAILED'};
+   let core,hooks;
+   const originalFetch=globalThis.fetch;
+   try{
+    if(process.argv.slice(2).length!==1)throw Error('CNN_MINUTE_SCOPE_STOP');
+    const base=process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer');
+    const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
+    const config=read(path.join(base,'config.json'));
+    const source=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();
+    if(config.enabled!==true||config.collectionTarget!=='pc'||!/^[0-9a-f]{40}$/.test(source)||config.source!==source)
+     throw Error('CNN_MINUTE_SOURCE_NOT_APPROVED');
+    if(execFileSync('git',['status','--porcelain','--untracked-files=all','--','lib','worker','scripts/pc-writer'],{cwd:root,encoding:'utf8',windowsHide:true}).trim())
+     throw Error('CNN_MINUTE_SOURCE_NOT_APPROVED');
+    const dbFile=path.join(base,'storage','core.sqlite');
+    if(!existsSync(dbFile))throw Error('CNN_MINUTE_CORE_DB_MISSING');
+    core=localDatabase(dbFile);
+    const env={DB:core,DB_CORE:core,ZGMINI_COMPUTE_TARGET:'pc'};
+    hooks=installLocalRuntime(env);
+    const quota=createQuotaFetch({base,originalFetch});
+    globalThis.fetch=quota.fetch;
+    const {collect}=await import('../../worker/feed-collectors/fear-greed.ts');
+    const {refreshPublicFeeds,observeCnnCollector}=await import('../../worker/public-feed-refresh.mjs');
+    const result=await refreshPublicFeeds({env,maxFeedsPerRun:1,cnnMinuteOnly:true,collectors:{'fear-greed':observeCnnCollector(collect)}});
+    Object.assign(receipt,{status:result.status,attempted:result.attempted??0,feeds:result.feeds?.map(({key,status})=>({key,status}))});
+   }catch(error){
+    receipt.reason=/^CNN_MINUTE_[A-Z_]+$/.test(error?.message??'')?error.message:'CNN_MINUTE_COLLECTION_FAILED';
+   }finally{
+    globalThis.fetch=originalFetch;
+    try{hooks?.deregister();}finally{core?.close();}
+   }
+   writeSync(1,JSON.stringify(receipt)+'\n');
+   process.exit(['COMPLETE','PARTIAL','ALREADY_RUNNING'].includes(receipt.status)?0:1);
+  }
   const jobArg=process.argv.find(arg=>arg.startsWith('--job='));
   const job=jobArg?jobArg.slice('--job='.length):null;
   const base=process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer');

@@ -44,6 +44,30 @@ if(publish){
  if(blocked)throw Error(blocked.status);
  execFileSync('git',['diff','--quiet','HEAD','--','worker','lib','scripts/pc-writer'],{cwd:root,stdio:'pipe',windowsHide:true});
 }
+// Explicit saved-only W06 lane; no Core calculation, provider fetch, history DB,
+// Core ledger overwrite, or installation/scheduler effect.
+if(process.argv.includes('--cnn-minute')){
+ if(!publish||process.argv.slice(2).length!==2||process.argv.slice(2).some(arg=>!['--cnn-minute','--publish'].includes(arg)))throw Error('CNN_MINUTE_PUBLICATION_SCOPE_STOP');
+ if(config.source!==source)throw Error('CNN_MINUTE_SOURCE_NOT_APPROVED');
+ const dirty=execFileSync('git',['status','--porcelain','--untracked-files=all','--','lib','worker','scripts/pc-writer'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();
+ if(dirty)throw Error('CNN_MINUTE_SOURCE_NOT_APPROVED');
+ const file=path.join(base,'storage','core.sqlite');
+ if(!fs.existsSync(file))throw Error('CNN_MINUTE_CORE_DB_MISSING');
+ const core=localDatabase(file);
+ const receipt={at:new Date().toISOString(),source,lane:'cnn-minute',providerCalls:0};
+ try{
+  const minuteRemote=client(config,()=>credential(root),{onDiagnostic:diagnostic=>appendD1Diagnostic(base,{runAt:receipt.at,source},diagnostic)});
+  const {publishCnnMinute}=await import('./cnn-observed-archive-publication-r1.mjs');
+  Object.assign(receipt,await publishCnnMinute(core,minuteRemote,config.core));
+  if(receipt.status!=='VERIFIED')process.exitCode=1;
+ }catch(error){
+  receipt.status='FAILED';
+  receipt.error=/^[A-Z0-9_]+$/.test(error.message??'')?error.message:'CNN_MINUTE_PUBLICATION_FAILED';
+  process.exitCode=1;
+ }finally{core.close();}
+ fs.writeSync(1,JSON.stringify(receipt)+'\n');
+ process.exit(receipt.status==='VERIFIED'?0:1);
+}
 const seed=read(path.join(base,'local-seed-progress.json'));
 if(!Object.keys(seed).length||Object.values(seed).some(x=>!x.complete))throw Error('LOCAL_SEED_INCOMPLETE');
 const core=localDatabase(path.join(base,'storage','core.sqlite'));
@@ -412,6 +436,11 @@ try{
   };
   for(const row of outputs){
    await attemptOutput(report,'feed:'+row.feed_key,async()=>{
+    if(row.feed_key==='fear-greed'){
+     const {publishCnnCurrent}=await import('./cnn-observed-archive-publication-r1.mjs');
+     report.cnnCurrentPublication=await publishCnnCurrent(core,remote,config.core);
+     return;
+    }
    const existing=(await remote.query(config.core,"SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'",[row.feed_key])).results[0];
    if(isER1MonthlyFeedKey(row.feed_key)){
     const evidence=er1MonthlyD1Readback(row,existing);
