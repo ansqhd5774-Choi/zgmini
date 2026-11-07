@@ -1,4 +1,22 @@
 import path from 'node:path';
+import {observeCommunicationFetch as observeLocalCommunicationFetch,appendProviderEndpointEvent as appendLocalCommunicationEvent} from './provider-endpoint-fingerprint.mjs';
+import {refreshCommunicationAlerts as refreshLocalCommunicationAlerts} from './local-data-alert.mjs';
+// Compatibility overlay: observe the raw fetch captured by the existing quota factory.
+const collectLocalCommunicationOriginal=collectLocal;
+function flushLocalCommunicationObservation(base,communication,lane){
+ try{if(Object.keys(communication.paths).length)appendLocalCommunicationEvent(base,{at:new Date().toISOString(),communicationPaths:communication.paths});}catch{console.warn('LOCAL_COMMUNICATION_RECEIPT_FAILED');}
+ if(lane!=='cnn-minute')try{refreshLocalCommunicationAlerts(base);}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
+}
+collectLocal=async function(base,options){
+ const rawFetch=globalThis.fetch;
+ const communication=observeLocalCommunicationFetch(rawFetch);
+ globalThis.fetch=communication.fetch;
+ try{return await collectLocalCommunicationOriginal.call(this,base,options);}
+ finally{
+  globalThis.fetch=rawFetch;
+  if(!options?.importOnly)flushLocalCommunicationObservation(base,communication,options?.lane??'core');
+ }
+};
 import {coreCycleIdFromEnv} from './core-cycle-id.mjs';
 import os from 'node:os';
 import {execFileSync} from 'node:child_process';
@@ -142,6 +160,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    const {writeSync,existsSync}=await import('node:fs');
    const receipt={at:new Date().toISOString(),lane:'cnn-minute',status:'FAILED'};
    let core,hooks;
+   const cnnRawFetch=globalThis.fetch;
+   const cnnCommunication=observeLocalCommunicationFetch(cnnRawFetch);
+   globalThis.fetch=cnnCommunication.fetch;
    const originalFetch=globalThis.fetch;
    try{
     if(process.argv.slice(2).length!==1)throw Error('CNN_MINUTE_SCOPE_STOP');
@@ -168,6 +189,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     receipt.reason=/^CNN_MINUTE_[A-Z_]+$/.test(error?.message??'')?error.message:'CNN_MINUTE_COLLECTION_FAILED';
    }finally{
     globalThis.fetch=originalFetch;
+    globalThis.fetch=cnnRawFetch;
+    flushLocalCommunicationObservation(process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer'),cnnCommunication,'cnn-minute');
     try{hooks?.deregister();}finally{core?.close();}
    }
    writeSync(1,JSON.stringify(receipt)+'\n');
