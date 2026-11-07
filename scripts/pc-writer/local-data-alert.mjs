@@ -60,7 +60,7 @@ export function launchLocalWarning(base){
  const detail=path.join(base,'data-alert-status.txt').replaceAll('"','""');
  const active=Object.values(read(path.join(base,'data-alert-state.json'),{active:{}}).active??{});
  const summary=active.map(x=>`${x.label}: ${x.detail??'실패 감지'}`).join(' / ').replace(/[\r\n]/g,' ').slice(0,600).replaceAll('"','""');
- const script='MsgBox "ZGMINI 자료 수집 또는 게시 오류가 감지되었습니다." & vbCrLf & "'+summary+'" & vbCrLf & "기존 정상 자료의 유효기간은 연장하지 않습니다." & vbCrLf & "상세 기록: '+detail+'", 48, "ZGMINI 데이터 경고"\r\n';
+ const script='MsgBox "ZGMINI 자료 수집 또는 게시 오류가 감지되었습니다." & vbCrLf & "표시 시점의 경고: '+summary+'" & vbCrLf & "기존 정상 자료의 유효기간은 연장하지 않습니다." & vbCrLf & "현재 상태(복구 포함): '+detail+'", 48, "ZGMINI 데이터 경고"\r\n';
  fs.writeFileSync(file,Buffer.concat([Buffer.from([255,254]),Buffer.from(script,'utf16le')]));
  const child=spawn(path.join(process.env.SystemRoot??'C:\\Windows','System32','wscript.exe'),['//nologo',file],{windowsHide:true,detached:true,stdio:'ignore'});
  child.on('error',()=>{try{save(path.join(base,'data-alert-delivery.json'),{status:'WINDOW_FAILED',at:Date.now()});}catch{}});
