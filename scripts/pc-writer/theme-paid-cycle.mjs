@@ -83,6 +83,16 @@ export async function runPaidThemeCycle(base,{publish=false,now=Date.now(),sync=
  catch(e){privateStored={status:'PRIVATE_STORE_FAILED',count:output.privateRecords.length,
   code:/^PAID_THEME_PRIVATE_[A-Z_]+$/.test(e?.code??'')?e.code:'PAID_THEME_PRIVATE_STORE_ERROR'};}
  const result={...report,status:'PRIVATE_CALCULATED',sourceLatestDate:phases.sourceLatest,confirmedDate:phases.confirmed,provisionalDate:phases.provisional,expectedIds:output.record.dataQuality.expectedPublicIds,readyIds:output.record.dataQuality.readyPublicIds,pendingIds:output.record.dataQuality.pendingPublicIds,privateResults:output.privateResults,privateStored,acquisition:{chunks:acquisition.acquired,proofs:saved.proofs.length},results:output.results};
+ // D05 verifies final confirmed theme scores from the existing immutable candidate.
+ // This optional readback does not change publication, inputs or D1 writes.
+ if(validPaidThemeRecord(output.record)){
+  try{
+   const {readVerifiedPaidThemeFinalOutputs}=await import('../../lib/score-history/d05-final-theme-candidate-readback-r1.mjs');
+   result.d05FinalOutputReadback=readVerifiedPaidThemeFinalOutputs({
+    candidatePath:candidate,calculatedAtMs:now,now:Date.now(),
+   });
+  }catch{result.d05FinalOutputReadback={status:'UNPROVEN_LOCAL_FINAL_THEME_OUTPUT'};}
+ }
  if(publish&&validPaidThemeRecord(output.record)){const applied=await publishPaidThemeRecord({remote,dbId:config.core,record:output.record,preimage:seed.preimage,now});result.status=applied.status;result.d1Writes=applied.written;result.storedAt=applied.storedAt;result.bodySha256=applied.bodySha256??sha(seed.preimage.body);}
  fs.writeFileSync(path.join(base,'marketparquet-paid','theme-last-run.json'),JSON.stringify(result,null,2)+'\n');return result;
 }
