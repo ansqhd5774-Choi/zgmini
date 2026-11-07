@@ -1,5 +1,6 @@
 // One existing-Core lane for all registered themes. No new Task, Controller or arbitrary shell.
 import fs from 'node:fs';
+import {readCoreConfig} from './core-release-native.mjs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -69,7 +70,7 @@ export async function runPaidThemeCycle(base,{publish=false,now=Date.now(),sync=
  const context=await loadPaidRegistry(dataRoot),acquisition=await sync(base,{symbols:context.symbols});
  if(acquisition.status!=='STORED_READBACK_VERIFIED')return {...report,status:acquisition.status};
  const saved=readPaidHourly(base,context.symbols),phases=choosePaidPhaseDates(saved.series.SPY,{now});
- const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),config=JSON.parse(fs.readFileSync(path.join(base,'config.json')));
+ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),config=readCoreConfig(path.join(base,'config.json'));
  if(publish){const head=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();need(config.enabled===true&&config.collectionTarget==='pc'&&config.source===head,'PAID_THEME_INSTALLED_SOURCE_NOT_APPROVED');execFileSync('git',['diff','--quiet','HEAD','--','scripts/pc-writer','worker','lib'],{cwd:root,windowsHide:true,stdio:'pipe'});}
  const remote=client(config,()=>credential(root)),seed=await readPaidThemeSeeds({registry:context.registry,remote,dbId:config.core});
  const sourceVersion=sha(JSON.stringify({registry:context.registrySha256,proofs:saved.proofs,priceMode:PAID_HOURLY_MODE,phases}));
@@ -82,17 +83,19 @@ export async function runPaidThemeCycle(base,{publish=false,now=Date.now(),sync=
   sourceVersion,registrySha256:context.registrySha256,phases});}
  catch(e){privateStored={status:'PRIVATE_STORE_FAILED',count:output.privateRecords.length,
   code:/^PAID_THEME_PRIVATE_[A-Z_]+$/.test(e?.code??'')?e.code:'PAID_THEME_PRIVATE_STORE_ERROR'};}
- const result={...report,status:'PRIVATE_CALCULATED',sourceLatestDate:phases.sourceLatest,confirmedDate:phases.confirmed,provisionalDate:phases.provisional,expectedIds:output.record.dataQuality.expectedPublicIds,readyIds:output.record.dataQuality.readyPublicIds,pendingIds:output.record.dataQuality.pendingPublicIds,privateResults:output.privateResults,privateStored,acquisition:{chunks:acquisition.acquired,proofs:saved.proofs.length},results:output.results};
- // D05 verifies final confirmed theme scores from the existing immutable candidate.
- // This optional readback does not change publication, inputs or D1 writes.
+ // D05: the immutable theme-* SHA candidate already exists at this point.
+ // Verify final confirmed scores only. A D05 evidence failure cannot block
+ // the approved paid-theme calculation, private store or public CAS lane.
+ let d05FinalOutputReadback={status:'NOT_READY_FINAL_THEME_OUTPUT'};
  if(validPaidThemeRecord(output.record)){
   try{
    const {readVerifiedPaidThemeFinalOutputs}=await import('../../lib/score-history/d05-final-theme-candidate-readback-r1.mjs');
-   result.d05FinalOutputReadback=readVerifiedPaidThemeFinalOutputs({
+   d05FinalOutputReadback=readVerifiedPaidThemeFinalOutputs({
     candidatePath:candidate,calculatedAtMs:now,now:Date.now(),
    });
-  }catch{result.d05FinalOutputReadback={status:'UNPROVEN_LOCAL_FINAL_THEME_OUTPUT'};}
+  }catch{d05FinalOutputReadback={status:'UNPROVEN_LOCAL_FINAL_THEME_OUTPUT'};}
  }
+ const result={...report,d05FinalOutputReadback,status:'PRIVATE_CALCULATED',sourceLatestDate:phases.sourceLatest,confirmedDate:phases.confirmed,provisionalDate:phases.provisional,expectedIds:output.record.dataQuality.expectedPublicIds,readyIds:output.record.dataQuality.readyPublicIds,pendingIds:output.record.dataQuality.pendingPublicIds,privateResults:output.privateResults,privateStored,acquisition:{chunks:acquisition.acquired,proofs:saved.proofs.length},results:output.results};
  // D05 private: record only actual calculated final outputs. The original
  // content-addressed private snapshot may be reused for many clocked cycles.
  // A missing/invalid private receipt must never block the existing public lane.

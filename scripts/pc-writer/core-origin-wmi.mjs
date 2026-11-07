@@ -34,28 +34,35 @@
   var scheduler=new ActiveXObject('Schedule.Service');scheduler.Connect();
   var task=scheduler.GetFolder('\\').GetTask('ZGMINI-PC-Local-Core');
   if(!task.Enabled||Number(task.State)!==4){out(false,'CORE_TASK_NOT_RUNNING',null,0);return;}
-  var running=task.GetInstances(0),count=Number(running.Count),engines={};
-  if(!isFinite(count)||count<0||count>12){out(false,'CORE_TASK_ENGINE_NOT_VISIBLE',null,0);return;}
+  var running=task.GetInstances(0),count=Number(running.Count),engines={},engineCount=0;
+  if(!isFinite(count)||Math.floor(count)!==count||count<0||count>12){out(false,'CORE_TASK_ENGINE_NOT_VISIBLE',null,0);return;}
   for(var i=1;i<=count;i++){
    var engine=Number(running.Item(i).EnginePID);
-   if(isFinite(engine)&&engine>0)engines[String(engine)]=true;
-  }
-  if(count===0){
-   // GetInstances(0) may omit this hidden task. Use the official include-hidden
-   // service view, accepting only the exact running Core path and valid identity.
-   var hidden=scheduler.GetRunningTasks(1),total=Number(hidden.Count);
-   if(!isFinite(total)||total<0||total>256){out(false,'CORE_TASK_ENGINE_NOT_VISIBLE',null,0);return;}
-   for(var h=1;h<=total;h++){
-    var instance=hidden.Item(h),instancePath=String(instance.Path||'').toLowerCase();
-    var guid=String(instance.InstanceGuid||''),enginePid=Number(instance.EnginePID);
-    if(instancePath==='\\zgmini-pc-local-core'&&Number(instance.State)===4&&
-      /^\{[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\}$/i.test(guid)&&
-      isFinite(enginePid)&&enginePid>0&&Math.floor(enginePid)===enginePid){
-     engines[String(enginePid)]=true;count++;
-    }
+   if(isFinite(engine)&&Math.floor(engine)===engine&&engine>0&&!engines[String(engine)]){
+    engines[String(engine)]=true;engineCount++;
    }
   }
-  if(count<1||count>12){out(false,'CORE_TASK_ENGINE_NOT_VISIBLE',null,0);return;}
+  // Same exact-path hidden-task fallback as the Controller runtime probe.
+  // State=RUNNING with GetInstances(0)=0 is not a proven missing Core.
+  // No Task changes, broader process-name matching or invented engine PID.
+  if(engineCount===0){
+   var all=scheduler.GetRunningTasks(1),total=Number(all.Count),seenGuid={},exactCount=0;
+   if(!isFinite(total)||Math.floor(total)!==total||total<0||total>8192){out(false,'CORE_TASK_ENGINE_NOT_VISIBLE',null,0);return;}
+   for(var k=1;k<=total;k++){
+    var rt=all.Item(k);
+    if(String(rt.Path||'').toLowerCase()!=='\\zgmini-pc-local-core')continue;
+    var guid=String(rt.InstanceGuid||'').toLowerCase(),pid=Number(rt.EnginePID);
+    if(!/^\{[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\}$/.test(guid)||
+       seenGuid[guid]||!isFinite(pid)||Math.floor(pid)!==pid||pid<=0||Number(rt.State)!==4){
+     out(false,'CORE_TASK_ENGINE_NOT_VISIBLE',null,0);return;
+    }
+    seenGuid[guid]=true;
+    if(++exactCount>12){out(false,'CORE_TASK_ENGINE_NOT_VISIBLE',null,0);return;}
+    if(!engines[String(pid)]){engines[String(pid)]=true;engineCount++;}
+   }
+   count=exactCount;
+  }
+  if(engineCount===0||count<1){out(false,'CORE_TASK_ENGINE_NOT_VISIBLE',null,0);return;}
   var records={},enumeration=new Enumerator(GetObject('winmgmts:root\\cimv2')
    .ExecQuery('SELECT ProcessId,ParentProcessId,Name,CommandLine,CreationDate FROM Win32_Process'));
   var n=0;

@@ -1,6 +1,7 @@
 import {updateDataAlert} from './local-data-alert.mjs';
 import {progressivePublication,auxiliaryInputCheckpoint} from './progressive-publication.mjs';
 import {collectionPublicationPolicy} from './collection-publication-policy.mjs';
+import {acceptPinnedCycleLock,pinnedCycleMetadata,markPinnedCycleOrigin,cycleOwnerAlive} from './core-release-native.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {newCoreCycleId} from './core-cycle-id.mjs';
@@ -40,12 +41,13 @@ if(process.argv.includes('--cnn-minute')){
  process.exit(['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS','SKIPPED_ACTIVE_COLLECTION'].includes(report.status)?0:1);
 }
 const file=path.join(base,'local-cycle.lock');
+const pinnedCycle=acceptPinnedCycleLock();
 if(fs.existsSync(file)){
- let alive=true;try{process.kill(read(file).pid,0);}catch(error){if(error.code==='ESRCH')alive=false;}
+ let alive=cycleOwnerAlive(read(file));
  if(alive){console.log('LOCAL_CYCLE_RUNNING');process.exit(0);}
  fs.renameSync(file,file+'.interrupted-'+Date.now());
 }
-fs.writeFileSync(file,JSON.stringify({pid:process.pid,at:Date.now()}),{flag:'wx'});
+fs.writeFileSync(file,JSON.stringify({...pinnedCycleMetadata(),pid:process.pid,at:Date.now()}),{flag:'wx'});
 const cycleStartedAt=Date.now(),coreCycleId=newCoreCycleId();
 process.env.ZGMINI_CORE_CYCLE_ID=coreCycleId;
 const coreOrigin=process.argv.includes('--publish')&&!process.argv.includes('--korea')?
@@ -69,6 +71,7 @@ const coreProofFileSha256=Object.fromEntries([
  'core-cycle-id.mjs','core-origin-runtime.mjs','core-origin-wmi.mjs'
 ].map(n=>[n,fileHash(n)]));
 try{
+ if(pinnedCycle)markPinnedCycleOrigin(coreOrigin);
  const lane=process.argv.includes('--korea')?'korea':'core';
  let paidR2DailyStart=null;
  if(lane==='core'&&process.argv.includes('--publish')){
