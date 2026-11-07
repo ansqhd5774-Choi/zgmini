@@ -147,6 +147,8 @@ try{
   attachConsumptionDailyHistory(consumption,storedHistory,new Date(now).toISOString().slice(0,10),oneYearHistoryStart(now));
  }
  attachStoredDomainScoreComparisons(body,storedHistory);
+ const {attachGrowthDailyHistory}=await import('../../worker/growth-r2-daily-history.mjs');
+ attachGrowthDailyHistory(body,storedHistory);
  // Compare published-calculation snapshots from distinct dates, not reconstructed curves.
  const priorRows=(await core.prepare("SELECT snapshot_key,body FROM market_public_snapshots_v1 WHERE snapshot_key!='current' AND snapshot_key<? ORDER BY snapshot_key DESC LIMIT 30").bind(body.asOfDate).all()).results;
  const priorMarket=priorRows.find(row=>/^\d{4}-\d{2}-\d{2}$/.test(row.snapshot_key)&&JSON.parse(row.body).status==='SUCCESS');
