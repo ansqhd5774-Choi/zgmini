@@ -7,9 +7,58 @@ const HOST=/^(?=.{4,180}$)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 const PUBLIC_HOST=host=>HOST.test(host)&&!/(?:^|\.)(?:localhost|local|internal|test|invalid)$/.test(host)&&!/^\d+(?:\.\d+){3}$/.test(host);
 const time=(x,now)=>Number.isSafeInteger(x)&&x>0&&x<=now+60_000?x:null;
 const nonnegative=x=>Number.isSafeInteger(x)&&x>=0;
+const SAFE_STATUS=/^(?:[1-5][0-9]{2}|NETWORK_ERROR|PROVIDER_QUOTA_GUARD)$/;
+const validStatusCounts=(value,requests)=>value===undefined||value===null||
+ (typeof value==='object'&&!Array.isArray(value)&&
+  Object.keys(value).length<=16&&
+  Object.entries(value).every(([k,n])=>SAFE_STATUS.test(k)&&nonnegative(n))&&
+  Object.values(value).reduce((n,x)=>n+x,0)<=requests);
+// The fixed monitored source registry is distinct from historical HTTP hosts.
+// Calendar source groups include official downloads; this is a monitored-source
+// count, not an assertion about all configured API keys or URLs.
+export const MONITORED_CALENDAR_SOURCES=Object.freeze([
+ 'bls','bea','fed','fed_calendar','fed_fomc','census','eia','usda',
+ 'usda_nass','cftc','treasury','tic','eia_epm','nyfed'
+]);
+export const MONITORED_DIRECT_ENDPOINTS=Object.freeze(['earnings_api','dol_eta539']);
+export const MONITORED_SOURCE_IDS=Object.freeze([...MONITORED_CALENDAR_SOURCES,...MONITORED_DIRECT_ENDPOINTS]);
+
+function summarizeMonitoredSourceSnapshot(snapshot,now){
+ const unavailable=reason=>({...UNKNOWN,checkedAt:snapshot?.observedAt??null,reason});
+ const observed=Date.parse(snapshot?.observedAt??'');
+ if(snapshot?.version!==1||snapshot?.source!=='PC_MONITORED_SOURCE_EVIDENCE_V1'||
+   snapshot?.coverage!=='PARTIAL'||snapshot?.scope!=='monitored-source-endpoints'||
+   snapshot?.inventoryVerified!==true||snapshot?.limitedCoverage!==false||
+   !Number.isFinite(observed)||observed>now+60_000||now-observed>API_CONNECTION_SNAPSHOT_MAX_AGE_MS||
+   !Array.isArray(snapshot?.items)||snapshot.items.length!==MONITORED_SOURCE_IDS.length)
+  return unavailable('MONITORED_INVENTORY_UNVERIFIED');
+ const allowed=new Set(MONITORED_SOURCE_IDS),ids=new Set();let normal=0,failed=0,unknown=0;
+ for(const item of snapshot.items){
+  const seenAt=item?.checkedAt===null?null:Date.parse(item?.checkedAt??'');
+  if(!allowed.has(item?.id)||ids.has(item.id)||
+    !['normal','failed','unknown'].includes(item?.state)||
+    (seenAt!==null&&(!Number.isFinite(seenAt)||seenAt>now+60_000||now-seenAt>72*3600_000))||
+    (item.state!=='unknown'&&seenAt===null)||
+    !['CALENDAR_PARSED','EXACT_HTTP_RESPONSE','NO_CURRENT_EVIDENCE'].includes(item?.evidence)||
+    (item.state==='normal'&&item.evidence==='NO_CURRENT_EVIDENCE')||
+    (item.state==='failed'&&item.evidence==='NO_CURRENT_EVIDENCE'))
+   return unavailable('INVALID_MONITORED_EVIDENCE');
+  ids.add(item.id);
+  if(item.state==='normal')normal++;
+  else if(item.state==='failed')failed++;
+  else unknown++;
+ }
+ if(ids.size!==MONITORED_SOURCE_IDS.length)return unavailable('MONITORED_INVENTORY_INCOMPLETE');
+ return {version:1,scope:'monitored-source-endpoints',source:snapshot.source,
+  activeInventoryVerified:true,limitedCoverage:false,coverage:'PARTIAL',
+  checkedAt:snapshot.observedAt,status:failed?'partial':unknown?'unknown':'healthy',
+  normal,failed,unknown,total:MONITORED_SOURCE_IDS.length,items:[]};
+}
+
 const UNKNOWN={status:'unknown',scope:'external-provider-hosts',coverage:'UNVERIFIED',normal:null,failed:null,unknown:null,total:null,items:[]};
 
 export function summarizeApiConnectionHealth(snapshot,now=Date.now()){
+ if(snapshot?.scope==='monitored-source-endpoints')return summarizeMonitoredSourceSnapshot(snapshot,now);
  if(!Number.isFinite(now)||snapshot?.version!==1||snapshot.scope!=='external-provider-hosts'||
    snapshot.source!=='PC_COLLECTION_EVENTS_FETCH_WRAPPER'||snapshot.coverage!=='PARTIAL'||
    !Array.isArray(snapshot.items)||snapshot.items.length>128||
@@ -24,6 +73,7 @@ export function summarizeApiConnectionHealth(snapshot,now=Date.now()){
     (raw.endpointFingerprints!==undefined&&(!nonnegative(raw.endpointFingerprints)||raw.endpointFingerprints>128))||
     (raw.endpointEvidenceDays!==undefined&&(!nonnegative(raw.endpointEvidenceDays)||raw.endpointEvidenceDays>15))||
     !['success','failure','mixed','unknown'].includes(raw.lastOutcome)||
+     !validStatusCounts(raw.lastEventStatuses,raw.requests)||
     (raw.lastAttemptAt!==null&&!time(raw.lastAttemptAt,now))||
     (raw.lastSuccessAt!==null&&!time(raw.lastSuccessAt,now))||
     (raw.expectedIntervalMs!==null&&(!nonnegative(raw.expectedIntervalMs)||raw.expectedIntervalMs<5*60_000||raw.expectedIntervalMs>48*3600_000))){
@@ -39,10 +89,16 @@ export function summarizeApiConnectionHealth(snapshot,now=Date.now()){
   const lastFailure=raw.lastOutcome==='failure'||raw.lastOutcome==='mixed';
   const tooOldWithoutCadence=repeated&&!cadenceSupported&&age>36*3600_000;
   const state=!repeated?'unknown':overdue?'stale':tooOldWithoutCadence?'unknown':lastFailure?'failed':raw.lastOutcome==='success'?'normal':'unknown';
+  const reasonCode=!repeated?'INSUFFICIENT_REPEATED_REQUESTS':
+   overdue?'CADENCE_OVERDUE':
+   tooOldWithoutCadence?'NONPERIODIC_CADENCE_UNVERIFIED':
+   lastFailure?'LAST_EVENT_HAS_FAILURE':
+   state==='unknown'?'OUTCOME_UNVERIFIED':null;
   items.push({host:raw.host,requests:raw.requests,observedDays:raw.observedDays,
     repeated,lastAttemptAt:raw.lastAttemptAt,lastSuccessAt:raw.lastSuccessAt,
     lastOutcome:raw.lastOutcome,expectedIntervalMs:raw.expectedIntervalMs,
-    endpointFingerprints:raw.endpointFingerprints??null,endpointEvidenceDays:raw.endpointEvidenceDays??null,state});
+    endpointFingerprints:raw.endpointFingerprints??null,endpointEvidenceDays:raw.endpointEvidenceDays??null,
+     lastEventStatuses:raw.lastEventStatuses??null,cadenceSupported,reasonCode,state});
  }
  const e=snapshot.endpointObservation;
  const endpointEvidence=e&&e.type==='HTTP_METHOD_PATH_SHA256_PREFIX'&&e.coverage==='PARTIAL'&&
@@ -50,14 +106,33 @@ export function summarizeApiConnectionHealth(snapshot,now=Date.now()){
   (e.observedFingerprintCount===null||nonnegative(e.observedFingerprintCount))&&
   nonnegative(e.observedHostCount)&&e.observedHostCount<=items.length&&
   nonnegative(e.endpointEvidenceEvents)&&nonnegative(e.endpointIncompleteEvents)&&
+  (e.independentObservedFingerprintCount===undefined||e.independentObservedFingerprintCount===null||nonnegative(e.independentObservedFingerprintCount))&&
+  (e.combinedObservedFingerprintCount===undefined||e.combinedObservedFingerprintCount===null||nonnegative(e.combinedObservedFingerprintCount))&&
+  (e.independentObservedHostCount===undefined||(nonnegative(e.independentObservedHostCount)&&e.independentObservedHostCount<=128))&&
+  (e.independentObservedCollectorCount===undefined||(nonnegative(e.independentObservedCollectorCount)&&e.independentObservedCollectorCount<=2))&&
+  (e.independentEvidenceEvents===undefined&&e.independentObservedCollectorCount===undefined||nonnegative(e.independentEvidenceEvents))&&
   items.every(item=>item.endpointFingerprints!==null)
   ?{coverage:'PARTIAL',observedFingerprintCount:e.observedFingerprintCount,
     observedHostCount:e.observedHostCount,endpointIncompleteEvents:e.endpointIncompleteEvents,
+    independentObservedFingerprintCount:e.independentObservedFingerprintCount??null,
+    independentObservedHostCount:e.independentObservedHostCount??0,
+    independentObservedCollectorCount:e.independentObservedCollectorCount??0,
+    independentEvidenceEvents:e.independentEvidenceEvents??0,
+    combinedObservedFingerprintCount:e.combinedObservedFingerprintCount??e.observedFingerprintCount,
     independentCollectorsCovered:false}:null;
  if(e&&!endpointEvidence)return {...UNKNOWN,checkedAt:snapshot.observedAt,reason:'INVALID_ENDPOINT_EVIDENCE'};
  if(endpointEvidence&&
     (endpointEvidence.observedFingerprintCount??0)!==items.reduce((sum,item)=>sum+item.endpointFingerprints,0))
   return {...UNKNOWN,checkedAt:snapshot.observedAt,reason:'ENDPOINT_EVIDENCE_MISMATCH'};
+ if(endpointEvidence){
+  const base=endpointEvidence.observedFingerprintCount??0,additional=endpointEvidence.independentObservedFingerprintCount??0;
+  const combined=endpointEvidence.combinedObservedFingerprintCount??0;
+  if(combined<base||combined<additional||combined>base+additional||
+     (additional===0&&endpointEvidence.independentObservedHostCount>0)||
+     (additional===0&&endpointEvidence.independentObservedCollectorCount>0)||
+     (additional>0&&(!endpointEvidence.independentObservedHostCount||!endpointEvidence.independentObservedCollectorCount)))
+   return {...UNKNOWN,checkedAt:snapshot.observedAt,reason:'ENDPOINT_EVIDENCE_MISMATCH'};
+ }
  const monitored=items.filter(x=>x.repeated);
  const normal=monitored.filter(x=>x.state==='normal').length;
  const failed=monitored.filter(x=>x.state==='failed'||x.state==='stale').length;
@@ -76,6 +151,40 @@ export async function readApiConnectionHealth(db,now=Date.now()){
   const row=await db.prepare("SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'")
     .bind(API_CONNECTION_HEALTH_KEY).first();
   const summary=summarizeApiConnectionHealth(row?JSON.parse(row.body):null,now);
-  return Response.json(summary,{status:['SOURCE_UNAVAILABLE','INVALID_OBSERVATION','INVALID_ENDPOINT_EVIDENCE','ENDPOINT_EVIDENCE_MISMATCH'].includes(summary.reason)?503:200,headers});
+  return Response.json(summary,{status:['SOURCE_UNAVAILABLE','INVALID_OBSERVATION','INVALID_ENDPOINT_EVIDENCE','ENDPOINT_EVIDENCE_MISMATCH','MONITORED_INVENTORY_UNVERIFIED','INVALID_MONITORED_EVIDENCE','MONITORED_INVENTORY_INCOMPLETE'].includes(summary.reason)?503:200,headers});
  }catch{return Response.json({...UNKNOWN,reason:'SOURCE_UNAVAILABLE'},{status:503,headers});}
+}
+
+
+// Public projection: explicit allowlist ONLY. Never serialize raw collector items,
+// provider names, endpoint fingerprints, schedules, errors or request-level times.
+export function publicApiConnectionSummary(internal){
+ const integerOrNull=value=>Number.isSafeInteger(value)&&value>=0&&value<=128?value:null;
+ // Historical HTTP host observations are not a verified roster of active API connections.
+ // Do not show their warning/unknown counts as current API connection failures.
+ const trusted=['active-api-endpoints','monitored-source-endpoints'].includes(internal?.scope)&&
+  internal?.activeInventoryVerified===true&&internal?.limitedCoverage===false;
+ const status=trusted&&['partial','unknown','healthy','stale'].includes(internal?.status)?internal.status:'unknown';
+ const checked=typeof internal?.checkedAt==='string'?Date.parse(internal.checkedAt):NaN;
+ return {
+  version:1,
+  status,
+  coverage:trusted&&internal?.coverage==='PARTIAL'?'PARTIAL':'UNVERIFIED',
+  normal:trusted?integerOrNull(internal?.normal):null,
+  failed:trusted?integerOrNull(internal?.failed):null,
+  unknown:trusted?integerOrNull(internal?.unknown):null,
+  total:trusted?integerOrNull(internal?.total):null,
+  checkedAt:Number.isFinite(checked)?new Date(checked).toISOString():null,
+ };
+}
+
+export async function readPublicApiConnectionHealth(db,now=Date.now()){
+ const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','x-robots-tag':'noindex'};
+ try{
+  const internal=await readApiConnectionHealth(db,now);
+  const value=await internal.json();
+  return Response.json(publicApiConnectionSummary(value),{status:internal.status,headers});
+ }catch{
+  return Response.json(publicApiConnectionSummary(null),{status:503,headers});
+ }
 }
