@@ -137,17 +137,18 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
     result=feed.attempted>0||feed.status!=='COMPLETE'?{...feed,lane:'public-feed'}:await runMarketOperationalRefresh({env,now:Date.now(),fetchImpl:globalThis.fetch,collectors,calculate:async()=>({calculation:'PC_PENDING'})});
    }
   }
-  // IONQ initial intake runs only after the normal Core job; no failure changes its result.
+  // D247: registered issuer intake and refresh use the existing guarded Core lane.
+  let companySubmissions=[];
   if(lane==='core'){
    try{
-    const {collectIonqSubmissionsOnce}=await import('./ionq-submissions-intake.mjs');
-    ionqSubmissions=await collectIonqSubmissionsOnce({base,fetchImpl:globalThis.fetch,secSharedGuard:secGuardOptions.secSharedGuard});
-   }catch{ionqSubmissions={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}
-   // Keep first intake; refresh only the approved retained issuer via the same guarded fetch.
-   try{
-    const {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions}=await import('./company-submissions-core-bridge.mjs');
-    ionqSubmissionsRefresh=await refreshRegisteredCompanySubmissions({base,identity:ACTIVE_COMPANY_SUBMISSIONS[0],initial:ionqSubmissions,guard:inspectSecGuardRuntimeContext(),fetchImpl:globalThis.fetch});
-   }catch{ionqSubmissionsRefresh={status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null};}
+    const {collectRegisteredCompanySubmissions}=await import('./company-submissions-core-bridge.mjs');
+    companySubmissions=await collectRegisteredCompanySubmissions({base,secSharedGuard:secGuardOptions.secSharedGuard,guard:inspectSecGuardRuntimeContext(),fetchImpl:globalThis.fetch});
+    const legacy=companySubmissions.find(x=>x.securityKey==='NYSE|IONQ');
+    if(legacy){ionqSubmissions=legacy.initial;ionqSubmissionsRefresh=legacy.refresh;}
+   }catch{
+    ionqSubmissions={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};
+    ionqSubmissionsRefresh={status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null};
+   }
   }
   // Reports contain statuses only; provider URLs, credentials, and exception messages are excluded.
   const report={at:new Date().toISOString(),lane,status:result.status,job:result.job??null,attempted:result.attempted??null,feeds:result.feeds?.map(({key,status})=>({key,status})),sectorFearGreedEtf:{status:sectorFearGreedEtf.status,providerRequests:sectorFearGreedEtf.providerRequests??0,commonLatest:sectorFearGreedEtf.commonLatest??null,code:sectorFearGreedEtf.code??sectorFearGreedEtf.error??null},providers,quota:quota.summary()};
@@ -155,6 +156,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   report.employmentR6Collection=employmentR6Collection;
   report.ionqSubmissions=ionqSubmissions;
   report.ionqSubmissionsRefresh=ionqSubmissionsRefresh;
+  report.companySubmissions=companySubmissions;
   if(secGuardRuntime)report.secGuardRuntime=secGuardRuntime;
   for(const key of ['phase','reason','sourceStatus'])if(typeof result?.[key]==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(result[key]))report[key]=result[key];
   report.releaseCalendar=releaseCalendar;
