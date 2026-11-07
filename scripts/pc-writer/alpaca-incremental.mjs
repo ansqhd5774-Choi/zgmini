@@ -1,6 +1,7 @@
 import fs from 'node:fs';import path from 'node:path';
 import {loadLocalProviders} from './local-env.mjs';
 export async function collectAlpacaIncremental(base,{fetchImpl=fetch,now=Date.now(),wait=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+ return {status:'EXCLUDED_BY_USER',runRequests:0};
  const file=path.join(base,'local-asset-bubble-r10-alpaca-collection.json'),dir=path.join(base,'asset-r10-alpaca');
  const read=f=>fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):null;
  const save=(f,v)=>{fs.writeFileSync(f+'.tmp',JSON.stringify(v));fs.renameSync(f+'.tmp',f);};
