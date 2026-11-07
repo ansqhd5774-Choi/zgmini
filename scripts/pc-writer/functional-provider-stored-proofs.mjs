@@ -67,12 +67,19 @@ export async function readStoredProviderProofs(core,home,now=Date.now()){
    history.prepare('SELECT COUNT(*) AS n FROM kfg_rev7_daily_series WHERE date=?').get(r.date).n===1)
    for(const host of ['data-dbg.krx.co.kr','ecos.bok.or.kr'])add(host,'API','korea',r.fetched_at,4*86400000);
  }catch{}finally{history?.close();}
- // Membership URL, exact member count and same-session successful calculation.
- try{const u=await one('SELECT trade_date,members_json,member_count,provenance_json FROM market_score_breadth_b1_r3_universe_v1 ORDER BY trade_date DESC LIMIT 1');
+ // Membership acquisition is not a price-session freshness test. Authenticate
+ // the actually consumed universe and its recent retrieval/success receipt.
+ let verifiedUniverseDate=null,verifiedUniverseHash=null;
+ try{const u=await one('SELECT trade_date,members_json,member_count,provenance_json,retrieved_at FROM market_score_breadth_b1_r3_universe_v1 ORDER BY trade_date DESC LIMIT 1');
   const p=JSON.parse(u.provenance_json),members=JSON.parse(u.members_json);
   const r=await one("SELECT status,coverage,completed_at FROM market_score_breadth_b1_r3_runs_v1 WHERE trade_date=? AND status='SUCCESS' ORDER BY completed_at DESC LIMIT 1",[u.trade_date]);
-  if(u.trade_date===session&&new URL(p.sourceUrl).hostname==='raw.githubusercontent.com'&&Array.isArray(members)&&new Set(members).size===u.member_count&&r?.coverage>=.98)
-   add('raw.githubusercontent.com','HTTP','breadth-universe',r.completed_at,4*86400000);
+  const retrieved=stamp(u.retrieved_at),completed=stamp(r?.completed_at);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(u.trade_date)&&u.trade_date<=session&&new URL(p.sourceUrl).hostname==='raw.githubusercontent.com'&&Array.isArray(members)&&members.length>0&&new Set(members).size===u.member_count&&r?.coverage>=.98&&
+   Number.isSafeInteger(retrieved)&&retrieved>0&&retrieved<=completed&&completed<=now&&now-retrieved<=4*86400000){
+   add('raw.githubusercontent.com','HTTP','breadth-universe',retrieved,4*86400000);
+   verifiedUniverseDate=u.trade_date;
+   verifiedUniverseHash=hash([...members].sort());
+  }
  }catch{}
  // A PARTIAL shared consumption job does not imply BEA acquisition failed.
  // Check the original staged batch hash before isolating the missing factors.
@@ -131,11 +138,11 @@ export async function readStoredProviderProofs(core,home,now=Date.now()){
  // The PIT universe is a functional output in its own right. A separate
  // prospective-return benchmark failure must not be labelled S&P transport.
  try{const pit=json(home,'local-breadth-r7-pit-universe.json'),report=json(home,'local-breadth-r7-pit-universe-last-run.json');
-  if(pit?.status==='READY'&&report?.status==='READY'&&pit.currentDate===session&&pit.last===session&&pit.membershipLookAheadSafe===true&&pit.currentUniverseSurvivorshipBiasRemoved===true&&Array.isArray(pit.releaseAudit)&&pit.releaseAudit.length&&pit.releaseAudit.every(x=>new URL(x.url).hostname==='press.spglobal.com')){
+  if(verifiedUniverseDate&&pit?.status==='READY'&&report?.status==='READY'&&report.currentDate===verifiedUniverseDate&&pit.currentDate===verifiedUniverseDate&&pit.last===verifiedUniverseDate&&pit.membershipLookAheadSafe===true&&pit.currentUniverseSurvivorshipBiasRemoved===true&&Array.isArray(pit.releaseAudit)&&pit.releaseAudit.length&&pit.releaseAudit.every(x=>new URL(x.url).hostname==='press.spglobal.com')){
    const digest=hash(pit.events.map(({effectiveDate,action,ticker,sourceUrl,releaseDate})=>({effectiveDate,action,ticker,sourceUrl,releaseDate})));
-   const current=pit.universes.find(x=>x.tradeDate===session)?.members;
-   const rebuilt=reconstructPitUniverses({currentMembers:current,currentDate:session,targetDates:pit.universes.map(x=>x.tradeDate),events:pit.events});
-   if(digest===pit.eventDigest&&hash([...current].sort())===pit.currentMemberHash&&!rebuilt.anomalies.length&&hash(rebuilt.universes)===hash(pit.universes))add('press.spglobal.com','HTTP','pit-universe',report.completedAt,4*86400000);
+   const current=pit.universes.find(x=>x.tradeDate===verifiedUniverseDate)?.members;
+   const rebuilt=reconstructPitUniverses({currentMembers:current,currentDate:verifiedUniverseDate,targetDates:pit.universes.map(x=>x.tradeDate),events:pit.events});
+   if(digest===pit.eventDigest&&pit.currentMemberHash===verifiedUniverseHash&&hash([...current].sort())===pit.currentMemberHash&&!rebuilt.anomalies.length&&hash(rebuilt.universes)===hash(pit.universes))add('press.spglobal.com','HTTP','pit-universe',report.completedAt,4*86400000);
   }
  }catch{}
  return {roles,conclusions};
