@@ -253,6 +253,12 @@ try{
   const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
   const {refreshSavedDeltaR44Output}=await import('./market-calendar-deltascreener-output.mjs');
   report.deltaR44=await refreshSavedDeltaR44Output({store:publicFeedStore(core),now,pcHome:base});
+  // Separate taxonomy projection from the exact stored R44 cohort.
+  await attemptOutput(report,'market-calendar-taxonomy',async()=>{
+   const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
+   const {refreshSavedMarketCalendarTaxonomy}=await import('./market-calendar-taxonomy-output.mjs');
+   report.marketCalendarTaxonomy=await refreshSavedMarketCalendarTaxonomy({store:publicFeedStore(core),now});
+  });
  });
  await attemptOutput(report,'market-calendar-er1-future',async()=>{
   const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
