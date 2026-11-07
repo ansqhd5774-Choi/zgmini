@@ -132,6 +132,7 @@ try{
 
  if(lane==='core'){
   // Separate provisional inputs/output; failures never block the confirmed publisher.
+  if (false) // Retired Alpaca provisional fetch; preserve paid stored Sector calculation.
   spawnSync(process.execPath,[path.join(here,'sector-provisional-cycle.mjs'),'--write-local'],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
   sectorFearGreedR3=spawnSync(process.execPath,[path.join(here,'sector-fear-greed-r3-local-cycle.mjs'),'--write-local'],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
   const sectorFearGreedR3File=path.join(base,'local-sector-fear-greed-r3-last-run.json');
