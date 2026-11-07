@@ -1,7 +1,7 @@
 import {updateDataAlert} from './local-data-alert.mjs';
 import {progressivePublication,auxiliaryInputCheckpoint} from './progressive-publication.mjs';
 import {collectionPublicationPolicy} from './collection-publication-policy.mjs';
-import {acceptPinnedCycleLock,pinnedCycleMetadata,markPinnedCycleOrigin,cycleOwnerAlive} from './core-release-native.mjs';
+import {acceptPinnedCycleLock,pinnedCycleMetadata,markPinnedCycleOrigin,cycleOwnerAlive,coreCompletionLineage} from './core-release-native.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {newCoreCycleId} from './core-cycle-id.mjs';
@@ -384,6 +384,12 @@ try{
  report.coreProcessPid=process.pid;report.coreParentPid=process.ppid;
  report.coreOriginEvidence=coreOrigin.status==='PASS'?'TASK_ENGINE_WMI_CAPTURED_AT_START':'START_ONLY_UNVERIFIED';
  report.coreOriginCode=coreOrigin.code;report.coreNodeCreatedAtMs=coreOrigin.ownerCreatedAtMs;
+ if(lane==='core'&&pinnedCycle)try{
+  const pin=pinnedCycleMetadata();
+  report.coreReleaseExecution={schema:'ZGMINI_CORE_RELEASE_EXECUTION_V1',...pin};
+  report.coreResultLineage=coreCompletionLineage(collection.stdout,publication.stdout,coreCycleId,checkoutSourceAtStart);
+  save(path.join(base,'local-core-completed-last-run.json'),report);
+ }catch{console.warn('CORE_COMPLETION_RECEIPT_UNAVAILABLE');}
  report.nasdaq=nasdaqOutcome;
  report.dow=dowOutcome;
  report.russell=russellOutcome;
