@@ -21,9 +21,15 @@ const stamp=x=>typeof x==='number'?x:Date.parse(x??'');
 function json(home,name){try{const f=path.join(home,name),s=fs.lstatSync(f);if(!s.isFile()||s.isSymbolicLink()||s.size>16000000)return null;const bytes=fs.readFileSync(f),after=fs.statSync(f);return s.size===after.size&&s.mtimeMs===after.mtimeMs?JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,'')):null;}catch{return null;}}
 // Connection evidence follows the exact downloaded anchor consumed by the theme,
 // independently of whether a newer market session has already closed.
+// Both successful publisher paths verify the D1 readback. A newly applied CAS
+// must also carry the producer's exact one-write receipt and body digest.
+export function verifiedPaidReceipt(receipt){
+ return receipt?.status==='UNCHANGED_READBACK_VERIFIED'||
+  (receipt?.status==='D1_CAS_READBACK_VERIFIED'&&receipt.d1Writes===1&&typeof receipt.bodySha256==='string'&&/^[a-f0-9]{64}$/.test(receipt.bodySha256));
+}
 export function verifiedPaidDownloadAnchor(home,theme,now,{dates=paidDates,projection=readPaidProjection}={}){
  const anchor=theme?.sourceLatestDate,at=theme?.storedAt;
- if(theme?.status!=='UNCHANGED_READBACK_VERIFIED'||theme.provider!=='MARKETPARQUET_PAID'||!/^\d{4}-\d{2}-\d{2}$/.test(anchor??'')||theme.confirmedDate!==anchor||!Number.isSafeInteger(at)||at>now||now-at>=4*86400000||!Array.isArray(theme.expectedIds)||!theme.expectedIds.length||!theme.expectedIds.every(id=>theme.readyIds?.includes(id))||theme.pendingIds?.length)return null;
+ if(!verifiedPaidReceipt(theme)||theme.provider!=='MARKETPARQUET_PAID'||!/^\d{4}-\d{2}-\d{2}$/.test(anchor??'')||theme.confirmedDate!==anchor||!Number.isSafeInteger(at)||at>now||now-at>=4*86400000||!Array.isArray(theme.expectedIds)||!theme.expectedIds.length||!theme.expectedIds.every(id=>theme.readyIds?.includes(id))||theme.pendingIds?.length)return null;
  try{for(const type of ['stock_daily','etf_daily']){if(dates(home,type).at(-1)!==anchor)return null;const rows=projection(home,type,anchor);if(!Array.isArray(rows)||!rows.length)return null;}return at;}catch{return null;}
 }
 export async function readStoredProviderProofs(core,home,now=Date.now(),{events=[]}={}){
