@@ -18,9 +18,8 @@ import {overdueRateJob} from './rate-refresh-priority.mjs';
 import {collectSectorFearGreedR3EtfIncremental} from './sector-fear-greed-r3-etf-incremental.mjs';
 import {collectReleaseCalendar} from './release-calendar.mjs';
 
-// A trusted PC host may provide a reviewed shared BLS guard in-process. Direct
-// CLI execution can only load a separately B-provisioned sealed grant; a plain
-// environment/Issue/config toggle does not activate the shared reservation.
+// Shared unregistered BLS reservations require an explicit trusted B host
+// option or an independently sealed CLI grant; no env toggle activates it.
 export async function collectLocal(base,{lane='core',importOnly=false,job=null,blsUnregistered=undefined}={}){
  const core=localDatabase(path.join(base,'storage','core.sqlite'));
  const history=localDatabase(path.join(base,'storage','history.sqlite'));
@@ -59,7 +58,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null,b
      const {runEmploymentR6AutoCollection}=await import('./employment-r6-auto-collection.mjs');
      employmentR6Collection=await runEmploymentR6AutoCollection({
       enabled:true,approvedSource:config.source,runningSource,
-      db:core,fetchImpl:globalThis.fetch,now:()=>new Date(),
+      db:core,env,fetchImpl:globalThis.fetch,now:()=>new Date(),
      });
     }
    }catch(error){
