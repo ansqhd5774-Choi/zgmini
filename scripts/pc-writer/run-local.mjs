@@ -1,9 +1,5 @@
+import {attemptOutput,isER1MonthlyFeedKey,er1MonthlyD1Readback,retainRecentER1Readback,assertER1ReadbackConsistent} from './independent-publication.mjs';
 import {appendD1Diagnostic} from './d1-diagnostics.mjs';
-import {attemptOutput} from './independent-publication.mjs';
-import {assertCompleteMarket} from './market-publication-safety.mjs';
-import {updateDataAlert} from './local-data-alert.mjs';
-import {prepareStagflation,publishStagflation} from './stagflation-publication.mjs';
-import {prepareLatestStagflation,publishLatestStagflation} from './stagflation-latest-publication.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -17,6 +13,7 @@ import {attachStoredDomainScoreComparisons,sameVerifiedLineage} from './market-s
 import {publicationCompatibility,recoverPublication,appendPublicationEvent} from './publication-guard.mjs';
 import {koreaPublicationPlan} from './korea-publication.mjs';
 import {readAssetR10Projection} from './asset-r10-projection.mjs';
+import {preservePreviousR10,R10_RECALCULATED_STATUS} from './asset-r10-refresh-gate.mjs';
 import {buildSupplyR10} from './supply-r10.mjs';
 import {acceptsStoredUpdate} from '../../lib/market-score/live-refresh.mjs';
 import {publishCoreArrowState} from './score-arrow-publication.mjs';
@@ -24,6 +21,10 @@ import {requiresRecessionR3DisplayRefresh} from './recession-r3-refresh.mjs';
 import {requiresLiquidityR2DisplayRefresh} from './liquidity-r2-refresh.mjs';
 import {requiresCreditR2DisplayRefresh} from './credit-r2-refresh.mjs';
 import {requiresDebtHistoryRefresh} from './debt-history-refresh.mjs';
+import {prepareStagflation,publishStagflation} from './stagflation-publication.mjs';
+import {assertCompleteMarket} from './market-publication-safety.mjs';
+import {updateDataAlert} from './local-data-alert.mjs';
+import {prepareLatestStagflation,publishLatestStagflation} from './stagflation-latest-publication.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const base=process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer');
@@ -39,37 +40,6 @@ if(publish){
  const blocked=publicationCompatibility(root,config.source,source,main);
  if(blocked)throw Error(blocked.status);
  execFileSync('git',['diff','--quiet','HEAD','--','worker','lib','scripts/pc-writer'],{cwd:root,stdio:'pipe',windowsHide:true});
-}
-// A bounded, provisional-only invocation of the already approved Writer.
-// It shares the normal source/config/clean checks above, but does not wait for
-// Core SQLite projections, market publication, or the shared market lease.
-// Only the independent IEX D1 key may be written; the normal Writer ledger is
-// deliberately left to the full run-local invocation.
-if(process.argv.includes('--us-provisional-only')){
- const report={at:new Date().toISOString(),source,lane:'US_IEX_PROVISIONAL_EARLY',status:'NOT_ATTEMPTED'};
- try{
-  if(!publish)throw Error('US_PROVISIONAL_PUBLISH_FLAG_REQUIRED');
-  const {prepareUsProvisional,publishUsProvisional}=await import('./us-breadth-provisional-publication.mjs');
-  const prepared=prepareUsProvisional(base);
-  report.inputStatus=prepared.status;
-  if(prepared.prepared){
-   const provisionalRemote=client(config,()=>credential(root),{onDiagnostic:diagnostic=>
-    appendD1Diagnostic(base,{runAt:report.at,source},diagnostic)});
-   report.publication=await publishUsProvisional(provisionalRemote,config.core,prepared);
-   report.status=['VERIFIED','ALREADY_VERIFIED'].includes(report.publication.status)?'VERIFIED':report.publication.status;
-   report.slotEndUtc=prepared.body.slotEndUtc;
-   report.observedCount=prepared.body.observedCount;
-   report.missingCount=prepared.body.missingCount;
-  }else report.status='SKIPPED_NOT_READY';
- }catch(error){
-  report.status='FAILED';
-  report.error=/^[A-Z][A-Z0-9_]{1,100}$/.test(error?.message??'')?error.message:'US_PROVISIONAL_EARLY_PUBLICATION_FAILED';
-  process.exitCode=1;
- }
- report.completedAt=new Date().toISOString();
- save(path.join(base,'local-us-breadth-provisional-early-last-run.json'),report);
- fs.writeSync(1,JSON.stringify(report)+'\n');
- process.exit(process.exitCode??0);
 }
 const seed=read(path.join(base,'local-seed-progress.json'));
 if(!Object.keys(seed).length||Object.values(seed).some(x=>!x.complete))throw Error('LOCAL_SEED_INCOMPLETE');
@@ -100,10 +70,10 @@ try{
  const {projectionWriter}=await import('../../worker/projection-runtime-r52.mjs');
  const {PUBLIC_PROJECTION_KEYS}=await import('../../worker/market-public-projection-store.mjs');
  const now=Date.now();
- // Separate IEX provisional sidecar. The calculation lane never calls Alpaca.
- await attemptOutput(report,'us-breadth-provisional-calculation',async()=>{
-  const {prepareUsProvisional}=await import('./us-breadth-provisional-publication.mjs');
-  report.usProvisional=prepareUsProvisional(base,{now});
+ // Independent US breadth count from already stored and verified source rows.
+ await attemptOutput(report,'us-breadth-calculation',async()=>{
+  const {prepareUsBreadth}=await import('./market-breadth-us-r1.mjs');
+  report.usBreadth=await prepareUsBreadth(core,{now:new Date(now)});
  });
  const marketReady=await attemptOutput(report,'market',async()=>{
  const body=await calculateMarket(root,core,now);
@@ -136,6 +106,7 @@ try{
     domain.previousObservation={date:priorMarket.snapshot_key,currentDate:body.asOfDate,score:old.score};
   }
  }
+ // Validate before replacing even the local current/day snapshot or result file.
  assertCompleteMarket(body);
  await marketOperationalStore(core).writeScore(body,now);
  save(path.join(base,'local-market-result.json'),body);
@@ -155,13 +126,18 @@ try{
  };
  });
  if(!marketReady)report.market={status:'PREVIOUS_RELEASE_PRESERVED'};
+ if(marketReady)await attemptOutput(report,'composite-archive-local',async()=>{
+  const {appendCompositeObservedFromCurrent}=await import('./composite-observed-archive-r1.mjs');
+  report.compositeObserved=await appendCompositeObservedFromCurrent(core,now);
+ });
  // Rate sentiment is a separate stored-data score; never modify the approved Rate R3 domain.
  const {preparePublicRateSentiment,publishPublicRateSentiment}=await import('./rate-sentiment-publication.mjs');
  let rateSentiment={status:'UNAVAILABLE'};await attemptOutput(report,'rate-sentiment-calculation',async()=>{rateSentiment=await preparePublicRateSentiment(core,now);});
  report.rateSentiment={status:rateSentiment.status,observationDate:rateSentiment.observationDate??null,reason:rateSentiment.reason??null};
+ // Separate opt-in projection. Failure does not interrupt existing market/Korea publication.
  let stagflation={status:'DISABLED',prepared:false};
- try{stagflation=await prepareStagflation(core,{enabled:config.stagflationS21Publication===true,now});}catch{stagflation={status:'PARTIAL',prepared:false};}
- report.stagflation={status:stagflation.status,observationMonth:stagflation.body?.observationMonth??null};
+ try{stagflation=await prepareStagflation(core,{enabled:config.stagflationS21Publication===true,now});}catch{stagflation={status:'PARTIAL',prepared:false,reason:'STAGFLATION_PREPARATION_FAILED'};}
+ report.stagflation={status:stagflation.status,observationMonth:stagflation.body?.observationMonth??null,reason:stagflation.reason??null};
  let stagflationLatest={status:'DISABLED',prepared:false};
  try{stagflationLatest=await prepareLatestStagflation(core,{enabled:config.latestStagflationPublication===true,now});}catch{stagflationLatest={status:'PARTIAL',prepared:false};}
  report.stagflationLatest={status:stagflationLatest.status,score:stagflationLatest.body?.score??null};
@@ -179,9 +155,12 @@ try{
   await attemptOutput(report,'projection:'+id,async()=>{
   // Recompute only from saved inputs when the R10 input set is installed.
   // No provider fetch, and failure preserves the previous valid release file.
-  if(id==='assetBubble'&&fs.existsSync(path.join(base,'local-asset-bubble-r10-breadth-research.json'))){
-   try{execFileSync(process.execPath,[path.join(root,'scripts/pc-writer/build-asset-r10-release.mjs')],{cwd:root,stdio:'pipe',windowsHide:true});}
-   catch{report.assetR10Calculation={status:'FAILED_PREVIOUS_RELEASE_PRESERVED'};}
+  const r10InputInstalled=id==='assetBubble'&&fs.existsSync(path.join(base,'local-asset-bubble-r10-breadth-research.json'));
+  if(r10InputInstalled){
+   try{
+    execFileSync(process.execPath,[path.join(root,'scripts/pc-writer/build-asset-r10-release.mjs')],{cwd:root,stdio:'pipe',windowsHide:true});
+    report.assetR10Calculation={status:R10_RECALCULATED_STATUS};
+   }catch{report.assetR10Calculation={status:'FAILED_PREVIOUS_RELEASE_PRESERVED'};}
   }
   const scope={...env,DB:id==='koreaFearGreed'?history:core};
   let r10=null;
@@ -191,6 +170,13 @@ try{
   }
   if(id==='supplyShock'&&r10)report.supplyR10={status:r10.status,reason:r10.reason??null,score:r10.payload?.score??null,scoreObservationMonth:r10.payload?.scoreObservationMonth??null};
   if(id==='assetBubble'&&r10)report.assetR10={status:r10.status,reason:r10.reason??null,reasons:r10.reasons??[]};
+  // A valid *previous* release is not proof that the current R10 calculation
+  // succeeded. Keep it intact, but never stamp or republish it as fresh.
+  if(preservePreviousR10({inputInstalled:r10InputInstalled,calculationStatus:report.assetR10Calculation?.status,projectionStatus:r10?.status})){
+   report.assetR10={status:'PREVIOUS_RELEASE_PRESERVED',reason:report.assetR10Calculation?.status==='FAILED_PREVIOUS_RELEASE_PRESERVED'?'R10_RELEASE_CALCULATION_FAILED':'R10_RELEASE_NOT_READY'};
+   report.projections.push({id,status:'PREVIOUS_RELEASE_PRESERVED'});
+   return;
+  }
   if(id==='supplyShock'&&r10?.status!=='READY'){
    report.projections.push({id,status:'PREVIOUS_RELEASE_PRESERVED'});
    return;
@@ -205,7 +191,8 @@ try{
   const recessionR3Refresh=id==='recession'&&requiresRecessionR3DisplayRefresh(envelope);
   const liquidityR2Refresh=id==='liquidityCrisis'&&requiresLiquidityR2DisplayRefresh(envelope);
   const creditR2Refresh=id==='creditRisk'&&requiresCreditR2DisplayRefresh(envelope);
-  if(p?.status!=='READY'||p.sourceVersion!==checkpoint.sourceVersion||p.sourceStoredAt!==checkpoint.sourceStoredAt||recessionR3Refresh||liquidityR2Refresh||creditR2Refresh||(id==='debtRisk'&&requiresDebtHistoryRefresh(envelope))){
+  const debtHistoryRefresh=id==='debtRisk'&&requiresDebtHistoryRefresh(envelope);
+  if(p?.status!=='READY'||p.sourceVersion!==checkpoint.sourceVersion||p.sourceStoredAt!==checkpoint.sourceStoredAt||recessionR3Refresh||liquidityR2Refresh||creditR2Refresh||debtHistoryRefresh){
    const input=r10?.status==='READY'?null:await loadProjectionSource(id,scope,{now:checkpoint.sourceStoredAt});
    const payload=r10?.status==='READY'?r10.payload:await builders[id](input);
    await projectionWriter(core).write(id,payload,Date.now(),checkpoint);
@@ -242,11 +229,16 @@ try{
    report.market={...report.market,...(previous>now?{status:'REMOTE_NEWER_PRESERVED',storedAt:previous}:await publishMarket(remote,config.core,read(path.join(base,'local-market-result.json')),now,lease,previous,path.join(base,'local-market-ledger.json')))};
   }finally{await releaseMarket(remote,config.core,lease);}
   });
-  if(report.usProvisional?.prepared)await attemptOutput(report,'us-breadth-provisional-publication',async()=>{
-   const {publishUsProvisional}=await import('./us-breadth-provisional-publication.mjs');
-   report.usProvisional.publication=await publishUsProvisional(remote,config.core,report.usProvisional,{now});
+  await attemptOutput(report,'composite-observed-publication',async()=>{
+   const {publishCompositeObservedArchive}=await import('./composite-observed-archive-r1.mjs');
+   report.compositeObservedPublication=await publishCompositeObservedArchive(core,remote,config.core);
   });
-  else report.usProvisional={...(report.usProvisional??{status:'UNAVAILABLE'}),publication:'SKIPPED_NOT_READY'};
+  // US-only stored display counts; source gaps preserve the prior verified record.
+  if(report.usBreadth?.prepared)await attemptOutput(report,'us-breadth-publication',async()=>{
+   const {publishUsBreadth}=await import('./market-breadth-us-r1.mjs');
+   report.usBreadth.publication=await publishUsBreadth(remote,config.core,report.usBreadth,{now});
+  });
+  else report.usBreadth={...(report.usBreadth??{status:'UNAVAILABLE'}),publication:'SKIPPED_NOT_READY'};
   // Explicit allowlist: publish display outputs only, never provider input/history rows.
   for(const {id,status} of report.projections){
    if(status!=='LOCAL_READY')continue;
@@ -280,13 +272,14 @@ try{
     report.inflation19=await publishInflation19Auto({pcHome:base,remote,coreDb:config.core});
    });
   }
-  await attemptOutput(report,'inflation-19-publication',async()=>{
-   const {publishInflation19Auto}=await import('./inflation-causal-public-auto-publication-r1.mjs');
-   report.inflation19=await publishInflation19Auto({pcHome:base,remote,coreDb:config.core});
+  // Approved seven-row research sidecar; isolated from the legacy 19 and scores.
+  await attemptOutput(report,'inflation-7-publication',async()=>{
+   const {publishInflationCandidates7Auto}=await import('./inflation-causal-candidates-public-7-auto-publication-r1.mjs');
+   report.inflation7=await publishInflationCandidates7Auto({pcHome:base,remote,coreDb:config.core});
   });
   // Reuse the existing public snapshot table; publish only the bounded display score.
   await attemptOutput(report,'rate-sentiment-publication',async()=>{report.rateSentiment.publication=(await publishPublicRateSentiment(remote,config.core,rateSentiment)).status;});
-  try{report.stagflation.publication=(await publishStagflation(remote,config.core,stagflation)).status;}catch{report.stagflation.publication='UNVERIFIED';}
+  try{report.stagflation.publication=(await publishStagflation(remote,config.core,stagflation)).status;}catch(error){report.stagflation.publication='UNVERIFIED';report.stagflation.reason=/^STAGFLATION_[A-Z_]+$/.test(error.message??'')?error.message:'STAGFLATION_PUBLICATION_FAILED';}
   try{report.stagflationLatest.publication=await publishLatestStagflation(remote,config.core,stagflationLatest);}catch{report.stagflationLatest.publication={status:'UNVERIFIED'};}
   await attemptOutput(report,'korea-publication',async()=>{
   const koreaOutput=await history.prepare('SELECT * FROM kfg_rev7_snapshots ORDER BY date DESC LIMIT 1').first();
@@ -301,21 +294,51 @@ try{
   }
   });
   const outputs=(await core.prepare("SELECT * FROM public_feed_snapshots_v1 WHERE kind='output' AND snapshot_key='current'").all()).results;
+  const er1FeedReadbacks=[];
+  const recordER1Readback=(row,d1Row)=>{
+   if(!isER1MonthlyFeedKey(row.feed_key))return null;
+   return retainRecentER1Readback(er1FeedReadbacks,er1MonthlyD1Readback(row,d1Row));
+  };
   for(const row of outputs){
    await attemptOutput(report,'feed:'+row.feed_key,async()=>{
    const existing=(await remote.query(config.core,"SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'",[row.feed_key])).results[0];
-   if(existing?.stored_at>=row.stored_at)return;
-   if(existing&&!acceptsStoredUpdate(JSON.parse(existing.body),JSON.parse(row.body)))return;
+   if(existing?.stored_at>=row.stored_at){
+    assertER1ReadbackConsistent(recordER1Readback(row,existing));return;
+   }
+   if(existing&&!acceptsStoredUpdate(JSON.parse(existing.body),JSON.parse(row.body))){
+    recordER1Readback(row,existing);return;
+   }
    await remote.request(config.core,[{sql:"INSERT INTO public_feed_snapshots_v1(kind,feed_key,snapshot_key,body,stored_at) VALUES('output',?,'current',?,?) ON CONFLICT(kind,feed_key,snapshot_key) DO UPDATE SET body=excluded.body,stored_at=excluded.stored_at WHERE excluded.stored_at>public_feed_snapshots_v1.stored_at",params:[row.feed_key,row.body,row.stored_at]}]);
    const check=(await remote.query(config.core,"SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'",[row.feed_key])).results[0];
+   recordER1Readback(row,check);
    if(check?.stored_at!==row.stored_at||check?.body!==row.body)throw Error('LOCAL_FEED_PUBLICATION_MISMATCH');
+   });
+  }
+  // Independent, bounded publication lane for PC-archived real CNN scores.
+  // A missing archive is valid until a new verified observation is collected.
+  await attemptOutput(report,'cnn-observed-archive',async()=>{
+   const {publishCnnObservedArchive}=await import('./cnn-observed-archive-publication-r1.mjs');
+   report.cnnObservedArchive=await publishCnnObservedArchive(core,remote,config.core);
+  });
+  // Explicit opt-in only. R6 reads the approved Core and publishes a separate
+  // stored 1Y snapshot; its failure cannot interrupt existing market outputs.
+  report.employmentR6OneYear={status:'DISABLED'};
+  if(config.employmentR6OneYearAutoPublication===true){
+   await attemptOutput(report,'employment-r6-one-year-publication',async()=>{
+    const {runEmploymentR6AutoPublication}=await import('./employment-r6-auto-publication.mjs');
+    report.employmentR6OneYear=await runEmploymentR6AutoPublication({
+     enabled:true,pcHome:base,approvedSource:config.source,runningSource:source,
+     remote,dbId:config.core,now,
+    });
    });
   }
   await attemptOutput(report,'arrows',async()=>{report.scoreArrows=await publishCoreArrowState(remote,config.core);});
   report.remote=remote.stats;
-  save(path.join(base,'local-publication-ledger.json'),{status:report.failures?.length?'PARTIAL':'VERIFIED',source,at:Date.now()});
+  save(path.join(base,'local-publication-ledger.json'),{status:report.failures?.length?'PARTIAL':'VERIFIED',
+   source,at:Date.now(),er1FeedReadbacks});
  }
  report.status=report.failures?.length?(publish?'VERIFIED_WITH_GAPS':'DRY_RUN_PARTIAL'):publish?'VERIFIED':'DRY_RUN_PASS';
  if(report.failures?.length)process.exitCode=1;
 }catch(error){report.status='FAILED';report.error=/^[A-Z0-9_]+$/.test(error.message??'')?error.message:error.code??'LOCAL_WRITER_FAILED';process.exitCode=1;}
-finally{globalThis.fetch=originalFetch;console.warn=originalWarn;hook.deregister();core.close();history.close();save(path.join(base,'local-writer-last-run.json'),report);if(publish)appendPublicationEvent(base,{at:report.at,source,status:report.status,error:report.error??null,recovery:report.recovery?.outcome??null});if(publish)try{updateDataAlert(base,{key:'publication',failed:report.status!=='VERIFIED'});}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}console.log(JSON.stringify(report));}
+finally{globalThis.fetch=originalFetch;console.warn=originalWarn;hook.deregister();core.close();history.close();save(path.join(base,'local-writer-last-run.json'),report);if(publish){appendPublicationEvent(base,{at:report.at,source,status:report.status,error:report.error??null,recovery:report.recovery?.outcome??null});try{updateDataAlert(base,{key:'publication',failed:report.status!=='VERIFIED'});}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}}console.log(JSON.stringify(report));}
+
