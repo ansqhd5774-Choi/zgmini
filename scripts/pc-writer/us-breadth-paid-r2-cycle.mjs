@@ -139,24 +139,35 @@ async function runPaidUsR2StoredCycleImpl(base,{
   };
 }
 
-// Existing Core already invokes this entrypoint after the stock archive lane.
-// Preserve the US result and keep Nasdaq's optional work and errors separate.
+// Existing Core invokes this entrypoint after the stock archive lane.
+// A stock calculation error must not suppress independent stored ETF work.
+// A missing shared budget blocks only additional provider collection.
 export async function runPaidUsR2StoredCycle(base,options={}){
- const result=await runPaidUsR2StoredCycleImpl(base,options);
- if(options.publish!==true||options.store!=null)return result;
+ try{
+  return await runPaidUsR2StoredCycleImpl(base,options);
+ }finally{
+  if(options.publish===true&&options.store==null)await runOptionalNasdaq(base,options);
+ }
+}
+async function runOptionalNasdaq(base,options){
  try{
   const {takeRemainingPaidCoreBudget}=await import('./marketparquet-paid-store.mjs');
   const budget=takeRemainingPaidCoreBudget(base);
-  if(budget===null||!checkApprovedPcRuntime(base).ok)return result;
+  const approved=checkApprovedPcRuntime(base);
+  if(!approved.ok){
+   console.log('NASDAQ_ETF '+JSON.stringify({status:approved.status,d1Writes:0,providerCalls:0}));
+   return;
+  }
   const now=options.now??Date.now();
-  if(budget>0){
+  if(Number.isSafeInteger(budget)&&budget>0&&budget<=40){
    try{
     const {backfillPaidEtfMarketHistory}=await import('./etf-market-fear-greed-stored-r2.mjs');
     console.log('NASDAQ_ETF_BACKFILL '+JSON.stringify(await backfillPaidEtfMarketHistory(base,{budget,now})));
    }catch{console.warn('NASDAQ_ETF_BACKFILL_FAILED_PREVIOUS_INPUTS_PRESERVED');}
+  }else{
+   console.log('NASDAQ_ETF_BACKFILL '+JSON.stringify({status:budget===0?'BUDGET_EXHAUSTED':'BUDGET_UNVERIFIED_NO_COLLECTION',downloaded:0}));
   }
   const {runPaidEtfNasdaqCycle}=await import('./etf-market-fear-greed-cycle-r2.mjs');
   console.log('NASDAQ_ETF '+JSON.stringify(await runPaidEtfNasdaqCycle(base,{now})));
  }catch{console.warn('NASDAQ_ETF_OUTCOME_UNVERIFIED');}
- return result;
 }
