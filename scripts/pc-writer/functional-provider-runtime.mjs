@@ -33,6 +33,29 @@ function readJson(base,relative){
   return JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
  }catch{return null;}
 }
+// Removal is an observed lifecycle change, never a forged successful response.
+// Re-registration immediately restores the active source even with an old receipt.
+export function readConfiguredGmhScope(home,now=Date.now()){
+ try{
+  const root=path.dirname(home),dir=path.join(root,'theme-config','definitions'),names=fs.readdirSync(dir);
+  if(names.length>128||names.some(n=>!/^[a-z][a-z0-9-]{0,47}\.json$/.test(n)))throw Error('REGISTRATION_SCOPE_UNVERIFIED');
+  const registrations=names.map(n=>{const d=readJson(dir,n);if(!d||d.id!==n.slice(0,-5)||typeof d.provider!=='string')throw Error('REGISTRATION_UNVERIFIED');return d;});
+  const result={registrations,retirement:null};
+  if(registrations.some(d=>d.provider==='getmarkethistory'))return result;
+  const receipt=readJson(root,'theme-config/retired/getmarkethistory-1980.json');
+  if(receipt?.schema!=='ZGMINI_UNUSED_PROVIDER_RETIREMENT_V1'||receipt.host!=='getmarkethistory.com'||receipt.method!=='API'||
+   receipt.retirementReason!=='OWNER_POLICY'||receipt.registrationId!=='ai-software'||receipt.archiveFile!=='ai-software-1980-20261207.json'||
+   receipt.noPublicPublication!==true||!Number.isSafeInteger(receipt.retiredAt)||receipt.retiredAt<=0||receipt.retiredAt>now||
+   !/^[a-f0-9]{64}$/.test(receipt.definitionSha256??'')||fs.existsSync(path.join(root,'theme-config','public-approvals','ai-software.json')))return result;
+  const file=path.join(root,'theme-config','retired',receipt.archiveFile),before=fs.lstatSync(file);
+  if(!before.isFile()||before.isSymbolicLink()||before.size>8*1024*1024)return result;
+  const bytes=fs.readFileSync(file),after=fs.statSync(file),original=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
+  if(before.size!==after.size||before.mtimeMs!==after.mtimeMs||sha(bytes)!==receipt.definitionSha256||
+   original.id!=='ai-software'||original.provider!=='getmarkethistory')return result;
+  result.retirement={host:receipt.host,method:receipt.method,retirementReason:'OWNER_POLICY',retiredAt:receipt.retiredAt,retirementVerified:true};
+  return result;
+ }catch{return {registrations:null,retirement:null};}
+}
 export function readFunctionalCollectionEvents(home){
  let fd;
  try{const file=path.join(home,'collection-events.jsonl'),s=fs.lstatSync(file);
@@ -46,12 +69,13 @@ export function readFunctionalCollectionEvents(home){
 }
 // Source-specific consumer success is reused; HTTP status alone never proves
 // parsing, persistence or output. An unlinked role stays UNKNOWN.
-export function assembleRuntimeProviderEvidence({events=[],jobs={},calendar=null,paid={},sources=[],storedRoles=[],tasks,observedHosts=[],now=Date.now()}={}){
+export function assembleRuntimeProviderEvidence({events=[],jobs={},calendar=null,paid={},sources=[],storedRoles=[],retirements=[],tasks,observedHosts=[],now=Date.now()}={}){
  const roster=providerRoleDefinitions.map(([method,host,roles])=>({method,host,requiredRoles:[...roles],lifecycle:'ACTIVE'}));
  // The installed consumer is RATE_R2_PROVIDER_URLS.h15Nominal/h15Real,
  // not the FRED macro API. Keep the historical audit separate from this binding.
  roster.find(x=>x.host==='www.federalreserve.gov').requiredRoles=['fed-calendar','fed-monthly-calendar','fed-fomc-calendar','rates'];
  roster.find(x=>x.host==='getmarkethistory.com').requiredRoles=['configured-theme-history'];
+ for(const r of retirements){const row=roster.find(x=>x.host===r.host&&x.method===r.method);if(row)Object.assign(row,{lifecycle:'RETIRED',retirementReason:r.retirementReason,retiredAt:r.retiredAt,retirementVerified:r.retirementVerified});}
  const evidence=[],known=new Set(roster.map(r=>r.host));
  const currentEvents=events.filter(e=>stamp(e.at)>now-14*86400000&&stamp(e.at)<=now);
  const unknownHosts=[...new Set([...observedHosts,...currentEvents.flatMap(e=>Object.keys(e.providers??{}))])].filter(h=>!known.has(h));
@@ -115,17 +139,18 @@ export async function buildRuntimeProviderEvidence(core,base,now=Date.now(),{tas
   ['gscpi','pce','consumption','stocks','production','refining','imports','exports','supplied'].every(key=>Array.isArray(r10.sources[key])&&r10.sources[key].length>=180)&&
   now>=r10.sourceStoredAt&&now-r10.sourceStoredAt<7*86400000;
  if(r10Complete)for(const [host,role] of [['www.frbsf.org','supply-r10'],['www.newyorkfed.org','gscpi'],['www.eia.gov','supply-r10'],['fred.stlouisfed.org','supply-consumption']])storedRoles.push({host,method:'HTTP',role,at:r10.sourceStoredAt,validFor:7*86400000,verified:true});
- // An unrelated, still-enabled configured theme continues to use GMH even
- // after the obsolete ETF Task is retired. Do not remove that active source.
+ // Discover the real registration set. Explicit unused-source retirement is
+ // honored only with its preserved definition and no remaining live caller.
+ const configured=readConfiguredGmhScope(home,now);
  try{
-  const root=path.dirname(home),definitions=path.join(root,'theme-config','definitions');
-  for(const name of fs.readdirSync(definitions).filter(n=>/^[a-z][a-z0-9-]{0,47}\.json$/.test(n)).slice(0,128)){
-   const definition=readJson(definitions,name);if(definition?.provider!=='getmarkethistory')continue;
-   const stateRoot=path.join(root,'themes','registered-'+name.slice(0,-5),'state');
+  const root=path.dirname(home);
+  for(const definition of configured.registrations??[]){
+   if(definition.provider!=='getmarkethistory')continue;
+   const stateRoot=path.join(root,'themes','registered-'+definition.id,'state');
    const candidates=fs.readdirSync(stateRoot).filter(n=>/^collection-[a-f0-9]{16}\.json$/.test(n)).slice(0,512)
     .map(n=>({name:n,mtime:fs.statSync(path.join(stateRoot,n)).mtimeMs})).sort((a,b)=>b.mtime-a.mtime);
    const state=candidates.length?readJson(stateRoot,candidates[0].name):null;
-   if(state?.themeId==='registered-'+name.slice(0,-5)&&stamp(state.failedAt)<=now&&/^HTTP_[45]\d\d$/.test(state.reason??''))storedRoles.push({host:'getmarkethistory.com',method:'API',role:'configured-theme-history',at:now,verdict:'FAILED',verified:false});
+   if(state?.themeId==='registered-'+definition.id&&stamp(state.failedAt)<=now&&/^HTTP_[45]\d\d$/.test(state.reason??''))storedRoles.push({host:'getmarkethistory.com',method:'API',role:'configured-theme-history',at:now,verdict:'FAILED',verified:false});
   }
  }catch{}
  const manifests=[...(readJson(home,'supply-r10/manifest.json')??[]),...(readJson(home,'supply-r10/extra-manifest.json')??[])];
@@ -137,5 +162,5 @@ export async function buildRuntimeProviderEvidence(core,base,now=Date.now(),{tas
    if(s.isFile()&&!s.isSymbolicLink()&&s.size<=8*1024*1024&&sha(fs.readFileSync(file))===item.sha256&&Array.isArray(rows)&&rows.length>=180)sources.push({host:bind[0],role:bind[1],at:item.collectedAt,verified:true});
   }catch{}
  }
- return assembleRuntimeProviderEvidence({events:readFunctionalCollectionEvents(home),jobs,calendar,paid,sources,storedRoles,tasks:taskReader(),observedHosts,now});
+ return assembleRuntimeProviderEvidence({events:readFunctionalCollectionEvents(home),jobs,calendar,paid,sources,storedRoles,retirements:configured.retirement?[configured.retirement]:[],tasks:taskReader(),observedHosts,now});
 }
