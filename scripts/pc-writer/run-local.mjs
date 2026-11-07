@@ -440,6 +440,11 @@ try{
    const {publishStoredIonqSupplemental}=await import('./ionq-supplemental-publication.mjs');
    report.ionqSupplemental=await publishStoredIonqSupplemental({pcHome:base,remote,coreDb:config.core,now});
   });
+  // #1883: stored SEC filing list, independent of the three financial outputs.
+  try{
+   const {ACTIVE_COMPANY_SUBMISSIONS,publishRegisteredCompanySubmissions}=await import('./company-submissions-core-bridge.mjs');
+   report.ionqSubmissions=await publishRegisteredCompanySubmissions({base,identity:ACTIVE_COMPANY_SUBMISSIONS[0],remote,coreDb:config.core,now});
+  }catch{report.ionqSubmissions={status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',providerCalls:0,d1Writes:null};}
   // Reuse the existing public snapshot table; publish only the bounded display score.
   {
    const W05_SAVED_SIDECARS_AUTO_PUBLICATION_APPROVED=true;

@@ -88,6 +88,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   let deltaScreener={status:'SKIPPED_KOREA_LANE',providerRequests:0};
   let employmentR6Collection={status:'DISABLED',providerRequests:0};
   let ionqSubmissions={status:'SKIPPED_NON_CORE',providerRequests:0};
+  let ionqSubmissionsRefresh={status:'SKIPPED_NON_CORE',providerRequests:0};
   if(lane==='korea')result=await refreshKoreaRev7({env:{...env,DB:history},store:new Rev7D1Store(history,{leaseMs:600000}),now:new Date(),maxDates:1,deferCalculation:true});
   else{
    // This side lane is inert unless the installed PC config explicitly opts in
@@ -142,12 +143,18 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
     const {collectIonqSubmissionsOnce}=await import('./ionq-submissions-intake.mjs');
     ionqSubmissions=await collectIonqSubmissionsOnce({base,fetchImpl:globalThis.fetch,secSharedGuard:secGuardOptions.secSharedGuard});
    }catch{ionqSubmissions={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}
+   // Keep first intake; refresh only the approved retained issuer via the same guarded fetch.
+   try{
+    const {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions}=await import('./company-submissions-core-bridge.mjs');
+    ionqSubmissionsRefresh=await refreshRegisteredCompanySubmissions({base,identity:ACTIVE_COMPANY_SUBMISSIONS[0],initial:ionqSubmissions,guard:inspectSecGuardRuntimeContext(),fetchImpl:globalThis.fetch});
+   }catch{ionqSubmissionsRefresh={status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null};}
   }
   // Reports contain statuses only; provider URLs, credentials, and exception messages are excluded.
   const report={at:new Date().toISOString(),lane,status:result.status,job:result.job??null,attempted:result.attempted??null,feeds:result.feeds?.map(({key,status})=>({key,status})),sectorFearGreedEtf:{status:sectorFearGreedEtf.status,providerRequests:sectorFearGreedEtf.providerRequests??0,commonLatest:sectorFearGreedEtf.commonLatest??null,code:sectorFearGreedEtf.code??sectorFearGreedEtf.error??null},providers,quota:quota.summary()};
   report.coreCycleId=coreCycleIdFromEnv();
   report.employmentR6Collection=employmentR6Collection;
   report.ionqSubmissions=ionqSubmissions;
+  report.ionqSubmissionsRefresh=ionqSubmissionsRefresh;
   if(secGuardRuntime)report.secGuardRuntime=secGuardRuntime;
   for(const key of ['phase','reason','sourceStatus'])if(typeof result?.[key]==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(result[key]))report[key]=result[key];
   report.releaseCalendar=releaseCalendar;

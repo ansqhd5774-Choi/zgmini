@@ -1,0 +1,34 @@
+// #1883 D246-5: reuse existing Core and Writer lanes, no task or network client.
+import fs from 'node:fs';
+import path from 'node:path';
+import {refreshCompanySubmissions} from '../../lib/company-submissions-refresh.mjs';
+import {IONQ_SUBMISSIONS_IDENTITY,companySubmissionsNamespace} from '../../lib/ionq-submissions-public.mjs';
+import {createStoredCompanySubmissionsRefreshStore} from './company-submissions-refresh-store.mjs';
+import {publishStoredCompanySubmissions} from './company-submissions-publication-store.mjs';
+// Only the previously verified and authorized IONQ pilot is registered.
+// #6742 actual UTC observation 2026-12-10; do not fabricate a newer identity date.
+export const ACTIVE_COMPANY_SUBMISSIONS=Object.freeze([Object.freeze({...IONQ_SUBMISSIONS_IDENTITY,asOf:'2026-12-10',sourceSymbols:Object.freeze(['IONQ'])})]);
+function targetFor(base,identity){
+ if(!path.isAbsolute(base??''))throw Error('SUBMISSIONS_CORE_SCOPE_INVALID');
+ const pcHome=fs.realpathSync.native(base),ns=companySubmissionsNamespace(identity);
+ const target=ns.legacy?path.join(pcHome,'ionq-submissions-intake','CIK'+identity.cik+'.json'):path.join(pcHome,'manual-input','e1-r5','incoming','submissions','CIK'+identity.cik+'.json');
+ return {pcHome,target};
+}
+const skipped=(status)=>({status,providerRequests:0});
+export async function refreshRegisteredCompanySubmissions({base,identity,initial,guard,fetchImpl,now=Date.now()}={}){
+ // Keep the existing first-intake claim and never issue a second request in
+ // the same cycle as initial acquisition, including uncertain outcomes.
+ if(initial?.status!=='ALREADY_STORED'||initial.providerRequests!==0)return skipped('INITIAL_INTAKE_NOT_REUSABLE');
+ if(guard?.flagState!=='TRUE'||guard.rootStatus!=='EXISTS_VERIFIED'||guard.ledgerStatus!=='VALID'||typeof fetchImpl!=='function')return skipped('SEC_SHARED_GUARD_REQUIRED');
+ if(!Number.isSafeInteger(now)||now<1||!Number.isFinite(new Date(now+9*3600000).getTime()))return skipped('INVALID_TIME');
+ if(new Date(now+9*3600000).getUTCHours()<18)return skipped('BEFORE_KST_18');
+ try{
+  const {target}=targetFor(base,identity);
+  const store=createStoredCompanySubmissionsRefreshStore({target,cik:identity.cik});
+  return await refreshCompanySubmissions({identity,guard,store,fetchImpl,now});
+ }catch{return {status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null};}
+}
+export async function publishRegisteredCompanySubmissions({base,identity,remote,coreDb,now=Date.now()}={}){
+ try{return await publishStoredCompanySubmissions({...targetFor(base,identity),identity,remote,coreDb,now});}
+ catch{return {status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',d1Writes:null,providerCalls:0};}
+}
