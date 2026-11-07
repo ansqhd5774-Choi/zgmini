@@ -423,6 +423,12 @@ try{
    const {publishStoredIonqHistory}=await import('./ionq-financial-history-publication.mjs');
    report.ionqHistory=await publishStoredIonqHistory({pcHome:base,remote,coreDb:config.core,now});
   }catch(error){report.ionqHistory={status:'UNVERIFIED',reason:/^IONQ_HISTORY_[A-Z_]+$/.test(error?.message??'')?error.message:'IONQ_HISTORY_PUBLICATION_FAILED'};}
+  // #1883: supplemental SEC candidate; exact Writer installation scope required.
+  // Independent output and ledger; existing cycle ownership, no new task.
+  await attemptOutput(report,'ionq-supplemental-publication',async()=>{
+   const {publishStoredIonqSupplemental}=await import('./ionq-supplemental-publication.mjs');
+   report.ionqSupplemental=await publishStoredIonqSupplemental({pcHome:base,remote,coreDb:config.core,now});
+  });
   // Reuse the existing public snapshot table; publish only the bounded display score.
   {
    const W05_SAVED_SIDECARS_AUTO_PUBLICATION_APPROVED=true;
