@@ -7,7 +7,6 @@ export async function runEmploymentR6AutoCollection({
   approvedSource,
   runningSource,
   db,
-  env,
   fetchImpl,
   now=()=>new Date(),
   collect=runEmploymentR6CollectionStep,
@@ -19,13 +18,17 @@ export async function runEmploymentR6AutoCollection({
   if(!db||typeof db.prepare!=="function"||typeof fetchImpl!=="function"){
     throw Error("EMPLOYMENT_R6_COLLECTION_INPUT_INVALID");
   }
-  // Forward only BLS credential fields; never expose unrelated provider secrets.
-  const result=await collect({env:{DB:db,BLS_API_KEY:env?.BLS_API_KEY,
-    BLS_REGISTRATION_KEY:env?.BLS_REGISTRATION_KEY},db,fetchImpl,now,mode:"RELEASE"});
+  const result=await collect({env:{DB:db},db,fetchImpl,now,mode:"RELEASE"});
   // Preserve only safe diagnostic codes/counts; never forward error messages,
   // provider response bodies, source URLs, credentials, or raw snapshots.
   const safeCode=value=>typeof value==="string"&&/^[A-Z][A-Z0-9_]{0,99}$/.test(value)?value:null;
   const safeRequests=value=>Number.isSafeInteger(value)&&value>=0&&value<=100000?value:null;
+  // Release/circuit dates are already computed by the approved scheduler.
+  // Preserve only canonical UTC timestamps: no provider body, URL or secret.
+  const safeTime=value=>typeof value==="string"
+    &&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)
+    &&Number.isFinite(Date.parse(value))
+    &&new Date(value).toISOString()===value?value:null;
   return {
     status:result.status,
     providerRequests:result.providerRequests??0,
@@ -37,6 +40,9 @@ export async function runEmploymentR6AutoCollection({
     plannedGroups:(result.plannedGroups??[]).map(item=>({
       groupName:item.groupName,status:item.status,due:item.due,
       ...(safeCode(item.failureCode)?{failureCode:safeCode(item.failureCode)}:{}),
+      ...Object.fromEntries(['retryAt','releaseAt','collectAt']
+        .filter(key=>safeTime(item[key])!==null)
+        .map(key=>[key,item[key]])),
     })),
   };
 }
