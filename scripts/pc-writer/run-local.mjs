@@ -412,6 +412,12 @@ try{
    const {publishInflationCandidates7Auto}=await import('./inflation-causal-candidates-public-7-auto-publication-r1.mjs');
    report.inflation7=await publishInflationCandidates7Auto({pcHome:base,remote,coreDb:config.core});
   });
+  // #1883: isolated IONQ SEC filing output; same existing Writer cycle and D1 client.
+  // The installed Writer source CAS is required; no separate task or data collection.
+  try{
+   const {publishStoredIonq}=await import('./ionq-filing-publication.mjs');
+   report.ionqFiling=await publishStoredIonq({pcHome:base,remote,coreDb:config.core,now});
+  }catch{report.ionqFiling={status:'UNVERIFIED'};}
   // Reuse the existing public snapshot table; publish only the bounded display score.
   {
    const W05_SAVED_SIDECARS_AUTO_PUBLICATION_APPROVED=true;
