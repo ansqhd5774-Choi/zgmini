@@ -1,5 +1,6 @@
 import {createProgressiveComputationCache} from './market-score-computation-cache.mjs';
 import {buildCompositeMarketScore} from "../lib/market-score/composite-model-r1.mjs";
+import {MARKETPARQUET_REMOVED_CODE} from "../lib/marketparquet-retirement.mjs";
 import {buildLegacyMarketInflationDomain} from "../lib/market-score/inflation-legacy-public-domain.mjs";
 import {buildCmR1DomainResults} from "../lib/market-score/domain-adapter-r1.mjs";
 import {buildConsumptionC1} from "../lib/market-score/public-domain-producers-r1.mjs";
@@ -13,6 +14,7 @@ import {
 import {buildRateR3} from "../lib/market-score/rate-r3.mjs";
 import {buildCreditR2} from "../lib/market-score/credit-r2.mjs";
 import {loadStoredInflationR2Domain} from "./inflation-r2-reader.mjs";
+import {INFLATION_R2_METHOD_REVISION} from "../lib/diagnostic-layer/inflation-r2-stored.mjs";
 import {readBreadthB1R5StoredPublicDomainR1,buildBreadthB1R5UnavailablePublicDomain} from "../lib/market-score/breadth-b1-r5-worker-domain.mjs";
 import {
   INFLATION_SCORING_SERIES,
@@ -50,16 +52,17 @@ function diagnostics8(snapshot){
 }
 
 export function projectInflationMethodologyVersion(compositeDomains=[],sourceDomains=[]){
-  const methodologyVersion=sourceDomains.find(domain=>domain?.id==="inflation")?.methodologyVersion??null;
+  const inflation=sourceDomains.find(domain=>domain?.id==="inflation");
+  const methodologyVersion=inflation?.methodologyVersion??null;
   return (Array.isArray(compositeDomains)?compositeDomains:[]).map(domain=>
     domain?.id==="inflation"
-      ? {...domain,methodologyVersion}
+      ? {...domain,methodologyVersion,...(methodologyVersion==='CM_INFLATION_30_V1'?{asOfDate:inflation.asOfDate??null}:{})}
       : domain
   );
 }
 
 function inflationR2Partial(reason="INFLATION_R2_STORAGE_PENDING"){
-  return {status:"PARTIAL",score:null,missingFactors:[reason],indicators:[],trend:[],freshness:"STORED_INITIAL_RELEASE_HISTORY_ONLY",updatedAt:null,methodologyVersion:"INFLATION_R2_R29_56_IA",interpretation:"Inflation R2: stored PIT history only; live fallback forbidden"};
+  return {status:"PARTIAL",score:null,missingFactors:[reason],indicators:[],trend:[],freshness:"STORED_INITIAL_RELEASE_HISTORY_ONLY",updatedAt:null,methodologyVersion:INFLATION_R2_METHOD_REVISION,interpretation:"Inflation R2: stored PIT history only; live fallback forbidden"};
 }
 
 function employmentR54Partial(reason="EMPLOYMENT_R54_STORAGE_PENDING",asOf=null){
@@ -70,6 +73,7 @@ export function createMarketScoreR1Handler({
   env,
   fetchImpl=globalThis.fetch,
   collectInputs,
+  inflation30Domain=null,
   orchestrate,
   now=()=>new Date(),
   collectBreadthDomain=readBreadthB1R5StoredPublicDomainR1,
@@ -97,7 +101,7 @@ export function createMarketScoreR1Handler({
     const state={collected:{series:{},external:{}},storedInflation:{series:{}},inflationR2Domain:inflationR2Partial(),employmentR54Domain:employmentR54Partial("EMPLOYMENT_R54_PENDING",asOf),breadthDomain:null,consumptionDomain:null,liquidityHistory:[],growthDomain:null};
     const emit=()=>{
       if(typeof onProgress!=='function')return;
-      try { onProgress(composeMarketSnapshot({...state,orchestrate,asOf,instant,compute})); } catch { /* Pending inputs are not a request failure. */ }
+      try { onProgress(composeMarketSnapshot({...state,inflation30Domain,orchestrate,asOf,instant,compute})); } catch { /* Pending inputs are not a request failure. */ }
     };
     const update=(key,value)=>{
       state[key]=value;
@@ -156,7 +160,7 @@ export function createMarketScoreR1Handler({
       const liquidityHistory=liquidityHistoryState.status==="fulfilled"&&Array.isArray(liquidityHistoryState.value)
         ? liquidityHistoryState.value
         : [];
-      const body=composeMarketSnapshot({liquidityHistory,collected,storedInflation,inflationR2Domain,employmentR54Domain,breadthDomain,consumptionDomain,growthDomain,orchestrate,asOf,instant,compute});
+      const body=composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,storedInflation,inflationR2Domain,employmentR54Domain,breadthDomain,consumptionDomain,growthDomain,orchestrate,asOf,instant,compute});
       if(collectionState.status==='rejected'&&!body.domains.some(domain=>domain.status==='READY'))throw collectionState.reason;
       return safeJson(body);
     }catch(error){
@@ -174,7 +178,7 @@ export function createMarketScoreR1Handler({
   };
 }
 
-function composeMarketSnapshot({liquidityHistory,collected,storedInflation,inflationR2Domain,employmentR54Domain,breadthDomain,consumptionDomain,growthDomain,orchestrate,asOf,instant,compute}) {
+function composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,storedInflation,inflationR2Domain,employmentR54Domain,breadthDomain,consumptionDomain,growthDomain,orchestrate,asOf,instant,compute}) {
       const scoringSeries=buildStoredInflationScoringSeries(
         collected?.series??{},
         storedInflation,
@@ -230,6 +234,11 @@ function composeMarketSnapshot({liquidityHistory,collected,storedInflation,infla
         collected?.external?.registeredFundFlowRows??[],
         {asOfDate:asOf},
       );
+      // Keep the SEC file release date separate from its final observation month.
+      // Use only the date saved with this fundFlows input; never use GET or publish time.
+      const storedSecReleaseDate=collected?.providerSummary?.secFundFlows?.sourceReleaseDate;
+      const secSourceReleaseDate=typeof storedSecReleaseDate==='string'&&storedSecReleaseDate<=asOf
+        ?storedSecReleaseDate:null;
       const dollarFx=compute(buildDollarFxR54,
         collected?.series?.DTWEXBGS??[],
         {asOfDate:asOf},
@@ -243,7 +252,7 @@ function composeMarketSnapshot({liquidityHistory,collected,storedInflation,infla
 
       const approvedPublicDomains={
         ...(collected?.external?.publicDomainScores??{}),
-        inflation:buildLegacyMarketInflationDomain(diagnostic,asOf),
+        inflation:inflation30Domain??buildLegacyMarketInflationDomain(diagnostic,asOf),
         consumption:consumptionDomain,
         growth:growthDomain,
         commodities:compute(buildCommoditiesK1R2,{
@@ -265,7 +274,7 @@ function composeMarketSnapshot({liquidityHistory,collected,storedInflation,infla
         employment,
         rates:rate,
         credit,
-        fundFlows:fundFlow,
+        fundFlows:fundFlow?.status==='READY'?{...fundFlow,sourceReleaseDate:secSourceReleaseDate}:fundFlow,
         dollarFx,
         publicDomains:approvedPublicDomains,
       });
@@ -284,15 +293,18 @@ function composeMarketSnapshot({liquidityHistory,collected,storedInflation,infla
           ? {...domain,methodologyVersion:growthDomain?.methodologyVersion??"GROWTH_R2_G16_CANDIDATE_R1"}
           : domain)}
         : growthR2CompositeBase;
-      const publicCompositeDomains=projectInflationMethodologyVersion(composite.domains,domains).map(domain=>domain.id==='consumption'
-        ? {...domain,methodologyVersion:consumptionDomain?.methodologyVersion??'CONSUMPTION_R5',asOfDate:asOf,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false}
-        : domain);
+      const rightsRetiredBreadth=breadthDomain?.state===MARKETPARQUET_REMOVED_CODE;
+      const publicCompositeDomains=projectInflationMethodologyVersion(composite.domains,domains).map(domain=>domain.id==='breadth'&&rightsRetiredBreadth
+        ? {...domain,status:'UNAVAILABLE',score:null,state:MARKETPARQUET_REMOVED_CODE,trend:[],indicators:[],missingFactors:[],methodologyVersion:null,observationDate:null,asOfDate:null}
+        : domain.id==='consumption'
+          ? {...domain,methodologyVersion:consumptionDomain?.methodologyVersion??'CONSUMPTION_R5',asOfDate:asOf,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false}
+          : domain);
 
       const publicResult={
         status:"SUCCESS",
         modelVersion:composite.modelVersion,
         asOfDate:asOf,
-        overall:composite.overall,
+        overall:rightsRetiredBreadth?{...composite.overall,state:MARKETPARQUET_REMOVED_CODE,trend:[]}:composite.overall,
         domains:publicCompositeDomains,
         diagnostics8:diagnostics8(diagnostic?.snapshot),
         updatedAt:composite.updatedAt,
