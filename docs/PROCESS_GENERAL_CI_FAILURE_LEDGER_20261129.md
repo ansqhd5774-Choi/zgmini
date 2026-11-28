@@ -69,6 +69,21 @@
 - The W05 R304 report test injected `fakeFetch` for its deterministic in-memory transport; no actual GitHub upload or publication effect occurred.
 - Existing Private-only `w05-publication-source-ci.yml` and B publication gate remain unchanged. PR is Draft/unmerged pending independent review.
 
+### PR #4679 — Core092 Writer B Public Hosted Source CI
+
+- Exact HEAD: `b36ba9d966b19073a6d55b0be66fbfcf23495fef`.
+- Hosted Source Run `46183537150`: SUCCESS; syntax check SUCCESS; 59 tests / 59 PASS / 0 FAIL.
+- C996 Run `46183537040`: SUCCESS; Secret Scan Run `46183537056`: SUCCESS.
+- Tests use synthetic lineage fixtures and injected Writer I/O. No actual Core Task pause/drain, claim, backup, source/config switch or host installation was performed.
+- Existing Private-only `core092-writer-b-source-ci.yml` remains unchanged. PR is Draft/unmerged pending independent review.
+
+### PR #4680 — W04 R6 DOL Public Hosted Source CI
+
+- Exact HEAD: `0a38fd4deb2b28d584c518ecd17d341c9b6c7805`.
+- C996 Run `46183638723`: SUCCESS; Secret Scan Run `46183638774`: SUCCESS.
+- Hosted Source Run `46183638771` was still IN_PROGRESS at ledger update time. Syntax check completed successfully; fixture-backed R6/SQLite/private-ledger test bundle was running. No PASS is claimed until the final job conclusion is read back.
+- Existing Private-only `w04-r6-dol-manual-source-tests.yml` remains unchanged. PR is Draft/unmerged.
+
 ## 4. 진행 중 상태 — #4135 successor 소비 완료 / 다음 효과 별도 승인 대기
 
 - 현재 활성 Scope prefix `1e103373...`, Policy prefix `d06eeef8...`, Proof prefix `ce488eba...`.
@@ -101,6 +116,6 @@
 | `w05-publication-source-ci.yml` | publication contract/preflight/executor/report, BEA/QFR source-pin mock | hosted 후보. publisher credential/PC directory 접근이 없는지 각 test별 추가 확인 필요 |
 | `w06-task-create-b-source-ci.yml` | Task XML/manifest/preflight/recovery/finalize, injected IO 및 temp files | hosted Windows 후보. imported adapter가 실제 Task Scheduler를 실행하지 않는지 검증 필요 |
 
-**현재 판정:** Automation Status, CNN Sidecar, D05, W06, W05는 각각 PR #4665/#4663/#4672/#4677/#4678로 hosted source lane 전환이 진행 중이다. D05 47/47, W06 39/39, W05 52/52 exact-head Source PASS. main의 7개 Private-only workflow 및 원래 private gates는 여전히 그대로다. 남은 migration PR 미착수 후보는 2개(Core092, W04)다. 이들은 코드 구조상 후보 판정이며 hosted exact-head PASS 또는 migration 완료가 아니다.
+**현재 판정:** Automation Status, CNN Sidecar, D05, W06, W05, Core092, W04는 각각 PR #4665/#4663/#4672/#4677/#4678/#4679/#4680로 hosted source lane 전환이 진행 중이다. D05 47/47, W06 39/39, W05 52/52, Core092 59/59 exact-head Source PASS. W04 Source Run은 업데이트 시점 기준 진행 중. main의 7개 Private-only workflow 및 원래 private gates는 여전히 그대로다. 미착수 migration PR 후보는 현재 0개다. 모든 PR은 Draft/미병합이며 실제 migration 완료로 간주하지 않는다.
 
 관련 세부 근거와 안전 경계는 PC 제어 저장소 Issue [#4654](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4654#issuecomment-7244767841)에 기록했다. 기존 private-only workflow의 `private == true` gate는 변경하지 않았으며, 실제 운영 PC/격리 Runner/Secret/ACL/Task/Publication/Writer 효과는 0건이다.
