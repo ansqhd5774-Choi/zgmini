@@ -15,12 +15,13 @@ permissions:
   issues: write
 # GitHub documents concurrency.queue; actionlint 1.7.12 wrongly flags the key.
 # The changed-workflow CI independently validates queue values before a narrow waiver.
-concurrency:
-  group: ci-failure-issue-intake
-  queue: max
-  cancel-in-progress: false
 jobs:
   record-verified-failure:
+    # Queue only admitted failure writers, not successful completion events.
+    concurrency:
+      group: ci-failure-issue-intake
+      queue: max
+      cancel-in-progress: false
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini' &&
       github.event.repository.private == false &&
