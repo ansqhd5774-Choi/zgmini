@@ -156,33 +156,47 @@
 4. #4135 remains governed by consumed-request/effect protection and the separate B-approval requirement described in section 4.
 
 
-## 8. 2026-11-29 latest-main refresh and final exact-head validation
+## 8. Latest-main refresh and final exact-head validation — 2026-11-29
 
-### Main baseline update
-- Latest main: ea2356a93b9a06e74806658361f8a45094ab60b7.
-- Commit shifts four Handoff cron schedules by one minute while preserving 15-minute cadence and synchronizes runtime constants/regression tests.
-- This commit touches Handoff schedule workflows/constants/tests only; the migration PR changed-file sets do not overlap.
-- PR #4659 and #4655 were refreshed with merge commits preserving the PR changes and including latest main. Other canonical migration branches were also fast-forwarded via two-parent merge commits with latest main as first parent. No PR was merged and no main ref was modified.
-- Latest main commit and exact per-PR HEADs below were re-read from GitHub after refresh. All seven PRs remain Draft/open/unmerged and report mergeable=true (no GitHub merge conflict).
+### Latest PC-control main and code changes
+- Latest main at verification: `ded846c129c1a5284f9cf8cb86f5180187b0f94d`.
+- Main ancestry: Wide Scout schedule reporting was first changed at `09874652f85e50fdb9e6cfe8dbd830bdd00392a7`; `ded846c...` adds a single 96-request ceiling across both broad daily Actions-run pages and overflow refinements.
+- `WIDE_POLICY.maxRunInventoryApiCalls=96`; all calls in `recentRuns()` increment `runInventoryApiCalls`; result/JSON reports actual run-inventory call count, cap, and completeness. When the cap is reached, inventory remains explicitly incomplete; it does not claim full 7-day coverage.
+- Wide Scout also uses the fixed four Handoff workflow list to count schedule runs from the recent-run inventory: Queue Board, Wide Scout, Deep Diagnostics, Proactive Diagnostics. It no longer substitutes a repository-wide schedule total for these workflow-specific counts.
+- `github-api-metrics.mjs` is active in the Wide Scout runner. The shared `request()` wrapper accounts every HTTP GET/POST attempt and its route, method, HTTP-status class, pagination count, total/max duration; `finally` emits the privacy-safe `ZGMINI_GITHUB_API_METRICS` JSON summary without retaining URLs, query values, tokens or bodies.
+- The 96 limit applies to Actions run-inventory requests only. The process-level metrics count all GitHub REST calls made through the runner request wrapper, including issues, pulls, workflow metadata, shard reads/comments and writes.
+- **No post-change Wide Scout runtime run has been observed yet.** Thus the actual total API calls, run-inventory calls, execution duration, and complete/incomplete 7-day data result are not measured. The historical 71-call reference remains a comparison baseline only; do not claim a reduction percentage until a post-change runtime log is collected with the same scope.
 
-### Current exact-head matrix
+### Latest natural Schedule evidence
+Latest Actions query returned 150 Schedule runs. The most recent events per Handoff workflow at readback were:
+- Queue Board: Run `46144120594`, `SKIPPED`, 2026-11-28 12:19:57Z.
+- Wide Scout: Run `46144665698`, `SKIPPED`, 2026-11-28 12:26:27Z.
+- Deep Diagnostics: Run `46176376373`, `SUCCESS`, 2026-11-28 18:32:04Z.
+- Proactive Diagnostics: Run `46176280710`, `SUCCESS`, 2026-11-28 18:31:00Z.
+
+No later `event=schedule` run appeared in the latest 100-result Schedule query after the cron minute shifts and Wide Scout inventory/API-cap changes. Issue-comment, workflow_run or manual workflow_dispatch events are not Schedule evidence. The actual periodic resumption of Queue Board and Wide Scout remains **unproven**; Deep/Proactive have prior successful Schedule evidence but no new post-change Schedule run was read back. Do not change cron again based solely on the lack of a new event; first correlate the next expected UTC schedule windows with GitHub event logs and exact Main workflow SHA.
+
+### Current canonical migration PR exact-head results
 
 | PR | Current exact HEAD | Source / test runs | C996 | Secret Scan | Current result |
 |---:|---|---|---|---|---|
-| #4659 D05 + Core092 | 4d85110a5768ea77586ac330d0760f8dff999295 | D05 32/32 + W05 five-key 13/13 46184282226; Core092 57/57 46184282073; boundary 2/2 46184282083 | 46184282108 PASS | 46184282082 PASS | All PASS |
-| #4663 CNN Sidecar | 65cfda874b400ba24f12ee82f3267757b5688781 | 100/100 46184345557 | 46184345586 PASS | 46184345624 PASS | All PASS |
-| #4665 Automation Status | 05be7522920da54d6269745383fdd17963d7f640 | Automation 54/54 46184354488; Controller audit 11/11 46184354439; Controller Maintenance 46184354529 PASS | 46184354502 PASS | 46184354472 PASS | All PASS |
-| #4677 W06 Task B | b055c0864e1b2c44fa955886a44fb7a096094b50 | 39/39 46184365777 | 46184365778 PASS | 46184365771 PASS | All PASS |
-| #4678 W05 Publication | 449c5c349e7614ef9d0ab078b0ffafdcd7cace34 | 52/52 46184387155 | 46184387198 PASS | 46184387162 PASS | All PASS |
-| #4680 W04 R6 DOL | ba88c38f92c1e20f553845f7196fe1b0e5f46329 | 195/195 46184399469 | 46184399486 PASS | 46184399449 PASS | All PASS |
-| #4655 inventory | 286db635ee6e304b3dc4e915c050565f002a63c0 | matrix integrity 6/6 46184295741 | 46184295693 PASS | 46184295644 PASS | All PASS |
+| #4659 D05 + Core092 | `70f0b28314c2e817f822d499056e0c8623fff54e` | D05 32/32 + W05 five-key 13/13 `46185275655`; Core092 57/57 `46185275660`; boundary `46185275704` | `46185275685` PASS | `46185275696` PASS | All PASS |
+| #4663 CNN Sidecar | `e4ba09b75e3447d46fd3a80cc0589c962a20fd0f` | 100/100 `46185307155` | `46185307139` PASS | `46185307144` PASS | All PASS |
+| #4665 Automation Status | `af8a2d35e233a34ec85ddd0a42f8d6441dd395b3` | Automation 54/54 `46185324736`; Controller audit 11/11 `46185324774`; Controller Maintenance `46185324819` | `46185324841` PASS | `46185324748` PASS | All PASS |
+| #4677 W06 Task B | `b6e628fdc992c8e367c5814f6a53e252502ccae8` | 39/39 `46185339633` | `46185339642` PASS | `46185339677` PASS | All PASS |
+| #4678 W05 Publication | `1fdd80ec63b54e8badf8cde147adcf188b26c167` | 52/52 `46185352130` | `46185352137` PASS | `46185352171` PASS | All PASS |
+| #4680 W04 R6 DOL | `25e88e05f90004dcb36bc9699d850dd80a579c3c` | 195/195 `46185368974` | `46185369005` PASS | `46185368991` PASS | All PASS |
+| #4655 inventory | `9ec895f3288dd021af8d37fcc1b5568e6b1c949b` | matrix integrity 6/6 `46185291402` | `46185291403` PASS | `46185291437` PASS | All PASS |
+
+All seven original Private-only Source CI areas have successful Hosted Source/C996/Secret exact-head checks. These are source/fixture validation runs, not proof of PC install, scheduled delivery or operational Writer/Core/Task/Publication execution.
 
 ### Current review and merge state
-- Independent COMMENT reviews now cover the current heads of #4659, #4663, #4655, #4665, #4677, #4678, and #4680. Review IDs: #4659 6099882499; #4663 6099883139; #4655 6099882597; #4665 6099883248; #4677 6099883333; #4678 6099883423; #4680 6099884069.
-- Five canonical migration PRs (#4659, #4665, #4677, #4678, #4680) and inventory PR #4655 are Ready for review. #4663 remains Draft until the physical Runner group security evidence is obtained. All reviews are COMMENTED, not APPROVED; no merge was performed.
-- PR #4672 and #4679 remain closed unmerged as superseded duplicates; canonical consolidated migration remains #4659.
-- #4663 Runner group proof remains unresolved. Existing Queue Board run shows zgmini-handoff-ci-spare-01 / DESKTOP-N62L0NG, but group Default; current GitHub connector rejects the runner-group admin endpoints, so full group membership cannot be independently read here. No physical adapter dispatch was performed.
-- Main ruleset readback: active ruleset #28112009 (ZGMINI-main-safety) applies to default branch and enforces deletion/non-fast-forward protection with no bypass actors. The separate branch-protection API returned 403 to this integration, so any required approving-review/check policy outside that visible ruleset remains unverified.
-- #4135 remains unchanged: consumed request/effect cannot be reused; next B effect requires separate explicit approval plus current Owner-host/CAS/ACL/backup/claim evidence.
+- Latest independent COMMENT reviews match the current heads: #4659 `6099924093`; #4655 `6099924199`; #4663 `6099924338`; #4665 `6099924436`; #4677 `6099924542`; #4678 `6099924679`; #4680 `6099924778`.
+- Ready for review: #4659, #4655, #4665, #4677, #4678, #4680. Draft: #4663 only, because Runner group membership/label exclusivity is still not proven.
+- All seven PRs remain open/unmerged and GitHub reports `mergeable=true`. No PR has been merged. COMMENT reviews are not APPROVED reviews and do not grant merge or operational authorization.
+- #4672 and #4679 remain closed unmerged as superseded duplicates; canonical D05/Core092 migration is #4659.
+- #4663 runner evidence remains limited to Queue Board Run `46182654093`: Runner `zgmini-handoff-ci-spare-01`, machine `DESKTOP-N62L0NG`, group `Default`. Full group membership cannot be read through the current connector; no physical adapter dispatch was performed.
+- Active default-branch ruleset #28112009 (ZGMINI-main-safety) enforces deletion/non-fast-forward protection and has no bypass actors. Branch-protection endpoint read returned 403, so other required-review/check settings remain unverified.
+- #4135 unchanged: request `310c8035...` and Publisher effect consumed; Receiver preflight failed; `270193a4...` remains the correct historical predecessor of active Scope `1e103...`. Next B effect requires separate explicit approval and current Owner-host CAS/ACL/backup/claim proof.
 
-**Batch conclusion:** all seven original Private-only Source CI areas have exact-head Hosted Source/C996/Secret PASS on refreshed branches, and the six canonical PRs are mergeable with latest main. This is review/CI readiness only; the actual main migration and operational runtime validation remain pending.
+**Batch conclusion:** all seven original source-CI areas have tested Public-hosted Source lanes. Six canonical migration PRs are ready/mergeable except the CNN Sidecar security PR, which remains Draft for Runner-group evidence. No migration has been merged into main; original Private-only operational gates remain unchanged. Schedule rearm and post-change API runtime measurement remain unproven.
