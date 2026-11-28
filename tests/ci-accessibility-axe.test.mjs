@@ -58,11 +58,15 @@ test('two expected viewports and standard WCAG tags are fixed',()=>{
 
 test('existing Playwright CI installs exact test-only tool and preserves browser checks',()=>{
  const y=readFileSync(new URL('../.github/workflows/community-chat-browser.yml',import.meta.url),'utf8');
- assert.match(y,/npm install --no-save --package-lock=false --ignore-scripts playwright@1\.56\.1 axe-core@4\.14\.1/);
+ assert.match(y,/bash scripts\/ci-browser-tools\.sh community/);
+ const installer=readFileSync(new URL('../scripts/ci-browser-tools.sh',import.meta.url),'utf8');
+ assert.match(installer,/playwright@1\.56\.1/);
+ assert.match(installer,/axe-core@4\.14\.1/);
+ assert.match(installer,/--no-save --package-lock=false --ignore-scripts/);
  assert.match(y,/node scripts\/ci-accessibility-axe\.mjs/);
  assert.match(y,/artifacts\/ci-accessibility\//);
  assert.match(y,/retention-days: 7/);
- assert.match(y,/npx playwright install --with-deps chromium/);
+ assert.match(y,/node "\$ZGMINI_BROWSER_TOOLS_DIR\/node_modules\/playwright\/cli\.js" install --with-deps chromium/);
  assert.match(y,/node tests\/community-chat-browser-r1\.mjs/);
  assert.doesNotMatch(y,/continue-on-error:\s*true/);
 });

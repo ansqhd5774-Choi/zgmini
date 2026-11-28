@@ -44,7 +44,7 @@ test('browser-specific layout and pageerror counts remain observations, not inve
 });
 test('existing CI installs Firefox and WebKit without replacing 18 Chromium checks',()=>{
  const y=readFileSync(new URL('../.github/workflows/community-chat-browser.yml',import.meta.url),'utf8');
- assert.match(y,/npx playwright install --with-deps chromium firefox webkit/);
+ assert.match(y,/node "\$ZGMINI_BROWSER_TOOLS_DIR\/node_modules\/playwright\/cli\.js" install --with-deps chromium firefox webkit/);
  assert.match(y,/node scripts\/ci-cross-browser-core\.mjs/);
  assert.match(y,/artifacts\/ci-cross-browser\//);
  assert.match(y,/'scripts\/ci-cross-browser-core\.mjs'/);

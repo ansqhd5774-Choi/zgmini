@@ -14,7 +14,7 @@ test('every browser script invoked by the existing Playwright workflow triggers 
   assert.ok(trigger.includes("      - '"+script+"'"),'missing browser PR path: '+script);
  }
  assert.match(workflow,/runs-on: ubuntu-24\.04/);
- assert.match(workflow,/npx playwright install --with-deps chromium/);
+ assert.match(workflow,/node "\$ZGMINI_BROWSER_TOOLS_DIR\/node_modules\/playwright\/cli\.js" install --with-deps chromium/);
 });
 
 test('shared npm dependencies and Vite runtime changes trigger the existing browser PR job',()=>{

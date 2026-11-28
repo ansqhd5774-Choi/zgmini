@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'tests/w06-cnn-production-1d-viewport-readonly-r1.mjs'
+      - 'scripts/ci-browser-tools.sh'
+      - 'tests/ci-browser-tools.test.mjs'
       - '.github/workflows/w06-cnn-production-viewport-readonly.yml'
 
 permissions:
@@ -28,12 +30,11 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - name: Install locked repository dependencies
-        run: npm ci
-      - name: Add test-only Playwright without modifying lockfile
-        run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+      # This live read-only script imports only Node built-ins and Playwright.
+      - name: Install isolated test-only Playwright
+        run: bash scripts/ci-browser-tools.sh viewport
       - name: Install Chromium for public read-only checks
-        run: npx playwright install --with-deps chromium
+        run: node "$ZGMINI_BROWSER_TOOLS_DIR/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Check test syntax
         run: node --check tests/w06-cnn-production-1d-viewport-readonly-r1.mjs
       - name: Verify actual CNN 1D render and live 60s polling at 390 and 1440

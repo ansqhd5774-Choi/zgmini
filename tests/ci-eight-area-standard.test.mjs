@@ -19,7 +19,7 @@ test('eight-area standard lists applicable site CI evidence without new workflow
  const secret=text('.github/workflows/secret-scan.yml');
  assert.match(secret,/docker:\/\/ghcr\.io\/gitleaks\/gitleaks@sha256:/);
  const browser=text('.github/workflows/community-chat-browser.yml');
- assert.match(browser,/npx playwright install --with-deps chromium/);
+ assert.match(browser,/node "\$ZGMINI_BROWSER_TOOLS_DIR\/node_modules\/playwright\/cli\.js" install --with-deps chromium/);
  assert.match(browser,/pull_request:/);
  assert.match(browser,/node tests\/community-chat-browser-r1\.mjs/);
 });
