@@ -53,6 +53,14 @@
 - Follow-up fix commit `2683caaa...` uses `replaceAll(String.fromCharCode(13), '')`; exact HEAD CI is not yet observed at ledger update time. Do not count as PASS until the subsequent run is read back.
 - PR #4672 remains Draft/unmerged pending independent review. Existing Private-only D05 lane remains unchanged. No host, credential, database or production operation was run.
 
+### PR #4677 — W06 Task Create B Public Hosted Source CI
+
+- Exact HEAD: `cc665964b11ba59fce7462333f79f2444aee98df`.
+- Hosted Source Run `46183229365`: SUCCESS; Syntax check SUCCESS; 39 tests / 39 PASS / 0 FAIL.
+- C996 Run `46183229239`: SUCCESS; Secret Scan Run `46183229385`: SUCCESS.
+- Existing Private-only `w06-task-create-b-source-ci.yml` remains unchanged. No Task Scheduler, PC, Writer, Core, config, ACL, secret, Actions variable, Environment, or schedule effect was performed.
+- PR remains Draft/unmerged pending independent review.
+
 ## 4. 진행 중 상태 — #4135 successor 소비 완료 / 다음 효과 별도 승인 대기
 
 - 현재 활성 Scope prefix `1e103373...`, Policy prefix `d06eeef8...`, Proof prefix `ce488eba...`.
@@ -85,6 +93,6 @@
 | `w05-publication-source-ci.yml` | publication contract/preflight/executor/report, BEA/QFR source-pin mock | hosted 후보. publisher credential/PC directory 접근이 없는지 각 test별 추가 확인 필요 |
 | `w06-task-create-b-source-ci.yml` | Task XML/manifest/preflight/recovery/finalize, injected IO 및 temp files | hosted Windows 후보. imported adapter가 실제 Task Scheduler를 실행하지 않는지 검증 필요 |
 
-**현재 판정:** Automation Status, CNN Sidecar, D05는 각각 PR #4665/#4663/#4672로 hosted source lane 전환이 진행 중이다. D05 exact-head source lane은 47/47 PASS다. main의 7개 Private-only workflow 및 원래 private gates는 여전히 그대로다. 남은 migration PR 미착수 후보는 4개(Core092, W04, W05, W06)다. 이들은 코드 구조상 후보 판정이며 hosted exact-head PASS 또는 migration 완료가 아니다.
+**현재 판정:** Automation Status, CNN Sidecar, D05, W06은 각각 PR #4665/#4663/#4672/#4677로 hosted source lane 전환이 진행 중이다. D05 47/47, W06 39/39 exact-head Source PASS. main의 7개 Private-only workflow 및 원래 private gates는 여전히 그대로다. 남은 migration PR 미착수 후보는 3개(Core092, W04, W05)다. 이들은 코드 구조상 후보 판정이며 hosted exact-head PASS 또는 migration 완료가 아니다.
 
 관련 세부 근거와 안전 경계는 PC 제어 저장소 Issue [#4654](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4654#issuecomment-7244767841)에 기록했다. 기존 private-only workflow의 `private == true` gate는 변경하지 않았으며, 실제 운영 PC/격리 Runner/Secret/ACL/Task/Publication/Writer 효과는 0건이다.
