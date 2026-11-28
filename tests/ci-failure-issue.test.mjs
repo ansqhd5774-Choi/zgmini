@@ -320,3 +320,60 @@ test('comment acknowledgement requires an exact remote receipt readback',async()
  await assert.rejects(triage({event:event(),request}),/CI_INCIDENT_ISSUE_COMMENT_READBACK/);
  assert.equal(posts,1);
 });
+
+
+test('read-only browser and candidate workflows supersede only their own PR runs',()=>{
+ const cases=[['community-chat-browser.yml','community-browser',true],['community-chat-candidate.yml','community-candidate',true],['w06-cnn-production-viewport-readonly.yml','w06-viewport',false]];
+ for(const [name,lane,manual] of cases){
+  const yaml=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
+  const key=manual?"${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}":"${{ github.event.pull_request.number }}";
+  const cancel=manual?"${{ github.event_name == 'pull_request' }}":'true';
+  assert.ok(yaml.includes('concurrency:\n  group: '+lane+'-'+key+'\n  cancel-in-progress: '+cancel),name);
+  assert.equal(/^  workflow_dispatch:/m.test(yaml),manual,name);
+  assert.doesNotMatch(yaml,/^  (push|schedule|workflow_run):/m);
+ }
+});
+
+test('exact closed bot receipt is reused, with no write or reopen',async()=>{
+ const f=fixture(),calls=[];
+ const request=async(resource,options={})=>{
+  calls.push({resource,method:options.method??'GET'});
+  if(resource==='issues?state=closed&per_page=100&page=1')return [{number:5000,user:{login:'github-actions[bot]'},body:f.marker+'\n<!-- zgmini-ci-run:123456:1:job:87:step:2 -->'}];
+  return f.request(resource,options);
+ };
+ assert.deepEqual(await triage({event:event(),request}),{state:'REUSED',issue:5000});
+ assert.ok(calls.every(c=>c.method==='GET'));
+});
+
+test('closed receipt lookalikes and unavailable history do not suppress a new failure',async()=>{
+ for(const kind of ['wrong-attempt','missing-marker','owner','pr','unavailable']){
+  const f=fixture(),receipt='<!-- zgmini-ci-run:123456:1:job:87:step:2 -->';
+  const old={number:5000,user:{login:'github-actions[bot]'},body:f.marker+'\n'+receipt};
+  if(kind==='wrong-attempt')old.body=old.body.replace('123456:1','123456:2');
+  if(kind==='missing-marker')old.body=receipt;
+  if(kind==='owner')old.user.login='ansqhd5774-Choi';
+  if(kind==='pr')old.pull_request={url:'pr'};
+  const request=async(resource,options)=>{
+   if(resource==='issues?state=closed&per_page=100&page=1'){
+    if(kind==='unavailable')throw Error('history unavailable');
+    return [old];
+   }
+   return f.request(resource,options);
+  };
+  assert.deepEqual(await triage({event:event(),request}),{state:'CREATED',issue:6200},kind);
+  assert.equal(f.calls.filter(c=>c.method==='POST').length,1,kind);
+ }
+});
+
+test('open exact bot receipt avoids unnecessary comments API call',async()=>{
+ const f=fixture(),calls=[];
+ const request=async(resource,options={})=>{
+  calls.push({resource,method:options.method??'GET'});
+  if(resource==='issues?state=open&per_page=100&page=1')return [{number:6200,user:{login:'github-actions[bot]'},body:f.marker+'\n<!-- zgmini-ci-run:123456:1:job:87:step:2 -->'}];
+  if(resource.includes('/comments'))throw Error('unnecessary comment read');
+  return f.request(resource,options);
+ };
+ assert.deepEqual(await triage({event:event(),request}),{state:'REUSED',issue:6200});
+ assert.equal(calls.length,2);
+ assert.ok(calls.every(c=>c.method==='GET'));
+});

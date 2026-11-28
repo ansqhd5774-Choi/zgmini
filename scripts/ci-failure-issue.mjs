@@ -58,6 +58,20 @@ async function verifiedIssueComments(request,issueNumber){
  fail('COMMENTS_UNVERIFIED');
 }
 
+// Bounded recent closed receipts; unavailable history must not block new intake.
+async function recentClosedIssues(request){
+ const issues=[];
+ try{
+  for(let page=1;page<=3;page++){
+   const batch=await request('issues?state=closed&per_page=100&page='+page);
+   if(!Array.isArray(batch)||batch.length>100)throw Error('INVALID_CLOSED_ISSUE_PAGE');
+   issues.push(...batch);
+   if(batch.length<100)break;
+  }
+  return issues;
+ }catch{return [];}
+}
+
 export async function triage({event,repository=REPO,request}){
  if(typeof request!=='function')fail('IO_MISSING');
  const run=event?.workflow_run;
@@ -104,6 +118,7 @@ export async function triage({event,repository=REPO,request}){
   if(list.length<100)break;
   if(page===10)fail('ISSUE_INVENTORY_INCOMPLETE');
  }
+ let closedHistory;
  const results=[];
  for(const incident of cases){
   const marker=markerFor(incident.key);
@@ -123,8 +138,11 @@ export async function triage({event,repository=REPO,request}){
   if(matches.length>1)fail('DUPLICATE_INCIDENT_ISSUES');
   if(matches.length){
    const found=matches[0];
+   if(found.body.includes(receipt)){
+    results.push({state:'REUSED',issue:found.number});continue;
+   }
    const comments=await verifiedIssueComments(request,found.number);
-   if(comments.some(c=>c.body?.includes(receipt))||found.body.includes(receipt)){
+   if(comments.some(c=>c.body?.includes(receipt))){
     results.push({state:'REUSED',issue:found.number});continue;
    }
    const posted=await request('issues/'+found.number+'/comments',
@@ -135,6 +153,15 @@ export async function triage({event,repository=REPO,request}){
       !confirmed.body.includes(receipt)||!confirmed.body.includes(runUrl))
      fail('ISSUE_COMMENT_READBACK');
    results.push({state:'COMMENTED',issue:found.number});continue;
+  }
+  // A closed Issue with both exact identity markers is a replay, not a new incident.
+  if(!closedHistory)closedHistory=await recentClosedIssues(request);
+  const resolved=closedHistory.filter(i=>!i.pull_request&&
+   i.user?.login==='github-actions[bot]'&&goodId(i.number)&&
+   typeof i.body==='string'&&i.body.includes(marker)&&i.body.includes(receipt));
+  if(resolved.length>1)fail('DUPLICATE_INCIDENT_ISSUES');
+  if(resolved.length===1){
+   results.push({state:'REUSED',issue:resolved[0].number});continue;
   }
   const title='[CI] '+clean(run.name)+' / '+incident.jobName+' / '+incident.stepName+
    ' / Run '+run.id+' Attempt '+run.run_attempt;
