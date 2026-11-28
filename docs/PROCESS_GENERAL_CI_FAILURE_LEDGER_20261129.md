@@ -200,3 +200,9 @@ All seven original Private-only Source CI areas have successful Hosted Source/C9
 - #4135 unchanged: request `310c8035...` and Publisher effect consumed; Receiver preflight failed; `270193a4...` remains the correct historical predecessor of active Scope `1e103...`. Next B effect requires separate explicit approval and current Owner-host CAS/ACL/backup/claim proof.
 
 **Batch conclusion:** all seven original source-CI areas have tested Public-hosted Source lanes. Six canonical migration PRs are ready/mergeable except the CNN Sidecar security PR, which remains Draft for Runner-group evidence. No migration has been merged into main; original Private-only operational gates remain unchanged. Schedule rearm and post-change API runtime measurement remain unproven.
+
+
+### Final Schedule readback and review IDs
+At the final recheck, the Actions Schedule endpoint still returned 150 historical Schedule runs and no newer event than those listed above. The newest observed runs remain Queue Board `46144120594` SKIPPED, Wide Scout `46144665698` SKIPPED, Deep `46176376373` SUCCESS, and Proactive `46176280710` SUCCESS. The four cron changes have not yet been verified by a later natural Schedule event.
+
+Current-head independent COMMENT review IDs: #4659 `6099924093`; #4655 `6099924199`; #4663 `6099924338`; #4665 `6099924436`; #4677 `6099924542`; #4678 `6099924679`; #4680 `6099924778`.
