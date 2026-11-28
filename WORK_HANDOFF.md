@@ -25,17 +25,18 @@
 | W04 R6 DOL | #4680 / ba88c38f92c1e20f553845f7196fe1b0e5f46329 | 195/195 PASS | PASS | PASS |
 
 - Separate workflow inventory PR #4655 latest HEAD 286db635ee6e304b3dc4e915c050565f002a63c0: Matrix integrity 6/6, C996 PASS, Secret Scan PASS. It intentionally preserves the immutable 58-workflow baseline at commit 8b00421d8da093138b4a67b86afe8819a450d2a9.
-- All seven current PR heads were refreshed to include latest main where required. PR #4659/#4655 had been one commit behind; their branch updates preserve PR changes and latest main changes. Other canonical PR branches were also brought forward. Every current PR reports mergeable=true.
-- Current independent COMMENT reviews cover #4659, #4663, #4655, #4665, #4677, #4678, #4680. COMMENTED is not APPROVED. All six canonical migration PRs and inventory PR #4655 remain Draft/open/unmerged. No PR was merged.
+- All seven current PR heads were refreshed to include latest main. PR #4659/#4655 were one commit behind; their branch updates preserve PR changes and latest main. Every current PR reports mergeable=true.
+- Current independent COMMENT reviews cover #4659, #4663, #4655, #4665, #4677, #4678, #4680. Five canonical PRs (#4659/#4665/#4677/#4678/#4680) and inventory PR #4655 are Ready for review; #4663 remains Draft pending Runner group evidence. All remain open/unmerged; COMMENTED is not APPROVED and no PR was merged.
 - Duplicate PRs #4672 and #4679 remain closed unmerged as superseded; D05/Core092 consolidated canonical migration is #4659.
 
 ### Remaining P0 / operational gates
 
 1. #4663 Runner group membership/label exclusivity remains unproven. Queue Board Run 46182654093 logs Runner zgmini-handoff-ci-spare-01 and machine DESKTOP-N62L0NG, but group Default. The GitHub connector rejected the runner-group admin endpoints; no complete membership list was obtained. Do not dispatch the physical adapter lane until the actual group configuration and allowed hosts are independently verified.
-2. The six canonical migration PRs (#4659, #4663, #4665, #4677, #4678, #4680) and inventory PR #4655 remain Draft. Exact-head source tests and security scans pass, but promotion from Draft and merge must follow the repository's normal independent approval/Owner decision. Do not merge automatically.
+2. Five canonical migration PRs (#4659, #4665, #4677, #4678, #4680) and inventory PR #4655 are Ready for review; #4663 remains Draft pending Runner proof. Exact-head source tests/security scans pass. Next step is Owner/independent approval and normal merge decision; do not merge automatically.
 3. Hosted tests are Source/fixture validation only. They do not prove PC installation, Task/Writer/Controller execution, publication, Schedule delivery or operational success. After a future merge, validate Main paths and natural Schedule events separately.
 4. #4135: prior request 310c8035... and Publisher effect are consumed; Receiver preflight failed. The 270193a4... predecessor is the correct historical parent of active Scope 1e103... and remains unchanged. No new B effect until explicit separate B approval plus current Owner-host CAS/ACL/backup/claim proof.
-5. Maintain the CI failure ledger with exact HEAD, workflow ID, run ID, conclusion and attempt. Never replace original failure records with rerun success.
+5. Active Main ruleset #28112009 (ZGMINI-main-safety) applies to the default branch and protects deletion/non-fast-forward, with no bypass actors. The separate branch-protection API returned 403 through this connector, so additional required approvals/checks remain unverified.
+6. Maintain the CI failure ledger with exact HEAD, workflow ID, run ID, conclusion and attempt. Never replace original failure records with rerun success.
 
 ### Safety boundary
 
