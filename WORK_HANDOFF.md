@@ -22,14 +22,15 @@
 - PR #4655 공개 전환 인벤토리: 58개 baseline blob SHA 및 Source 6/6, C996, Secret Scan PASS. 독립 COMMENT 리뷰 제출. Draft/미병합.
 - PR #4665 Automation Status hosted split: exact HEAD `b043f621...`의 54/54 + 별도 audit contracts 11/11 PASS가 이슈에 기록됨. Draft/미병합.
 - PR #4672 Controller D05 hosted split: exact HEAD `2683caaad4bc5adbdb142bb54ecade053ff1b29d`. Source Run `46183067748` 47/47 PASS, C996 `46183067788` PASS, Secret Scan `46183067758` PASS. 두 차례 CRLF static test 실패도 원인·수정 이력으로 보존. Draft/미병합.
-- 수량: 현재 main에는 7개 Private-only Source CI가 남아 있다. 이 중 Automation Status/CNN Sidecar/D05 3개는 migration PR이 진행 중이며, 아직 migration PR을 만들지 않은 후보는 Core092/W04/W05/W06 4개다. main의 기존 Private-only workflow 및 guard는 변경하지 않았다.
+- PR #4677 W06 Task Create B hosted split: exact HEAD `cc665964b11ba59fce7462333f79f2444aee98df`. Source Run `46183229365` 39/39 PASS, C996 `46183229239` PASS, Secret Scan `46183229385` PASS. 기존 Private-only Task workflow 및 Task Scheduler 실행 경로는 변경하지 않았다. Draft/미병합.
+- 수량: 현재 main에는 7개 Private-only Source CI가 남아 있다. 이 중 Automation Status/CNN Sidecar/D05/W06 4개는 migration PR 진행 중이며, 아직 migration PR을 만들지 않은 후보는 Core092/W04/W05 3개다. main의 기존 Private-only workflow 및 guard는 변경하지 않았다.
 - #4135: 이전 successor request `310c8035...`와 effect는 소비됐으며 Receiver preflight에서 실패했다. 검토 후 `270193a4...` predecessor pin이 현재 활성 Scope `1e103...`의 올바른 역사적 predecessor임을 확인했다. 앞선 결함 가설을 [정정 댓글 7244798422](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4135#issuecomment-7244798422)에 기록했다. 현재는 새 B 효과 별도 명시 승인 및 정규 Owner host CAS/ACL/backup/claim 증거 대기이며 기존 코드를 덮어쓰지 않았다.
 - 운영 경계: 소비된 request/effect 재실행·재발행 금지. 운영 PC/격리 PC의 Writer/Core/Task/Config/ACL/Secret/Actions 변수 변경은 수행하지 않았다.
 
 ### 다음 행동
 1. #4663 Runner group의 실제 구성원/허용 저장소를 관리자 설정 readback으로 확인한다. 현재 증거는 spare-01의 물리 머신 식별 1회와 `Default` group 표시뿐이다. 전체 구성 배타성이 확인되기 전 physical adapter label을 발행하지 않는다.
 2. PR #4663/#4665/#4672는 각각 독립 리뷰 및 병합 절차를 진행하되, 병합 전 exact-head CI와 변경 scope를 재확인한다.
-3. 남은 4개 Source CI 후보(Core092/W04/W05/W06)는 fixture 공개 적합성 및 side-effect-free 여부를 세부 검토한 뒤 별도 GitHub-hosted source lane으로 분리한다. 기존 Private-only gate는 유지한다.
+3. 남은 3개 Source CI 후보(Core092/W04/W05)는 fixture 공개 적합성 및 side-effect-free 여부를 세부 검토한 뒤 별도 GitHub-hosted source lane으로 분리한다. 기존 Private-only gate는 유지한다.
 4. #4135는 다음 B 효과를 별도 명시 승인 없이 준비/발행하지 않는다. 승인 후에만 versioned builder/finalizer의 설계 및 현재 활성 predecessor proof에 맞는 검증 범위를 확정한다.
 5. 새 main merge/PR exact-head CI 결과를 원장에 기록하고 PR-triggered 표본과 전체 Actions 전수 집계를 혼동하지 않는다.
 
