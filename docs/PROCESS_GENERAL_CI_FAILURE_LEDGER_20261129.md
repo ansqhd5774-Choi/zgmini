@@ -179,9 +179,10 @@
 
 ### Current review and merge state
 - Independent COMMENT reviews now cover the current heads of #4659, #4663, #4655, #4665, #4677, #4678, and #4680. Review IDs: #4659 6099882499; #4663 6099883139; #4655 6099882597; #4665 6099883248; #4677 6099883333; #4678 6099883423; #4680 6099884069.
-- All six canonical migration PRs and the separate inventory PR #4655 remain Draft. COMMENT reviews are not APPROVED reviews and do not authorize merging.
+- Five canonical migration PRs (#4659, #4665, #4677, #4678, #4680) and inventory PR #4655 are Ready for review. #4663 remains Draft until the physical Runner group security evidence is obtained. All reviews are COMMENTED, not APPROVED; no merge was performed.
 - PR #4672 and #4679 remain closed unmerged as superseded duplicates; canonical consolidated migration remains #4659.
 - #4663 Runner group proof remains unresolved. Existing Queue Board run shows zgmini-handoff-ci-spare-01 / DESKTOP-N62L0NG, but group Default; current GitHub connector rejects the runner-group admin endpoints, so full group membership cannot be independently read here. No physical adapter dispatch was performed.
+- Main ruleset readback: active ruleset #28112009 (ZGMINI-main-safety) applies to default branch and enforces deletion/non-fast-forward protection with no bypass actors. The separate branch-protection API returned 403 to this integration, so any required approving-review/check policy outside that visible ruleset remains unverified.
 - #4135 remains unchanged: consumed request/effect cannot be reused; next B effect requires separate explicit approval plus current Owner-host/CAS/ACL/backup/claim evidence.
 
 **Batch conclusion:** all seven original Private-only Source CI areas have exact-head Hosted Source/C996/Secret PASS on refreshed branches, and the six canonical PRs are mergeable with latest main. This is review/CI readiness only; the actual main migration and operational runtime validation remain pending.
