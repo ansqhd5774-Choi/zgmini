@@ -60,3 +60,21 @@
 3. 실패는 source/test/permission/secret-scan/lint/runner/admission/timeout/cancel로 원인 분류한다. 증거가 없는 원인은 추정으로 표시한다.
 4. 이 표본을 저장소 전체 실행 집계로 확대하지 않는다. 전체 집계가 필요하면 workflow-run 전수 페이지/기간/trigger를 정한 별도 추출 결과를 연결한다.
 5. 운영 PC 적용, self-hosted Runner 실증, 실제 B 실행은 GitHub-hosted CI PASS와 별도 상태로 관리한다.
+
+## 6. Private-only Source CI 테스트 의존성 1차 감사
+
+현재 main의 7개 Private-only Source CI workflow를 확인하고 실행 명령 및 주요 test fixture 패턴을 조사했다.
+
+| Workflow | 관측된 테스트 의존성 | 분리 판정 |
+|---|---|---|
+| `automation-status-readonly-source-tests.yml` | Runner 상태·watchdog 테스트, synthetic result, OS 임시 디렉터리 | hosted source 후보. 중첩 import suite까지 외부 API/Runner 접근 여부 확인 필요 |
+| `cnn-sidecar-b-source-ci.yml` | Sidecar contract + 물리 Windows adapter | Public hosted source / isolated physical adapter 분리안은 PR #4663에 있음. Runner group 실제 구성 미검증 |
+| `controller-d05-source-readonly-tests.yml` | 임시 디렉터리, SQLite fixture, 주입식 D1/API readback mock | hosted Windows 후보. Node 22 `node:sqlite` 호환과 import 전수 검증 필요 |
+| `core092-writer-b-source-ci.yml` | Writer approval/manifest/installer contracts 및 완료 lineage fixture | source-only 분리 가능성 높음. 승인 fixture 공개 적합성과 injected IO 범위 확인 필요 |
+| `w04-r6-dol-manual-source-tests.yml` | parser/operation/report와 PIT private-evidence test 혼합 | 그대로 이관 금지. synthetic sanitized contract만 분리하고 private evidence retention 묶음은 격리 유지 |
+| `w05-publication-source-ci.yml` | publication contract/preflight/executor/report, BEA/QFR source-pin mock | hosted 후보. publisher credential/PC directory 접근이 없는지 각 test별 추가 확인 필요 |
+| `w06-task-create-b-source-ci.yml` | Task XML/manifest/preflight/recovery/finalize, injected IO 및 temp files | hosted Windows 후보. imported adapter가 실제 Task Scheduler를 실행하지 않는지 검증 필요 |
+
+**현재 판정:** 3개(Automation Status, D05, W06)는 hosted source 후보성이 높고, 2개(Core092, W05)는 의존성 확인 후 분리가 가능하며, W04는 테스트 묶음 분리가 선행되어야 한다. 이는 코드 구조상 1차 판정이지, GitHub-hosted exact-head 실행 PASS나 Public migration 완료가 아니다.
+
+관련 세부 근거와 안전 경계는 PC 제어 저장소 Issue [#4654](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4654#issuecomment-7244767841)에 기록했다. 기존 private-only workflow의 `private == true` gate는 변경하지 않았으며, 실제 운영 PC/격리 Runner/Secret/ACL/Task/Publication/Writer 효과는 0건이다.
