@@ -154,3 +154,34 @@
 2. PR #4663's isolated physical adapter lane remains undispatched. Existing Queue Board run `46182654093` confirms Runner `zgmini-handoff-ci-spare-01` on machine `DESKTOP-N62L0NG`, but its runner group is `Default`. Full runner-group membership / label exclusivity is not proven.
 3. All hosted tests are source/fixture validation only; they do not establish PC installation, Task/Writer/Controller execution, publication or schedule success.
 4. #4135 remains governed by consumed-request/effect protection and the separate B-approval requirement described in section 4.
+
+
+## 8. 2026-11-29 latest-main refresh and final exact-head validation
+
+### Main baseline update
+- Latest main: ea2356a93b9a06e74806658361f8a45094ab60b7.
+- Commit shifts four Handoff cron schedules by one minute while preserving 15-minute cadence and synchronizes runtime constants/regression tests.
+- This commit touches Handoff schedule workflows/constants/tests only; the migration PR changed-file sets do not overlap.
+- PR #4659 and #4655 were refreshed with merge commits preserving the PR changes and including latest main. Other canonical migration branches were also fast-forwarded via two-parent merge commits with latest main as first parent. No PR was merged and no main ref was modified.
+- Latest main commit and exact per-PR HEADs below were re-read from GitHub after refresh. All seven PRs remain Draft/open/unmerged and report mergeable=true (no GitHub merge conflict).
+
+### Current exact-head matrix
+
+| PR | Current exact HEAD | Source / test runs | C996 | Secret Scan | Current result |
+|---:|---|---|---|---|---|
+| #4659 D05 + Core092 | 4d85110a5768ea77586ac330d0760f8dff999295 | D05 32/32 + W05 five-key 13/13 46184282226; Core092 57/57 46184282073; boundary 2/2 46184282083 | 46184282108 PASS | 46184282082 PASS | All PASS |
+| #4663 CNN Sidecar | 65cfda874b400ba24f12ee82f3267757b5688781 | 100/100 46184345557 | 46184345586 PASS | 46184345624 PASS | All PASS |
+| #4665 Automation Status | 05be7522920da54d6269745383fdd17963d7f640 | Automation 54/54 46184354488; Controller audit 11/11 46184354439; Controller Maintenance 46184354529 PASS | 46184354502 PASS | 46184354472 PASS | All PASS |
+| #4677 W06 Task B | b055c0864e1b2c44fa955886a44fb7a096094b50 | 39/39 46184365777 | 46184365778 PASS | 46184365771 PASS | All PASS |
+| #4678 W05 Publication | 449c5c349e7614ef9d0ab078b0ffafdcd7cace34 | 52/52 46184387155 | 46184387198 PASS | 46184387162 PASS | All PASS |
+| #4680 W04 R6 DOL | ba88c38f92c1e20f553845f7196fe1b0e5f46329 | 195/195 46184399469 | 46184399486 PASS | 46184399449 PASS | All PASS |
+| #4655 inventory | 286db635ee6e304b3dc4e915c050565f002a63c0 | matrix integrity 6/6 46184295741 | 46184295693 PASS | 46184295644 PASS | All PASS |
+
+### Current review and merge state
+- Independent COMMENT reviews now cover the current heads of #4659, #4663, #4655, #4665, #4677, #4678, and #4680. Review IDs: #4659 6099882499; #4663 6099883139; #4655 6099882597; #4665 6099883248; #4677 6099883333; #4678 6099883423; #4680 6099884069.
+- All six canonical migration PRs and the separate inventory PR #4655 remain Draft. COMMENT reviews are not APPROVED reviews and do not authorize merging.
+- PR #4672 and #4679 remain closed unmerged as superseded duplicates; canonical consolidated migration remains #4659.
+- #4663 Runner group proof remains unresolved. Existing Queue Board run shows zgmini-handoff-ci-spare-01 / DESKTOP-N62L0NG, but group Default; current GitHub connector rejects the runner-group admin endpoints, so full group membership cannot be independently read here. No physical adapter dispatch was performed.
+- #4135 remains unchanged: consumed request/effect cannot be reused; next B effect requires separate explicit approval plus current Owner-host/CAS/ACL/backup/claim evidence.
+
+**Batch conclusion:** all seven original Private-only Source CI areas have exact-head Hosted Source/C996/Secret PASS on refreshed branches, and the six canonical PRs are mergeable with latest main. This is review/CI readiness only; the actual main migration and operational runtime validation remain pending.
