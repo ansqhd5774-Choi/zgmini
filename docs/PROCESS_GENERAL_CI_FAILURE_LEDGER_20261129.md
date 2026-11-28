@@ -51,7 +51,19 @@
 - Source run syntax check PASS; 47 tests: 46 PASS / 1 FAIL. The only failure was the static workflow-boundary test assuming LF while Windows checkout materialized CRLF (`permissions:\n  contents: read` assertion). The functional D05, SQLite, D1/API injected-read tests all passed.
 - Fix commit `59c26be...` first attempted a newline-normalizer but escaped the regex incorrectly, so Source Run `46182997819` remained 46/47 with the same single static assertion failure. This second failure is preserved, not overwritten.
 - Follow-up fix commit `2683caaa...` uses `replaceAll(String.fromCharCode(13), '')`; exact HEAD CI is not yet observed at ledger update time. Do not count as PASS until the subsequent run is read back.
-- PR #4672 remains Draft/unmerged pending independent review. Existing Private-only D05 lane remains unchanged. No host, credential, database or production operation was run.
+- PR #4672 was subsequently closed unmerged as a duplicate after the owner consolidated the D05 tests and missing helper paths into PR #4659 (owner comment #7244906084). Its historical failures and final 47/47 PASS remain preserved above; it is not the canonical migration PR. No host, credential, database or production operation was run.
+
+### PR #4659 — consolidated D05 + Core092 existing-workflow migration
+
+- Exact HEAD: `4533f7f263087dfc95a5da7f1c8352e7bb37f949`.
+- Existing `controller-d05-source-readonly-tests.yml` and `core092-writer-b-source-ci.yml` jobs now use GitHub-hosted `windows-latest` rather than the isolated self-hosted Runner; same-repository and Owner PR admission remain. Exact HEAD checkout, `contents: read`, `persist-credentials: false` are retained.
+- D05 + W05 five-key Controller source job Run `46183617051`: SUCCESS; D05 tests 32/32 and W05 five-key tests 13/13.
+- Core092 source job Run `46183617066`: SUCCESS, 57/57.
+- Workflow migration boundary test Run `46183617063`: SUCCESS, 2/2.
+- C996/Public Workflow Audit Run `46183617165`: SUCCESS.
+- Public Secret Scan/Gitleaks Run `46183617068`: SUCCESS.
+- Independent process COMMENT review `6099861589` submitted; no approval. PR remains Draft/open/unmerged.
+- Owner closed #4672 as superseded duplicate and the redundant parallel Core092 PR #4679 was also closed unmerged. Their earlier CI results are retained as historical evidence, but the canonical D05/Core092 migration is #4659.
 
 ### PR #4677 — W06 Task Create B Public Hosted Source CI
 
@@ -75,7 +87,7 @@
 - Hosted Source Run `46183537150`: SUCCESS; syntax check SUCCESS; 59 tests / 59 PASS / 0 FAIL.
 - C996 Run `46183537040`: SUCCESS; Secret Scan Run `46183537056`: SUCCESS.
 - Tests use synthetic lineage fixtures and injected Writer I/O. No actual Core Task pause/drain, claim, backup, source/config switch or host installation was performed.
-- Existing Private-only `core092-writer-b-source-ci.yml` remains unchanged. PR is Draft/unmerged pending independent review.
+- PR #4679 was subsequently closed unmerged as a duplicate after the owner consolidated the Core092 source lane into PR #4659. Its separate 59/59 hosted proof remains historical evidence; it is not the canonical migration PR.
 
 ### PR #4680 — W04 R6 DOL Public Hosted Source CI
 
@@ -125,20 +137,20 @@
 
 현재 main의 7개 `PRIVATE_ONLY_SOURCE_CI` 원본 workflow 각각에 별도 Public GitHub-hosted Source lane PR을 구성하고 exact-head Source/C996/Secret CI를 확인했다.
 
-| Original workflow | PR | Source result | C996 | Secret Scan |
+| Original workflow | Canonical migration PR | Exact-head Source result | C996 | Secret Scan |
 |---|---:|---:|---|---|
 | Automation Status | #4665 | 54/54 + audit 11/11 PASS | PASS | PASS |
 | CNN Sidecar B | #4663 | 100/100 PASS | PASS | PASS |
-| Controller D05 | #4672 | 47/47 PASS | PASS | PASS |
+| Controller D05 | #4659 | D05 32/32 + W05 five-key 13/13 PASS | PASS | PASS |
+| Core092 Writer B | #4659 | 57/57 PASS | PASS | PASS |
 | W06 Task Create B | #4677 | 39/39 PASS | PASS | PASS |
 | W05 Publication | #4678 | 52/52 PASS | PASS | PASS |
-| Core092 Writer B | #4679 | 59/59 PASS | PASS | PASS |
 | W04 R6 DOL | #4680 | 195/195 PASS | PASS | PASS |
 
-**Result:** Hosted Source/C996/Secret exact-head validation is 7/7. This does not mean the original Private-only workflows have been migrated into main: all seven PRs remain Draft/unmerged, and their original `private == true` / self-hosted guards are unchanged on main.
+**Result:** Hosted Source/C996/Secret exact-head validation is 7/7 original workflow areas. There are **six canonical migration PRs** because #4659 consolidates D05 and Core092. PR #4672 (D05) and #4679 (Core092) were closed unmerged as superseded duplicates. The six canonical PRs remain Draft/open/unmerged (no migration is yet merged into main); the original Private-only source gates therefore remain unchanged on main.
 
 ### Outstanding gates
-1. Seven Draft PRs still need independent review and an explicit merge decision; no draft was force-promoted or merged.
+1. Six canonical migration PRs (#4663, #4665, #4659, #4677, #4678, #4680) still need independent review and an explicit merge decision. PR #4655 is the separate documentation inventory PR and also remains Draft.
 2. PR #4663's isolated physical adapter lane remains undispatched. Existing Queue Board run `46182654093` confirms Runner `zgmini-handoff-ci-spare-01` on machine `DESKTOP-N62L0NG`, but its runner group is `Default`. Full runner-group membership / label exclusivity is not proven.
 3. All hosted tests are source/fixture validation only; they do not establish PC installation, Task/Writer/Controller execution, publication or schedule success.
 4. #4135 remains governed by consumed-request/effect protection and the separate B-approval requirement described in section 4.
