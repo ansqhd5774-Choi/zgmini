@@ -410,3 +410,19 @@ test('candidate read contracts preserve every previously covered test without re
  }
  assert.ok(block.includes("!cancelled() && steps.install.outcome == 'success'"));
 });
+
+
+test('failure writer rejects the same foreign and ineligible run events before reserving its runner',async()=>{
+ const yml=readFileSync(new URL('../.github/workflows/ci-failure-issue-intake.yml',import.meta.url),'utf8');
+ const condition=yml.split('    if: >-\n')[1].split('    runs-on:')[0];
+ assert.ok(condition.includes('github.event.workflow_run.head_repository.full_name == github.repository'));
+ for(const source of ['pull_request','push','workflow_dispatch'])
+  assert.ok(condition.includes("github.event.workflow_run.event == '"+source+"'"));
+ assert.ok(condition.includes("github.event.workflow_run.status == 'completed'"));
+ for(const patch of [{head_repository:{full_name:'foreign/fork'}},{event:'schedule'},{status:'in_progress'}]){
+  let reads=0;
+  assert.deepEqual(await triage({event:event(patch),request:async()=>{reads++;throw Error('not eligible')}}),{state:'IGNORED'});
+  assert.equal(reads,0);
+ }
+ assert.match(yml,/    concurrency:\n      group: ci-failure-issue-intake\n      queue: max\n      cancel-in-progress: false/);
+});
