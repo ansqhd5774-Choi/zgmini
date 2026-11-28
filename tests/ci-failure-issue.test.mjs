@@ -377,3 +377,36 @@ test('open exact bot receipt avoids unnecessary comments API call',async()=>{
  assert.equal(calls.length,2);
  assert.ok(calls.every(c=>c.method==='GET'));
 });
+
+
+test('browser checks retain independent outcomes and require only their actual preparation',()=>{
+ const yml=readFileSync(new URL('../.github/workflows/community-chat-browser.yml',import.meta.url),'utf8');
+ const names=["tests/cnn-current-session-verified-checks-browser-r12.mjs","tests/dashboard-history-browser-r5.mjs","tests/w05-bea-production-readonly-r1.mjs","tests/w06-mobile-touch-local-r1.mjs","tests/w06-production-singlepoint-readonly-r1.mjs","tests/production-assets-network-r1.mjs","tests/inflation-criterion-browser-r1.mjs","tests/earnings-r511-browser-r1.mjs","tests/employment-r6-public-browser-r1.mjs","tests/w04-r54-touch-local-r1.mjs","tests/w04-r54-production-ui-readonly-r1.mjs","tests/theme-visible-asof-browser-r1.mjs","tests/about-intro-bootstrap-browser-r6.mjs","tests/community-chat-browser-r1.mjs","tests/risk-detail-side-rails-browser-r44.mjs","tests/outbreak-scenarios-browser-r51.mjs","tests/dashboard-deferred-ui-browser-r1.mjs","tests/fear-greed-education-browser-r4.mjs","scripts/ci-performance-lab.mjs","scripts/ci-accessibility-axe.mjs","scripts/ci-cross-browser-core.mjs"];
+ const live=new Set(["tests/w05-bea-production-readonly-r1.mjs","tests/w06-production-singlepoint-readonly-r1.mjs","tests/production-assets-network-r1.mjs","tests/w04-r54-production-ui-readonly-r1.mjs"]);
+ const blocks=yml.split(/^      - name: /m);
+ const commands=blocks.flatMap(block=>[...block.matchAll(/^        run: node ((?:tests\/|scripts\/ci-)[^\n]+)$/gm)].map(m=>({block,path:m[1]})));
+ assert.deepEqual(commands.map(x=>x.path),names);
+ assert.equal(commands.length,21);
+ for(const {block,path} of commands){
+  const expected="        if: "+String.fromCharCode(36)+"{{ !cancelled() && steps.browsers.outcome == 'success'"+(live.has(path)?'':" && steps.local_ui.outcome == 'success'")+" }}";
+  assert.ok(block.split('\n').includes(expected),path);
+ }
+ assert.match(yml,/Install browser for offline UI interactions\n        id: browsers\n/);
+ assert.match(yml,/Start local dev UI \(no remote bindings and no deployment\)\n        id: local_ui\n/);
+ assert.doesNotMatch(yml,/continue-on-error:\s*true/);
+ assert.match(yml,/Upload browser UI evidence\n        if: always\(\)/);
+});
+
+test('candidate read contracts preserve every previously covered test without repeating the regression glob',()=>{
+ const yml=readFileSync(new URL('../.github/workflows/node.js.yml',import.meta.url),'utf8');
+ assert.match(yml,/run: node --test tests\/\*\.test\.mjs/);
+ const block=yml.split('      - name: Cloudflare candidate read contracts\n')[1].split('\n      - name: ')[0];
+ const command=block.match(/^        run: node --test (.+)$/m)[1].split(/\s+/);
+ assert.deepEqual(command,['scripts/projection-runtime-r52.test.mjs','scripts/candidate-guard.test.mjs','scripts/candidate-2db-r5.test.mjs','scripts/candidate-shell-r7.test.mjs']);
+ for(const path of ["tests/market-projection-queue.test.mjs","tests/market-public-projection-store.test.mjs","tests/projection-selective-source-r53.test.mjs","tests/projection-writer-hotpath-r54.test.mjs","tests/projection-checkpoint-r55.test.mjs","tests/liquidity-percentile-r56.test.mjs","tests/candidate-writer-r1.test.mjs"]){
+  assert.match(path,/^tests\/[^/]+\.test\.mjs$/);
+  assert.ok(readFileSync(new URL('../'+path,import.meta.url),'utf8').length>0,path);
+  assert.ok(!command.includes(path),path);
+ }
+ assert.ok(block.includes("!cancelled() && steps.install.outcome == 'success'"));
+});
