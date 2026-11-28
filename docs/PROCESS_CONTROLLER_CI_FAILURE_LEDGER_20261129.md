@@ -69,3 +69,39 @@
 - 공용 적용 기준: #68에 연결해 승인·실제 설치 SHA·현재 lease를 독립 검증하도록 정리.
 - PC 운영 변경 및 신규 승인: 0건.
 - 다음 실행: 신규 CI 실패가 생기면 위 5절대로 별도 원인 조사. 공용 Controller 변경 필요 시 #68의 정확 승인·설치 SHA·실행 직전 lease 검증을 먼저 수행.
+
+## 7. 신규 실패 #4512 및 PR #4503 후속 CI — 2026-11-29 KST
+
+| 구분 | Run / Attempt | Job / Step | HEAD | 결과 |
+|---|---:|---|---|---|
+| [Issue #4512](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4512) | 46158555154 / 1 | Job 141020492305, `public-source-only`, Step 6 | `f86850949389e6742c23b9c62c9ced5b22d07c74` | `ci-approval-request-preview.test.mjs` 235 tests: 231 pass / 4 fail. |
+| [PR #4503](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4503) Source CI | 46158222581 / 1 | Job 141019470166, `public-source-only`, Step 6 | `627b18b712546cdb610aea53b0046f6dd7f5203e` | 동일 테스트 235 tests: 231 pass / 4 fail. PR은 OPEN, 미병합. |
+
+### 공통 근본 원인 — 고정된 리뷰 Workflow blob과 현재 Workflow bytes 불일치
+
+- 두 실패 HEAD 모두 `.github/workflows/controller-maintenance-source-tests.yml`의 Git blob SHA가 `dded2b5dfd9099a4372b0b14e41549076db3e892`로 확인됐다.
+- `ci-approval/public-completed-run-observe.mjs`의 `SOURCE_WORKFLOW_BLOB` 고정값은 `a8f49337200d2e7ce902ab3ecf23d42c811fabe2`이다.
+- `exactReviewedWorkflowBlob()`는 파일 경로·encoding뿐 아니라 파일 blob SHA와 실제 바이트의 Git blob digest가 이 고정값과 정확히 일치해야 true를 반환한다. Public Native A preview는 이 검증을 source workflow, receiver workflow, adapter의 사전 pin 검사와 함께 통과해야 한다.
+- 해당 PR HEAD의 테스트 fixture는 현재 checkout의 Workflow bytes를 읽어 blob SHA를 계산하므로, 현재 Workflow SHA `dded2b5…`가 고정 리뷰 SHA `a8f493…`와 달라 preview가 `EVIDENCE_MISSING / PUBLIC_NATIVE_A_REVIEWED_BYTES_REQUIRED`로 중단된다.
+- 실제 실패 4건은 테스트 #135의 `PUBLIC_NATIVE_A_POLICY_PREVIEW_ONLY` 기대값과 #146~#148의 `REJECTED` 기대값 대신 모두 `EVIDENCE_MISSING`을 반환한 것이다.
+- 따라서 이 사건은 #4494의 fixture newline 또는 #4495/#4496의 handoff constant import 결함과 무관한 별도 source-evidence pin 불일치다. #4512와 PR #4503의 Run·Attempt·HEAD는 각각 따로 보존한다.
+
+### 담당자 수정 및 검증 조건
+
+1. `exactReviewedWorkflowBlob`의 fail-closed 검증을 낮추거나 제거하지 않는다.
+2. Workflow 변경이 의도된 경우, exact Workflow bytes를 독립 리뷰한 뒤 SOURCE_WORKFLOW_BLOB와 검증 fixture를 같은 변경에서 함께 갱신하고, 해당 리뷰 pin의 재현 테스트를 추가한다.
+3. Workflow 변경이 의도되지 않았다면 검토된 기존 Workflow bytes를 복원하고 새 동작은 별도 승인된 경로로 분리한다.
+4. 두 경로 중 하나를 선택한 담당자 수정 HEAD에서 PR 전용 전체 Source Tests, C996 Readonly Source Checks, Secret Scan을 각각 재검증한다.
+5. PR #4503은 Source CI FAIL 상태이므로 병합하지 않는다. #4512는 독립 Issue로 유지하며 자동 재실행·자동 종결하지 않는다.
+
+현재 #4512와 PR #4503의 실패 원인은 같은 불일치로 설명되지만, Run과 HEAD가 다르므로 실패 사건을 하나로 합치지 않는다. PR #4503의 C996 Run 46158222579 및 Secret Scan Run 46158222628은 SUCCESS이나, 전체 Source CI 실패를 대체하지 않는다.
+
+## 8. 최신 원장 대조 및 다음 행동
+
+- #4494, #4495, #4496은 재조회 시 각각 OPEN이다. #4493은 CLOSED/MERGED이며 최종 Source Tests 408 tests / 404 pass / 4 skipped / 0 fail, C996 및 Secret Scan SUCCESS. 담당자의 최종 수정은 확인했지만, 원본 실패 이슈 3건은 별도 상태로 유지한다.
+- #4512는 OPEN이며 위 독립 실패 기록을 유지한다. 담당자 수정과 새 HEAD CI 결과가 회수되면 해당 Issue에 정확한 해결 커밋·검증 Run을 연결하되 원본 Run/HEAD는 보존한다.
+- PR #4503은 OPEN이며 최신 확인 HEAD `627b18b712546cdb610aea53b0046f6dd7f5203e`; Source Tests FAIL / C996 SUCCESS / Secret Scan SUCCESS. 다음 행동은 담당자의 고정 Workflow pin 불일치 수정과 전체 CI 재검증이다.
+- #68의 최신 조정 댓글은 #7241269102이며, 이번에 확인한 #4356 기준선과 공용 적용 경계를 유지한다. 신규 Controller 적용 후보 또는 새 운영 변경 증거는 이번 조사에서 확인하지 않았다.
+- #4356 불변 기준선: target=actual `15c109dcc2e64a9d2d443f50efc7fe4ce06ff807`, `SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED`; #4357 자동 A PASS. 재요청·재설치 금지.
+- 이 갱신은 원인 분석·원장 기록에 한정한다. 새 운영 승인, PC 파일·정책 변경, Actions 변수 변경, lease 취득·해제 및 Controller 설치는 수행하지 않았다.
+
