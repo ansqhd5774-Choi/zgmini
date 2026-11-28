@@ -51,7 +51,7 @@
 - Source run syntax check PASS; 47 tests: 46 PASS / 1 FAIL. The only failure was the static workflow-boundary test assuming LF while Windows checkout materialized CRLF (`permissions:\n  contents: read` assertion). The functional D05, SQLite, D1/API injected-read tests all passed.
 - Fix commit `59c26be...` first attempted a newline-normalizer but escaped the regex incorrectly, so Source Run `46182997819` remained 46/47 with the same single static assertion failure. This second failure is preserved, not overwritten.
 - Follow-up fix commit `2683caaa...` uses `replaceAll(String.fromCharCode(13), '')`; exact HEAD CI is not yet observed at ledger update time. Do not count as PASS until the subsequent run is read back.
-- PR #4672 remains Draft/unmerged. Existing Private-only D05 lane remains unchanged. No host, credential, database or production operation was run.
+- PR #4672 remains Draft/unmerged pending independent review. Existing Private-only D05 lane remains unchanged. No host, credential, database or production operation was run.
 
 ## 4. 진행 중 상태 — #4135 successor 소비 완료 / 다음 효과 별도 승인 대기
 
@@ -85,6 +85,6 @@
 | `w05-publication-source-ci.yml` | publication contract/preflight/executor/report, BEA/QFR source-pin mock | hosted 후보. publisher credential/PC directory 접근이 없는지 각 test별 추가 확인 필요 |
 | `w06-task-create-b-source-ci.yml` | Task XML/manifest/preflight/recovery/finalize, injected IO 및 temp files | hosted Windows 후보. imported adapter가 실제 Task Scheduler를 실행하지 않는지 검증 필요 |
 
-**현재 판정:** 3개(Automation Status, D05, W06)는 hosted source 후보성이 높고, 2개(Core092, W05)는 의존성 확인 후 분리가 가능하며, W04는 테스트 묶음 분리가 선행되어야 한다. 이는 코드 구조상 1차 판정이지, GitHub-hosted exact-head 실행 PASS나 Public migration 완료가 아니다.
+**현재 판정:** Automation Status, CNN Sidecar, D05는 각각 PR #4665/#4663/#4672로 hosted source lane 전환이 진행 중이다. D05 exact-head source lane은 47/47 PASS다. main의 7개 Private-only workflow 및 원래 private gates는 여전히 그대로다. 남은 migration PR 미착수 후보는 4개(Core092, W04, W05, W06)다. 이들은 코드 구조상 후보 판정이며 hosted exact-head PASS 또는 migration 완료가 아니다.
 
 관련 세부 근거와 안전 경계는 PC 제어 저장소 Issue [#4654](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4654#issuecomment-7244767841)에 기록했다. 기존 private-only workflow의 `private == true` gate는 변경하지 않았으며, 실제 운영 PC/격리 Runner/Secret/ACL/Task/Publication/Writer 효과는 0건이다.
