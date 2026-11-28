@@ -50,8 +50,8 @@
 - Initial HEAD `e969868260dd818c18638b9172802e7f34042763`: Source Run `46182881178` FAIL, C996 `46182881147` SUCCESS, Secret Scan `46182881096` SUCCESS.
 - Source run syntax check PASS; 47 tests: 46 PASS / 1 FAIL. The only failure was the static workflow-boundary test assuming LF while Windows checkout materialized CRLF (`permissions:\n  contents: read` assertion). The functional D05, SQLite, D1/API injected-read tests all passed.
 - Fix commit `59c26be...` first attempted a newline-normalizer but escaped the regex incorrectly, so Source Run `46182997819` remained 46/47 with the same single static assertion failure. This second failure is preserved, not overwritten.
-- Follow-up fix commit `2683caaa...` uses `replaceAll(String.fromCharCode(13), '')`; exact HEAD CI is not yet observed at ledger update time. Do not count as PASS until the subsequent run is read back.
-- PR #4672 was subsequently closed unmerged as a duplicate after the owner consolidated the D05 tests and missing helper paths into PR #4659 (owner comment #7244906084). Its historical failures and final 47/47 PASS remain preserved above; it is not the canonical migration PR. No host, credential, database or production operation was run.
+- Follow-up fix commit `2683caaad4bc5adbdb142bb54ecade053ff1b29d` uses `replaceAll(String.fromCharCode(13), '')`; exact-head Source Run `46183067748`: SUCCESS, 47/47 PASS; C996 `46183067788`: SUCCESS; Secret Scan `46183067758`: SUCCESS.
+- PR #4672 was subsequently closed unmerged as a duplicate after the owner consolidated the D05 tests and missing helper paths into PR #4659 (owner comment #7244906084). Its two failed static-test runs and final 47/47 PASS remain preserved as historical evidence; it is not the canonical migration PR. No host, credential, database or production operation was run.
 
 ### PR #4659 — consolidated D05 + Core092 existing-workflow migration
 
@@ -87,7 +87,7 @@
 - Hosted Source Run `46183537150`: SUCCESS; syntax check SUCCESS; 59 tests / 59 PASS / 0 FAIL.
 - C996 Run `46183537040`: SUCCESS; Secret Scan Run `46183537056`: SUCCESS.
 - Tests use synthetic lineage fixtures and injected Writer I/O. No actual Core Task pause/drain, claim, backup, source/config switch or host installation was performed.
-- PR #4679 was subsequently closed unmerged as a duplicate after the owner consolidated the Core092 source lane into PR #4659. Its separate 59/59 hosted proof remains historical evidence; it is not the canonical migration PR.
+- PR #4679 was subsequently closed unmerged as a duplicate after the owner consolidated the Core092 source lane into PR #4659. Its separate 59/59 hosted proof remains historical evidence; the canonical D05/Core092 migration is #4659.
 
 ### PR #4680 — W04 R6 DOL Public Hosted Source CI
 
