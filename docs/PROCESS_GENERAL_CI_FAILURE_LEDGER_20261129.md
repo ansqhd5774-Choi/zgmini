@@ -81,7 +81,7 @@
 
 - Exact HEAD: `0a38fd4deb2b28d584c518ecd17d341c9b6c7805`.
 - C996 Run `46183638723`: SUCCESS; Secret Scan Run `46183638774`: SUCCESS.
-- Hosted Source Run `46183638771` was still IN_PROGRESS at ledger update time. Syntax check completed successfully; fixture-backed R6/SQLite/private-ledger test bundle was running. No PASS is claimed until the final job conclusion is read back.
+- Hosted Source Run `46183638771`: SUCCESS; syntax check SUCCESS; 195 tests / 195 PASS / 0 FAIL. C996 `46183638723`: SUCCESS; Secret Scan `46183638774`: SUCCESS. The fixture-backed SQLite/private-ledger tests completed on GitHub-hosted Windows.
 - Existing Private-only `w04-r6-dol-manual-source-tests.yml` remains unchanged. PR is Draft/unmerged.
 
 ## 4. 진행 중 상태 — #4135 successor 소비 완료 / 다음 효과 별도 승인 대기
@@ -119,3 +119,26 @@
 **현재 판정:** Automation Status, CNN Sidecar, D05, W06, W05, Core092, W04는 각각 PR #4665/#4663/#4672/#4677/#4678/#4679/#4680로 hosted source lane 전환이 진행 중이다. D05 47/47, W06 39/39, W05 52/52, Core092 59/59 exact-head Source PASS. W04 Source Run은 업데이트 시점 기준 진행 중. main의 7개 Private-only workflow 및 원래 private gates는 여전히 그대로다. 미착수 migration PR 후보는 현재 0개다. 모든 PR은 Draft/미병합이며 실제 migration 완료로 간주하지 않는다.
 
 관련 세부 근거와 안전 경계는 PC 제어 저장소 Issue [#4654](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4654#issuecomment-7244767841)에 기록했다. 기존 private-only workflow의 `private == true` gate는 변경하지 않았으며, 실제 운영 PC/격리 Runner/Secret/ACL/Task/Publication/Writer 효과는 0건이다.
+
+
+## 7. Public Hosted Source migration batch — final exact-head result
+
+현재 main의 7개 `PRIVATE_ONLY_SOURCE_CI` 원본 workflow 각각에 별도 Public GitHub-hosted Source lane PR을 구성하고 exact-head Source/C996/Secret CI를 확인했다.
+
+| Original workflow | PR | Source result | C996 | Secret Scan |
+|---|---:|---:|---|---|
+| Automation Status | #4665 | 54/54 + audit 11/11 PASS | PASS | PASS |
+| CNN Sidecar B | #4663 | 100/100 PASS | PASS | PASS |
+| Controller D05 | #4672 | 47/47 PASS | PASS | PASS |
+| W06 Task Create B | #4677 | 39/39 PASS | PASS | PASS |
+| W05 Publication | #4678 | 52/52 PASS | PASS | PASS |
+| Core092 Writer B | #4679 | 59/59 PASS | PASS | PASS |
+| W04 R6 DOL | #4680 | 195/195 PASS | PASS | PASS |
+
+**Result:** Hosted Source/C996/Secret exact-head validation is 7/7. This does not mean the original Private-only workflows have been migrated into main: all seven PRs remain Draft/unmerged, and their original `private == true` / self-hosted guards are unchanged on main.
+
+### Outstanding gates
+1. Seven Draft PRs still need independent review and an explicit merge decision; no draft was force-promoted or merged.
+2. PR #4663's isolated physical adapter lane remains undispatched. Existing Queue Board run `46182654093` confirms Runner `zgmini-handoff-ci-spare-01` on machine `DESKTOP-N62L0NG`, but its runner group is `Default`. Full runner-group membership / label exclusivity is not proven.
+3. All hosted tests are source/fixture validation only; they do not establish PC installation, Task/Writer/Controller execution, publication or schedule success.
+4. #4135 remains governed by consumed-request/effect protection and the separate B-approval requirement described in section 4.
