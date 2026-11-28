@@ -32,7 +32,7 @@
 - Exact HEAD: `f92c0544cb196d10ac9226532de5919bd59eee32`
 - 이전 HEAD `f9737f04de4c5b6c796952819378b4bc85fe6d54`: Public Source Run `46181291588` FAIL (정규식 literal parse error, 99 tests 중 98 PASS/1 FAIL). Secret Scan `46181291597`도 실패 상태였지만 Gitleaks metadata scan은 PASS였고 changed-source Oxlint 단계가 generic failure를 반환했다. 상세 lint rule은 로그에 노출되지 않아 확정하지 않는다.
 - 수정 HEAD의 Public Source Run `46181543572`: SUCCESS (PR 기록 100/100); Secret Scan `46181543595`: SUCCESS; C996/Public Workflow Audit `46181543727`: SUCCESS.
-- 총괄은 독립 `COMMENT` 리뷰 `6099797110`을 제출했다. 병합 승인이 아니다. 실제 self-hosted Runner group 구성원 및 물리 호스트 증명, labelled isolated adapter run은 여전히 확인되지 않아 Draft 유지.
+- 총괄은 독립 `COMMENT` 리뷰 `6099797110`을 제출했다. 별도 Queue Board manual-dispatch Run `46182654093`의 Job `141095478135` 로그에서 Runner `zgmini-handoff-ci-spare-01`, Machine `DESKTOP-N62L0NG`, Runner group `Default`를 확인했다. 해당 실행의 물리 머신은 증명됐지만 그룹 전체 구성 및 동일 isolated label을 가진 다른 Runner가 없다는 배타성은 증명되지 않았다. PR 전용 isolated adapter label run도 아직 없어 Draft 유지.
 
 ### PR #4655 — 58개 Workflow 공개 전환 인벤토리
 
@@ -41,17 +41,27 @@
 - 수정 후 checkout `fetch-depth: 0` 및 `git show <matrix.base_sha>:<path>` 기준 검증.
 - Source Run `46181224136`: SUCCESS (6/6); C996 `46181224208`: SUCCESS; Secret Scan `46181224141`: SUCCESS.
 - 총괄은 독립 `COMMENT` 리뷰 `6099797227`을 제출했다. 병합 승인이 아니다.
-- Matrix와 현재 main 재조회에서 Private-only Source CI는 **7개**다. 기존 업무 보고의 “남은 5개”와 차이가 있으므로 5개를 분모로 사용하기 전에 제외·이관됐다고 보는 2개를 식별해야 한다. 현재 main의 7개 파일은 모두 private-only 조건 및 self-hosted runner를 유지하고 hosted lane은 확인되지 않았다.
+- Matrix와 현재 main 재조회에서 Private-only Source CI는 **7개**다. 이 중 Automation Status는 PR #4665, CNN Sidecar는 PR #4663에서 hosted lane 분리 작업이 진행 중이므로 migration PR이 아직 없는 실제 잔여 후보는 **5개**(D05, Core092, W04, W05, W06)다. 두 PR은 아직 Draft/미병합이므로 main의 기존 7개 Private-only 파일/guard는 여전히 유지된다.
 
-## 4. 진행 중 결함 — #4135 successor 세대 전이
+
+### PR #4672 — Controller D05 Public Hosted Source CI
+
+- Branch: `codex/public-source-d05-hosted-20261129`
+- Initial HEAD `e969868260dd818c18638b9172802e7f34042763`: Source Run `46182881178` FAIL, C996 `46182881147` SUCCESS, Secret Scan `46182881096` SUCCESS.
+- Source run syntax check PASS; 47 tests: 46 PASS / 1 FAIL. The only failure was the static workflow-boundary test assuming LF while Windows checkout materialized CRLF (`permissions:\n  contents: read` assertion). The functional D05, SQLite, D1/API injected-read tests all passed.
+- Fix commit `59c26be...` first attempted a newline-normalizer but escaped the regex incorrectly, so Source Run `46182997819` remained 46/47 with the same single static assertion failure. This second failure is preserved, not overwritten.
+- Follow-up fix commit `2683caaa...` uses `replaceAll(String.fromCharCode(13), '')`; exact HEAD CI is not yet observed at ledger update time. Do not count as PASS until the subsequent run is read back.
+- PR #4672 remains Draft/unmerged. Existing Private-only D05 lane remains unchanged. No host, credential, database or production operation was run.
+
+## 4. 진행 중 상태 — #4135 successor 소비 완료 / 다음 효과 별도 승인 대기
 
 - 현재 활성 Scope prefix `1e103373...`, Policy prefix `d06eeef8...`, Proof prefix `ce488eba...`.
 - 이전 successor request `310c8035-7cbb-4158-afde-f759a95c852b` 및 Publisher effectKey `897b1d234def5a06a57fc36fe1c07f66e1cafa97bd5097defdb2e8608a8e0c65`는 소비됨. Receiver Run `46165285983`은 preflight drift로 실패 종료. Writer claim/backup/4파일/Core transaction은 시작되지 않은 것으로 원장에 기록됨.
-- `ACTIVATED_4135_PREIMAGE`의 `270193a4...`는 현재 활성 세대의 predecessor 인증에 사용되는 역사 기준이다. 이를 현재 Scope로 단순 덮어쓰면 기존 세대 체인 검증을 훼손한다.
-- 반면 현 `prepare4135ActivatedSuccessor` / `finalize4135ActivatedSuccessor`가 다음 successor 생성에도 동일한 270193 기준을 사용하면 현재 활성 Scope `1e103...`에서 다음 세대로의 전이 입력을 받지 못한다.
-- 해결 방향: historical predecessor verifier를 보존하고, 현재 활성 세대 descriptor 및 versioned next-generation builder/finalizer를 분리한다. 현재 활성 Scope/Proof/Receipt와 독립 host CAS·ACL·backup·claim proof로만 새 package를 구성한다.
-- 이 추적은 #4135 댓글 `7244739351`에 기록됨.
-- 기존 request/effect 재실행·재발행, Receiver rerun, 새 B dispatch, PC/Runner 파일·ACL·Task·Config 변경은 금지 상태 그대로다. 다음 설치 효과는 별도 명시 승인 및 정규 host readback 이후다.
+- 상세 소스 대조 후 앞선 결함 가설을 정정했다. `ACTIVATED_4135_PREIMAGE`의 `270193a4...`는 현재 활성 Scope `1e103...`의 predecessor이므로 역사적 증명 체인에서 고정값으로 유지하는 것이 맞다.
+- `prepare4135ActivatedSuccessor` / `finalize4135ActivatedSuccessor`는 이 predecessor에서 이미 설치된 현재 successor 세대를 생성·검증하는 계약이다. 이를 현재 Scope로 덮어쓰면 기존 proof/receipt 체인을 손상할 수 있으므로 수정하지 않았다.
+- `review4135ConsumedActiveGeneration`은 현재 활성 scope/proof/receipt, Publisher dispatch, 실패 Receiver 결과를 읽기 전용으로 재조정하고 `canPrepareNextRequest=false`, `canInstall=false`, `canDispatch=false`, `canReexecute=false`로 추가 실행을 차단한다.
+- 정정 댓글 `7244798422`에 기록했다. 실제 상태는 **세대 전이 소스 결함 미확인 / 기존 단회 effect 소비 / 다음 B 효과 별도 명시 승인 및 Owner host CAS·ACL·backup·claim proof 대기**다.
+- 기존 request/effect 재실행·재발행, Receiver rerun, 새 B dispatch, PC/Runner 파일·ACL·Task·Config 변경은 하지 않았다.
 
 ## 5. 후속 집계 규칙
 
