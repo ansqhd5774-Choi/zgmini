@@ -206,3 +206,50 @@ All seven original Private-only Source CI areas have successful Hosted Source/C9
 At the final recheck, the Actions Schedule endpoint still returned 150 historical Schedule runs and no newer event than those listed above. The newest observed runs remain Queue Board `46144120594` SKIPPED, Wide Scout `46144665698` SKIPPED, Deep `46176376373` SUCCESS, and Proactive `46176280710` SUCCESS. The four cron changes have not yet been verified by a later natural Schedule event.
 
 Current-head independent COMMENT review IDs: #4659 `6099924093`; #4655 `6099924199`; #4663 `6099924338`; #4665 `6099924436`; #4677 `6099924542`; #4678 `6099924679`; #4680 `6099924778`.
+
+
+## 9. 2026-11-29 latest-main re-audit and operational blockers
+
+### Latest control Main
+- `ansqhd5774-Choi/zgmini-pc-control` Main: `8c7382833fa1f46d46fac4512c1cd6e2a16a2e4a`.
+- PR #4728 and #4732 merged read-only approval observer/source-evidence port changes. They do not enforce repository Ruleset approvals and do not change operational Writer/Controller install state.
+- Main has the nine Public Hosted Source CI lanes recorded in #4654. The previous six migration PR snapshots are not a reason to overwrite current Main; preserve newer Main changes and review only current deltas.
+
+### Public B Publisher gate — newly diagnosed failure #4733
+- Run `46252862847`, Main HEAD `8c7382833fa1f46d46fac4512c1cd6e2a16a2e4a`, Job `141314823598`, step 5 `Record Controller B request receipt`.
+- Original output: `EVIDENCE_MISSING / CI_PUBLICATION_PUBLIC_GATE_UNVERIFIED`, `results=[]`.
+- The approved Owner handoff `approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json` pins Publisher workflow blob `096ed86c8ce75bc5a3a71d638ea57606d6b1d820`.
+- Current Main workflow `.github/workflows/ci-approval-controller-b.yml` has blob `de8959f3bca02f50da5d1459290d21410bac1f5d`.
+- The candidate publisher checkout `d8b8090d80fc09f4462ae5d5c17d5244d7159cc3` is an ancestor of Main (compare to `8c738283...`: 389 ahead / 0 behind, merge-base exactly candidate SHA). Thus ancestry check is not the failing guard.
+- The current Main workflow blob no longer matches the Owner-approved/installed Publisher workflow pin. Exact workflow identity validation fails; its outer catch reports the generic `CI_PUBLICATION_PUBLIC_GATE_UNVERIFIED`. Classified as stale installed-policy workflow identity mismatch, fail-closed as designed.
+- Failure evidence was appended to control Issue #4733 (comment `7254688364`). Corrective path: Owner/C maintenance approval and exact installed-policy/receipt reconciliation; never relax blob equality or rewrite the approved hash. No B dispatch or PC operation was executed in this investigation.
+
+### Wide Scout observed runtime evidence (not final Schedule verification)
+- A genuine natural Wide Scout Schedule run was observed opportunistically: Run `46245182355`, event `schedule`, HEAD `ffae49c3709a1ae9f8ad927f82f454200c9d3c4c`, 2026-11-29 08:59:35Z.
+- Job log summary: `runs=1600`; `runInventoryApiCalls=28` / hard cap `96`; `completeness.runs=false`; observed Handoff schedule count 9 (Queue 2, Wide 2, Deep 2, Proactive 3); inventoryComplete=false; operationalWrites=0; aiCalls=0.
+- Full REST metrics: 43 requests / 43 completed / 0 transport failures; 42 GET + 1 POST; HTTP 2xx=43; elapsed `54,344 ms`; maximum request `2,359 ms`.
+- Historical best-measured R3 sample recorded in PR #4717 was 18 Actions-run list requests / 26 total HTTP requests, compared with original 71 / 86. The current 28 / 43 run does not reproduce that best sample. Because the exact run volume/query scope and data-window saturation differ, do not claim a new like-for-like reduction percentage. The 1,600-run cap still makes the current seven-day inventory incomplete.
+- This is an incidental runtime metric readback, not the consolidated final natural-Schedule verification. That final verification remains deferred until source/security/data-quality/CI/approval work is complete.
+
+### Deep Inventory — PR #4717 refreshed
+- Current branch: `codex/wide-scout-deep-inventory-hosted-r6-20261129`.
+- Latest HEAD `b20fef65ee493f39fadbca2bfb9d32326411ea59`, with current Main `8c738283...` as first parent.
+- Compare current Main → PR HEAD: 9 ahead / 0 behind; exact PR delta contains only four new Deep Inventory files:
+  - `.github/workflows/agent-handoff-wide-scout-deep-inventory.yml`
+  - `.github/workflows/wide-scout-deep-inventory-source-tests.yml`
+  - `agent-handoff/wide-scout-deep-inventory.mjs`
+  - `tests/agent-handoff-wide-scout-deep-inventory.test.mjs`
+- Dedicated Hosted Source Run `46253966936`: SUCCESS; focused Intake regression Run `46253966926`: SUCCESS.
+- PR remains Draft; no independent APPROVED review and no live seven-day inventory was run. Fractional-second REST created-range behavior still lacks live boundary evidence; synthetic CI is not proof of complete seven-day data. Earlier #4666/#4692/#4714 are superseded/closed; #4717 is the maintained successor.
+
+### #4135 state reconfirmation
+- Older request `d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8` result Run `45901622751`: `WRITER_B_PREFLIGHT_STOP / WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED`; idle window 360,000 ms, 167 samples, 0 ready, 167 active, max ready streak 0. Artifact directs `READ_ONLY_RECONCILE_NO_REEXECUTE`.
+- Distinct successor request `310c8035-7cbb-4158-afde-f759a95c852b` and Publisher effect remain consumed; Receiver `46165285983` failed preflight at Candidate Drift. Do not replay either request/effect.
+- The attempted claim of a confirmed source-generation defect was corrected in #4135 comment `7244798422`: current evidence says source defect unconfirmed; prior generation verifier must remain immutable. A new B effect requires fresh explicit approval and current Owner-host CAS/ACL/backup/claim evidence. No new request, claim, dispatch, installation or PC write was created.
+
+### Governance and physical Runner boundary
+- Active Main ruleset `28112009` still has deletion/non-fast-forward only and no bypass; PR-required, approving-review and required-check rules remain unconfigured in its readable JSON. #4728/#4732 do not solve this.
+- #4663 physical adapter stays separate. Runner output `Default` is not proof of custom-group isolation or cross-repository exposure; actual runner host/repository registration scope is not independently read back. No physical adapter dispatch occurred.
+- The hourly Schedule·API observation automation was paused to preserve the stated task order. Final natural Schedule verification remains an additional follow-up after all source/security/data/CI/approval work is complete.
+
+**Current conclusion:** Public Hosted Source lane integration is on Main; Wide Scout request metrics are now measured once but seven-day completeness remains false. The most recent Controller B failure is attributable to a stale Publisher workflow blob pin and fails closed. Deep Inventory is refreshed and green on synthetic Source CI but remains Draft without independent approval/live execution. #4135 remains read-only reconcile only; no B replay.
