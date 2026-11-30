@@ -40,6 +40,10 @@ export function recommendedNextAction(stage){
 export const keyFor=(workflow,job,step)=>createHash('sha256')
  .update(JSON.stringify([workflow,job,step])).digest('hex').slice(0,24);
 export const markerFor=key=>'<!-- zgmini-ci-failure:'+key+' -->';
+// Stable gate identity supports recurrence counts without merging run-specific incidents.
+export const stageKeyFor=(workflow,job,step,stage)=>createHash('sha256')
+ .update(JSON.stringify([workflow,job,step,stage])).digest('hex').slice(0,24);
+export const stageMarkerFor=key=>'<!-- zgmini-ci-stage:'+key+' -->';
 
 // A step locates a failed check; it does not prove the underlying cause.
 // Unknown causes stay isolated by Run, Attempt, Job and Step.
@@ -159,10 +163,13 @@ export async function triage({event,repository=REPO,request}){
     ':job:'+incident.job.id+':step:'+incident.stepNumber+' -->';
   const runUrl='https://github.com/'+REPO+'/actions/runs/'+run.id;
   const legacy=openIssues.find(i=>i.body.includes(incident.legacyMarker));
-  const evidence=[receipt,'**CI 실패 관측 (원인 미확정, 실행별 독립 사건)**',
+  const stageMarker=stageMarkerFor(stageKeyFor(run.name,incident.jobName,incident.stepName,incident.stage));
+  const openGateObservations=openIssues.filter(i=>typeof i.body==='string'&&i.body.includes(stageMarker)).length+1;
+  const evidence=[receipt,stageMarker,'**CI 실패 관측 (원인 미확정, 실행별 독립 사건)**',
    '- Workflow: '+clean(run.name),'- Job: '+incident.jobName,
    '- Job ID: '+incident.job.id,'- Step: '+incident.stepName,
    '- Step number: '+incident.stepNumber,'- Failure stage: '+incident.stage,
+   '- Same-gate open observations: '+openGateObservations+' (same workflow/job/step/stage only; root cause not established)',
    '- Recommended next action: '+incident.nextAction,
    '- Conclusion: '+run.conclusion,
    '- Run: '+runUrl,'- Attempt: '+run.run_attempt,
