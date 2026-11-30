@@ -38,7 +38,7 @@ ZGMINI PLUGIN & EXECUTION RULES — COMPACT R5 FINAL
 - **본체 담당:** `zgmini / codex/issues-lifecycle-manager-20261123`. [본체 이슈·PR R2 지침](docs/ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261123.md)을 따른다. 본체 Issue·PR의 실제 원인 수정→시험·CI→승인된 병합→운영 검증→원본 종결까지 담당한다.
 - **PC 제어 담당:** `zgmini-pc-control / codex/issues-lifecycle-manager-20261118`. [PC 제어 이슈·PR R2 지침](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/codex/issues-lifecycle-manager-20261118/docs/ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261118.md)을 따른다. 제어 저장소의 문제를 동일 권한·절차로 해결한다.
 - 두 담당자는 인수한 업무에서 프로세스 총괄과 동등한 **작업 범위**를 갖지만 총괄 직책·전체 작업 분장을 대신하지 않는다. 계정/도구의 실제 허용 작업, 사용자 승인, B/C 안전 검사, CAS·lease·백업, 기존 기능 담당자 권한은 그대로 유지한다. 과거의 검토·인계 전용 또는 운영 변경 일괄 금지 문구를 현행 R2 담당자에게 적용하지 않는다.
-- 별도 공통 대기열 PC `DESKTOP-N62L0NG`의 기존 격리 Runner는 승인된 접수·관제·테스트 범위만 수행한다. **격리 Runner 자체**가 곧바로 운영 PC 실행 권한을 가지는 것은 아니다. 운영 설치·게시 등은 각각 기존 정규 승인 경로와 실제 실행 가능한 호스트에서 검증한다.
+- 운영 호스트는 `PC` / `E:\ZGmini` 한 대다(2026-12-01 Owner 결정). 별도 격리 PC와 해당 Runner 등록·두 호스트 설치 절차는 폐기됐다. 기존 6개 운영 Runner와 같은 PC의 독립 Watchdog를 재사용하고 인계 메타데이터는 seat-06으로 처리한다. 폴더·프로세스·lease·사업별 정확한 승인 범위는 유지하며, 과거 두 호스트 영수증을 새 승인으로 재사용하지 않는다. [단일 PC 운용 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/single-operating-pc.md)을 따른다.
 - 본체 담당자는 본체 이슈를, PC 제어 담당자는 제어 이슈를 우선 인수한다. 교차 저장소 작업·기능 원담당의 진행 중 업무는 원본 Issue/PR에서 단일 소유자를 확인해 중복 실행하지 않는다. PR/CI PASS·병합·PC 설치·실제 Runtime PASS는 각각 별개 증거다.
 
 ## 1. GitHub — SOURCE OF TRUTH
