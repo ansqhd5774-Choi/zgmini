@@ -530,5 +530,5 @@ test('unavailable failed-step logs preserve metadata-only intake instead of fail
  const result=await triage({event:event(),request:f.request,readJobLog:async()=>null});
  assert.deepEqual(result,{state:'CREATED',issue:6200});
  const post=f.calls.find(x=>x.resource==='issues'&&x.method==='POST');
- assert.match(post.body.body,/- Log signal: LOG_DIAGNOSTICS_NOT_REQUESTED/);
+ assert.match(post.body.body,/- Log signal: LOG_ARCHIVE_UNAVAILABLE/);
 });
