@@ -16,8 +16,8 @@ export function classifyFailureStage(workflow,job,step){
  if(/audit production dependency|npm audit|dependency vulnerab/.test(value))return 'DEPENDENCY_SECURITY';
  if(/type check|typecheck|tsc/.test(value))return 'TYPE_CHECK';
  if(/regression tests|node --test|unit tests/.test(value))return 'REGRESSION_TESTS';
- if(/lint changed source|eslint|lint/.test(value))return 'LINT';
  if(/actionlint|workflow.*yaml|yaml.*valid/.test(value))return 'WORKFLOW_VALIDATION';
+ if(/lint changed source|eslint|lint/.test(value))return 'LINT';
  if(/build|vinext|vite/.test(value))return 'BUILD';
  if(/artifact|bundle size|upload/.test(value))return 'ARTIFACT_OR_REPORT';
  return workflow==='Node.js CI'?'NODE_CI_OTHER':'WORKFLOW_OTHER';
@@ -28,7 +28,7 @@ export function recommendedNextAction(stage){
   DEPENDENCY_SECURITY:'취약점 공지와 영향받는 production dependency를 확인합니다. 자동으로 버전을 올리지 않습니다.',
   TYPE_CHECK:'실패한 타입 진단과 변경 파일을 대조합니다. 타입 오류를 any로 우회하지 않습니다.',
   REGRESSION_TESTS:'실패 테스트와 관련 제품 변경을 대조합니다. 테스트 삭제나 기대값 완화를 자동 적용하지 않습니다.',
-  LINT:'실패한 변경 파일의 ESLint 진단을 수정합니다. 규칙 비활성화로 통과시키지 않습니다.',
+  LINT:'실패한 변경 파일의 ESLint 진단을 확인하고 수정합니다. 규칙 비활성화로 통과시키지 않습니다.',
   WORKFLOW_VALIDATION:'변경된 workflow YAML과 actionlint 진단을 확인합니다. 검증 단계를 제거하지 않습니다.',
   BUILD:'빌드 오류의 최초 원인과 영향 파일을 확인합니다. 배포를 자동 재시도하지 않습니다.',
   ARTIFACT_OR_REPORT:'생성 경로·파일 유무·업로드 권한을 확인합니다. 보고서 실패를 제품 빌드 실패로 해석하지 않습니다.',
