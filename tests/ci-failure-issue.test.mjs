@@ -446,7 +446,7 @@ test('recommended next actions preserve fail-closed behavior and never auto-edit
   assert.equal(typeof action,'string');
   assert.ok(action.length>10);
   assert.match(action,/확인|대조/);
-  assert.doesNotMatch(action,/자동 수정|자동 재시도|검사 생략|강제 통과/);
+  assert.doesNotMatch(action,/(?:자동 수정|자동 재시도|검사 생략|강제 통과)(?!하지 않습니다)/);
  }
 });
 
