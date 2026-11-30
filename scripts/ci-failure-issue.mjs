@@ -132,7 +132,7 @@ export async function triage({event,repository=REPO,request,readJobLog}){
   if(typeof readJobLog==='function'&&failedSteps.some(x=>x.step)){
    try{
     const archive=await readJobLog(job.id);
-    if(archive)logDiagnostics=diagnoseFailedSteps(archive,
+    logDiagnostics=diagnoseFailedSteps(archive??Buffer.alloc(0),
      failedSteps.filter(x=>x.step).map(x=>({number:x.step.number,name:x.step.name})));
    }catch{
     // Log access is diagnostic-only. Failure intake must still record safe metadata.
