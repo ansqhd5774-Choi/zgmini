@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
+import {diagnoseFailedSteps} from './ci-failure-log-diagnostics.mjs';
 
 export const REPO='ansqhd5774-Choi/zgmini';
 export const WORKFLOWS=Object.freeze(["Node.js CI","CodeQL JavaScript TypeScript","Source Secret Scan","Community Chat Browser UI (Mocked API)","Community Chat Candidate Build (Read Only)"]);
@@ -105,7 +106,7 @@ async function recentClosedIssues(request){
  }catch{return [];}
 }
 
-export async function triage({event,repository=REPO,request}){
+export async function triage({event,repository=REPO,request,readJobLog}){
  if(typeof request!=='function')fail('IO_MISSING');
  const run=event?.workflow_run;
  if(event?.action!=='completed'||event.repository?.full_name!==REPO||
@@ -127,6 +128,16 @@ export async function triage({event,repository=REPO,request}){
   const failedSteps=steps.map((step,index)=>({step,index}))
    .filter(({step})=>['failure','timed_out'].includes(step?.conclusion));
   if(!failedSteps.length)failedSteps.push({step:null,index:-1});
+  let logDiagnostics=new Map();
+  if(typeof readJobLog==='function'&&failedSteps.some(x=>x.step)){
+   try{
+    const archive=await readJobLog(job.id);
+    if(archive)logDiagnostics=diagnoseFailedSteps(archive,
+     failedSteps.filter(x=>x.step).map(x=>({number:x.step.number,name:x.step.name})));
+   }catch{
+    // Log access is diagnostic-only. Failure intake must still record safe metadata.
+   }
+  }
   for(const {step,index} of failedSteps){
    const jobName=clean(job.name||'FAILED_JOB_UNNAMED');
    const stepName=clean(step?.name||
@@ -134,8 +145,12 @@ export async function triage({event,repository=REPO,request}){
    const stepNumber=step?.number??(index<0?0:index+1);
    if(!Number.isSafeInteger(stepNumber)||stepNumber<0)fail('STEP_IDENTITY_INVALID');
    const stage=classifyFailureStage(run.name,jobName,stepName);
-   cases.push({job,jobName,stepName,stepNumber,stage,
-    nextAction:recommendedNextAction(stage),
+   const logDiagnostic=logDiagnostics.get(stepNumber)??{
+    state:'UNCLASSIFIED',signal:'LOG_DIAGNOSTICS_NOT_REQUESTED',category:'UNKNOWN',confidence:'NONE',
+    nextAction:'실패 로그 진단을 이용할 수 없어 Step 메타데이터 기준으로 수동 조사합니다.'
+   };
+   cases.push({job,jobName,stepName,stepNumber,stage,logDiagnostic,
+    nextAction:logDiagnostic.state==='CLASSIFIED'?logDiagnostic.nextAction:recommendedNextAction(stage),
     key:caseKeyFor(run.name,jobName,stepName,run.id,run.run_attempt,job.id,stepNumber),
     legacyMarker:markerFor(keyFor(run.name,jobName,stepName))});
   }
@@ -143,6 +158,8 @@ export async function triage({event,repository=REPO,request}){
  if(!cases.length)cases.push({job:{id:0},jobName:'WORKFLOW_LEVEL_FAILURE',
   stepName:'FAILURE_STEP_UNVERIFIED',stepNumber:0,
   stage:classifyFailureStage(run.name,'WORKFLOW_LEVEL_FAILURE','FAILURE_STEP_UNVERIFIED'),
+  logDiagnostic:{state:'UNCLASSIFIED',signal:'WORKFLOW_LEVEL_LOG_NOT_AVAILABLE',category:'UNKNOWN',confidence:'NONE',
+   nextAction:'실패 단계가 확인되지 않아 워크플로 실행 로그를 수동 조사합니다.'},
   nextAction:recommendedNextAction(classifyFailureStage(run.name,'WORKFLOW_LEVEL_FAILURE','FAILURE_STEP_UNVERIFIED')),
   key:caseKeyFor(run.name,'WORKFLOW_LEVEL_FAILURE','FAILURE_STEP_UNVERIFIED',run.id,run.run_attempt,0,0),
   legacyMarker:markerFor(keyFor(run.name,'WORKFLOW_LEVEL_FAILURE','FAILURE_STEP_UNVERIFIED'))});
@@ -169,6 +186,9 @@ export async function triage({event,repository=REPO,request}){
    '- Workflow: '+clean(run.name),'- Job: '+incident.jobName,
    '- Job ID: '+incident.job.id,'- Step: '+incident.stepName,
    '- Step number: '+incident.stepNumber,'- Failure stage: '+incident.stage,
+   '- Log signal: '+incident.logDiagnostic.signal,
+   '- Log signal category: '+incident.logDiagnostic.category,
+   '- Log signal confidence: '+incident.logDiagnostic.confidence+' (signature only; not independent root-cause proof)',
    '- Same-gate open observations: '+openGateObservations+' (same workflow/job/step/stage only; root cause not established)',
    '- Recommended next action: '+incident.nextAction,
    '- Conclusion: '+run.conclusion,
@@ -234,7 +254,19 @@ export async function main(env=process.env,fetcher=fetch){
   if(!response.ok)fail('GITHUB_HTTP_'+response.status);
   return response.json();
  };
- const result=await triage({event,request});
+ const readJobLog=async jobId=>{
+  const response=await fetcher('https://api.github.com/repos/'+REPO+'/actions/jobs/'+jobId+'/logs',{
+   method:'GET',headers:{accept:'application/vnd.github+json',
+    authorization:'Bearer '+env.GITHUB_TOKEN,'x-github-api-version':'2022-11-28'},
+   signal:AbortSignal.timeout(18000)
+  });
+  if(!response.ok)return null;
+  const declared=Number(response.headers.get('content-length')??0);
+  if(declared>32*1024*1024)return null;
+  const archive=Buffer.from(await response.arrayBuffer());
+  return archive.length<=32*1024*1024?archive:null;
+ };
+ const result=await triage({event,request,readJobLog});
  console.log(JSON.stringify(result));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)
