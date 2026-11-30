@@ -8,9 +8,42 @@ export const WORKFLOWS=Object.freeze(["Node.js CI","CodeQL JavaScript TypeScript
 const fail=code=>{throw Error('CI_INCIDENT_'+code);};
 const goodId=value=>Number.isSafeInteger(value)&&value>0;
 const clean=value=>String(value??'').replace(/[^A-Za-z0-9 ._():/\-]/g,' ').trim().slice(0,110);
+// Classifies only the failed CI gate, never the underlying root cause.
+// This is deliberately metadata-only: no source edits, retries, or policy bypasses.
+export function classifyFailureStage(workflow,job,step){
+ const value=[workflow,job,step].map(v=>String(v??'').toLowerCase()).join(' ');
+ if(/install locked dependencies|npm ci|dependency install/.test(value))return 'DEPENDENCY_INSTALL';
+ if(/audit production dependency|npm audit|dependency vulnerab/.test(value))return 'DEPENDENCY_SECURITY';
+ if(/type check|typecheck|tsc/.test(value))return 'TYPE_CHECK';
+ if(/regression tests|node --test|unit tests/.test(value))return 'REGRESSION_TESTS';
+ if(/actionlint|workflow.*yaml|yaml.*valid/.test(value))return 'WORKFLOW_VALIDATION';
+ if(/lint changed source|eslint|lint/.test(value))return 'LINT';
+ if(/build|vinext|vite/.test(value))return 'BUILD';
+ if(/artifact|bundle size|upload/.test(value))return 'ARTIFACT_OR_REPORT';
+ return workflow==='Node.js CI'?'NODE_CI_OTHER':'WORKFLOW_OTHER';
+}
+export function recommendedNextAction(stage){
+ const actions={
+  DEPENDENCY_INSTALL:'잠금 파일과 npm registry 접근 오류를 확인합니다. package-lock.json을 자동 변경하거나 무조건 재시도하지 않습니다.',
+  DEPENDENCY_SECURITY:'취약점 공지와 영향받는 production dependency를 확인합니다. 자동으로 버전을 올리지 않습니다.',
+  TYPE_CHECK:'실패한 타입 진단과 변경 파일을 대조합니다. 타입 오류를 any로 우회하지 않습니다.',
+  REGRESSION_TESTS:'실패 테스트와 관련 제품 변경을 대조합니다. 테스트 삭제나 기대값 완화를 자동 적용하지 않습니다.',
+  LINT:'실패한 변경 파일의 ESLint 진단을 확인하고 수정합니다. 규칙 비활성화로 통과시키지 않습니다.',
+  WORKFLOW_VALIDATION:'변경된 workflow YAML과 actionlint 진단을 확인합니다. 검증 단계를 제거하지 않습니다.',
+  BUILD:'빌드 오류의 최초 원인과 영향 파일을 확인합니다. 배포를 자동 재시도하지 않습니다.',
+  ARTIFACT_OR_REPORT:'생성 경로·파일 유무·업로드 권한을 확인합니다. 보고서 실패를 제품 빌드 실패로 해석하지 않습니다.',
+  NODE_CI_OTHER:'실패 로그와 해당 단계의 목적을 확인한 뒤 수동 분류합니다.',
+  WORKFLOW_OTHER:'실패 로그와 해당 워크플로의 목적을 확인한 뒤 수동 분류합니다.'
+ };
+ return actions[stage]??actions.WORKFLOW_OTHER;
+}
 export const keyFor=(workflow,job,step)=>createHash('sha256')
  .update(JSON.stringify([workflow,job,step])).digest('hex').slice(0,24);
 export const markerFor=key=>'<!-- zgmini-ci-failure:'+key+' -->';
+// Stable gate identity supports recurrence counts without merging run-specific incidents.
+export const stageKeyFor=(workflow,job,step,stage)=>createHash('sha256')
+ .update(JSON.stringify([workflow,job,step,stage])).digest('hex').slice(0,24);
+export const stageMarkerFor=key=>'<!-- zgmini-ci-stage:'+key+' -->';
 
 // A step locates a failed check; it does not prove the underlying cause.
 // Unknown causes stay isolated by Run, Attempt, Job and Step.
@@ -100,13 +133,17 @@ export async function triage({event,repository=REPO,request}){
     (job.conclusion==='timed_out'?'JOB_TIMEOUT':'FAILURE_STEP_UNVERIFIED'));
    const stepNumber=step?.number??(index<0?0:index+1);
    if(!Number.isSafeInteger(stepNumber)||stepNumber<0)fail('STEP_IDENTITY_INVALID');
-   cases.push({job,jobName,stepName,stepNumber,
+   const stage=classifyFailureStage(run.name,jobName,stepName);
+   cases.push({job,jobName,stepName,stepNumber,stage,
+    nextAction:recommendedNextAction(stage),
     key:caseKeyFor(run.name,jobName,stepName,run.id,run.run_attempt,job.id,stepNumber),
     legacyMarker:markerFor(keyFor(run.name,jobName,stepName))});
   }
  }
  if(!cases.length)cases.push({job:{id:0},jobName:'WORKFLOW_LEVEL_FAILURE',
   stepName:'FAILURE_STEP_UNVERIFIED',stepNumber:0,
+  stage:classifyFailureStage(run.name,'WORKFLOW_LEVEL_FAILURE','FAILURE_STEP_UNVERIFIED'),
+  nextAction:recommendedNextAction(classifyFailureStage(run.name,'WORKFLOW_LEVEL_FAILURE','FAILURE_STEP_UNVERIFIED')),
   key:caseKeyFor(run.name,'WORKFLOW_LEVEL_FAILURE','FAILURE_STEP_UNVERIFIED',run.id,run.run_attempt,0,0),
   legacyMarker:markerFor(keyFor(run.name,'WORKFLOW_LEVEL_FAILURE','FAILURE_STEP_UNVERIFIED'))});
  const openIssues=[];
@@ -126,10 +163,15 @@ export async function triage({event,repository=REPO,request}){
     ':job:'+incident.job.id+':step:'+incident.stepNumber+' -->';
   const runUrl='https://github.com/'+REPO+'/actions/runs/'+run.id;
   const legacy=openIssues.find(i=>i.body.includes(incident.legacyMarker));
-  const evidence=[receipt,'**CI 실패 관측 (원인 미확정, 실행별 독립 사건)**',
+  const stageMarker=stageMarkerFor(stageKeyFor(run.name,incident.jobName,incident.stepName,incident.stage));
+  const openGateObservations=openIssues.filter(i=>typeof i.body==='string'&&i.body.includes(stageMarker)).length+1;
+  const evidence=[receipt,stageMarker,'**CI 실패 관측 (원인 미확정, 실행별 독립 사건)**',
    '- Workflow: '+clean(run.name),'- Job: '+incident.jobName,
    '- Job ID: '+incident.job.id,'- Step: '+incident.stepName,
-   '- Step number: '+incident.stepNumber,'- Conclusion: '+run.conclusion,
+   '- Step number: '+incident.stepNumber,'- Failure stage: '+incident.stage,
+   '- Same-gate open observations: '+openGateObservations+' (same workflow/job/step/stage only; root cause not established)',
+   '- Recommended next action: '+incident.nextAction,
+   '- Conclusion: '+run.conclusion,
    '- Run: '+runUrl,'- Attempt: '+run.run_attempt,
    '- HEAD: '+String.fromCharCode(96)+run.head_sha+String.fromCharCode(96),
    '- 분류: 실행·Job·Step 위치만 확인됨. 동일 근본 원인으로 추정하거나 로그를 게시하지 않음.'

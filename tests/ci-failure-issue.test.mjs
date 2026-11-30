@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {REPO,WORKFLOWS,triage,markerFor,caseKeyFor} from '../scripts/ci-failure-issue.mjs';
+import {REPO,WORKFLOWS,triage,markerFor,caseKeyFor,classifyFailureStage,recommendedNextAction,stageKeyFor,stageMarkerFor} from '../scripts/ci-failure-issue.mjs';
 
 const event=(overrides={})=>({
  action:'completed',repository:{full_name:REPO,private:false},
@@ -425,4 +425,70 @@ test('failure writer rejects the same foreign and ineligible run events before r
   assert.equal(reads,0);
  }
  assert.match(yml,/    concurrency:\n      group: ci-failure-issue-intake\n      queue: max\n      cancel-in-progress: false/);
+});
+
+
+test('failure stage classification never claims a root cause and maps common Node CI gates',()=>{
+ assert.equal(classifyFailureStage('Node.js CI','check','Install locked dependencies'),'DEPENDENCY_INSTALL');
+ assert.equal(classifyFailureStage('Node.js CI','check','Build'),'BUILD');
+ assert.equal(classifyFailureStage('Node.js CI','check','Type check'),'TYPE_CHECK');
+ assert.equal(classifyFailureStage('Node.js CI','check','Regression tests'),'REGRESSION_TESTS');
+ assert.equal(classifyFailureStage('Node.js CI','check','Lint changed source (ESLint)'),'LINT');
+ assert.equal(classifyFailureStage('Node.js CI','check','Validate changed GitHub Actions YAML (actionlint)'),'WORKFLOW_VALIDATION');
+ assert.equal(classifyFailureStage('Node.js CI','check','Audit production dependency vulnerabilities (high or critical)'),'DEPENDENCY_SECURITY');
+ assert.equal(classifyFailureStage('Node.js CI','check','Upload bundle size report'),'ARTIFACT_OR_REPORT');
+ assert.equal(classifyFailureStage('Node.js CI','check','Unrecognized stage'),'NODE_CI_OTHER');
+});
+
+test('recommended next actions preserve fail-closed behavior and never auto-edit source or bypass checks',()=>{
+ for(const stage of ['DEPENDENCY_INSTALL','DEPENDENCY_SECURITY','TYPE_CHECK','REGRESSION_TESTS','LINT','WORKFLOW_VALIDATION','BUILD','ARTIFACT_OR_REPORT','NODE_CI_OTHER']){
+  const action=recommendedNextAction(stage);
+  assert.equal(typeof action,'string');
+  assert.ok(action.length>10);
+  assert.match(action,/확인|대조/);
+  assert.doesNotMatch(action,/(?:자동 수정|자동 재시도|검사 생략|강제 통과)(?!하지 않습니다)/);
+ }
+});
+
+test('new incident Issues include stage classification and a bounded next action without exposing logs',async()=>{
+ const f=fixture();
+ const result=await triage({event:event(),request:f.request});
+ assert.deepEqual(result,{state:'CREATED',issue:6200});
+ const post=f.calls.find(x=>x.resource==='issues'&&x.method==='POST');
+ assert.match(post.body.body,/- Failure stage: REGRESSION_TESTS/);
+ assert.match(post.body.body,/- Recommended next action: /);
+ assert.match(post.body.body,/원인 미확정/);
+ assert.doesNotMatch(post.body.body,/raw trace|job log contents|secret value/i);
+});
+
+
+test('stable gate markers count repeated observations while preserving separate run incidents',async()=>{
+ const issues=[];let nextIssue=8100;
+ const makeRequest=runId=>async(resource,{method='GET',body}={})=>{
+  if(resource.startsWith('actions/runs/'+runId+'/attempts/1/jobs?per_page=100'))
+   return {total_count:1,jobs:[{id:87,name:'source-check',conclusion:'failure',
+    steps:[{number:2,name:'Regression tests',conclusion:'failure'}]}]};
+  if(resource==='issues?state=open&per_page=100&page=1')return issues;
+  if(resource==='issues?state=closed&per_page=100&page=1')return [];
+  if(resource==='issues'&&method==='POST'){
+   const item={number:nextIssue++,body:body.body,user:{login:'github-actions[bot]'}};
+   issues.push(item);return {number:item.number};
+  }
+  const match=resource.match(/^issues\/(\d+)$/);
+  if(match)return issues.find(i=>i.number===Number(match[1]));
+  throw Error('unexpected '+method+' '+resource);
+ };
+ const firstEvent=event({id:123456});
+ const first=await triage({event:firstEvent,request:makeRequest(123456)});
+ const secondEvent=event({id:123457,head_sha:'b'.repeat(40)});
+ const second=await triage({event:secondEvent,request:makeRequest(123457)});
+ assert.equal(first.state,'CREATED');
+ assert.equal(second.state,'CREATED');
+ assert.notEqual(first.issue,second.issue,'distinct Run identities remain separate Issues');
+ assert.match(issues[0].body,/- Same-gate open observations: 1/);
+ assert.match(issues[1].body,/- Same-gate open observations: 2/);
+ assert.match(issues[1].body,/root cause not established/);
+ const gateKey=stageKeyFor(WORKFLOWS[0],'source-check','Regression tests','REGRESSION_TESTS');
+ assert.ok(issues.every(i=>i.body.includes(stageMarkerFor(gateKey))));
+ assert.notEqual(gateKey,stageKeyFor(WORKFLOWS[0],'source-check','Regression tests','LINT'));
 });
