@@ -6,9 +6,29 @@ export async function publishCnnObservedArchive(local,remote,db,{maxDaysPerRun=2
  const rows=(await local.prepare("SELECT snapshot_key,body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? ORDER BY snapshot_key ASC")
   .bind(CNN_OBSERVED_ARCHIVE_KEY).all()).results;
  if(!rows.length)return {status:'PENDING',storedDays:0,publishedDays:0,deferredDays:0};
- const old=(await remote.query(db,"SELECT snapshot_key,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=?",[CNN_OBSERVED_ARCHIVE_KEY])).results ?? [];
- const remoteDates=new Map(old.map(row=>[row.snapshot_key,row.stored_at]));
- const pending=rows.filter(row=>!(remoteDates.has(row.snapshot_key) && remoteDates.get(row.snapshot_key)>=row.stored_at));
+ // One bulk D1 read collects both metadata and actual bytes; no per-day
+ // network request for already-published archives.
+ const old=(await remote.query(db,"SELECT snapshot_key,body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=?",[CNN_OBSERVED_ARCHIVE_KEY])).results ?? [];
+ const remoteDates=new Map(old.map(row=>[row.snapshot_key,row]));
+ // Timestamp-only comparisons do not prove the D1 archive matches.
+ // Validate the bulk readback bytes before skipping already published rows.
+ // A newer remote timestamp requires a separate, source-aware reconcile, never
+ // a blind overwrite or implicit success.
+ const pending=[];
+ for(const row of rows){
+  let body;
+  try{body=JSON.parse(row.body);}catch{throw Error('CNN_ARCHIVE_LOCAL_INVALID');}
+  if(body?.version!==CNN_OBSERVED_ARCHIVE_VERSION||body.date!==row.snapshot_key||
+     !Array.isArray(body.observations))
+   throw Error('CNN_ARCHIVE_LOCAL_INVALID');
+  const actual=remoteDates.get(row.snapshot_key);
+  if(!actual){pending.push(row);continue;}
+  if(actual.stored_at<row.stored_at){pending.push(row);continue;}
+  if(actual.stored_at>row.stored_at)
+   throw Error('CNN_ARCHIVE_REMOTE_NEWER_RECONCILE_REQUIRED');
+  if(actual.body!==row.body)
+   throw Error('CNN_ARCHIVE_SKIPPED_BODY_MISMATCH');
+ }
  let published=0;
  for(const row of pending.slice(0,maxDaysPerRun)){
   const body=JSON.parse(row.body);
