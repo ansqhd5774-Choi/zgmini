@@ -76,36 +76,16 @@ test('Observer never prevents collection when local receipt writer fails',async(
 test('Unknown collector cannot impersonate an approved observation',()=>{
  assert.throws(()=>observeIndependentProviderFetch('/tmp','FICTITIOUS',async()=>{}),/UNAPPROVED_INDEPENDENT_COLLECTOR/);
 });
-test('Distinct independent host extends unique path count but not unverified host-normal denominator',()=>withHome(base=>{
- const bls='api.bls.gov',alpaca='data.alpaca.markets',blsUrl='https://api.bls.gov/publicAPI/v2/timeseries/data/';
- const core=event(now-3600000,bls);
+test('retired Alpaca receipts are preserved but excluded from active endpoint counts',()=>withHome(base=>{
+ const host='api.bls.gov',url='https://api.bls.gov/foo',core=event(now-3600000,host);
  appendCollectionEvent(base,core);
- appendProviderEndpointEvent(base,{at:core.at,endpointPaths:{[bls]:{[digest(blsUrl)]:{requests:1,statuses:{'200':1}}}},endpointTrackingOmitted:0});
- appendProviderEndpointEvent(base,{at:new Date(now-1000).toISOString(),collector:'ALPACA_INCREMENTAL',
-  endpointPaths:{[alpaca]:{[digest('https://data.alpaca.markets/v2/stocks/bars')]:{requests:1,statuses:{'200':1}}}},endpointTrackingOmitted:0});
- const snapshot=buildApiConnectionHealthFromLog(base,now);
- assert.equal(snapshot.items.length,1);
- assert.equal(snapshot.endpointObservation.observedFingerprintCount,1);
- assert.equal(snapshot.endpointObservation.independentObservedFingerprintCount,1);
- assert.equal(snapshot.endpointObservation.independentObservedHostCount,1);
- assert.equal(snapshot.endpointObservation.independentObservedCollectorCount,1);
- assert.equal(snapshot.endpointObservation.combinedObservedFingerprintCount,2);
- const pub=summarizeApiConnectionHealth(snapshot,now);
- assert.equal(pub.total,0); // only one collection day observed in the existing host inventory
- assert.equal(pub.endpointEvidence.combinedObservedFingerprintCount,2);
- assert.equal(pub.endpointEvidence.independentCollectorsCovered,false);
-}));
-test('Overlapping independent path does not inflate combined unique HTTP path count',()=>withHome(base=>{
- const host='data.alpaca.markets',url='https://data.alpaca.markets/v2/stocks/bars',id=digest(url);
- const core=event(now-3600000,host);
- appendCollectionEvent(base,core);
- appendProviderEndpointEvent(base,{at:core.at,endpointPaths:{[host]:{[id]:{requests:1,statuses:{'200':1}}}},endpointTrackingOmitted:0});
- appendProviderEndpointEvent(base,{at:new Date(now-1000).toISOString(),collector:'SECTOR_PROVISIONAL',
-  endpointPaths:{[host]:{[id]:{requests:1,statuses:{'503':1}}}},endpointTrackingOmitted:0});
- const pub=summarizeApiConnectionHealth(buildApiConnectionHealthFromLog(base,now),now);
- assert.equal(pub.endpointEvidence.observedFingerprintCount,1);
- assert.equal(pub.endpointEvidence.independentObservedFingerprintCount,1);
- assert.equal(pub.endpointEvidence.combinedObservedFingerprintCount,1);
+ appendProviderEndpointEvent(base,{at:core.at,endpointPaths:{[host]:{[digest(url)]:{requests:1,statuses:{'200':1}}}},endpointTrackingOmitted:0});
+ appendProviderEndpointEvent(base,{at:new Date(now-1000).toISOString(),collector:'ALPACA_INCREMENTAL',endpointPaths:{'data.alpaca.markets':{[digest('https://data.alpaca.markets/v2/stocks/bars')]:{requests:1,statuses:{'200':1}}}},endpointTrackingOmitted:0});
+ const before=fs.readFileSync(path.join(base,PROVIDER_ENDPOINT_LOG),'utf8');
+ const snap=buildApiConnectionHealthFromLog(base,now);
+ assert.equal(snap.endpointObservation.independentObservedFingerprintCount,null);
+ assert.equal(snap.endpointObservation.combinedObservedFingerprintCount,1);
+ assert.equal(fs.readFileSync(path.join(base,PROVIDER_ENDPOINT_LOG),'utf8'),before);
 }));
 test('Forged independent collector identity is rejected, not counted',()=>withHome(base=>{
  const host='api.bls.gov',core=event(now-120000,host),url='https://api.bls.gov/foo';
