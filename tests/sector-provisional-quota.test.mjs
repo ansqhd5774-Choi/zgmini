@@ -22,69 +22,10 @@ function withBase(fn){
  return Promise.resolve().then(()=>fn(base)).finally(()=>fs.rmSync(base,{recursive:true,force:true}));
 }
 
-test('independent sector Node caller shares the R10 140/min reservation and defers without fetching or changing raw',()=>withBase(async base=>{
- let mockCalls=0;
- const fakeFetch=async()=>{mockCalls++;return new Response('{}',{status:200});};
- const shared=createQuotaFetch({base,originalFetch:fakeFetch,mode:'enforce'}).fetch;
- for(let i=0;i<140;i++)await shared(alpacaUrl);
- assert.equal(mockCalls,140);
-
- const rawFile=path.join(base,'local-sector-provisional-input.json');
- const original='{"stored":"previous-confirmed-preserved"}';
- fs.writeFileSync(rawFile,original);
- const result=await runSectorProvisional(base,{now,fetchImpl:fakeFetch,loadInputs,write:true});
- assert.equal(result.status,'DEFERRED_QUOTA');
- assert.equal(result.reason,'ALPACA_SHARED_QUOTA_GUARD');
- assert.equal(result.providerCalls,0);
- assert.equal(mockCalls,140);
- assert.equal(fs.readFileSync(rawFile,'utf8'),original);
- assert.equal(JSON.parse(fs.readFileSync(path.join(base,'local-sector-provisional-last-run.json'),'utf8')).status,'DEFERRED_QUOTA');
-}));
-
-test('sector provisional HTTP 429 defers to the next run without touching confirmed inputs',()=>withBase(async base=>{
- let mockCalls=0;
- const fakeFetch=async()=>{
-  mockCalls++;
-  return new Response(null,{status:429,headers:{
-   'X-RateLimit-Limit':'200','X-RateLimit-Remaining':'0',
-   'X-RateLimit-Reset':String(Math.floor(Date.now()/1000)+60),
-  }});
- };
- const result=await runSectorProvisional(base,{now,fetchImpl:fakeFetch,loadInputs,write:true});
- assert.equal(result.status,'DEFERRED_QUOTA');
- assert.equal(result.reason,'ALPACA_HTTP_429');
- assert.equal(result.providerCalls,1);
- assert.equal(mockCalls,1);
- assert.equal(fs.existsSync(path.join(base,'local-sector-provisional-input.json')),false);
- assert.equal(fs.existsSync(path.join(base,'storage','core.sqlite')),false);
-}));
-
-test('post-request quota ledger failure reports one sent request and preserves raw',()=>withBase(async base=>{
- let mockCalls=0;
- const rawFile=path.join(base,'local-sector-provisional-input.json');
- fs.writeFileSync(rawFile,'{"previous":"valid"}');
- const fakeFetch=async()=>{
-  mockCalls++;
-  // Simulate another owner holding the shared lock after the HTTP request.
-  fs.mkdirSync(path.join(base,'alpaca-quota-reservation.lock'));
-  return new Response('{}',{status:200});
- };
- const result=await runSectorProvisional(base,{now,fetchImpl:fakeFetch,loadInputs,write:true});
- assert.equal(result.status,'DEFERRED_QUOTA');
- assert.equal(result.reason,'ALPACA_LEDGER_UPDATE_UNVERIFIED');
- assert.equal(result.providerCalls,1);
- assert.equal(mockCalls,1);
- assert.equal(fs.readFileSync(rawFile,'utf8'),'{"previous":"valid"}');
- assert.equal(fs.existsSync(path.join(base,'storage','core.sqlite')),false);
-}));
-
-test('non-quota Alpaca error retains the original previous-confirmed failure classification',()=>withBase(async base=>{
- let mockCalls=0;
- const result=await runSectorProvisional(base,{now,loadInputs,fetchImpl:async()=>{
-  mockCalls++;return new Response(null,{status:503});
- }});
- assert.equal(mockCalls,1);
- assert.equal(result.status,'FAILED_PREVIOUS_CONFIRMED_PRESERVED');
- assert.equal(result.error,'SECTOR_PROVISIONAL_HTTP_503');
- assert.equal(result.providerCalls,1);
+for(const write of [false,true])test('retired sector live collector preserves data: '+write,()=>withBase(async base=>{
+ let calls=0;const raw=path.join(base,'local-sector-provisional-input.json');
+ fs.writeFileSync(raw,'previous');const before=fs.readdirSync(base).sort();
+ const result=await runSectorProvisional(base,{now,write,fetchImpl:async()=>{calls++;throw Error('unexpected network');},loadInputs:()=>{throw Error('unexpected input load');}});
+ assert.equal(result.status,'EXCLUDED_BY_USER');assert.equal(result.providerCalls,0);assert.equal(calls,0);
+ assert.equal(fs.readFileSync(raw,'utf8'),'previous');assert.deepEqual(fs.readdirSync(base).sort(),before);
 }));
