@@ -577,7 +577,12 @@ test('one eligible transient job requests exactly one bounded rerun after incide
    return {total_count:1,jobs:[{id:87,name:'source-check',conclusion:'failure',
     steps:[{number:2,name:'Install locked dependencies',conclusion:'failure'}]}]};
   const response=await f.request(resource,options);
-  if(resource==='issues/6200'&&options.method!=='POST')issueEvidence=true;
+  if(resource==='issues/6200'&&options.method!=='POST'){
+   issueEvidence=true;
+   return {number:6200,body:markerFor(caseKeyFor(WORKFLOWS[0],'source-check',
+    'Install locked dependencies',123456,1,87,2))+'\\ncreated',
+    user:{login:'github-actions[bot]'}};
+  }
   return response;
  };
  const result=await triage({event:event(),request,
