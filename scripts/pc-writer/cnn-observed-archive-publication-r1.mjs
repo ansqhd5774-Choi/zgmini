@@ -1,5 +1,17 @@
 import {groupVerifiedCnnObservations, CNN_OBSERVED_ARCHIVE_KEY, CNN_OBSERVED_ARCHIVE_VERSION} from '../../lib/cnn-observed-archive-r1.mjs';
 
+// An absent row is valid only when D1 explicitly returns an empty array.
+// A singleton query must never silently select a row from ambiguous results.
+function readSingleD1Row(response,code){
+ const rows=response?.results;
+ if(!Array.isArray(rows)||rows.length>1)throw Error(code);
+ if(!rows.length)return undefined;
+ const row=rows[0];
+ if(typeof row?.body!=='string'||!Number.isSafeInteger(row.stored_at)||row.stored_at<=0)
+  throw Error(code);
+ return row;
+}
+
 // Public observed scores only. No CNN raw inputs or local source histories are
 // transferred to D1. Existing public_feed_snapshots_v1 schema is reused.
 export async function publishCnnObservedArchive(local,remote,db,{maxDaysPerRun=24}={}){
@@ -54,8 +66,8 @@ export async function publishCnnObservedArchive(local,remote,db,{maxDaysPerRun=2
    await remote.request(db,[{sql:"INSERT INTO public_feed_snapshots_v1(kind,feed_key,snapshot_key,body,stored_at) VALUES('output',?,?,?,?) ON CONFLICT(kind,feed_key,snapshot_key) DO UPDATE SET body=excluded.body,stored_at=excluded.stored_at WHERE excluded.stored_at>public_feed_snapshots_v1.stored_at AND public_feed_snapshots_v1.stored_at=? AND public_feed_snapshots_v1.body=?",params}]);
   }catch(error){writeError=error;}
   // A failed/unknown write outcome must be resolved by readback, never retried blindly.
-  const actual=(await remote.query(db,"SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key=?",
-    [CNN_OBSERVED_ARCHIVE_KEY,row.snapshot_key])).results?.[0];
+  const actual=readSingleD1Row(await remote.query(db,"SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key=?",
+    [CNN_OBSERVED_ARCHIVE_KEY,row.snapshot_key]),'CNN_ARCHIVE_REMOTE_READBACK_INVALID');
   if(actual?.body!==row.body||actual?.stored_at!==row.stored_at)
    throw writeError??Error('CNN_ARCHIVE_READBACK_MISMATCH');
   published++;
@@ -72,7 +84,7 @@ export async function publishCnnCurrent(local,remote,db){
  const body=JSON.parse(row.body);
  if(!Number.isSafeInteger(row.stored_at)||row.stored_at<=0||!Array.isArray(body.history)||!body.history.length)throw Error('CNN_CURRENT_LOCAL_INVALID');
  groupVerifiedCnnObservations(body,row.stored_at);
- const read=async()=>(await remote.query(db,"SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'",[key])).results?.[0];
+ const read=async()=>readSingleD1Row(await remote.query(db,"SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'",[key]),'CNN_CURRENT_REMOTE_READ_INVALID');
  const previous=await read();
  const exact=actual=>actual?.stored_at===row.stored_at&&actual.body===row.body;
  const newer=actual=>{

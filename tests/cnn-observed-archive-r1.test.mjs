@@ -453,3 +453,41 @@ test('explicitly empty valid D1 archive is allowed to publish with mandatory pos
  assert.equal(writes,1);assert.equal(reads,2);
  assert.deepEqual(current,{body,stored_at:t});
 });
+
+test('CNN current ambiguous preimage stops before any write',async()=>{
+ for(const malformed of [null,{}, {results:null},{results:{}},
+  {results:[null]}, {results:[{body:'{}',stored_at:'1'}]},
+  {results:[{body:'{}',stored_at:1},{body:'{}',stored_at:1}]}]){
+  const f=minutePublicationFixture();
+  f.remote.query=async()=>malformed;
+  await assert.rejects(()=>publishCnnCurrent(f.local,f.remote,'core'),/CNN_CURRENT_REMOTE_READ_INVALID/);
+  assert.deepEqual(f.writes,[]);
+ }
+});
+
+test('CNN current duplicate post-write rows cannot yield VERIFIED',async()=>{
+ const f=minutePublicationFixture();
+ const query=f.remote.query.bind(f.remote);
+ f.remote.query=async(...args)=>{
+  const response=await query(...args);
+  return f.writes.length?{results:[f.current,f.current]}:response;
+ };
+ await assert.rejects(()=>publishCnnCurrent(f.local,f.remote,'core'),/CNN_CURRENT_REMOTE_READ_INVALID/);
+ assert.deepEqual(f.writes,['current']);
+});
+
+test('CNN archive malformed or duplicate post-write rows cannot yield VERIFIED',async()=>{
+ for(const kind of ['missing','duplicate','invalid-timestamp']){
+  const f=minutePublicationFixture();
+  const query=f.remote.query.bind(f.remote);
+  f.remote.query=async(db,sql,params)=>{
+   const response=await query(db,sql,params);
+   if(sql.includes('SELECT snapshot_key,body,stored_at'))return response;
+   if(kind==='missing')return {};
+   if(kind==='invalid-timestamp')return {results:[{...f.archive,stored_at:String(f.archive.stored_at)}]};
+   return {results:[f.archive,f.archive]};
+  };
+  await assert.rejects(()=>publishCnnObservedArchive(f.local,f.remote,'core'),/CNN_ARCHIVE_REMOTE_READBACK_INVALID/);
+  assert.deepEqual(f.writes,[f.date]);
+ }
+});
