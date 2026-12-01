@@ -54,6 +54,12 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - [결과 #5218](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5218#issuecomment-7319513048): `STATE_UNKNOWN/PUBLIC_RESULT_CODE_REDACTED/SUMMARY_ONLY`. 원격에 SQLite/D1/API 비교 필드 없음; 최신 전체 종단 **미검증**, 기능 PASS로 간주하지 않는다. 이슈 #5200에 새 증거 댓글 반영.
 - [공식 지침](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md): 종료된 기존 읽기 요청의 상세 결과 부재는 다른 읽기 요청의 전역 차단 조건이 아니다. 단, 새 읽기도 결과 회수 장애가 재현되어 무의미한 추가 실행 금지. 우선 PC 로컬 `ledger/<requestId>.json` 및 `jobs/<workspaceId>/RESULT.json`의 정확 원본 신원·phase·code·firstFail·reuse 판정 회수. Public 원문/내부 경로·민감정보 공개 금지. #5200 공통 담당과 중복 변경 금지.
 
+### R3-04 결과 회수 분기 분석 (2026-12-02 후속)
+- [#5218 결과](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5218#issuecomment-7319513048) 및 [Run 46704621268](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46704621268): public-approved-a 전체 SUCCESS, 업로드 REPORT_UPLOADED/resultFiles=2/artifactBytes=0. 실제 결과는 STATE_UNKNOWN; 재조회 시에도 성공으로 대체하지 않는다.
+- 제어 Main 839dd23b94a3ad937fc578037ddca73a873a3f31 `controller/engine.mjs`: A급 Worker 결과가 PASS여도 보호 PRE/POST 미확인 시 READONLY_RESULT_PROTECTION_UNVERIFIED로 STATE_UNKNOWN 변환 가능, POSTCHECK 특정 실패도 STATE_UNKNOWN, Worker 종료 미확정도 STATE_UNKNOWN. Worker 원본 UNKNOWN 가능성도 남음. **가능한 분기이며 원인 확정 아님**. Installed `d3cdc35a` 정확 코드/보호 태스크 계약과 PC 원본 조회 필요.
+- [#5200 신규 조사 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200#issuecomment-7319554305): `ledger/pc-d50635b6-be3f-4de9-a9f0-89fd5a8de63a.json` 및 `jobs/run-46704621268-1-seat-6/RESULT.json`의 status/code/lastPass/firstFail/workerOutcome/protectionObservation/reused/reuseCode를 **Owner 인증 PC 로컬 읽기**에서 식별. #5194 원본 2건도 같이 비교. 공개 유출 없이 비민감 분류만 필요한 범위에서 공유. #5194/#5218 재실행 금지. 등록 A 읽기의 반복은 진단 증거 확보 전에 불필요.
+- 다음 W06 작업은 공통 담당 원본 회수 후 PASS 또는 UNKNOWN 내부 이유 분리→동일 관측 시간/점수 기준 SQLite·D1·API 결과 재평가. #1789 UI 증거·#1790 CI 병합 완료 증거 유지.
+
 ### 완료 기준
 최신 동일 원본의 정밀 시각·점수·SQLite/D1/API 일치 및 자연 발생 시 실제 UI 자동 반영 증거. 점수가 동일하면 시각/이력 변화와 값 변화 미관측을 구분한다. 원본 미발표는 SOURCE_UNCHANGED, 회수 제한은 해당 단계만 미확인. 기존 요청 재실행·새 수집기/Runner/Workflow/예약·격리 PC·유료 도구·전체 CI 강제·장기 브랜치 전체 동기화·무단 공급처 호출/DB/D1 쓰기/직배포 금지. 기존 정상 경로와 다른 담당 브랜치 보존.
 
