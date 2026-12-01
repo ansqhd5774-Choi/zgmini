@@ -72,6 +72,12 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - 공식 실제 성공 B 경로: [#5147](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5147#issuecomment-7302414458) `APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED` 및 [#5148](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5148) 사후검사 PASS. 기존 `docs/operations/controller-operation-runbook.md` 6단계·정확 manifest 및 선택 핀·CAS/Claim/백업/복구·Maintenance Receiver/Watchdog 재사용. 대상 승인/실제 설치 preimage 확보 전 B 효과 요청 미실행.
 - 다음 순서: #5194/#5218 원본 PC ledger/RESULT의 실제 `code,firstFail,workerOutcome,protectionObservation` 확인 → 보호 관측이 원인인 경우에만 설치본 대비 최소 delta·closure 및 정확 SHA/Manifest 준비 → 기존 승인 B 단회 적용·후검증 → CNN A/readback 및 공개 API 증거와 같은 시각 비교. 공통 담당의 설치 작업과 W06 소스 변경 중복 금지.
 
+### R3-04 실제 원본 회수 준비 — 소스 전용 #5224 (2026-12-02)
+- [Draft PR #5224](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5224): `tools/w06-local-a-receipt-readonly.mjs`와 전용 테스트를 기존 제어 Main 기반 별도 브랜치에서 구현. 고정 원본 #5194의 2개 Run, #5218의 1개 Run, 두 request ledger만 **운영 PC 로컬에서 읽는 진단 준비 코드**. 신규 Workflow/Runner/Controller operation/DB·D1·Provider 효과 없음. 로컬 출력에 request/job 신원·status/code/firstFail/Worker 상태/보호 관측·reused만 표시; 비밀 원문·SQL 공개하지 않음.
+- [#5200 인계](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200#issuecomment-7319895484): 원본 복구는 공통 담당과 중복 적용하지 않는다. Draft는 승인/실PC 실행/실제 원본 회수 완료가 아니다. 현장 승인된 PC의 기존 checkout 및 정확한 실행 소스를 확인한 뒤에만 로컬 실행할 수 있고, 필요 시 기존 동등한 인증 원본 회수 경로를 우선 재사용한다. 기존 A 요청 재실행 금지.
+- 확인할 장애 분류: (1) A 보호 사후관측 미확인과 Worker PASS 분리, (2) 승인 D1 checkout/source 검증 실패, (3) 1D/1W 데이터 불일치, (4) Worker 종료·lease 문제, (5) 중복 실행 재사용. 내부 원본 증거 전까지 실제 원인 미확정.
+- 현장 조회가 가능해지면 내부 분류 판정→최소 변경 여부 결론→필요할 때만 기존 B 인증 선택 설치→실제 A 재검증. Draft 소스만으로 운영 결과 판정을 변경하지 않는다.
+
 ### 완료 기준
 최신 동일 원본의 정밀 시각·점수·SQLite/D1/API 일치 및 자연 발생 시 실제 UI 자동 반영 증거. 점수가 동일하면 시각/이력 변화와 값 변화 미관측을 구분한다. 원본 미발표는 SOURCE_UNCHANGED, 회수 제한은 해당 단계만 미확인. 기존 요청 재실행·새 수집기/Runner/Workflow/예약·격리 PC·유료 도구·전체 CI 강제·장기 브랜치 전체 동기화·무단 공급처 호출/DB/D1 쓰기/직배포 금지. 기존 정상 경로와 다른 담당 브랜치 보존.
 
