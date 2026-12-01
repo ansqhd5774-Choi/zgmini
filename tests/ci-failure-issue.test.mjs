@@ -555,7 +555,7 @@ test('bounded retry permits only one high-confidence transient Node CI failure',
 
 test('one eligible transient job requests exactly one bounded rerun after incident evidence is written',async()=>{
  const zlib=await import('node:zlib');
- const name=Buffer.from('check/2_Regression tests.txt');
+ const name=Buffer.from('check/2_Install locked dependencies.txt');
  const plain=Buffer.from('FetchError: request failed ECONNRESET');
  const compressed=zlib.deflateRawSync(plain);
  const local=Buffer.alloc(30);local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(20,4);
@@ -572,11 +572,16 @@ test('one eligible transient job requests exactly one bounded rerun after incide
  end.writeUInt32LE(directory.length,12);end.writeUInt32LE(localBytes.length,16);
  const archive=Buffer.concat([localBytes,directory,end]);
  const f=fixture();let reruns=0,issueEvidence=false;
- const result=await triage({event:event(),request:async(resource,options={})=>{
+ const request=async(resource,options={})=>{
+  if(resource==='actions/runs/123456/attempts/1/jobs?per_page=100')
+   return {total_count:1,jobs:[{id:87,name:'source-check',conclusion:'failure',
+    steps:[{number:2,name:'Install locked dependencies',conclusion:'failure'}]}]};
   const response=await f.request(resource,options);
   if(resource==='issues/6200'&&options.method!=='POST')issueEvidence=true;
   return response;
- },readJobLog:async()=>archive,rerunFailedJob:async jobId=>{
+ };
+ const result=await triage({event:event(),request,
+ readJobLog:async()=>archive,rerunFailedJob:async jobId=>{
   assert.equal(jobId,87);
   assert.equal(issueEvidence,true,'incident evidence must be durable before rerun');
   reruns++;return true;
