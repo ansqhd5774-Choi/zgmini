@@ -5,22 +5,22 @@
 R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이력·보호 범위를 보존한다.
 
 ## 목표 및 현재 상태
-신규 자연 CNN observedAt/정밀 score의 PC SQLite → D1 → 공개 current/1D/1W → PC1440/모바일390 무새로고침 전파. 60초는 best-effort이며 원본 미발표나 동일 점수를 장애로 만들지 않는다. 운영 종단 0/1.
-기존 기능 증거 8/10: 수집 예약·HTTP·SQLite·Sidecar V3·D1·API·차트·자동 GET. 최신 정밀 결과 회수 및 신규 원본 UI 전파는 미완료.
+신규 자연 CNN observedAt/정밀 score의 PC SQLite → D1 → 공개 current/1D/1W → PC1440/모바일390 무새로고침 전파. 60초는 best-effort이며 원본 미발표나 동일 점수를 장애로 만들지 않는다. 공개 current/1D 및 UI 신규 값 전파 2/2 PASS; 같은 관측의 전체 내부 종단 0/1.
 - [#5183](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5183): 2337 HTTP 2xx, 2336 VERIFIED, 중앙값 61초.
-- [#4270](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4270#issuecomment-7228413877): 실제 V3 설치 및 SQLite/D1/API 139 관측·1 확인 일치. 완료된 승인 재사용 금지(이미 소비된 requestId 재실행 금지).
-- [Run 46033183704](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/46033183704): PC/mobile 실제 70초 자동 GET PASS, 신규 원본 값 변화 미관측.
-- [#5194](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5194): requestId pc-4ce21863-b929-4f56-90b5-a928ab695d21, actualExecutionSha d3cdc35afaf0d741b51ff29e7890b2a2372372a6. Run 46690949428 seat4 및 46690951536 seat1 모두 STATE_UNKNOWN/PUBLIC_RESULT_CODE_REDACTED/SUMMARY_ONLY. 두 결과 존재는 실제 operation 중복 실행 증거가 아니다. 원래 Claim/receipt를 reconcile하며 재제출하지 않는다.
+- [#4270](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4270#issuecomment-7228413877): 과거 실제 V3 설치 및 SQLite/D1/API 139 관측·1 확인 일치. 소비된 requestId 재실행 금지.
+- [#1789](https://github.com/ansqhd5774-Choi/zgmini/pull/1789) Main 병합 f2aea2ca669d40853b19c5df271d2cb8510cd1fa; [Run 46698826619](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/46698826619) PC1440/390 current/1D observedAt 2026-12-01T17:05:20Z→17:08:57Z, score 35.2→35.0571428571429, 화면 35.2→35.1, GET 1→2, 무새로고침, 4/4 CI PASS. 내부 SQLite/D1 및 신규 1W 동시 대조는 미확보.
+- [#5194](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5194): 기존 requestId pc-4ce21863-b929-4f56-90b5-a928ab695d21, 실제 SHA d3cdc35afaf0d741b51ff29e7890b2a2372372a6. 두 Run STATE_UNKNOWN/PUBLIC_RESULT_CODE_REDACTED/SUMMARY_ONLY; 실제 중복 실행 미확정. [#5200](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200) OPEN, 댓글 0.
+- [#1790](https://github.com/ansqhd5774-Choi/zgmini/pull/1790) 설치 개선 HEAD 2760f0e5112a86bd257ddd3d7b6abd2579f9a60d, 기존 Run의 apt 49+274초 병목. 신규 [Run 46701338865](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/46701338865) 실행 중, 개선 효과 미확정.
 
 ## 검증된 경로와 적용 범위
 | 경로 | 증거/판정 |
 |---|---|
-| 기존 인증 GitHub API, immutable Tree/Blob | 실제 읽기·브랜치 문서 커밋 성공, tree truncated=false. #5193 객체 조회 개선은 source 병합 증거 |
-| 일반 운영 PC A | #5183 실제 성공. #5194 접수/보고 성공이나 정밀 결과 미확인 |
-| 독립 A | #5150 INDEPENDENT_WATCHDOG PASS, RESULT_REDACTED; CNN 정밀 결과까지 확보된 경로는 아님 |
-| 기존 승인 B 및 사후검사 | #5147/#5148 PASS; #5148 SUMMARY_ONLY. 새 설치 필요할 때만 |
-| CNN 정밀 대조 | #4270 과거 실제 성공, 현재 회수 제한 별도 |
-| 기존 Production Playwright | Run 46033183704 성공; 신규 원본 동시 관측 별도 |
+| 기존 인증 GitHub API, immutable Tree/Blob, 신규 Main 기반 작업 브랜치 | 실제 조회·PR·병합 성공 #1789; 장기 브랜치 전체 병합 불필요 |
+| 일반 운영 PC A | #5183 실제 성공; #5194 상세 결과 회수 미확인 |
+| 독립 A | #5150 INDEPENDENT_WATCHDOG PASS, RESULT_REDACTED; 정밀 결과 회수 별도 |
+| 기존 승인 B 및 사후검사 | #5147/#5148 PASS; 실제 필요할 때만 |
+| CNN 정밀 대조 | #4270 과거 실제 PASS; 최신 controller/cnn-public-d1-api-readback-readonly.mjs 기존 등록 기능 사용, #5200 회수 경로 미확보 |
+| 기존 Production Playwright | Run 46698826619 실제 신규 공개값 전파 PASS; #1790 설치 최적화 검증 중 |
 
 공통 정본: [운영 절차](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/controller-operation-runbook.md), [자동화 표준](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md), [개발 차단 해소](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/development-unblock-standard.md), [무료 대체 경로](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/FREE_TOOL_FALLBACK_RUNBOOK.md).
 
@@ -28,13 +28,19 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 | 단계 | 작업 | 비중 | 현재 |
 |---|---|---:|---|
 | R3-01 | 완료 증거·최신 지침 통합 | 20% | 완료 |
-| R3-02 | 결과 전달 제한 및 두 결과 원인 분석, 기존 회수 경로 검증 | 20% | 진행 (10%p) |
-| R3-03 | 실제 결함만 최소 수정·관련 CI·필요시 정상 등록 경로 반영 | 20% | 미착수 |
-| R3-04 | 최신 동일 observedAt/score SQLite/D1/API 정합성 | 20% | 미완료 |
-| R3-05 | 실제 PC1440/390 신규 원본 무새로고침 반영 | 15% | 미완료 |
-| R3-06 | 기존 원장 및 원본 업무 이슈 기록·종결 | 5% | 미완료 |
+| R3-02 | 기존 결과 회수·실행 경계 확인 | 20% | 10%p, #5200 미완료 |
+| R3-03 | 필요한 최소 수정·CI·병합 | 20% | #1789 완료; #1790 CI 진행 |
+| R3-04 | 최신 동일 observedAt/score SQLite/D1/current/1D/1W 대조 | 20% | 미완료 |
+| R3-05 | 실제 PC1440/390 신규 원본 무새로고침 반영 | 15% | 완료 |
+| R3-06 | 기존 원장 및 원본 업무 이슈 기록·종결 | 5% | 계획 갱신, 종결 미완료 |
 
-R3 관리 진행률 30%, 경로 확보 추정 80%, 기존 기능 증거 8/10, 실제 신규 종단 0/1. 비중은 관리 추정이며 새 Gate가 아니다.
+관리 진행률은 단계 가중치 기준으로 별도 산정하며 이전 채팅의 90% 추정은 전체 내부 종단 완료율이 아니다. 확인 완료된 단계 35%p, 부분 완료 별도. 공개 UI 2/2 PASS, 전체 내부 종단 0/1.
+
+### 남은 실행 순서
+1. #1790 exact HEAD의 기존 CI 5개 결과 및 Run 46701338865 로그 확인. Chromium 실제 launch/screenshot probe PASS, apt fallback 여부와 설치/전체 시간 비교. 필요한 결함만 수정하고 CI 성공 및 충돌 없는 범위에서 PR 병합. 기존 community 경로 유지. 실패 시 로그로 원인 확정, 단순 제한시간 증가 금지.
+2. #5200의 기존 #5194 원본 ledger/RESULT 회수 및 실행/재사용 판정 확인. 기존 요청 재제출 금지. 최신 제어 Main 5072ec8f78baca61e5c604e4b94e4ba8be4fa341의 runbook 및 등록 CNN inspector 확인 완료; 최신 상세 결과 전달은 아직 실제 검증되지 않음.
+3. 공통 회수 결과 확보 후 기존 등록 A readback으로 최신 자연 관측의 SQLite/D1/current/1D/1W 일치 확인. 기존 회수로 충분하면 신규 실행 생략. 신규 실측이 필요하고 이전 요청이 종결된 경우에만 새 읽기 요청을 기존 등록 경로로 수행. 동일 관측 시각/정밀값의 UI 증거와 대조; 다르면 새 관측의 기존 Production 검증 결과 사용. 신규 공급처 호출이나 운영 쓰기 금지.
+4. 기존 원장에 실제 증거와 미검증 항목만 기록, 원본 업무 이슈 완료 기준 충족 시 종결. 별도 문서·Workflow·Runner·승인 Gate 추가 없음.
 
 ### 즉시 실행 R3-02
 1. 설치 실행 SHA와 최신 Main의 결과 projection 관련 코드 차이를 좁혀 확인. PUBLIC_RESULT_CODE_REDACTED/RESULT_REDACTED/SUMMARY_ONLY 생성 조건, 실제 status 결정 조건, Claim/receipt 및 두 Run의 실행 경계를 분리한다.
