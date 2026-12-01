@@ -3,11 +3,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {createSecSharedLimiter} from '../scripts/pc-writer/sec-request-controls.mjs';
 import {createQuotaFetch} from '../scripts/pc-writer/quota-fetch.mjs';
 
 function work(run){
  const base=fs.mkdtempSync(path.join(os.tmpdir(),'sec-quota-bridge-'));
  return Promise.resolve().then(()=>run(base)).finally(()=>fs.rmSync(base,{recursive:true,force:true}));
+}
+// Keep the real file-backed coordinator; advance only its injected clock.
+function virtualCoordinator(base){
+ let time=Date.now();
+ const now=()=>time;
+ const gate=createSecSharedLimiter({base,now,pause:async ms=>{assert.ok(ms>0);time+=ms;}});
+ return {gate,now};
 }
 const result=(status,retryAfter=null)=>({
  status,ok:status>=200&&status<300,
@@ -22,12 +30,12 @@ test('default SEC path is unchanged unless explicitly opted into shared guard',(
 }));
 
 test('opt-in SEC gate reserves every retry, honors Retry-After, then returns success',()=>work(async base=>{
- let count=0;const started=Date.now();
- const wrapped=createQuotaFetch({base,mode:'observe',secSharedGuard:true,secSharedBase:base,
+ let count=0;const {gate,now}=virtualCoordinator(base);const started=now();
+ const wrapped=createQuotaFetch({base,mode:'observe',secSharedGuard:true,secCoordinator:gate,
   originalFetch:async()=>{count++;return count===1?result(429,'2'):result(200);}});
  const response=await wrapped.fetch('https://data.sec.gov/api/xbrl/frames/us-gaap/Assets/USD/CY2025Q1I.json');
  assert.equal(response.status,200);assert.equal(count,2);
- assert.ok(Date.now()-started>=1900,'must wait rather than hammer after 429');
+ assert.ok(now()-started>=5000,'must wait rather than hammer after 429');
  const stored=JSON.parse(fs.readFileSync(path.join(base,'sec-shared-reservations.json'),'utf8'));
  assert.ok(Number.isInteger(stored.lastReservedAt));
 }));
@@ -40,10 +48,12 @@ test('opt-in SEC 404 remains visible, with no automatic retry or false success',
 }));
 
 test('SEC 503 retries up to 3 times and remains failed when persistent',()=>work(async base=>{
- let count=0;const wrapped=createQuotaFetch({base,secSharedGuard:true,secSharedBase:base,
+ let count=0;const {gate,now}=virtualCoordinator(base);const started=now();
+ const wrapped=createQuotaFetch({base,secSharedGuard:true,secCoordinator:gate,
   originalFetch:async()=>{count++;return result(503);}});
  const response=await wrapped.fetch('https://data.sec.gov/api/xbrl/frames/us-gaap/Assets/USD/CY2025Q1I.json');
  assert.equal(response.status,503);assert.equal(count,3);
+ assert.ok(now()-started>=2000);
 }));
 
 test('other providers remain unaffected by SEC-only opt-in',()=>work(async base=>{
