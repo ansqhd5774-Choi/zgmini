@@ -63,7 +63,8 @@ function summarizeMonitoredSourceSnapshot(snapshot,now){
   const observed=summarizeApiConnectionHealth(snapshot.httpHosts,now);
   if(observed.coverage==='PARTIAL'&&observed.reason===null&&
     Number.isSafeInteger(observed.total)&&observed.total>0){
-   const repeated=observed.items.filter(item=>item.repeated);
+   // Validate historical evidence first, then exclude the owner-retired provider.
+   const repeated=observed.items.filter(item=>item.repeated&&item.host!=='data.alpaca.markets');
    // HTTP measures host connectivity, not the availability of every resource.
    // A 2xx in the last batch proves reachability despite another optional
    // path's 404. A missing required resource remains a collector/source error.
