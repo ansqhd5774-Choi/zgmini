@@ -59,9 +59,13 @@ test('existing browser workflows use isolated tools and keep application install
  const viewport=readFileSync(new URL('../.github/workflows/w06-cnn-production-viewport-readonly.yml',import.meta.url),'utf8');
  for(const source of [browser,viewport]){
   assert.match(source,/'scripts\/ci-browser-tools\.sh'/);
-  assert.match(source,/node "\$ZGMINI_BROWSER_TOOLS_DIR\/node_modules\/playwright\/cli\.js" install --with-deps chromium/);
   assert.doesNotMatch(source,/run: npm install --no-save/);
  }
+ assert.match(browser,/node "\$ZGMINI_BROWSER_TOOLS_DIR\/node_modules\/playwright\/cli\.js" install --with-deps chromium/);
+ assert.match(viewport,/node "\$cli" install chromium/);
+ assert.match(viewport,/if ! probe > /);
+ assert.match(viewport,/node "\$cli" install-deps chromium\s+probe/);
+ assert.doesNotMatch(viewport,/install --with-deps chromium/);
  assert.match(browser,/run: npm ci/);
  assert.match(browser,/bash scripts\/ci-browser-tools\.sh community/);
  assert.doesNotMatch(viewport,/run: npm ci/);
