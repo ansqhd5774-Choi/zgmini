@@ -78,7 +78,11 @@ export async function publishCnnCurrent(local,remote,db){
  const newer=actual=>{
   if(!(actual?.stored_at>row.stored_at))return false;
   const observed=JSON.parse(actual.body);
-  const remoteAt=Date.parse(observed.observedAt),localAt=Date.parse(body.observedAt);
+  const remoteAt=Date.parse(observed?.observedAt),localAt=Date.parse(body.observedAt);
+  if(observed?.status!=='verified'||!Number.isFinite(remoteAt)||
+     typeof observed.score!=='number'||!Number.isFinite(observed.score)||
+     observed.score<0||observed.score>100)
+   throw Error('CNN_CURRENT_REMOTE_NEWER_INVALID');
   if(remoteAt===localAt&&(!Number.isFinite(observed.score)||!Object.is(observed.score,body.score)))
    throw Error('CNN_CURRENT_REMOTE_NEWER_SOURCE_MISMATCH');
   return remoteAt>=localAt;

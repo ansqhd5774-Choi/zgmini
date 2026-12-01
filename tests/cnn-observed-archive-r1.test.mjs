@@ -246,6 +246,21 @@ test('CNN newer remote storage cannot conceal same observedAt with distinct frac
  assert.deepEqual(f.rows.get('current'),newer);
  assert.equal(f.writes.length,0);
 });
+test('newer stored_at cannot preserve unverified or invalid CNN current payload',async()=>{
+ for(const mutated of [
+  body=>({...body,status:'unavailable'}),
+  body=>({...body,score:null}),
+  body=>({...body,score:101}),
+  body=>({...body,observedAt:'not-a-timestamp'})
+ ]){
+  const f=minutePublicationFixture();
+  const invalid={body:JSON.stringify(mutated(JSON.parse(f.current.body))),stored_at:f.current.stored_at+60000};
+  f.rows.set('current',invalid);
+  await assert.rejects(()=>publishCnnCurrent(f.local,f.remote,'core'),/CNN_CURRENT_REMOTE_NEWER_INVALID/);
+  assert.deepEqual(f.rows.get('current'),invalid);
+  assert.equal(f.writes.length,0);
+ }
+});
 test('CNN post-CAS newer same-time divergent score is not reported as preserved',async()=>{
  const f=minutePublicationFixture();
  const original=JSON.parse(f.current.body);
