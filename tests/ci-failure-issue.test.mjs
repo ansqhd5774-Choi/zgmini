@@ -254,16 +254,26 @@ test('missing failed-job identity is refused before incident writes',async()=>{
  assert.equal(calls.length,1);
 });
 
-test('Node CI keeps independent source, security and audit checks observable after unrelated failures',()=>{
+test('Node CI keeps required gates mandatory and skips expensive checks after source failure',()=>{
  const yml=readFileSync(new URL('../.github/workflows/node.js.yml',import.meta.url),'utf8');
- const independent=['Type check','Validate public-to-PC architecture boundaries',
-  'Verify stored data read and freshness contract','Regression tests',
-  'Lint changed source (ESLint)','Validate changed GitHub Actions YAML (actionlint)',
+ const blocks=yml.split('      - name: ');
+ const independent=['Lint changed source (ESLint)','Validate changed GitHub Actions YAML (actionlint)',
   'Audit production dependency vulnerabilities (high or critical)'];
- for(const name of independent)
-  assert.ok(yml.includes("      - name: "+name+"\n        if: "+String.fromCharCode(36)+"{{ !cancelled() && steps.install.outcome == 'success' }}"),
-   'missing isolated execution: '+name);
- assert.doesNotMatch(yml,/continue-on-error:\s*true/);
+ const gated=['Type check','Validate public-to-PC architecture boundaries',
+  'Verify stored data read and freshness contract','Regression tests',
+  'PC publication recovery tests','Cloudflare candidate read contracts'];
+ for(const name of [...independent,...gated,'Build','Measure client JS/CSS bundle sizes']){
+  const step=blocks.find(block=>block.startsWith(name+'\n'));
+  assert.ok(step,name);
+  assert.doesNotMatch(step,/continue-on-error:\s*true/);
+  if(independent.includes(name)||gated.includes(name))assert.ok(step.includes("steps.install.outcome == 'success'"),name);
+  if(gated.includes(name)){
+   assert.ok(step.includes("steps.lint.outcome == 'success'"),name);
+   assert.ok(step.includes("steps.actionlint.outcome == 'success'"),name);
+  }
+ }
+ assert.ok(yml.indexOf('- name: Lint changed source')<yml.indexOf('- name: Build'));
+ assert.ok(yml.indexOf('- name: Validate changed GitHub Actions YAML')<yml.indexOf('- name: Build'));
 });
 
 test('101 attempt jobs are fully paged, including a failure on page two',async()=>{
