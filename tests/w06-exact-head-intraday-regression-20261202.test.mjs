@@ -38,3 +38,18 @@ test('W06 exact integration: multiple authentic 1-minute observations, not PC ch
  assert.deepEqual(r.connectedLinePoints.map(x=>x.observedAt),observed.map(x=>x.observedAt));
  assert.equal(r.connectedLinePoints.length,observed.length);
 });
+test('W06 1D exact-head read never plots future source timestamps or checkedAt stand-ins',()=>{
+ const anchor='2026-11-27T10:00:00.000Z';
+ const observations=[
+  observation('2026-11-27T09:59:00.000Z',0),
+  observation(anchor,33.125),
+  observation('2026-11-27T10:01:00.000Z',97),
+  {checkedAt:'2026-11-27T09:59:30.000Z',sourceObservedAt:anchor,score:44}
+ ];
+ const r=aggregateCnnIntraday(observations,{
+  currentObservedAt:anchor,minutes:1,now:Date.parse(anchor),windowMinutes:1440
+ });
+ assert.deepEqual(r.buckets.map(x=>x.score),[0,33.125]);
+ assert.deepEqual(r.connectedLinePoints.map(x=>x.score),[0,33.1]);
+ assert.equal(r.buckets.some(x=>x.score===97||x.score===44),false);
+});
