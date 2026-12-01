@@ -34,10 +34,14 @@ export async function publishCnnObservedArchive(local,remote,db,{maxDaysPerRun=2
   const body=JSON.parse(row.body);
   if(body?.version!==CNN_OBSERVED_ARCHIVE_VERSION||body.date!==row.snapshot_key||!Array.isArray(body.observations))
    throw Error('CNN_ARCHIVE_LOCAL_INVALID');
-  const params=[CNN_OBSERVED_ARCHIVE_KEY,row.snapshot_key,row.body,row.stored_at];
+  // CAS the exact pre-read D1 bytes. A concurrent writer must not be
+  // overwritten just because our stored_at is numerically larger.
+  const preimage=remoteDates.get(row.snapshot_key);
+  const params=[CNN_OBSERVED_ARCHIVE_KEY,row.snapshot_key,row.body,row.stored_at,
+   preimage?.stored_at??-1,preimage?.body??''];
   let writeError;
   try{
-   await remote.request(db,[{sql:"INSERT INTO public_feed_snapshots_v1(kind,feed_key,snapshot_key,body,stored_at) VALUES('output',?,?,?,?) ON CONFLICT(kind,feed_key,snapshot_key) DO UPDATE SET body=excluded.body,stored_at=excluded.stored_at WHERE excluded.stored_at>public_feed_snapshots_v1.stored_at",params}]);
+   await remote.request(db,[{sql:"INSERT INTO public_feed_snapshots_v1(kind,feed_key,snapshot_key,body,stored_at) VALUES('output',?,?,?,?) ON CONFLICT(kind,feed_key,snapshot_key) DO UPDATE SET body=excluded.body,stored_at=excluded.stored_at WHERE excluded.stored_at>public_feed_snapshots_v1.stored_at AND public_feed_snapshots_v1.stored_at=? AND public_feed_snapshots_v1.body=?",params}]);
   }catch(error){writeError=error;}
   // A failed/unknown write outcome must be resolved by readback, never retried blindly.
   const actual=(await remote.query(db,"SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key=?",
