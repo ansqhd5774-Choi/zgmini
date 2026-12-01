@@ -246,3 +246,48 @@ test('CNN unknown write is verified by readback, equal-time conflict stops witho
  await assert.rejects(()=>publishCnnCurrent(f.local,f.remote,'core'),/CNN_CURRENT_PREIMAGE_CONFLICT/);
  assert.equal(f.writes.length,1);
 });
+
+test('skipped D1 archive day with identical stored_at but different score is never VERIFIED',async()=>{
+ const t=Date.parse('2026-10-31T20:00:00Z'),date='2026-10-31';
+ const localBody=JSON.stringify(mergeCnnArchivedDay(null,date,[point('2026-10-31T20:00:00Z',17.9125)],t).body);
+ const remoteBody=JSON.stringify(mergeCnnArchivedDay(null,date,[point('2026-10-31T20:00:00Z',17.9499)],t).body);
+ let writes=0,readbacks=0;
+ const local={prepare:()=>({bind:()=>({all:async()=>({results:[{snapshot_key:date,body:localBody,stored_at:t}]})})})};
+ const remote={
+  query:async(db,sql,params)=>{
+   if(sql.includes('SELECT snapshot_key,stored_at'))return {results:[{snapshot_key:date,stored_at:t}]};
+   readbacks++;assert.deepEqual(params,['fear-greed-observed',date]);
+   return {results:[{body:remoteBody,stored_at:t}]};
+  },
+  request:async()=>{writes++;}
+ };
+ await assert.rejects(()=>publishCnnObservedArchive(local,remote,'core'),/CNN_ARCHIVE_SKIPPED_BODY_MISMATCH/);
+ assert.equal(readbacks,1);
+ assert.equal(writes,0);
+});
+test('remote-newer archive day stops for source-aware reconciliation without writes',async()=>{
+ const t=Date.parse('2026-10-31T20:00:00Z'),date='2026-10-31';
+ const body=JSON.stringify(mergeCnnArchivedDay(null,date,[point('2026-10-31T20:00:00Z',17.9)],t).body);
+ let writes=0;
+ const local={prepare:()=>({bind:()=>({all:async()=>({results:[{snapshot_key:date,body,stored_at:t}]})})})};
+ const remote={
+  query:async(db,sql)=>{
+   if(sql.includes('SELECT snapshot_key,stored_at'))return {results:[{snapshot_key:date,stored_at:t+60000}]};
+   return {results:[{body,stored_at:t+60000}]};
+  },
+  request:async()=>{writes++;}
+ };
+ await assert.rejects(()=>publishCnnObservedArchive(local,remote,'core'),/CNN_ARCHIVE_REMOTE_NEWER_RECONCILE_REQUIRED/);
+ assert.equal(writes,0);
+});
+test('metadata-only D1 archive row that disappeared cannot silently pass',async()=>{
+ const t=Date.parse('2026-10-31T20:00:00Z'),date='2026-10-31';
+ const body=JSON.stringify(mergeCnnArchivedDay(null,date,[point('2026-10-31T20:00:00Z',17.9)],t).body);
+ const local={prepare:()=>({bind:()=>({all:async()=>({results:[{snapshot_key:date,body,stored_at:t}]})})})};
+ const remote={
+  query:async(db,sql)=>sql.includes('SELECT snapshot_key,stored_at')?
+   {results:[{snapshot_key:date,stored_at:t}]}:{results:[]},
+  request:async()=>assert.fail('missing prior D1 row must not be overwritten here')
+ };
+ await assert.rejects(()=>publishCnnObservedArchive(local,remote,'core'),/CNN_ARCHIVE_SKIPPED_READBACK_MISSING/);
+});
