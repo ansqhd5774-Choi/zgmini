@@ -366,3 +366,57 @@ test('CNN archive D1 CAS updates when the exact older preimage remains unchanged
  assert.deepEqual(remoteRow,{body:localBody,stored_at:t});
  assert.equal(writes,1);
 });
+
+test('missing D1 bulk results must not be mistaken for an empty archive',async()=>{
+ const date='2026-10-31',t=Date.parse('2026-10-31T20:00:00Z');
+ const body=JSON.stringify(mergeCnnArchivedDay(null,date,[point('2026-10-31T20:00:00Z',17.9)],t).body);
+ const local={prepare:()=>({bind:()=>({all:async()=>({results:[{snapshot_key:date,body,stored_at:t}]})})})};
+ for(const malformed of [null,{}, {results:null},{results:{}}]){
+  let writes=0;
+  const remote={query:async()=>malformed,request:async()=>{writes++}};
+  await assert.rejects(()=>publishCnnObservedArchive(local,remote,'core'),
+   /CNN_ARCHIVE_REMOTE_BULK_READ_INVALID/);
+  assert.equal(writes,0,'ambiguous D1 query result must not trigger a write');
+ }
+});
+test('D1 bulk query duplicated or malformed day cannot silently collapse source preimage',async()=>{
+ const date='2026-10-31',t=Date.parse('2026-10-31T20:00:00Z');
+ const body=JSON.stringify(mergeCnnArchivedDay(null,date,[point('2026-10-31T20:00:00Z',17.9)],t).body);
+ const local={prepare:()=>({bind:()=>({all:async()=>({results:[{snapshot_key:date,body,stored_at:t}]})})})};
+ const duplicate={snapshot_key:date,body,stored_at:t};
+ for(const results of [
+  [duplicate,duplicate],
+  [{snapshot_key:date,body,stored_at:'invalid'}],
+  [{snapshot_key:date,body:null,stored_at:t}],
+  [{snapshot_key:null,body,stored_at:t}]
+ ]){
+  let writes=0;
+  const remote={query:async()=>({results}),request:async()=>{writes++}};
+  await assert.rejects(()=>publishCnnObservedArchive(local,remote,'core'),
+   /CNN_ARCHIVE_REMOTE_BULK_READ_INVALID/);
+  assert.equal(writes,0);
+ }
+});
+test('explicitly empty valid D1 archive is allowed to publish with mandatory post-write readback',async()=>{
+ const date='2026-10-31',t=Date.parse('2026-10-31T20:00:00Z');
+ const body=JSON.stringify(mergeCnnArchivedDay(null,date,[point('2026-10-31T20:00:00Z',17.9)],t).body);
+ const local={prepare:()=>({bind:()=>({all:async()=>({results:[{snapshot_key:date,body,stored_at:t}]})})})};
+ let current,reads=0,writes=0;
+ const remote={
+  query:async(db,sql)=>{
+   reads++;
+   if(sql.includes('SELECT snapshot_key,body,stored_at'))return {results:[]};
+   return {results:current?[current]:[]};
+  },
+  request:async(db,[statement])=>{
+   writes++;
+   const [key,day,encoded,at]=statement.params;
+   assert.deepEqual([key,day],['fear-greed-observed',date]);
+   current={body:encoded,stored_at:at};
+  }
+ };
+ const result=await publishCnnObservedArchive(local,remote,'core');
+ assert.deepEqual(result,{status:'VERIFIED',storedDays:1,publishedDays:1,deferredDays:0});
+ assert.equal(writes,1);assert.equal(reads,2);
+ assert.deepEqual(current,{body,stored_at:t});
+});
