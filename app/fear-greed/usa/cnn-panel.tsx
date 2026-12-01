@@ -503,7 +503,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const [selectedPeriod, setSelectedPeriod] = useState<UsaPeriod>(DEFAULT_MARKET_PERIOD);
   // The existing verified-check history remains a separate view; minute
   // selection uses only genuine CNN source observation timestamps.
-  const [minuteInterval,setMinuteInterval]=useState<number|null>(null);
+  const [minuteInterval,setMinuteInterval]=useState<number|null>(1);
   // Stored public-score archive, never a provider fetch. The current 1D and
   // daily charts remain available until a verified archive window is published.
   const [archived, setArchived] = useState<{period: UsaPeriod; points: ObservedScorePoint[]; checkedPoints: CheckedScorePoint[];receivedAt:number}|null>(null);
@@ -680,9 +680,9 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
       ...allIntraday.map(point=>({observedAt:point.date,score:point.score}))];
     const observedTime=Date.parse(observedAt);
     const now=Math.max(Number.isFinite(observedTime)?observedTime:0,archived?.receivedAt??0);
-    return aggregateCnnIntraday(points,{currentObservedAt:observedAt,minutes:minuteInterval,now});
+    return aggregateCnnIntraday(points,{currentObservedAt:observedAt,minutes:minuteInterval,now,windowMinutes:1440});
   },[minuteMode,minuteInterval,observedAt,archived,allIntraday]);
-  const chartData=minuteMode?(minuteHistory?.linePoints??[]):history;
+  const chartData=minuteMode?(minuteHistory?.connectedLinePoints??[]):history;
   const realChartPoints=useMemo(()=>chartData.flatMap(point=>typeof point.score==='number'?[{date:point.date,time:point.time,score:point.score}]:[]),[chartData]);
   const latestHistoryPoint = realChartPoints.at(-1) ?? null;
   // Tooltip provenance must be attached to the actual plotted timestamp:
