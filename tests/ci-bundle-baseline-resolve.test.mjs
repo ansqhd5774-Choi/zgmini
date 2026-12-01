@@ -67,7 +67,9 @@ test('existing Node workflow only adds optional read-only compare steps',()=>{
  const yaml=readFileSync(new URL('../.github/workflows/node.js.yml',import.meta.url),'utf8');
  assert.match(yaml,/actions: read/);
  assert.match(yaml,/node scripts\/ci-bundle-baseline-resolve\.mjs/);
- assert.doesNotMatch(yaml,/continue-on-error:\s*true/);
+ const step = yaml.split('      - name: ').find(block => block.startsWith("Identify and read previous main bundle evidence\n"));
+ assert.ok(step);
+ assert.match(step,/continue-on-error:\s*true/);
  assert.match(yaml,/node scripts\/ci-bundle-baseline-resolve\.mjs/);
  assert.match(yaml,/node scripts\/ci-bundle-size\.mjs --compare-baseline/);
  assert.match(yaml,/artifacts\/ci-bundle-size\/\*\.json/);
