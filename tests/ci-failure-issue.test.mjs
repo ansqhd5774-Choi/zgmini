@@ -539,7 +539,7 @@ test('bounded retry permits only one high-confidence transient Node CI failure',
  const gateway={state:'CLASSIFIED',signal:'TRANSIENT_HTTP_FAILURE',category:'TRANSIENT_INFRASTRUCTURE',confidence:'HIGH'};
  const rate={state:'CLASSIFIED',signal:'RATE_LIMITED_RESPONSE',category:'RATE_LIMITED',confidence:'HIGH'};
  const assertion={state:'CLASSIFIED',signal:'NODE_TEST_ASSERTION',category:'REGRESSION_ASSERTION',confidence:'HIGH'};
- const eligible={workflow:'Node.js CI',runAttempt:1,conclusion:'failure',failedStepCount:1,diagnostics:[network]};
+ const eligible={workflow:'Node.js CI',runAttempt:1,conclusion:'failure',failedStepName:'Install locked dependencies',failedStepCount:1,diagnostics:[network]};
  assert.equal(boundedRetryEligibility(eligible),true);
  assert.equal(boundedRetryEligibility({...eligible,diagnostics:[gateway]}),true);
  assert.equal(boundedRetryEligibility({...eligible,diagnostics:[rate]}),false);
@@ -548,6 +548,7 @@ test('bounded retry permits only one high-confidence transient Node CI failure',
  assert.equal(boundedRetryEligibility({...eligible,runAttempt:1,conclusion:'timed_out'}),false);
  assert.equal(boundedRetryEligibility({...eligible,failedStepCount:2,diagnostics:[network,network]}),false);
  assert.equal(boundedRetryEligibility({...eligible,workflow:'CodeQL JavaScript TypeScript'}),false);
+ assert.equal(boundedRetryEligibility({...eligible,failedStepName:'Regression tests'}),false);
  assert.equal(boundedRetryEligibility({...eligible,diagnostics:[{...network,confidence:'MEDIUM'}]}),false);
  assert.equal(boundedRetryMarkerFor(123456,1,87),'<!-- zgmini-ci-bounded-retry:123456:1:87 -->');
 });
