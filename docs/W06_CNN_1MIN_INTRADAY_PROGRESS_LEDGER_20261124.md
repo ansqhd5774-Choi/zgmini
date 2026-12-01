@@ -1147,3 +1147,8 @@ Sidecar: #3745 open, #3768 BLOCKED/PREIMAGE_STAGE_MANIFEST_SCOPE_STOP (Run 45728
 - §20-84의 Sidecar 설치 미확인은 당시 조회 범위의 한계이며, [#4270 최종 완료 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4270#issuecomment-7228413877) 및 [설치 기록](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4270#issuecomment-7228248252)로 정정한다. 2026-11-27T21:12:30.509Z 실제 V3 단일 파일 설치 PASS, after SHA256 894411dea16462c4ee305f7ec80102d81662063f5f76c8a8384f04977e860ac3, 백업/설치 SHA 일치 및 잠금 해제. 승인 requestId 8ad02254-fdf6-4eb7-86bb-bce3bd44d2ec 사용 완료, 재실행 금지.
 - PR #4292 ENOBUFS 응답 축소, #4293 고정 오류코드 보존. 2026-11-27T21:23:23.507Z 정규 Sidecar LOCAL_STORED/D1_READBACK, cnnChecksPublication VERIFIED. 21:23:37.506Z 독립 읽기 PASS / CNN_SQLITE_D1_API_1D_1W_MATCHED, SQLite↔D1 관측 139건·확인 1건 일치, 공개 1D/1W HTTP200 observedMatch/checksMatch=true. #4270 범위 RESOLVED. 이 증거는 당시 실제 운영 결과이며 현시점 설치 SHA 재측정은 아니다.
 - 기존 12/02 cadence #5183 정상 증거 유지. V3 재설치 및 기존 승인 반복 제거. 신규 점수 변화의 실제 PC1440/모바일390 무새로고침 전파 증거는 아직 회수되지 않아 전체 W06 E2E 완료로 확대하지 않는다. 다음 작업은 기존 UI 검증 결과 회수 및 필요한 최신 공개 관측/자동 값 변화 확인에 한정한다. 이번 작업은 원장 갱신만 수행, 운영 변경 0.
+
+### 20-86. 2026-12-02 KST UI 기존 증거 재사용 및 최종 미관측 경계
+
+- §20-79 및 [Production Run 46033183704](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/46033183704) 기존 증거 재사용: PC1440/mobile390 실제 1D 92점, 70초 visible 관찰, current/1D GET 각각 1→2, navigation 0, JS error 0, HTTP200. 새 원본 미발생으로 실제 값 변경 미관측. §20-85의 #4270 저장/API 복구 PASS와 별도 범위.
+- 신규 원본 자연 발생 시 동일 observedAt/score 및 화면 값 변경만 검증 대상으로 유지. 기존 정상 수집/설치/차트/자동 GET 재검증을 선행조건으로 만들지 않는다. 현재 새 실화면 실험을 실행한 것은 아니며 E2E 0/1 유지. 운영 변경 없음.
