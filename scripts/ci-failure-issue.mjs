@@ -185,7 +185,6 @@ export async function triage({event,repository=REPO,request,readJobLog,rerunFail
  }
  let closedHistory;
  const results=[];
- const boundedRetryResults=[];
  const postRetryResult=async(issueNumber,incident,retryMarker)=>{
   if(!retryMarker||typeof rerunFailedJob!=='function')return null;
   let requested=false;
@@ -252,7 +251,6 @@ export async function triage({event,repository=REPO,request,readJobLog,rerunFail
       !confirmed.body.includes(receipt)||!confirmed.body.includes(runUrl))
      fail('ISSUE_COMMENT_READBACK');
    const recovery=await postRetryResult(found.number,incident,retryMarker);
-   if(recovery)boundedRetryResults.push({job:incident.job.id,state:recovery});
    results.push({state:'COMMENTED',issue:found.number,...(recovery?{recovery}: {})});continue;
   }
   // A closed Issue with both exact identity markers is a replay, not a new incident.
@@ -276,7 +274,6 @@ export async function triage({event,repository=REPO,request,readJobLog,rerunFail
   if(check?.number!==created.number||!check?.body?.includes(marker))fail('ISSUE_CREATE_READBACK');
   openIssues.push({number:created.number,body:check.body,user:{login:'github-actions[bot]'}});
   const recovery=await postRetryResult(created.number,incident,retryMarker);
-  if(recovery)boundedRetryResults.push({job:incident.job.id,state:recovery});
   results.push({state:'CREATED',issue:created.number,...(recovery?{recovery}: {})});
  }
  return results.length===1?results[0]:{state:'MULTIPLE_INCIDENTS',incidents:results};
