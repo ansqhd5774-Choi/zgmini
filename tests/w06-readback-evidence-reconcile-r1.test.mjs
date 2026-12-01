@@ -48,7 +48,7 @@ test('public 1D and 1W cannot forge missing, sampled or checked-at candles',()=>
  const three=valid();three.oneDay.points=[...three.oneDay.points,
   {observedAt:'2026-12-02T10:01:00.000Z',score:34.925,checkedAt:'2026-12-02T10:01:00.000Z'}];
  three.oneDay.totalObservedPoints=3;
- assert.equal(reconcile(three).code,'PUBLIC_1D_SOURCE_MISMATCH');
+ assert.equal(reconcile(three).code,'PUBLIC_POINTS_INVALID');
 });
 test('range must be valid and full 1W archive subset must match',()=>{
  const a=valid();a.oneWeek.range.start='2026-02-31';
@@ -72,4 +72,25 @@ test('single source observation is not certified as one-minute trend',()=>{
 test('stable provider-free pure calculation does not mutate supplied readback',()=>{
  const e=valid(),before=structuredClone(e);
  reconcile(e);assert.deepEqual(e,before);
+});
+
+test('duplicate archive day row is not accepted even when its bytes are identical',()=>{
+ const duplicate=valid();
+ duplicate.sqliteRows=[...duplicate.sqliteRows,structuredClone(duplicate.sqliteRows.at(-1))];
+ assert.equal(reconcile(duplicate).code,'ARCHIVE_DUPLICATE_DAY');
+ const duplicateD1=valid();
+ duplicateD1.d1Rows=[...duplicateD1.d1Rows,structuredClone(duplicateD1.d1Rows[0])];
+ assert.equal(reconcile(duplicateD1).code,'ARCHIVE_DUPLICATE_DAY');
+});
+
+test('public source points reject PC checkedAt and sourceStoredAt metadata even at identical score/time',()=>{
+ for(const extra of [
+  {checkedAt:'2026-12-02T10:00:00.000Z'},
+  {sourceObservedAt:'2026-12-02T10:00:00.000Z'},
+  {sourceStoredAt:Date.parse(original.at(-1).observedAt)}
+ ]){
+  const fixture=valid();
+  fixture.oneDay.points[1]={...fixture.oneDay.points[1],...extra};
+  assert.equal(reconcile(fixture).code,'PUBLIC_POINTS_INVALID');
+ }
 });
