@@ -1,21 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SCENARIOS,syntheticEnvelope,measureDataContracts}
+import {SCENARIOS,syntheticEnvelope,measureDataContracts,validateProjectionMapping}
  from '../scripts/ci-data-contract-r2.mjs';
 
-test('nine published projection ids x seven states are measured without provider or write',async()=>{
+import {PUBLIC_PROJECTION_KEYS} from '../worker/market-public-projection-store.mjs';
+import {PROJECTION_ROUTES,PROJECTION_CADENCE_MS} from '../worker/projection-runtime-r52.mjs';
+
+test('all published projection ids x seven states are measured without provider or write',async()=>{
  const r=await measureDataContracts();
- assert.equal(r.projections,9);
+ const count=Object.keys(PUBLIC_PROJECTION_KEYS).length;
+ assert.equal(r.projections,count);
  assert.equal(r.scenarios,7);
- assert.equal(r.contractChecks,63);
- assert.equal(r.results.length,63);
+ assert.equal(r.contractChecks,count*7);
+ assert.equal(r.results.length,count*7);
  assert.equal(r.providerCalls,0);
  assert.equal(r.writeStatements,0);
  assert.equal(r.operationalDataVerified,false);
- assert.equal(r.results.filter(x=>x.status===200).length,18);
- assert.equal(r.results.filter(x=>x.status===503).length,36);
- assert.equal(r.results.filter(x=>x.status===405).length,9);
+ assert.equal(r.results.filter(x=>x.status===200).length,count*2);
+ assert.equal(r.results.filter(x=>x.status===503).length,count*4);
+ assert.equal(r.results.filter(x=>x.status===405).length,count);
 });
 test('zero and null are distinct and date/version metadata are not fabricated',()=>{
  const zero=syntheticEnvelope('ready-zero');
@@ -64,4 +68,16 @@ test('existing CI executes focused Data contract without removing prior tests',(
  const step = y.split('      - name: ').find(block => block.startsWith("Verify stored data read and freshness contract\n"));
  assert.ok(step);
  assert.doesNotMatch(step,/continue-on-error:\s*true/);
+});
+
+test('projection mapping accepts additions but rejects missing required ids, duplicates and missing cadence',()=>{
+ const keys={...PUBLIC_PROJECTION_KEYS,newProjection:'detail:new:v1'};
+ const routes={...PROJECTION_ROUTES,'/api/new-detail':'newProjection'};
+ const cadence={...PROJECTION_CADENCE_MS,newProjection:1000};
+ assert.doesNotThrow(()=>validateProjectionMapping(keys,routes,cadence));
+ assert.throws(()=>validateProjectionMapping({...keys,newProjection:keys.inflation},routes,cadence),/CI_DATA_KEY_SET_INVALID/);
+ assert.throws(()=>validateProjectionMapping(keys,PROJECTION_ROUTES,cadence),/CI_DATA_ROUTE_MAPPING_INVALID/);
+ assert.throws(()=>validateProjectionMapping(keys,routes,PROJECTION_CADENCE_MS),/CI_DATA_CADENCE_INVALID/);
+ delete keys.inflation;
+ assert.throws(()=>validateProjectionMapping(keys,routes,cadence),/CI_DATA_KEY_SET_INVALID/);
 });

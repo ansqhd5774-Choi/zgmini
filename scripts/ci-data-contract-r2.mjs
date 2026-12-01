@@ -4,7 +4,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {PUBLIC_PROJECTION_KEYS} from '../worker/market-public-projection-store.mjs';
-import {PROJECTION_ROUTES,readProjectionResponse} from '../worker/projection-runtime-r52.mjs';
+import {PROJECTION_ROUTES,PROJECTION_CADENCE_MS,readProjectionResponse} from '../worker/projection-runtime-r52.mjs';
 
 const NOW=Date.parse('2026-11-25T12:00:00Z');
 export const SCENARIOS=Object.freeze([
@@ -50,13 +50,19 @@ function mockStoredDb(key,name,now){
  }};
 }
 
+export function validateProjectionMapping(keys,routes,cadence){
+ const ids=Object.keys(keys);
+ const required=['inflation','recession','liquidityCrisis','creditRisk','earningsRecession','assetBubble','debtRisk','supplyShock','koreaFearGreed'];
+ const values=Object.values(keys), routeIds=Object.values(routes);
+ assert(required.every(id=>Object.hasOwn(keys,id))&&values.every(v=>typeof v==='string'&&v.length>0)&&new Set(values).size===ids.length,'CI_DATA_KEY_SET_INVALID');
+ assert(routeIds.length===ids.length&&new Set(routeIds).size===ids.length&&ids.every(id=>routeIds.includes(id))&&Object.keys(routes).every(route=>route.startsWith('/api/')),'CI_DATA_ROUTE_MAPPING_INVALID');
+ assert(ids.every(id=>Number.isFinite(cadence[id])&&cadence[id]>0),'CI_DATA_CADENCE_INVALID');
+}
+
 export async function measureDataContracts({reader=readProjectionResponse,now=NOW}={}){
  assert(typeof reader==='function'&&Number.isFinite(now),'CI_DATA_READER_INVALID');
  const ids=Object.keys(PUBLIC_PROJECTION_KEYS);
- assert(ids.length===9&&new Set(Object.values(PUBLIC_PROJECTION_KEYS)).size===9,
-  'CI_DATA_KEY_SET_CHANGED');
- assert(Object.keys(PROJECTION_ROUTES).length===9,
-  'CI_DATA_ROUTE_SET_CHANGED');
+ validateProjectionMapping(PUBLIC_PROJECTION_KEYS,PROJECTION_ROUTES,PROJECTION_CADENCE_MS);
  const result=[];
  const savedFetch=globalThis.fetch;
  let providerCalls=0;
@@ -92,7 +98,7 @@ export async function measureDataContracts({reader=readProjectionResponse,now=NO
   }
  }finally{globalThis.fetch=savedFetch;}
  assert(providerCalls===0,'CI_DATA_PROVIDER_CALLED');
- return {schemaVersion:1,scope:'SYNTHETIC_D1_READ_ONLY_9_PROJECTIONS',
+ return {schemaVersion:1,scope:'SYNTHETIC_D1_READ_ONLY_PROJECTIONS',
   operationalDataVerified:false,providerCalls,writeStatements:0,
   contractChecks:result.length,projections:ids.length,scenarios:SCENARIOS.length,
   results:result};
