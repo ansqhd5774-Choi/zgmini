@@ -1134,3 +1134,10 @@ Sidecar: #3745 open, #3768 BLOCKED/PREIMAGE_STAGE_MANIFEST_SCOPE_STOP (Run 45728
 - **비교 근거:** 제어 GitHub `main`에는 정확 파일 `sidecar-b/public-v3-independent-owner-b-once.mjs` 존재, blob `75d589b51e838d65ceb98846a06e646a058fde09`. PR #4290 소스 병합과 **운영 PC 로컬 저장소 반영/파일 존재는 별도**임. 현재 확인되지 않은 로컬 worktree HEAD/dirty·상위 디렉터리·출처를 추정하지 않음.
 - **원인 판별 후속:** PC 로컬 `E:\\ZGmini\\projects\\zgmini-pc-control`에 대해 git HEAD/status 및 정확 경로 존재만 읽기 전용 확인 → 기존 승인 source 전달/갱신 절차가 안전한지 대조. `git pull` 무검증 실행·임의 다운로드·동일 실패 명령 반복·`apply` 금지. 사전검사 경로가 실제 설치되어 있는 것이 입증될 때만 운영자 검증과 원래 기능 목표로 복귀.
 - **제어 원장:** [#4270 사용자 PC 실패 증거 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4270#issuecomment-7227899348). 기존 정확 1파일 승인과 소스 CI/병합 완료 유지. 운영 종단 **0/1**.
+
+### 20-84. 2026-12-02 KST 운영 증거 갱신 — CNN cadence 정상, 종단 미확정
+
+- [운영 #5183](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5183), [실측 JSON](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/pc-process-inventory-46685069631-1-operating.json): 2026-12-01T15:56:55.596Z, CNN-Minute enabled/Ready, 60초 반복, lastTaskResult=0. HTTP 2337건 모두 2xx, VERIFIED 2336건, 429/5xx/fetch failure 0. 2336 간격 중앙값 61초, 최대 335초, 90초 초과 52건. 다음 tick CACHED 예측은 과거 누락 원인 증거 아님. Event322 채널 비활성.
+- [현행 Controller 운영 절차](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/controller-operation-runbook.md): 독립 A #5150, 승인 B #5147 및 사후검사 #5148 기존 성공 재사용. W06 전용 독립 operation 설치/실행 및 Sidecar V3 설치 SHA는 별도 미확인. 과거 MODULE_NOT_FOUND를 현행 장애로 단정하지 않음.
+- 이번 공개 current/1D 외부 읽기 도구 접근 실패는 API 장애 증거가 아님. 신규 SQLite↔D1↔API 동일 관측 및 화면 자동 값 변화 미확정, E2E 0/1 유지. 기존 정상 수집기 재설치, 추가 승인, 캐시 제거, 신규 운영 쓰기 없음.
+- 다음: 현행 등록된 읽기 경로에서 Sidecar SHA와 최신 동일 관측 readback 회수; 실제 차이가 있는 경우에만 기존 승인 효과 적용 검토. 기존 정상 경로와 다른 담당 브랜치 변경 금지.
