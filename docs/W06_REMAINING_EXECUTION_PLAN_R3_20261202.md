@@ -162,3 +162,24 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - 현재 2개의 별도 증거 부족: (1) 현시점 설치 host.json `controllerSourceSha`와 바이트의 교차 확인, (2) 그 source에 대응하는 전체 모듈 closure·allowFiles·해시·선택 Manifest. 예전 `#5216` 읽기 영수증의 `controllerFilesVerified=false`를 PASS로 간주하지 않는다.
 - 정확한 다음 실행 경로는 이미 등록된 Owner 인증 read/operational receipt 기능에서 live identity를 얻고, immutable source-only inventory/closure·dry-run 비교로 Manifest를 구성한 뒤 기존 B handoff를 재사용하는 것이다. 현행 등록 operation이 이를 반환하지 않는다면 담당 공통 #5200의 해당 읽기 기능/설치 프리플라이트를 소스·테스트로 구현해야 하며 임의 원격 명령이나 새 Runner는 허용하지 않는다.
 - **완료 증거:** #5216 PC 영수증 사실 확인 및 추가 install hazard 식별, 문서/이슈 반영. 라이브 PC 접근·B 설치·A 원본 조회·CNN 실측은 이번 작업에서 미실행. 전체 관리 진행률 65% 유지.
+
+
+### R3-04 운영 경로 검증·실행 인계 확정 — 2026-12-02 (현재 채팅 조회)
+
+**증거 범위:** GitHub `zgmini-pc-control/main`의 `docs/operations/independent-controller-abc.md`, `docs/PC_AUTOMATION_STANDARD.md`, `config/operations.json`, `controller/w06-fixed-receipt-readonly.mjs`, 공통 이슈 #5200 및 W06 본 계획을 재조회했다. 이 항목은 실제 원격 운영 요청을 실행하거나 Windows PC의 원본을 직접 읽은 기록이 아니다.
+
+**확인된 실행 계약 (소스·정책 검증):**
+1. 독립 Controller/Watchdog가 등록 A·B·C의 **기본** 실행 경로. 정책상 등록 요청은 `pc-independent-job` 제목과 `ZGMINI_PC_JOB_V1` 형식, `pc-independent` 라벨을 사용한다. 운영 PC 6 Runner와 공유하는 실제 자원·Claim/lease를 보존한다. 일반 `pc-job`은 기존 보완 경로이며 원본 조회 재요청을 우회하기 위한 반복 시도에 쓰지 않는다.
+2. `config/operations.json`에 `w06-fixed-receipt-readonly`가 **A / light / 60초**로 실제 등록되어 있다. `controller/w06-fixed-receipt-readonly.mjs`는 고정된 #5194 2개 job 및 #5218 1개 job, ledger 2개만 읽고 `ledgerVerified`, `identityVerified`, `outerClass`, `workerPass`, `reused`를 유한 진단 결과로 만든다. `providerCalls=0`, `d1Writes=0`, `operationalWrites=0`, `sqliteOpened=false`로 선언. 등록·구현은 **Main 소스의 사실**이며 실PC 현재 설치·실행 성공의 증거는 아니다.
+3. 기존 설치 SHA `d3cdc35a...`의 과거 영수증에는 `controllerFilesVerified=false`가 있으므로 현재 설치 preimage라고 가정 불가. 새 원본 조회 operation을 독립 A로 접수하기 **전에** 운영 PC의 실제 installed source/host identity와 파일 무결성, Main target의 전체 import closure, 새 target Manifest/selective pins/allowFiles 및 CAS 비교가 필요하다. 선택 설치가 필요한 경우에만 기존 인증 B/Maintenance Receiver/Watchdog 경로로 단회 설치하고 postcheck 수령; 기존 Manifest 재사용·Main 전체 덮어쓰기 금지.
+4. 설치·등록이 실제로 확인된 뒤 신규 **고유** A 요청으로 `w06-fixed-receipt-readonly`를 **한 번만** 실행하고 요청/결과 identity 및 분류를 회수한다. 기존 #5194/#5218 requestId는 조회 대상일 뿐 다시 제출하지 않는다. Worker PASS와 외부 STATE_UNKNOWN, 원본 재사용은 별개로 판정하며 상세 비공개 원문·경로·임의 문자열을 Public 이슈에 게시하지 않는다. 공개 projection이 상세 코드를 가릴 수 있으므로 status/업로드 성공만으로 회수 성공 또는 기능 PASS 판정 금지.
+5. 공통 원본 조회·설치 구현/운영 소유자는 제어 #5200. W06 담당은 공통 담당에게 실제 `sourceSha / installedSha / postcheck / receipt / result class`를 인계받아 동일 `observedAt`·정밀 `score`의 SQLite↔D1↔current/1D/1W↔PC1440/mobile390을 대조하고 R3-04를 완료한다. 기존 #1789·#1790 UI/CI 성공은 재사용한다.
+
+**검증 가능한 STOP 조건:** 실제 설치 identity나 import closure 불명·CAS mismatch·lease/Claim 불명·등록 operation 부재 시 설치/실행 STOP. 원본 ledger/RESULT 없음·신원 불일치·REDACTED/STATE_UNKNOWN이면 그 단계만 `UNVERIFIED`; 새로운 승인 범위의 공급처 호출/DB 쓰기·원본 재실행·일반 수동 CMD 강요·신규 Runner/Workflow로 우회 금지.
+
+**우선순위 및 완료 기준:**
+- P0 공통 #5200: live installed identity와 정확한 closure/Manifest 확인 → 필요한 최소 B 및 postcheck → 독립 A 고정 영수증 조회 → 비민감 분류/실행·재사용 증거 회수. 이 과정은 공통 담당 소유; W06가 중복 변경하지 않음.
+- P1 W06: 회수 결과에 따라 보호 관측 분기 vs CNN 실제 소스·D1 비교 분기 분리. 실제 문제가 확인된 구간에만 소유 경로에서 최소 수정.
+- P1 W06: 새 원본 동일 시각·점수의 실제 SQLite/D1/API/1D/1W 검증 및 PC/모바일 기존 자동 반영 증거 결합 → 원장·#4082 보고. 동일 내부 종단 증거 없으면 **0/1, 미완료** 유지.
+
+**현재 진척 판정:** 관리 진행률 기존 **65% 유지**(운영 실행·데이터 실측을 문서 작업으로 가산하지 않음). 독립 Controller 경로 및 고정 operation의 Main 소스/등록은 확인; 운영 PC의 현재 installed SHA/Manifest·실제 A 결과 회수는 **미확보**. 위 부족한 실행 결과가 회수되기 전까지 `R3-04=UNVERIFIED`. 
