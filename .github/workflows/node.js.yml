@@ -73,22 +73,6 @@ jobs:
           path: artifacts/ci-bundle-size/*.json
           retention-days: 7
           if-no-files-found: error
-      - name: Save public CSS for asset comparison
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: production-css-assets
-          path: dist/client/assets/*.css
-          retention-days: 7
-          if-no-files-found: error
-      - name: Save public JavaScript for chunk verification
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: production-js-assets
-          path: dist/client/assets/*.js
-          retention-days: 7
-          if-no-files-found: error
       - name: Type check
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
         run: npm run typecheck
@@ -97,19 +81,7 @@ jobs:
       - name: Validate public-to-PC architecture boundaries
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
         run: node scripts/ci-architecture-boundary.mjs
-      # R2 #20: public projection Data CI uses synthetic, read-only D1 fixtures.
-      # No provider calls, live DB, writer, publication or production API access.
-      - name: Verify stored data read and freshness contract
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
-        run: node scripts/ci-data-contract-r2.mjs
-      - name: Upload synthetic data contract evidence
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: ci-data-contract
-          path: artifacts/ci-data-contract/report.json
-          retention-days: 7
-          if-no-files-found: error
+      # Regression includes the synthetic D1 data contract (ci-data-contract-r2.test.mjs).
       - name: Regression tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
         run: node --test tests/*.test.mjs

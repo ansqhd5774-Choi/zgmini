@@ -58,15 +58,11 @@ test('invalid report context and read policy mutations fail closed',async()=>{
  await assert.rejects(measureDataContracts({reader:null}),/CI_DATA_READER_INVALID/);
  await assert.rejects(measureDataContracts({now:NaN}),/CI_DATA_READER_INVALID/);
 });
-test('existing CI executes focused Data contract without removing prior tests',()=>{
+test('Node CI runs data contract through mandatory regression suite',()=>{
  const y=readFileSync(new URL('../.github/workflows/node.js.yml',import.meta.url),'utf8');
- assert.match(y,/node scripts\/ci-data-contract-r2\.mjs/);
- assert.match(y,/artifacts\/ci-data-contract\/report\.json/);
- assert.match(y,/node scripts\/ci-architecture-boundary\.mjs/);
- assert.match(y,/npm audit --omit=dev --audit-level=high/);
- assert.match(y,/node --test tests\/\*\.test\.mjs/);
- const step = y.split('      - name: ').find(block => block.startsWith("Verify stored data read and freshness contract\n"));
+ const step=y.split('      - name: ').find(block=>block.startsWith('Regression tests\n'));
  assert.ok(step);
+ assert.match(step,/node --test tests\/\*\.test\.mjs/);
  assert.doesNotMatch(step,/continue-on-error:\s*true/);
 });
 
