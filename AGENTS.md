@@ -292,6 +292,11 @@ candidate -> Production 전환 전 모두 PASS:
 - 경로 검사: `node scripts/pc-writer/theme-data-inventory.mjs`. `UNREGISTERED/MISSING/BLOCKED`를 숨기거나 기존 점수를 최신으로 다시 저장하지 않는다.
 - 다른 테마의 실패가 정상 테마의 확정/잠정 게시를 막지 않게 한다. 과거 관측일과 결측을 보존하고 산식·권리 검증을 약화하지 않는다.
 
+## Alpaca 사용 금지 — Owner 결정 (2026-12-02)
+
+- Alpaca 신규 API 호출, 자동 수집, 재시도, 복구, 설치 및 신규 quota 진단을 금지한다. 활성 HTTP 연결 감시에서 제외한다. 과거 원자료·이력은 보존한다.
+- 기존 승인 공급자만 유지하며 MarketParquet 제거 정책을 존중한다. 임의 대체 공급자 도입 금지. Main 변경과 실제 PC 반영은 별도 검증한다.
+
 ## 22. Core 공유 API 한도 보호 — Alpaca 적용 게이트 (2026-11-02)
 - Core 5분은 **실행 시작 주기**이며 공급자 API 호출 주기가 아니다. 기존 Task/launcher/`local-cycle.lock`/승인 PC source/원자료/D1 계약을 한도 조절 목적으로 변경하지 않는다.
 - 동일 Alpaca 계정을 쓰는 모든 독립 Node·자식 프로세스·수동 수집기는 승인된 **같은 PC 데이터 루트**로 `docs/ALPACA_SHARED_QUOTA_R1.md`의 공통 예약에 참여해야 한다. 이미 래핑된 `collect-local.mjs` fetch는 중복 래핑하지 않는다.
