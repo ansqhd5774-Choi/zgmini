@@ -8,8 +8,18 @@ export async function publishCnnObservedArchive(local,remote,db,{maxDaysPerRun=2
  if(!rows.length)return {status:'PENDING',storedDays:0,publishedDays:0,deferredDays:0};
  // One bulk D1 read collects both metadata and actual bytes; no per-day
  // network request for already-published archives.
- const old=(await remote.query(db,"SELECT snapshot_key,body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=?",[CNN_OBSERVED_ARCHIVE_KEY])).results ?? [];
- const remoteDates=new Map(old.map(row=>[row.snapshot_key,row]));
+ const response=await remote.query(db,"SELECT snapshot_key,body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=?",[CNN_OBSERVED_ARCHIVE_KEY]);
+ // Missing/malformed results cannot be interpreted as an empty D1 archive.
+ // Otherwise a failed read could turn into a blind publication attempt.
+ if(!Array.isArray(response?.results))throw Error('CNN_ARCHIVE_REMOTE_BULK_READ_INVALID');
+ const remoteDates=new Map();
+ for(const row of response.results){
+  if(typeof row?.snapshot_key!=='string'||typeof row.body!=='string'||
+     !Number.isSafeInteger(row.stored_at)||row.stored_at<=0||
+     remoteDates.has(row.snapshot_key))
+   throw Error('CNN_ARCHIVE_REMOTE_BULK_READ_INVALID');
+  remoteDates.set(row.snapshot_key,row);
+ }
  // Timestamp-only comparisons do not prove the D1 archive matches.
  // Validate the bulk readback bytes before skipping already published rows.
  // A newer remote timestamp requires a separate, source-aware reconcile, never
