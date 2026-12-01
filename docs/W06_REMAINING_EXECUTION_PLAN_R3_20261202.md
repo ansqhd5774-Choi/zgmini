@@ -183,3 +183,9 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - P1 W06: 새 원본 동일 시각·점수의 실제 SQLite/D1/API/1D/1W 검증 및 PC/모바일 기존 자동 반영 증거 결합 → 원장·#4082 보고. 동일 내부 종단 증거 없으면 **0/1, 미완료** 유지.
 
 **현재 진척 판정:** 관리 진행률 기존 **65% 유지**(운영 실행·데이터 실측을 문서 작업으로 가산하지 않음). 독립 Controller 경로 및 고정 operation의 Main 소스/등록은 확인; 운영 PC의 현재 installed SHA/Manifest·실제 A 결과 회수는 **미확보**. 위 부족한 실행 결과가 회수되기 전까지 `R3-04=UNVERIFIED`. 
+
+### R3-04 등록 operation 재확인 및 #5200 실행 인계 — 2026-12-02 후속
+- `zgmini-pc-control/main` 실제 `config/operations.json` 재조회로 `w06-fixed-receipt-readonly` **A/light/60초** 등록 확인; `controller/w06-fixed-receipt-readonly.mjs`의 고정 #5194(2 job)·#5218(1 job) readback, identity/class/workerPass/reused 반환과 Provider/SQLite/D1 무효과를 소스 대조. 기존 #5200 본문 중 "등록된 operation 없음"은 **최신 Main 소스 기준 낡은 서술**이므로 [정정·실행 인계 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200#issuecomment-7321055121) 기록 완료.
+- 새로운 실측 진전은 **아님**. `SOURCE_REGISTERED`와 `OPERATING_INSTALL_UNVERIFIED`를 분리한다. 운영 PC 실 설치 SHA·전체 무결성/closure/manifest 불명, 독립 B·A 미실행, 원본 회수 및 CNN E2E 0/1.
+- 다음 실질 변경 소유자는 공통 #5200 담당: 기존 독립 Controller 등록 기능으로 live installed identity·preimage 회수→정확 import closure/선택 Manifest 검증→필요한 최소 B 설치·postcheck→신규 고유 A 1회로 기존 고정 RESULT 읽기. W06 담당은 그 결과를 기다리기만 하는 대신 공개 API/검증된 기존 UI 증거와 기존 관측시각·점수의 비교 준비를 유지하고, 내부 데이터 증거 수신 후 R3-04 판정한다. Main 소스 등록 자체만으로 무승인 원격 명령·A 실행을 시도하지 않는다.
+- 기존 완료 #1789/#1790와 65% 관리 진행률 유지. 작업계획·이슈 인계 완료가 R3-04 운영 검증 PASS를 의미하지 않는다.
