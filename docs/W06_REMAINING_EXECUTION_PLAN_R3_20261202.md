@@ -1,7 +1,7 @@
 # W06 잔여 실행계획 R3 — 2026-12-02 KST
 
 담당: 6/7 미국 CNN 공포·탐욕지수. 전용 브랜치: `codex/w06-cnn-1min-intraday-20261124`.
-기능 Main 기준: b5a6dd12f8a16f52353458cbad2aebe1b8f3876f. 제어 Main 조사 기준: 704cfab4286de22c1253480e45b257edc1d30b78. 계획 작성 전 브랜치 HEAD: 2ac058bf7fa46eb471c7df399f34401430b59ea4.
+기능 Main 기준: b5a6dd12f8a16f52353458cbad2aebe1b8f3876f. 제어 Main 조사 기준: ec4576b5168c5e43a2966f53c8eb0e4c894a0a73. 계획 작성 전 브랜치 HEAD: 2ac058bf7fa46eb471c7df399f34401430b59ea4.
 R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이력·보호 범위를 보존한다.
 
 ## 목표 및 현재 상태
@@ -39,7 +39,7 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 ### 남은 실행 순서
 1. 완료: #1790 exact HEAD CI 5/5 PASS 및 Main 병합. 기존 Production·community 검사 유지. 재실행 불필요.
 2. #5200의 기존 #5194 원본 ledger/RESULT 회수 및 실행/재사용 판정 확인. 기존 요청 재제출 금지. 최신 제어 Main 704cfab4286de22c1253480e45b257edc1d30b78의 config/operations.json 및 controller/operations.mjs:366-367에서 A급 cnn-public-d1-api-readback-readonly(90초/light) 등록·실행 연결 확인. 최신 상세 결과 전달은 미검증.
-3. 기존 등록 A readback의 결과 범위를 정확히 사용한다. controller/cnn-public-d1-api-readback-readonly.mjs:61-113은 SQLite/D1 관측·확인 건수와 마지막 시각, 같은 시각인 경우 최신 점수를 비교하고 D1↔1D/1W 당일 배열을 대조한다. 공개 current GET은 해당 operation에 포함되지 않으며 SQLite 전체 배열 일치도 이 결과만으로 단정하지 않는다. 공개 current/1D/화면은 이미 성공한 #1789 경로의 정확한 observedAt/score로 대조한다. 회수된 결과에 같은 시각·점수가 없으면 해당 항목만 미확인으로 유지한다. #5194를 재실행하지 않는다. 기존 회수로 부족하고 새로운 자연 관측 검증이 필요한 경우 기존 요청과 구분된 등록 A 읽기 작업을 정상 admission/claim 계약으로 수행할 수 있는지 공통 담당과 확인한다. 등록 소스 확인은 최신 설치·실행 PASS와 구분한다. 신규 공급처 호출·운영 쓰기 없음.
+3. #5200의 회수와 신규 읽기 검증은 독립 진행한다. PC_AUTOMATION_STANDARD.md:246-247(제어 Main ec4576b5168c5e43a2966f53c8eb0e4c894a0a73)에 따라 종료된 읽기 요청의 상세 결과 부재는 신규 승인 범위의 읽기를 전역 차단하지 않는다. 기존 #5194 ID 재사용 금지. 현재 등록·설치·admission과 정상 실행 경로를 확인한 별도 고유 A 요청만 한 번 수행하며, 공개 결과의 실제 범위를 그대로 판정한다. 기존 inspector는 SQLite/D1 건수·마지막 시각 및 동일 시각 최신 점수, D1↔1D/1W 당일 배열을 대조한다. SQLite 전체 배열 및 공개 current GET은 포함하지 않는다. 공개 current/1D/화면은 #1789의 정확한 관측 시각·점수와 대조한다. 공개 projection에 상세 값이 없으면 해당 항목 미확인, #5200 회수와 병행. 신규 공급처 호출·운영 쓰기 없음.
 4. 기존 원장에 실제 증거와 미검증 항목만 기록, 원본 업무 이슈 완료 기준 충족 시 종결. 별도 문서·Workflow·Runner·승인 Gate 추가 없음.
 
 ### 즉시 실행 R3-02
