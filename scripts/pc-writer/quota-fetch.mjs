@@ -45,6 +45,8 @@ export function createQuotaFetch({
   const url=typeof input==='string'||input instanceof URL?input:isRequest?input.url:input?.url;
   const provider=providerForUrl(url);
   if(provider==='MARKETPARQUET')throwMarketParquetRemoved();
+  // Owner retirement policy: deny before quota reservation or network access.
+  if(provider==='ALPACA')guardError('PROVIDER_REMOVED_ALPACA_REQUEST_DENIED');
   if(!provider)return originalFetch(input,init);
   if(provider==='SEC'&&secGate){
    const method=String(init?.method??(isRequest?input.method:'GET')).toUpperCase();
