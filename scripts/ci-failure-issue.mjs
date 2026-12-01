@@ -39,9 +39,15 @@ export function recommendedNextAction(stage){
  return actions[stage]??actions.WORKFLOW_OTHER;
 }
 const RETRYABLE_LOG_SIGNALS=new Set(['TRANSIENT_NETWORK_FAILURE','TRANSIENT_HTTP_FAILURE']);
-export function boundedRetryEligibility({workflow,runAttempt,conclusion,failedStepCount,diagnostics}){
+export function boundedRetryEligibility({workflow,runAttempt,conclusion,failedStepName,failedStepCount,diagnostics}){
+ const eligibleSteps=new Set([
+  'Install locked dependencies',
+  'Identify and read previous main bundle evidence',
+  'Audit production dependency vulnerabilities (high or critical)'
+ ]);
  return workflow==='Node.js CI'&&runAttempt===1&&conclusion==='failure'&&
-  failedStepCount===1&&Array.isArray(diagnostics)&&diagnostics.length===1&&
+  eligibleSteps.has(failedStepName)&&failedStepCount===1&&
+  Array.isArray(diagnostics)&&diagnostics.length===1&&
   diagnostics[0]?.state==='CLASSIFIED'&&diagnostics[0]?.confidence==='HIGH'&&
   diagnostics[0]?.category==='TRANSIENT_INFRASTRUCTURE'&&
   RETRYABLE_LOG_SIGNALS.has(diagnostics[0]?.signal);
@@ -214,7 +220,7 @@ export async function triage({event,repository=REPO,request,readJobLog,rerunFail
   const openGateObservations=openIssues.filter(i=>typeof i.body==='string'&&i.body.includes(stageMarker)).length+1;
   const sameJobCases=cases.filter(item=>item.job.id===incident.job.id);
   const retryEligible=boundedRetryEligibility({workflow:run.name,runAttempt:run.run_attempt,
-   conclusion:run.conclusion,failedStepCount:sameJobCases.length,
+   conclusion:run.conclusion,failedStepName:incident.stepName,failedStepCount:sameJobCases.length,
    diagnostics:sameJobCases.map(item=>item.logDiagnostic)});
   const retryMarker=retryEligible?boundedRetryMarkerFor(run.id,run.run_attempt,incident.job.id):'';
   const evidence=[receipt,stageMarker,retryMarker,'**CI 실패 관측 (원인 미확정, 실행별 독립 사건)**',
