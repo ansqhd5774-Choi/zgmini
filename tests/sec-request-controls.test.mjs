@@ -8,6 +8,11 @@ import {fileURLToPath} from 'node:url';
 import {createSecSharedLimiter,secRetryDecision,classifySecEndpointSet,fetchSecControlled} from '../scripts/pc-writer/sec-request-controls.mjs';
 
 function temp(fn){const base=fs.mkdtempSync(path.join(os.tmpdir(),'sec-hardening-'));return Promise.resolve().then(()=>fn(base)).finally(()=>fs.rmSync(base,{recursive:true,force:true}));}
+// Advance only the injected test clock; production timers and shared ledger stay intact.
+function virtualClock(){
+ let time=Date.now();
+ return {now:()=>time,pause:async ms=>{assert.ok(ms>0);time+=ms;}};
+}
 const required={id:'required-frame',required:true,status:200,parsed:true,storedAndReadback:true};
 const optional={id:'optional-frame',required:false,status:404,absenceOfficiallyVerified:true};
 const classify=entries=>classifySecEndpointSet({sourceFresh:true,requiredContractKnown:true,endpoints:entries});
@@ -54,12 +59,12 @@ test('simultaneous requests in one process are safe',async()=>temp(async base=>{
  assert.ok(a.at(-1)-a[0]>=1100);
 }));
 test('global 429 Retry-After delays next SEC reservation without dropping it',async()=>temp(async base=>{
- const gate=createSecSharedLimiter({base,maxWaitMs:10000});await gate.reserve();
- const before=Date.now();gate.noteResponse({status:429,retryAfter:'2'});const next=await gate.reserve();
- assert.ok(next.at-before>=1950);
+ const clock=virtualClock();const gate=createSecSharedLimiter({base,maxWaitMs:10000,...clock});await gate.reserve();
+ const before=clock.now();gate.noteResponse({status:429,retryAfter:'2'});const next=await gate.reserve();
+ assert.ok(next.at-before>=5000);
 }));
 test('global 503 cooldown delays next request',async()=>temp(async base=>{
- const gate=createSecSharedLimiter({base,maxWaitMs:10000});await gate.reserve();const t=Date.now();gate.noteResponse({status:503});const x=await gate.reserve();assert.ok(x.at-t>=950);
+ const clock=virtualClock();const gate=createSecSharedLimiter({base,maxWaitMs:10000,...clock});await gate.reserve();const t=clock.now();gate.noteResponse({status:503});const x=await gate.reserve();assert.ok(x.at-t>=1000);
 }));
 test('uncertain lock owner fails closed, never bypasses SEC limit',async()=>temp(async base=>{
  const lock=path.join(base,'sec-shared-reservation.lock');fs.mkdirSync(lock);
@@ -85,11 +90,11 @@ test('SEC 404 response is never retried',async()=>temp(async base=>{
  assert.deepEqual([calls,result.attempts,result.response.status],[1,1,404]);
 }));
 test('SEC transient 429 and Retry-After honors cooldown then succeeds',async()=>temp(async base=>{
- let calls=0;const start=Date.now();const result=await fetchSecControlled({gate:createSecSharedLimiter({base,maxWaitMs:10000}),url:'https://data.sec.gov/test',fetchImpl:async()=>{calls++;return calls===1?{status:429,headers:new Headers({'retry-after':'2'})}:{status:200};}});
- assert.deepEqual([calls,result.attempts,...result.statuses],[2,2,429,200]);assert.ok(Date.now()-start>=1950);
+ let calls=0;const clock=virtualClock();const start=clock.now();const result=await fetchSecControlled({gate:createSecSharedLimiter({base,maxWaitMs:10000,...clock}),pause:clock.pause,url:'https://data.sec.gov/test',fetchImpl:async()=>{calls++;return calls===1?{status:429,headers:new Headers({'retry-after':'2'})}:{status:200};}});
+ assert.deepEqual([calls,result.attempts,...result.statuses],[2,2,429,200]);assert.ok(clock.now()-start>=5000);
 }));
 test('SEC persistent 503 uses 3 tries and keeps error visible',async()=>temp(async base=>{
- let calls=0;const result=await fetchSecControlled({gate:createSecSharedLimiter({base,maxWaitMs:10000}),url:'https://data.sec.gov/test',fetchImpl:async()=>{calls++;return {status:503};}});
+ let calls=0;const clock=virtualClock();const result=await fetchSecControlled({gate:createSecSharedLimiter({base,maxWaitMs:10000,...clock}),pause:clock.pause,url:'https://data.sec.gov/test',fetchImpl:async()=>{calls++;return {status:503};}});
  assert.equal(calls,3);assert.deepEqual(result.statuses,[503,503,503]);
 }));
 test('SEC 403 does not retry',async()=>temp(async base=>{
