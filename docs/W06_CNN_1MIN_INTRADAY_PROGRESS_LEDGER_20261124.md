@@ -1141,3 +1141,9 @@ Sidecar: #3745 open, #3768 BLOCKED/PREIMAGE_STAGE_MANIFEST_SCOPE_STOP (Run 45728
 - [현행 Controller 운영 절차](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/controller-operation-runbook.md): 독립 A #5150, 승인 B #5147 및 사후검사 #5148 기존 성공 재사용. W06 전용 독립 operation 설치/실행 및 Sidecar V3 설치 SHA는 별도 미확인. 과거 MODULE_NOT_FOUND를 현행 장애로 단정하지 않음.
 - 이번 공개 current/1D 외부 읽기 도구 접근 실패는 API 장애 증거가 아님. 신규 SQLite↔D1↔API 동일 관측 및 화면 자동 값 변화 미확정, E2E 0/1 유지. 기존 정상 수집기 재설치, 추가 승인, 캐시 제거, 신규 운영 쓰기 없음.
 - 다음: 현행 등록된 읽기 경로에서 Sidecar SHA와 최신 동일 관측 readback 회수; 실제 차이가 있는 경우에만 기존 승인 효과 적용 검토. 기존 정상 경로와 다른 담당 브랜치 변경 금지.
+
+### 20-85. 2026-12-02 KST 기존 #4270 완료 증거 회수 — V3 설치 및 저장/API 복구 확인
+
+- §20-84의 Sidecar 설치 미확인은 당시 조회 범위의 한계이며, [#4270 최종 완료 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4270#issuecomment-7228413877) 및 [설치 기록](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4270#issuecomment-7228248252)로 정정한다. 2026-11-27T21:12:30.509Z 실제 V3 단일 파일 설치 PASS, after SHA256 894411dea16462c4ee305f7ec80102d81662063f5f76c8a8384f04977e860ac3, 백업/설치 SHA 일치 및 잠금 해제. 승인 requestId 8ad02254-fdf6-4eb7-86bb-bce3bd44d2ec 사용 완료, 재실행 금지.
+- PR #4292 ENOBUFS 응답 축소, #4293 고정 오류코드 보존. 2026-11-27T21:23:23.507Z 정규 Sidecar LOCAL_STORED/D1_READBACK, cnnChecksPublication VERIFIED. 21:23:37.506Z 독립 읽기 PASS / CNN_SQLITE_D1_API_1D_1W_MATCHED, SQLite↔D1 관측 139건·확인 1건 일치, 공개 1D/1W HTTP200 observedMatch/checksMatch=true. #4270 범위 RESOLVED. 이 증거는 당시 실제 운영 결과이며 현시점 설치 SHA 재측정은 아니다.
+- 기존 12/02 cadence #5183 정상 증거 유지. V3 재설치 및 기존 승인 반복 제거. 신규 점수 변화의 실제 PC1440/모바일390 무새로고침 전파 증거는 아직 회수되지 않아 전체 W06 E2E 완료로 확대하지 않는다. 다음 작업은 기존 UI 검증 결과 회수 및 필요한 최신 공개 관측/자동 값 변화 확인에 한정한다. 이번 작업은 원장 갱신만 수행, 운영 변경 0.
