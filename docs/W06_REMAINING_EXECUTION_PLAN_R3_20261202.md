@@ -88,6 +88,26 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - 기존 원본 회수용 새 등록 PC operation을 만들지 않음. 기존 owner 인증 Windows PC의 현행 checkout에 Main 소스가 실제 확보됐을 때에만 `node tools/w06-local-a-receipt-readonly.mjs --root E:/ZGmini/automation/pc-control`로 저장된 #5194/#5218 ledger/RESULT를 로컬에서 읽음. 실제 Windows 실PC 실행은 아직 미검증; 소스 Main 병합은 운영 설치·원본 readback이 아님.
 - [#5200 인계](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200#issuecomment-7320034033): Owner 인증 조회에서 status/code/firstFail/workerOutcome/protectionObservation/reused를 확인하고 **실제 분기**에 해당하는 경우에만 B 선택 설치·D1 source 복구·데이터 정합성 수정. 공개 Issue에 원본 비밀 데이터 게시 금지, 기존 requestId 중복 제출 금지.
 
+### R3-02→04 실제 운영 경로 확정 및 남은 작업 실행 명세 (2026-12-02 최신 확인)
+**공식 계약**: 제어 Main `docs/PC_AUTOMATION_STANDARD.md` §3/§4(재실행 방지·PC 직접 접근 부재), `docs/FREE_TOOL_FALLBACK_RUNBOOK.md`의 A/B/결과회수 대체 경로, `docs/operations/controller-operation-runbook.md`와 `docs/operations/independent-controller-abc.md`. 기존 6 Runner/단일 운영 PC/독립 Watchdog·Maintenance Receiver만 재사용. 새 Runner·Workflow·중계기·유료 도구·권한 우회·자동 재시도 금지.
+
+**확보된 실제 운영 증거와 한계**
+| 기능/경로 | 실측 증거 | 이번 단계 판정 |
+|---|---|---|
+| Public Owner `pc-job`→기존 Actions→고정 Controller→운영 Runner | [#5218](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5218), [Run 46704621268](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46704621268): 설치 검증·호출·resultFiles=2 업로드 SUCCESS | **운영 실행 연결 검증**. 기능 결과 `STATE_UNKNOWN`; 세부 원인 비공개 |
+| 독립 A: `pc-independent-job` + `pc-independent`, 설치 등록 operation만 | 기존 [#5150](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5150), 공식 독립 계약상 `INDEPENDENT_WATCHDOG` | 독립 실행의 과거 유효 경로. **임의 로컬 파일 조회 operation은 등록되지 않음**. #5194/#5218 재실행/일반 A 변형 금지 |
+| B: 승인 Manifest→기존 `pc-controller-update`/`pc-maintenance`(+독립 라벨)→Maintenance Receiver→Watchdog→영수증·postcheck | [#5147](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5147) `SUCCEEDED/APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED`, [#5148](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5148) `core-status PASS` | 실제 설치 경로 검증. **이번 신규 설치 Manifest/현재 preimage 미확보**이므로 설치하지 않음 |
+| 로컬 기존 원장/RESULT 비재실행 읽기 | [PR #5224](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5224) 병합 `0d152694faa958106f393d398ef339060e73db07`, `tools/w06-local-a-receipt-readonly.mjs` Git blob `e216628367d8da8a994f446704d4783ad1f19ea3`, 기존 Linux Node fixture 5/5 PASS | **코드·형식 검증 완료, 운영 PC 원본 실행/회수 미확보**. 일반 채팅에서 운영 `E:` 접근 없음. 이 단계만 `AUTOMATION_BLOCKED` |
+
+**실제 다음 실행 명세 — 순서와 STOP**
+1. **P0 원본 회수 (현 단계 `AUTOMATION_BLOCKED`)**: 기존 인증된 단일 운영 PC의 기존 소스 checkout/사용자 TEMP에서 정확한 PR #5224 병합 바이트·실제 설치 root를 확인. 원본 파일에 접근하는 Windows 운영자 환경에서만 고정 명령 `E:\ZGmini\runtime\node.exe tools/w06-local-a-receipt-readonly.mjs --root E:/ZGmini/automation/pc-control` 실행. 실행 cwd는 도구를 포함하는 실제 검증 checkout. 로컬 ZIP v2의 `RUN_READONLY.cmd`도 같은 **수동 운영자** 대안으로만 인정; ZIP/코드 생성은 PC 실행의 증거가 아님. #5194의 requestId `pc-4ce21863-b929-4f56-90b5-a928ab695d21`, Run `46690949428:1:4` 및 `46690951536:1:1`; #5218 `pc-d50635b6-be3f-4de9-a9f0-89fd5a8de63a`, Run `46704621268:1:6`의 기존 ledger/RESULT만 읽는다. 원본·비밀·전체 JSON을 Public에 게시 금지. 상태/내부 분류만 안전 계약 안에서 #5200에 기록. 원본 누락·신원 불일치·권한 없음이면 STOP / 분류만 남긴다. 동일 ID 재제출·무제한 새 A 발행 금지.
+2. **P0 원인 분리**: 외부 status와 `workerOutcome`을 구분한다. `READONLY_RESULT_PROTECTION_UNVERIFIED` + Worker PASS이면 무관한 Core/Korea Task 관측 문제; `CNN_CURRENT_*`/`CNN_LOCAL_DAY_INCOMPLETE`/`CNN_APPROVED_D1_READ_UNVERIFIED`이면 실제 Source/SQLite/D1 문제; `CNN_D1_LOCAL_NOT_MATCHED`/`CNN_PUBLIC_API_NOT_MATCHED`는 데이터 비교 불일치; `WORKER_TERMINATION_UNVERIFIED`은 Worker/lease 복구 경로. ledger `reused`와 두 Run의 신원을 함께 확인. 원인 증거가 없으면 다른 유형 수정을 추진하지 않음.
+3. **P1 최소 수정/설치 (조건부)**: 보호 관측이 실제 원인이면 이미 Main에 있는 `commonProtectionTasks`와 분리형 Engine을 재구현하지 말고 `tools/controller-update-plan.mjs`→`maintenance-contract.mjs`의 실제 installed SHA/target/import closure·allowFiles 비교→새 정확 `approvals/controller-updates/<targetSha>.json` 및 `controller-selective-targets/<targetSha>.json` 검증→기존 `maintenance-request.mjs prepare/submit/reconcile`→기존 Receiver/Watchdog가 CAS·Claim·백업·복귀와 설치 postcheck 수행. 과거 d3cdc35a Manifest 재사용 불가. D1/SQLite 문제가 실제 원인이면 Controller 갱신 대신 승인 소스·저장값 차이를 해당 소유 경로에서 수정. 사전조건 누락/lease 불명/CAS 불일치 시 설치 STOP.
+4. **P1 종단 검증 및 종료**: 실제 수정 후 **필요한 경우에만** 신규 고유 A 읽기 1회(기존 등록 operation과 정확 admission)와 원본 결과 회수. 같은 `observedAt/score`의 SQLite↔D1↔공개 current/1D/1W 및 기존 PC1440/mobile390 무새로고침 증거 결합. 기능 PASS·업로드 성공·UI PASS 각각 구분. 동일 관측의 전체 정밀 일치 자료가 없으면 `R3-04=UNVERIFIED`, 종결 보류.
+5. **기록 소유권**: 공통 Controller 원본 회수·설치는 [#5200](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200), W06 정확한 데이터/화면 종단은 이 브랜치. 기존 완료 #1789/#1790/#4270 검증 재실행 불필요. 소스 조사·ZIP 반복 제작·중복 PR/Issue·새 워크플로를 다음 작업으로 추가하지 않는다.
+
+**완료 상태 분리**: 운영 경로 *기존 실증 확인* / 원본 readback *현재 채팅에서 접근 불가* / 새로운 B 설치 *미시작* / W06 내부 E2E *0/1*. 이 절은 실제 PC 연결이나 운영 실행 완료를 주장하지 않는다.
+
 ### 완료 기준
 최신 동일 원본의 정밀 시각·점수·SQLite/D1/API 일치 및 자연 발생 시 실제 UI 자동 반영 증거. 점수가 동일하면 시각/이력 변화와 값 변화 미관측을 구분한다. 원본 미발표는 SOURCE_UNCHANGED, 회수 제한은 해당 단계만 미확인. 기존 요청 재실행·새 수집기/Runner/Workflow/예약·격리 PC·유료 도구·전체 CI 강제·장기 브랜치 전체 동기화·무단 공급처 호출/DB/D1 쓰기/직배포 금지. 기존 정상 경로와 다른 담당 브랜치 보존.
 
