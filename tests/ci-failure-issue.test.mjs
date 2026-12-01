@@ -492,3 +492,43 @@ test('stable gate markers count repeated observations while preserving separate 
  assert.ok(issues.every(i=>i.body.includes(stageMarkerFor(gateKey))));
  assert.notEqual(gateKey,stageKeyFor(WORKFLOWS[0],'source-check','Regression tests','LINT'));
 });
+
+
+test('triage records a classified failed-step log signature but never includes raw log or secrets',async()=>{
+ const zlib=await import('node:zlib');
+ const name=Buffer.from('check/2_Regression tests.txt');
+ const plain=Buffer.from('AssertionError [ERR_ASSERTION]: safe signature only\\nTOKEN=ghp_private_secret_value');
+ const compressed=zlib.deflateRawSync(plain);
+ const local=Buffer.alloc(30);local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(20,4);
+ local.writeUInt16LE(8,8);local.writeUInt32LE(compressed.length,18);
+ local.writeUInt32LE(plain.length,22);local.writeUInt16LE(name.length,26);
+ const localBytes=Buffer.concat([local,name,compressed]);
+ const central=Buffer.alloc(46);central.writeUInt32LE(0x02014b50,0);
+ central.writeUInt16LE(20,4);central.writeUInt16LE(20,6);central.writeUInt16LE(8,10);
+ central.writeUInt32LE(compressed.length,20);central.writeUInt32LE(plain.length,24);
+ central.writeUInt16LE(name.length,28);central.writeUInt32LE(0,42);
+ const directory=Buffer.concat([central,name]);
+ const end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50,0);
+ end.writeUInt16LE(1,8);end.writeUInt16LE(1,10);
+ end.writeUInt32LE(directory.length,12);end.writeUInt32LE(localBytes.length,16);
+ const archive=Buffer.concat([localBytes,directory,end]);
+ const f=fixture();
+ let logReads=0;
+ const result=await triage({event:event(),request:f.request,readJobLog:async id=>{
+  assert.equal(id,87);logReads++;return archive;
+ }});
+ assert.deepEqual(result,{state:'CREATED',issue:6200});
+ assert.equal(logReads,1);
+ const post=f.calls.find(x=>x.resource==='issues'&&x.method==='POST');
+ assert.match(post.body.body,/- Log signal: NODE_TEST_ASSERTION/);
+ assert.match(post.body.body,/- Log signal category: REGRESSION_ASSERTION/);
+ assert.doesNotMatch(post.body.body,/ghp_private_secret_value|TOKEN=|AssertionError \[ERR_ASSERTION\]/);
+});
+
+test('unavailable failed-step logs preserve metadata-only intake instead of failing the incident writer',async()=>{
+ const f=fixture();
+ const result=await triage({event:event(),request:f.request,readJobLog:async()=>null});
+ assert.deepEqual(result,{state:'CREATED',issue:6200});
+ const post=f.calls.find(x=>x.resource==='issues'&&x.method==='POST');
+ assert.match(post.body.body,/- Log signal: LOG_ARCHIVE_UNAVAILABLE/);
+});
