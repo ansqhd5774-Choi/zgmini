@@ -491,3 +491,49 @@ test('CNN archive malformed or duplicate post-write rows cannot yield VERIFIED',
   assert.deepEqual(f.writes,[f.date]);
  }
 });
+
+test('CNN archive rejects malformed local observations before contacting D1',async()=>{
+ const f=minutePublicationFixture(), original=JSON.parse(f.archive.body);
+ const valid=original.observations[0];
+ const mutations=[
+  {...original,observations:[]},
+  {...original,observations:[{...valid,score:101}]},
+  {...original,observations:[{...valid,score:'17.9'}]},
+  {...original,observations:[{...valid,observedAt:'invalid'}]},
+  {...original,observations:[{...valid,observedAt:'2026-11-01T00:00:00.000Z'}]},
+  {...original,observations:[valid,valid]},
+  {...original,observations:[{...valid,checkedAt:valid.observedAt}]},
+  {...original,rawInputs:{private:'not-for-publication'}},
+ ];
+ for(const body of mutations){
+  let calls=0;
+  f.archive.body=JSON.stringify(body);
+  const remote={query:async()=>{calls++;},request:async()=>{calls++;}};
+  await assert.rejects(()=>publishCnnObservedArchive(f.local,remote,'core'),/CNN_ARCHIVE_LOCAL_INVALID/);
+  assert.equal(calls,0);
+ }
+});
+
+test('CNN archive rejects invalid local row metadata and duplicate days before D1',async()=>{
+ const f=minutePublicationFixture();
+ for(const results of [null,{},[null],[{...f.archive,stored_at:'1'}],
+  [{...f.archive,stored_at:0}],[{...f.archive,body:'not-json'}],[f.archive,f.archive]]){
+  let calls=0;
+  const local={prepare:()=>({bind:()=>({all:async()=>({results})})})};
+  const remote={query:async()=>{calls++;},request:async()=>{calls++;}};
+  await assert.rejects(()=>publishCnnObservedArchive(local,remote,'core'),/CNN_ARCHIVE_LOCAL_INVALID/);
+  assert.equal(calls,0);
+ }
+});
+
+test('CNN archive validates later local days before publishing any earlier day',async()=>{
+ const f=minutePublicationFixture();
+ const invalid={snapshot_key:'2026-11-01',stored_at:f.t+86400000,
+  body:JSON.stringify({version:CNN_OBSERVED_ARCHIVE_VERSION,date:'2026-11-01',
+   observations:[{observedAt:'2026-11-01T20:00:00.000Z',score:-1}]})};
+ const local={prepare:()=>({bind:()=>({all:async()=>({results:[f.archive,invalid]})})})};
+ let calls=0;
+ const remote={query:async()=>{calls++;},request:async()=>{calls++;}};
+ await assert.rejects(()=>publishCnnObservedArchive(local,remote,'core',{maxDaysPerRun:1}),/CNN_ARCHIVE_LOCAL_INVALID/);
+ assert.equal(calls,0);
+});

@@ -12,12 +12,45 @@ function readSingleD1Row(response,code){
  return row;
 }
 
+// The stored archive is score-only. Reject malformed or ambiguous saved
+// rows without repairing, synthesizing, or forwarding their contents.
+function validateLocalArchiveRow(row){
+ const invalid=()=>{throw Error('CNN_ARCHIVE_LOCAL_INVALID');};
+ if(typeof row?.snapshot_key!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(row.snapshot_key)||
+    typeof row.body!=='string'||!Number.isSafeInteger(row.stored_at)||row.stored_at<=0)invalid();
+ let body;
+ try{body=JSON.parse(row.body);}catch{invalid();}
+ if(body?.version!==CNN_OBSERVED_ARCHIVE_VERSION||body.date!==row.snapshot_key||
+    !Array.isArray(body.observations)||!body.observations.length||body.observations.length>1500||
+    Object.keys(body).some(key=>!['version','date','observations'].includes(key)))invalid();
+ const seen=new Set();
+ for(const point of body.observations){
+  if(typeof point?.observedAt!=='string'||typeof point.score!=='number'||
+     !Number.isFinite(point.score)||point.score<0||point.score>100||
+     Object.keys(point).some(key=>!['observedAt','score'].includes(key)))invalid();
+  const time=Date.parse(point.observedAt);
+  if(!Number.isFinite(time))invalid();
+  const canonical=new Date(time).toISOString();
+  if(canonical!==point.observedAt||canonical.slice(0,10)!==row.snapshot_key||seen.has(canonical))invalid();
+  seen.add(canonical);
+ }
+}
+
 // Public observed scores only. No CNN raw inputs or local source histories are
 // transferred to D1. Existing public_feed_snapshots_v1 schema is reused.
 export async function publishCnnObservedArchive(local,remote,db,{maxDaysPerRun=24}={}){
- const rows=(await local.prepare("SELECT snapshot_key,body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? ORDER BY snapshot_key ASC")
-  .bind(CNN_OBSERVED_ARCHIVE_KEY).all()).results;
+ const result=await local.prepare("SELECT snapshot_key,body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? ORDER BY snapshot_key ASC")
+  .bind(CNN_OBSERVED_ARCHIVE_KEY).all();
+ const rows=result?.results;
+ if(!Array.isArray(rows))throw Error('CNN_ARCHIVE_LOCAL_INVALID');
  if(!rows.length)return {status:'PENDING',storedDays:0,publishedDays:0,deferredDays:0};
+ // Validate the complete saved score-only archive before any D1 interaction.
+ const localDates=new Set();
+ for(const row of rows){
+  validateLocalArchiveRow(row);
+  if(localDates.has(row.snapshot_key))throw Error('CNN_ARCHIVE_LOCAL_INVALID');
+  localDates.add(row.snapshot_key);
+ }
  // One bulk D1 read collects both metadata and actual bytes; no per-day
  // network request for already-published archives.
  const response=await remote.query(db,"SELECT snapshot_key,body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=?",[CNN_OBSERVED_ARCHIVE_KEY]);
@@ -38,11 +71,6 @@ export async function publishCnnObservedArchive(local,remote,db,{maxDaysPerRun=2
  // a blind overwrite or implicit success.
  const pending=[];
  for(const row of rows){
-  let body;
-  try{body=JSON.parse(row.body);}catch{throw Error('CNN_ARCHIVE_LOCAL_INVALID');}
-  if(body?.version!==CNN_OBSERVED_ARCHIVE_VERSION||body.date!==row.snapshot_key||
-     !Array.isArray(body.observations))
-   throw Error('CNN_ARCHIVE_LOCAL_INVALID');
   const actual=remoteDates.get(row.snapshot_key);
   if(!actual){pending.push(row);continue;}
   if(actual.stored_at<row.stored_at){pending.push(row);continue;}
@@ -53,9 +81,6 @@ export async function publishCnnObservedArchive(local,remote,db,{maxDaysPerRun=2
  }
  let published=0;
  for(const row of pending.slice(0,maxDaysPerRun)){
-  const body=JSON.parse(row.body);
-  if(body?.version!==CNN_OBSERVED_ARCHIVE_VERSION||body.date!==row.snapshot_key||!Array.isArray(body.observations))
-   throw Error('CNN_ARCHIVE_LOCAL_INVALID');
   // CAS the exact pre-read D1 bytes. A concurrent writer must not be
   // overwritten just because our stored_at is numerically larger.
   const preimage=remoteDates.get(row.snapshot_key);
