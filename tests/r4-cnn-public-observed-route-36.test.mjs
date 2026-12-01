@@ -143,6 +143,28 @@ test('R4 #36 invalid period is rejected before any D1 read',async()=>{
  assert.deepEqual(queries,[]);
 });
 
+test('W06 custom date range rejects non-existent calendar days before any D1 query',async()=>{
+ const {GET,queries}=harness();
+ for(const range of ['2026-02-29','2026-02-30','2026-02-31','2026-04-31']){
+  const response=await GET(new Request('https://zgmini.kr/api/fear-greed/observations?period=1W&from='+range+'&to='+range));
+  assert.equal(response.status,400,range);
+  assert.equal((await response.json()).status,'INVALID_DATE_RANGE',range);
+ }
+ assert.deepEqual(queries,[],'invalid calendar dates must not access D1');
+});
+
+test('W06 custom range retains valid leap day and returns only stored original observations',async()=>{
+ const leap='2028-02-29';
+ const stored=[archive(leap,[{observedAt:leap+'T13:05:00.000Z',score:32.125}])];
+ const {GET,queries}=harness({stored,timeNow:Date.parse('2028-03-01T00:00:00Z')});
+ const response=await GET(new Request('https://zgmini.kr/api/fear-greed/observations?period=1W&from='+leap+'&to='+leap));
+ assert.equal(response.status,200);
+ const body=await response.json();
+ assert.deepEqual(body.points,[{observedAt:leap+'T13:05:00.000Z',score:32.125}]);
+ assert.equal(body.totalObservedPoints,1);
+ assert.equal(queries.length,2);
+});
+
 test('R4 #36 invalid point cannot silently become a zero observation',async()=>{
  for(const score of [null,-1,101,'40']){
   const resp=await harness({stored:[archive(day,[obs('12:00:00',score)])]}).GET(request());
