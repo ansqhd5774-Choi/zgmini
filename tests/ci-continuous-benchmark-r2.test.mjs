@@ -100,3 +100,18 @@ test('existing Node CI runs official bounded benchmarking on same job and upload
  assert.ok(step);
  assert.match(step,/continue-on-error:\s*true/);
 });
+
+test('benchmark reads at most five independent job inventories concurrently and preserves run order',async()=>{
+ const input=Array.from({length:10},(_,i)=>({id:100+i,run_attempt:1,name:'Node.js CI',head_branch:'main',event:'push',status:'completed',conclusion:'success'}));
+ let active=0,peak=0;
+ const result=await collectBenchmark(async resource=>{
+  if(resource.includes('/workflows/'))return {total_count:10,workflow_runs:input};
+  active++;peak=Math.max(peak,active);
+  await new Promise(resolve=>setImmediate(resolve));
+  active--;
+  return {total_count:1,jobs:[job(1,2)]};
+ });
+ assert.equal(peak,5);
+ assert.equal(active,0);
+ assert.deepEqual(result.runIds.map(r=>r.id),input.map(r=>r.id));
+});
