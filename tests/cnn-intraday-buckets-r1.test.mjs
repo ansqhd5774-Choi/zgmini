@@ -72,3 +72,21 @@ test('1D rolling 24h connects real source observations across missing buckets wi
  assert.equal(result.linePoints.some(p=>p.kind==='gap'),true,'legacy gap projection remains available');
  assert.throws(()=>aggregateCnnIntraday(points,{currentObservedAt:anchor,windowMinutes:0}),/CNN_INTRADAY_WINDOW_INVALID/);
 });
+
+test('W06 1D panel defaults to source-only rolling 24h, never PC-only chart',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const panel=readFileSync(new URL('../app/fear-greed/usa/cnn-panel.tsx',import.meta.url),'utf8');
+ assert.match(panel,/const \[minuteInterval,setMinuteInterval\]=useState<number\|null>\(1\)/);
+ assert.match(panel,/aggregateCnnIntraday\(points,\{currentObservedAt:observedAt,minutes:minuteInterval,now,windowMinutes:1440\}\)/);
+ assert.match(panel,/const chartData=minuteMode\?\(minuteHistory\?\.connectedLinePoints\?\?\[\]\):history/);
+ const anchor='2026-11-27T10:00:00.000Z';
+ const points=[
+  {observedAt:'2026-11-26T09:59:00.000Z',score:99},
+  {observedAt:'2026-11-26T12:00:00.000Z',score:17.9},
+  {observedAt:'2026-11-27T10:00:00.000Z',score:34.9},
+ ];
+ const history=aggregateCnnIntraday(points,{currentObservedAt:anchor,minutes:1,
+  now:Date.parse(anchor),windowMinutes:1440});
+ assert.deepEqual(history.connectedLinePoints.map(x=>x.score),[17.9,34.9]);
+ assert.equal(history.connectedLinePoints.some(x=>x.kind==='gap'),false);
+});
