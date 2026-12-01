@@ -94,3 +94,16 @@ test('public source points reject PC checkedAt and sourceStoredAt metadata even 
   assert.equal(reconcile(fixture).code,'PUBLIC_POINTS_INVALID');
  }
 });
+
+
+test('duplicate exact timestamp and score in an archive fails closed rather than collapsing',()=>{
+ for(const layer of ['sqliteRows','d1Rows']){
+  const fixture=valid();
+  const row=fixture[layer][2];
+  const body=JSON.parse(row.body);
+  body.observations.push({...body.observations[0]});
+  row.body=JSON.stringify(body);
+  assert.equal(reconcile(fixture).code,'ARCHIVE_DUPLICATE_OBSERVATION');
+  assert.equal(reconcile(fixture).readbackAcquisitionVerified,false);
+ }
+});
