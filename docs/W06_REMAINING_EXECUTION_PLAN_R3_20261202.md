@@ -48,6 +48,12 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 3. 기존 승인된 회수로 해결하면 코드 수정 생략. 공개 가능한 고정 결과코드/시각/점수/일치 여부만 필요한 범위에서 검토한다. 원본 PC 비공개 자료·경로·인증정보·임의 payload 공개 금지. 보호 정책 전체 해제 금지. 공통 전달 결함은 공통 담당과 중복 수정하지 않는다.
 4. 필요한 경우에만 영향 파일/테스트 수정 및 기존 CI. 실제 설치가 필요할 때만 기존 manifest·CAS·Claim·백업/복구 및 정상 등록 Receiver를 활용. 단순 소스 작업에 운영 설치를 강제하지 않는다.
 
+### R3-04 신규 승인 A급 읽기 실측 (2026-12-02)
+- [신규 #5218](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5218): requestId `pc-d50635b6-be3f-4de9-a9f0-89fd5a8de63a`, source `zgmini/main@b5a6dd12f8a16f52353458cbad2aebe1b8f3876f`, 등록 `cnn-public-d1-api-readback-readonly`. Issue 생성 후 pc-job 라벨을 1회 추가한 기존 Public A 정상 접수. 기존 #5194 requestId 재실행 0.
+- [Run 46704621268](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46704621268): 설치된 Controller 검증·기능 실행 단계 PASS, 결과 게시 `REPORT_UPLOADED`, seat6, actualExecutionSha `d3cdc35afaf0d741b51ff29e7890b2a2372372a6`.
+- [결과 #5218](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5218#issuecomment-7319513048): `STATE_UNKNOWN/PUBLIC_RESULT_CODE_REDACTED/SUMMARY_ONLY`. 원격에 SQLite/D1/API 비교 필드 없음; 최신 전체 종단 **미검증**, 기능 PASS로 간주하지 않는다. 이슈 #5200에 새 증거 댓글 반영.
+- [공식 지침](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md): 종료된 기존 읽기 요청의 상세 결과 부재는 다른 읽기 요청의 전역 차단 조건이 아니다. 단, 새 읽기도 결과 회수 장애가 재현되어 무의미한 추가 실행 금지. 우선 PC 로컬 `ledger/<requestId>.json` 및 `jobs/<workspaceId>/RESULT.json`의 정확 원본 신원·phase·code·firstFail·reuse 판정 회수. Public 원문/내부 경로·민감정보 공개 금지. #5200 공통 담당과 중복 변경 금지.
+
 ### 완료 기준
 최신 동일 원본의 정밀 시각·점수·SQLite/D1/API 일치 및 자연 발생 시 실제 UI 자동 반영 증거. 점수가 동일하면 시각/이력 변화와 값 변화 미관측을 구분한다. 원본 미발표는 SOURCE_UNCHANGED, 회수 제한은 해당 단계만 미확인. 기존 요청 재실행·새 수집기/Runner/Workflow/예약·격리 PC·유료 도구·전체 CI 강제·장기 브랜치 전체 동기화·무단 공급처 호출/DB/D1 쓰기/직배포 금지. 기존 정상 경로와 다른 담당 브랜치 보존.
 
