@@ -115,6 +115,12 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - **현장 단회 조회 검증 포인트**: 실제 설치 루트 존재·Owner PC 런타임·진단 소스 고정 SHA·원본 신원(두 request IDs/세 job IDs)·정확한 code/workerOutcome를 차례로 확인. `MISSING`/identity mismatch 시 결과를 보정하지 말고 STOP. 공개 이슈에는 내부 원문 대신 허용된 분류와 회수 가능 여부만 기록.
 - **후속 변경 조건**: 보호 사후 검사 변환이면 이미 Main에 존재하는 operation별 보호 의존성 분리의 선택적 B 설치를 공식 승인 Manifest·CAS/backup/postcheck로 계획. CNN 결과 자체가 Unknown이면 소스·로컬/day·D1·1D/1W를 해당 오류코드에 맞춰 조사. 이 단계에서 **추가 동일 readback 요청·신규 Workflow/Runner/무료우회 서비스·새 복구 도구 작성은 실행 계획에서 제외**.
 
+### 독립 Controller 상용화 이후 공통 지침 우선순위 정정 — 2026-12-02
+- 실제 독립 Controller의 A·B·C 등록 운영 경로는 [제어 운영 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/independent-controller-abc.md), [실PC 수용 기록](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-7302630765)에 따라 이미 존재한다. [공통 지침 정정 PR #5236](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5236)에서 **독립 Controller/Watchdog·Maintenance Receiver를 PC 자동화 1차 운영 경로**, 일반 `pc-job`을 등록 허용 범위의 기존 보완 경로로 정리. 변경 중인 PR은 병합과 별개로 취급하며 현재 정확 운영 계약을 우선한다.
+- 이전 계획의 '사용자 CMD/ZIP 실행'은 운영 차단을 해결하는 필수 선행조건에서 **제외한다**. 실제 사용자 Windows 대화형 인증이 법적·기술적으로 필요한 C급 또는 사용자가 별도 요청한 수동 작업만 명시적 예외. W06는 사용자의 로컬 실행 없이 기존 등록 operation/원장·독립 Watchdog/Receiver 지원 범위를 우선 판단한다.
+- #5200 원본 조회 도구 #5224는 **등록된 원격 operation이 아닌 로컬 소스 도구**다. 기존 독립 Controller가 A·B·C 활성이라는 사실만으로 임의 로컬 명령 실행 권한을 창출하지 않는다. 현재 허용된 기존 원격 조회 operation이 정확한 원본 결과 회수를 제공하지 않는다면 그 단계만 `AUTOMATION_BLOCKED`로 표시하고, 기존 운영 실행 계약 내 기능 확장 여부를 별도 최소 코드 작업으로 조사한다. 신규 Runner/Workflow·유료 플러그인·임의 명령·Owner PC 수동 사용 강요 금지.
+- 기존 #5194/#5218 원본을 재실행하지 않는다. 실제 원본이 확인될 때까지 보호 관측 미확인과 CNN Source/D1/API 불일치를 가설로 분리해 유지한다.
+
 ### 완료 기준
 최신 동일 원본의 정밀 시각·점수·SQLite/D1/API 일치 및 자연 발생 시 실제 UI 자동 반영 증거. 점수가 동일하면 시각/이력 변화와 값 변화 미관측을 구분한다. 원본 미발표는 SOURCE_UNCHANGED, 회수 제한은 해당 단계만 미확인. 기존 요청 재실행·새 수집기/Runner/Workflow/예약·격리 PC·유료 도구·전체 CI 강제·장기 브랜치 전체 동기화·무단 공급처 호출/DB/D1 쓰기/직배포 금지. 기존 정상 경로와 다른 담당 브랜치 보존.
 
