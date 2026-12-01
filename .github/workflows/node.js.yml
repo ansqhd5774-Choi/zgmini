@@ -55,12 +55,15 @@ jobs:
       # Optional #29 comparison: only official read-only Actions metadata and
       # an existing successful main bundle artifact; never a new budget gate.
       - name: Identify and read previous main bundle evidence
+        if: ${{ success() && github.event_name == 'push' }}
+        timeout-minutes: 1
         continue-on-error: true
         id: bundle_baseline
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci-bundle-baseline-resolve.mjs
       - name: Report existing baseline bundle changes
+        if: ${{ success() && github.event_name == 'push' }}
         continue-on-error: true
         env:
           CI_BUNDLE_BASELINE_RUN_ID: ${{ steps.bundle_baseline.outputs.run_id }}
