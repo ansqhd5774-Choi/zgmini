@@ -73,22 +73,6 @@ jobs:
           path: artifacts/ci-bundle-size/*.json
           retention-days: 7
           if-no-files-found: error
-      - name: Save public CSS for asset comparison
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: production-css-assets
-          path: dist/client/assets/*.css
-          retention-days: 7
-          if-no-files-found: error
-      - name: Save public JavaScript for chunk verification
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: production-js-assets
-          path: dist/client/assets/*.js
-          retention-days: 7
-          if-no-files-found: error
       - name: Type check
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
         run: npm run typecheck
