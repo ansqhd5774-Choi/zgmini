@@ -194,7 +194,7 @@ export async function triage({event,repository=REPO,request,readJobLog,rerunFail
    '- Job ID: '+incident.job.id,
    '- Result: '+(requested?'REQUESTED':'REQUEST_NOT_ACCEPTED'),
    '- Policy: Node.js CI, 1회 한정, high-confidence transient network/gateway signature only',
-   '- Follow-up: attempt 2에서는 자동 재실행하지 않습니다.'].join('\\n');
+   '- Follow-up: attempt 2에서는 자동 재실행하지 않습니다.'].join('\n');
   try{
    const posted=await request('issues/'+issueNumber+'/comments',{method:'POST',body:{body:note}});
    if(!goodId(posted?.id))return requested?'REQUESTED_NOTE_UNVERIFIED':'REQUEST_NOT_ACCEPTED';
