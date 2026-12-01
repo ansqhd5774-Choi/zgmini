@@ -127,7 +127,34 @@ export function extractFailedStepLogs(zipValue,failedSteps){
  return result;
 }
 
+// GitHub Actions /actions/jobs/{id}/logs may return a redirected plain-text
+// job log rather than a ZIP archive. Only inspect the explicit failing-test
+// trailer for the failed Regression tests step; never scan all successful steps
+// or expose raw output. Other plaintext layouts remain unknown/fail-closed.
+function diagnosePlainJobLog(value,failedSteps){
+ const bytes=Buffer.isBuffer(value)?value:Buffer.from(value??[]);
+ if(!bytes.length||bytes.length>MAX_ARCHIVE_BYTES)return null;
+ const prefix=bytes.subarray(0,256).toString('utf8');
+ if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\./.test(prefix))return null;
+ const plain=bytes.toString('utf8');
+ const marker='✖ failing tests:';
+ const start=plain.lastIndexOf(marker);
+ if(start<0||!plain.includes('##[error]'))return null;
+ const tail=plain.slice(start,Math.min(plain.length,start+256*1024));
+ const end=tail.indexOf('##[error]');
+ if(end<0||end>128*1024)return null;
+ const failure=tail.slice(0,end);
+ return new Map((failedSteps??[]).map(step=>[step.number,
+  /regression tests/i.test(step.name??'')?classifyFailureLog(failure):{
+   state:'UNCLASSIFIED',signal:'FAILED_STEP_LOG_NOT_FOUND',category:'UNKNOWN',confidence:'NONE',
+   nextAction:'평문 Job 로그에서 해당 실패 Step을 안전하게 분리하지 못했습니다.'
+  }
+ ]));
+}
+
 export function diagnoseFailedSteps(zipValue,failedSteps){
+ const textDiagnostics=diagnosePlainJobLog(zipValue,failedSteps);
+ if(textDiagnostics)return textDiagnostics;
  try{
   const entries=extractFailedStepLogs(zipValue,failedSteps);
   return new Map((failedSteps??[]).map(step=>{
