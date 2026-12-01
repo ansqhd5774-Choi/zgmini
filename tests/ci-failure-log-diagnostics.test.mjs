@@ -108,3 +108,28 @@ test('raw secrets present in a log are never copied into diagnostic output',()=>
  assert.equal(serialized.includes('ghp_super_secret'),false);
  assert.equal(serialized.includes('TOKEN='),false);
 });
+
+test('plain GitHub job log diagnoses only failing regression trailer and never copied secrets',()=>{
+ const log=[
+  '2026-12-01T16:41:20.0000000Z ✔ intentionally successful assertion fixture',
+  '2026-12-01T16:41:21.0000000Z ##[group]Run node --test tests/example.mjs',
+  '2026-12-01T16:41:22.0000000Z ℹ fail 2',
+  '2026-12-01T16:41:22.0000000Z ✖ failing tests:',
+  '2026-12-01T16:41:22.0000000Z test at tests/a.test.mjs:10:1',
+  '2026-12-01T16:41:22.0000000Z   AssertionError [ERR_ASSERTION]: expected value',
+  '2026-12-01T16:41:22.0000000Z TOKEN=ghp_super_secret',
+  '2026-12-01T16:41:23.0000000Z ##[error]Process completed with exit code 1.'
+ ].join('\\n');
+ const result=diagnoseFailedSteps(Buffer.from(log),[{number:14,name:'Regression tests'},{number:15,name:'Lint changed source'}]);
+ assert.equal(result.get(14).signal,'NODE_TEST_ASSERTION');
+ assert.equal(result.get(14).category,'REGRESSION_ASSERTION');
+ assert.equal(result.get(15).signal,'FAILED_STEP_LOG_NOT_FOUND');
+ assert.equal(JSON.stringify([...result]),JSON.stringify([...result]).replace(/ghp_super_secret/g,''));
+});
+
+test('ambiguous plain job logs and malformed bytes remain unclassified',()=>{
+ const input='2026-12-01T16:41:22.0000000Z AssertionError [ERR_ASSERTION]\\n';
+ assert.equal(diagnoseFailedSteps(Buffer.from(input),[{number:14,name:'Regression tests'}]).signal,undefined);
+ const result=diagnoseFailedSteps(Buffer.from(input),[{number:14,name:'Regression tests'}]);
+ assert.equal(result.get(14).signal,'LOG_ARCHIVE_UNAVAILABLE');
+});
