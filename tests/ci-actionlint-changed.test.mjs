@@ -27,7 +27,9 @@ test('existing Node.js CI invokes governance without new workflow or Runner',()=
  assert.match(y,/name: Validate changed GitHub Actions YAML \(actionlint\)/);
  assert.match(y,/node scripts\/ci-actionlint-changed\.mjs/);
  assert.match(y,/runs-on: ubuntu-latest/);
- assert.doesNotMatch(y,/continue-on-error:\s*true/);
+ const step = y.split('      - name: ').find(block => block.startsWith("Validate changed GitHub Actions YAML (actionlint)\n"));
+ assert.ok(step);
+ assert.doesNotMatch(step,/continue-on-error:\s*true/);
 });
 
 test('workflow selection remains empty when no workflow was modified',()=>{

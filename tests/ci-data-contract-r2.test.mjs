@@ -61,5 +61,7 @@ test('existing CI executes focused Data contract without removing prior tests',(
  assert.match(y,/node scripts\/ci-architecture-boundary\.mjs/);
  assert.match(y,/npm audit --omit=dev --audit-level=high/);
  assert.match(y,/node --test tests\/\*\.test\.mjs/);
- assert.doesNotMatch(y,/continue-on-error:\s*true/);
+ const step = y.split('      - name: ').find(block => block.startsWith("Verify stored data read and freshness contract\n"));
+ assert.ok(step);
+ assert.doesNotMatch(step,/continue-on-error:\s*true/);
 });

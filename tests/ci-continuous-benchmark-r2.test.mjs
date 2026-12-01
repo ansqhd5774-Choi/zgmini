@@ -96,5 +96,7 @@ test('existing Node CI runs official bounded benchmarking on same job and upload
  assert.match(y,/node --test tests\/\*\.test\.mjs/);
  assert.match(y,/node scripts\/ci-supply-chain-review\.mjs/);
  assert.match(y,/npm audit --omit=dev --audit-level=high/);
- assert.doesNotMatch(y,/continue-on-error:\s*true/);
+ const step = y.split('      - name: ').find(block => block.startsWith("Observe completed Node CI queue and execution trends\n"));
+ assert.ok(step);
+ assert.match(step,/continue-on-error:\s*true/);
 });

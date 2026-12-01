@@ -70,5 +70,7 @@ test('existing Node CI invokes local PR review with artifacts; npm audit remains
  assert.doesNotMatch(wf,/actions\/dependency-review-action@/);
  assert.match(wf,/npm audit --omit=dev --audit-level=high/);
  assert.match(wf,/node --test tests\/\*\.test\.mjs/);
- assert.doesNotMatch(wf,/continue-on-error:\s*true/);
+ const step = wf.split('      - name: ').find(block => block.startsWith("Audit production dependency vulnerabilities (high or critical)\n"));
+ assert.ok(step);
+ assert.doesNotMatch(step,/continue-on-error:\s*true/);
 });

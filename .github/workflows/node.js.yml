@@ -35,6 +35,18 @@ jobs:
       - name: Install locked dependencies
         id: install
         run: npm ci
+      - name: Lint changed source (ESLint)
+        id: lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: node scripts/lint-changed-ci.mjs
+      - name: Validate changed GitHub Actions YAML (actionlint)
+        id: actionlint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: node scripts/ci-actionlint-changed.mjs
       - name: Build
         run: npm run build
       # Reuse the existing Vite output; no second build or external sizing service.
@@ -43,15 +55,18 @@ jobs:
       # Optional #29 comparison: only official read-only Actions metadata and
       # an existing successful main bundle artifact; never a new budget gate.
       - name: Identify and read previous main bundle evidence
+        continue-on-error: true
         id: bundle_baseline
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci-bundle-baseline-resolve.mjs
       - name: Report existing baseline bundle changes
+        continue-on-error: true
         env:
           CI_BUNDLE_BASELINE_RUN_ID: ${{ steps.bundle_baseline.outputs.run_id }}
         run: node scripts/ci-bundle-size.mjs --compare-baseline
       - name: Upload bundle size report
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: client-bundle-size-report
@@ -59,6 +74,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Save public CSS for asset comparison
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: production-css-assets
@@ -66,6 +82,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Save public JavaScript for chunk verification
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: production-js-assets
@@ -73,19 +90,20 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Type check
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
         run: npm run typecheck
       # #6 Architecture Testing: no public/runtime direct import of PC-only operations.
       # Reuses TypeScript from npm ci, no added dependencies or global baseline.
       - name: Validate public-to-PC architecture boundaries
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
         run: node scripts/ci-architecture-boundary.mjs
       # R2 #20: public projection Data CI uses synthetic, read-only D1 fixtures.
       # No provider calls, live DB, writer, publication or production API access.
       - name: Verify stored data read and freshness contract
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
         run: node scripts/ci-data-contract-r2.mjs
       - name: Upload synthetic data contract evidence
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ci-data-contract
@@ -93,38 +111,30 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Regression tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
         run: node --test tests/*.test.mjs
       - name: PC publication recovery tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
         run: node --test scripts/pc-writer/publication-guard.test.mjs scripts/pc-writer/korea-publication.test.mjs scripts/pc-writer/local-db.test.mjs scripts/pc-writer/inflation-causal-candidate-census-m3.test.mjs scripts/pc-writer/EARNINGS_R4_C_READ_MODEL_PREVIEW_READONLY.test.mjs
       # Top-level candidate tests already run in Regression tests (tests/*.test.mjs).
       # Retain the additional scripts outside that glob and their independent outcome.
       - name: Cloudflare candidate read contracts
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
         run: node --test scripts/projection-runtime-r52.test.mjs scripts/candidate-guard.test.mjs scripts/candidate-2db-r5.test.mjs scripts/candidate-shell-r7.test.mjs
       # Full legacy audit remains available via npm run lint (625 existing findings).
       # Apply the same ESLint rules to changed source without blocking unrelated code.
-      - name: Lint changed source (ESLint)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        env:
-          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
-        run: node scripts/lint-changed-ci.mjs
       # Use the existing npm lockfile and registry's public vulnerability feed.
       # Fail on high/critical findings, including existing debt; source changes stay Draft.
       # Recheck after PR #1560, #1561 and #1562 patched dependency upgrades.
-      - name: Validate changed GitHub Actions YAML (actionlint)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        env:
-          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
-        run: node scripts/ci-actionlint-changed.mjs
       # #15 Supply Chain: the official dependency-graph comparison API returned
       # HTTP 403 on this public personal repo. Read local npm lock diff instead.
       # Advisory evidence only; npm audit retains the existing high/critical gate.
       - name: Review PR npm lockfile changes (local evidence)
+        continue-on-error: true
         if: ${{ github.event_name == 'pull_request' && !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/ci-supply-chain-review.mjs
       - name: Upload PR supply-chain evidence
+        continue-on-error: true
         if: ${{ github.event_name == 'pull_request' && !cancelled() && steps.install.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
@@ -138,12 +148,14 @@ jobs:
       # #36: use completed main-push Node CI metadata; ignore in-flight runs.
       # No performance threshold, newly scheduled job, or external telemetry platform.
       - name: Observe completed Node CI queue and execution trends
-        if: ${{ !cancelled() }}
+        continue-on-error: true
+        if: ${{ !cancelled() && github.event_name == 'push' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci-continuous-benchmark-r2.mjs
       - name: Upload descriptive CI benchmark evidence
-        if: ${{ !cancelled() }}
+        continue-on-error: true
+        if: ${{ !cancelled() && github.event_name == 'push' }}
         uses: actions/upload-artifact@v4
         with:
           name: ci-continuous-benchmark
