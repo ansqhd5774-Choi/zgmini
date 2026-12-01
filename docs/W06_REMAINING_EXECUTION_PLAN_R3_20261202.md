@@ -83,6 +83,11 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - 기존 CI [46707408680](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46707408680) / [46707408713](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46707408713) SUCCESS는 신규 5개 테스트 직접 실행 증거와 구분. [#5200 인계](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200#issuecomment-7319984346).
 - **남은 운영 증거:** Windows Owner 인증 PC에서 기존 2개 요청 ledger/3개 RESULT의 실제 readback, 상태/오류코드·Worker 결과 분류. 그 전까지 #5194/#5218 재실행·새 A 요청·무승인 B 설치·원본 공개 금지. 소스 fixture 테스트 PASS는 실PC/SQLite/D1/API 완료 판정이 아니다.
 
+### R3-04 기존 A 원본 회수 도구 Main 반영 (2026-12-02)
+- [PR #5224](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5224) MERGED, 제어 Main/merge SHA `0d152694faa958106f393d398ef339060e73db07` 확인. 소스/검증 2파일만 신규. 기존 PR CI 2/2 SUCCESS와 Linux Node22 고정 원본 fixture 5/5 PASS를 분리해 기록.
+- 기존 원본 회수용 새 등록 PC operation을 만들지 않음. 기존 owner 인증 Windows PC의 현행 checkout에 Main 소스가 실제 확보됐을 때에만 `node tools/w06-local-a-receipt-readonly.mjs --root E:/ZGmini/automation/pc-control`로 저장된 #5194/#5218 ledger/RESULT를 로컬에서 읽음. 실제 Windows 실PC 실행은 아직 미검증; 소스 Main 병합은 운영 설치·원본 readback이 아님.
+- [#5200 인계](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200#issuecomment-7320034033): Owner 인증 조회에서 status/code/firstFail/workerOutcome/protectionObservation/reused를 확인하고 **실제 분기**에 해당하는 경우에만 B 선택 설치·D1 source 복구·데이터 정합성 수정. 공개 Issue에 원본 비밀 데이터 게시 금지, 기존 requestId 중복 제출 금지.
+
 ### 완료 기준
 최신 동일 원본의 정밀 시각·점수·SQLite/D1/API 일치 및 자연 발생 시 실제 UI 자동 반영 증거. 점수가 동일하면 시각/이력 변화와 값 변화 미관측을 구분한다. 원본 미발표는 SOURCE_UNCHANGED, 회수 제한은 해당 단계만 미확인. 기존 요청 재실행·새 수집기/Runner/Workflow/예약·격리 PC·유료 도구·전체 CI 강제·장기 브랜치 전체 동기화·무단 공급처 호출/DB/D1 쓰기/직배포 금지. 기존 정상 경로와 다른 담당 브랜치 보존.
 
