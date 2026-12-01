@@ -108,6 +108,13 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 
 **완료 상태 분리**: 운영 경로 *기존 실증 확인* / 원본 readback *현재 채팅에서 접근 불가* / 새로운 B 설치 *미시작* / W06 내부 E2E *0/1*. 이 절은 실제 PC 연결이나 운영 실행 완료를 주장하지 않는다.
 
+### R3-02 원본 복구 경로 계약 교차검증 — 설치 바이트 대 등록 operation (2026-12-02)
+- **정확 저장 계약 직접 검증**: 실제 실행 Controller source `d3cdc35afaf0d741b51ff29e7890b2a2372372a6`의 `controller/engine.mjs:37-50,159,199-201`에서 `workspaceId=run-<runId>-<attempt>-seat-<seat>`, `jobs/<workspaceId>/RESULT.json`, `ledger/<requestId>.json` 형식을 확인. ledger는 `{payloadSha,report}`; 완료 결과는 `report.jobId/requestId/status/code/workerOutcome`. 원본 없는 상태에서 결과를 추정하지 않는다.
+- **실제 승인 운영 레지스트리 점검**: 제어 Main `config/operations.json`의 등록 operation 71개를 검토. `cnn-public-d1-api-readback-readonly`와 `fear-greed-archive-status`는 있지만 기존 #5194/#5218의 특정 request ledger/RESULT를 회수하는 범용 operation은 **등록되지 않음**. #5224 로컬 읽기 스크립트는 기존 `pc-job`/독립 A의 등록 operation이 아니므로, 해당 Issue를 새로 제출하거나 request JSON의 operation으로 지정하면 안 됨. `tools/automation-status.mjs`는 maintenance 용도이며 일반 A Ledger 대체 아님.
+- **허용된 실효 경로 구분**: (A) Owner 인증된 단일 Windows PC에서 기존 checkout 또는 이미 확보한 offline 도구로 `tools/w06-local-a-receipt-readonly.mjs`를 **명령 실행·로컬 보존** → 원본 오류 분류만 담당자가 검토. (B) 기존 요청 원본 파일 자체가 없거나 Owner PC 접근이 없으면 `AUTOMATION_BLOCKED` 또는 `ORIGINAL_RECEIPT_MISSING`, 작업 경계/관련 시점만 기록. (C) 새 등록 operation·임의 명령을 Controller/Runner로 우회하지 않는다. 외부 GitHub 성공 및 코드 fixture PASS는 로컬 회수 완료가 아니다.
+- **현장 단회 조회 검증 포인트**: 실제 설치 루트 존재·Owner PC 런타임·진단 소스 고정 SHA·원본 신원(두 request IDs/세 job IDs)·정확한 code/workerOutcome를 차례로 확인. `MISSING`/identity mismatch 시 결과를 보정하지 말고 STOP. 공개 이슈에는 내부 원문 대신 허용된 분류와 회수 가능 여부만 기록.
+- **후속 변경 조건**: 보호 사후 검사 변환이면 이미 Main에 존재하는 operation별 보호 의존성 분리의 선택적 B 설치를 공식 승인 Manifest·CAS/backup/postcheck로 계획. CNN 결과 자체가 Unknown이면 소스·로컬/day·D1·1D/1W를 해당 오류코드에 맞춰 조사. 이 단계에서 **추가 동일 readback 요청·신규 Workflow/Runner/무료우회 서비스·새 복구 도구 작성은 실행 계획에서 제외**.
+
 ### 완료 기준
 최신 동일 원본의 정밀 시각·점수·SQLite/D1/API 일치 및 자연 발생 시 실제 UI 자동 반영 증거. 점수가 동일하면 시각/이력 변화와 값 변화 미관측을 구분한다. 원본 미발표는 SOURCE_UNCHANGED, 회수 제한은 해당 단계만 미확인. 기존 요청 재실행·새 수집기/Runner/Workflow/예약·격리 PC·유료 도구·전체 CI 강제·장기 브랜치 전체 동기화·무단 공급처 호출/DB/D1 쓰기/직배포 금지. 기존 정상 경로와 다른 담당 브랜치 보존.
 
