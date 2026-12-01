@@ -135,7 +135,7 @@ function diagnosePlainJobLog(value,failedSteps){
  const bytes=Buffer.isBuffer(value)?value:Buffer.from(value??[]);
  if(!bytes.length||bytes.length>MAX_ARCHIVE_BYTES)return null;
  const prefix=bytes.subarray(0,256).toString('utf8');
- if(!/^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\./.test(prefix))return null;
+ if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\./.test(prefix))return null;
  const plain=bytes.toString('utf8');
  const marker='✖ failing tests:';
  const start=plain.lastIndexOf(marker);
