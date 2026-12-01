@@ -7,6 +7,8 @@ import {addStoredCnnObservation,addStoredCnnVerifiedCheck} from '../../../../lib
 const DAYS={ '1D':2,'1W':9,'1M':33,'3M':96,'6M':188,'1Y':370 } as const;
 const MS_DAY=86400000;
 const DAY=/^\d{4}-\d{2}-\d{2}$/;
+const validCalendarDay=(value:string)=>DAY.test(value)&&Number.isFinite(Date.parse(value))&&
+ new Date(Date.parse(value)).toISOString().slice(0,10)===value;
 export async function GET(request:Request){
  const url=new URL(request.url);
  const period=url.searchParams.get('period')??'1D';
@@ -14,7 +16,7 @@ export async function GET(request:Request){
  if(!days)return Response.json({status:'INVALID_PERIOD'},{status:400});
  const from=url.searchParams.get('from'),to=url.searchParams.get('to');
  const custom=from!==null||to!==null;
- if(custom&&(!from||!to||!DAY.test(from)||!DAY.test(to)||!Number.isFinite(Date.parse(from))||!Number.isFinite(Date.parse(to))||Date.parse(from)>Date.parse(to)||Date.parse(to)-Date.parse(from)>7*MS_DAY))
+ if(custom&&(!from||!to||!validCalendarDay(from)||!validCalendarDay(to)||Date.parse(from)>Date.parse(to)||Date.parse(to)-Date.parse(from)>7*MS_DAY))
   return Response.json({status:'INVALID_DATE_RANGE'},{status:400});
  const now=Date.now();
  const start=custom?from!:new Date(now-(days-1)*MS_DAY).toISOString().slice(0,10);
