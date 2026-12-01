@@ -9,21 +9,27 @@ mkdirSync(output,{recursive:true});
 const viewports=[{width:390,height:844},{width:1440,height:900}];
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const results=[];
+const validSource=p=>typeof p?.observedAt==='string'&&Number.isFinite(Date.parse(p.observedAt))&&typeof p.score==='number'&&Number.isFinite(p.score)&&p.score>=0&&p.score<=100;
+const lastSource=points=>Array.isArray(points)?points.filter(validSource).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)).at(-1)??null:null;
+const source=p=>validSource(p)?{observedAt:p.observedAt,score:p.score}:null;
 
 async function inspect(viewport){
  const context=await browser.newContext({viewport,locale:'ko-KR',timezoneId:'Asia/Seoul',
   serviceWorkers:'block',isMobile:viewport.width===390,hasTouch:viewport.width===390,
   reducedMotion:'reduce'});
  const page=await context.newPage();
- const errors=[],requests=[];
+ const errors=[],requests=[],pending=[];
  let navigationCount=0;
  page.on('pageerror',err=>errors.push(err.message));
  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigationCount++;});
  page.on('response',response=>{
   const url=new URL(response.url());
   if(url.pathname==='/api/fear-greed'||url.pathname==='/api/fear-greed/observations'){
-   requests.push({path:url.pathname,period:url.searchParams.get('period'),status:response.status(),
-    at:Date.now()});
+   const record={path:url.pathname,period:url.searchParams.get('period'),status:response.status(),at:Date.now()};
+   requests.push(record);
+   if(record.status===200&&(record.path==='/api/fear-greed'||record.period==='1D')){
+    pending.push(response.json().then(body=>{record.source=record.period==='1D'?source(lastSource(body.points)):body.status==='verified'?source(body):null;}).catch(()=>{record.source=null;}));
+   }
   }
  });
  try{
@@ -82,6 +88,10 @@ async function inspect(viewport){
   await page.screenshot({path:output+'/cnn-1d-'+viewport.width+'.png',fullPage:false});
   const initial1D=requests.filter(r=>r.path.endsWith('/observations')&&r.period==='1D').length;
   const initialCurrent=requests.filter(r=>r.path==='/api/fear-greed').length;
+  await Promise.all(pending);
+  const latest=(path,period)=>requests.filter(r=>r.path===path&&r.period===period&&r.source).at(-1)?.source??null;
+  const before={current:latest('/api/fear-greed',null),archive:latest('/api/fear-greed/observations','1D'),scoreLabel:actual.ariaScore};
+  assert(before.current&&before.archive,'initial observed source readback');
   const navBefore=navigationCount;
   // Time is real: no clock fast-forward, reload, synthetic observation or provider call.
   await page.waitForTimeout(70000);
@@ -92,12 +102,22 @@ async function inspect(viewport){
   assert(subsequentCurrent>initialCurrent,'CNN current score re-fetched after 60 seconds without reload');
   assert(requests.every(r=>r.status===200),'all observed public CNN GETs succeeded');
   assert.deepEqual(errors,[],'no browser page errors');
+  await Promise.all(pending);
+  const after={current:latest('/api/fear-greed',null),archive:latest('/api/fear-greed/observations','1D'),scoreLabel:await page.locator('.usa-target-card .cnn-score-orb[role="group"]').getAttribute('aria-label')};
+  assert(after.current&&after.archive,'post-poll observed source readback');
+  const newSource=Date.parse(after.current.observedAt)>Date.parse(before.current.observedAt);
+  const scoreChanged=before.current.score!==after.current.score;
+  const displayed=after.scoreLabel?.match(/(\\d+(?:\\.\\d+)?)점/)?.[1];
+  const matched=after.current.observedAt===after.archive.observedAt&&after.current.score===after.archive.score&&Number(displayed)===Number(after.current.score.toFixed(1));
+  const propagation=matched?(newSource?(scoreChanged?'MATCHED':'NEW_OBSERVATION_SAME_SCORE'):'SOURCE_UNCHANGED'):'MISMATCH';
+  assert(Date.parse(after.current.observedAt)>=Date.parse(before.current.observedAt),'current source must not regress');
   const result={width:viewport.width,height:viewport.height,sourcePoints:body.points.length,
    bucketCount:actual.bucketCount,scoreLabel:actual.ariaScore,connectedLine:true,visibleDots:0,
    recordedBefore:{observations:initial1D,current:initialCurrent},
    recordedAfter:{observations:subsequent1D,current:subsequentCurrent},
-   noReload:true,productionWrites:0};
+   before,after,propagation,scoreChanged,noReload:true,productionWrites:0};
   console.log('W06_CNN_REAL_PRODUCTION_1D '+JSON.stringify(result));
+  assert.notEqual(propagation,'MISMATCH','current, archive and visible score mismatch');
   return result;
  }catch(err){
   try{await page.screenshot({path:output+'/failed-'+viewport.width+'.png'});}catch{}
