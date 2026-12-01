@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    # Also validate isolated W06 regression PRs without merging its divergent branch into Main.
+    branches: [main, codex/w06-cnn-1min-intraday-20261124]
   workflow_dispatch:
 
 permissions:
