@@ -1152,3 +1152,14 @@ Sidecar: #3745 open, #3768 BLOCKED/PREIMAGE_STAGE_MANIFEST_SCOPE_STOP (Run 45728
 
 - §20-79 및 [Production Run 46033183704](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/46033183704) 기존 증거 재사용: PC1440/mobile390 실제 1D 92점, 70초 visible 관찰, current/1D GET 각각 1→2, navigation 0, JS error 0, HTTP200. 새 원본 미발생으로 실제 값 변경 미관측. §20-85의 #4270 저장/API 복구 PASS와 별도 범위.
 - 신규 원본 자연 발생 시 동일 observedAt/score 및 화면 값 변경만 검증 대상으로 유지. 기존 정상 수집/설치/차트/자동 GET 재검증을 선행조건으로 만들지 않는다. 현재 새 실화면 실험을 실행한 것은 아니며 E2E 0/1 유지. 운영 변경 없음.
+
+
+### 20-87. 2026-12-02 KST 공통 #5200 최신 실운영 경계 재확인 — 원장/R3 동기화
+
+- **확인 대상:** [공통 #5200](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200)의 현재 open 본문 및 최신 [운영 경로 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200#issuecomment-7323244224), 기존 #5194·#5218 원본 요청. 본 항목은 조회·상태 정리이며 PC 실행/진단 원본 회수 실증은 아니다.
+- **완료 보존:** [PR #5240](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5240) Main 병합, `w06-fixed-receipt-readonly` A/light/60초 소스 등록 및 정확 HEAD CI 5/5 PASS. 이는 #5194 두 RESULT·#5218 한 RESULT 및 두 ledger를 기존 요청 재실행 없이 읽도록 구현한 **소스 성과**다. [#5224](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5224)의 로컬 읽기 도구 Main 병합도 보존한다.
+- **현장 경계:** [#5276](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5276)의 해당 시점 Controller target `86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d`, 85파일 원본 바이트 CAS PASS·Public A preflight exit0는 **그 진단 시점의 증거**. 새 W06 Reader의 현재 설치·실행 PASS나 #5194/#5218 원본 회수로 확대하지 않는다. [#5259](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5259) `RECOVERY_REQUIRED`, [#5262](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5262) 최초 preflight 실패·entry/upload 미실행이 남아 있다.
+- **현재 정확 판정:** `SOURCE_REGISTERED / OPERATING_INSTALL_UNVERIFIED / FIXED_RECEIPTS_NOT_RECOVERED`. 공개 `STATE_UNKNOWN/PUBLIC_RESULT_CODE_REDACTED`는 내부 Worker PASS나 원본 오류 코드의 증명이 아니다. 원본 파일 누락·보호 검사·중복 실행 중 어느 것이 근본 원인인지 아직 확정 불가.
+- **책임·STOP:** 공통 #5200 원담당이 기존 독립 Controller/Watchdog·Maintenance Receiver의 원장/Claim/lease와 현재 설치 source/바이트를 read-only reconcile → 정확 import closure/allowFiles·Manifest/CAS/backup/postcheck가 확인되는 경우에만 기존 B의 필요한 최소 설치 → *신규 고유* 등록 독립 A `w06-fixed-receipt-readonly` 1회로 기존 고정 2 ledger/3 RESULT만 회수한다. `RECOVERY_REQUIRED`/RUNNING/UNKNOWN 시 신규 B/중복 A 금지. 기존 #5194/#5218 requestId 재실행 금지, 사용자 CMD 전가 금지. 이 기록 자체는 신규 운영 작업 요청이나 승인 게이트가 아니다.
+- **W06 다음 병렬 작업:** 공통 설치를 대행하지 않고, 기존 #4270 V3 설치 및 SQLite↔D1 139 관측·1 확인 PASS, #5183 HTTP 실측, #1789 신규 공개값 갱신, #20-79 PC1440/390 자동 GET 2/2를 보존한다. 공통 인증 readback 확보 후 동일 신규 CNN `observedAt`·정밀 `score`를 SQLite→D1→current/1D/1W→PC/모바일 자동 표시와 대조한다. Main #1798 대조기 및 #1799~#1801 발행자 안전성 소스 수정은 실PC Writer 설치와 구분한다.
+- **최종 판정:** 운영 W06 자연 신규 원본 종단 **0/1** 유지; R3 관리 진척 **65%**(R3 원장 기준) 유지. 이번 작업 GitHub 원장 기록 외 소스·Controller·DB·D1·Task·Cloudflare 운영 변경 0.
