@@ -60,6 +60,11 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - [#5200 신규 조사 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200#issuecomment-7319554305): `ledger/pc-d50635b6-be3f-4de9-a9f0-89fd5a8de63a.json` 및 `jobs/run-46704621268-1-seat-6/RESULT.json`의 status/code/lastPass/firstFail/workerOutcome/protectionObservation/reused/reuseCode를 **Owner 인증 PC 로컬 읽기**에서 식별. #5194 원본 2건도 같이 비교. 공개 유출 없이 비민감 분류만 필요한 범위에서 공유. #5194/#5218 재실행 금지. 등록 A 읽기의 반복은 진단 증거 확보 전에 불필요.
 - 다음 W06 작업은 공통 담당 원본 회수 후 PASS 또는 UNKNOWN 내부 이유 분리→동일 관측 시간/점수 기준 SQLite·D1·API 결과 재평가. #1789 UI 증거·#1790 CI 병합 완료 증거 유지.
 
+### R3-04 설치-소스 병목 차이 확인 (2026-12-02)
+- #5218 실제 설치 SHA `d3cdc35afaf0d741b51ff29e7890b2a2372372a6`의 `controller/engine.mjs:44-47,70-75,128-146`: 모든 A 읽기에 보호 상태 PRE/POST 관측을 시도하며 실패 시 Worker PASS를 `READONLY_RESULT_PROTECTION_UNVERIFIED`로 변경 가능. **이 분기가 #5218의 실제 원인인지는 미확정**.
+- 제어 Main `839dd23b94a3ad937fc578037ddca73a873a3f31`에서는 `controller/common.mjs:260-285`의 `COMMON_PROTECTED_TASKS`에 해당 CNN A operation이 없어 보호 태스크 `[]`, `controller/engine.mjs:52-55,97,183`는 불필요한 PRE/POST 관측을 생략. `tests/engine.test.mjs:403+`에 독립 A 읽기 무관 Scheduler 격리 테스트 존재. 즉 소스 개선이 이미 있으나 **운영 설치는 구형**이므로 최신 소스 자체를 다시 구현하지 않는다.
+- [#5200 정확 진단 및 경로](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200#issuecomment-7319610422): 기존 #5194/#5218 PC 로컬 ledger/RESULT로 실제 실패 단계 먼저 확정. 무관 보호 관측이 실제 원인이면 기존 인증 B 선택적 설치·Manifest/CAS/백업·사후검사 후 exact 설치 SHA 읽기. 필요 시 신규 A 읽기 고유 ID 한 번; 설치 및 원본 대조 없이 UNKNOWN을 PASS로 표기하지 않는다. 관련 공통 수정/설치는 #5200 담당, W06는 결과 검증 및 종결 담당.
+ 
 ### 완료 기준
 최신 동일 원본의 정밀 시각·점수·SQLite/D1/API 일치 및 자연 발생 시 실제 UI 자동 반영 증거. 점수가 동일하면 시각/이력 변화와 값 변화 미관측을 구분한다. 원본 미발표는 SOURCE_UNCHANGED, 회수 제한은 해당 단계만 미확인. 기존 요청 재실행·새 수집기/Runner/Workflow/예약·격리 PC·유료 도구·전체 CI 강제·장기 브랜치 전체 동기화·무단 공급처 호출/DB/D1 쓰기/직배포 금지. 기존 정상 경로와 다른 담당 브랜치 보존.
 
