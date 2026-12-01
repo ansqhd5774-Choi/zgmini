@@ -51,25 +51,62 @@ test('invalid active version split or duplicate identifiers fail closed',()=>{
  }
 });
 
-test('real handler performs exactly two fixed GETs, no credentials in returned result',async()=>{
+test('real handler performs four fixed GETs and requires stable deployment + bound domain',async()=>{
  const urls=[];
  const fetchImpl=async(url,options)=>{
   urls.push(url);assert.equal(options.method,'GET');
   assert.equal(options.redirect,'error');assert.equal(options.cache,'no-store');
   assert.equal(options.headers.Authorization,'Bearer protected-token-value');
   return envelope(url.includes('/builds/builds?version_ids=')?
-   {builds:{[id1]:build(),[id2]:build()}}:split);
+   {builds:{[id1]:build(),[id2]:build()}}:
+   url.endsWith('/workers/domains')?
+    [{hostname:'zgmini.kr',service:'zgmini-migration-candidate-r5',enabled:true}]:split);
  };
  const r=await inspectCloudflareActiveSource({account,token:'protected-token-value',
   targetCommit:target,fetchImpl});
  assert.equal(r.status,'PASS');
- assert.equal(urls.length,2);
- assert.equal(urls[0],'https://api.cloudflare.com/client/v4/accounts/'+account+
-  '/workers/scripts/zgmini-migration-candidate-r5/deployments');
- assert.equal(urls[1],'https://api.cloudflare.com/client/v4/accounts/'+account+
-  '/builds/builds?version_ids='+id1+','+id2);
+ assert.equal(r.domainVerified,true);
+ assert.equal(urls.length,4);
+ const prefix='https://api.cloudflare.com/client/v4/accounts/'+account;
+ assert.deepEqual(urls,[
+  prefix+'/workers/scripts/zgmini-migration-candidate-r5/deployments',
+  prefix+'/builds/builds?version_ids='+id1+','+id2,
+  prefix+'/workers/scripts/zgmini-migration-candidate-r5/deployments',
+  prefix+'/workers/domains'
+ ]);
  assert.equal(JSON.stringify(r).includes('protected-token-value'),false);
  assert.deepEqual([r.operationalWrites,r.d1Writes,r.providerCalls],[0,0,0]);
+});
+
+test('deployment changed during Builds read never yields a successful active proof',async()=>{
+ let reads=0;
+ const fetchImpl=async(url)=>{
+  if(url.includes('/builds/builds?'))return envelope({builds:{[id1]:build(),[id2]:build()}});
+  if(url.endsWith('/deployments')){
+   reads++;
+   return envelope(reads===1?split:deployments([{version_id:id1,percentage:100}]));
+  }
+  throw Error('domain check must not be reached after changed deployment');
+ };
+ const r=await inspectCloudflareActiveSource({account,token:'protected-token-value',
+  targetCommit:target,fetchImpl});
+ assert.equal(r.status,'UNVERIFIED');
+ assert.equal(r.code,'ACTIVE_DEPLOYMENT_CHANGED_DURING_READ');
+ assert.equal(r.sourceVerified,false);
+});
+
+test('missing, disabled, or unrelated production domain fails closed',async()=>{
+ for(const domains of [[],[{hostname:'zgmini.kr',service:'other-worker',enabled:true}],
+  [{hostname:'zgmini.kr',service:'zgmini-migration-candidate-r5',enabled:false}]]){
+  const fetchImpl=async url=>envelope(url.includes('/builds/builds?')?
+   {builds:{[id1]:build(),[id2]:build()}}:
+   url.endsWith('/workers/domains')?domains:split);
+  const r=await inspectCloudflareActiveSource({account,token:'protected-token-value',
+   targetCommit:target,fetchImpl});
+  assert.equal(r.status,'UNVERIFIED');
+  assert.equal(r.code,'ACTIVE_DOMAIN_BINDING_UNVERIFIED');
+  assert.equal(r.sourceVerified,false);
+ }
 });
 
 test('401/403 and missing permissions never become deployed-source PASS',async()=>{
