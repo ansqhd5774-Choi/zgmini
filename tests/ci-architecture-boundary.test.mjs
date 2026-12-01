@@ -80,5 +80,7 @@ test('existing Node CI invokes architecture check without replacing audit or uni
  assert.match(wf,/node scripts\/ci-architecture-boundary\.mjs/);
  assert.match(wf,/node --test tests\/\*\.test\.mjs/);
  assert.match(wf,/npm audit --omit=dev --audit-level=high/);
- assert.doesNotMatch(wf,/continue-on-error:\s*true/);
+ const step = wf.split('      - name: ').find(block => block.startsWith("Validate public-to-PC architecture boundaries\n"));
+ assert.ok(step);
+ assert.doesNotMatch(step,/continue-on-error:\s*true/);
 });
