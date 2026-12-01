@@ -134,3 +134,9 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 ### R3-03 공통 개선 업무 등록
 - [제어 #5200](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200) 신규 등록: #5194 원본 회수, 두 Run의 실제 실행/재사용 분리, 기존 진단 classifier 재사용, 필요시 최소 공개 projection 개선 및 기존 회귀시험. 공개 보호 및 단회 실행 유지.
 - W06 담당은 #5200 실제 결과를 활용하되 소스 개발과 운영 검증을 불필요하게 서로 차단하지 않는다. 공통 담당의 동일 변경과 중복 구현 금지. Issue 등록 자체는 구현·CI·설치 완료가 아니다. 실제 내부 종단 0/1.
+
+### R3-02 후속 구현 인계 — 기존 원장 조회 선례 및 승인 면제 정본
+- 제어 Main `controller/operations.mjs`의 `inspectControllerOperatingAuditReadonly()` 및 등록 `controller-operating-audit-readonly`가 고정된 과거 2개 요청 ledger의 신원·상태를 재실행 없이 읽고 boolean으로 축약하는 기존 구현 선례임을 확인. 단, W06 요청은 그 고정 대상에 포함되지 않아 기존 operation 호출로 회수할 수 없다.
+- `tools/w06-local-a-receipt-readonly.mjs`는 로컬 전용이며 정규식 토큰 검사는 공개 허용 목록과 동일하지 않다. `controller/common.mjs`의 publicPcReportProjection은 모든 상세 code를 고정 REDACTED로 바꾼다. 따라서 reader 등록만으로는 원격 상세 결과가 전달되지 않는다. #5200 공통 담당은 고정 사례 신원 검증과 비민감 유한 분류/boolean을 기존 인증 전달 계약 내에서 설계하고, 공개 범위 확대는 조건부 효과로 별도 구분한다. 원문/임의 문자열/비밀 노출 금지.
+- 최신 [Owner 승인 정책](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/owner-approval-policy.md)에 따라 일반 코드/PR/A/B는 추가 Owner 승인·승인 PR 대기 없이 담당자가 기술 명세를 준비한다. 정확한 source, preimage, CAS, Claim, 백업/복구 및 인증은 유지한다. 과거 R3의 신규 승인 대기 표현은 이 정본으로 대체한다. 권한 확대/공개 확대/핵심 보호 변경 등 조건부 효과는 일반 B로 우회하지 않는다.
+- W06는 공통 담당에게 위 구체적 기존 구현 선례와 전달 경계 인계 후 실제 receipt를 받아 R3-04를 수행한다. 신규 실행, 설치 및 종단 검증은 이번 조사에서 미실행. 기존 65% 관리 진행률 유지.
