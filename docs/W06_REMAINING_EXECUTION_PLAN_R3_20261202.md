@@ -44,3 +44,10 @@ R3 관리 진행률 30%, 경로 확보 추정 80%, 기존 기능 증거 8/10, �
 
 ### 완료 기준
 최신 동일 원본의 정밀 시각·점수·SQLite/D1/API 일치 및 자연 발생 시 실제 UI 자동 반영 증거. 점수가 동일하면 시각/이력 변화와 값 변화 미관측을 구분한다. 원본 미발표는 SOURCE_UNCHANGED, 회수 제한은 해당 단계만 미확인. 기존 요청 재실행·새 수집기/Runner/Workflow/예약·격리 PC·유료 도구·전체 CI 강제·장기 브랜치 전체 동기화·무단 공급처 호출/DB/D1 쓰기/직배포 금지. 기존 정상 경로와 다른 담당 브랜치 보존.
+
+## R3-03 구현 인계 계약 — 2026-12-02
+- 실제 공개 제한 생성 위치: 설치 d3cdc35a `controller/common.mjs:131-152`, `upload.mjs`의 실제 GitHub visibility 검증 후 projection 호출. 최신 Main a564bbeb의 동일 함수도 status 보존/고정 REDACTED. 따라서 STATE_UNKNOWN은 projection 이전 판정이며 결과 제한 해소만으로 PASS가 되지 않는다.
+- 최신 CNN inspector에는 이미 `classifyCnnD1ReadFailure()`와 유한 `CNN_D1_PHASES`/`CNN_D1_SAFE_ERRORS`가 구현되어 있다. 설치 d3cdc35a에는 이 세부 진단이 없으므로 실제 설치 차이를 검토하되 무조건 갱신하지 않는다. 이 기존 분류를 재사용하고 새 오류 분류기를 중복 작성하지 않는다.
+- #5194 기존 실행의 recovery는 원래 두 workspace 및 request ledger의 신원/결과 보존을 확인하는 Owner 인증 로컬 읽기부터 시작. 일반 `automation-status --request-id`는 maintenance ledger 전용. #3650/#540 recovery는 특정 요청 및 Private 고정이며 Public에 재사용 불가. 원본 보고가 남아 있는지 확인 전 재실행 금지.
+- 공통 담당 구현 후보: 원본 재실행 없는 제한된 결과 회수, 공개 projection은 임의 문자열/원문/경로/해시 목록/인증정보 미노출. 고정 허용 코드와 명시 boolean 실행/재사용 여부만 검토. 신규 점수·시각은 이미 공개 API에서 확인 가능한 값만 별도 대조하여 반환 여부 결정. 승인된 공개 범위 밖 자료를 공개하지 않는다. 독립/일반 공통 효과 수정은 공통 담당이 수행.
+- 관련 회귀 검증: 기존 Public 일반 결과 불변, 미등록 코드/임의 필드/잘못된 형식 제거, UNKNOWN 유지, 기존 요청 재실행 0, 두 Run의 실제 실행/재사용 구분, 원본 보존. 공통 소스 수정 또는 운영 설치는 아직 없음. R3-02 소스 조사 완료, R3 관리 40%; R3-03 인계 계약 작성 시작. E2E 0/1.
