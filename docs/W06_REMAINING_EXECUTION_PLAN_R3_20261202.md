@@ -147,3 +147,11 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - **완료 경계**: 소스 Main 등록 및 GitHub CI 완료. 기존 운영 PC 설치 source/Manifest·선택 B 적용·A 원본 회수·CNN 내부 SQLite↔D1↔API는 **미완료**. Main 등록을 독립 Watchdog의 live 설치로 간주하지 않는다. 공개 projection은 기존 상세 코드 REDACTED이며 공개 원격 진단 분류 전달은 아직 지원하지 않는다.
 - #5200 공통 담당의 다음: 최신 설치 실제 SHA 및 preimage/target import closure, 정확 allowFiles를 검증한 후 기존 인증 B/CAS/백업·복구·사후검사 경로로 필요한 최소 설치; 신규 고유 A를 등록 operation에만 단회 접수하여 과거 2 ledger/3 RESULT를 원본 재실행 없이 읽기. 공개 분류가 요구되면 기존 보호정책의 조건부 효과를 명시해 별도로 검증한다. W06 담당은 확인 가능한 비민감 결과를 받아 동일 observedAt/score 종단 판정.
 - 이전 #5194/#5218 요청 재제출 0. 사용자 CMD 강제 0. 기능 운영 원본 조회 증거 0건. R3 관리 진행률 65% 유지(아직 R3-04 미완료).
+
+### R3-04 운영 설치 최소 후보 실제 Git blob 대조 — 2026-12-02
+- 제어 Main `655a458e05998a00ab9dbc137a0c2eecb7d404ad`와 **과거에 실제 설치가 확인된** `d3cdc35afaf0d741b51ff29e7890b2a2372372a6`의 개별 Git blob을 직접 조회해 비교했다. `d3cdc35a`는 현재 PC live installed SHA가 아니라 과거 기준이다.
+- `controller/common.mjs`: `ff933962` → `731922f4`; `controller/engine.mjs`: `721c9331` → `31aa11b0`; `controller/operations.mjs`: `eb1beed0` → `3193f330`; `controller/entry.mjs`: `6f9b4125` → `edcbbd51`; `config/operations.json`: `f159ec10` → `585477f6`; `controller/cnn-public-d1-api-readback-readonly.mjs`: `b5d9d0d` → `4f6429ab`. 신규 `controller/w06-fixed-receipt-readonly.mjs`는 과거 기준에 없음 → Main blob `b78f8b28`.
+- 위 7개는 **변경 확인 후보**, 설치 allowFiles 7개 확정이나 전체 transitive import closure 통과가 아니다. 설치 preimage/현재 Source 및 정확한 import/delta 검증 전에 전체 Main overlay·B 요청을 작성하지 않는다. 과거 d3cdc35a manifest 및 selective pin은 현재 Main 목표에 부합하지 않고 재사용할 수 없다.
+- [제어 운영 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/controller-operation-runbook.md): 실제 PC 설치 SHA 확인 → `tools/controller-update-plan.mjs`의 exact source delta → `maintenance-contract.mjs` import closure/allowFiles → 새 Manifest/선택 핀 → 단회 인증 B Maintenance Receiver/독립 Watchdog → postcheck → 고유 A로 고정 원장 비재실행 조회. 기존 인증/기술 검증은 Owner 추가 승인 Gate가 아니다.
+- 신규 A operation의 공개 이슈 report는 `controller/common.mjs`의 `publicPcReportProjection()`에서 상세 `code`가 REDACTED라 PASS/UNKNOWN 등 public status만 확인 가능하다. 새 원본 열람이 되더라도 내부 분류를 Public 원문으로 게시하지 않는다. 별도 공개 범위 확대 효과는 조건부 정책 검토 대상이며 현재 구현·설치에 포함되지 않았다.
+- **현재 상태**: GitHub source 차이 확인 완료 / live installed SHA 및 Manifest 미확보 / 신규 B 설치 미실행 / #5194·#5218 원본 회수 미실행 / CNN E2E 미검증. 관리 진행률 65% 유지.
