@@ -78,6 +78,11 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - 확인할 장애 분류: (1) A 보호 사후관측 미확인과 Worker PASS 분리, (2) 승인 D1 checkout/source 검증 실패, (3) 1D/1W 데이터 불일치, (4) Worker 종료·lease 문제, (5) 중복 실행 재사용. 내부 원본 증거 전까지 실제 원인 미확정.
 - 현장 조회가 가능해지면 내부 분류 판정→최소 변경 여부 결론→필요할 때만 기존 B 인증 선택 설치→실제 A 재검증. Draft 소스만으로 운영 결과 판정을 변경하지 않는다.
 
+### R3-04 #5224 원본 읽기 로컬 테스트 검증 (2026-12-02)
+- [PR #5224 검증 증거](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5224#issuecomment-7319983269): 고정 PR HEAD `3eeede2b4b01d5136df94f11492bbf5ec3f9bd86` 의 소스/테스트 원본을 Git Blob SHA까지 정확 일치시킨 Node 22.16.0 Linux fixture 재현. `node --test tests/w06-local-a-receipt-readonly.test.mjs` **5/5 PASS**, 두 `node --check` PASS.
+- 기존 CI [46707408680](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46707408680) / [46707408713](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46707408713) SUCCESS는 신규 5개 테스트 직접 실행 증거와 구분. [#5200 인계](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5200#issuecomment-7319984346).
+- **남은 운영 증거:** Windows Owner 인증 PC에서 기존 2개 요청 ledger/3개 RESULT의 실제 readback, 상태/오류코드·Worker 결과 분류. 그 전까지 #5194/#5218 재실행·새 A 요청·무승인 B 설치·원본 공개 금지. 소스 fixture 테스트 PASS는 실PC/SQLite/D1/API 완료 판정이 아니다.
+
 ### 완료 기준
 최신 동일 원본의 정밀 시각·점수·SQLite/D1/API 일치 및 자연 발생 시 실제 UI 자동 반영 증거. 점수가 동일하면 시각/이력 변화와 값 변화 미관측을 구분한다. 원본 미발표는 SOURCE_UNCHANGED, 회수 제한은 해당 단계만 미확인. 기존 요청 재실행·새 수집기/Runner/Workflow/예약·격리 PC·유료 도구·전체 CI 강제·장기 브랜치 전체 동기화·무단 공급처 호출/DB/D1 쓰기/직배포 금지. 기존 정상 경로와 다른 담당 브랜치 보존.
 
