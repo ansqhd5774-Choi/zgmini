@@ -196,3 +196,8 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - [원본 W06 이슈 #1521 갱신 댓글](https://github.com/ansqhd5774-Choi/zgmini/issues/1521#issuecomment-7321114333): 11/24 과거 Sidecar BLOCKED를 최신 장애 확정으로 재사용하지 않고, 변경된 실증/미검증 범위 및 #5200 공통 설치 경계 정리. 새로운 Writer/Controller 변경이나 원 요청 재실행 없음.
 - 다음 W06 실행은 **공통 #5200의 실제 고정 RESULT 회수 증거 이후** 그 같은 자연 CNN `observedAt` 및 정밀 `score`를 SQLite·D1 공개 current/1D/1W에서 대조하는 것. 저장형 공개 API 직접 조회가 공식 사용 가능한 환경에서 회복되면 같은 시각·점수/응답 source만 기록. 단순 GET 실패·UI fixture·동일 score를 임의 새 원본 증거로 대체하지 않음.
 - 관리 진척 **65% 유지**, 최신 내부 종단 **0/1**, 독립 Controller 신규 실제 설치/실행 미검증. 새로운 운영 또는 서비스 장애의 확인된 원인 코드 없음.
+
+### R3-04 조회 API 날짜 입력 결함 수정 — 2026-12-02
+- 실제 소스 수정: [6575bd4](https://github.com/ansqhd5774-Choi/zgmini/commit/6575bd40083c4e24c0d123c9f317c661cb2d7bf7)에서 사용자 입력 날짜 `2026-02-31`을 `Date.parse()`가 정상화해서 잘못 수용하던 결함을 차단. 달력상 유효 날짜와 입력 ISO가 일치할 때만 DB 읽기를 허용; 오류 응답은 기존 `400 INVALID_DATE_RANGE` 유지. 저장 데이터/원본 CNN 관측/검증 날짜는 변경하지 않음.
+- 회귀 추가: [39ea80d](https://github.com/ansqhd5774-Choi/zgmini/commit/39ea80d631ee16a805ff2ab08fb8462df74e704e)에서 잘못된 2월/4월 날짜 거부·윤년 2028-02-29 통과 및 SELECT-only D1 응답 확인 테스트 추가. 해당 날짜 predicate의 Node22 독립 입력 검사 7/7 PASS, 두 파일의 브랜치 GitHub readback 일치. 실제 통합 Node/TS 회귀·exact HEAD CI는 현재 **미확인**(커밋 관련 PR 이벤트 run 없음).
+- [#1521 이슈 기록](https://github.com/ansqhd5774-Choi/zgmini/issues/1521#issuecomment-7321202519) 갱신. 다음은 변경 영향의 기존 무료 route fixture/CI 검증 및 필요 시 최소 Main 통합. 기존 #1789/#1790 운영 실측 보존; 공통 #5200 운영 Controller 담당 작업과 중복하지 않음. 운영 readback/내부 신규 E2E는 여전히 0/1; 관리 진행률 65% 유지.
