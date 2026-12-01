@@ -64,21 +64,27 @@ export async function collectBenchmark(request){
     page.total_count<page.workflow_runs.length)
   throw Error('CI_BENCH_RUN_LIST_INCOMPLETE');
  const input=page.workflow_runs;
- const runs=[];
  for(const run of input){
   if(!run||run.name!=='Node.js CI'||run.head_branch!=='main'||
      run.event!=='push'||run.status!=='completed'||!FINAL.has(run.conclusion)||
      !Number.isSafeInteger(run.id)||run.id<1||
      !Number.isSafeInteger(run.run_attempt)||run.run_attempt<1)
    throw Error('CI_BENCH_RUN_INVALID');
+ }
+ // Independent read-only job inventories; preserve input order for trend windows.
+ const runs=[];
+ for(let i=0;i<input.length;i+=5){
+  const batch=await Promise.all(input.slice(i,i+5).map(async run=>{
   const path='actions/runs/'+run.id+'/attempts/'+run.run_attempt+'/jobs?per_page=100';
   const response=await request(path);
   if(!response||!Array.isArray(response.jobs)||
      !Number.isSafeInteger(response.total_count)||response.total_count>100||
      response.total_count!==response.jobs.length)
    throw Error('CI_BENCH_JOBS_INCOMPLETE');
-  runs.push({id:run.id,attempt:run.run_attempt,conclusion:run.conclusion,
-   jobs:response.jobs.map(describeJob)});
+  return {id:run.id,attempt:run.run_attempt,conclusion:run.conclusion,
+   jobs:response.jobs.map(describeJob)};
+  }));
+  runs.push(...batch);
  }
  return summarizeTrend(runs);
 }
