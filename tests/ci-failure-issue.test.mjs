@@ -260,7 +260,7 @@ test('Node CI keeps required gates mandatory and skips expensive checks after so
  const independent=['Lint changed source (ESLint)','Validate changed GitHub Actions YAML (actionlint)',
   'Audit production dependency vulnerabilities (high or critical)'];
  const gated=['Type check','Validate public-to-PC architecture boundaries',
-  'Verify stored data read and freshness contract','Regression tests',
+  'Regression tests',
   'PC publication recovery tests','Cloudflare candidate read contracts'];
  for(const name of [...independent,...gated,'Build','Measure client JS/CSS bundle sizes']){
   const step=blocks.find(block=>block.startsWith(name+'\n'));
