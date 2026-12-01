@@ -59,28 +59,12 @@ for(const processes of [1,2,3])test(`real OS-process concurrency ${processes} co
  assert.equal(JSON.parse(fs.readFileSync(alpacaQuotaLedgerPath(base),'utf8')).requestTimes.length,140);
 });
 
-test('remote Remaining/Reset protect 60 slots even before local count reaches 140',async()=>{
- const base=temp();let called=0;
- const {fetch}=createQuotaFetch({base,mode:'observe',originalFetch:async()=>{
-  called++;return {status:200,ok:true,headers:headers(61)};
- }});
- await fetch('https://data.alpaca.markets/v2/stocks/bars');
- await fetch('https://data.alpaca.markets/v2/stocks/bars');
- await assert.rejects(fetch('https://data.alpaca.markets/v2/stocks/bars'),e=>e.code==='PROVIDER_QUOTA_GUARD');
- assert.equal(called,2);
-});
-
-test('remote 429 without usable headers triggers conservative cooldown',async()=>{
- const base=temp(),{fetch}=createQuotaFetch({base,originalFetch:async()=>({status:429,ok:false,headers:new Headers()})});
- await fetch('https://data.alpaca.markets/v2/stocks/bars');
- await assert.rejects(fetch('https://data.alpaca.markets/v2/stocks/bars'),e=>e.code==='PROVIDER_QUOTA_GUARD');
-});
-
-test('corrupt shared quota state fails closed without sending a request',async()=>{
- const base=temp();fs.writeFileSync(alpacaQuotaLedgerPath(base),'invalid-json');
- let calls=0;const {fetch}=createQuotaFetch({base,originalFetch:async()=>{calls++;return {status:200,ok:true};}});
- await assert.rejects(fetch('https://data.alpaca.markets/v2/stocks/bars'),e=>e.code==='PROVIDER_QUOTA_GUARD');
- assert.equal(calls,0);
+for(const mode of ['observe','enforce'])test('retired Alpaca fetch denies before reservation: '+mode,async()=>{
+ const base=temp();try{
+ let calls=0;const {fetch}=createQuotaFetch({base,mode,originalFetch:async()=>{calls++;return new Response('{}');}});
+ for(const input of ['https://data.alpaca.markets/v2/stocks/bars',new URL('https://data.alpaca.markets/v2/stocks/bars'),new Request('https://data.alpaca.markets/v2/stocks/bars')])await assert.rejects(fetch(input),e=>e.code==='PROVIDER_REMOVED_ALPACA_REQUEST_DENIED');
+ assert.equal(calls,0);assert.equal(fs.existsSync(alpacaQuotaLedgerPath(base)),false);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
 });
 
 test('five-minute-old quota lock from confirmed dead process is reclaimed, never the Core lock',()=>{
