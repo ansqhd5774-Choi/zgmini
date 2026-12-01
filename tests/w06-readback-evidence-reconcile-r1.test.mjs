@@ -107,3 +107,22 @@ test('duplicate exact timestamp and score in an archive fails closed rather than
   assert.equal(reconcile(fixture).readbackAcquisitionVerified,false);
  }
 });
+
+
+test('SQLite and D1 original archive reject PC check metadata even for matching timestamps and scores',()=>{
+ for(const layer of ['sqliteRows','d1Rows']){
+  for(const extra of [
+   {checkedAt:'2026-12-02T10:00:00.000Z'},
+   {sourceObservedAt:'2026-12-02T10:00:00.000Z'},
+   {sourceStoredAt:Date.parse(original.at(-1).observedAt)}
+  ]){
+   const fixture=valid();
+   const body=JSON.parse(fixture[layer][2].body);
+   body.observations[0]={...body.observations[0],...extra};
+   fixture[layer][2].body=JSON.stringify(body);
+   const result=reconcile(fixture);
+   assert.equal(result.code,'ARCHIVE_POINT_METADATA_INVALID');
+   assert.equal(result.readbackAcquisitionVerified,false);
+  }
+ }
+});
