@@ -16,27 +16,18 @@ test('three successive stock revisions advance without losing earlier sessions',
  const out=mergeSectorFearGreedR3StockRows(sets,{allowProviderRevisions:true});
  assert.deepEqual(out.map(r=>r.tradeDate),['2026-10-13','2026-10-14','2026-10-15','2026-10-16']);assert.equal(out[0].currentVolume,102);
 });
-test('ETF overlap revisions are archived, next session is retained and duplicate conflicts preserve output',async t=>{
+test('retired ETF collector preserves historical raw and revision archives',async t=>{
  const base=fs.mkdtempSync(path.join(os.tmpdir(),'sector-revisions-'));t.after(()=>fs.rmSync(base,{recursive:true,force:true}));
- const save=(name,v)=>fs.writeFileSync(path.join(base,name),JSON.stringify(v));
- fs.writeFileSync(path.join(base,'providers.env'),'APCA_API_KEY_ID=fixture\nAPCA_API_SECRET_KEY=fixture\n');
- save('local-sector-fear-greed-r1-iex-price-history.json',{series:Object.fromEntries(tickers.map(t=>[t,[{date:'2026-10-09',close:100,volume:10}]]))});
- const file='local-sector-fear-greed-r3-etf-incremental.json';
- save(file,{source:'ALPACA_IEX',feed:'iex',adjustment:'split',series:Object.fromEntries(tickers.map(t=>[t,[{date:'2026-10-15',close:101,volume:12}]]))});
- const now=Date.parse('2026-10-17T04:00:00Z');
- const bars=Object.fromEntries(tickers.map(t=>[t,[{t:'2026-10-09T04:00:00Z',c:100,v:10},{t:'2026-10-15T04:00:00Z',c:101,v:15},{t:'2026-10-16T04:00:00Z',c:102,v:20}]]));
- const out=await collectSectorFearGreedR3EtfIncremental(base,{now,fetchImpl:async()=>Response.json({bars})});
- assert.equal(out.commonLatest,'2026-10-16');assert.equal(out.revisedRows,12);
- const audit=JSON.parse(fs.readFileSync(path.join(base,'sector-etf-revisions',`${now}.json`)));
- assert.equal(audit.revisions[0].previous.volume,12);assert.equal(audit.revisions[0].replacement.volume,15);
- const before=fs.readFileSync(path.join(base,file),'utf8');bars.SPY.push({t:'2026-10-16T04:00:00Z',c:999,v:20});
- await assert.rejects(collectSectorFearGreedR3EtfIncremental(base,{now:now+21*3600000,fetchImpl:async()=>Response.json({bars})}),/DUPLICATE_CONFLICT/);
- assert.equal(fs.readFileSync(path.join(base,file),'utf8'),before);
- bars.SPY.pop();bars.XLK.pop();
- await assert.rejects(collectSectorFearGreedR3EtfIncremental(base,{now:now+21*3600000,fetchImpl:async()=>Response.json({bars})}),/INCOMPLETE_SESSION/);
- assert.equal(fs.readFileSync(path.join(base,file),'utf8'),before);
- assert.equal(JSON.parse(fs.readFileSync(path.join(base,'local-sector-fear-greed-r3-etf-incremental-last-run.json'))).storageVerified,false);
- bars.XLK.push({t:'2026-10-16T04:00:00Z',c:102,v:20});
- const retry=await collectSectorFearGreedR3EtfIncremental(base,{now:now+21*3600000+1000,fetchImpl:async()=>Response.json({bars})});
- assert.equal(retry.status,'COLLECTED');assert.equal(retry.commonLatest,'2026-10-16');assert.equal(retry.providerRequests,1);
+ const file='local-sector-fear-greed-r3-etf-incremental.json',archive=path.join(base,'sector-etf-revisions');
+ fs.mkdirSync(archive);fs.writeFileSync(path.join(archive,'historical.json'),'{"old":true}');
+ fs.writeFileSync(path.join(base,file),JSON.stringify({source:'ALPACA_IEX',series:{SPY:[{date:'2026-10-15',close:101,volume:12}]}}));
+ const before=fs.readFileSync(path.join(base,file),'utf8');
+ let calls=0;
+ for(const now of [Date.parse('2026-10-17T04:00:00Z'),Date.parse('2026-10-18T04:00:00Z')]){
+  const out=await collectSectorFearGreedR3EtfIncremental(base,{now,fetchImpl:async()=>{calls++;throw Error('unexpected fetch');}});
+  assert.equal(out.status,'EXCLUDED_BY_USER');assert.equal(out.providerRequests,0);
+ }
+ assert.equal(calls,0);assert.equal(fs.readFileSync(path.join(base,file),'utf8'),before);
+ assert.deepEqual(fs.readdirSync(archive),['historical.json']);
+ assert.equal(fs.readFileSync(path.join(archive,'historical.json'),'utf8'),'{"old":true}');
 });

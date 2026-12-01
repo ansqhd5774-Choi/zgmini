@@ -63,6 +63,8 @@ function buildUrl(start,end,token){
   return url;
 }
 export async function collectSectorFearGreedR3EtfIncremental(base=DEFAULT_BASE,{fetchImpl=globalThis.fetch,now=Date.now(),fetchAlreadyQuotaProtected=false}={}){
+  // Owner-retired source: never reach injected fetch or modify historical files.
+  return {version:1,checkedAt:new Date(now).toISOString(),status:'EXCLUDED_BY_USER',reason:'PROVIDER_REMOVED_ALPACA_REQUEST_DENIED',providerRequests:0,storageVerified:false,publicMutation:false,d1Mutation:false,dbSchemaChanged:false,productionFormulaChanged:false,schedulerChanged:false};
   const reportPath=path.join(base,REPORT_FILE),outputPath=path.join(base,SECTOR_FEAR_GREED_R3_ETF_INCREMENTAL_FILE);
   const priorReport=readJson(reportPath);
   const end=day(now-24*60*60*1000);

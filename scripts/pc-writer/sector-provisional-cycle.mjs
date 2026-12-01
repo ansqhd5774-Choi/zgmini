@@ -31,6 +31,8 @@ export function calculateSectorProvisional(inputs,snapshot){
  return {status:'READY',phase:'PROVISIONAL',source:'ALPACA_IEX_SPLIT',delayMinutes:null,asOf,updatedAt:snapshot.retrievedAt,observationDate:date,point:result.history.at(-1),coverage:{expected:members.length,observed:members.length},methodologyVersion:result.methodologyVersion};
 }
 export async function runSectorProvisional(base,{now=Date.now(),fetchImpl=fetch,snapshot=null,write=false,loadInputs=loadSectorFearGreedR3RollingInputs}={}){
+ // Retired live input; explicit offline snapshots remain usable for historical calculations.
+ if(!snapshot)return {at:new Date(now).toISOString(),status:'EXCLUDED_BY_USER',reason:'PROVIDER_REMOVED_ALPACA_REQUEST_DENIED',providerCalls:0};
  const reportFile=path.join(base,'local-sector-provisional-last-run.json');const report={at:new Date(now).toISOString(),status:'SKIPPED',providerCalls:0};
  if(!snapshot&&!provisionalCollectionWindow(now))return {...report,reason:'OUTSIDE_REGULAR_SESSION_DELAYED_WINDOW'};
  if(!snapshot&&fs.existsSync(reportFile)){const old=JSON.parse(fs.readFileSync(reportFile,'utf8'));if(now-Date.parse(old.at)>=0&&now-Date.parse(old.at)<5*60000)return {...report,status:'CACHED'};}

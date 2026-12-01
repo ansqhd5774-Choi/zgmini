@@ -59,6 +59,7 @@ export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=
   }
   if(now-at>WINDOW_MS)continue;
   for(const [host,request] of Object.entries(obj.providers)){
+   if(host.toLowerCase()==='data.alpaca.markets')continue; // Owner-retired provider; preserve raw logs.
    if(!PUBLIC_HOST(host)||!request||!integer(request.requests)||request.requests<=0||
      !request.statuses||typeof request.statuses!=='object'||Array.isArray(request.statuses)){
     invalidEvents++;continue;
@@ -101,6 +102,7 @@ export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=
      invalidEndpointEvents++;continue;
     }
     for(const [host,routes] of Object.entries(record.endpointPaths).slice(0,128)){
+     if(host.toLowerCase()==='data.alpaca.markets')continue; // Owner-retired provider; preserve raw logs.
      if(!PUBLIC_HOST(host)||!routes||typeof routes!=='object'||Array.isArray(routes)){
       invalidEndpointEvents++;continue;
      }
@@ -134,6 +136,7 @@ export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=
     continue;
    }
    for(const [host,routes] of Object.entries(record.endpointPaths).slice(0,128)){
+    if(host.toLowerCase()==='data.alpaca.markets')continue; // Owner-retired provider; preserve raw logs.
     const key=record.at+'|'+host;
     if(!hostEventRequests.has(key)||matched.has(key)||!routes||
        typeof routes!=='object'||Array.isArray(routes)){invalidEndpointEvents++;continue;}

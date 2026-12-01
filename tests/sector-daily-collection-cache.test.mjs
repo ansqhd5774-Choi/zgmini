@@ -26,13 +26,17 @@ test('retired R10 stock collector never fetches new target dates or changes its 
  assert.deepEqual(fs.readdirSync(dir).sort(),['group-1.json','incremental-checkpoint.json']);
  assert.equal(fs.existsSync(path.join(base,'alpaca-quota-ledger.json')),false);
 });
-test('ETF collector fetches a new target date within 20 hours and caches the completed target',async t=>{
- const base=fixture(t),series=Object.fromEntries(SECTOR_FEAR_GREED_R3_BENCHMARKS.map(x=>[x,[{date:'2026-10-09',close:100,volume:10}]]));
- write(base,'local-sector-fear-greed-r1-iex-price-history.json',{series});
- write(base,'local-sector-fear-greed-r3-etf-incremental-last-run.json',{checkedAt,storageVerified:true,requestEnd:'2026-10-14'});
- let calls=0;const fetchImpl=async url=>{calls++;assert.equal(new URL(url).searchParams.get('end'),'2026-10-15T23:59:59Z');return Response.json({bars:Object.fromEntries(SECTOR_FEAR_GREED_R3_BENCHMARKS.map(x=>[x,[{t:'2026-10-09T04:00:00Z',c:100,v:10},{t:'2026-10-15T04:00:00Z',c:101,v:12}]]))});};
- const out=await collectSectorFearGreedR3EtfIncremental(base,{now,fetchImpl});assert.equal(out.commonLatest,'2026-10-15');assert.equal(calls,1);
- assert.equal((await collectSectorFearGreedR3EtfIncremental(base,{now:now+1000,fetchImpl})).status,'CACHED');assert.equal(calls,1);
+test('retired ETF collector never refreshes or retries an expired cache',async t=>{
+ const base=fixture(t),name='local-sector-fear-greed-r3-etf-incremental-last-run.json';
+ write(base,name,{checkedAt,storageVerified:true,requestEnd:'2026-10-14'});
+ const before=fs.readFileSync(path.join(base,name),'utf8');
+ let calls=0;const fetchImpl=async()=>{calls++;throw Error('unexpected provider call');};
+ for(const at of [now,now+1000,now+21*3600000]){
+  const out=await collectSectorFearGreedR3EtfIncremental(base,{now:at,fetchImpl});
+  assert.equal(out.status,'EXCLUDED_BY_USER');assert.equal(out.providerRequests,0);
+ }
+ assert.equal(calls,0);assert.equal(fs.readFileSync(path.join(base,name),'utf8'),before);
+ assert.equal(fs.existsSync(path.join(base,'alpaca-quota-ledger.json')),false);
 });
 test('retired R10 stock collector preserves prior failure without a retry',async t=>{
  const base=fixture(t);fs.mkdirSync(path.join(base,'asset-r10-alpaca'));
