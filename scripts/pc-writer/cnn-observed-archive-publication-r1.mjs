@@ -75,7 +75,14 @@ export async function publishCnnCurrent(local,remote,db){
  const read=async()=>(await remote.query(db,"SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'",[key])).results?.[0];
  const previous=await read();
  const exact=actual=>actual?.stored_at===row.stored_at&&actual.body===row.body;
- const newer=actual=>actual?.stored_at>row.stored_at&&Date.parse(JSON.parse(actual.body).observedAt)>=Date.parse(body.observedAt);
+ const newer=actual=>{
+  if(!(actual?.stored_at>row.stored_at))return false;
+  const observed=JSON.parse(actual.body);
+  const remoteAt=Date.parse(observed.observedAt),localAt=Date.parse(body.observedAt);
+  if(remoteAt===localAt&&(!Number.isFinite(observed.score)||!Object.is(observed.score,body.score)))
+   throw Error('CNN_CURRENT_REMOTE_NEWER_SOURCE_MISMATCH');
+  return remoteAt>=localAt;
+ };
  if(exact(previous))return {status:'VERIFIED',storedAt:row.stored_at,writes:0};
  if(newer(previous))return {status:'REMOTE_NEWER_PRESERVED',storedAt:previous.stored_at,writes:0};
  if(previous&&(previous.stored_at>=row.stored_at||Date.parse(JSON.parse(previous.body).observedAt)>Date.parse(body.observedAt)))throw Error('CNN_CURRENT_PREIMAGE_CONFLICT');

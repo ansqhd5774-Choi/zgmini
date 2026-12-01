@@ -237,6 +237,24 @@ test('CNN current CAS cannot overwrite a concurrently published newer observatio
  assert.equal(r.status,'REMOTE_NEWER_PRESERVED');
  assert.deepEqual(f.rows.get('current'),newer);assert.deepEqual(f.writes,[]);
 });
+test('CNN newer remote storage cannot conceal same observedAt with distinct fractional score',async()=>{
+ const f=minutePublicationFixture();
+ const original=JSON.parse(f.current.body);
+ const newer={body:JSON.stringify(verified(original.observedAt,original.score+0.03125)),stored_at:f.current.stored_at+60000};
+ f.rows.set('current',newer);
+ await assert.rejects(()=>publishCnnCurrent(f.local,f.remote,'core'),/CNN_CURRENT_REMOTE_NEWER_SOURCE_MISMATCH/);
+ assert.deepEqual(f.rows.get('current'),newer);
+ assert.equal(f.writes.length,0);
+});
+test('CNN post-CAS newer same-time divergent score is not reported as preserved',async()=>{
+ const f=minutePublicationFixture();
+ const original=JSON.parse(f.current.body);
+ const newer={body:JSON.stringify(verified(original.observedAt,original.score+0.03125)),stored_at:f.current.stored_at+60000};
+ f.remote.request=async()=>{f.rows.set('current',newer);};
+ await assert.rejects(()=>publishCnnCurrent(f.local,f.remote,'core'),/CNN_CURRENT_REMOTE_NEWER_SOURCE_MISMATCH/);
+ assert.deepEqual(f.rows.get('current'),newer);
+ assert.equal(f.writes.length,0);
+});
 test('CNN unknown write is verified by readback, equal-time conflict stops without overwrite',async()=>{
  const f=minutePublicationFixture();
  const request=f.remote.request.bind(f.remote);
