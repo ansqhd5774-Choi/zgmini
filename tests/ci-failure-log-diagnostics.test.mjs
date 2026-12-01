@@ -34,6 +34,7 @@ test('classifies known failure signatures without returning raw diagnostics',()=
   ['npm ERR! code ETARGET\nNo matching version found for pkg@99','NPM_PACKAGE_NOT_FOUND'],
   ['FetchError: request failed ECONNRESET','TRANSIENT_NETWORK_FAILURE'],
   ['upstream returned HTTP 503 Service Unavailable','TRANSIENT_HTTP_FAILURE'],
+  ['upstream returned HTTP 429 Too Many Requests','RATE_LIMITED_RESPONSE'],
   ['tests/a.mjs\nParsing error: Invalid character','ESLINT_PARSE_ERROR'],
   ['src/a.ts(4,2): error TS2345: bad type','TYPESCRIPT_DIAGNOSTIC'],
   ['AssertionError [ERR_ASSERTION]: expected 1 got 2','NODE_TEST_ASSERTION'],

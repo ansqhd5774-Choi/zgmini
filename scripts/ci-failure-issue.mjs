@@ -38,6 +38,23 @@ export function recommendedNextAction(stage){
  };
  return actions[stage]??actions.WORKFLOW_OTHER;
 }
+const RETRYABLE_LOG_SIGNALS=new Set(['TRANSIENT_NETWORK_FAILURE','TRANSIENT_HTTP_FAILURE']);
+export function boundedRetryEligibility({workflow,runAttempt,conclusion,failedStepName,failedStepCount,diagnostics}){
+ const eligibleSteps=new Set([
+  'Install locked dependencies',
+  'Identify and read previous main bundle evidence',
+  'Audit production dependency vulnerabilities (high or critical)'
+ ]);
+ return workflow==='Node.js CI'&&runAttempt===1&&conclusion==='failure'&&
+  eligibleSteps.has(failedStepName)&&failedStepCount===1&&
+  Array.isArray(diagnostics)&&diagnostics.length===1&&
+  diagnostics[0]?.state==='CLASSIFIED'&&diagnostics[0]?.confidence==='HIGH'&&
+  diagnostics[0]?.category==='TRANSIENT_INFRASTRUCTURE'&&
+  RETRYABLE_LOG_SIGNALS.has(diagnostics[0]?.signal);
+}
+export const boundedRetryMarkerFor=(runId,attempt,jobId)=>
+ '<!-- zgmini-ci-bounded-retry:'+runId+':'+attempt+':'+jobId+' -->';
+
 export const keyFor=(workflow,job,step)=>createHash('sha256')
  .update(JSON.stringify([workflow,job,step])).digest('hex').slice(0,24);
 export const markerFor=key=>'<!-- zgmini-ci-failure:'+key+' -->';
@@ -106,7 +123,7 @@ async function recentClosedIssues(request){
  }catch{return [];}
 }
 
-export async function triage({event,repository=REPO,request,readJobLog}){
+export async function triage({event,repository=REPO,request,readJobLog,rerunFailedJob}){
  if(typeof request!=='function')fail('IO_MISSING');
  const run=event?.workflow_run;
  if(event?.action!=='completed'||event.repository?.full_name!==REPO||
@@ -174,6 +191,25 @@ export async function triage({event,repository=REPO,request,readJobLog}){
  }
  let closedHistory;
  const results=[];
+ const postRetryResult=async(issueNumber,incident,retryMarker)=>{
+  if(!retryMarker||typeof rerunFailedJob!=='function')return null;
+  let requested=false;
+  try{requested=(await rerunFailedJob(incident.job.id))===true;}catch{}
+  const resultMarker='<!-- zgmini-ci-bounded-retry-result:'+run.id+':'+run.run_attempt+':'+incident.job.id+' -->';
+  const note=[resultMarker,'**제한 재실행 결과**',
+   '- Job ID: '+incident.job.id,
+   '- Result: '+(requested?'REQUESTED':'REQUEST_NOT_ACCEPTED'),
+   '- Policy: Node.js CI, 1회 한정, high-confidence transient network/gateway signature only',
+   '- Follow-up: attempt 2에서는 자동 재실행하지 않습니다.'].join('\n');
+  try{
+   const posted=await request('issues/'+issueNumber+'/comments',{method:'POST',body:{body:note}});
+   if(!goodId(posted?.id))return requested?'REQUESTED_NOTE_UNVERIFIED':'REQUEST_NOT_ACCEPTED';
+   const confirmed=await request('issues/comments/'+posted.id);
+   if(confirmed?.id!==posted.id||!String(confirmed.body??'').includes(resultMarker))
+    return requested?'REQUESTED_NOTE_UNVERIFIED':'REQUEST_NOT_ACCEPTED';
+  }catch{return requested?'REQUESTED_NOTE_UNVERIFIED':'REQUEST_NOT_ACCEPTED';}
+  return requested?'REQUESTED':'REQUEST_NOT_ACCEPTED';
+ };
  for(const incident of cases){
   const marker=markerFor(incident.key);
   const receipt='<!-- zgmini-ci-run:'+run.id+':'+run.run_attempt+
@@ -182,7 +218,12 @@ export async function triage({event,repository=REPO,request,readJobLog}){
   const legacy=openIssues.find(i=>i.body.includes(incident.legacyMarker));
   const stageMarker=stageMarkerFor(stageKeyFor(run.name,incident.jobName,incident.stepName,incident.stage));
   const openGateObservations=openIssues.filter(i=>typeof i.body==='string'&&i.body.includes(stageMarker)).length+1;
-  const evidence=[receipt,stageMarker,'**CI 실패 관측 (원인 미확정, 실행별 독립 사건)**',
+  const sameJobCases=cases.filter(item=>item.job.id===incident.job.id);
+  const retryEligible=boundedRetryEligibility({workflow:run.name,runAttempt:run.run_attempt,
+   conclusion:run.conclusion,failedStepName:incident.stepName,failedStepCount:sameJobCases.length,
+   diagnostics:sameJobCases.map(item=>item.logDiagnostic)});
+  const retryMarker=retryEligible?boundedRetryMarkerFor(run.id,run.run_attempt,incident.job.id):'';
+  const evidence=[receipt,stageMarker,retryMarker,'**CI 실패 관측 (원인 미확정, 실행별 독립 사건)**',
    '- Workflow: '+clean(run.name),'- Job: '+incident.jobName,
    '- Job ID: '+incident.job.id,'- Step: '+incident.stepName,
    '- Step number: '+incident.stepNumber,'- Failure stage: '+incident.stage,
@@ -191,6 +232,7 @@ export async function triage({event,repository=REPO,request,readJobLog}){
    '- Log signal confidence: '+incident.logDiagnostic.confidence+' (signature only; not independent root-cause proof)',
    '- Same-gate open observations: '+openGateObservations+' (same workflow/job/step/stage only; root cause not established)',
    '- Recommended next action: '+incident.nextAction,
+   '- Bounded recovery: '+(retryEligible?'ONE_JOB_RERUN_ELIGIBLE':'NOT_ELIGIBLE'),
    '- Conclusion: '+run.conclusion,
    '- Run: '+runUrl,'- Attempt: '+run.run_attempt,
    '- HEAD: '+String.fromCharCode(96)+run.head_sha+String.fromCharCode(96),
@@ -214,7 +256,8 @@ export async function triage({event,repository=REPO,request,readJobLog}){
    if(confirmed?.id!==posted.id||typeof confirmed.body!=='string'||
       !confirmed.body.includes(receipt)||!confirmed.body.includes(runUrl))
      fail('ISSUE_COMMENT_READBACK');
-   results.push({state:'COMMENTED',issue:found.number});continue;
+   const recovery=await postRetryResult(found.number,incident,retryMarker);
+   results.push({state:'COMMENTED',issue:found.number,...(recovery?{recovery}: {})});continue;
   }
   // A closed Issue with both exact identity markers is a replay, not a new incident.
   if(!closedHistory)closedHistory=await recentClosedIssues(request);
@@ -236,7 +279,8 @@ export async function triage({event,repository=REPO,request,readJobLog}){
   const check=await request('issues/'+created.number);
   if(check?.number!==created.number||!check?.body?.includes(marker))fail('ISSUE_CREATE_READBACK');
   openIssues.push({number:created.number,body:check.body,user:{login:'github-actions[bot]'}});
-  results.push({state:'CREATED',issue:created.number});
+  const recovery=await postRetryResult(created.number,incident,retryMarker);
+  results.push({state:'CREATED',issue:created.number,...(recovery?{recovery}: {})});
  }
  return results.length===1?results[0]:{state:'MULTIPLE_INCIDENTS',incidents:results};
 }
@@ -266,7 +310,15 @@ export async function main(env=process.env,fetcher=fetch){
   const archive=Buffer.from(await response.arrayBuffer());
   return archive.length<=32*1024*1024?archive:null;
  };
- const result=await triage({event,request,readJobLog});
+ const rerunFailedJob=async jobId=>{
+  const response=await fetcher('https://api.github.com/repos/'+REPO+'/actions/jobs/'+jobId+'/rerun',{
+   method:'POST',headers:{accept:'application/vnd.github+json',
+    authorization:'Bearer '+env.GITHUB_TOKEN,'x-github-api-version':'2022-11-28'},
+   signal:AbortSignal.timeout(18000)
+  });
+  return response.status===201;
+ };
+ const result=await triage({event,request,readJobLog,rerunFailedJob});
  console.log(JSON.stringify(result));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)

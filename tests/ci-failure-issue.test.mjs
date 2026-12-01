@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {REPO,WORKFLOWS,triage,markerFor,caseKeyFor,classifyFailureStage,recommendedNextAction,stageKeyFor,stageMarkerFor} from '../scripts/ci-failure-issue.mjs';
+import {REPO,WORKFLOWS,triage,markerFor,caseKeyFor,classifyFailureStage,recommendedNextAction,stageKeyFor,stageMarkerFor,boundedRetryEligibility,boundedRetryMarkerFor} from '../scripts/ci-failure-issue.mjs';
 
 const event=(overrides={})=>({
  action:'completed',repository:{full_name:REPO,private:false},
@@ -90,7 +90,7 @@ test('tracked workflows and intake permission are fixed, without schedule or PC 
  for(const name of WORKFLOWS)assert.ok(yml.includes("'"+name+"'"));
  assert.match(yml,/workflow_run:/);
  assert.match(yml,/issues: write/);
- assert.match(yml,/actions: read/);
+ assert.match(yml,/actions: write/);
  assert.match(yml,/ref: main/);
  assert.doesNotMatch(yml,/schedule:|issue_comment:|workflow_dispatch:|pc-job\.yml/);
 });
@@ -531,4 +531,79 @@ test('unavailable failed-step logs preserve metadata-only intake instead of fail
  assert.deepEqual(result,{state:'CREATED',issue:6200});
  const post=f.calls.find(x=>x.resource==='issues'&&x.method==='POST');
  assert.match(post.body.body,/- Log signal: LOG_ARCHIVE_UNAVAILABLE/);
+});
+
+
+test('bounded retry permits only one high-confidence transient Node CI failure',()=>{
+ const network={state:'CLASSIFIED',signal:'TRANSIENT_NETWORK_FAILURE',category:'TRANSIENT_INFRASTRUCTURE',confidence:'HIGH'};
+ const gateway={state:'CLASSIFIED',signal:'TRANSIENT_HTTP_FAILURE',category:'TRANSIENT_INFRASTRUCTURE',confidence:'HIGH'};
+ const rate={state:'CLASSIFIED',signal:'RATE_LIMITED_RESPONSE',category:'RATE_LIMITED',confidence:'HIGH'};
+ const assertion={state:'CLASSIFIED',signal:'NODE_TEST_ASSERTION',category:'REGRESSION_ASSERTION',confidence:'HIGH'};
+ const eligible={workflow:'Node.js CI',runAttempt:1,conclusion:'failure',failedStepName:'Install locked dependencies',failedStepCount:1,diagnostics:[network]};
+ assert.equal(boundedRetryEligibility(eligible),true);
+ assert.equal(boundedRetryEligibility({...eligible,diagnostics:[gateway]}),true);
+ assert.equal(boundedRetryEligibility({...eligible,diagnostics:[rate]}),false);
+ assert.equal(boundedRetryEligibility({...eligible,diagnostics:[assertion]}),false);
+ assert.equal(boundedRetryEligibility({...eligible,runAttempt:2}),false);
+ assert.equal(boundedRetryEligibility({...eligible,runAttempt:1,conclusion:'timed_out'}),false);
+ assert.equal(boundedRetryEligibility({...eligible,failedStepCount:2,diagnostics:[network,network]}),false);
+ assert.equal(boundedRetryEligibility({...eligible,workflow:'CodeQL JavaScript TypeScript'}),false);
+ assert.equal(boundedRetryEligibility({...eligible,failedStepName:'Regression tests'}),false);
+ assert.equal(boundedRetryEligibility({...eligible,diagnostics:[{...network,confidence:'MEDIUM'}]}),false);
+ assert.equal(boundedRetryMarkerFor(123456,1,87),'<!-- zgmini-ci-bounded-retry:123456:1:87 -->');
+});
+
+test('one eligible transient job requests exactly one bounded rerun after incident evidence is written',async()=>{
+ const zlib=await import('node:zlib');
+ const name=Buffer.from('check/2_Install locked dependencies.txt');
+ const plain=Buffer.from('FetchError: request failed ECONNRESET');
+ const compressed=zlib.deflateRawSync(plain);
+ const local=Buffer.alloc(30);local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(20,4);
+ local.writeUInt16LE(8,8);local.writeUInt32LE(compressed.length,18);
+ local.writeUInt32LE(plain.length,22);local.writeUInt16LE(name.length,26);
+ const localBytes=Buffer.concat([local,name,compressed]);
+ const central=Buffer.alloc(46);central.writeUInt32LE(0x02014b50,0);
+ central.writeUInt16LE(20,4);central.writeUInt16LE(20,6);central.writeUInt16LE(8,10);
+ central.writeUInt32LE(compressed.length,20);central.writeUInt32LE(plain.length,24);
+ central.writeUInt16LE(name.length,28);central.writeUInt32LE(0,42);
+ const directory=Buffer.concat([central,name]);
+ const end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50,0);
+ end.writeUInt16LE(1,8);end.writeUInt16LE(1,10);
+ end.writeUInt32LE(directory.length,12);end.writeUInt32LE(localBytes.length,16);
+ const archive=Buffer.concat([localBytes,directory,end]);
+ const f=fixture();let reruns=0,issueEvidence=false;
+ const request=async(resource,options={})=>{
+  if(resource==='actions/runs/123456/attempts/1/jobs?per_page=100')
+   return {total_count:1,jobs:[{id:87,name:'source-check',conclusion:'failure',
+    steps:[{number:2,name:'Install locked dependencies',conclusion:'failure'}]}]};
+  const response=await f.request(resource,options);
+  if(resource==='issues/6200'&&options.method!=='POST'){
+   issueEvidence=true;
+   return {number:6200,body:markerFor(caseKeyFor(WORKFLOWS[0],'source-check',
+    'Install locked dependencies',123456,1,87,2))+'\\ncreated',
+    user:{login:'github-actions[bot]'}};
+  }
+  return response;
+ };
+ const result=await triage({event:event(),request,
+ readJobLog:async()=>archive,rerunFailedJob:async jobId=>{
+  assert.equal(jobId,87);
+  assert.equal(issueEvidence,true,'incident evidence must be durable before rerun');
+  reruns++;return true;
+ }});
+ assert.equal(result.state,'CREATED');
+ assert.equal(result.recovery,'REQUESTED');
+ assert.equal(reruns,1);
+ const recoveryNote=f.calls.find(c=>c.resource==='issues/6200/comments'&&c.method==='POST');
+ assert.ok(recoveryNote);
+ assert.match(recoveryNote.body.body,/Result: REQUESTED/);
+ assert.match(recoveryNote.body.body,/attempt 2에서는 자동 재실행하지 않습니다/);
+});
+
+test('failed or non-transient diagnosis never calls the rerun callback',async()=>{
+ const f=fixture();let reruns=0;
+ const result=await triage({event:event(),request:f.request,
+  readJobLog:async()=>null,rerunFailedJob:async()=>{reruns++;return true;}});
+ assert.equal(result.state,'CREATED');
+ assert.equal(reruns,0);
 });
