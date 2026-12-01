@@ -140,3 +140,10 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - `tools/w06-local-a-receipt-readonly.mjs`는 로컬 전용이며 정규식 토큰 검사는 공개 허용 목록과 동일하지 않다. `controller/common.mjs`의 publicPcReportProjection은 모든 상세 code를 고정 REDACTED로 바꾼다. 따라서 reader 등록만으로는 원격 상세 결과가 전달되지 않는다. #5200 공통 담당은 고정 사례 신원 검증과 비민감 유한 분류/boolean을 기존 인증 전달 계약 내에서 설계하고, 공개 범위 확대는 조건부 효과로 별도 구분한다. 원문/임의 문자열/비밀 노출 금지.
 - 최신 [Owner 승인 정책](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/owner-approval-policy.md)에 따라 일반 코드/PR/A/B는 추가 Owner 승인·승인 PR 대기 없이 담당자가 기술 명세를 준비한다. 정확한 source, preimage, CAS, Claim, 백업/복구 및 인증은 유지한다. 과거 R3의 신규 승인 대기 표현은 이 정본으로 대체한다. 권한 확대/공개 확대/핵심 보호 변경 등 조건부 효과는 일반 B로 우회하지 않는다.
 - W06는 공통 담당에게 위 구체적 기존 구현 선례와 전달 경계 인계 후 실제 receipt를 받아 R3-04를 수행한다. 신규 실행, 설치 및 종단 검증은 이번 조사에서 미실행. 기존 65% 관리 진행률 유지.
+
+### R3-03→04 고정 원본 조회 기능 Main 통합 — #5240 (2026-12-02)
+- 제어 Main [PR #5240](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5240) **MERGED** `655a458e05998a00ab9dbc137a0c2eecb7d404ad` (재조회 확인). 구현 브랜치 `codex/w06-fixed-receipt-readonly-20261202` HEAD `2580c575f540a571a159da592aa100d0c7fbbb49`. 기존 2 request ledger 및 3 RESULT만 고정 조회하는 self-contained Controller parser, `operations.mjs` 연결, `config/operations.json` A/light/60초 등록, 5개 고정 fixture 테스트.
+- 정확 PR HEAD의 기존 CI 5/5 SUCCESS: Runs `46713513999,46713513934,46713513923,46713513918,46713513963`. 초기 `CONTROLLER_IMPORT_MISSING`은 컨트롤러 외부 tools import가 설치 closure를 위반한 것으로 확인했고 내부 parser로 수정 후 기존 focused regression PASS. 이전 실패를 가리지 않고 원본 CI 이력을 유지.
+- **완료 경계**: 소스 Main 등록 및 GitHub CI 완료. 기존 운영 PC 설치 source/Manifest·선택 B 적용·A 원본 회수·CNN 내부 SQLite↔D1↔API는 **미완료**. Main 등록을 독립 Watchdog의 live 설치로 간주하지 않는다. 공개 projection은 기존 상세 코드 REDACTED이며 공개 원격 진단 분류 전달은 아직 지원하지 않는다.
+- #5200 공통 담당의 다음: 최신 설치 실제 SHA 및 preimage/target import closure, 정확 allowFiles를 검증한 후 기존 인증 B/CAS/백업·복구·사후검사 경로로 필요한 최소 설치; 신규 고유 A를 등록 operation에만 단회 접수하여 과거 2 ledger/3 RESULT를 원본 재실행 없이 읽기. 공개 분류가 요구되면 기존 보호정책의 조건부 효과를 명시해 별도로 검증한다. W06 담당은 확인 가능한 비민감 결과를 받아 동일 observedAt/score 종단 판정.
+- 이전 #5194/#5218 요청 재제출 0. 사용자 CMD 강제 0. 기능 운영 원본 조회 증거 0건. R3 관리 진행률 65% 유지(아직 R3-04 미완료).
