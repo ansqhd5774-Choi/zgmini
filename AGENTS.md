@@ -1,3 +1,7 @@
+## 2026-12-02 Owner 승인 면제 — 현행 우선 정책
+
+코드·PR·Issue·A급 조회/진단·B급 쓰기/설치/갱신은 별도 Owner 승인 없이 진행한다. 실제 관리자/보안 변경, 새로운 고위험 효과·권한 확대, 공개 범위 확대·민감정보 노출, 핵심 보호 변경만 조건부 결정을 적용한다. 호출자 인증, 정확한 효과 명세, 무결성, CAS, 단회 실행, 백업/복구 및 데이터 이용권은 유지한다. 기술적 증거 부족을 인간 승인 요구로 바꾸지 않는다. 아래 역사적 승인 대기 문구는 현행 면제 업무의 선행조건이 아니다. 기존 산식·데이터·운영 계약을 임의 변경할 권한을 부여하지 않는다. [공식 정책 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/owner-approval-policy.md)과 [PR #5234 사례](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/owner-approval-pr5234-case.md)를 재사용한다. Main 소스 반영과 실제 PC 설치·실행 증거는 구분한다.
+
 ## 저장소·담당 소속 — 2026-11-23 사용자 지정
 
 프로세스 총괄은 **`zgmini` / `codex/controller-ops-lessons-20261105`**, **본체 이슈·PR 담당자**는 **`zgmini` / `codex/issues-lifecycle-manager-20261123`**, **PC 제어 이슈·PR 담당자**는 **`zgmini-pc-control` / `codex/issues-lifecycle-manager-20261118`**, 자동화 담당자는 **`zgmini-pc-control` / `codex/pc-automation-process-improvement-20261119`**에 소속된다. [역할 정본](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/REPOSITORY_ROLES.md)을 따른다. 아래 과거 소속·호칭과 충돌하면 이 결정을 우선한다. 업무 소속과 실제 코드 변경 저장소는 구분하며 기존 승인·운영 보호·기능 담당자의 독립 작업은 유지한다. 새 승인 Gate를 추가하지 않는다.
