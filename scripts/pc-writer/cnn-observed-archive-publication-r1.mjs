@@ -8,7 +8,28 @@ export async function publishCnnObservedArchive(local,remote,db,{maxDaysPerRun=2
  if(!rows.length)return {status:'PENDING',storedDays:0,publishedDays:0,deferredDays:0};
  const old=(await remote.query(db,"SELECT snapshot_key,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=?",[CNN_OBSERVED_ARCHIVE_KEY])).results ?? [];
  const remoteDates=new Map(old.map(row=>[row.snapshot_key,row.stored_at]));
- const pending=rows.filter(row=>!(remoteDates.has(row.snapshot_key) && remoteDates.get(row.snapshot_key)>=row.stored_at));
+ // Metadata-only stored_at comparisons do not prove the D1 archive matches.
+ // Read back all rows that would otherwise be skipped before reporting VERIFIED.
+ // A newer remote timestamp requires a separate, source-aware reconcile, never
+ // a blind overwrite or implicit success.
+ const pending=[];
+ for(const row of rows){
+  let body;
+  try{body=JSON.parse(row.body);}catch{throw Error('CNN_ARCHIVE_LOCAL_INVALID');}
+  if(body?.version!==CNN_OBSERVED_ARCHIVE_VERSION||body.date!==row.snapshot_key||
+     !Array.isArray(body.observations))
+   throw Error('CNN_ARCHIVE_LOCAL_INVALID');
+  const remoteAt=remoteDates.get(row.snapshot_key);
+  if(remoteAt===undefined||remoteAt<row.stored_at){pending.push(row);continue;}
+  const actual=(await remote.query(db,
+   "SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key=?",
+   [CNN_OBSERVED_ARCHIVE_KEY,row.snapshot_key])).results?.[0];
+  if(!actual)throw Error('CNN_ARCHIVE_SKIPPED_READBACK_MISSING');
+  if(actual.stored_at>row.stored_at)
+   throw Error('CNN_ARCHIVE_REMOTE_NEWER_RECONCILE_REQUIRED');
+  if(actual.stored_at!==row.stored_at||actual.body!==row.body)
+   throw Error('CNN_ARCHIVE_SKIPPED_BODY_MISMATCH');
+ }
  let published=0;
  for(const row of pending.slice(0,maxDaysPerRun)){
   const body=JSON.parse(row.body);
