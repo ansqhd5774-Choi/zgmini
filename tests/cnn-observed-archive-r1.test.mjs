@@ -63,7 +63,7 @@ test('publish only score archive daily rows with verified D1 readback',async()=>
  const local={prepare(){return {bind(){return this},async all(){return {results:[{snapshot_key:'2026-10-31',body:payload,stored_at:t}]}}}}};
  const remote={
   async query(db,sql,params){
-   if(sql.includes('SELECT snapshot_key,stored_at'))return {results:[...remoteRows].map(([snapshot_key,row])=>({snapshot_key,stored_at:row.stored_at}))};
+   if(sql.includes('SELECT snapshot_key,body,stored_at'))return {results:[...remoteRows].map(([snapshot_key,row])=>({snapshot_key,body:row.body,stored_at:row.stored_at}))};
    return {results:remoteRows.has(params[1])?[remoteRows.get(params[1])]:[]};
   },
   async request(db,statements){
@@ -154,7 +154,7 @@ function minutePublicationFixture(){
  const local={prepare(sql){assert.match(sql,/kind='output'/);return {bind(key){assert.ok(['fear-greed','fear-greed-observed'].includes(key));return {async first(){assert.equal(key,'fear-greed');return current},async all(){assert.equal(key,'fear-greed-observed');return {results:[archive]}}}}}}};
  const remote={async query(db,sql,params){
   assert.equal(db,'core');
-  if(sql.includes('SELECT snapshot_key,stored_at'))return {results:rows.has(date)?[{snapshot_key:date,stored_at:rows.get(date).stored_at}]:[]};
+  if(sql.includes('SELECT snapshot_key,body,stored_at'))return {results:rows.has(date)?[{snapshot_key:date,body:rows.get(date).body,stored_at:rows.get(date).stored_at}]:[]};
   const key=params[0]==='fear-greed'?'current':params[1];
   return {results:rows.has(key)?[rows.get(key)]:[]};
  },async request(db,[statement]){
@@ -255,9 +255,10 @@ test('skipped D1 archive day with identical stored_at but different score is nev
  const local={prepare:()=>({bind:()=>({all:async()=>({results:[{snapshot_key:date,body:localBody,stored_at:t}]})})})};
  const remote={
   query:async(db,sql,params)=>{
-   if(sql.includes('SELECT snapshot_key,stored_at'))return {results:[{snapshot_key:date,stored_at:t}]};
-   readbacks++;assert.deepEqual(params,['fear-greed-observed',date]);
-   return {results:[{body:remoteBody,stored_at:t}]};
+   assert.match(sql,/SELECT snapshot_key,body,stored_at/);
+   assert.deepEqual(params,['fear-greed-observed']);
+   readbacks++;
+   return {results:[{snapshot_key:date,body:remoteBody,stored_at:t}]};
   },
   request:async()=>{writes++;}
  };
@@ -272,22 +273,35 @@ test('remote-newer archive day stops for source-aware reconciliation without wri
  const local={prepare:()=>({bind:()=>({all:async()=>({results:[{snapshot_key:date,body,stored_at:t}]})})})};
  const remote={
   query:async(db,sql)=>{
-   if(sql.includes('SELECT snapshot_key,stored_at'))return {results:[{snapshot_key:date,stored_at:t+60000}]};
-   return {results:[{body,stored_at:t+60000}]};
+   assert.match(sql,/SELECT snapshot_key,body,stored_at/);
+   return {results:[{snapshot_key:date,body,stored_at:t+60000}]};
   },
   request:async()=>{writes++;}
  };
  await assert.rejects(()=>publishCnnObservedArchive(local,remote,'core'),/CNN_ARCHIVE_REMOTE_NEWER_RECONCILE_REQUIRED/);
  assert.equal(writes,0);
 });
-test('metadata-only D1 archive row that disappeared cannot silently pass',async()=>{
- const t=Date.parse('2026-10-31T20:00:00Z'),date='2026-10-31';
- const body=JSON.stringify(mergeCnnArchivedDay(null,date,[point('2026-10-31T20:00:00Z',17.9)],t).body);
- const local={prepare:()=>({bind:()=>({all:async()=>({results:[{snapshot_key:date,body,stored_at:t}]})})})};
+test('bulk D1 archive read checks many skipped dates without per-day network fanout',async()=>{
+ const t=Date.parse('2026-10-31T20:00:00Z');
+ const dates=['2026-10-30','2026-10-31','2026-11-01'];
+ const rows=dates.map(day=>{
+  const stored_at=t;
+  const body=JSON.stringify({version:CNN_OBSERVED_ARCHIVE_VERSION,date:day,
+   observations:[{observedAt:day+'T18:00:00.000Z',score:17.9125}]});
+  return {snapshot_key:day,body,stored_at};
+ });
+ let queries=0,writes=0;
+ const local={prepare:()=>({bind:()=>({all:async()=>({results:rows})})})};
  const remote={
-  query:async(db,sql)=>sql.includes('SELECT snapshot_key,stored_at')?
-   {results:[{snapshot_key:date,stored_at:t}]}:{results:[]},
-  request:async()=>assert.fail('missing prior D1 row must not be overwritten here')
+  query:async(db,sql,params)=>{queries++;
+   assert.match(sql,/SELECT snapshot_key,body,stored_at/);
+   assert.deepEqual(params,['fear-greed-observed']);
+   return {results:rows};
+  },
+  request:async()=>{writes++;}
  };
- await assert.rejects(()=>publishCnnObservedArchive(local,remote,'core'),/CNN_ARCHIVE_SKIPPED_READBACK_MISSING/);
+ const outcome=await publishCnnObservedArchive(local,remote,'core');
+ assert.deepEqual(outcome,{status:'VERIFIED',storedDays:3,publishedDays:0,deferredDays:0});
+ assert.equal(queries,1,'already stored dates are checked in a single D1 bulk read');
+ assert.equal(writes,0);
 });
