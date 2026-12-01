@@ -11,7 +11,7 @@ on:
     types: [completed]
 permissions:
   contents: read
-  actions: read
+  actions: write # one bounded rerun only for verified transient Node CI failures
   issues: write
 # GitHub documents concurrency.queue; actionlint 1.7.12 wrongly flags the key.
 # The changed-workflow CI independently validates queue values before a narrow waiver.
