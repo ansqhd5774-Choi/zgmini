@@ -305,3 +305,64 @@ test('bulk D1 archive read checks many skipped dates without per-day network fan
  assert.equal(queries,1,'already stored dates are checked in a single D1 bulk read');
  assert.equal(writes,0);
 });
+
+test('CNN archive D1 CAS preserves a concurrent different source revision',async()=>{
+ const date='2026-10-31',t=Date.parse('2026-10-31T20:00:00Z');
+ const make=(score)=>JSON.stringify(mergeCnnArchivedDay(null,date,[point('2026-10-31T19:00:00Z',score)],t).body);
+ const localBody=make(19.9);
+ const before={body:make(17.9),stored_at:t-120000};
+ const concurrent={body:make(18.125),stored_at:t-60000};
+ let remoteRow=before,acceptedWrites=0;
+ const local={prepare:()=>({bind:()=>({all:async()=>({results:[
+  {snapshot_key:date,body:localBody,stored_at:t}]})})})};
+ const remote={
+  query:async(db,sql,params)=>{
+   assert.equal(db,'core');
+   if(sql.includes('SELECT snapshot_key,body,stored_at'))
+    return {results:[{snapshot_key:date,...before}]};
+   assert.deepEqual(params,['fear-greed-observed',date]);
+   return {results:[remoteRow]};
+  },
+  request:async(db,[statement])=>{
+   assert.equal(db,'core');
+   assert.match(statement.sql,/public_feed_snapshots_v1\.stored_at=\? AND public_feed_snapshots_v1\.body=\?/);
+   const [key,day,body,at,preAt,preBody]=statement.params;
+   assert.deepEqual([key,day,preAt,preBody],['fear-greed-observed',date,before.stored_at,before.body]);
+   remoteRow=concurrent; // Simulate another Writer immediately before the CAS UPDATE.
+   if(remoteRow.stored_at===preAt&&remoteRow.body===preBody&&at>remoteRow.stored_at){
+    remoteRow={body,stored_at:at};acceptedWrites++;
+   }
+  }
+ };
+ await assert.rejects(()=>publishCnnObservedArchive(local,remote,'core'),/CNN_ARCHIVE_READBACK_MISMATCH/);
+ assert.equal(acceptedWrites,0);
+ assert.deepEqual(remoteRow,concurrent,'concurrent newer original score must remain unchanged');
+});
+
+test('CNN archive D1 CAS updates when the exact older preimage remains unchanged',async()=>{
+ const date='2026-10-31',t=Date.parse('2026-10-31T20:00:00Z');
+ const make=(score)=>JSON.stringify(mergeCnnArchivedDay(null,date,[point('2026-10-31T19:00:00Z',score)],t).body);
+ const localBody=make(19.9875);
+ let remoteRow={body:make(17.9),stored_at:t-120000},writes=0;
+ const local={prepare:()=>({bind:()=>({all:async()=>({results:[
+  {snapshot_key:date,body:localBody,stored_at:t}]})})})};
+ const remote={
+  query:async(db,sql,params)=>{
+   if(sql.includes('SELECT snapshot_key,body,stored_at'))
+    return {results:[{snapshot_key:date,...remoteRow}]};
+   return {results:[remoteRow]};
+  },
+  request:async(db,[statement])=>{
+   assert.match(statement.sql,/public_feed_snapshots_v1\.stored_at=\? AND public_feed_snapshots_v1\.body=\?/);
+   const [key,day,body,at,preAt,preBody]=statement.params;
+   assert.deepEqual([key,day],['fear-greed-observed',date]);
+   if(remoteRow.stored_at===preAt&&remoteRow.body===preBody&&at>remoteRow.stored_at){
+    remoteRow={body,stored_at:at};writes++;
+   }
+  }
+ };
+ assert.deepEqual(await publishCnnObservedArchive(local,remote,'core'),{
+  status:'VERIFIED',storedDays:1,publishedDays:1,deferredDays:0});
+ assert.deepEqual(remoteRow,{body:localBody,stored_at:t});
+ assert.equal(writes,1);
+});
