@@ -189,3 +189,10 @@ R3는 R1/R2의 미완료 실행 순서를 대체하되 기존 승인·실측 이
 - 새로운 실측 진전은 **아님**. `SOURCE_REGISTERED`와 `OPERATING_INSTALL_UNVERIFIED`를 분리한다. 운영 PC 실 설치 SHA·전체 무결성/closure/manifest 불명, 독립 B·A 미실행, 원본 회수 및 CNN E2E 0/1.
 - 다음 실질 변경 소유자는 공통 #5200 담당: 기존 독립 Controller 등록 기능으로 live installed identity·preimage 회수→정확 import closure/선택 Manifest 검증→필요한 최소 B 설치·postcheck→신규 고유 A 1회로 기존 고정 RESULT 읽기. W06 담당은 그 결과를 기다리기만 하는 대신 공개 API/검증된 기존 UI 증거와 기존 관측시각·점수의 비교 준비를 유지하고, 내부 데이터 증거 수신 후 R3-04 판정한다. Main 소스 등록 자체만으로 무승인 원격 명령·A 실행을 시도하지 않는다.
 - 기존 완료 #1789/#1790와 65% 관리 진행률 유지. 작업계획·이슈 인계 완료가 R3-04 운영 검증 PASS를 의미하지 않는다.
+
+### R3-04 W06 독립 검증 결과 — 공개 조회 경계와 원본 이슈 갱신 (2026-12-02)
+- 본 브랜치 `app/api/fear-greed/observations/route.ts` 및 `tests/r4-cnn-public-observed-route-36.test.mjs` 재검토: 공개 API는 저장형 D1 SELECT-only 읽기, 1D 마지막 실원본 24시간, 1W 원본 기간 조회, 독립 verified check/중복 및 휴일 회귀 구현 확인. 이는 **소스·테스트 존재 확인**이지 이번 차례 신규 CI 실행/운영 실측 PASS가 아니다.
+- 공개 GET `/api/fear-greed/observations?period=1D`, `1W`, `/api/fear-greed` 외부 조회 시 웹 도구 접근 불가 및 별도 실행 환경 DNS 실패. **HTTP 결과를 얻지 못했으므로 공개 API 장애/값 불일치를 단정하지 않는다.** 기존 #1789 Production 신규 current/1D 화면 변화 실증을 그대로 재사용; 이번 도구 한계로 정상 경로를 차단하거나 유료 브라우저로 우회하지 않음.
+- [원본 W06 이슈 #1521 갱신 댓글](https://github.com/ansqhd5774-Choi/zgmini/issues/1521#issuecomment-7321114333): 11/24 과거 Sidecar BLOCKED를 최신 장애 확정으로 재사용하지 않고, 변경된 실증/미검증 범위 및 #5200 공통 설치 경계 정리. 새로운 Writer/Controller 변경이나 원 요청 재실행 없음.
+- 다음 W06 실행은 **공통 #5200의 실제 고정 RESULT 회수 증거 이후** 그 같은 자연 CNN `observedAt` 및 정밀 `score`를 SQLite·D1 공개 current/1D/1W에서 대조하는 것. 저장형 공개 API 직접 조회가 공식 사용 가능한 환경에서 회복되면 같은 시각·점수/응답 source만 기록. 단순 GET 실패·UI fixture·동일 score를 임의 새 원본 증거로 대체하지 않음.
+- 관리 진척 **65% 유지**, 최신 내부 종단 **0/1**, 독립 Controller 신규 실제 설치/실행 미검증. 새로운 운영 또는 서비스 장애의 확인된 원인 코드 없음.
