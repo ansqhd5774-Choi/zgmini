@@ -90,7 +90,7 @@ test('tracked workflows and intake permission are fixed, without schedule or PC 
  for(const name of WORKFLOWS)assert.ok(yml.includes("'"+name+"'"));
  assert.match(yml,/workflow_run:/);
  assert.match(yml,/issues: write/);
- assert.match(yml,/actions: read/);
+ assert.match(yml,/actions: write/);
  assert.match(yml,/ref: main/);
  assert.doesNotMatch(yml,/schedule:|issue_comment:|workflow_dispatch:|pc-job\.yml/);
 });
