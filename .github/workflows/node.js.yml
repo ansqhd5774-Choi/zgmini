@@ -102,12 +102,15 @@ jobs:
       # HTTP 403 on this public personal repo. Read local npm lock diff instead.
       # Advisory evidence only; npm audit retains the existing high/critical gate.
       - name: Review PR npm lockfile changes (local evidence)
+        id: supply_review
         continue-on-error: true
         if: ${{ github.event_name == 'pull_request' && !cancelled() && steps.install.outcome == 'success' }}
-        run: node scripts/ci-supply-chain-review.mjs
+        run: |
+          node scripts/ci-supply-chain-review.mjs
+          node -e 'const r = require("./artifacts/ci-supply-chain-review/report.json"); if (!Number.isSafeInteger(r.changedPackages) || r.changedPackages < 0) throw Error("INVALID_SUPPLY_REPORT"); console.log("has_changes=" + (r.changedPackages > 0))' >> "$GITHUB_OUTPUT"
       - name: Upload PR supply-chain evidence
         continue-on-error: true
-        if: ${{ github.event_name == 'pull_request' && !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.supply_review.outcome == 'success' && steps.supply_review.outputs.has_changes == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: ci-supply-chain-review
