@@ -26,55 +26,12 @@ function withFixture(fn){
  return Promise.resolve().then(()=>fn(base,previous)).finally(()=>fs.rmSync(base,{recursive:true,force:true}));
 }
 
-test('independent ETF CLI shares the 140/min reservation and preserves raw when blocked',()=>withFixture(async(base,previous)=>{
+for(const protectedFetch of [false,true])test('retired ETF collector denies even injected fetch: '+protectedFetch,()=>withFixture(async(base,previous)=>{
  let calls=0;
- const fakeFetch=async()=>{calls++;return new Response('{}',{status:200});};
- const shared=createQuotaFetch({base,originalFetch:fakeFetch,mode:'enforce'}).fetch;
- for(let i=0;i<140;i++)await shared(url);
- const result=await collectSectorFearGreedR3EtfIncremental(base,{fetchImpl:fakeFetch,now});
- assert.equal(result.status,'DEFERRED_QUOTA');
- assert.equal(result.reason,'ALPACA_SHARED_QUOTA_GUARD');
- assert.equal(result.providerRequests,0);
- assert.equal(calls,140);
+ const before=fs.readdirSync(base).sort();
+ const result=await collectSectorFearGreedR3EtfIncremental(base,{fetchImpl:async()=>{calls++;throw Error('unexpected network');},fetchAlreadyQuotaProtected:protectedFetch,now});
+ assert.equal(result.status,'EXCLUDED_BY_USER');
+ assert.equal(result.providerRequests,0);assert.equal(calls,0);
  assert.equal(fs.readFileSync(path.join(base,rawName),'utf8'),previous);
-}));
-
-test('independent ETF HTTP 429 defers without overwriting previous raw',()=>withFixture(async(base,previous)=>{
- let calls=0;
- const result=await collectSectorFearGreedR3EtfIncremental(base,{fetchImpl:async()=>{
-  calls++;return new Response(null,{status:429});
- },now});
- assert.equal(calls,1);
- assert.equal(result.status,'DEFERRED_QUOTA');
- assert.equal(result.reason,'ALPACA_HTTP_429');
- assert.equal(result.providerRequests,1);
- assert.equal(fs.readFileSync(path.join(base,rawName),'utf8'),previous);
-}));
-
-test('post-response ledger failure accounts for the sent request and preserves raw',()=>withFixture(async(base,previous)=>{
- let calls=0;
- const result=await collectSectorFearGreedR3EtfIncremental(base,{fetchImpl:async()=>{
-  calls++;
-  fs.mkdirSync(path.join(base,'alpaca-quota-reservation.lock'));
-  return Response.json({bars});
- },now});
- assert.equal(calls,1);
- assert.equal(result.status,'DEFERRED_QUOTA');
- assert.equal(result.reason,'ALPACA_LEDGER_UPDATE_UNVERIFIED');
- assert.equal(result.providerRequests,1);
- assert.equal(fs.readFileSync(path.join(base,rawName),'utf8'),previous);
-}));
-
-test('collect-local already-wrapped fetch uses one quota reservation rather than two',()=>withFixture(async(base)=>{
- fs.unlinkSync(path.join(base,rawName));
- let calls=0;
- const shared=createQuotaFetch({base,originalFetch:async()=>{
-  calls++;return Response.json({bars});
- },mode:'enforce'}).fetch;
- const result=await collectSectorFearGreedR3EtfIncremental(base,{fetchImpl:shared,fetchAlreadyQuotaProtected:true,now});
- const ledger=JSON.parse(fs.readFileSync(path.join(base,'alpaca-quota-ledger.json'),'utf8'));
- assert.equal(result.status,'COLLECTED');
- assert.equal(result.providerRequests,1);
- assert.equal(calls,1);
- assert.equal(ledger.requestTimes.length,1);
+ assert.deepEqual(fs.readdirSync(base).sort(),before);
 }));
