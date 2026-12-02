@@ -21,7 +21,7 @@ ZGMINI PLUGIN & EXECUTION RULES — COMPACT R5 FINAL
 - 공통 사용 절차·저장소별 N/A·범위/증거의 정본: [PC 제어 공통 작업 표준](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md#ci-19개-공통-사용-계약--2026-11-26-사용자-확정), [19개 항목 및 원본 PR 목록](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/CI_R1_R2_FINAL_LIST_20261126.md). 기존 [웹 R1 8영역 판정](docs/CI_EIGHT_AREA_STANDARD_R1.md)은 그대로 유지한다.
 - 원안 R2 **#8 Performance Budget/실사용자 Good·P75는 사용자 결정으로 제외·전용 CI 삭제**([#1631](https://github.com/ansqhd5774-Choi/zgmini/pull/1631)). #8을 성공/미완료 후속 과제로 세거나 복원하지 않는다. **#24 격리 성능 CI는 유지**한다. 새 글로벌 Gate·예약·유료 서비스·운영 쓰기 권한을 추가하지 않고, CI PASS를 수집·DB/D1·배포·Production 검증 완료로 확대하지 않는다.
 
-## MarketParquet — 유료 연결 재승인 (2026-11-20 사용자 지시)
+## MarketParquet — 유료 연결 유지 (2026-11-20 승인, 2026-12-03 재확정)
 - [공급자 결정 정본](docs/MARKETPARQUET_REMOVAL.md)의 최신 결정을 적용한다. 사용자가 Complete Archive와 Keep Current 구매 및 섹터·테마 연결을 명시 승인했다. 기존 공개 이용권 해결 결과를 재사용하고 같은 권리 조사를 반복하지 않는다.
 - 무료 예외 거절 기록은 보존한다. 과거 무료 실행기 전체 복원이나 무료 데이터 공개 승격 대신 검증된 유료 일봉 저장소를 공유한다. 섹터 기존 산식은 유지한다. 추가 사용자 결정으로 테마 확정·잠정 입력을 모두 MarketParquet 분할조정 시간봉으로 통합하며 R32/승인 프로필·ETF·기존 공개 이력을 보존한다. 새 관측일의 가격 기준을 명시하고 원가격을 공개하지 않는다.
 
@@ -307,7 +307,7 @@ candidate -> Production 전환 전 모두 PASS:
 ## Alpaca 사용 금지 — Owner 결정 (2026-12-02)
 
 - Alpaca 신규 API 호출, 자동 수집, 재시도, 복구, 설치 및 신규 quota 진단을 금지한다. 활성 HTTP 연결 감시에서 제외한다. 과거 원자료·이력은 보존한다.
-- 기존 승인 공급자만 유지하며 MarketParquet 제거 정책을 존중한다. 임의 대체 공급자 도입 금지. Main 변경과 실제 PC 반영은 별도 검증한다.
+- 기존 승인 공급자만 유지한다. MarketParquet는 위 유료 연결 정책을 적용하고 폐기된 무료 사용 경로는 복원하지 않는다. 임의 대체 공급자 도입 금지. Main 변경과 실제 PC 반영은 별도 검증한다.
 
 ## 22. Core 공유 API 한도 보호 — Alpaca 적용 게이트 (2026-11-02)
 - Core 5분은 **실행 시작 주기**이며 공급자 API 호출 주기가 아니다. 기존 Task/launcher/`local-cycle.lock`/승인 PC source/원자료/D1 계약을 한도 조절 목적으로 변경하지 않는다.
