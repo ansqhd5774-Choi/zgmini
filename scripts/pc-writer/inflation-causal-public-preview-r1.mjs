@@ -37,7 +37,7 @@ function readJson(root,relative,max=8_000_000){
  const file=path.join(root,...relative.split('/'));
  return JSON.parse(regular(file,max).toString('utf8'));
 }
-export function summarize(meta,data,sourceStoredAt,{dateField}={}){
+export function summarize(meta,data,sourceStoredAt,{dateField,captureHistory}={}){
  if(!Array.isArray(data)||data.length<2||data.length>25000||!stamp(sourceStoredAt))
   throw Error('INFL19_SOURCE_ROWS_INVALID');
  const ordered=[],seen=new Set();
@@ -47,6 +47,8 @@ export function summarize(meta,data,sourceStoredAt,{dateField}={}){
   seen.add(d);ordered.push({date:d,value:v,availableAt:x?.availableAt});
  }
  ordered.sort((a,b)=>a.date.localeCompare(b.date));
+ // Full observations remain private to the PC calculation caller.
+ if(typeof captureHistory==='function')captureHistory({id:meta.id,series:meta.series,sourceStoredAt:stamp(sourceStoredAt),observations:ordered.map(row=>({...row}))});
  const last=ordered.at(-1),prev=ordered.at(-2);
  const byMonth=new Map();
  for(const row of ordered)byMonth.set(row.date.slice(0,7),{date:row.date.slice(0,7),value:row.value});
@@ -62,7 +64,7 @@ export function summarize(meta,data,sourceStoredAt,{dateField}={}){
   previousObservationDate:prev.date,availableAt,
   sourceStoredAt:stamp(sourceStoredAt),history:months};
 }
-export function readPpi(root,{onSeriesError}={}){
+export function readPpi(root,{onSeriesError,captureHistory}={}){
  const doc=readJson(root,'inflation-causal-r1/bls-ppi8.json');
  if(doc?.provider!=='BLS'||doc.schemaVersion!==1||doc.sourceVersion!=='BLS_API_V2_PPI_BATCH8_R1'
    ||!Array.isArray(doc.ids)||doc.ids.length!==8||!doc.series||!stamp(doc.sourceStoredAt))
@@ -81,7 +83,7 @@ export function readPpi(root,{onSeriesError}={}){
     throw Error('INFL19_BLS_PROVENANCE');
    const storedAt=bySeries?.[series]??doc.sourceStoredAt;
    result[id]=summarize(INFLATION_CAUSAL_19.find(x=>x.id===id),
-    doc.series[series],storedAt);
+    doc.series[series],storedAt,{captureHistory});
   }catch(error){
    // Keep the standalone readPpi contract strict. Only the public preview
    // may quarantine a bad sibling while publishing healthy saved series.
@@ -91,7 +93,7 @@ export function readPpi(root,{onSeriesError}={}){
  }
  return result;
 }
-function readGasElectric(root,id){
+function readGasElectric(root,id,captureHistory){
  const rel=id==='3'?'inflation-causal-r1/gas-dhhngsp.json':
   'inflation-causal-r1/electricity-industrial-eia.json';
  const doc=readJson(root,rel);
@@ -101,9 +103,9 @@ function readGasElectric(root,id){
    (id==='4'&&(doc.facets?.stateid!=='US'||doc.facets?.sectorid!=='IND')))
   throw Error('INFL19_GAS_ELECTRIC_PROVENANCE');
  return summarize(INFLATION_CAUSAL_19.find(x=>x.id===id),doc.observations,doc.sourceStoredAt,
-  {dateField:id==='4'?'month':'date'});
+  {dateField:id==='4'?'month':'date',captureHistory});
 }
-function readSce(root){
+function readSce(root,captureHistory){
  const meta=readJson(root,'inflation-causal/sce31/latest.json',65536);
  if(meta?.status!=='STORED'||meta.source!=='NY_FED_SCE_ONE_YEAR_MEDIAN'||
    !/^[a-f0-9]{64}$/.test(meta.downloadSha256??'')||!stamp(meta.fetchedAt)||
@@ -113,9 +115,9 @@ function readSce(root){
  if(doc.source!=='NY_FED_SCE_ONE_YEAR_MEDIAN'||!Array.isArray(doc.observations)||
    doc.observations.length!==meta.count||doc.historyMode==='PIT')
   throw Error('INFL19_SCE_ROWS');
- return summarize(INFLATION_CAUSAL_19.find(x=>x.id==='31'),doc.observations,meta.fetchedAt);
+ return summarize(INFLATION_CAUSAL_19.find(x=>x.id==='31'),doc.observations,meta.fetchedAt,{captureHistory});
 }
-export function readSupply(root,id){
+export function readSupply(root,id,captureHistory){
  const gscpi=id==='21',rel=gscpi?'supply-r10/gscpi.json':'supply-r10/DPCERA3M086SBEA.json';
  const doc=readJson(root,rel);
  if(gscpi&&doc.source!=='NY_FED_GSCPI')throw Error('INFL19_GSCPI_SOURCE');
@@ -134,9 +136,9 @@ export function readSupply(root,id){
  if(!jsonStat.isFile()||jsonStat.isSymbolicLink()||!Number.isFinite(jsonStat.mtimeMs))
   throw Error('INFL19_SUPPLY_LOCAL_STORED_AT_UNVERIFIED');
  const storedAt=doc?.sourceStoredAt??doc?.storedAt??m.storedAt??jsonStat.mtimeMs;
- return summarize(INFLATION_CAUSAL_19.find(x=>x.id===id),rows,storedAt);
+ return summarize(INFLATION_CAUSAL_19.find(x=>x.id===id),rows,storedAt,{captureHistory});
 }
-function readPit(db,meta){
+function readPit(db,meta,captureHistory){
  const name=PIT.get(meta.id);
  const row=db.prepare(`SELECT retrieved_at,history_mode,chunk_hashes_json,row_count
   FROM api_history_snapshots_v1 WHERE provider='FRED' AND dataset=?
@@ -156,9 +158,9 @@ function readPit(db,meta){
    Date.parse(x.availableAt)<=new Date(row.retrieved_at).getTime()));
  }
  if(rows.length<2)throw Error('INFL19_PIT_ROWS_MISSING');
- return summarize(meta,rows,row.retrieved_at);
+ return summarize(meta,rows,row.retrieved_at,{captureHistory});
 }
-export function readMacroSeries(db,id,series){
+export function readMacroSeries(db,id,series,captureHistory){
  if(![['1','MCOILWTICO'],['18','DTWEXBGS']].some(([a,b])=>a===id&&b===series))
   throw Error('INFL19_MACRO_SERIES_DENIED');
  const row=db.prepare(`SELECT body,stored_at FROM market_input_batches_v1
@@ -169,16 +171,18 @@ export function readMacroSeries(db,id,series){
   row.body;
  const doc=JSON.parse(body),rows=doc?.series?.[series];
  if(!Array.isArray(rows))throw Error('INFL19_MACRO_SERIES_MISSING');
- return summarize(INFLATION_CAUSAL_19.find(x=>x.id===id),rows,Number(row.stored_at));
+ return summarize(INFLATION_CAUSAL_19.find(x=>x.id===id),rows,Number(row.stored_at),{captureHistory});
 }
-function readDollar(db){return readMacroSeries(db,'18','DTWEXBGS');}
+function readDollar(db,captureHistory){return readMacroSeries(db,'18','DTWEXBGS',captureHistory);}
 export function previewInflation19(root,{openDb=file=>new DatabaseSync(file,{readOnly:true,timeout:1000}),
- now=Date.now()}={}){
+ now=Date.now(),onStoredHistory}={}){
  if(typeof root!=='string'||!path.isAbsolute(root)||
   (process.platform==='win32'&&path.win32.normalize(root).toLowerCase()!==
    path.win32.normalize(APPROVED).toLowerCase())||
   !fs.lstatSync(root).isDirectory())throw Error('INFL19_APPROVED_HOME_DENIED');
  const records={},missing={};
+ const full=new Map();
+ const captureHistory=typeof onStoredHistory==='function'?row=>full.set(row.id,row):undefined;
  const attempt=(id,reader)=>{
   try{records[id]=reader();}
   catch(error){missing[id]=/^INFL19_[A-Z0-9_]+$/.test(error.message)?error.message:'INFL19_SOURCE_UNAVAILABLE';}
@@ -186,27 +190,27 @@ export function previewInflation19(root,{openDb=file=>new DatabaseSync(file,{rea
  try{
   const ppi=readPpi(root,{onSeriesError:id=>{
    missing[id]='INFL19_BLS_SOURCE_UNAVAILABLE';
-  }});
+  },captureHistory});
   for(const [id,v] of Object.entries(ppi))records[id]=v;
  }catch(e){for(const id of BLS.keys())missing[id]='INFL19_BLS_SOURCE_UNAVAILABLE';}
- for(const id of ['3','4'])attempt(id,()=>readGasElectric(root,id));
- attempt('31',()=>readSce(root));
- for(const id of ['21','26'])attempt(id,()=>readSupply(root,id));
+ for(const id of ['3','4'])attempt(id,()=>readGasElectric(root,id,captureHistory));
+ attempt('31',()=>readSce(root,captureHistory));
+ for(const id of ['21','26'])attempt(id,()=>readSupply(root,id,captureHistory));
  let db=null;
  try{
   const file=path.join(root,'storage','core.sqlite');
   db=openDb(file);db.exec('PRAGMA query_only=ON');
   for(const meta of INFLATION_CAUSAL_19){
    if(PIT.has(meta.id))attempt(meta.id,()=>{
-    try{return readPit(db,meta);}
+    try{return readPit(db,meta,captureHistory);}
     catch(error){
      if(meta.id==='1'&&error?.message==='INFL19_PIT_PROVENANCE')
-      return readMacroSeries(db,'1','MCOILWTICO');
+      return readMacroSeries(db,'1','MCOILWTICO',captureHistory);
      throw error;
     }
    });
   }
-  attempt('18',()=>readDollar(db));
+  attempt('18',()=>readDollar(db,captureHistory));
  }catch(e){for(const id of [...PIT.keys(),'18'])if(!records[id])missing[id]='INFL19_DB_UNAVAILABLE';}
  finally{try{db?.close();}catch{}}
  // Check each collected row against the public contract independently.
@@ -253,6 +257,7 @@ export function previewInflation19(root,{openDb=file=>new DatabaseSync(file,{rea
   sourceVersion:'INFL19_PRESENTATION_'+digest(JSON.stringify(indicators)),
   sourceStoredAt:at,indicators};
  validateInflationCausalPublic(payload,{now});
+ if(captureHistory)for(const row of filled){const history=full.get(row.id);if(history)onStoredHistory(history);}
  return {status:'PASS_READONLY',code:'INFL19_PUBLIC_PREVIEW',
   ready:filled.length,missing,providerCalls:0,dbWrites:0,d1Writes:0,
   coreWrites:0,schedulerWrites:0,payload};
