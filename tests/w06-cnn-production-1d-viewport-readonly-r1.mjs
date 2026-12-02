@@ -128,13 +128,131 @@ async function inspect(viewport){
   throw err;
  }finally{await context.close();}
 }
+
+ // Point-only acceptance reuses the live browser path without repeating the
+ // already-proven 60s polling test. Never mock an API, clock, or UI state.
+async function inspectCurrentPoint(viewport){
+ const context=await browser.newContext({viewport,locale:'ko-KR',timezoneId:'Asia/Seoul',
+  serviceWorkers:'block',isMobile:viewport.width===390,hasTouch:viewport.width===390,
+  reducedMotion:'reduce'});
+ const page=await context.newPage(), errors=[], frames=[], pending=[];
+ const anchor=referencePoint;
+ const same=(a,b)=>!!a&&!!b&&Date.parse(a.observedAt)===Date.parse(b.observedAt)&&a.score===b.score;
+ const ny=new Intl.DateTimeFormat('ko-KR',{timeZone:'America/New_York',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('response',response=>{
+  const u=new URL(response.url());
+  if(u.origin!==base||!['/api/fear-greed','/api/fear-greed/observations'].includes(u.pathname))return;
+  const period=u.pathname==='/api/fear-greed'?'current':u.searchParams.get('period');
+  if(!['current','1D','1W'].includes(period))return;
+  const record={period,status:response.status(),point:null,anchorInArchive:null};
+  frames.push(record);
+  if(record.status===200)pending.push(response.json().then(body=>{
+   record.point=period==='current'?body.status==='verified'?source(body):null:body.status==='READY'?source(lastSource(body.points)):null;
+   if(anchor&&period!=='current'&&Array.isArray(body.points))record.anchorInArchive=body.points.some(p=>same(p,anchor));
+  }).catch(()=>{}));
+ });
+ const latest=period=>frames.filter(f=>f.period===period).at(-1);
+ const identity=(a,b)=>a?.point&&b?.point&&same(a.point,b.point);
+ try{
+  const response=await page.goto(base+'/fear-greed/usa/',{waitUntil:'domcontentloaded',timeout:60000});
+  assert.equal(response?.status(),200);
+  const intro=page.locator('#zg-about-intro-dialog');
+  await page.waitForTimeout(1200);
+  if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
+  const controls=page.getByRole('group',{name:'CNN 지수 기간 선택'});
+  const root=page.locator('.zg-fg-us .cnn-history-chart-hitbox');
+  const marker=root.locator('.cnn-latest-point circle, circle.cnn-latest-point').first();
+  const observations=[];
+  for(const period of ['1D','1W']){
+   const button=controls.locator('button[data-period-short="'+period+'"]');
+   await button.waitFor({state:'visible',timeout:35000});
+   await controls.scrollIntoViewIfNeeded();
+   if(viewport.width===390)await button.tap();else await button.click();
+   await page.waitForFunction(p=>{
+    const holder=document.querySelector('[data-cnn-intraday-mode]');
+    const selected=document.querySelector('button[data-period-short="'+p+'"]')?.getAttribute('aria-pressed')==='true';
+    const expected=p==='1D'?'1':'period';
+    const attr=p==='1D'?'data-cnn-bucket-count':'data-cnn-period-point-count';
+    const d=document.querySelector('.zg-fg-us .cnn-history-chart-hitbox path.recharts-area-curve')?.getAttribute('d')??'';
+    return selected&&holder?.getAttribute('data-cnn-intraday-mode')===expected&&Number(holder.getAttribute(attr))>=2&&/^M/.test(d)&&/[CLQ]/.test(d.slice(1))&&!/NaN|Infinity/.test(d);
+   },period,{timeout:45000});
+   await marker.waitFor({state:'visible',timeout:20000});
+   // A previous or newly advanced feed is not mislabeled as a rendering defect.
+   // Capture exact response identity on each period before and after interaction.
+   await Promise.all(pending);
+   const a=latest('current'),b=latest(period);
+   assert(a?.status===200&&b?.status===200&&a.point&&b.point,'latest public browser responses must contain verified points');
+   if(!identity(a,b)){
+    // The same source time with a conflicting score is not normal advancement.
+    assert.notEqual(Date.parse(a.point.observedAt),Date.parse(b.point.observedAt),'same public source time has conflicting scores');
+    observations.push({period,status:'SOURCE_TIME_DIFFERENT',current:a.point,archive:b.point,anchorInArchive:b.anchorInArchive});
+    continue;
+   }
+   const expectedScore=a.point.score.toFixed(1),expectedTime=ny.format(new Date(a.point.observedAt));
+   const scoreLabel=await page.locator('.usa-target-card .cnn-score-orb[role="group"]').getAttribute('aria-label');
+   await marker.scrollIntoViewIfNeeded();
+   const bounds=await marker.boundingBox();
+   assert(bounds&&bounds.width>0&&bounds.height>0,'actual latest chart point geometry');
+   const x=bounds.x+bounds.width/2,y=bounds.y+bounds.height/2;
+   if(viewport.width===390)await page.touchscreen.tap(x,y);
+   else{await page.mouse.move(x-10,y);await page.mouse.move(x,y,{steps:4});}
+   const tip=viewport.width===390?root.getByTestId('w04-r54-latest-touch-tooltip'):root.locator('.recharts-tooltip-wrapper .cnn-history-tooltip');
+   await tip.waitFor({state:'visible',timeout:10000});
+   const shownTime=await tip.locator('span').first().innerText();
+   const shownScore=await tip.locator('strong').first().innerText();
+   await Promise.all(pending);
+   const afterCurrent=latest('current'),afterArchive=latest(period);
+   assert(afterCurrent?.status===200&&afterArchive?.status===200&&afterCurrent.point&&afterArchive.point,'latest public responses remain verified');
+   if(!identity(a,afterCurrent)||!identity(b,afterArchive)){
+    observations.push({period,status:'SOURCE_CHANGED_DURING_UI',current:a.point,archive:b.point,afterCurrent:afterCurrent?.point,afterArchive:afterArchive?.point,anchorInArchive:b.anchorInArchive});
+    continue;
+   }
+   assert.equal(Number(scoreLabel?.match(/(\d+(?:\.\d+)?)점/)?.[1]),Number(expectedScore),'visible card matches verified public score');
+   assert.equal(shownTime,expectedTime,'latest plotted point actual New York minute');
+   assert.equal(Number(shownScore),Number(expectedScore),'latest plotted point score');
+   const dimensions=await page.evaluate(()=>({width:innerWidth,documentWidth:document.documentElement.scrollWidth}));
+   assert.equal(dimensions.width,viewport.width);
+   assert(dimensions.documentWidth<=dimensions.width+2,'no horizontal overflow');
+   await page.screenshot({path:output+'/cnn-'+period.toLowerCase()+'-point-'+viewport.width+'.png'});
+   observations.push({period,status:'MATCHED',current:a.point,archive:b.point,anchorInArchive:b.anchorInArchive,anchorIsCurrent:anchor?same(a.point,anchor):null,scoreLabel,shownTime,shownScore,dimensions});
+  }
+  assert.deepEqual(errors,[],'no page errors');
+  const result={width:viewport.width,height:viewport.height,observations,productionWrites:0};
+  console.log('W06_CNN_CURRENT_POINT_UI '+JSON.stringify(result));
+  return result;
+ }catch(err){
+  await page.screenshot({path:output+'/failed-point-'+viewport.width+'.png'}).catch(()=>{});
+  console.error('W06_CNN_POINT_UI_FAILED '+JSON.stringify({viewport,error:String(err),frames,errors}));
+  throw err;
+ }finally{await context.close();}
+}
+
+const pointOnly=process.argv.includes('--current-point');
+const referenceTime=process.env.W06_REFERENCE_OBSERVED_AT??'';
+const referenceScore=process.env.W06_REFERENCE_SCORE??'';
+const referencePoint=referenceTime||referenceScore?{observedAt:referenceTime,score:Number(referenceScore)}:null;
+if(pointOnly&&referencePoint){
+ assert(referenceScore.trim()!==''&&validSource(referencePoint)&&new Date(referenceTime).toISOString()===referenceTime,
+  'reference requires canonical UTC ISO milliseconds and a finite score in [0,100]');
+}
 let settled;
 try{
- settled=await Promise.allSettled(viewports.map(inspect));
+ settled=await Promise.allSettled(viewports.map(pointOnly?inspectCurrentPoint:inspect));
  results.push(...settled.filter(r=>r.status==='fulfilled').map(r=>r.value));
 }finally{await browser.close();}
 const failures=settled.flatMap((r,i)=>r.status==='rejected'?[{viewport:viewports[i],error:String(r.reason)}]:[]);
-writeFileSync(output+'/results.json',JSON.stringify({observedAt:new Date().toISOString(),results,failures},null,2)+'\n');
+const uiMatched=pointOnly&&failures.length===0&&results.length===2&&
+ results.every(r=>r.observations.length===2&&r.observations.every(p=>p.status==='MATCHED'));
+const referenceMatched=!!referencePoint&&uiMatched&&results.every(r=>r.observations.every(p=>p.anchorIsCurrent===true));
+const verdict=!pointOnly?null:failures.length?'FAILED':
+ !uiMatched?'INCONCLUSIVE_SOURCE_CHANGED':
+ referenceMatched?'UI_MATCHED_REFERENCE':
+ referencePoint?'UI_MATCHED_REFERENCE_NOT_LINKED':'UI_MATCHED_REFERENCE_NOT_SUPPLIED';
+writeFileSync(output+'/results.json',JSON.stringify({observedAt:new Date().toISOString(),results,failures,
+ ...(pointOnly?{verdict,referencePoint,uiMatched,referenceMatched}: {})},null,2)+'\n');
 assert.equal(failures.length,0,'independent viewport failures: '+JSON.stringify(failures));
 assert.equal(results.length,2);
-console.log('W06_CNN_PRODUCTION_1D_VIEWPORTS_PASS');
+// Changed source is inconclusive for linkage, not a CI failure or proof of completion.
+if(pointOnly)console.log('W06_CNN_CURRENT_POINT_UI_VERDICT '+verdict);
+else console.log('W06_CNN_PRODUCTION_1D_VIEWPORTS_PASS');

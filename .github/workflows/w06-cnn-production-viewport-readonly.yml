@@ -9,12 +9,32 @@ on:
       - 'tests/ci-browser-tools.test.mjs'
       - '.github/workflows/w06-cnn-production-viewport-readonly.yml'
 
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Read-only verification scope'
+        type: choice
+        default: current-point
+        options:
+          - current-point
+          - full
+      reference_observed_at:
+        description: 'Optional verified reference observedAt (UTC ISO milliseconds)'
+        type: string
+        required: false
+        default: ''
+      reference_score:
+        description: 'Optional verified reference raw score'
+        type: string
+        required: false
+        default: ''
+
 permissions:
   contents: read
 
 # Supersede only older runs of the same PR; independent requests remain isolated.
 concurrency:
-  group: w06-viewport-${{ github.event.pull_request.number }}
+  group: w06-viewport-${{ github.event.pull_request.number || format('dispatch-{0}', github.run_id) }}
   cancel-in-progress: true
 
 jobs:
@@ -51,7 +71,14 @@ jobs:
           fi
       - name: Check test syntax
         run: node --check tests/w06-cnn-production-1d-viewport-readonly-r1.mjs
+      - name: Verify actual CNN current point in 1D and 1W at 390 and 1440
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'current-point'
+        env:
+          W06_REFERENCE_OBSERVED_AT: ${{ inputs.reference_observed_at }}
+          W06_REFERENCE_SCORE: ${{ inputs.reference_score }}
+        run: node tests/w06-cnn-production-1d-viewport-readonly-r1.mjs --current-point
       - name: Verify actual CNN 1D render and live 60s polling at 390 and 1440
+        if: github.event_name == 'pull_request' || inputs.mode == 'full'
         run: node tests/w06-cnn-production-1d-viewport-readonly-r1.mjs
       - name: Upload read-only production UI screenshots and result
         if: always()
