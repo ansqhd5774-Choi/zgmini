@@ -52,10 +52,11 @@ function diagnostics8(snapshot){
 }
 
 export function projectInflationMethodologyVersion(compositeDomains=[],sourceDomains=[]){
-  const methodologyVersion=sourceDomains.find(domain=>domain?.id==="inflation")?.methodologyVersion??null;
+  const inflation=sourceDomains.find(domain=>domain?.id==="inflation");
+  const methodologyVersion=inflation?.methodologyVersion??null;
   return (Array.isArray(compositeDomains)?compositeDomains:[]).map(domain=>
     domain?.id==="inflation"
-      ? {...domain,methodologyVersion}
+      ? {...domain,methodologyVersion,...(methodologyVersion==='CM_INFLATION_30_V1'?{asOfDate:inflation.asOfDate??null}:{})}
       : domain
   );
 }
@@ -72,6 +73,7 @@ export function createMarketScoreR1Handler({
   env,
   fetchImpl=globalThis.fetch,
   collectInputs,
+  inflation30Domain=null,
   orchestrate,
   now=()=>new Date(),
   collectBreadthDomain=readBreadthB1R5StoredPublicDomainR1,
@@ -99,7 +101,7 @@ export function createMarketScoreR1Handler({
     const state={collected:{series:{},external:{}},storedInflation:{series:{}},inflationR2Domain:inflationR2Partial(),employmentR54Domain:employmentR54Partial("EMPLOYMENT_R54_PENDING",asOf),breadthDomain:null,consumptionDomain:null,liquidityHistory:[],growthDomain:null};
     const emit=()=>{
       if(typeof onProgress!=='function')return;
-      try { onProgress(composeMarketSnapshot({...state,orchestrate,asOf,instant,compute})); } catch { /* Pending inputs are not a request failure. */ }
+      try { onProgress(composeMarketSnapshot({...state,inflation30Domain,orchestrate,asOf,instant,compute})); } catch { /* Pending inputs are not a request failure. */ }
     };
     const update=(key,value)=>{
       state[key]=value;
@@ -158,7 +160,7 @@ export function createMarketScoreR1Handler({
       const liquidityHistory=liquidityHistoryState.status==="fulfilled"&&Array.isArray(liquidityHistoryState.value)
         ? liquidityHistoryState.value
         : [];
-      const body=composeMarketSnapshot({liquidityHistory,collected,storedInflation,inflationR2Domain,employmentR54Domain,breadthDomain,consumptionDomain,growthDomain,orchestrate,asOf,instant,compute});
+      const body=composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,storedInflation,inflationR2Domain,employmentR54Domain,breadthDomain,consumptionDomain,growthDomain,orchestrate,asOf,instant,compute});
       if(collectionState.status==='rejected'&&!body.domains.some(domain=>domain.status==='READY'))throw collectionState.reason;
       return safeJson(body);
     }catch(error){
@@ -176,7 +178,7 @@ export function createMarketScoreR1Handler({
   };
 }
 
-function composeMarketSnapshot({liquidityHistory,collected,storedInflation,inflationR2Domain,employmentR54Domain,breadthDomain,consumptionDomain,growthDomain,orchestrate,asOf,instant,compute}) {
+function composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,storedInflation,inflationR2Domain,employmentR54Domain,breadthDomain,consumptionDomain,growthDomain,orchestrate,asOf,instant,compute}) {
       const scoringSeries=buildStoredInflationScoringSeries(
         collected?.series??{},
         storedInflation,
@@ -250,7 +252,7 @@ function composeMarketSnapshot({liquidityHistory,collected,storedInflation,infla
 
       const approvedPublicDomains={
         ...(collected?.external?.publicDomainScores??{}),
-        inflation:buildLegacyMarketInflationDomain(diagnostic,asOf),
+        inflation:inflation30Domain??buildLegacyMarketInflationDomain(diagnostic,asOf),
         consumption:consumptionDomain,
         growth:growthDomain,
         commodities:compute(buildCommoditiesK1R2,{

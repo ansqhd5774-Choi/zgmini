@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import {calculateStoredInflation30} from './inflation30-stored-domain-v1.mjs';
+import {verifiedEconomicInflationScore} from '../../lib/economic-inflation-stored-display-r4.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import {gunzipSync} from 'node:zlib';
@@ -90,7 +92,17 @@ export async function calculateMarket(root,db,now,{onInputEvidence}={}){
   }
   return selected;
  };
- const handler=createMarketScoreR1Handler({env:{DB:db},fetchImpl:async()=>{throw Error('PROVIDER_NETWORK_FORBIDDEN')},collectInputs,orchestrate:buildStoredDiagnostic,collectBreadthDomain:()=>paidCompositeBreadthDomain(base,now),now:()=>new Date(now)});
+ let inflation30Domain=null;
+ let previousInflation=null;
+ try{previousInflation=(await store.readScore())?.body?.domains?.find(d=>d.id==='inflation')??null;}catch{}
+ try{
+  const result=await calculateStoredInflation30({base,db,now,previous:previousInflation});
+  inflation30Domain=result.domain;
+ }catch{
+  // A candidate failure must not replace a verified previously published score.
+  if(previousInflation?.methodologyVersion==='CM_INFLATION_30_V1'&&verifiedEconomicInflationScore(previousInflation,new Date(now).toISOString().slice(0,10))!==null)inflation30Domain=previousInflation;
+ }
+ const handler=createMarketScoreR1Handler({inflation30Domain,env:{DB:db},fetchImpl:async()=>{throw Error('PROVIDER_NETWORK_FORBIDDEN')},collectInputs,orchestrate:buildStoredDiagnostic,collectBreadthDomain:()=>paidCompositeBreadthDomain(base,now),now:()=>new Date(now)});
  const response=await handler(new Request('https://zgmini.kr/api/market-score'));
  const body=await response.json();
  if(!response.ok||body.status!=='SUCCESS'||body.domains?.length!==12)throw Error('SCORE_CONTRACT_FAILED');
