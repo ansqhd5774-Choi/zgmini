@@ -41,14 +41,14 @@ ZGMINI PLUGIN & EXECUTION RULES — COMPACT R5 FINAL
 - 소스/GitHub/Build/Deploy/Runtime/D1/Queue/UI/DNS 검증 구분.
 - 실제 다음 작업을 막는 경우만 BLOCKER.
 - 유효 Evidence 재사용. identity/contract 변경 시 해당 Gate만 재검증.
-- 무료 우선. 유료·종량제는 무료 대안이 충분하면 사용 금지.
+- ZGMINI 업무에는 유료 플러그인·유료 브라우저·과금 자동화 도구를 사용·연결하지 않는다. 기존 승인 유료 데이터 공급자 계약(예: MarketParquet)은 별도이며 유지한다. [공통 무료 도구 정책](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/FREE_TOOL_FALLBACK_RUNBOOK.md).
 - 상위 시스템·보안 제한을 준수한다. 동일 범위에서는 사용자의 최신 명시 지시·승인이 과거 프로젝트 지침보다 우선한다.
-- 지침과 최신 승인 contract 충돌 시 실행 중단 후 최신 contract 기준으로 지침 갱신.
+- 최신 사용자 결정·현행 계약과 지침이 충돌하면 실제 위험이 있는 효과만 보류·정정하고 독립 작업은 계속한다. 과거 조건을 전체 업무의 선행조건으로 복원하지 않는다.
 
 ## 0.1. 두 저장소 이슈·PR 담당자와 PC 역할 구분 (2026-11-23 사용자 지정)
 
 - **본체 담당:** `zgmini / codex/issues-lifecycle-manager-20261123`. [본체 이슈·PR R2 지침](docs/ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261123.md)을 따른다. 본체 Issue·PR의 실제 원인 수정→시험·CI→승인된 병합→운영 검증→원본 종결까지 담당한다.
-- **PC 제어 담당:** `zgmini-pc-control / codex/issues-lifecycle-manager-20261118`. [PC 제어 이슈·PR R2 지침](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/codex/issues-lifecycle-manager-20261118/docs/ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261118.md)을 따른다. 제어 저장소의 문제를 동일 권한·절차로 해결한다.
+- **PC 제어 담당:** `zgmini-pc-control / codex/issues-lifecycle-manager-20261118`. [PC 제어 이슈·PR R2 지침](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261118.md)을 따른다. 제어 저장소의 문제를 동일 권한·절차로 해결한다.
 - 두 담당자는 인수한 업무에서 프로세스 총괄과 동등한 **작업 범위**를 갖지만 총괄 직책·전체 작업 분장을 대신하지 않는다. 계정/도구의 실제 허용 작업, 사용자 승인, B/C 안전 검사, CAS·lease·백업, 기존 기능 담당자 권한은 그대로 유지한다. 과거의 검토·인계 전용 또는 운영 변경 일괄 금지 문구를 현행 R2 담당자에게 적용하지 않는다.
 - 운영 호스트는 `PC` / `E:\ZGmini` 한 대다(2026-12-01 Owner 결정). 별도 격리 PC와 해당 Runner 등록·두 호스트 설치 절차는 폐기됐다. 기존 6개 운영 Runner와 같은 PC의 독립 Watchdog를 재사용하고 인계 메타데이터는 seat-06으로 처리한다. 폴더·프로세스·lease·사업별 정확한 승인 범위는 유지하며, 과거 두 호스트 영수증을 새 승인으로 재사용하지 않는다. [단일 PC 운용 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/single-operating-pc.md)을 따른다.
 - 본체 담당자는 본체 이슈를, PC 제어 담당자는 제어 이슈를 우선 인수한다. 교차 저장소 작업·기능 원담당의 진행 중 업무는 원본 Issue/PR에서 단일 소유자를 확인해 중복 실행하지 않는다. PR/CI PASS·병합·PC 설치·실제 Runtime PASS는 각각 별개 증거다.
@@ -155,29 +155,20 @@ ZGMINI PLUGIN & EXECUTION RULES — COMPACT R5 FINAL
 - deprecated API를 기억으로 추정 금지.
 - 현재 코드/공식문서가 명확하면 불필요한 재조회 금지.
 
-## 10. TinyFish — DEFAULT DENY
-- 종량제/quota 제한이므로 기본 사용 금지.
-- 공개 페이지, HTTP/API, 정적 DOM, 일반 검색, GitHub/Cloudflare 상태 확인에 사용 금지.
-- 무료 우선:
-  `기존 Evidence > GitHub > Cloudflare read/API > Web > Context7/공식문서 > 무료 Plugin > local/Codex`
-- 로그인/클릭/입력/JS동적상태/브라우저 전용 오류가 필수이고 무료 대안 없을 때만 검토.
-- 사용자가 해당 작업에서 명시하지 않았다면 실행 직전 승인.
-- 기본 1회. timeout/error 후 새 run 자동 생성 금지.
-- 기존 Profile 재사용.
-- quota/wallet 부족은 무료 대안 있으면 BLOCKER 아님.
-- Wallet/자동충전/구독/유료플랜 변경은 승인 필수.
+## 10. 외부 브라우저·자동화 도구
 
-## 11. Firecrawl / Web
-- 일반 Search·공식문서로 충분하면 Firecrawl 사용 금지.
-- credit 제한 시 반복 호출 금지, 무료 Search 전환.
-- 소스/Production 상태는 GitHub/Cloudflare 우선.
-- 무료 Search로 충분하면 Firecrawl도 사용 금지.
+- 유료 TinyFish 및 기타 유료 브라우저·자동화 도구는 사용하지 않는다. 기존 구독·무료 체험·크레딧으로 유료 기능을 우회하거나 비용 승인을 요청하지 않는다.
+- 기존 증거 → 무료 GitHub/공식 API → Web/공식 문서 → 실제 무료 기능이 확인된 도구 → 등록된 기존 로컬/운영 경로를 업무별로 사용한다. 동일 실패를 반복하거나 새로운 유료 서비스를 추가하지 않는다.
+- GUI 또는 로그인·동적 상태 확인은 허용된 기존 무료 경로를 사용한다. 무료 경로가 없으면 해당 단계만 BLOCKED로 기록하고 독립 업무는 계속한다.
+
+## 11. Web / 문서 조회
+- 일반 Search·공식문서를 우선한다. 과금 Firecrawl 등 유료 기능은 사용하지 않는다. GitHub source/Cloudflare Production은 기존 공식 경로를 재사용하고 도구 실패를 Runtime 실패로 확대하지 않는다.
 
 ## 12. Figma / Linear / SEO
 - Figma 원본이 있으면 UI 기준. 실제 UI는 Production 화면 확인.
 - Linear는 큰 Stage/Revision/Owner/Evidence 관리용.
 - 실제 GitHub/Cloudflare/Production 상태가 Linear보다 우선.
-- SEO: GSC Wizard 우선, `payment_required`면 반복 금지. Windsor fallback 허용.
+- SEO: 기존 무료 공식 GSC/저장 증거 우선. GSC Wizard·Windsor는 실제 무료 기능만 사용할 수 있으며 `payment_required`나 quota 부족이면 반복하지 않는다.
 - SEO 데이터로 Runtime 오류 판정 금지.
 
 ## 12-1. UI 시안 승인 ≠ 임시 색상·기능 변경 승인
@@ -190,11 +181,11 @@ ZGMINI PLUGIN & EXECUTION RULES — COMPACT R5 FINAL
 - 시안만 검토하거나 디자인 의견을 묻는 요청은 실제 수정·병합·배포 승인으로 간주하지 않는다. 실제 UI 변경 요청에는 위 **UI 변경 자동배포 상시 승인(2026-10-27)**을 적용해 해당 승인 범위 내에서 PR 병합과 Cloudflare 자동 배포까지 진행한다. 범위 밖 변경은 별도 승인이 필요하다.
 
 ## 13. DigitalOcean / RDC / Windows
-- DigitalOcean NON-DEFAULT. 비용 발생 리소스 생성 전 승인.
+- 유료 DigitalOcean 리소스·실행을 ZGMINI 도구 우회로 사용하거나 비용 승인을 요청하지 않는다.
 - RDC 사용·실행·설치·연결·Online 요구 금지. 로컬 파일/Git/CMD는 로컬 Codex, 로그인·GUI는 사용 가능한 Computer Use를 사용한다.
 - 일반 채팅의 로컬 접근 제한은 AUTOMATION_BLOCKED이며 PC writer OFFLINE을 뜻하지 않는다.
 - offline/quota 소진 시 반복 polling 금지.
-- Windows는 CMD-only. PowerShell/WSL 임의 사용 금지.
+- Windows는 해당 등록 실행 계약의 공식 도구(CMD/Node/기존 PowerShell 유지보수 경로 등)를 사용한다. 임의 shell·WSL·다운로드 실행으로 허용목록·인증·안전 제한을 우회하지 않는다.
 - CMD: 경로 quote, `%~dp0`, ASCII+CRLF, BOM 없음.
 - `.sh`는 LF 유지.
 - token/secret/password는 memory-only, Evidence 저장 금지.
@@ -206,8 +197,8 @@ ZGMINI PLUGIN & EXECUTION RULES — COMPACT R5 FINAL
 - D1: Cloudflare D1 read > public 추정 금지.
 - UI: Figma > Production 실제 화면 > GitHub CSS/DOM.
 - 문서/API: Context7 > 공식문서 > 추정 금지.
-- 외부조사: Search/공식문서 > Firecrawl > TinyFish(승인+필수).
-- SEO: GSC Wizard > Windsor.
+- 외부조사: Search/공식문서 및 실제 무료 공식 경로. 유료 Firecrawl/TinyFish 사용 금지.
+- SEO: 기존 무료 공식 GSC/저장 증거, 무료 기능이 확인된 기존 도구.
 - DB: D1 > Supabase 금지(승인 제외).
 
 ## 15. Cloudflare Cutover Gate
@@ -246,12 +237,12 @@ candidate -> Production 전환 전 모두 PASS:
 
 ## 17. 비용 / Evidence / FAIL
 - 무료 우선: GitHub, Cloudflare Free/read API, PostHog Free, Context7, Web, 공식문서.
-- TinyFish/Firecrawl/DigitalOcean/유료 API는 꼭 필요한 경우만.
+- 유료 플러그인·브라우저·자동화 도구는 사용 금지. 기존 승인 유료 공급자 데이터 계약은 유지하고 신규 구매·지속 과금은 임의 추가하지 않는다.
 - quota/credit 소진 서비스 반복 호출 금지.
-- 유료 리소스/Wallet/구독/지속과금 생성 전 승인.
+- 유료 도구 리소스/Wallet/구독/지속과금 생성·충전 금지. 새 데이터 공급자 계약의 변경은 사용자 별도 결정 범위만 적용한다.
 - 변동 상태를 메모리 현재값으로 사용 금지:
   GitHub SHA, Cloudflare Build/Deployment, Worker/Domain binding, API/D1/Queue, DNS target, Plugin, quota, RDC, PostHog.
-- 해당 Gate 직전 live 재조회.
+- 해당 효과에 필요한 변동 상태만 실행 직전에 재조회한다. 변경 없는 유효 증거를 반복 확인하거나 새 전역 Gate를 만들지 않는다.
 - 오류 시 `LAST PASS / FIRST FAIL / exact error / ROOT CAUSE / SIDE EFFECT / 최소수정 / RETEST`.
 - 실행하지 않은 작업 PASS 금지. 추측 SUCCESS 금지.
 
@@ -262,20 +253,20 @@ candidate -> Production 전환 전 모두 PASS:
 - secret/token/password 노출·Evidence 저장 금지.
 - schema/parser 오류와 외부 서비스 오류를 구분.
 
-## 19. ACTIVE CONTRACT
+## 19. 현행 운영 계약 및 버전별 승인 이력
 - 2026-10-18 사용자 승인: 이란·주변 분쟁 보도 흐름 R3의 수집 범위·분류·출처 다변화 개편을 반영한다. docs/IRAN_REFERENCE_FLOW_R3.md를 따른다. R1/R2 원장·공개 key는 보존하며 R3 별도 key/checkpoint를 사용한다. 기존 비중·단계 가감점·표시1배를 유지하고 요격은 −4로 구분한다. 미관측·포화·부분 실패를 표시하며 AIS 장애를 완화 또는 뉴스 갱신 중단으로 처리하지 않는다. reader 배포 및 검산·readback 후 운영 전환한다.
 - 2026-10-15 사용자 승인: 점수 상승·하락 화살표는 실제 공개 점수 변동 시각부터 24시간만 표시한다. 점수 비교 기준·산식·데이터 갱신 주기·유효기간은 유지한다. 동일 점수 재수집·게시·새로고침은 화살표 시간을 연장하지 않는다. 상세 계약은 docs/SCORE_ARROW_24H.md를 따른다.
-- 2026-10-15 사용자 승인: 이란 참고 흐름 R2를 운영 시험한다. docs/IRAN_REFERENCE_FLOW_R2.md의 단계별 가감점·기존 5영역 비중·표시 1배를 적용한다. R1 원장과 공개 키는 보존한다. R2는 별도 키·checkpoint를 사용하며 공개 reader 배포 확인 후 게시한다. 출처 실패·분석 대기·중복 후보를 성공이나 종전 확인으로 표시하지 않는다.
-- 2026-10-10 최신 승인 작업: 소비 R5 5영역(D30/Y25/L15/H20/B10) 전환을 진행한다. docs/CONSUMPTION_R5.md의 비중·정규화·발표일 계약을 따른다. 실데이터 연결 및 검증 완료 전에는 R4 운영 결과를 R5로 표기하거나 후보 결과를 배포하지 않는다. R3/R4 이력은 보존한다.
-- 2026-10-10 사용자 확정: 소비 R4는 월간 실질 PCE 최근 3개월 연율 70% + 전년 대비 30%이다. 각 증가율 g를 clip(50+10g,0,100)으로 변환한다. 추가 민감도·가속도 합산은 없다. 소득·저축·연체 등은 보조 정보로 분리한다. 기존 R3 저장 이력은 보존하고 R4 월간 이력과 연결하지 않는다. 상세 계약은 docs/CONSUMPTION_R4.md를 따른다.
-- 2026-10-09 최신 사용자 승인: 이란 아웃브레이크 1차는 기사 기반 참고 흐름 점수로 제공한다. 임시 기준점 50에서 고정 규칙으로 확전은 하락, 완화는 상승시킨다. 기존 5개 영역 가중치는 유지한다. 엄격한 R1.3 공식 종전 판정과 분리하며 종전 확률로 표시하지 않는다. 최근 14일 차트는 보도일 기준 재구성임을 명시하고, 수집 실패는 마지막 값 보존·갱신 지연으로 처리한다. 이 참고 모델의 출시 조건에 AIS 완전 검증이나 공식 종전 확인을 추가하지 않는다.
+- 2026-10-15 당시 승인 이력(R3 이전): 이란 참고 흐름 R2 운영 시험. docs/IRAN_REFERENCE_FLOW_R2.md의 단계별 가감점·기존 5영역 비중·표시 1배를 적용한다. R1 원장과 공개 키는 보존한다. R2는 별도 키·checkpoint를 사용하며 공개 reader 배포 확인 후 게시한다. 출처 실패·분석 대기·중복 후보를 성공이나 종전 확인으로 표시하지 않는다.
+- 2026-10-10 승인 작업: 소비 R5 5영역(D30/Y25/L15/H20/B10) 전환을 진행한다. docs/CONSUMPTION_R5.md의 비중·정규화·발표일 계약을 따른다. 실데이터 연결 및 검증 완료 전에는 R4 운영 결과를 R5로 표기하거나 후보 결과를 배포하지 않는다. R3/R4 이력은 보존한다.
+- 2026-10-10 R5 이전 산식 이력: 소비 R4는 월간 실질 PCE 최근 3개월 연율 70% + 전년 대비 30%이다. 각 증가율 g를 clip(50+10g,0,100)으로 변환한다. 추가 민감도·가속도 합산은 없다. 소득·저축·연체 등은 보조 정보로 분리한다. 기존 R3 저장 이력은 보존하고 R4 월간 이력과 연결하지 않는다. 상세 계약은 docs/CONSUMPTION_R4.md를 따른다.
+- 2026-10-09 R1 당시 승인 이력: 이란 아웃브레이크 1차는 기사 기반 참고 흐름 점수로 제공한다. 임시 기준점 50에서 고정 규칙으로 확전은 하락, 완화는 상승시킨다. 기존 5개 영역 가중치는 유지한다. 엄격한 R1.3 공식 종전 판정과 분리하며 종전 확률로 표시하지 않는다. 최근 14일 차트는 보도일 기준 재구성임을 명시하고, 수집 실패는 마지막 값 보존·갱신 지연으로 처리한다. 이 참고 모델의 출시 조건에 AIS 완전 검증이나 공식 종전 확인을 추가하지 않는다.
 - SOURCE OF TRUTH: GitHub latest main
 - DEPLOYMENT CONTROL PLANE: Cloudflare
 - DEFAULT DEPLOY: GitHub main -> Cloudflare Git integration -> Build -> Deployment -> Production
 - RUNTIME: Cloudflare Workers
 - DB: PC SQLite 원자료·이력·계산 / Cloudflare D1 공개 결과·승인 최소 제어
 - QUEUE: Cloudflare Queues(승인 contract만)
-- SCHEDULER: Windows 작업 ZGMINI-PC-Local-Core / ZGMINI-PC-Local-Korea / ZGMINI-PC-Iran-Progress-R13. 기존 ZGMINI-PC-Writer는 비활성 복구용이다. Cloudflare Cron=0, ZGMINI_COLLECTION_TARGET=pc, ZGMINI_COMPUTE_TARGET=pc 유지. 승인 없는 원격 수집·계산 스케줄러 재활성화 금지.
+- SCHEDULER: 기존 Windows Core/Korea 및 실제 승인 등록 작업만 사용한다. `ZGMINI-PC-Iran-Progress-R13`은 APPROVED_RETIRED_ABSENT이며 복원하지 않는다. 기존 ZGMINI-PC-Writer는 비활성 복구용이다. Cloudflare Cron=0, ZGMINI_COLLECTION_TARGET=pc, ZGMINI_COMPUTE_TARGET=pc 유지. 이란 뉴스 등 독립 기능의 실제 승인 계약은 별도이며 임의 변경하지 않는다.
 - 2026-10-05 최신 승인: PC가 API 수집·원자료 저장·시장/Korea/projection 계산을 담당한다. Cloudflare에는 공개 결과만 게시한다. PC 게시 검증 후 Cloudflare Cron 수집을 중지한다. `docs/PC_WRITER_R2.md`가 이전 R1의 수집 위치 계약을 대체한다. 산식/TTL/원격 DB 스키마/DNS 계약은 변경하지 않는다. RDC는 사용하지 않는다.
 - DOMAIN/DNS AUTHORITY: Cloudflare
 - OPENAI SITES: DEPLOYMENT RETIRED
@@ -309,9 +300,8 @@ candidate -> Production 전환 전 모두 PASS:
 - Alpaca 신규 API 호출, 자동 수집, 재시도, 복구, 설치 및 신규 quota 진단을 금지한다. 활성 HTTP 연결 감시에서 제외한다. 과거 원자료·이력은 보존한다.
 - 기존 승인 공급자만 유지한다. MarketParquet는 위 유료 연결 정책을 적용하고 폐기된 무료 사용 경로는 복원하지 않는다. 임의 대체 공급자 도입 금지. Main 변경과 실제 PC 반영은 별도 검증한다.
 
-## 22. Core 공유 API 한도 보호 — Alpaca 적용 게이트 (2026-11-02)
+## 22. Core 공유 API 한도 보호
+
 - Core 5분은 **실행 시작 주기**이며 공급자 API 호출 주기가 아니다. 기존 Task/launcher/`local-cycle.lock`/승인 PC source/원자료/D1 계약을 한도 조절 목적으로 변경하지 않는다.
-- 동일 Alpaca 계정을 쓰는 모든 독립 Node·자식 프로세스·수동 수집기는 승인된 **같은 PC 데이터 루트**로 `docs/ALPACA_SHARED_QUOTA_R1.md`의 공통 예약에 참여해야 한다. 이미 래핑된 `collect-local.mjs` fetch는 중복 래핑하지 않는다.
-- Basic 200회/분 기준 최근 60초 120회 주의·140회 강제 제한·서버 잔여 최소 60회 보호를 적용한다. 응답 헤더가 더 엄격하면 따른다. 429 및 quota guard는 즉시 반복하지 않고 원자료·체크포인트를 유지해 다음 정상 기회에 이월한다.
-- 오프라인 테스트와 운영 PC 실제 계정 요청량 실측은 분리한다. 미연결 Alpaca 호출자가 하나라도 있으면 **계정 전체 30% 보호 PASS 금지**. 요청 전 차단과 요청 후 원장 기록 실패의 실제 API 호출 수는 구분한다.
-- 필수 운영 검증: 승인 source/Task Action→실행기, 같은 `base`, 호출자 전수, 60초 원장·remote header, 기존 raw 보존, 자연 Core 2회와 D1/API 재조회. 상세 안전 절차는 `docs/PC_CORE_5MIN_CONFLICT_RUNBOOK.md` 및 `docs/ALPACA_SHARED_QUOTA_R1.md`를 따른다.
+- 승인된 활성 공급자의 실제 한도·원장·재시도·checkpoint 계약만 적용한다. Alpaca의 2026-11-02 Basic quota·원격 헤더 실측·자연 Core 2회 검사 지시는 12/02 사용 금지로 현행 실행에서 제외한다. 새 호출·재연결·quota 진단을 하지 않는다.
+- [개정 전 원문 (불변 이력)](https://github.com/ansqhd5774-Choi/zgmini/blob/418346dc06368b3ca965ac992109d5c2a2a820fe/AGENTS.md#L312-L317) 및 기존 `docs/ALPACA_SHARED_QUOTA_R1.md`의 원장·실패/보호 증거는 역사적으로 보존한다. 과거 검사 수치가 현재 공급자 이용권 또는 새로운 전역 완료조건이 아니다.

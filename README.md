@@ -15,9 +15,9 @@ A clean full-stack starter running on [vinext](https://github.com/cloudflare/vin
 - Node.js `>=22.13.0`
 - Linux with `flock`, `curl`, and GNU `timeout`
 
-## Sites Lifecycle
+## Sites Lifecycle — 기존 개발 템플릿 참조
 
-The Sites lifecycle CLI runs the locked dependency install before returning this checkout. Edit the source under `app/`, then checkpoint when a coherent milestone is ready to inspect or share. The remote Sites builder runs `npm run build` against the pushed commit. Do not repeat install or build as a normal pre-checkpoint step.
+The following describes the existing Sites development template, not the ZGMINI Production deployment path. For ZGMINI, use [AGENTS.md](AGENTS.md) and the [common PC execution standard](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md). Production deployment uses the existing GitHub–Cloudflare Git integration; Sites sync, Save Version, Deploy or Publish require separate explicit authorization. The Sites lifecycle CLI runs the locked dependency install before returning this checkout. Edit the source under `app/`, then checkpoint when a coherent milestone is ready to inspect or share. The remote Sites builder runs `npm run build` against the pushed commit. Do not repeat install or build as a normal pre-checkpoint step.
 
 This starter does not use `wrangler.jsonc`.
 
