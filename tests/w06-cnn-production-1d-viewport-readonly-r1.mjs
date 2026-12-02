@@ -252,8 +252,32 @@ async function inspectCurrentPoint(viewport){
    await page.screenshot({path:output+'/cnn-'+period.toLowerCase()+'-point-'+viewport.width+'.png'});
    observations.push({period,status:'MATCHED',current:a.point,archive:b.point,anchorInArchive:b.anchorInArchive,anchorIsCurrent:anchor?same(a.point,anchor):null,scoreLabel,shownTime,shownScore,dimensions,spacing});
   }
+  // Read-only inspection of the actual long-period range-line geometry.
+  // Keep 1D/1W source linkage verdict unchanged; report these measurements
+  // separately so a missing range is never mistaken for a measured PASS.
+  const dailyRangeGeometry=[];
+  for(const period of ['3M','6M','1Y']){
+   const button=controls.locator('button[data-period-short="'+period+'"]');
+   await button.waitFor({state:'visible',timeout:35000});
+   await controls.scrollIntoViewIfNeeded();
+   if(viewport.width===390)await button.tap();else await button.click();
+   await page.waitForFunction(p=>{
+    const selected=document.querySelector('button[data-period-short="'+p+'"]')?.getAttribute('aria-pressed')==='true';
+    const holder=document.querySelector('[data-cnn-intraday-mode="period"]');
+    const d=document.querySelector('.zg-fg-us .cnn-history-chart-hitbox path.recharts-area-curve')?.getAttribute('d')??'';
+    return selected&&Number(holder?.getAttribute('data-cnn-period-point-count'))>=2&&/^M/.test(d)&&/[CLQ]/.test(d.slice(1))&&!/NaN|Infinity/.test(d);
+   },period,{timeout:45000});
+   const geometry=await root.evaluate(el=>{
+    const lines=[...el.querySelectorAll('line.recharts-reference-line-line[stroke-width="1.6"]:not([stroke-dasharray])')];
+    const dx=lines.map(line=>Math.abs(Number(line.getAttribute('x2'))-Number(line.getAttribute('x1'))));
+    return {rangeCount:lines.length,diagonalCount:dx.filter(x=>x>0.02).length,maxDx:dx.length?Math.max(...dx):null};
+   });
+   dailyRangeGeometry.push({period,...geometry});
+   console.log('W06_CNN_DAILY_RANGE_GEOMETRY '+JSON.stringify({width:viewport.width,period,...geometry}));
+   await page.screenshot({path:output+'/cnn-'+period.toLowerCase()+'-ranges-'+viewport.width+'.png'});
+  }
   assert.deepEqual(errors,[],'no page errors');
-  const result={width:viewport.width,height:viewport.height,observations,productionWrites:0};
+  const result={width:viewport.width,height:viewport.height,observations,dailyRangeGeometry,productionWrites:0};
   console.log('W06_CNN_CURRENT_POINT_UI '+JSON.stringify(result));
   return result;
  }catch(err){

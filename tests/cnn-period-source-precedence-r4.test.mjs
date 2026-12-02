@@ -19,7 +19,7 @@ const runCombined=new Function('archiveHistory','allIntraday','useMemo',
 const runHistory=new Function('selectedPeriod','payload','archived','observedSidecarReady',
  'allHistory','allIntraday','archiveHistory','combinedObserved','normalizeHistory','cnnNyObservationDay',
  'getMarketPeriodConfig','useMemo',
- block('  const history = useMemo(', '  const observedRanges = useMemo(')+'\nreturn history;');
+ block('  const history = useMemo(', "  // CNN's previous_close")+'\nreturn history;');
 const useMemo=fn=>fn();
 const cnnNyObservationDay=value=>{
  const ms=Date.parse(value);
