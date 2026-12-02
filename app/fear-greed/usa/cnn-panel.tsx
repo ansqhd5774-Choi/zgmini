@@ -1,14 +1,22 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { DEFAULT_MARKET_PERIOD, getMarketPeriodConfig, type MarketPeriod } from "../../market-card-shared";
 import { MarketPeriodControls } from "../../market-period-controls";
 import { FearGreedCardShell } from "../../fear-greed-card-shell";
+import { PaidUsBreadthR2Panel } from "../../market-breadth-paid-r2-panel";
 import { MarketCardInsight } from "../../market-card-insight";
 import { MarketFearGreedChart } from "../../market-fear-greed-chart";
 import {fearGreedStateColor} from '../../../lib/fear-greed-state-color.mjs';
+import {CNN_OBSERVED_HISTORY_VERSION} from '../../../lib/cnn-observed-history-r1.mjs';
+import {cnnNyObservationDay} from '../../../lib/cnn-current-session-history-r4.mjs';
+import {cnnUsMultiDayTooltipDate} from '../../../lib/cnn-tooltip-calendar-date-r1.mjs';
 
 import {useStoredIndex} from '../../../components/use-stored-index';
+import {startStoredRefresh} from '../../../lib/market-score/live-refresh.mjs';
+import {aggregateCnnIntraday,cnnDisplayScore} from '../../../lib/cnn-intraday-buckets-r1.mjs';
+import {buildCnnPeriodChart,projectCnnObservedRanges} from '../../../lib/cnn-period-chart-r1.mjs';
 import FactorAnalysisR2,{type FactorR2} from '../factor-analysis-r2';
 
 type HistoryPoint = {
@@ -17,6 +25,17 @@ type HistoryPoint = {
   score?: number;
   value?: number;
   rating?: string;
+};
+
+type UsaPeriod = MarketPeriod | "1D";
+type ObservedScorePoint = { observedAt: string; score: number };
+type CheckedScorePoint = {checkedAt:string;sourceObservedAt:string;score:number};
+type ObservedDailyRange = {
+  date: string;
+  first: ObservedScorePoint;
+  last: ObservedScorePoint;
+  low: ObservedScorePoint;
+  high: ObservedScorePoint;
 };
 
 type CnnComponent = {
@@ -35,25 +54,46 @@ type IndexPayload = {
   score?: number | null;
   rating?: string;
   observedAt?: string;
+  previous?: { close?: number | null };
   history?: HistoryPoint[];
   components?: CnnComponent[];
+  observedHistoryVersion?: string;
+  intradayObservations?: ObservedScorePoint[];
+  dailyObservedRanges?: ObservedDailyRange[];
 };
 
 const label = (rating = "") => rating || "확인 불가";
+// Reuse ICU formatters across history points and period changes.
+const koreanDateFormatter = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "Asia/Seoul" });
+const chartDateFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const usIntradayDay = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", month: "2-digit", day: "2-digit",
+});
+const usIntradayClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false,
+});
+const usIntradayDateTime = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "America/New_York", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", hour12: false,
+});
+const intradayLabel = (value: string) => {
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? usIntradayDateTime.format(new Date(timestamp)) : "—";
+};
 const dateLabel = (value?: string) => value
-  ? new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "Asia/Seoul" }).format(new Date(value))
+  ? koreanDateFormatter.format(new Date(value))
   : "—";
 
 function chartDateParts(value: string) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return null;
 
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
+  const parts = chartDateFormatter.formatToParts(date);
 
   const year = Number(parts.find((part) => part.type === "year")?.value);
   const monthText = parts.find((part) => part.type === "month")?.value;
@@ -87,7 +127,7 @@ function samplePoints<T>(points: T[], count: number) {
 
 function buildChartAxisTicks(
   points: ReturnType<typeof normalizeHistory>,
-  period: MarketPeriod,
+  period: UsaPeriod,
 ) {
   const labels = new Map<string, string>();
   if (points.length === 0) return { ticks: [] as string[], labels };
@@ -95,6 +135,17 @@ function buildChartAxisTicks(
   const add = (point: (typeof points)[number], label: string) => {
     labels.set(point.date, label);
   };
+
+  if (period === "1D") {
+    const selected = samplePoints(points, 5);
+    for (const [index, point] of selected.entries()) {
+      const at = new Date(point.time);
+      const clock = usIntradayClock.format(at);
+      add(point, index === 0 || index === selected.length - 1
+        ? `${usIntradayDay.format(at)} ${clock}` : clock);
+    }
+    return { ticks: [...labels.keys()], labels };
+  }
 
   if (period === "1W" || period === "1M") {
     const count = period === "1W" ? 4 : 5;
@@ -173,6 +224,9 @@ function buildChartAxisTicks(
   return { ticks: [...labels.keys()], labels };
 }
 
+// The USA chart uses the existing categorical X axis: each genuine populated
+// observation bucket is one slot; no slots for missing timestamps. Period data
+// selection and source timestamps remain unchanged.
 function normalizeHistory(history: HistoryPoint[] = []) {
   return history.flatMap((point) => {
     const date = point.date ?? point.timestamp;
@@ -184,7 +238,8 @@ function normalizeHistory(history: HistoryPoint[] = []) {
 }
 
 
-const periodComparisonLabels: Record<MarketPeriod, string> = {
+const periodComparisonLabels: Record<UsaPeriod, string> = {
+  "1D": "1일 첫 관측 대비",
   "1W": "1주 대비",
   "1M": "1개월 대비",
   "3M": "3개월 대비",
@@ -210,20 +265,15 @@ function historicalBaseline(points: ReturnType<typeof normalizeHistory>, targetT
   return candidate;
 }
 
-function previousHistoryBaseline(
-  points: ReturnType<typeof normalizeHistory>,
-  observedAt: string | undefined,
-) {
-  if (!observedAt) return null;
-  const observedTime = Date.parse(observedAt);
-  if (!Number.isFinite(observedTime)) return null;
+function formatStatDelta(value: number | null) {
+  if (value === null || !Number.isFinite(value)) return "—";
+  const rounded = Math.abs(value) < 0.05 ? 0 : value;
+  return `${rounded > 0 ? "+" : ""}${rounded.toFixed(1)}`;
+}
 
-  let candidate: number | null = null;
-  for (const point of points) {
-    if (point.time >= observedTime) break;
-    candidate = point.score;
-  }
-  return candidate;
+function formatStatDate(value: string) {
+  const parts = chartDateParts(value);
+  return parts ? `${parts.year}.${parts.monthText}.${parts.dayText}` : "—";
 }
 
 function subtractCalendarDays(value: string | undefined, days: number) {
@@ -428,26 +478,135 @@ function buildMarketInsight({
   return `${stage} 구간에서 뚜렷한 방향 변화는 확인되지 않습니다.`;
 }
 
-export default function CnnPanel({ showEducation = false }: { showEducation?: boolean }) {
+export default function CnnPanel({ showEducation = false, showBreadth = false }: { showEducation?: boolean; showBreadth?: boolean }) {
   const {payload,loading}=useStoredIndex<IndexPayload>("/api/fear-greed");
-  const [selectedPeriod, setSelectedPeriod] = useState<MarketPeriod>(DEFAULT_MARKET_PERIOD);
-
-
+  const [selectedPeriod, setSelectedPeriod] = useState<UsaPeriod>(DEFAULT_MARKET_PERIOD);
+  // In 1D the chart always uses actual CNN source observations in 1-minute buckets.
+  // Verified PC checks remain stored separately; they are not 1-minute candles.
+  // A selected period is displayed only with its verified detailed archive.
+  // Keep a separate last-good archive per period so switching back never
+  // flashes an incomplete daily-only curve before the GET finishes.
+  const [archiveByPeriod,setArchiveByPeriod]=useState<Partial<Record<UsaPeriod,{
+    points:ObservedScorePoint[];checkedPoints:CheckedScorePoint[];receivedAt:number
+  }>>>({});
+  const archived=archiveByPeriod[selectedPeriod]??null;
+  const [archiveDelayedPeriod,setArchiveDelayedPeriod]=useState<UsaPeriod|null>(null);
+  useEffect(()=>{
+    // Reuse the stored-reader scheduler: one in-flight GET, 60s cadence,
+    // visibility/focus refresh, bounded timeout, and abort on period change.
+    let live=true;
+    const stop=startStoredRefresh(async (signal:AbortSignal)=>{
+      // Timeout is a delayed read; effect cleanup is not an error.
+      const markDelayed=()=>{if(live)setArchiveDelayedPeriod(selectedPeriod);};
+      signal.addEventListener('abort',markDelayed,{once:true});
+      try{
+        const response=await fetch(`/api/fear-greed/observations?period=${selectedPeriod}`,{cache:'no-store',signal});
+        const data=(response.ok?await response.json():null) as {status?:string;period?:string;points?:ObservedScorePoint[];checkedPoints?:CheckedScorePoint[]} | null;
+        if(!live||signal.aborted)return;
+        if(data?.status!=="READY"||data.period!==selectedPeriod||!Array.isArray(data.points)){
+          setArchiveDelayedPeriod(selectedPeriod);
+          return;
+        }
+        const points=data.points;
+        const checkedPoints=Array.isArray(data.checkedPoints)?data.checkedPoints:[];
+        setArchiveByPeriod(previous=>{
+          const saved=previous[selectedPeriod];
+          // Identical 60-second readbacks must not restart the chart animation
+          // or move its points. A genuinely new observedAt still replaces it.
+          if(saved&&saved.points.length===points.length
+            &&saved.points.every((point,index)=>point.observedAt===points[index].observedAt&&point.score===points[index].score)
+            &&saved.checkedPoints.length===checkedPoints.length
+            &&saved.checkedPoints.every((point,index)=>point.checkedAt===checkedPoints[index].checkedAt
+              &&point.sourceObservedAt===checkedPoints[index].sourceObservedAt
+              &&point.score===checkedPoints[index].score))return previous;
+          return {...previous,[selectedPeriod]:{points,checkedPoints,receivedAt:Date.now()}};
+        });
+        setArchiveDelayedPeriod(null);
+      }catch{
+        // Do not erase the last verified archive on a transient read failure.
+        // A superseded request may not change the newly selected period.
+        if(live&&!signal.aborted)markDelayed();
+      }finally{
+        signal.removeEventListener('abort',markDelayed);
+      }
+    });
+    return ()=>{live=false;stop();};
+  },[selectedPeriod]);
 
 
   const score = typeof payload?.score === "number" && Number.isFinite(payload.score) ? payload.score : null;
   const allHistory = useMemo(() => normalizeHistory(payload?.history), [payload?.history]);
+  const observedSidecarReady = payload?.observedHistoryVersion === CNN_OBSERVED_HISTORY_VERSION;
+  const allIntraday = useMemo(() => observedSidecarReady
+    ? normalizeHistory((payload?.intradayObservations ?? []).map(point=>({timestamp:point.observedAt,score:point.score})))
+    : [], [observedSidecarReady,payload?.intradayObservations]);
+  // After two real successful PC feed checks, the 1D/long-term chart uses their checkedAt time.
+  // CNN sourceObservedAt stays separate and is never invented or rewritten.
+  const archiveHistory=useMemo(()=>{
+    if(!archived)return [];
+    // Keep every authentic CNN point even when the PC verifies it twice.
+    // On equal timestamps, a stored source observation wins over a PC check.
+    const checks=archived.checkedPoints.length>=2
+      ? normalizeHistory(archived.checkedPoints.map(point=>({timestamp:point.checkedAt,score:point.score})))
+      : [];
+    const observations=normalizeHistory(archived.points.map(point=>({timestamp:point.observedAt,score:point.score})));
+    const byTime=new Map([...checks,...observations].map(point=>[point.date,point]));
+    return [...byTime.values()].sort((a,b)=>a.time-b.time);
+  },[archived,selectedPeriod]);
+  // Archive is an addition to existing real daily closes, not a replacement.
+  // When an intraday date exists, use its real individual points instead of
+  // drawing a second daily point on top. Unrecorded dates keep CNN daily data.
+  const combinedObserved=useMemo(()=>{
+    const byTime=new Map([...archiveHistory,...allIntraday].map(point=>[point.date,point]));
+    return [...byTime.values()].sort((a,b)=>a.time-b.time);
+  },[archiveHistory,allIntraday]);
   const history = useMemo(() => {
+    if (selectedPeriod === "1D") {
+      // Genuine CNN source timestamps from the last 24 hours only; PC
+      // checkedAt times and previous-day daily closes are never inserted.
+      const anchor=Date.parse(payload?.observedAt??'');
+      if(!Number.isFinite(anchor))return [];
+      const archive=normalizeHistory((archived?.points??[]).map(point=>({timestamp:point.observedAt,score:point.score})));
+      const byTime=new Map([...archive,...allIntraday].map(point=>[point.date,point]));
+      return [...byTime.values()].filter(point=>cnnNyObservationDay(point.date)!==null
+        &&point.time>=anchor-86400000&&point.time<=anchor)
+        .sort((a,b)=>a.time-b.time);
+    }
+    // Long ranges use the existing CNN daily closes only.
+    if (selectedPeriod === "6M" || selectedPeriod === "1Y") {
+      const selected = getMarketPeriodConfig(selectedPeriod);
+      const end = allHistory.at(-1)?.time;
+      return end === undefined ? [] : allHistory.filter(point => point.time >= end - selected.days * 86400000 && point.time <= end);
+    }
     const selected = getMarketPeriodConfig(selectedPeriod);
-    const end = allHistory.at(-1)?.time;
-    return end ? allHistory.filter((point) => point.time >= end - selected.days * 86400000) : allHistory;
-  }, [allHistory, selectedPeriod]);
+    // Real source observations or verified checks may post after the daily close.
+    // The latest actual timestamp determines the chart end, not PC checks alone.
+    const dailyEnd=allHistory.at(-1)?.time;
+    const observedEnd=combinedObserved.at(-1)?.time;
+    const end=observedEnd===undefined?dailyEnd:dailyEnd===undefined?observedEnd:Math.max(dailyEnd,observedEnd);
+    const start = end===undefined?null:end-selected.days*86400000;
+    const maxTime=end??Number.POSITIVE_INFINITY;
+    const daily = start===null?allHistory:allHistory.filter(point=>point.time>=start&&point.time<=maxTime);
+    if(combinedObserved.length<2)return daily;
+    const actual = start===null?combinedObserved:combinedObserved.filter(point=>point.time>=start&&point.time<=maxTime);
+    const observedDays=new Set(actual.map(point=>point.date.slice(0,10)));
+    return [...daily.filter(point=>!observedDays.has(point.date.slice(0,10))),...actual]
+      .sort((a,b)=>a.time-b.time);
+  }, [allHistory, allIntraday, archiveHistory, combinedObserved, selectedPeriod, archived, observedSidecarReady, payload?.observedAt, payload?.intradayObservations]);
 
-  const dayBaseline = useMemo(
-    () => previousHistoryBaseline(allHistory, payload?.observedAt),
-    [allHistory, payload?.observedAt],
-  );
+
+  // CNN's previous_close is the authoritative baseline for a live score.
+  // The most recent chart point can equal today's score.
+  const previousClose = payload?.previous?.close;
+  const dayBaseline =
+    typeof previousClose === "number" &&
+    Number.isFinite(previousClose) &&
+    previousClose >= 0 &&
+    previousClose <= 100
+      ? previousClose
+      : null;
   const periodBaseline = useMemo(() => {
+    if (selectedPeriod === "1D") return history.length>=2 ? history[0].score : null;
     const targetTime =
       selectedPeriod === "1W"
         ? subtractCalendarDays(payload?.observedAt, 7)
@@ -460,24 +619,84 @@ export default function CnnPanel({ showEducation = false }: { showEducation?: bo
               : subtractCalendarMonths(payload?.observedAt, 12);
 
     return historicalBaseline(allHistory, targetTime);
-  }, [allHistory, payload?.observedAt, selectedPeriod]);
+  }, [allHistory, history, payload?.observedAt, selectedPeriod]);
 
   // U11 Data Honesty:
-  // every displayed change is derived from verified history only.
-  // If the required historical baseline does not exist, render no fabricated delta.
+  // Day change uses CNN's previous close; period changes use verified history.
+  // Missing baselines remain unavailable rather than becoming fabricated zeroes.
   const dayDelta = score !== null && dayBaseline !== null ? score - dayBaseline : null;
   const periodDelta = score !== null && periodBaseline !== null ? score - periodBaseline : null;
-  const latestHistoryPoint = history.at(-1) ?? null;
+  const observedAt=payload?.observedAt;
+  const extrema52Week = useMemo(() => {
+    const observedTime = Date.parse(observedAt ?? "");
+    if (!Number.isFinite(observedTime)) return null;
+    const windowStart = observedTime - 364 * 86400000;
+    const historyInWindow = allHistory.filter((point) => point.time >= windowStart && point.time <= observedTime);
+    // Do not label a partial history as the full 52-week high or low.
+    if (historyInWindow.length < 180 || allHistory[0]?.time > windowStart + 7 * 86400000 || historyInWindow.at(-1)!.time < observedTime - 7 * 86400000) return null;
+    const points = [...historyInWindow];
+    if (score !== null && observedAt) points.push({ date: observedAt, time: observedTime, score });
+    let highest = points[0];
+    let lowest = points[0];
+    for (const point of points) {
+      if (point.score >= highest.score) highest = point;
+      if (point.score <= lowest.score) lowest = point;
+    }
+    return { highest, lowest };
+  }, [allHistory, observedAt, score]);
+  const fixedPeriodChanges = useMemo(() => {
+    const reference = observedAt;
+    const periods = [
+      { label: "1주", target: subtractCalendarDays(reference, 7) },
+      { label: "1개월", target: subtractCalendarMonths(reference, 1) },
+      { label: "3개월", target: subtractCalendarMonths(reference, 3) },
+      { label: "6개월", target: subtractCalendarMonths(reference, 6) },
+      { label: "1년", target: subtractCalendarMonths(reference, 12) },
+    ];
+    return periods.map(({ label, target }) => {
+      const baseline = historicalBaseline(allHistory, target);
+      return { label, delta: score !== null && baseline !== null ? score - baseline : null };
+    });
+  }, [allHistory, observedAt, score]);
+  const minuteMode=selectedPeriod==='1D';
+  const minuteHistory=useMemo(()=>{
+    if(!minuteMode||!observedAt)return null;
+    const points=[...(archived?.points??[]),
+      ...allIntraday.map(point=>({observedAt:point.date,score:point.score}))];
+    const observedTime=Date.parse(observedAt);
+    const now=Math.max(Number.isFinite(observedTime)?observedTime:0,archived?.receivedAt??0);
+    return aggregateCnnIntraday(points,{currentObservedAt:observedAt,minutes:1,now,windowMinutes:1440});
+  },[minuteMode,observedAt,archived,allIntraday]);
+  // Long periods keep their entire calendar window with more than one genuine
+  // source point per day when available. Check timestamps are never chart input.
+  const periodChart=useMemo(()=>{
+    if(selectedPeriod==='1D')return null;
+    const observedPoints=[...(archived?.points??[]),
+      ...(observedSidecarReady?(payload?.intradayObservations??[]):[])];
+    return buildCnnPeriodChart({period:selectedPeriod,days:getMarketPeriodConfig(selectedPeriod).days,
+      observedPoints,dailyPoints:allHistory});
+  },[selectedPeriod,archived,observedSidecarReady,payload?.intradayObservations,allHistory]);
+  const chartData=minuteMode?(minuteHistory?.connectedLinePoints??[]):(periodChart??history);
+  const realChartPoints=useMemo(()=>chartData.flatMap(point=>typeof point.score==='number'?[{date:point.date,time:point.time,score:point.score}]:[]),[chartData]);
+  const observedRanges = useMemo(() => {
+    if (!observedSidecarReady || selectedPeriod === "1D") return [];
+    // Keep the existing short-period range suppression. Use rendered chart
+    // keys, not the separate history/baseline projection, for all range lines.
+    const displayIntraday=selectedPeriod!=="6M"&&selectedPeriod!=="1Y"&&combinedObserved.length>=2;
+    const observedDays=new Set(displayIntraday?combinedObserved.map(point=>point.date.slice(0,10)):[]);
+    return projectCnnObservedRanges(realChartPoints,payload?.dailyObservedRanges??[],observedDays);
+  }, [observedSidecarReady,payload?.dailyObservedRanges,realChartPoints,selectedPeriod,combinedObserved]);
+  const latestHistoryPoint = realChartPoints.at(-1) ?? null;
   const chartAxis = useMemo(
-    () => buildChartAxisTicks(history, selectedPeriod),
-    [history, selectedPeriod],
+    () => buildChartAxisTicks(realChartPoints, selectedPeriod),
+    [realChartPoints, selectedPeriod],
   );
 
   const stage = label(payload?.rating);
   const status = payload?.status === "verified" && score !== null ? "검증된 CNN 원본" : "원본 확인 필요";
   const currentPeriodLabel = periodComparisonLabels[selectedPeriod];
   // U11 Data Honesty: interpretation is always derived from the verified
-  // score/rating and history-derived changes. No upstream/sample insight text is trusted.
+  // score/rating and verified comparison baselines. No upstream insight text is trusted.
   const marketInsight = buildMarketInsight({
     stage,
     score,
@@ -522,8 +741,10 @@ export default function CnnPanel({ showEducation = false }: { showEducation?: bo
       className="usa-target-card"
       layoutVariant="shared"
       testId="cnn-reference-panel"
-      marketState={loading ? "loading" : score === null ? "unavailable" : history.length > 1 ? "ready" : "empty"}
+      marketState={loading ? "loading" : score === null ? "unavailable" : realChartPoints.length > 1 ? "ready" : "empty"}
       busy={loading}
+      showHeaderDate={showEducation}
+      titleLink={!showEducation}
       header={{
         flag: "/flags/us.svg",
         eyebrow: "CNN FEAR & GREED INDEX",
@@ -531,41 +752,80 @@ export default function CnnPanel({ showEducation = false }: { showEducation?: bo
         description: "S&P 500 · NASDAQ",
         dateLabel: "데이터 기준일",
         date: dateLabel(payload?.observedAt),
-        source: loading ? "확인 중" : status,
+        source: loading ? "확인 중" : archiveDelayedPeriod===selectedPeriod ? `${status} · 이력 갱신 지연` : status,
         rightContent: <MarketCardInsight text={marketInsight}/>,
       }}
       score={{arrowId:"usa",
-        value: loading || score === null ? "—" : score.toFixed(1),
+        value: loading || score === null ? "—" : cnnDisplayScore(score)??"—",
         state: loading ? "확인 중" : stage,
         caption: "",
         variant: "hero",
         dayDelta,
         periodDelta,
         periodLabel: currentPeriodLabel,
-        metaDate: dateLabel(payload?.observedAt),
+        metaDate: showEducation ? undefined : dateLabel(payload?.observedAt),
+        inlineDayDelta: showEducation,
       }}
+      scoreAside={showEducation ? <div className="usa-score-stats" aria-label="CNN 공포탐욕 52주 최고 최저와 기간별 점수 변동">
+        <div className="usa-score-extremes">
+          {([
+            { label: "52주 최고", point: extrema52Week?.highest ?? null, tone: "high" },
+            { label: "52주 최저", point: extrema52Week?.lowest ?? null, tone: "low" },
+          ]).map(({ label: statLabel, point, tone }) => <div className={`usa-score-stat is-${tone}`} key={tone}>
+            <span className="usa-score-stat-label">{statLabel}</span>
+            <strong className="usa-score-stat-value">{point ? point.score.toFixed(1) : "—"}</strong>
+            {point ? <time className="usa-score-stat-date" dateTime={point.date}>{formatStatDate(point.date)}</time> : <small className="usa-score-stat-date">—</small>}
+          </div>)}
+        </div>
+        <div className="usa-score-changes">
+          {fixedPeriodChanges.map(({ label: statLabel, delta }) => {
+            const direction = delta === null || Math.abs(delta) < 0.05 ? "neutral" : delta > 0 ? "positive" : "negative";
+            return <div className={`usa-score-stat is-${direction}`} key={statLabel}>
+              <span className="usa-score-stat-label">{statLabel}</span>
+              <strong className="usa-score-stat-value">{formatStatDelta(delta)}{direction === "positive" ? <small aria-hidden="true">▲</small> : direction === "negative" ? <small aria-hidden="true">▼</small> : null}</strong>
+            </div>;
+          })}
+        </div>
+      </div> : undefined}
       period={<MarketPeriodControls
         activeKey={selectedPeriod}
         onChange={setSelectedPeriod}
         ariaLabel="CNN 지수 기간 선택"
+        includeOneDay
       />}
-      chart={<MarketFearGreedChart
-        showExtrema
+      chart={<div style={{display:"flex",flexDirection:"column",height:"100%",minHeight:0,width:"100%"}}>
+        <small role="status" style={{display:"block",height:18,lineHeight:"18px",flexShrink:0,whiteSpace:"nowrap"}}>{archiveDelayedPeriod===selectedPeriod?"이력 갱신 지연":minuteMode?"CNN 원본 기준 최근 24시간":null}</small>
+        <div style={{flex:1,minHeight:0,width:"100%"}} data-cnn-intraday-mode={minuteMode?1:"period"} data-cnn-bucket-count={minuteHistory?.buckets.length} data-cnn-period-point-count={periodChart?.length}>
+        {!archived?<div className="cnn-chart-empty" role="status"
+          data-cnn-archive-state={archiveDelayedPeriod===selectedPeriod?'delayed':'loading'}>
+          {archiveDelayedPeriod===selectedPeriod?'상세 이력 확인 지연':'상세 이력 불러오는 중'}
+        </div>:<MarketFearGreedChart
+        showExtrema={!minuteMode}
+        showIsolatedPoints={realChartPoints.length===1}
+        hideLatestPointMarker={minuteMode&&realChartPoints.length>1}
+        showLatestPointTouchTooltip
         color={fearGreedStateColor(loading?'확인 중':stage)}
-        data={history}
+        data={chartData}
         axisTicks={chartAxis.ticks}
         axisLabels={chartAxis.labels}
+        observedRanges={observedRanges}
         latestPoint={latestHistoryPoint}
         instanceKey={selectedPeriod}
         gradientId="cnn-fill"
-        formatTooltipLabel={dateLabel}
-      />}
+        formatTooltipLabel={selectedPeriod==="1D"
+          ? (value:string)=>intradayLabel(value)
+          : selectedPeriod==="1W"||selectedPeriod==="1M"
+            ? (value:string)=>value.includes('T')?intradayLabel(value):cnnUsMultiDayTooltipDate(value)
+            : cnnUsMultiDayTooltipDate}
+        emptyLabel={minuteMode?"최근 24시간 CNN 원본 관측 없음":"이력 없음"}
+      />}</div></div>}
+      breadth={showBreadth && !showEducation ? <PaidUsBreadthR2Panel period={selectedPeriod}/> : undefined}
       detailHref={showEducation ? undefined : "/fear-greed/usa/"}
       footer={{
         href: "https://www.cnn.com/markets/fear-and-greed",
-        label: "자세히",
+        label: showEducation ? "CNN 원문 보기" : "자세히",
         ariaLabel: "CNN Fear & Greed 원본 페이지 열기",
-        children: <a href="https://www.cnn.com/markets/fear-and-greed" aria-label="CNN Fear & Greed 출처 열기" style={{color:"inherit",textDecoration:"none"}}>데이터 출처</a>,
+        children: showEducation ? <>데이터 출처: CNN</> : <a href="https://www.cnn.com/markets/fear-and-greed" aria-label="CNN Fear & Greed 출처 열기" style={{color:"inherit",textDecoration:"none"}}>데이터 출처</a>,
       }}
     />
 
@@ -733,7 +993,7 @@ export default function CnnPanel({ showEducation = false }: { showEducation?: bo
         <p>원시값의 절대 숫자만으로 매수·매도를 판단하지 않습니다. 각 구성요소가 자신의 기준에서 얼마나 벗어났는지를 정규화한 CNN 점수와 함께 읽습니다.</p>
       </aside>
 
-      <a className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</a>
+      <Link className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</Link>
     </section></details> : null}
   </>;
 }

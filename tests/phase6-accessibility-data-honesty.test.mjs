@@ -1,3 +1,4 @@
+import {marketChartSource} from './helpers/market-chart-source.mjs';
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -10,12 +11,14 @@ test("U10 accessibility contracts stay explicit", async () => {
     read("app/market-period-controls.tsx"),
     read("app/globals.css"),
     read("app/market-score-orb.tsx"),
-    read("app/market-fear-greed-chart.tsx"),
+    marketChartSource(),
   ]);
 
   assert.match(panel, /<MarketFearGreedChart/);
   assert.match(chart, /<AreaChart[^>]*accessibilityLayer/);
-  assert.match(chart, /isAnimationActive=\{!compact && !prefersReducedMotion\}/);
+  assert.match(chart, /isAnimationActive=\{animate && !compact && !prefersReducedMotion\}/);
+  assert.match(chart, /MarketChartAnimationContext=createContext\(true\)/);
+  assert.match(await read("app/country-fear-greed.tsx"), /<MarketChartAnimationContext.Provider value=\{false\}>/);
   assert.match(chart, /<Tooltip[\s\S]*?isAnimationActive="auto"/);
 
   assert.match(periods, /aria-pressed=/);
@@ -40,7 +43,7 @@ test("U11 rejects fabricated fallback data and derives changes/insight from veri
   const [panel, route, chart] = await Promise.all([
     read("app/fear-greed/usa/cnn-panel.tsx"),
     read("app/api/fear-greed/route.ts"),
-    read("app/market-fear-greed-chart.tsx"),
+    marketChartSource(),
   ]);
 
   assert.doesNotMatch(route, /finica\.io/i);
@@ -51,8 +54,9 @@ test("U11 rejects fabricated fallback data and derives changes/insight from veri
   assert.doesNotMatch(route, /fetch\(/);
 
   assert.doesNotMatch(panel, /payload\?\.insight/);
-  assert.doesNotMatch(panel, /payload\?\.previous/);
-  assert.match(panel, /previousHistoryBaseline\(allHistory,\s*payload\?\.observedAt\)/);
+  assert.match(panel, /const previousClose = payload\?\.previous\?\.close/);
+  assert.match(panel, /Number\.isFinite\(previousClose\)/);
+  assert.doesNotMatch(panel, /previousHistoryBaseline\(/);
   assert.match(panel, /historicalBaseline\(allHistory,\s*targetTime\)/);
   assert.match(panel, /const marketInsight = buildMarketInsight\(/);
 

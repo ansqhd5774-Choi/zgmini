@@ -246,7 +246,7 @@ export async function collectDiagnosticLiveInputs({
     tracked('externalResults',()=>impl.fetchBis('WS_DSR', {fetchImpl: bounded.fetchImpl}),5),
     tracked('externalResults',()=>impl.fetchBis('WS_TC', {fetchImpl: bounded.fetchImpl}),6),
   ]),
-  tracked('fundFlows',()=>impl.fetchFundFlows({fetchImpl: bounded.fetchImpl})),
+  tracked('fundFlows',()=>impl.fetchFundFlows({fetchImpl: bounded.fetchImpl,env})),
   tracked('breadth',()=>collectBreadthB1R1Runtime({env, fetchImpl})),
   tracked('earnings',()=>impl.fetchEarnings({asOf, db:env?.DB})),
   ]);
@@ -277,7 +277,7 @@ function assembleCollected({fredResults, externalResults, fundFlows, breadth, ea
 
   const fredFailed = fredResults
     .filter(result => result?.status !== 'READY_CURRENT_VINTAGE')
-    .map(result => ({seriesId: result?.seriesId ?? null, status: result?.status ?? 'UNKNOWN'}));
+    .map(result => ({seriesId: result?.seriesId ?? null, status: result?.status ?? 'UNKNOWN',httpStatus:result?.httpStatus??null,networkCode:result?.networkCode??null,requestCount:result?.requestCount??0,durationMs:result?.durationMs??null}));
 
   const latestDate = rows =>
     Array.isArray(rows) && rows.length ? rows.at(-1)?.observationDate ?? null : null;

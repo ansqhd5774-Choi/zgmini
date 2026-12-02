@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(p,"utf8");
-const keys=["inflation","recession","liquidity-crisis","credit-risk","earnings-recession","asset-bubble","debt-risk","supply-shock"];
+const keys=["inflation","recession","stagflation-risk","credit-risk","earnings-recession","asset-bubble","debt-risk","supply-shock"];
 test("all eight public risk pages provide search titles, canonical, robots, OpenGraph and social descriptions",()=>{
  for(const key of keys){
   const s=read("app/"+key+"/page.tsx");
@@ -20,13 +20,15 @@ test("debt meta description and visible introduction do not promise absent score
  assert.match(intro,/부채가 경기와 금융시장에 주는 위험을 현재 점수, 구성지표와 관측일로 확인하세요/);
  assert.doesNotMatch(intro,/부채가 경기와 금융시장에 주는 위험을 현재 점수와 추이로 확인하세요/);
  const projection=read("worker/projection-builders/debtRisk.ts");
- assert.ok(projection.includes("trend:[]"),"metadata caveat must remain truthful for the current published projection");
+ assert.ok(projection.includes("debtStoredHistory"),"history must come from the stored-input replay, not fabricated points");
+ const replay=read("worker/projection-builders/debt-stored-history.mjs");
+ assert.match(replay,/if\(!scoreMatch\)return \{trend:\[\]/,"incompatible or incomplete history stays unavailable");
 });
-test("sitemap lastmod reflects the verified Oct 20 KST content changes without falsifying untouched routes",()=>{
+test("sitemap lastmod reflects the Oct 25 search explanation changes to all eight risk pages",()=>{
  const sitemap=read("public/sitemap.xml");
- assert.equal((sitemap.match(/<url>/g)||[]).length,31);
+ assert.equal((sitemap.match(/<url>/g)||[]).length,36);
  for(const key of keys){
-  const expected=["inflation","recession"].includes(key)?"2026-10-18":"2026-10-20";
+  const expected="2026-10-25";
   assert.ok(sitemap.includes("<loc>https://zgmini.kr/"+key+"/</loc><lastmod>"+expected+"</lastmod>"),key);
  }
  const robots=read("public/robots.txt");

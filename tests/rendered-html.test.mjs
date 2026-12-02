@@ -3,24 +3,11 @@ import test from "node:test";
 import path from "node:path";
 import {readdir,readFile} from "node:fs/promises";
 import {createMiniflare, MFResponse} from "./miniflare-harness.mjs";
+import {inspectHtml} from "../scripts/seo-production-health.mjs";
 
-const publicRoutes=[
-  '/about/',
-  '/fear-greed/korea/',
-  '/fear-greed/usa/',
-  '/sector-fear-greed/',
-  '/inflation/',
-  '/recession/',
-  '/liquidity-crisis/',
-  '/credit-risk/',
-  '/earnings-recession/',
-  '/asset-bubble/',
-  '/debt-risk/',
-  '/supply-shock/',
-  '/guides/fear-greed-buying/',
-  '/guides/cpi-pce-release/',
-  '/guides/fomc/',
-];
+const publicRoutes=[... (await readFile('public/sitemap.xml','utf8')).matchAll(/<loc>https:\/\/zgmini\.kr([^<]+)<\/loc>/g)].map(m=>m[1]).filter(route=>route!=='/');
+const catalog=JSON.parse((await readFile('lib/economic-detail-catalog.ts','utf8')).match(/ECONOMIC_DETAIL_CATALOG=(\[[\s\S]*?\]) as const/)[1]);
+
 
 function headOf(html){return html.match(/<head>([\s\S]*?)<\/head>/i)?.[1]??"";}
 function hasDescription(head){return /<meta(?=[^>]*name="description")(?=[^>]*content="[^"]+")[^>]*>/i.test(head);}
@@ -31,7 +18,7 @@ function hasSocialTitle(head){
     && /<meta(?=[^>]*name="twitter:title")(?=[^>]*content="[^"]+")[^>]*>/i.test(head);
 }
 
-test("renders SEO metadata for all 16 public pages in the Workers runtime", async () => {
+test("renders SEO metadata for all 36 public pages in the Workers runtime", async () => {
   const serverRoot = path.resolve("dist/server");
   const modules = [];
   async function walk(dir) {
@@ -52,8 +39,25 @@ test("renders SEO metadata for all 16 public pages in the Workers runtime", asyn
     assert.match(root.headers.get("content-type")??"",/^text\/html\b/i);
     const rootHtml=await root.text();
     assert.ok(rootHtml.includes('korea-target-card'));
+    assert.ok(rootHtml.includes('data-testid="investor-search-dashboard"'));
+
+    // The collapsed dashboard guide must remain present in server-rendered HTML,
+    // including all four complete answers and eight navigation links.
+    const investorStart=rootHtml.indexOf('data-testid="investor-search-dashboard"');
+    const investorClose=rootHtml.indexOf('</details>',investorStart);
+    assert.ok(investorStart>=0 && investorClose>investorStart,'dashboard guide is a server-rendered native details');
+    const investorHtml=rootHtml.slice(investorStart,investorClose+10);
+    assert.match(investorHtml,/<summary\b/,'a single clickable title row is rendered');
+    assert.equal((investorHtml.match(/<article\b/g)??[]).length,4,'all four investor Q&A cards are rendered');
+    assert.ok(investorHtml.includes('CNN 공포탐욕지수와 VIX'), 'original editorial explanation is not shortened');
+    assert.ok(investorHtml.includes('시장 예상치와 공식 발표값'), 'original FOMC explanation is not shortened');
+    assert.equal((investorHtml.match(/<a\b/g)??[]).length,8,'eight links remain inside the same disclosure');
+    for(const link of ['/fear-greed/usa/','/fear-greed/korea/','/economic-indicators/','/risk-indicators/','/sector-fear-greed/','/theme-fear-greed/','/guides/cpi-pce-release/','/guides/fomc/']){
+     assert.ok(investorHtml.includes('href="'+link+'"'),link+' backlink retained');
+    }
+
     const rootHead=headOf(rootHtml);
-    assert.ok(rootHead.includes("<title>ZGmini 지그미니 | 미국·한국 공포탐욕지수와 경제지표</title>"));
+    assert.ok(rootHead.includes("<title>미국 주식·한국 증시 공포탐욕지수·경제지표 | ZGmini</title>"));
     assert.ok(hasDescription(rootHead));
     assert.ok(hasRobots(rootHead));
     assert.ok(hasSocialTitle(rootHead));
@@ -66,7 +70,15 @@ test("renders SEO metadata for all 16 public pages in the Workers runtime", asyn
       assert.equal(response.status,200,route);
       assert.match(response.headers.get('content-type')??'',/^text\/html\b/i,route);
       const html=await response.text();
+      assert.deepEqual(inspectHtml(html,`https://zgmini.kr${route}`).errors,[],route+': full SEO contract');
       const head=headOf(html);
+      const detail=catalog.find(entry=>route==='/economic-indicators/'+entry.slug+'/');
+      if(detail){
+        assert.ok(head.includes(detail.description),route+': descriptive search terms in metadata');
+        assert.ok(html.slice(html.indexOf('<body')).includes(detail.description),route+': same explanation in visible body');
+        assert.ok(html.includes(`data-testid="investor-search-economic-${detail.id}"`),route+': investor explanation is in generated HTML');
+      }
+      if(['/inflation/','/recession/','/stagflation-risk/','/credit-risk/','/earnings-recession/','/asset-bubble/','/debt-risk/','/supply-shock/','/sector-fear-greed/','/theme-fear-greed/'].includes(route))assert.ok(html.includes(`data-testid="investor-search-${route.split('/')[1]}"`),route+': visible investor explanation');
       assert.ok(hasTitle(head),`${route}: title`);
       assert.ok(hasDescription(head),`${route}: description`);
       assert.ok(hasRobots(head),`${route}: robots`);
@@ -75,6 +87,8 @@ test("renders SEO metadata for all 16 public pages in the Workers runtime", asyn
       assert.ok(head.includes(`href="https://zgmini.kr${route}"`),`${route}: canonical href`);
       assert.ok(!head.includes('seo=audit'),`${route}: query leaked into metadata`);
     }
+    const legacy=await mf.dispatchFetch('http://localhost/liquidity-crisis/',{redirect:'manual'});
+    assert.equal(legacy.status,308);assert.ok(legacy.headers.get('location')?.endsWith('/stagflation-risk/'));
     assert.equal(outboundCalls,0);
   } finally { await mf.dispose(); }
 });

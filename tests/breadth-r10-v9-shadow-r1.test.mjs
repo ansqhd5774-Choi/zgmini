@@ -12,6 +12,8 @@ const provenance=JSON.stringify({provider:'MARKETPARQUET_FREE_SAMPLE',sourceCont
 const dates=marketWindow('2026-10-16');
 const members=Array.from({length:500},(_,i)=>'T'+String(i).padStart(3,'0'));
 let fixture=null;
+let readyRead=null;
+test.after(()=>{if(fixture)fs.rmSync(fixture,{recursive:true,force:true});});
 function base(){
  if(fixture)return fixture;
  fixture=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-r10-v9-'));
@@ -32,9 +34,14 @@ function base(){
    c.run(...row);h.run(...row);
   }
  }
- db.exec('COMMIT');db.close();return fixture;
+ db.exec('COMMIT');
+ // Match date-keyed access used by the reader; avoid repeated full fixture scans.
+ db.exec('CREATE INDEX fixture_current_date ON market_score_breadth_b1_r3_current_v1(trade_date); CREATE INDEX fixture_history_date ON market_score_breadth_b1_r3_history_v1(trade_date)');
+ db.close();return fixture;
 }
 function run(asOf='2026-10-16'){return runShadow({base:base(),asOf,now:new Date('2026-10-20T13:00:00Z')})}
+// The immutable fixture's READY read is shared only by pure result assertions.
+function readyResult(){return readyRead??=run();}
 test('fixed R10 V9 weights, not dynamically reweighted',()=>{
  assert.deepEqual(FACTOR_WEIGHTS,{F1:.2,F2:2/15,F3:.2,F4:.2,F5:4/15});
  assert.ok(Math.abs(Object.values(FACTOR_WEIGHTS).reduce((a,b)=>a+b,0)-1)<1e-12);
@@ -54,7 +61,7 @@ test('reject invalid current input rather than fabricate scores',()=>{
  assert.equal(computeFiveFactor({dates:[],days:[]}).status,'NOT_READY');
 });
 test('direct stored history yields 59/61 scores, two distinct missing reasons',()=>{
- const r=run();
+ const r=readyResult();
  assert.equal(r.status,'SHADOW_READY');
  assert.deepEqual([r.evaluation.scoreSummary.ready,r.evaluation.scoreSummary.notReady],[59,2]);
  assert.equal(r.evaluation.perDay.find(x=>x.date==='2026-09-23').reason,'COVERAGE_FAIL');
@@ -84,7 +91,7 @@ test('historical file overwrite is forbidden',()=>{
  assert.throws(()=>runShadow({base:base(),asOf:'2026-10-16',now:new Date('2026-10-20T13:00:00Z'),writeLocal:true}),/HISTORICAL_WRITE_FORBIDDEN/);
 });
 test('weighted contributions preserve rounded raw score',()=>{
- const r=run().evaluation.scoreSummary.latest;
+ const r=readyResult().evaluation.scoreSummary.latest;
  const sum=Object.values(r.contributions).reduce((a,b)=>a+b,0);
  assert.ok(Math.abs(sum-r.rawScore)<1e-6);
 });

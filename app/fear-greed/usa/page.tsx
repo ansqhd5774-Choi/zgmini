@@ -2,12 +2,16 @@ import DetailInvestorNotes from "../../detail-investor-notes";
 import SiteHeader from "@/components/site-header";
 import type { Metadata } from "next";
 import CnnPanel from "./cnn-panel";
+import UsaIntroHeading from "./usa-intro-heading";
 import DetailReadingGuide from "../../detail-reading-guide";
 import InvestorIntentGuide from "../investor-intent-guide";
+import {ArrowUpRight,BookOpen} from "lucide-react";
 import "../fear-greed-detail-r1.css";
+import "./usa-mobile-r8.css";
+import "./usa-score-stats-r11.css";
 
-const title = "미국 공포탐욕지수 | CNN 지수·S&P500 투자심리 - ZGmini";
-const description = "미국 CNN 공포탐욕지수의 점수·관측일·기간별 차트와 7개 구성요소를 확인하세요. S&P500 모멘텀·VIX 변동성·풋콜비율과 미국 주식시장 투자심리를 함께 분석합니다.";
+const title = "미국 공포탐욕지수·공탐 지수 | CNN 공포지수·미국 증시 - ZGmini";
+const description = "미국 CNN 공포탐욕지수의 점수·관측일·기간별 차트와 7개 구성요소를 확인하세요. 나스닥 주가지수와 구별되는 미국 주식 공포지수·공탐지수로, S&P500 모멘텀·VIX(빅스) 변동성·풋콜비율 등 투자심리 구성요소를 살펴봅니다.";
 const url = "https://zgmini.kr/fear-greed/usa/";
 export const metadata: Metadata = {
   title, description, alternates:{canonical:url},
@@ -16,12 +20,20 @@ export const metadata: Metadata = {
 };
 
 export default function UsaFearGreedPage() {
- return <><SiteHeader/><main className="zg-fg-detail zg-fg-us">
+ return <><SiteHeader/><link rel="stylesheet" href="/styles/fear-greed-education-r1.css"/><main className="zg-fg-detail zg-fg-us">
   <div className="zg-fg-detail-body">
    <header className="zg-fg-page-header" aria-label="미국 공포탐욕지수 소개">
     <p className="zg-fg-eyebrow">CNN FEAR &amp; GREED · US STOCK MARKET</p>
-    <h1>미국 공포탐욕지수</h1>
-    <p className="zg-fg-intro">CNN이 제공하는 미국 주식시장 공포·탐욕지수입니다. 종합점수와 실제 관측일, 7개 구성요소를 확인하세요.</p>
+    <div className="zg-fg-title-row">
+      <h1>미국 공포탐욕지수</h1>
+      <UsaIntroHeading />
+      <a href="/guides/fear-greed-buying/" aria-label="공포·탐욕 매수 판단 가이드" className="zg-fg-buying-guide-link inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-amber-300 hover:text-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">
+        <BookOpen size={16} aria-hidden="true"/>
+        <span className="zg-fg-guide-full">공포·탐욕 매수 판단 가이드</span>
+        <span className="zg-fg-guide-short" aria-hidden="true">매수 가이드</span>
+        <ArrowUpRight size={15} aria-hidden="true"/>
+      </a>
+    </div>
     <nav className="zg-fg-country-tabs" aria-label="공포탐욕 국가별 상세페이지">
      <a href="/fear-greed/usa/" aria-current="page">미국 · CNN</a>
      <a href="/fear-greed/korea/">한국 · ZGmini</a>

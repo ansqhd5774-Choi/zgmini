@@ -4,13 +4,27 @@ import {buildReferenceFlowR3,classifyR3Article,CLASSIFIER_VERSION} from '../../l
 import {validateReferenceFlowR3} from '../../lib/iran-progress/reference-public-r3.mjs';
 import {publishReferenceFlowR3} from './publication.mjs';import {client,credential} from '../pc-writer/d1.mjs';
 import {publishArrowState} from '../pc-writer/score-arrow-publication.mjs';
+import {kstCalendarDate} from '../../lib/iran-progress/chart-history.mjs';
 
 const tokens=e=>new Set((e.evidence??'').toLowerCase().replace(/iranian|iran|navy|says|another|the |of |in |after |chief|spokesman/gi,' ').match(/[a-z]{3,}/g)??[]);
+const dialogueRules=new Set(['DIALOGUE_WILLINGNESS','MEDIATOR_MEETING','TALKS_HELD']);
+function diplomaticMeeting(e){
+ if(!dialogueRules.has(e.rule))return null;
+ const text=e.evidence??'';
+ const participants=[['IRAN',/\bIran(?:ian)?\b/i],['SAUDI',/\bSaudi\b/i],['PAKISTAN',/\bPakistan(?:i)?\b/i],['TURKEY',/\b(?:Turkey|Turkiye|Türkiye|Turkish)\b/i],['US',/\b(?:US|United States)\b/i],['QATAR',/\bQatar(?:i)?\b/i],['OMAN',/\bOman(?:i)?\b/i]].filter(([,re])=>re.test(text)).map(([name])=>name).sort();
+ // Ambiguous reports retain the existing duplicate review; never infer participants from a summary.
+ return participants.length>=3?JSON.stringify([e.date,participants]):null;
+}
 export function resolveR3Events(input){
  const accepted=[],held=[],keys=new Set();
- for(const e of [...input].sort((a,b)=>a.date.localeCompare(b.date)||a.sourceUrl.localeCompare(b.sourceUrl))){
+ for(const e of [...input].sort((a,b)=>a.date.localeCompare(b.date)||
+  (diplomaticMeeting(a)??'~'+a.sourceUrl).localeCompare(diplomaticMeeting(b)??'~'+b.sourceUrl)||
+  b.delta-a.delta||a.sourceUrl.localeCompare(b.sourceUrl))){
   const key=e.sourceUrl+':'+e.date+':'+e.rule;if(keys.has(key))continue;keys.add(key);
   const near=accepted.find(old=>{
+   const meeting=diplomaticMeeting(e);
+   if(meeting&&meeting===diplomaticMeeting(old)&&
+    (e.location==='unknown'||old.location==='unknown'||e.location===old.location))return true;
    if(e.rule!==old.rule||Math.abs(Date.parse(e.date)-Date.parse(old.date))>3*86400000)return false;
    if(e.location!=='unknown'&&old.location!=='unknown'&&e.location!==old.location)return false;
    if(e.target!=='unknown'&&old.target!=='unknown'&&e.target!==old.target)return false;
@@ -52,7 +66,7 @@ export function calculateOperationalR3(store,now=Date.now()){
   return {...previous,status:'UPDATE_DELAYED',publishedAt:now,newsCollection:{...previous.newsCollection,status:'DISCOVERY_DELAYED'}};
  }
  const resolved=resolveR3Events(storedR3Candidates(store));
- const result=buildReferenceFlowR3(resolved.accepted,{asOfDate:new Date(now).toISOString().slice(0,10)});
+ const result=buildReferenceFlowR3(resolved.accepted,{asOfDate:kstCalendarDate(now)});
  if(!result.eventCount)throw Error('R3_NO_SUPPORTED_EVENTS');
  const partial=report.feeds.some(f=>f.status!=='COLLECTED')||['DISCOVERY_DELAYED','ANALYSIS_FAILED','ANALYSIS_PENDING'].includes(report.status);
  const {ledger,...body}=result;

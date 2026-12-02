@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+# Supersede only older runs of the same PR; independent requests remain isolated.
+concurrency:
+  group: community-candidate-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   candidate:
     runs-on: ubuntu-latest

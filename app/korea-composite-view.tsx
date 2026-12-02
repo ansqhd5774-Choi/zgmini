@@ -1,16 +1,19 @@
 "use client";
-import {useMemo,useState} from 'react';
-import {LineChart,Line,ResponsiveContainer,Tooltip,XAxis,YAxis,CartesianGrid} from 'recharts';
+import {lazy,Suspense,useMemo,useState} from 'react';
 import {useKoreaFunds,type Composite} from './korea-funds-store';
 import {DEFAULT_KOREA_MARKET_PERIOD,getMarketPeriodConfig,getMarketPeriodDays,type MarketPeriod} from './market-card-shared';
 import {MarketPeriodControls} from './market-period-controls';
 import {FearGreedCardShell} from './fear-greed-card-shell';
+import {MarketBreadthStrip} from './market-breadth-strip';
 import {MarketCardInsight} from './market-card-insight';
 import {MarketFearGreedChart,type MarketFearGreedChartPoint,type MarketFearGreedChartValidPoint} from './market-fear-greed-chart';
 import {fearGreedStateColor} from '../lib/fear-greed-state-color.mjs';
+import {koreaRev7DisplayDayMs,koreaRev7VisibleHistoryDays,koreaRev7ChartScore} from '../lib/korea-rev7-display-day-r4.mjs';
+
+const KoreaCompositePlot=lazy(()=>import('../components/korea-composite-plot'));
 
 export const formatDate=(s:string|null)=>s?`${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`:'—';
-const time=(d:string)=>Date.parse(`${formatDate(d)}T00:00:00Z`);
+const time=(d:string)=>koreaRev7DisplayDayMs(d);
 const colors:Record<string,string>={EXTREME_FEAR:'#b91c1c',FEAR:'#dc2626',NEUTRAL:'#64748b',GREED:'#15803d',EXTREME_GREED:'#166534'};
 
 const periodComparisonLabels:Record<MarketPeriod,string>={
@@ -22,10 +25,9 @@ const periodComparisonLabels:Record<MarketPeriod,string>={
 };
 
 function cardDate(value:string|null|undefined){
- if(!value||!/^\d{8}$/.test(value))return '—';
- const date=new Date(`${value.slice(0,4)}-${value.slice(4,6)}-${value.slice(6,8)}T00:00:00Z`);
- return Number.isFinite(date.getTime())
-  ?new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeZone:'Asia/Seoul'}).format(date)
+ const ms=koreaRev7DisplayDayMs(value);
+ return Number.isFinite(ms)
+  ?new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeZone:'Asia/Seoul'}).format(new Date(ms))
   :'—';
 }
 
@@ -34,12 +36,7 @@ function normalizeCompositeHistory(history:Composite['history']):Array<MarketFea
   if(!/^\d{8}$/.test(point.date))return [];
   const pointTime=time(point.date);
   if(!Number.isFinite(pointTime))return [];
-  const visibleScore=typeof point.displayScore==='number'&&Number.isFinite(point.displayScore)
-   ?point.displayScore
-   :point.score;
-  const score=typeof visibleScore==='number'&&Number.isFinite(visibleScore)&&visibleScore>=0&&visibleScore<=100
-   ?visibleScore
-   :null;
+  const score=koreaRev7ChartScore(point);
   return [{date:point.date,time:pointTime,score}];
  }).sort((a,b)=>a.time-b.time);
 }
@@ -196,21 +193,16 @@ export function CompositeChart({
  const [internalPeriod,setInternalPeriod]=useState<MarketPeriod>(initialPeriod);
  const activePeriod=period??internalPeriod;
  const activeDays=getMarketPeriodDays(activePeriod);
- const end=item.history.at(-1)?.date;
- const rows=item.history
-  .filter(p=>end&&time(p.date)>=time(end)-activeDays*86400000)
-  .map(p=>({...p,time:time(p.date)}));
+ // The published completed trading day, not the last raw-row insertion,
+ // fixes the chart endpoint. Invalid/future days are never plotted.
+ const rows=koreaRev7VisibleHistoryDays(item.history,item.observationDate,activeDays);
 
  const handlePeriodChange=(nextPeriod:MarketPeriod)=>{
   if(onPeriodChange) onPeriodChange(nextPeriod);
   else setInternalPeriod(nextPeriod);
  };
 
- const chart=<ResponsiveContainer width="100%" height="100%" initialDimension={{width:1,height:1}}><LineChart data={rows} accessibilityLayer margin={{top:8,right:8,left:mini?0:-20,bottom:4}}>
-   {!mini&&<CartesianGrid vertical={false} stroke="var(--zg-chart-grid,#365269)" strokeDasharray="3 5" strokeWidth={1}/>}<XAxis hide={mini} type="number" dataKey="time" domain={['dataMin','dataMax']} tickFormatter={v=>new Date(v).toISOString().slice(0,10)} minTickGap={40} axisLine={{stroke:'var(--zg-chart-axis,#60798d)',strokeWidth:1}} tickLine={false} tick={{fontSize:11,fill:"var(--zg-text-meta,#8fa8bb)"}}/><YAxis hide={mini} axisLine={false} tickLine={false} domain={[0,100]} ticks={[0,50,100]} tick={{fontSize:11,fill:"var(--zg-text-meta,#8fa8bb)"}}/>
-   <Tooltip content={({active,payload})=>{const p=payload?.[0]?.payload;return active&&p?<div className="rounded border bg-white p-2 text-sm text-slate-900">{formatDate(p.date)}<br/>{p.displayScore===null?'자료 없음':`${p.displayScore.toFixed(1)}점 · ${p.stageLabel}`}</div>:null;}}/>
-   <Line type="linear" dataKey="score" stroke={colors[item.stageCode??'']??'#64748b'} dot={false} connectNulls={false} isAnimationActive={false}/>
-  </LineChart></ResponsiveContainer>;
+ const chart=<Suspense fallback={null}><KoreaCompositePlot rows={rows} mini={mini} color={colors[item.stageCode??'']??'#64748b'}/></Suspense>;
 
  if(slot){
   return <div className="fg-chart-renderer" aria-label="한국 공포탐욕 추이 0~100점">{chart}</div>;
@@ -225,30 +217,30 @@ export function CompositeChart({
 
 export function KoreaCompositeView({detail=false}:{detail?:boolean}){
  const {composite:c,loading}=useKoreaFunds();
- const valid=c?.displayScore!==null&&typeof c?.displayScore==='number';
+ const valid=typeof c?.displayScore==='number'&&Number.isFinite(c.displayScore)&&c.displayScore>=0&&c.displayScore<=100
+  &&Number.isFinite(koreaRev7DisplayDayMs(c?.observationDate));
  return <div className="min-w-0" data-testid="kr-composite" aria-busy={loading}>
   <p className="mt-1 text-sm text-slate-600">ZGmini 자체 산출 · 베타</p>
   <div className="my-5 min-h-12" aria-live="polite"><strong className="text-5xl font-black text-slate-950">{valid?c!.displayScore!.toFixed(1):'—'}</strong><span className="ml-3 text-sm font-bold" style={{color:colors[c?.stageCode??'']??'#64748b'}}>{valid?c!.stageLabel:loading?'확인 중':c?.status==='WARMUP'?'준비기간':'확인 불가'}</span></div>
   {valid&&<div role="meter" aria-label="한국 공포·탐욕지수" aria-valuemin={0} aria-valuemax={100} aria-valuenow={c!.displayScore!} className="h-2 overflow-hidden rounded bg-slate-200"><div className="h-full" style={{width:`${c!.displayScore}%`,background:colors[c!.stageCode??'']}}/></div>}
-  <p className="mt-3 text-xs text-slate-600">관측 기준일 {formatDate(c?.observationDate??null)}</p>
-  <p className="mt-2 text-sm text-slate-700">이전 관측 대비 {c?.changePoints!=null?`${c.changePoints>=0?'+':''}${c.changePoints.toFixed(1)}점 (${formatDate(c.previousObservationDate)})`:'비교 자료 없음'}</p>
-  {c?.status==='STALE'&&<p role="status" className="mt-2 text-sm text-amber-700">갱신 대기 · Revision 7의 최근 유효 관측값을 표시합니다.</p>}
+  <p className="mt-3 text-xs text-slate-600">관측 기준일 {cardDate(c?.observationDate)}</p>
+  <p className="mt-2 text-sm text-slate-700">이전 관측 대비 {valid&&c?.changePoints!=null&&Number.isFinite(koreaRev7DisplayDayMs(c?.previousObservationDate))?`${c.changePoints>=0?'+':''}${c.changePoints.toFixed(1)}점 (${formatDate(c.previousObservationDate)})`:'비교 자료 없음'}</p>
+  {valid&&c?.status==='STALE'&&<p role="status" className="mt-2 text-sm text-amber-700">갱신 대기 · Revision 7의 최근 유효 관측값을 표시합니다.</p>}
   {c&&<CompositeChart item={c} mini={!detail}/>}
   {detail&&<p className="mt-3 text-xs">과거 점수는 현재 확보한 원자료로 재구성한 이력이며 당시 point-in-time 빈티지는 검증되지 않았습니다. 현재는 연구용 베타입니다.</p>}
  </div>;
 }
 
-export function KoreanCountryCard(){
+export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:boolean;showBreadth?:boolean}={}){
  const {composite:c,loading}=useKoreaFunds();
  const [selectedPeriod,setSelectedPeriod]=useState<MarketPeriod>(DEFAULT_KOREA_MARKET_PERIOD);
- const valid=typeof c?.displayScore==='number'&&Number.isFinite(c.displayScore);
+ const valid=typeof c?.displayScore==='number'&&Number.isFinite(c.displayScore)&&c.displayScore>=0&&c.displayScore<=100
+  &&Number.isFinite(koreaRev7DisplayDayMs(c?.observationDate));
  const allHistory=useMemo(()=>normalizeCompositeHistory(c?.history??[]),[c?.history]);
  const observedTime=c?.observationDate?time(c.observationDate):null;
- const chartHistory=useMemo(()=>{
-  if(observedTime===null||!Number.isFinite(observedTime))return allHistory;
-  const days=getMarketPeriodConfig(selectedPeriod).days;
-  return allHistory.filter(point=>point.time<=observedTime&&point.time>=observedTime-days*86400000);
- },[allHistory,observedTime,selectedPeriod]);
+ const chartHistory=useMemo(()=>koreaRev7VisibleHistoryDays(
+  allHistory,c?.observationDate,getMarketPeriodConfig(selectedPeriod).days,
+ ),[allHistory,c?.observationDate,selectedPeriod]);
 
  const dayBaseline=useMemo(
   ()=>previousHistoryBaseline(allHistory,c?.observationDate),
@@ -259,12 +251,37 @@ export function KoreanCountryCard(){
   [allHistory,c?.observationDate,selectedPeriod],
  );
  const score=valid?c!.displayScore!:null;
+ // Match the USA detail card's 52-week statistics without inventing values
+ // when the stored Korean series does not cover the comparison window.
+ const extrema52Week=useMemo(()=>{
+  if(!detail||score===null||!c?.observationDate||observedTime===null||!Number.isFinite(observedTime))return null;
+  const start=observedTime-364*86400000;
+  const historyInWindow=validHistory(allHistory).filter(point=>point.time>=start&&point.time<=observedTime);
+  if(historyInWindow.length<180||!allHistory.length||
+   historyInWindow[0].time>start+7*86400000||
+   historyInWindow[historyInWindow.length-1].time<observedTime-7*86400000)return null;
+  const points=[...historyInWindow,{date:c.observationDate,time:observedTime,score}];
+  let highest=points[0],lowest=points[0];
+  for(const point of points){
+   if(point.score>=highest.score)highest=point;
+   if(point.score<=lowest.score)lowest=point;
+  }
+  return {highest,lowest};
+ },[allHistory,c?.observationDate,detail,observedTime,score]);
+ const fixedPeriodChanges=useMemo(
+  ()=>!detail?[]:(["1W","1M","3M","6M","1Y"] as const).map((period,index)=>{
+   const labels=["1주","1개월","3개월","6개월","1년"];
+   const baseline=historicalBaseline(allHistory,targetPeriodTime(c?.observationDate,period));
+   return {label:labels[index],delta:score!==null&&baseline!==null?score-baseline:null};
+  }),
+  [allHistory,c?.observationDate,detail,score],
+ );
  const dayDelta=score!==null&&dayBaseline!==null?score-dayBaseline:null;
  const periodDelta=score!==null&&periodBaseline!==null?score-periodBaseline:null;
  const periodLabel=periodComparisonLabels[selectedPeriod];
  const latestHistoryPoint=validHistory(chartHistory).at(-1)??null;
  const chartAxis=useMemo(()=>buildKoreaAxisTicks(chartHistory,selectedPeriod),[chartHistory,selectedPeriod]);
- const insight=buildKoreaInsight({composite:c,dayDelta,periodDelta,periodLabel,loading});
+ const insight=buildKoreaInsight({composite:valid?c:null,dayDelta,periodDelta,periodLabel,loading});
  const source=c?.sourceAttribution??'한국거래소 통계정보 · 한국은행 ECOS · ZGmini 자체 가공';
 
  return <FearGreedCardShell
@@ -273,6 +290,7 @@ export function KoreanCountryCard(){
   testId="kr-composite"
   marketState={loading?'loading':!c?'empty':valid?c.status.toLowerCase():'unavailable'}
   busy={loading}
+  showHeaderDate={detail}
   header={{
    flag:"/flags/kr.svg",
    eyebrow:"ZGMINI KOREA FEAR & GREED",
@@ -294,7 +312,31 @@ export function KoreanCountryCard(){
    metaDate:cardDate(c?.observationDate),
    dayLabel:"이전 대비",
    comparisonAriaLabel:"한국 공포탐욕 변화량",
+   mobileInlineDayDelta:detail,
   }}
+  scoreAside={detail ? <div className="korea-score-stats" aria-label="한국 공포탐욕 52주 최고 최저와 기간별 점수 변동">
+   <div className="korea-score-extremes">
+    {([
+      {label:"52주 최고",point:extrema52Week?.highest??null,tone:"high"},
+      {label:"52주 최저",point:extrema52Week?.lowest??null,tone:"low"},
+    ]).map(({label,point,tone})=><div className={`korea-score-stat is-${tone}`} key={tone}>
+      <span className="korea-score-stat-label">{label}</span>
+      <strong className="korea-score-stat-value">{point?point.score.toFixed(1):"—"}</strong>
+      {point?<time className="korea-score-stat-date" dateTime={formatDate(point.date)}>{point.date.slice(0,4)}.{point.date.slice(4,6)}.{point.date.slice(6,8)}</time>
+        :<small className="korea-score-stat-date">—</small>}
+    </div>)}
+   </div>
+   <div className="korea-score-changes">
+    {fixedPeriodChanges.map(({label,delta})=>{
+      const direction=delta===null||Math.abs(delta)<0.05?"neutral":delta>0?"positive":"negative";
+      const rounded=delta===null?"—":(Math.abs(delta)<0.05?0:delta).toFixed(1);
+      return <div className={`korea-score-stat is-${direction}`} key={label}>
+        <span className="korea-score-stat-label">{label}</span>
+        <strong className="korea-score-stat-value">{delta!==null&&delta>=0.05?"+":""}{rounded}{direction==="positive"?<small aria-hidden="true">▲</small>:direction==="negative"?<small aria-hidden="true">▼</small>:null}</strong>
+      </div>;
+    })}
+   </div>
+  </div> : undefined}
   period={<MarketPeriodControls
    activeKey={selectedPeriod}
    onChange={setSelectedPeriod}
@@ -312,6 +354,7 @@ export function KoreanCountryCard(){
    formatTooltipLabel={value=>formatDate(value)}
    emptyLabel={loading?'확인 중':c?.status==='WARMUP'?'계산 준비 중':'공통 관측 이력 없음'}
   />}
+  breadth={showBreadth && !detail ? <MarketBreadthStrip market="korea"/> : undefined}
   footer={{
    href:"/fear-greed/korea/",
    label:"자세히",

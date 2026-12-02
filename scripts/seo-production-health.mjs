@@ -3,38 +3,46 @@ import {parseSitemap,waitForCloudflare} from './indexnow-notify.mjs';
 
 const SITE_ORIGIN='https://zgmini.kr';
 const REQUEST_TIMEOUT_MS=20_000;
-const EXPECTED_PUBLIC_URLS=31;
+const EXPECTED_PUBLIC_URLS=36;
+const BUYING_GUIDE_PATH='/guides/fear-greed-buying/';
+const GUIDE_LINK_SOURCES=new Set(['/', '/fear-greed/usa/', '/fear-greed/korea/']);
+const GUIDE_DIRECT_CHECK_PATHS=['/guides/fear-greed-buying/','/guides/cpi-pce-release/','/guides/fomc/'];
 
 export const SEO_RUNTIME_MARKERS=new Map([
-  [`${SITE_ORIGIN}/risk-indicators/`,{descriptionIncludes:'공급 충격의 저장 점수를 비교'}],
+  [`${SITE_ORIGIN}/risk-indicators/`,{descriptionIncludes:'미국 경제 위기 신호를 8대 위험 지표의 안정 점수로 비교하세요.'}],
   [`${SITE_ORIGIN}/economic-indicators/`,{descriptionIncludes:'12개 시장 평가 점수와 저장 추이'}],
-  [`${SITE_ORIGIN}/theme-fear-greed/`,{descriptionIncludes:'30개 투자 테마를 탐색'}],
-  [`${SITE_ORIGIN}/`,{titleIncludes:'미국·한국 공포탐욕지수와 경제지표'}],
+  [`${SITE_ORIGIN}/theme-fear-greed/`,{descriptionIncludes:'공개된 ETF 기반 공포탐욕지수(공탐 지수)'}],
+  [`${SITE_ORIGIN}/`,{titleIncludes:'미국 주식·한국 증시 공포탐욕지수·경제지표',htmlIncludes:['공포·탐욕 지수는 투자자의 시장 심리를 보여줍니다.','공탐 지수']}],
+  [`${SITE_ORIGIN}/outbreak/`,{titleIncludes:'아웃브레이크 | 금리 심리·이란 전쟁',descriptionIncludes:'미국 시장금리 심리, 이란 전쟁 종전 진전 신호',htmlIncludes:['큰 이벤트의 가능성과 시장의 기대를 함께 관찰합니다.','아웃브레이크']}],
+  [`${SITE_ORIGIN}/market-calendar/`,{titleIncludes:'미국 경제지표 발표 일정·주식 실적 캘린더',descriptionIncludes:'미국 경제지표 발표 일정과 미국 주식 실적 발표 일정을 주간·월간 시장 캘린더',htmlIncludes:['경제지표 · 기업 실적 발표 일정을 한눈에','미국 현지 발표일 기준']}],
   [`${SITE_ORIGIN}/about/`,{descriptionIncludes:'ZGMINI를 소개합니다'}],
-  [`${SITE_ORIGIN}/fear-greed/korea/`,{descriptionIncludes:'504개 유효 관측치 기준창'}],
-  [`${SITE_ORIGIN}/fear-greed/usa/`,{descriptionIncludes:'원시값과 환산점수의 차이'}],
+  [`${SITE_ORIGIN}/usage/`,{descriptionIncludes:'5단계로 알아보세요'}],
+  [`${SITE_ORIGIN}/data-sources/`,{descriptionIncludes:'관측일·발표일·갱신 시각 및 잠정치 기준'}],
+  [`${SITE_ORIGIN}/investment-notice/`,{descriptionIncludes:'투자 판단 시 확인할 사항'}],
+  [`${SITE_ORIGIN}/fear-greed/korea/`,{descriptionIncludes:'504개 유효 관측치 기준창',htmlIncludes:['한국 공탐지수라고도 부르며']}],
+  [`${SITE_ORIGIN}/fear-greed/usa/`,{descriptionIncludes:'미국 CNN 공포탐욕지수의 점수·관측일·기간별 차트와 7개 구성요소를 확인하세요.',htmlIncludes:['미국 공탐 지수는 CNN이 제공하는']}],
   [`${SITE_ORIGIN}/sector-fear-greed/`,{descriptionIncludes:'5개 핵심 신호와 252거래일 데이터'}],
-  [`${SITE_ORIGIN}/inflation/`,{descriptionIncludes:'미국 인플레이션 지수와 물가 안정 점수를 확인하세요.',htmlIncludes:['물가 안정 점수와 최근 1년 추세, 한눈에.','미국 소비자물가(CPI) 원문','미국 PCE 물가 원문']}],
+  [`${SITE_ORIGIN}/inflation/`,{descriptionIncludes:'미국 인플레이션 압력과 재가속·지속성 위험',htmlIncludes:['기조 물가의 재가속·지속 압력','미국 소비자물가(CPI) 원문','미국 PCE 물가 원문']}],
   [`${SITE_ORIGIN}/recession/`,{htmlIncludes:['침체 신호는?','경기침체 확률 아님']}],
-  [`${SITE_ORIGIN}/liquidity-crisis/`,{htmlIncludes:['미국 금융시장의 현금 부족과 유동성 위기 위험을 분석합니다.']}],
+  [`${SITE_ORIGIN}/stagflation-risk/`,{descriptionIncludes:'미국의 고물가와 성장·고용 둔화가 겹치는 위험',htmlIncludes:['스태그플레이션','월별 재구성']}],
   [`${SITE_ORIGIN}/credit-risk/`,{htmlIncludes:['미국 회사채 시장의 신용 위험과 기업 자금조달 환경을 확인하세요.']}],
-  [`${SITE_ORIGIN}/earnings-recession/`,{descriptionIncludes:'현재 진단 점수와 별도 저장 실적 평가점수, 평가 기준일·사후 재구성 추이',htmlIncludes:['미국 기업 실적,','침체 신호는?','메인 기업 실적 방어 진단과 E1 저장 점수 추이를 구분해 확인하세요.']}],
+  [`${SITE_ORIGIN}/earnings-recession/`,{descriptionIncludes:'12대 기업 실적 지표와 점수·차트를 구분합니다.',htmlIncludes:['미국 기업 실적,','침체 신호는?','8대 위험 지표의 실적 침체 방어 진단입니다. 12대 기업 실적 점수·차트와 구분해 확인하세요.']}],
   [`${SITE_ORIGIN}/asset-bubble/`,{htmlIncludes:['미국 자산시장의 버블 위험을 밸류에이션 압력']}],
   [`${SITE_ORIGIN}/debt-risk/`,{htmlIncludes:['미국 가계와 기업의 부채 부담을 DSR, 부채/GDP']}],
   [`${SITE_ORIGIN}/supply-shock/`,{htmlIncludes:['미국 공급 충격 위험을 공급망 압력과 유가·원자재 변화로 살펴봅니다.']}],
-  [`${SITE_ORIGIN}/economic-indicators/inflation/`,{titleIncludes:"미국 물가 시장지표",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/economic-indicators/employment/`,{titleIncludes:"미국 고용 시장지표",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/economic-indicators/rates/`,{titleIncludes:"미국 금리 시장지표",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/economic-indicators/credit/`,{titleIncludes:"미국 채권신용 시장지표",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/economic-indicators/growth/`,{titleIncludes:"미국 경기 시장지표",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/economic-indicators/consumption/`,{titleIncludes:"미국 소비 시장지표",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/economic-indicators/earnings/`,{titleIncludes:"미국 기업실적 시장지표",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/economic-indicators/liquidity/`,{titleIncludes:"미국 유동성 시장지표",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/economic-indicators/fund-flows/`,{titleIncludes:"미국 자금흐름 시장지표",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/economic-indicators/breadth/`,{titleIncludes:"미국 수급·폭 시장지표",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/economic-indicators/dollar-fx/`,{titleIncludes:"미국 달러환율 시장지표",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/economic-indicators/commodities/`,{titleIncludes:"미국 유가원자재 시장지표",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/guides/fear-greed-buying/`,{descriptionIncludes:'매수 신호로 사용할 때의 한계'}],
+  [`${SITE_ORIGIN}/economic-indicators/inflation/`,{titleIncludes:"미국 물가지표 | CPI·PCE·기대인플레이션",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/economic-indicators/employment/`,{titleIncludes:"미국 고용지표 | 비농업고용·실업률·실업수당",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/economic-indicators/rates/`,{titleIncludes:"미국 기준금리·국채금리 | 연준 금리·실질금리",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/economic-indicators/credit/`,{titleIncludes:"미국 회사채 지표 | 하이일드·신용시장·채권 변동성",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/economic-indicators/growth/`,{titleIncludes:"미국 경기지표 | 산업생산·신규주문·경기 둔화",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/economic-indicators/consumption/`,{titleIncludes:"미국 소비지표 | 개인소비지출·실질소비·소득",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/economic-indicators/earnings/`,{titleIncludes:"미국 기업 실적 | EPS·매출·영업이익률·현금흐름",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/economic-indicators/liquidity/`,{titleIncludes:"미국 유동성 지표 | M2 통화량·은행 준비금·TGA",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/economic-indicators/fund-flows/`,{titleIncludes:"미국 펀드 자금흐름 | 자금 유입·유출·환매 압력",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/economic-indicators/breadth/`,{titleIncludes:"미국 증시 수급·시장 폭 | 상승종목·거래비중",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/economic-indicators/dollar-fx/`,{titleIncludes:"미국 달러지수 | 달러 강세·약세·환율 환경",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/economic-indicators/commodities/`,{titleIncludes:"국제유가·원자재 지표 | WTI·브렌트유·구리",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/guides/fear-greed-buying/`,{descriptionIncludes:'공포탐욕지수로 주식 매수 타이밍을 판단하기 전에 확인할 3가지',htmlIncludes:['매수 전 판단 3단계','상황별 확인 포인트','내용 확인일 2026-10-25']} ],
   [`${SITE_ORIGIN}/guides/cpi-pce-release/`,{descriptionIncludes:'CPI·PCE 공식 발표 일정의 한국시간',htmlIncludes:['확인 당시 다음 공식 일정']}],
   [`${SITE_ORIGIN}/guides/fomc/`,{descriptionIncludes:'FOMC 공식 일정과 한국시간 발표 시각',htmlIncludes:['확인 당시 다음 공식 일정']}],
 ]);
@@ -117,7 +125,8 @@ export function inspectHtml(html,expectedUrl){
 
   if(!title) errors.push('title_missing');
   if(!description) errors.push('description_missing');
-  if(!robots.includes('index') || !robots.includes('follow')) errors.push(`robots_invalid:${robots||'missing'}`);
+  const directives=new Set(robots.split(/[,\s]+/).filter(Boolean));
+  if(!directives.has('index') || !directives.has('follow') || directives.has('noindex') || directives.has('nofollow')) errors.push(`robots_invalid:${robots||'missing'}`);
   if(canonical.length!==1) errors.push(`canonical_count:${canonical.length}`);
   else if(canonical[0]!==expectedUrl) errors.push(`canonical_mismatch:${canonical[0]}`);
   if(!ogTitle) errors.push('og_title_missing');
@@ -152,6 +161,21 @@ export function inspectHtml(html,expectedUrl){
   return {title,description,robots,canonical,h1,types:[...types],errors};
 }
 
+export function inspectCrawlResponse(response,expectedUrl,{requireOriginalUrl=false}={}){
+  const errors=[];
+  if(response.status!==200) errors.push(`http_${response.status}`);
+  if(!(response.contentType??'').toLowerCase().includes('text/html')) errors.push(`content_type:${response.contentType||'missing'}`);
+  const header=response.xRobotsTag??'';
+  if(/(?:^|[\s,;:])(?:noindex|nofollow|none)(?=$|[\s,;])/i.test(header)) errors.push(`x_robots_tag_blocked:${header}`);
+  if(requireOriginalUrl && response.finalUrl!==expectedUrl) errors.push(`url_redirected:${response.finalUrl||'missing'}`);
+  return errors;
+}
+
+export function inspectGuideInboundLink(html){
+  const found=tags(html,'a').some(tag=>attrs(tag).href===BUYING_GUIDE_PATH);
+  return found?[]:['guide_inbound_link_missing'];
+}
+
 export function liveSitemapEntries(xml){
   const result=new Map();
   for(const match of xml.matchAll(/<url\b[^>]*>([\s\S]*?)<\/url>/g)){
@@ -170,7 +194,7 @@ async function fetchText(url){
   try{
     const response=await fetch(url,{cache:'no-store',headers:{'cache-control':'no-cache','user-agent':'zgmini-seo-production-health-r2'},signal:controller.signal});
     const text=await response.text();
-    return {status:response.status,contentType:response.headers.get('content-type')??'',text};
+    return {status:response.status,contentType:response.headers.get('content-type')??'',xRobotsTag:response.headers.get('x-robots-tag')??'',finalUrl:response.url,text};
   }finally{
     clearTimeout(timeout);
   }
@@ -194,15 +218,14 @@ export function inspectCanonicalRedirect(result,expectedLocation){
   return errors;
 }
 
-async function checkPage(url,sha){
+async function checkPage(url,sha,{bare=false}={}){
   const live=new URL(url);
-  live.searchParams.set('seo_health',sha.slice(0,12));
+  if(!bare) live.searchParams.set('seo_health',sha.slice(0,12));
   const response=await fetchText(live.href);
-  const errors=[];
-  if(response.status!==200) errors.push(`http_${response.status}`);
-  if(!response.contentType.toLowerCase().includes('text/html')) errors.push(`content_type:${response.contentType||'missing'}`);
+  const errors=inspectCrawlResponse(response,url,{requireOriginalUrl:bare});
   const inspected=inspectHtml(response.text,url);
   errors.push(...inspected.errors);
+  if(GUIDE_LINK_SOURCES.has(new URL(url).pathname)) errors.push(...inspectGuideInboundLink(response.text));
   return {url,errors};
 }
 
@@ -223,6 +246,9 @@ async function main(){
 
   const redirectToken=sha.slice(0,12);
   const redirectCases=[
+    [`https://zgmini.kr/liquidity-crisis/`,`https://zgmini.kr/stagflation-risk/`],
+    [`${SITE_ORIGIN}/?view=scenarios`,`${SITE_ORIGIN}/outbreak/`],
+    [`${SITE_ORIGIN}/?view=scenarios&event=iran`,`${SITE_ORIGIN}/outbreak/?event=iran`],
     [`http://zgmini.kr/?seo_redirect=${redirectToken}`,`https://zgmini.kr/?seo_redirect=${redirectToken}`],
     [`http://zgmini.kr/recession/?seo_redirect=${redirectToken}`,`https://zgmini.kr/recession/?seo_redirect=${redirectToken}`],
   ];
@@ -262,6 +288,22 @@ async function main(){
         console.log(`SEO_HEALTH_URL_PASS=${result.url}`);
       }
     }
+  }
+
+  // The new independently indexable page must also pass a query-free crawl check.
+  const outbreakUrl=`${SITE_ORIGIN}/outbreak/`;
+  const outbreakResult=await checkPage(outbreakUrl,sha,{bare:true}).catch(error=>({url:outbreakUrl,errors:[`fetch:${error?.name??'Error'}:${error?.message??String(error)}`]}));
+  if(outbreakResult.errors.length)failures.push(`bare:${outbreakUrl}=>${outbreakResult.errors.join('|')}`);
+  else console.log(`SEO_HEALTH_OUTBREAK_BARE_PASS=${outbreakUrl}`);
+
+  // Repeat the guide checks without a cache-busting query: this is the URL Google discovers.
+  for(const path of GUIDE_DIRECT_CHECK_PATHS){
+    const url=`${SITE_ORIGIN}${path}`;
+    const result=await checkPage(url,sha,{bare:true}).catch(error=>({url,errors:[`fetch:${error?.name??'Error'}:${error?.message??String(error)}`]}));
+    if(result.errors.length){
+      failures.push(`bare:${url}=>${result.errors.join('|')}`);
+      console.error(`SEO_HEALTH_GUIDE_BARE_FAIL=${url} ${result.errors.join('|')}`);
+    }else console.log(`SEO_HEALTH_GUIDE_BARE_PASS=${url}`);
   }
 
   if(failures.length) throw new Error(`SEO_HEALTH_FAILED=${failures.length}\n${failures.join('\n')}`);

@@ -1,4 +1,34 @@
+## GitHub 일부 기능 미지원 시 실행 — 2026-12-03
+
+GitHub 연결 도구에 workflow_dispatch가 없다는 이유로 연결 전체 부재로 판정하지 않는다. 현재 도구의 지원 기능을 확인하고 기존 인증 CLI 또는 등록된 고정 Issue 실행 경로를 사용한다. W06의 기존 CLI 실행은 실제 검증됐다. `fixed-workflow-run` Issue 경로는 구현됐으나 현재 자동 이벤트 Run·결과 회수는 미검증이므로 운영 성공이나 필수 경로로 취급하지 않는다. 정확한 JSON과 결과 회수·중복 방지는 [공통 실행 절차](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/github-capability-fallback.md)를 따른다. 사용자 클릭·새 Runner·PC Controller 설치를 선행조건으로 만들지 않는다. 실제 인증/권한 거부는 우회하지 않고, 전송 결과 불명에는 원본 요청/Run을 확인하며 재전송하지 않는다.
+
+## 2026-12-02 Owner 승인 면제 — 현행 우선 정책
+
+코드·PR·Issue·A급 조회/진단·B급 쓰기/설치/갱신은 별도 Owner 승인 없이 진행한다. 실제 관리자/보안 변경, 새로운 고위험 효과·권한 확대, 공개 범위 확대·민감정보 노출, 핵심 보호 변경만 조건부 결정을 적용한다. 호출자 인증, 정확한 효과 명세, 무결성, CAS, 단회 실행, 백업/복구 및 데이터 이용권은 유지한다. 기술적 증거 부족을 인간 승인 요구로 바꾸지 않는다. 아래 역사적 승인 대기 문구는 현행 면제 업무의 선행조건이 아니다. 기존 산식·데이터·운영 계약을 임의 변경할 권한을 부여하지 않는다. [공식 정책 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/owner-approval-policy.md)과 [PR #5234 사례](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/owner-approval-pr5234-case.md)를 재사용한다. Main 소스 반영과 실제 PC 설치·실행 증거는 구분한다.
+
+## 저장소·담당 소속 — 2026-11-23 사용자 지정
+
+프로세스 총괄은 **`zgmini` / `codex/controller-ops-lessons-20261105`**, **본체 이슈·PR 담당자**는 **`zgmini` / `codex/issues-lifecycle-manager-20261123`**, **PC 제어 이슈·PR 담당자**는 **`zgmini-pc-control` / `codex/issues-lifecycle-manager-20261118`**, 자동화 담당자는 **`zgmini-pc-control` / `codex/pc-automation-process-improvement-20261119`**에 소속된다. [역할 정본](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/REPOSITORY_ROLES.md)을 따른다. 아래 과거 소속·호칭과 충돌하면 이 결정을 우선한다. 업무 소속과 실제 코드 변경 저장소는 구분하며 기존 승인·운영 보호·기능 담당자의 독립 작업은 유지한다. 새 승인 Gate를 추가하지 않는다.
+
 ZGMINI PLUGIN & EXECUTION RULES — COMPACT R5 FINAL
+
+## CI 1차·2차 19개 공통 사용 기준 — 2026-11-26
+- 최초 R1은 **8개 검사 영역**(Lint·Type Check·Build·Unit·Integration·E2E·Security·Secret), 차세대 R2는 **11개 적용 기술**(#1 Dynamic CI, #6 Architecture Testing, #12 Workflow Governance, #15 Supply Chain Security, #19 CI Observability, #20 Data CI, #23 Cross-browser CI, #24 격리 Chromium Performance CI, #25 Accessibility CI, #29 Bundle Size CI, #36 Continuous Benchmarking)이다. 각 코드·UI·데이터·Workflow 변경에 영향 있는 **기존 검사만 재사용**하고 PR 정확 HEAD 실행 PASS/트리거/merge SHA를 확인한다. 문서·조회만으로 전 19종 재실행을 요구하지 않는다.
+- 공통 사용 절차·저장소별 N/A·범위/증거의 정본: [PC 제어 공통 작업 표준](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md#ci-19개-공통-사용-계약--2026-11-26-사용자-확정), [19개 항목 및 원본 PR 목록](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/CI_R1_R2_FINAL_LIST_20261126.md). 기존 [웹 R1 8영역 판정](docs/CI_EIGHT_AREA_STANDARD_R1.md)은 그대로 유지한다.
+- 원안 R2 **#8 Performance Budget/실사용자 Good·P75는 사용자 결정으로 제외·전용 CI 삭제**([#1631](https://github.com/ansqhd5774-Choi/zgmini/pull/1631)). #8을 성공/미완료 후속 과제로 세거나 복원하지 않는다. **#24 격리 성능 CI는 유지**한다. 새 글로벌 Gate·예약·유료 서비스·운영 쓰기 권한을 추가하지 않고, CI PASS를 수집·DB/D1·배포·Production 검증 완료로 확대하지 않는다.
+
+## MarketParquet — 유료 연결 재승인 (2026-11-20 사용자 지시)
+- [공급자 결정 정본](docs/MARKETPARQUET_REMOVAL.md)의 최신 결정을 적용한다. 사용자가 Complete Archive와 Keep Current 구매 및 섹터·테마 연결을 명시 승인했다. 기존 공개 이용권 해결 결과를 재사용하고 같은 권리 조사를 반복하지 않는다.
+- 무료 예외 거절 기록은 보존한다. 과거 무료 실행기 전체 복원이나 무료 데이터 공개 승격 대신 검증된 유료 일봉 저장소를 공유한다. 섹터 기존 산식은 유지한다. 추가 사용자 결정으로 테마 확정·잠정 입력을 모두 MarketParquet 분할조정 시간봉으로 통합하며 R32/승인 프로필·ETF·기존 공개 이력을 보존한다. 새 관측일의 가격 기준을 명시하고 원가격을 공개하지 않는다.
+
+## 외부 데이터 공급자 API 이용권 정본 (2026-11-08)
+- 외부 API 공급자 조사·권한 문의·게시 판단 **전에** [공급자별 이용권·회신 대장](docs/API_SOURCE_RIGHTS_REGISTRY.md)을 조회하고, 같은 공급자의 Gmail 발신·수신 스레드 및 상품·플랜·사용 범위를 대조한다. 대장에는 과거 문의 10개사의 사람 직접 답변·AI 안내·답변 대기·인증 필요·배달 실패가 분리 기록되어 있다. 기존 확정 거절·답변 완료 및 유효한 동일 질문 발신은 새 문의 대상으로 반복 제안하지 않는다. 최종 직접 회신이 도착하면 대장의 해당 항목을 즉시 갱신하고, 독립 연구·운영 절차까지 임의로 중단하지 않는다.
+- 무료 API 호출·개인 분석 허용·원자료 재배포·공개 비복원성 파생 점수/차트·유료 라이선스는 서로 다른 권한이다. 코드의 내부 플래그는 공급자 승인 증거가 아니다. 공개 권리가 없는 신규 사용은 허가로 간주하지 않고, 기존 게시의 조정은 실제 운영 근거와 명시 승인에 따른다. **공급자별 변동 상태를 이 지침에 중복 기재하지 않으며 권한 대장을 단일 정본으로 유지한다. **GitHub 코드검색 스니펫은 이전 커밋을 가리킬 수 있으므로 최신 `main`의 파일 원문과 SHA로 확인한다.****
+
+## 테마 확장 공통 기준
+- 신규 테마·산식 작업의 정본은 기존 전용 브랜치 `codex/theme-fear-greed-integration-20261025`의 `docs/THEME_PLATFORM_STANDARD.md`, `docs/THEME_ONBOARDING_PLAYBOOK.md`, `config/theme-platform-delegation.json`이다. 일반챗·CMD 실행 방식은 같은 브랜치 `docs/CMD_EXECUTION_PLAYBOOK.md`를 함께 참조한다. 전체 브랜치에 중복 커밋하지 않고 이 공통 원본을 확인한다.
+- R18→R33은 같은 R32 개발·적용 작업이다. 테마 수·ETF 후보 수의 사업상 최대/목표 개수를 두지 않는다. 승인 범위의 통상 등록·검증·운영 작업은 반복 승인 없이 진행하되 기술·권리·인증 검증을 우회하지 않는다.
+- PAIR50 복귀·산식 임의 변경·테마별 별도 실행기/예약의 무분별한 추가를 피하고 공통 V2 등록·R25/R32·확정/잠정 게시 경로를 재사용한다. 기존 공개10개의 보호와 데이터센터 R32 전환 누락은 별도로 구분한다.
 
 ## 0. 최상위 원칙
 - 승인된 산식·데이터 구조·Revision·작업 기준 최우선.
@@ -11,6 +41,14 @@ ZGMINI PLUGIN & EXECUTION RULES — COMPACT R5 FINAL
 - 상위 시스템·보안 제한을 준수한다. 동일 범위에서는 사용자의 최신 명시 지시·승인이 과거 프로젝트 지침보다 우선한다.
 - 지침과 최신 승인 contract 충돌 시 실행 중단 후 최신 contract 기준으로 지침 갱신.
 
+## 0.1. 두 저장소 이슈·PR 담당자와 PC 역할 구분 (2026-11-23 사용자 지정)
+
+- **본체 담당:** `zgmini / codex/issues-lifecycle-manager-20261123`. [본체 이슈·PR R2 지침](docs/ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261123.md)을 따른다. 본체 Issue·PR의 실제 원인 수정→시험·CI→승인된 병합→운영 검증→원본 종결까지 담당한다.
+- **PC 제어 담당:** `zgmini-pc-control / codex/issues-lifecycle-manager-20261118`. [PC 제어 이슈·PR R2 지침](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/codex/issues-lifecycle-manager-20261118/docs/ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261118.md)을 따른다. 제어 저장소의 문제를 동일 권한·절차로 해결한다.
+- 두 담당자는 인수한 업무에서 프로세스 총괄과 동등한 **작업 범위**를 갖지만 총괄 직책·전체 작업 분장을 대신하지 않는다. 계정/도구의 실제 허용 작업, 사용자 승인, B/C 안전 검사, CAS·lease·백업, 기존 기능 담당자 권한은 그대로 유지한다. 과거의 검토·인계 전용 또는 운영 변경 일괄 금지 문구를 현행 R2 담당자에게 적용하지 않는다.
+- 운영 호스트는 `PC` / `E:\ZGmini` 한 대다(2026-12-01 Owner 결정). 별도 격리 PC와 해당 Runner 등록·두 호스트 설치 절차는 폐기됐다. 기존 6개 운영 Runner와 같은 PC의 독립 Watchdog를 재사용하고 인계 메타데이터는 seat-06으로 처리한다. 폴더·프로세스·lease·사업별 정확한 승인 범위는 유지하며, 과거 두 호스트 영수증을 새 승인으로 재사용하지 않는다. [단일 PC 운용 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/single-operating-pc.md)을 따른다.
+- 본체 담당자는 본체 이슈를, PC 제어 담당자는 제어 이슈를 우선 인수한다. 교차 저장소 작업·기능 원담당의 진행 중 업무는 원본 Issue/PR에서 단일 소유자를 확인해 중복 실행하지 않는다. PR/CI PASS·병합·PC 설치·실제 Runtime PASS는 각각 별개 증거다.
+
 ## 1. GitHub — SOURCE OF TRUTH
 - 기준 소스는 GitHub 최신 `main`.
 - 개발 main, PC 운영 승인 SHA, 실제 실행·배포 SHA를 구분한다. PC 운영 source는 config·작업 등록·실행 기록으로 확인하며 main과 다르다는 이유만으로 교체하지 않는다.
@@ -22,10 +60,30 @@ ZGMINI PLUGIN & EXECUTION RULES — COMPACT R5 FINAL
 - 과거 SHA를 현재값으로 재사용 금지.
 - migration/analysis branch 전체 merge 금지. 검증된 필요한 파일만 selective recovery.
 
+## 1.1 작업 결과 보고 — 브랜치 명시 의무 (2026-10-27, 상시 적용)
+
+- **ZGMINI UI 작업 전용 브랜치: `codex/ui-improvements`.** 다른 담당 업무의 전용 브랜치에 적용하지 않는다.
+- `main`은 운영 소스이므로, UI 전용 브랜치의 변경을 검증·승인된 PR 없이 임의로 직접 적용하지 않는다. 서로 갈라진 이력은 양쪽 고유 커밋을 보존하는 병합으로 복구하고, 덮어쓰기나 강제 ref 이동을 금지한다.
+
+- **모든 개발·조사·점검·수정 작업의 결과 보고에는 `작업 브랜치`를 반드시 명시한다.** 1회성 요청이 아니라 ZGMINI 전체 프로젝트에 계속 적용하는 공통 보고 규칙이다.
+- 작업 착수 전 실제 저장소·사용자가 지정한 기존 전용 브랜치·해당 브랜치의 최신 HEAD SHA·적용 계획서를 확인한다.
+- 작업 완료·부분 완료·실패·차단 보고에 아래 항목을 빠짐없이 기재한다:
+  1. **저장소:** `owner/repo`
+  2. **작업 브랜치:** 실제 읽고 변경한 브랜치의 정확한 이름 (사용자가 지정한 전용 브랜치와 불일치하면 별도 명시)
+  3. **GitHub 반영:** `반영 완료/미반영/읽기 전용`, 반영했다면 실제 **커밋 SHA**
+  4. **작업 내용과 검증:** 변경 파일·검사 결과 및 남은 장애, 실행/배포 여부를 구분
+- 둘 이상의 기존 브랜치를 읽거나 수정한 경우 역할(`기준/작업/반영`)과 각각의 브랜치를 구별해 보고한다. `main`과 작업 브랜치, 로컬 실행 SHA 및 배포 SHA를 혼동하지 않는다.
+- GitHub와 관계없는 작업은 `작업 브랜치: 해당 없음 (GitHub 변경 없음)`으로 명시한다. 브랜치를 조회하지 못했다면 추측하지 말고 `미확인`으로 보고한다.
+- 보고 전에 원격 브랜치 존재와 반영 커밋을 확인한다. 미실행·미배포·미병합 상태를 완료로 표현하지 않는다.
+
 ## 2. Cloudflare — DEPLOYMENT CONTROL PLANE — ACTIVE
 - 기본 경로:
   `GitHub latest main -> Cloudflare Git integration -> Build -> exact Deployment -> Production 검증`
 - GitHub main이 Production source authority.
+- **ZGMINI 배포 실행 방식(상시): 기존 작업 전용 브랜치에서 승인된 변경을 PR로 `main`에 병합하고, 연결된 Cloudflare Git integration의 자동 빌드·자동 배포를 사용한다.** 별도의 수동 Wrangler/Sites Production 배포나 임시 배포 브랜치를 만들지 않는다.
+- UI 전용 브랜치는 `codex/ui-improvements`를 유지한다. 이 브랜치에 커밋하는 것과 Production 자동배포 완료는 다르며, `main` 병합 전 PR 변경 파일·범위를 확인하여 미승인 작업을 함께 배포하지 않는다.
+- **UI 변경 자동배포 상시 승인(2026-10-27):** 사용자가 실제 UI 수정·반영·구현을 요청한 경우, `codex/ui-improvements` 전용 브랜치에서 수정·검증한 뒤 관련 변경 파일만 PR로 `main`에 병합하고 Cloudflare Git 연동 **자동 배포 완료와 공개 화면 확인까지** 연속 수행한다. 매번 별도의 자동배포 재승인을 요청하지 않는다. 단, 사용자가 시안·제안·검토만 요구하거나 배포 보류를 명시한 경우, 범위를 벗어난 변경·실패한 배포 게이트·새 권한 또는 유료/파괴적 조치는 이 상시 승인에 포함하지 않는다.
+- 자동배포 후 `main` 병합 SHA, Cloudflare의 해당 Build/Deployment 상태·로그, 실제 `https://zgmini.kr/` 공개 화면을 각각 점검하고 결과를 보고한다. 자동배포 설정·배포 ID·상태를 확인할 수 없으면 완료라고 보고하지 않는다.
 - Git integration 연결 전 자동배포 존재 추정 금지.
 - Build 성공 ≠ Production 정상.
 - building/pending 중 불필요한 새 배포 금지.
@@ -117,6 +175,15 @@ ZGMINI PLUGIN & EXECUTION RULES — COMPACT R5 FINAL
 - 실제 GitHub/Cloudflare/Production 상태가 Linear보다 우선.
 - SEO: GSC Wizard 우선, `payment_required`면 반복 금지. Windsor fallback 허용.
 - SEO 데이터로 Runtime 오류 판정 금지.
+
+## 12-1. UI 시안 승인 ≠ 임시 색상·기능 변경 승인
+- 적용 범위: ZGMINI의 HTML·이미지·독립 시안 및 실제 UI 개발 전체. 특히 `/fear-greed/usa/`의 모바일 화면 개선.
+- 사용자가 시안을 승인하더라도 **명시한 배치·크기·간격·반응형 구조만 승인**한 것으로 본다. 시안 임시 팔레트, 배경, 테두리, 글꼴, 차트/점수 색상을 실제 사이트에 이식할 권한은 아니다. 색상 변경은 대상·기존값·제안값을 별도 제시하고 명시 승인을 받는다.
+- 운영 반영은 시안 CSS를 통째로 복사하지 않고, 실제 운영 화면 및 기존 컴포넌트의 색상 변수·상태별 색상·차트·점수 표시를 먼저 확인한 후 승인된 레이아웃 속성만 최소 수정한다.
+- `/fear-greed/usa/`: PC 레이아웃과 기존 스타일을 보존한다. 모바일은 공포탐욕 숫자와 차트를 핵심으로 유지하고 7개 구성요소는 압축한다. 한 화면에서 읽는 것이 목표이나, 차트를 과도하게 확대하거나 목록을 확대·잘라 내거나 화면 밖 콘텐츠를 `overflow:hidden`으로 감추어 달성했다고 보고하지 않는다. 실제 기기 높이별 검증 전 시안 배치는 미확정이다.
+- 기존 `FearGreedCardShell`, `MarketScoreOrb`, `MarketPeriodControls`, `MarketFearGreedChart`, `FactorAnalysisR2`의 데이터·산식·상태·상호작용·접근성·SEO 연결을 유지한다. 독립 HTML의 임시 차트·숫자로 운영 코드를 대체하지 않는다.
+- 적용 전·후 Git diff로 **색상·배경·테두리·폰트·차트 표현의 무승인 변경이 0건인지** 점검한다. 무승인 변경 발견 시 수정·배포 중단 후 복원하고 다시 검증한다.
+- 시안만 검토하거나 디자인 의견을 묻는 요청은 실제 수정·병합·배포 승인으로 간주하지 않는다. 실제 UI 변경 요청에는 위 **UI 변경 자동배포 상시 승인(2026-10-27)**을 적용해 해당 승인 범위 내에서 PR 병합과 Cloudflare 자동 배포까지 진행한다. 범위 밖 변경은 별도 승인이 필요하다.
 
 ## 13. DigitalOcean / RDC / Windows
 - DigitalOcean NON-DEFAULT. 비용 발생 리소스 생성 전 승인.
@@ -219,3 +286,28 @@ candidate -> Production 전환 전 모두 PASS:
 - PC·로그인 세션·인터넷·E: 연결이 운영 조건이다. 채팅·Codex 창·RDC Online은 조건이 아니다.
 - 개인 PC 경로는 운영 배치 기록이며 모든 환경의 하드코딩 기본값이 아니다. 기존 경로 설정과 junction 호환을 보존한다.
 - 경로 이전만으로 운영 source·산식·TTL·DB 구조·작업 주기·배포·DNS를 변경하지 않는다.
+
+## 20-1. PC Core 5분 충돌·잠금 대응 (2026-10-31 검증 기록)
+- Core 5분 정규 작업과 수동/보조 작업의 충돌 대응은 [docs/PC_CORE_5MIN_CONFLICT_RUNBOOK.md](docs/PC_CORE_5MIN_CONFLICT_RUNBOOK.md)를 **먼저 확인**한다. R4~R7 원인·최소 확인 절차·별도 lock 대안·등록 Task 실제 실행기 추적·D1 readback 및 정규 재검증을 명시한다.
+- 잠금 파일 임의 삭제·Core PID 강제 종료·원치 않는 예약 작업 재등록/활성화·개발 main으로 운영 소스 자동 교체 금지. R7 초기 저장/D1 게시 성공을 이후 15분 자동 누적 PASS로 확대하지 않는다.
+
+## 21. 테마 추가·자동 갱신 인수인계
+- 테마 작업은 `docs/THEME_DATA_OPERATIONS.md`와 `config/theme-data-registry.json`을 따른다.
+- 수집기·계산기·게시기·테스트는 GitHub에 저장하고, 실행 PC의 승인 SHA 및 실행 파일 경로를 별도로 기록한다. 채팅 첨부 ZIP이나 임시 폴더만을 유일한 소스로 두지 않는다.
+- 원자료는 E:의 승인 데이터 경로에 보존하고 원자료 manifest에 실제 상대 경로·SHA256·출처·수집 시각·관측 기간·가격 모드·스키마를 기록한다. 원자료·키·설정 비밀값은 Git에 올리지 않는다.
+- D1 점수, 개인 PC 결과 파일, 원자료, 실행 코드는 서로 대체물이 아니다. 소재 미확인 항목을 경로 추정으로 채우지 않는다.
+- 새 테마는 독립 수집→저장→계산→확정/잠정 게시→D1 readback→공개 API/UI와 다음 정규 실행 검증까지 연결해야 운영 완료다. 기존 테마 수집 목록에 자동 포함된다고 가정하지 않는다.
+- 경로 검사: `node scripts/pc-writer/theme-data-inventory.mjs`. `UNREGISTERED/MISSING/BLOCKED`를 숨기거나 기존 점수를 최신으로 다시 저장하지 않는다.
+- 다른 테마의 실패가 정상 테마의 확정/잠정 게시를 막지 않게 한다. 과거 관측일과 결측을 보존하고 산식·권리 검증을 약화하지 않는다.
+
+## Alpaca 사용 금지 — Owner 결정 (2026-12-02)
+
+- Alpaca 신규 API 호출, 자동 수집, 재시도, 복구, 설치 및 신규 quota 진단을 금지한다. 활성 HTTP 연결 감시에서 제외한다. 과거 원자료·이력은 보존한다.
+- 기존 승인 공급자만 유지하며 MarketParquet 제거 정책을 존중한다. 임의 대체 공급자 도입 금지. Main 변경과 실제 PC 반영은 별도 검증한다.
+
+## 22. Core 공유 API 한도 보호 — Alpaca 적용 게이트 (2026-11-02)
+- Core 5분은 **실행 시작 주기**이며 공급자 API 호출 주기가 아니다. 기존 Task/launcher/`local-cycle.lock`/승인 PC source/원자료/D1 계약을 한도 조절 목적으로 변경하지 않는다.
+- 동일 Alpaca 계정을 쓰는 모든 독립 Node·자식 프로세스·수동 수집기는 승인된 **같은 PC 데이터 루트**로 `docs/ALPACA_SHARED_QUOTA_R1.md`의 공통 예약에 참여해야 한다. 이미 래핑된 `collect-local.mjs` fetch는 중복 래핑하지 않는다.
+- Basic 200회/분 기준 최근 60초 120회 주의·140회 강제 제한·서버 잔여 최소 60회 보호를 적용한다. 응답 헤더가 더 엄격하면 따른다. 429 및 quota guard는 즉시 반복하지 않고 원자료·체크포인트를 유지해 다음 정상 기회에 이월한다.
+- 오프라인 테스트와 운영 PC 실제 계정 요청량 실측은 분리한다. 미연결 Alpaca 호출자가 하나라도 있으면 **계정 전체 30% 보호 PASS 금지**. 요청 전 차단과 요청 후 원장 기록 실패의 실제 API 호출 수는 구분한다.
+- 필수 운영 검증: 승인 source/Task Action→실행기, 같은 `base`, 호출자 전수, 60초 원장·remote header, 기존 raw 보존, 자연 Core 2회와 D1/API 재조회. 상세 안전 절차는 `docs/PC_CORE_5MIN_CONFLICT_RUNBOOK.md` 및 `docs/ALPACA_SHARED_QUOTA_R1.md`를 따른다.

@@ -1,6 +1,7 @@
+import {marketChartSource} from './helpers/market-chart-source.mjs';
 import test from "node:test";import assert from "node:assert/strict";import {readFileSync} from "node:fs";
 const read=p=>readFileSync(p,"utf8");
-const panel=read("app/economic-indicators/economic-detail-panel.tsx"),chart=read("app/market-fear-greed-chart.tsx"),css=read("app/economic-indicators/economic-detail.css"),page=read("app/economic-indicators/economic-detail-page.tsx");
+const panel=read("app/economic-indicators/economic-detail-panel.tsx"),chart=marketChartSource(),css=read("app/economic-indicators/economic-detail.css"),page=read("app/economic-indicators/economic-detail-page.tsx");
 test("only twelve economic market detail charts adopt dashboard score-zone colors and guide thresholds",()=>{
  assert.ok(chart.includes("marketScoreBands = false"),"unrelated risk charts remain unchanged");
  assert.ok(chart.includes("marketScoreBands?: boolean"));
@@ -19,8 +20,15 @@ test("five displayed comparison slots fallback only to validated same-lineage sa
  assert.ok(panel.includes("periodSourceMismatch"));
 });
 test("economic detail shows all stored indicators, Growth 24/24, and no invented raw values",()=>{
- assert.ok(panel.includes("const observations=(domain?.indicators??[])"));
- assert.ok(panel.includes('{id==="growth"?observations.length+"/24":observations.length}개'));
+ assert.ok(panel.includes('const storedObservations=((id==="inflation"||id==="employment"||id==="rates"||id==="credit"||id==="growth"||id==="consumption"||id==="earnings"||id==="liquidity"||id==="fundFlows"||id==="breadth"||id==="dollarFx"||id==="commodities")&&score===null?[]:(domain?.indicators??[]))'));
+ assert.ok(panel.includes('id==="rates"?verifiedEconomicRateScore(domain,payload?.asOfDate)'));
+ assert.ok(panel.includes('id==="inflation"?verifiedEconomicInflationScore(domain,payload?.asOfDate)'));
+ assert.ok(panel.includes('const observations=storedObservations;'));
+ assert.ok(panel.includes('useStoredIndex<EmploymentR6Display>("/api/employment-r6/observations",null,id==="employment")'),"R6 reads its own published D1 result");
+ assert.ok(panel.includes('id==="employment"?employmentListRows(employmentData?.indicators??[]):observations'),"employment fallback preserves 29 approved IDs");
+ assert.ok(panel.includes('status:"PENDING"'),"missing employment input remains pending");
+ assert.ok(panel.includes('id==="growth"?observations.length+"/24":observations.length'),"Growth keeps the 24-factor count");
+ assert.ok(panel.includes('id==="employment"?displayObservations.length'),"employment counts the displayed 29 rows");
  assert.ok(panel.includes('observations.length!==24'),"incomplete 24-factor release is visible, not misreported as complete");
  assert.ok(!panel.includes("24개 전체 가중요인이 아닌 공개된 대표 4개"));
  assert.ok(panel.includes("indicatorLabel(item,id,i)"));

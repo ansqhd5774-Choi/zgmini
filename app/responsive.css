@@ -4,6 +4,8 @@
 .zg-dashboard[data-view="dashboard"] .zg-r55-subscore-title{gap:2px;width:100%;min-width:0}
 .zg-dashboard[data-view="dashboard"] .zg-r55-subscore-title .zg-help-trigger{width:18px;min-width:18px;height:32px;padding:0}
 .zg-dashboard[data-view="dashboard"] .zg-r55-subscore-title .zg-subscore-name-link b{font-size:clamp(8px,calc((100cqi - 50px) / 5.7),14px);white-space:nowrap;word-break:normal;overflow-wrap:normal;letter-spacing:0;line-height:1.2}
+.zg-dashboard[data-view="dashboard"] .zg-r55-subscore-title .zg-subscore-name-link[href="/stagflation-risk/"]{min-width:0;flex-shrink:1}
+.zg-dashboard[data-view="dashboard"] .zg-r55-subscore-title .zg-subscore-name-link[href="/stagflation-risk/"] b{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 .zg-dashboard[data-view="dashboard"] .zg-r55-master-number strong .zg-composite-fraction{font-size:.55em;line-height:1;color:inherit}
 .zg-dashboard[data-view="dashboard"] .zg-subscore-name-link{color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:32px}
 .zg-dashboard[data-view="dashboard"] .zg-subscore-name-link:hover{color:var(--zg-gold);text-decoration:underline;text-underline-offset:3px}
@@ -470,5 +472,185 @@
 .zg-dashboard[data-view="dashboard"] .zg-r55-subscore-head a.zg-info{color:#fabc42;font-weight:800}
 .zg-dashboard[data-view="dashboard"] a.fg-market-detail-link svg,
 .zg-dashboard[data-view="dashboard"] .zg-r55-subscore-info a.zg-info svg{stroke-width:3}
+/* Keep the 12 economic indicator detail arrows as bold as the other dashboard links on desktop. */
+@media(min-width:768px){.zg-dashboard[data-view="dashboard"] .zg-r55-card-title-link svg{stroke-width:3}}
 .zg-dashboard[data-view="dashboard"] .zg-diagnostic-arrow[data-direction="flat"]{color:#94a3b8;animation:none}
 @media(max-width:767px){.zg-dashboard[data-view="dashboard"] .zg-r55-heading .zg-brand-tag{display:none}}
+
+/* Keep the mobile score aligned with the chart and share one comparison frame. */
+@media(max-width:767px){
+ .zg-dashboard[data-view="dashboard"] .zg-r55-summary-top{place-items:start center;align-self:start}
+ .zg-dashboard[data-view="dashboard"] .zg-r55-master-number{justify-content:flex-start}
+ .zg-dashboard[data-view="dashboard"] .zg-composite-comparisons{gap:0;border:1px solid #31506d;border-radius:6px;background:rgba(7,26,41,.62);padding:3px 0;overflow:hidden}
+ .zg-dashboard[data-view="dashboard"] .zg-composite-day-comparison{border:0;border-radius:0;background:transparent;padding:3px 8px}
+ .zg-dashboard[data-view="dashboard"] .ob-summary-track{scrollbar-width:none;-ms-overflow-style:none}
+ .zg-dashboard[data-view="dashboard"] .ob-summary-track::-webkit-scrollbar{display:none;width:0;height:0}
+}
+
+/* The small SVG cards reserve the right gutter for mobile Y-axis labels. */
+@media(max-width:767px){
+ .zg-dashboard[data-view="dashboard"] .zg-r55-summary{grid-template-columns:90px minmax(0,1fr);column-gap:12px}
+ .zg-dashboard[data-view="dashboard"] .ob-summary-chart-frame>.zg-chart-fixed-axis>span{left:calc(100% - 20px)!important;transform:translate(0,-50%)}
+ .zg-dashboard[data-view="dashboard"] .ob-summary-chart-frame>svg{transform:translateX(-8%)}
+ .zg-dashboard[data-view="dashboard"] .ob-summary-chart-frame>.ob-chart-endpoint{margin-left:-8%}
+ .zg-dashboard[data-view="dashboard"] .ob-summary-chart-frame>.zg-chart-fixed-axis>b:first-of-type{left:7.3%!important}
+ .zg-dashboard[data-view="dashboard"] .ob-summary-chart-frame>.zg-chart-fixed-axis>b:last-of-type{right:15.1%!important}
+ .zg-dashboard[data-view="dashboard"] .zg-sector-chart-plot>.zg-chart-fixed-axis>span{left:calc(100% - 24px)!important;transform:translate(0,-50%)}
+}
+
+/* EC12 R6: the actual card is the grid container (card-mid is display:contents).
+   Reserve the title/arrow lane and remove the 16px left chart intrusion.
+   These identical folded/unfolded rules protect all 12 titles without
+   reducing the 60px trend height or altering SVG/path data. */
+.zg-dashboard[data-view="dashboard"] .zg-r55-shell[data-expanded] .zg-r55-card{
+  grid-template-columns:110px minmax(0,1fr);
+}
+@media (min-width:960px){
+  .zg-dashboard[data-view="dashboard"] .zg-r55-shell[data-expanded] .zg-r55-card-visual{
+    margin-left:0;
+  }
+}
+
+/* Keep all 12 indicator cards in two mobile columns (six rows).
+   Give the trend plot its own row beneath the title, with a compact score lane. */
+@media (max-width:540px){
+  .zg-dashboard[data-view="dashboard"] .zg-r55-card-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .zg-dashboard[data-view="dashboard"] .zg-r55-shell[data-expanded] .zg-r55-card{
+    grid-template-columns:82px minmax(0,1fr);
+    /* Title + 60px plot + gaps/padding must fit the card in both states. */
+    grid-template-rows:22px 60px auto;
+    height:auto;
+    min-height:100px;
+    max-height:none;
+  }
+  .zg-dashboard[data-view="dashboard"] .zg-r55-shell[data-expanded] .zg-r55-card-visual{
+    grid-row:2;
+  }
+}
+
+/* EC12 R9: 12 readable indicator charts, four columns by three rows on desktop.
+   The market panel is max-width constrained, so six columns squeezed each 60px
+   sparkline into ~48px at 1920px. Keep all chart dimensions and labels intact. */
+@media (min-width:960px){
+  .zg-dashboard[data-view="dashboard"] .zg-r55-card-grid{
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+}
+/* Keep composite history and the eight risk diagnostics in independent cards. */
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{grid-template-rows:auto}
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel{min-width:0;padding:8px;border:1px solid #17446d;border-radius:7px;background:#071a2d;color:#eef4fa}
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-heading{margin:0 0 8px}
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-heading h2{margin:0}
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-heading a{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none}
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-heading a:focus-visible{outline:2px solid var(--zg-brand);outline-offset:4px;border-radius:2px}
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-heading-desktop{display:none}
+
+/* Mobile-only 4px right alignment for the three primary market charts. */
+@media (max-width:959px){
+  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-chart-slot svg.recharts-surface,
+  .zg-dashboard[data-view="dashboard"] .zg-r55-summary-chart svg.recharts-surface{
+    transform:translateX(4px);
+  }
+}
+
+/* Mobile dashboard USA/Korea tooltip parity: the translated SVG creates a
+   stacking context. Keep the existing opaque desktop tooltip above the lines. */
+@media (max-width:959px){
+  .zg-dashboard[data-view="dashboard"] .zg-country-panel-grid :is(.usa-target-card,.korea-target-card) .recharts-tooltip-wrapper{
+    z-index:5;
+  }
+}
+
+/* Desktop market overview: equal-width composite and risk panels.
+   Keep the twelve economic domains below both panels at full width. */
+@container marketShell (min-width:960px){
+  /* Align both section titles above their matching half-width cards. */
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-heading{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    column-gap:8px;
+    align-items:center;
+  }
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-heading>div:first-child{
+    grid-column:1;
+    grid-row:1;
+  }
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-heading>.zg-r55-risk-heading-desktop{
+    display:flex;
+    grid-column:2;
+    grid-row:1;
+    justify-self:start;
+    align-items:center;
+    min-width:0;
+    margin:0;
+  }
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-heading>.zg-r55-header-controls{
+    grid-column:2;
+    grid-row:1;
+    justify-self:end;
+    margin-left:0;
+  }
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel .zg-r55-risk-heading-inline{
+    display:none;
+  }
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-body{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-rows:auto auto;
+    align-items:stretch;
+  }
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{
+    grid-column:1;
+    grid-row:1;
+    width:100%;
+    height:auto;
+    min-height:0;
+    align-self:stretch;
+  }
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel{
+    grid-column:2;
+    grid-row:1;
+    min-height:0;
+    align-self:stretch;
+  }
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-component-panel{
+    grid-column:1 / -1;
+    grid-row:2;
+  }
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel .zg-r55-subscore-grid{
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    grid-template-rows:repeat(2,minmax(60px,auto));
+    width:100%;
+    height:auto;
+    min-height:0;
+  }
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel .zg-r55-subscore{
+    height:auto;
+    min-height:60px;
+    padding:4px 6px;
+    border-right:0;
+  }
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel .zg-r55-subscore:not(:nth-child(4n)){
+    border-right:1px dashed rgba(42,91,131,.72);
+  }
+  .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel .zg-r55-subscore:nth-child(n+5){
+    border-top:1px dashed rgba(42,91,131,.72);
+  }
+}
+
+/* USA-only: the existing segmented period group gains one in-flow 1D cell.
+   Match the Korean group's border, gap and button size; keep the right edge,
+   30px total bar height and all six controls inside the rounded border. */
+@media(max-width:959px){
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell:has(.cnn-period-toolbar[data-usa-one-day="true"]){
+  --mobile-period-width:calc(6 * var(--zg-ui-period-width) + 2px);
+ }
+}
+
+/* Composite tooltip layering parity with USA/Korea: keep the shared opaque
+   .cnn-history-tooltip above Recharts' painted SVG at desktop and mobile widths. */
+.zg-dashboard[data-view="dashboard"] .zg-r55-summary-mini-chart .recharts-tooltip-wrapper{
+  z-index:5;
+}
