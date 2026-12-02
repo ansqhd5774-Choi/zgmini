@@ -151,8 +151,12 @@ try{
   for(const domain of body.domains){
    const old=previous.domains?.find(item=>item.id===domain.id);
    if(old?.status==='READY'&&typeof old.score==='number'&&Number.isFinite(old.score)
-     &&sameVerifiedLineage(domain,old))
-    domain.previousObservation={date:priorMarket.snapshot_key,currentDate:body.asOfDate,score:old.score};
+     &&sameVerifiedLineage(domain,old)){
+    if(domain.id==='inflation'&&domain.methodologyVersion==='CM_INFLATION_30_V1'){
+     if(typeof old.asOfDate==='string'&&typeof domain.asOfDate==='string'&&old.asOfDate<domain.asOfDate&&old.asOfDate<=priorMarket.snapshot_key)
+      domain.previousObservation={date:old.asOfDate,currentDate:domain.asOfDate,score:old.score};
+    }else domain.previousObservation={date:priorMarket.snapshot_key,currentDate:body.asOfDate,score:old.score};
+   }
   }
  }
  // Validate before replacing even the local current/day snapshot or result file.

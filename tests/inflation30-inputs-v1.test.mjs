@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {calculateInflation30,INFLATION30_WEIGHTS} from '../lib/market-score/inflation30-v1.mjs';
 import {normalizeInflation30Inputs} from '../lib/market-score/inflation30-inputs-v1.mjs';
+import {calculateStoredInflation30} from '../scripts/pc-writer/inflation30-stored-domain-v1.mjs';
+import {verifiedEconomicInflationScore,verifiedEconomicInflationChart} from '../lib/economic-inflation-stored-display-r4.mjs';
+import {INFLATION_CAUSAL_19} from '../lib/inflation-causal-public-catalog.mjs';
+import {INFLATION_CANDIDATES_7} from '../lib/inflation-causal-candidates-public-7-catalog.mjs';
 const now=Date.parse('2026-12-03T12:00:00Z'),asOf='2026-12-03';
 const seq=(n,start=2010)=>Array.from({length:n},(_,i)=>({date:new Date(Date.UTC(start,i,1)).toISOString().slice(0,10),value:100+i/3+Math.sin(i)*2}));
 const source=(series,observations)=>({series,observations,sourceStoredAt:'2026-12-03T01:00:00Z'});
@@ -33,4 +37,48 @@ test('aligned dependency input is explicit; unrelated latest values cannot alter
  assert.equal(calculateInflation30({rows}).indicators.find(x=>x.id==='29').score,a);
  delete rows['29'].alignedDemandYoy;
  assert.equal(calculateInflation30({rows}).indicators.find(x=>x.id==='29').score,null);
+});
+
+test('PC stored-only bridge: all 30 complete inputs, current result, and honest historic gaps',async()=>{
+ const monthly=seq(203);
+ const daily=[],weekly=[];
+ for(let dt=Date.UTC(2010,0,1),i=0;dt<Date.UTC(2026,11,1);dt+=86400000,i++){
+  const d=new Date(dt),row={date:d.toISOString().slice(0,10),value:100+i/200+2*Math.sin(i/31)};
+  if(d.getUTCDay()>=1&&d.getUTCDay()<=5)daily.push(row);
+  if(d.getUTCDay()===1)weekly.push(row);
+ }
+ const byId=id=>id==='2'?weekly:['3','18'].includes(id)?daily:['13','14'].includes(id)?monthly.filter(x=>[1,4,7,10].includes(Number(x.date.slice(5,7)))):monthly;
+ const series={};
+ const snapshots={};
+ for(const id of ['PCEPILFE','PCEPI','CPILFESL','CPIAUCSL','EXPINF5YR']){
+  series[id]=monthly.map(r=>({...r,value:id==='EXPINF5YR'?2+Math.sin(r.value):r.value+(id.includes('CPI')?2:0)}));
+  snapshots[id]={historyMode:'CURRENT_VINTAGE_ONLY',retrievedAt:'2026-12-03T01:00:00Z'};
+ }
+ const readLegacy=async()=>({series,snapshots});
+ const reader=catalog=>(_base,{onStoredHistory})=>{for(const meta of catalog){
+  let observations=byId(meta.id);
+  if(meta.id==='31')observations=monthly.map(r=>({...r,value:3+Math.sin(r.value)}));
+  if(meta.id==='21')observations=monthly.map(r=>({...r,value:Math.sin(r.value)}));
+  // Non-identical paths for real consumption, production, prices and inventories
+  // prevent a fabricated constant MAD in the composite comparison factors.
+  if(['26','29','24','28'].includes(meta.id))observations=observations.map((r,i)=>({...r,value:r.value+Number(meta.id)/9*Math.sin(i/5+Number(meta.id))}));
+  onStoredHistory({id:meta.id,...source(meta.series,observations)});
+ }};
+ const args={base:'fixture',db:null,now,readLegacy,read19:reader(INFLATION_CAUSAL_19),read7:reader(INFLATION_CANDIDATES_7)};
+ const out=await calculateStoredInflation30(args);
+ assert.equal(out.status,'READY',JSON.stringify(out.reasons));
+ const d=out.domain;
+ assert.equal(d.indicators.length,30);
+ assert.equal(verifiedEconomicInflationScore(d,asOf),d.score);
+ const chart=verifiedEconomicInflationChart(d,asOf,d.score);
+ assert.equal(chart.at(-1).date,asOf);assert.equal(chart.at(-1).score,d.score);
+ assert.ok(chart.slice(0,-1).every(p=>p.score===null));
+ const later=Date.parse('2026-12-04T12:00:00Z');
+ const missing=await calculateStoredInflation30({...args,now:later,read7:()=>{},previous:d});
+ assert.equal(missing.status,'PARTIAL');assert.equal(missing.domain,d);
+ assert.equal(verifiedEconomicInflationChart(d,'2026-12-04',d.score).at(-1).date,asOf);
+ const invalid={...d,indicators:d.indicators.map((r,i)=>i===0?{...r,weight:0.99}:r)};
+ assert.equal(verifiedEconomicInflationScore(invalid,asOf),null);
+ const noFallback=await calculateStoredInflation30({...args,read7:()=>{}});
+ assert.equal(noFallback.domain,null);
 });
