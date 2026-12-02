@@ -13,6 +13,25 @@ const validSource=p=>typeof p?.observedAt==='string'&&Number.isFinite(Date.parse
 const lastSource=points=>Array.isArray(points)?points.filter(validSource).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)).at(-1)??null:null;
 const source=p=>validSource(p)?{observedAt:p.observedAt,score:p.score}:null;
 
+// Read actual SVG path vertices, not fabricated chart coordinates. D3's monotone
+// line uses M/L/C commands (C endpoints are the observation positions).
+function observationSpacing(path){
+ const number='[-+]?(?:\\d*\\.\\d+|\\d+\\.?\\d*)(?:[eE][-+]?\\d+)?';
+ const commands=[...path.matchAll(/([MLC])([^MLC]*)/g)];
+ if(!commands.length||commands.map(x=>x[0]).join('')!==path||commands[0][1]!=='M')
+  throw Error('Unexpected chart line path');
+ const xs=commands.map(([_,command,args])=>{
+  const numbers=(args.match(new RegExp(number,'g'))??[]).map(Number);
+  if(numbers.length!==(command==='C'?6:2)||numbers.some(x=>!Number.isFinite(x)))
+   throw Error('Invalid chart line vertex');
+  return numbers.at(-2);
+ });
+ const gaps=xs.slice(1).map((x,i)=>x-xs[i]);
+ if(!gaps.length||gaps.some(x=>x<=0))throw Error('Invalid chart observation spacing');
+ return {vertices:xs.length,minGap:Math.min(...gaps),maxGap:Math.max(...gaps),
+  maxDeviation:Math.max(...gaps)-Math.min(...gaps)};
+}
+
 async function inspect(viewport){
  const context=await browser.newContext({viewport,locale:'ko-KR',timezoneId:'Asia/Seoul',
   serviceWorkers:'block',isMobile:viewport.width===390,hasTouch:viewport.width===390,
@@ -178,6 +197,12 @@ async function inspectCurrentPoint(viewport){
     return selected&&holder?.getAttribute('data-cnn-intraday-mode')===expected&&Number(holder.getAttribute(attr))>=2&&/^M/.test(d)&&/[CLQ]/.test(d.slice(1))&&!/NaN|Infinity/.test(d);
    },period,{timeout:45000});
    await marker.waitFor({state:'visible',timeout:20000});
+   const spacing=observationSpacing(await root.locator('path.recharts-area-curve').getAttribute('d')??'');
+   // Read-only measurement: current-point mode may also be run before deployment.
+   // Record geometry independently of the source-time comparison; the caller
+   // accepts the new UI only when the rendered distances are uniform.
+   spacing.uniform=spacing.maxDeviation<=0.02;
+   console.log('W06_CNN_OBSERVATION_SPACING '+JSON.stringify({width:viewport.width,period,...spacing}));
    // A previous or newly advanced feed is not mislabeled as a rendering defect.
    // Capture exact response identity on each period before and after interaction.
    await Promise.all(pending);
@@ -215,7 +240,7 @@ async function inspectCurrentPoint(viewport){
    assert.equal(dimensions.width,viewport.width);
    assert(dimensions.documentWidth<=dimensions.width+2,'no horizontal overflow');
    await page.screenshot({path:output+'/cnn-'+period.toLowerCase()+'-point-'+viewport.width+'.png'});
-   observations.push({period,status:'MATCHED',current:a.point,archive:b.point,anchorInArchive:b.anchorInArchive,anchorIsCurrent:anchor?same(a.point,anchor):null,scoreLabel,shownTime,shownScore,dimensions});
+   observations.push({period,status:'MATCHED',current:a.point,archive:b.point,anchorInArchive:b.anchorInArchive,anchorIsCurrent:anchor?same(a.point,anchor):null,scoreLabel,shownTime,shownScore,dimensions,spacing});
   }
   assert.deepEqual(errors,[],'no page errors');
   const result={width:viewport.width,height:viewport.height,observations,productionWrites:0};
