@@ -32,7 +32,11 @@ const dateMs = (day: string) => Date.parse(`${day}T00:00:00Z`);
 const dateLabel = (day: string) => day.replaceAll('-', '.');
 const dayMs = 86_400_000;
 
-export function MarketBreadthHistoryChart({history, period}: {history: UsBreadthHistory; period: MarketBreadthPeriod}) {
+// Render verified percent-only history; source validation belongs to the caller.
+// Do not manufacture retired source/universe fields for the paid history.
+type BreadthChartHistory = Pick<UsBreadthHistory, 'firstDate' | 'lastDate' | 'points'>;
+
+export function MarketBreadthHistoryChart({history, period}: {history: BreadthChartHistory; period: MarketBreadthPeriod}) {
   const [selected, setSelected] = useState<number | null>(null);
   const tooltipId = useId();
   const plotRef = useRef<HTMLDivElement>(null);
@@ -42,7 +46,6 @@ export function MarketBreadthHistoryChart({history, period}: {history: UsBreadth
   const periodLabel = period === '1D' ? '1일' : getMarketPeriodConfig(period).label;
   const maxTime = dateMs(history.lastDate);
   const minTime = period === '1Y' ? dateMs(history.firstDate) : maxTime - (days - 1) * dayMs;
-  const from = period === '1Y' ? history.firstDate : new Date(minTime).toISOString().slice(0, 10);
   const records = history.points.filter(record => {
     const time = dateMs(record.date);
     return time >= minTime && time <= maxTime;
@@ -139,7 +142,7 @@ export function MarketBreadthHistoryChart({history, period}: {history: UsBreadth
     <div className={styles.historyNetHeading}><strong>일별 상승−하락 우세도</strong>
       <span className={latestNet > 0 ? styles.up : latestNet < 0 ? styles.down : styles.flat}>{latestNet > 0 ? '▲ 상승 우세' : latestNet < 0 ? '▼ 하락 우세' : '― 균형'} {latestNet > 0 ? '+' : ''}{latestNet.toFixed(1)}%p</span>
     </div>
-    <div className={styles.historyTrendLegend}><span aria-hidden="true"/>5거래일 평균 · 후행 SMA</div>
+    <div className={styles.historyTrendLegend}><span aria-hidden="true"/>5일 이동평균</div>
     <div className={styles.historyPlot}>
       <div className={styles.historyPercentAxis} aria-hidden="true"><span>+{bound}</span><span>0%p</span><span>−{bound}</span></div>
       <div className={styles.historySvgWrap} ref={plotRef}>
@@ -173,7 +176,7 @@ export function MarketBreadthHistoryChart({history, period}: {history: UsBreadth
         <div><span className={styles.down}>▼ 하락</span><strong>{focused.fallingPct.toFixed(1)}%</strong></div>
       </div>}
       </div>
-      <div className={styles.historyDates}><time>{dateLabel(from)}</time><time>{dateLabel(history.lastDate)}</time></div>
+      <div className={styles.historyDates}><time dateTime={records[0].date}>{dateLabel(records[0].date)}</time><time dateTime={records.at(-1)!.date}>{dateLabel(records.at(-1)!.date)}</time></div>
     </div>
   </div>;
 }
