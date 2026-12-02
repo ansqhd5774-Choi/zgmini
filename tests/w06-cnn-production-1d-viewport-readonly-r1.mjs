@@ -13,6 +13,23 @@ const validSource=p=>typeof p?.observedAt==='string'&&Number.isFinite(Date.parse
 const lastSource=points=>Array.isArray(points)?points.filter(validSource).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt)).at(-1)??null:null;
 const source=p=>validSource(p)?{observedAt:p.observedAt,score:p.score}:null;
 
+// The server-rendered period buttons can be visible before the client panel
+// has mounted. Require actual initial chart rendering (including its GET-fed
+// archive) before exercising the real input, not a fixed hydration delay.
+async function waitForInitialChart(page){
+ await page.waitForFunction(()=>{
+  const root=document.querySelector('.zg-fg-us .cnn-history-chart-hitbox');
+  const d=root?.querySelector('path.recharts-area-curve')?.getAttribute('d')??'';
+  const selected=document.querySelector('[aria-label="CNN 지수 기간 선택"] button[aria-pressed="true"]');
+  return Boolean(selected)&&/^M/.test(d)&&/[CLQ]/.test(d.slice(1))&&!/NaN|Infinity/.test(d);
+ },null,{timeout:45000});
+ const intro=page.locator('#zg-about-intro-dialog');
+ if(await intro.isVisible()){
+  await intro.getByRole('button',{name:'닫기',exact:true}).click();
+  await intro.waitFor({state:'hidden',timeout:15000});
+ }
+}
+
 // Read actual SVG path vertices, not fabricated chart coordinates. D3's monotone
 // line uses M/L/C commands (C endpoints are the observation positions).
 function observationSpacing(path){
@@ -54,12 +71,7 @@ async function inspect(viewport){
  try{
   const response=await page.goto(base+'/fear-greed/usa/',{waitUntil:'domcontentloaded',timeout:60000});
   assert.equal(response?.status(),200,'production CNN page HTTP 200');
-  const intro=page.locator('#zg-about-intro-dialog');
-  await page.waitForTimeout(1200);
-  if(await intro.isVisible()){
-   await intro.getByRole('button',{name:'닫기',exact:true}).click();
-   await intro.waitFor({state:'hidden',timeout:15000});
-  }
+  await waitForInitialChart(page);
   const controls=page.getByRole('group',{name:'CNN 지수 기간 선택'});
   const oneDay=controls.locator('button[data-period-short="1D"]');
   await oneDay.waitFor({state:'visible',timeout:35000});
@@ -176,9 +188,7 @@ async function inspectCurrentPoint(viewport){
  try{
   const response=await page.goto(base+'/fear-greed/usa/',{waitUntil:'domcontentloaded',timeout:60000});
   assert.equal(response?.status(),200);
-  const intro=page.locator('#zg-about-intro-dialog');
-  await page.waitForTimeout(1200);
-  if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
+  await waitForInitialChart(page);
   const controls=page.getByRole('group',{name:'CNN 지수 기간 선택'});
   const root=page.locator('.zg-fg-us .cnn-history-chart-hitbox');
   const marker=root.locator('.cnn-latest-point circle, circle.cnn-latest-point').first();
