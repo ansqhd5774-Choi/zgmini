@@ -16,7 +16,7 @@ import {cnnUsMultiDayTooltipDate} from '../../../lib/cnn-tooltip-calendar-date-r
 import {useStoredIndex} from '../../../components/use-stored-index';
 import {startStoredRefresh} from '../../../lib/market-score/live-refresh.mjs';
 import {aggregateCnnIntraday,cnnDisplayScore} from '../../../lib/cnn-intraday-buckets-r1.mjs';
-import {buildCnnPeriodChart} from '../../../lib/cnn-period-chart-r1.mjs';
+import {buildCnnPeriodChart,projectCnnObservedRanges} from '../../../lib/cnn-period-chart-r1.mjs';
 import FactorAnalysisR2,{type FactorR2} from '../factor-analysis-r2';
 
 type HistoryPoint = {
@@ -593,20 +593,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
     return [...daily.filter(point=>!observedDays.has(point.date.slice(0,10))),...actual]
       .sort((a,b)=>a.time-b.time);
   }, [allHistory, allIntraday, archiveHistory, combinedObserved, selectedPeriod, archived, observedSidecarReady, payload?.observedAt, payload?.intradayObservations]);
-  const observedRanges = useMemo(() => {
-    if (!observedSidecarReady || selectedPeriod === "1D") return [];
-    // Short periods substitute genuine intraday observations for daily closes.
-    // Long 6M/1Y charts deliberately retain only daily closes and their ranges.
-    const displayIntraday=selectedPeriod!=="6M"&&selectedPeriod!=="1Y"&&combinedObserved.length>=2;
-    const observedDays=new Set(displayIntraday?combinedObserved.map(point=>point.date.slice(0,10)):[]);
-    const ranges = new Map((payload?.dailyObservedRanges ?? []).map(row=>[row.date,row]));
-    return history.flatMap(point=>{
-      const row=observedDays.has(point.date.slice(0,10))?undefined:ranges.get(point.date.slice(0,10));
-      return row && Number.isFinite(row.low?.score) && Number.isFinite(row.high?.score)
-        && row.low.score>=0 && row.high.score<=100 && row.low.score<=row.high.score
-        ? [{date:point.date,low:row.low.score,high:row.high.score}] : [];
-    });
-  }, [observedSidecarReady,payload?.dailyObservedRanges,history,selectedPeriod,combinedObserved]);
+
 
   // CNN's previous_close is the authoritative baseline for a live score.
   // The most recent chart point can equal today's score.
@@ -691,6 +678,14 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   },[selectedPeriod,archived,observedSidecarReady,payload?.intradayObservations,allHistory]);
   const chartData=minuteMode?(minuteHistory?.connectedLinePoints??[]):(periodChart??history);
   const realChartPoints=useMemo(()=>chartData.flatMap(point=>typeof point.score==='number'?[{date:point.date,time:point.time,score:point.score}]:[]),[chartData]);
+  const observedRanges = useMemo(() => {
+    if (!observedSidecarReady || selectedPeriod === "1D") return [];
+    // Keep the existing short-period range suppression. Use rendered chart
+    // keys, not the separate history/baseline projection, for all range lines.
+    const displayIntraday=selectedPeriod!=="6M"&&selectedPeriod!=="1Y"&&combinedObserved.length>=2;
+    const observedDays=new Set(displayIntraday?combinedObserved.map(point=>point.date.slice(0,10)):[]);
+    return projectCnnObservedRanges(realChartPoints,payload?.dailyObservedRanges??[],observedDays);
+  }, [observedSidecarReady,payload?.dailyObservedRanges,realChartPoints,selectedPeriod,combinedObserved]);
   const latestHistoryPoint = realChartPoints.at(-1) ?? null;
   const chartAxis = useMemo(
     () => buildChartAxisTicks(realChartPoints, selectedPeriod),
