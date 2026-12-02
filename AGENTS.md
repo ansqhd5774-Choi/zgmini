@@ -1,6 +1,6 @@
 ## GitHub 일부 기능 미지원 시 실행 — 2026-12-03
 
-GitHub 연결 도구에 workflow_dispatch가 없다는 이유로 연결 전체 부재로 판정하지 않는다. 현재 도구의 지원 기능을 확인하고 기존 인증 CLI 또는 등록된 고정 Issue 실행 경로를 사용한다. W06 화면 검증은 이 저장소의 `fixed-workflow-run` Issue로 기존 Workflow가 직접 처리한다. 정확한 JSON과 결과 회수·중복 방지는 [공통 실행 절차](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/github-capability-fallback.md)를 따른다. 사용자 클릭·새 Runner·PC Controller 설치를 선행조건으로 만들지 않는다. 실제 인증/권한 거부는 우회하지 않고, 전송 결과 불명에는 원본 요청/Run을 확인하며 재전송하지 않는다.
+GitHub 연결 도구에 workflow_dispatch가 없다는 이유로 연결 전체 부재로 판정하지 않는다. 현재 도구의 지원 기능을 확인하고 기존 인증 CLI 또는 등록된 고정 Issue 실행 경로를 사용한다. W06의 기존 CLI 실행은 실제 검증됐다. `fixed-workflow-run` Issue 경로는 구현됐으나 현재 자동 이벤트 Run·결과 회수는 미검증이므로 운영 성공이나 필수 경로로 취급하지 않는다. 정확한 JSON과 결과 회수·중복 방지는 [공통 실행 절차](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/github-capability-fallback.md)를 따른다. 사용자 클릭·새 Runner·PC Controller 설치를 선행조건으로 만들지 않는다. 실제 인증/권한 거부는 우회하지 않고, 전송 결과 불명에는 원본 요청/Run을 확인하며 재전송하지 않는다.
 
 ## 2026-12-02 Owner 승인 면제 — 현행 우선 정책
 
