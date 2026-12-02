@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {buildCnnPeriodChart} from '../lib/cnn-period-chart-r1.mjs';
+import {buildCnnPeriodChart,projectCnnObservedRanges} from '../lib/cnn-period-chart-r1.mjs';
 import {aggregateCnnIntraday} from '../lib/cnn-intraday-buckets-r1.mjs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -67,4 +67,39 @@ test('production measurement distinguishes uniform slots from elapsed-time gaps,
  assert.ok(spacing('M0,10C3,10,7,20,10,20C40,20,70,30,100,30').maxDeviation>0.02);
  assert.deepEqual(spacing('M0,10L20,20'),{vertices:2,minGap:20,maxGap:20,maxDeviation:0});
  assert.throws(()=>spacing('M0,10L0,20'),/Invalid chart observation spacing/);
+});
+
+test('long-period range endpoints use actual categorical keys without changing UTC source days or values',()=>{
+ const dailyPoints=[{date:'2026-11-24',score:11},{date:'2026-11-25',score:20},{date:'2026-11-26',score:23}];
+ const observedPoints=[{observedAt:'2026-11-24T20:00:00.000Z',score:15},{observedAt:'2026-11-25T00:30:00.000Z',score:17}];
+ const ranges=[
+  {date:'2026-11-24',low:{score:11},high:{score:18}},
+  {date:'2026-11-25',low:{score:14},high:{score:24}},
+  {date:'2026-11-26',low:{score:22},high:{score:25}},
+  {date:'2026-11-23',low:{score:8},high:{score:10}},
+  {date:'2026-11-27',low:{score:99},high:{score:10}},
+ ];
+ const original=structuredClone({dailyPoints,observedPoints,ranges});
+ for(const [period,days] of [['6M',186],['1Y',366],['3M',93]]){
+  const chart=buildCnnPeriodChart({period,days,dailyPoints,observedPoints});
+  const keys=new Set(chart.map(p=>p.date));
+  assert.ok(!keys.has('2026-11-24'),'reproduces the missing old category');
+  const projected=projectCnnObservedRanges(chart,ranges);
+  assert.deepEqual(projected,[
+   {date:'2026-11-25T00:30:00.000Z',low:14,high:24},
+   {date:'2026-11-26',low:22,high:25},
+  ]);
+  assert.ok(projected.every(row=>keys.has(row.date)));
+  assert.deepEqual(projectCnnObservedRanges(chart,ranges,new Set(['2026-11-25'])),[projected[1]]);
+ }
+ assert.deepEqual({dailyPoints,observedPoints,ranges},original);
+ assert.match(usa,/projectCnnObservedRanges\(realChartPoints,payload\?\.dailyObservedRanges\?\?\[\],observedDays\)/);
+ assert.match(shared,/segment=\{\[\{x:chartX\(row.date\),y:row.low\},\{x:chartX\(row.date\),y:row.high\}\]\}/);
+});
+test('same UTC day range is retained at its latest real rendered slot; missing and invalid values are not fabricated',()=>{
+ const points=[{date:'2026-12-01',score:20},{date:'2026-12-01T16:00:00.000Z',score:30},{date:'2026-12-01T19:00:00.000Z',score:32}];
+ const range={date:'2026-12-01',low:{score:10},high:{score:40}};
+ assert.deepEqual(projectCnnObservedRanges(points,[range]),[{date:points[2].date,low:10,high:40}]);
+ assert.deepEqual(projectCnnObservedRanges(points,[{...range,low:{score:NaN}},{...range,high:{score:101}},{...range,low:{score:60}}]),[]);
+ assert.deepEqual(projectCnnObservedRanges([], [range]),[]);
 });
