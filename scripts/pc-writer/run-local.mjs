@@ -115,10 +115,13 @@ try{
   report.usBreadth=await prepareUsBreadth(core,{now:new Date(now)});
  });
  const marketReady=await attemptOutput(report,'market',async()=>{
- const body=await calculateMarket(root,core,now,d05Writer?{onInputEvidence:e=>{
-  d05CaptureCount++;
-  d05Captured=d05CaptureCount===1?e:null;
- }}:undefined);
+ const body=await calculateMarket(root,core,now,{
+  onInflation30Evidence:e=>{report.inflation30=e;},
+  ...(d05Writer?{onInputEvidence:e=>{
+   d05CaptureCount++;
+   d05Captured=d05CaptureCount===1?e:null;
+  }}:{})
+ });
  // Reuse the published daily score history already read for the overall chart.
  const storedHistory=await marketOperationalStore(core).readScoreHistory({sinceDate:oneYearHistoryStart(now),limit:370});
  const currentInflation=body.domains?.find(d=>d.id==='inflation')??null;

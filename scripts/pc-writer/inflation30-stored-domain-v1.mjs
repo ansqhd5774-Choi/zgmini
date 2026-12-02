@@ -6,7 +6,7 @@ import {normalizeInflation30Inputs} from '../../lib/market-score/inflation30-inp
 import {INFLATION_CAUSAL_19} from '../../lib/inflation-causal-public-catalog.mjs';
 import {INFLATION_CANDIDATES_7} from '../../lib/inflation-causal-candidates-public-7-catalog.mjs';
 import {LEGACY_MARKET_INFLATION_PARTS} from '../../lib/market-score/inflation-legacy-public-domain.mjs';
-import {verifiedEconomicInflationScore} from '../../lib/economic-inflation-stored-display-r4.mjs';
+import {verifiedEconomicInflationScore,verifiedEconomicInflationChart} from '../../lib/economic-inflation-stored-display-r4.mjs';
 const METHOD='CM_INFLATION_30_V1';
 const LEGACY=Object.freeze({corePce:'PCEPILFE',coreCpi:'CPILFESL',cpi:'CPIAUCSL',inflationExpectations:'EXPINF5YR',headlinePce:'PCEPI'});
 const metadata=new Map([...LEGACY_MARKET_INFLATION_PARTS,...INFLATION_CAUSAL_19,...INFLATION_CANDIDATES_7].map(x=>[x.id,x]));
@@ -25,7 +25,8 @@ export async function calculateStoredInflation30({base,db,now,previous,readLegac
  try{read7(base,{now,onStoredHistory:capture});}catch{}
  const {rows,result,reasons}=normalizeInflation30Inputs({sources,asOf,now});
  const previousReady=previous?.methodologyVersion===METHOD&&
-  verifiedEconomicInflationScore(previous,asOf)!==null;
+  verifiedEconomicInflationScore(previous,asOf)!==null&&
+  verifiedEconomicInflationChart(previous,asOf,previous.score).length>0;
  if(result.status!=='READY'){
   // Preserve an actual prior new-method result without changing its date/version.
   // Before the first valid new calculation, the established legacy path remains active.
