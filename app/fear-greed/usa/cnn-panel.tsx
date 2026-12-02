@@ -137,8 +137,12 @@ function buildChartAxisTicks(
   };
 
   if (period === "1D") {
-    for (const point of samplePoints(points, 5)) {
-      add(point, usIntradayClock.format(new Date(point.time)));
+    const selected = samplePoints(points, 5);
+    for (const [index, point] of selected.entries()) {
+      const at = new Date(point.time);
+      const clock = usIntradayClock.format(at);
+      add(point, index === 0 || index === selected.length - 1
+        ? `${usIntradayDay.format(at)} ${clock}` : clock);
     }
     return { ticks: [...labels.keys()], labels };
   }
@@ -220,45 +224,9 @@ function buildChartAxisTicks(
   return { ticks: [...labels.keys()], labels };
 }
 
-// USA-only continuous X axis: 1D is exactly 24 hours ending at the latest
-// genuine source timestamp. Missing hours remain blank rather than shrinking
-// the axis. Longer periods retain the first-real-point left-edge contract.
-function buildChartTimeAxis(points: ReturnType<typeof normalizeHistory>, period: UsaPeriod) {
-  const latest = points.at(-1)?.time;
-  if (latest === undefined || !Number.isFinite(latest)) return undefined;
-  const days = period === "1D" ? 1 : getMarketPeriodConfig(period).days;
-  const earliest = points.reduce((min, point) => Math.min(min, point.time), latest);
-  // Longer ranges fit the genuine observed span; 1D never shrinks to
-  // the first and last available minutes of a partial day's data.
-  const domain: [number, number] = period === "1D"
-    ? [latest - 24 * 60 * 60000, latest]
-    : [earliest < latest ? earliest : latest - days * 86400000, latest];
-  const count = period === "1D" ? 5 : period === "1W" ? 4 : period === "1M" ? 5
-    : period === "3M" ? 4 : period === "6M" ? 6 : 7;
-  const ticks = Array.from({length: count}, (_, index) =>
-    Math.round(domain[0] + (domain[1] - domain[0]) * index / (count - 1)));
-  const labels = new Map<number, string>();
-  const latestYear = chartDateParts(new Date(latest).toISOString())?.year;
-  for (const [index, tick] of ticks.entries()) {
-    if (period === "1D") {
-      const at = new Date(tick);
-      const clock = usIntradayClock.format(at);
-      labels.set(tick, index === 0 || index === ticks.length - 1
-        ? `${usIntradayDay.format(at)} ${clock}` : clock);
-      continue;
-    }
-    const parts = chartDateParts(new Date(tick).toISOString());
-    if (!parts) continue;
-    const text = period === "1W" || period === "1M"
-      ? `${parts.monthText}.${parts.dayText}`
-      : period === "1Y" && parts.month === 12 && parts.year !== latestYear
-        ? `${String(parts.year).slice(-2)}.12`
-        : parts.monthText;
-    labels.set(tick, text);
-  }
-  return {domain, ticks, labels};
-}
-
+// The USA chart uses the existing categorical X axis: each genuine populated
+// observation bucket is one slot; no slots for missing timestamps. Period data
+// selection and source timestamps remain unchanged.
 function normalizeHistory(history: HistoryPoint[] = []) {
   return history.flatMap((point) => {
     const date = point.date ?? point.timestamp;
@@ -728,10 +696,6 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
     () => buildChartAxisTicks(realChartPoints, selectedPeriod),
     [realChartPoints, selectedPeriod],
   );
-  const chartTimeAxis = useMemo(
-    () => buildChartTimeAxis(realChartPoints, selectedPeriod),
-    [realChartPoints, selectedPeriod],
-  );
 
   const stage = label(payload?.rating);
   const status = payload?.status === "verified" && score !== null ? "검증된 CNN 원본" : "원본 확인 필요";
@@ -849,7 +813,6 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
         data={chartData}
         axisTicks={chartAxis.ticks}
         axisLabels={chartAxis.labels}
-        timeAxis={chartTimeAxis}
         observedRanges={observedRanges}
         latestPoint={latestHistoryPoint}
         instanceKey={selectedPeriod}
