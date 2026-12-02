@@ -1,3 +1,7 @@
+## 공통 독립 복구 경로 — 2026-12-03 실PC 적용 완료
+
+운영 Controller 설치 잠금·구버전 Receiver를 일반 개발/CI의 전역 중단 조건으로 사용하지 않는다. 실제 복구는 [공통 독립 복구 계약·정확한 Issue JSON·성공 사례](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/independent-recovery-lanes.md)를 따른다. 일반 ChatGPT도 기존 GitHub Issue 도구로 요청하고 PC 실행 결과 댓글을 회수하며 사용자 Windows 수동 실행을 먼저 요구하지 않는다. #5427 잠금 중 독립 진단, #5429 #5363 단회 복구, #5431 보관 증거 재조회, #5432 기존 독립 A, #5433 같은 버전 갱신 기록 재사용이 실제 PASS했다. 과거 Windows 직접 인계와 사건 번호 전용 제약을 현재 조건으로 복원하지 않는다. 원본/진행 중 claim·CAS·역사 UNKNOWN은 보존하고 같은 효과를 반복하지 않는다. Controller/Receiver 종료 시나리오는 fixture 검사이며 실제 운영 장애를 인위적으로 만들지 않았다.
+
 ## GitHub 일부 기능 미지원 시 실행 — 2026-12-03
 
 GitHub 연결 도구에 workflow_dispatch가 없다는 이유로 연결 전체 부재로 판정하지 않는다. 현재 도구의 지원 기능을 확인하고 기존 인증 CLI 또는 등록된 고정 Issue 실행 경로를 사용한다. W06의 기존 CLI 실행은 실제 검증됐다. `fixed-workflow-run` Issue 경로는 구현됐으나 현재 자동 이벤트 Run·결과 회수는 미검증이므로 운영 성공이나 필수 경로로 취급하지 않는다. 정확한 JSON과 결과 회수·중복 방지는 [공통 실행 절차](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/github-capability-fallback.md)를 따른다. 사용자 클릭·새 Runner·PC Controller 설치를 선행조건으로 만들지 않는다. 실제 인증/권한 거부는 우회하지 않고, 전송 결과 불명에는 원본 요청/Run을 확인하며 재전송하지 않는다.
