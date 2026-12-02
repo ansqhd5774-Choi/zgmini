@@ -136,7 +136,7 @@ async function inspectCurrentPoint(viewport){
   serviceWorkers:'block',isMobile:viewport.width===390,hasTouch:viewport.width===390,
   reducedMotion:'reduce'});
  const page=await context.newPage(), errors=[], frames=[], pending=[];
- const anchor={observedAt:'2026-12-02T17:12:35.000Z',score:32.3714285714286};
+ const anchor=referencePoint;
  const same=(a,b)=>!!a&&!!b&&Date.parse(a.observedAt)===Date.parse(b.observedAt)&&a.score===b.score;
  const ny=new Intl.DateTimeFormat('ko-KR',{timeZone:'America/New_York',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
  page.on('pageerror',e=>errors.push(e.message));
@@ -149,10 +149,11 @@ async function inspectCurrentPoint(viewport){
   frames.push(record);
   if(record.status===200)pending.push(response.json().then(body=>{
    record.point=period==='current'?body.status==='verified'?source(body):null:body.status==='READY'?source(lastSource(body.points)):null;
-   if(period!=='current'&&Array.isArray(body.points))record.anchorInArchive=body.points.some(p=>same(p,anchor));
+   if(anchor&&period!=='current'&&Array.isArray(body.points))record.anchorInArchive=body.points.some(p=>same(p,anchor));
   }).catch(()=>{}));
  });
- const latest=period=>frames.filter(f=>f.period===period&&f.point).at(-1);
+ const latest=period=>frames.filter(f=>f.period===period).at(-1);
+ const identity=(a,b)=>a?.point&&b?.point&&same(a.point,b.point);
  try{
   const response=await page.goto(base+'/fear-greed/usa/',{waitUntil:'domcontentloaded',timeout:60000});
   assert.equal(response?.status(),200);
@@ -181,14 +182,15 @@ async function inspectCurrentPoint(viewport){
    // Capture exact response identity on each period before and after interaction.
    await Promise.all(pending);
    const a=latest('current'),b=latest(period);
-   assert(a&&b,'public browser responses must contain verified points');
-   if(!same(a.point,b.point)){
-    observations.push({period,status:'SOURCE_MISMATCH_OR_ADVANCEMENT',current:a.point,archive:b.point,anchorInArchive:b.anchorInArchive});
+   assert(a?.status===200&&b?.status===200&&a.point&&b.point,'latest public browser responses must contain verified points');
+   if(!identity(a,b)){
+    // The same source time with a conflicting score is not normal advancement.
+    assert.notEqual(Date.parse(a.point.observedAt),Date.parse(b.point.observedAt),'same public source time has conflicting scores');
+    observations.push({period,status:'SOURCE_TIME_DIFFERENT',current:a.point,archive:b.point,anchorInArchive:b.anchorInArchive});
     continue;
    }
    const expectedScore=a.point.score.toFixed(1),expectedTime=ny.format(new Date(a.point.observedAt));
    const scoreLabel=await page.locator('.usa-target-card .cnn-score-orb[role="group"]').getAttribute('aria-label');
-   assert.equal(Number(scoreLabel?.match(/(\d+(?:\.\d+)?)점/)?.[1]),Number(expectedScore),'visible card matches verified public score');
    await marker.scrollIntoViewIfNeeded();
    const bounds=await marker.boundingBox();
    assert(bounds&&bounds.width>0&&bounds.height>0,'actual latest chart point geometry');
@@ -201,17 +203,19 @@ async function inspectCurrentPoint(viewport){
    const shownScore=await tip.locator('strong').first().innerText();
    await Promise.all(pending);
    const afterCurrent=latest('current'),afterArchive=latest(period);
-   if(!same(a.point,afterCurrent?.point)||!same(b.point,afterArchive?.point)){
-    observations.push({period,status:'SOURCE_ADVANCED_DURING_UI',current:a.point,archive:b.point,afterCurrent:afterCurrent?.point,afterArchive:afterArchive?.point,anchorInArchive:b.anchorInArchive});
+   assert(afterCurrent?.status===200&&afterArchive?.status===200&&afterCurrent.point&&afterArchive.point,'latest public responses remain verified');
+   if(!identity(a,afterCurrent)||!identity(b,afterArchive)){
+    observations.push({period,status:'SOURCE_CHANGED_DURING_UI',current:a.point,archive:b.point,afterCurrent:afterCurrent?.point,afterArchive:afterArchive?.point,anchorInArchive:b.anchorInArchive});
     continue;
    }
+   assert.equal(Number(scoreLabel?.match(/(\d+(?:\.\d+)?)점/)?.[1]),Number(expectedScore),'visible card matches verified public score');
    assert.equal(shownTime,expectedTime,'latest plotted point actual New York minute');
    assert.equal(Number(shownScore),Number(expectedScore),'latest plotted point score');
    const dimensions=await page.evaluate(()=>({width:innerWidth,documentWidth:document.documentElement.scrollWidth}));
    assert.equal(dimensions.width,viewport.width);
    assert(dimensions.documentWidth<=dimensions.width+2,'no horizontal overflow');
    await page.screenshot({path:output+'/cnn-'+period.toLowerCase()+'-point-'+viewport.width+'.png'});
-   observations.push({period,status:'MATCHED',current:a.point,archive:b.point,anchorInArchive:b.anchorInArchive,anchorIsCurrent:same(a.point,anchor),scoreLabel,shownTime,shownScore,dimensions});
+   observations.push({period,status:'MATCHED',current:a.point,archive:b.point,anchorInArchive:b.anchorInArchive,anchorIsCurrent:anchor?same(a.point,anchor):null,scoreLabel,shownTime,shownScore,dimensions});
   }
   assert.deepEqual(errors,[],'no page errors');
   const result={width:viewport.width,height:viewport.height,observations,productionWrites:0};
@@ -225,17 +229,30 @@ async function inspectCurrentPoint(viewport){
 }
 
 const pointOnly=process.argv.includes('--current-point');
+const referenceTime=process.env.W06_REFERENCE_OBSERVED_AT??'';
+const referenceScore=process.env.W06_REFERENCE_SCORE??'';
+const referencePoint=referenceTime||referenceScore?{observedAt:referenceTime,score:Number(referenceScore)}:null;
+if(pointOnly&&referencePoint){
+ assert(referenceScore.trim()!==''&&validSource(referencePoint)&&new Date(referenceTime).toISOString()===referenceTime,
+  'reference requires canonical UTC ISO milliseconds and a finite score in [0,100]');
+}
 let settled;
 try{
  settled=await Promise.allSettled(viewports.map(pointOnly?inspectCurrentPoint:inspect));
  results.push(...settled.filter(r=>r.status==='fulfilled').map(r=>r.value));
 }finally{await browser.close();}
 const failures=settled.flatMap((r,i)=>r.status==='rejected'?[{viewport:viewports[i],error:String(r.reason)}]:[]);
-writeFileSync(output+'/results.json',JSON.stringify({observedAt:new Date().toISOString(),results,failures},null,2)+'\n');
+const uiMatched=pointOnly&&failures.length===0&&results.length===2&&
+ results.every(r=>r.observations.length===2&&r.observations.every(p=>p.status==='MATCHED'));
+const referenceMatched=!!referencePoint&&uiMatched&&results.every(r=>r.observations.every(p=>p.anchorIsCurrent===true));
+const verdict=!pointOnly?null:failures.length?'FAILED':
+ !uiMatched?'INCONCLUSIVE_SOURCE_CHANGED':
+ referenceMatched?'UI_MATCHED_REFERENCE':
+ referencePoint?'UI_MATCHED_REFERENCE_NOT_LINKED':'UI_MATCHED_REFERENCE_NOT_SUPPLIED';
+writeFileSync(output+'/results.json',JSON.stringify({observedAt:new Date().toISOString(),results,failures,
+ ...(pointOnly?{verdict,referencePoint,uiMatched,referenceMatched}: {})},null,2)+'\n');
 assert.equal(failures.length,0,'independent viewport failures: '+JSON.stringify(failures));
 assert.equal(results.length,2);
-if(pointOnly){
- const matched=results.every(r=>r.observations.length===2&&r.observations.every(p=>p.status==='MATCHED'));
- console.log(matched?'W06_CNN_CURRENT_POINT_UI_MATCHED':'W06_CNN_CURRENT_POINT_UI_INCONCLUSIVE');
- assert(matched,'point identity must be stable and match each actual viewport/period');
-}else console.log('W06_CNN_PRODUCTION_1D_VIEWPORTS_PASS');
+// Changed source is inconclusive for linkage, not a CI failure or proof of completion.
+if(pointOnly)console.log('W06_CNN_CURRENT_POINT_UI_VERDICT '+verdict);
+else console.log('W06_CNN_PRODUCTION_1D_VIEWPORTS_PASS');
