@@ -1,0 +1,97 @@
+# W01 물가 30개 산식 교체 — 최종 실행 계획
+2026-12-03 KST · 사용자 지시: 산식만 변경, 기존 UI 및 운영 구조 유지.
+
+## 1. 목표·범위·현재 상태
+- 저장소 `ansqhd5774-Choi/zgmini`, 기존 전담 브랜치 `fix/economic12-inflation-legacy4-r35-20261021` (계획 작성 직전 HEAD 80a89a096658c0a3de5437f50a870d8975a8c3e6). 최신 main 기준으로 관련 변경만 비교·통합하고 기존 커밋 보존. 추가 브랜치 생성, reset/rebase/force push, 무관한 변경 병합 금지.
+- 대상 https://zgmini.kr/economic-indicators/inflation/ 의 기존 4요소 물가 점수를 30요소 `CM_INFLATION_30_V1`로 교체하고 현재 점수 및 기존 차트/기간 비교용 데이터를 동일 산식으로 계산·저장·게시한다. 기존 UI 컴포넌트·디자인·문구·표·지표 목록·색상 기준·레이아웃·차트 표현 방식 그대로 유지. 기존 UI 데이터 반환 검증기만 필수 범위 수정.
+- 기존 수집기/공급자/API 호출/예약/DB 스키마/API 경로/Controller/Runner/Watchdog/DNS/배포 구조 변경 금지. 별도 위험지표 /inflation/ (Inflation R2), 기존 4요소 위험 진단 자체 및 다른 11개 경제 영역 산식 변경 금지. 종합 시장점수의 물가 비중 8% 유지; 물가 변경에 따른 종합 결과의 자연 변동만 허용.
+- 기본 산식 파일은 이미 작성됨: [commit f12e0ea5](https://github.com/ansqhd5774-Choi/zgmini/commit/f12e0ea5fcb37ffbb498ab149b7c6e938be16d16), blob c7b676dec456d5f84ae94ab126af838837957883, `lib/market-score/inflation30-v1.mjs`. 이전 별도 브랜치는 산식 원본 참조용으로만 사용; 해당 파일만 기존 전담 브랜치로 이관하며 별도 브랜치를 더 만들지 않는다. 이전 브랜치 통째로 병합하지 않는다.
+- 기본 합계 100%, 30개, 결측 null, 목표점 및 달러 방향은 합성 입력으로 점검됨. 운영 입력 연결·실제 계산·설치·게시 미완료. 시뮬레이션 74점 등 가정값은 운영 데이터로 사용 금지.
+- 과거 W01 5/5 완료 이력은 유지하며 신규 산식 작업의 진척과 분리한다.
+
+## 2. 적용할 공통 정본과 성공 경로
+- [본체 AGENTS](https://github.com/ansqhd5774-Choi/zgmini/blob/main/AGENTS.md), [제어 AGENTS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/AGENTS.md), [GENERAL_CHAT_START](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/GENERAL_CHAT_START.md), [GENERAL_CHAT_PREWORK](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/GENERAL_CHAT_PREWORK.md), [PC_AUTOMATION_STANDARD](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md), [Owner 승인 정책](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/owner-approval-policy.md), [GitHub 기능별 대체 경로](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/github-capability-fallback.md), [무료 도구 기준](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/FREE_TOOL_FALLBACK_RUNBOOK.md).
+- 기존 [W01 5단계 원장](INFLATION_5_STAGE_PROGRESS_LOG_R1_20261121.md) 2026-11-23 5/5 DONE 및 최종 CI 결과 재사용. 증거가 바뀐 범위만 확인. 기존 성공 요청을 재실행하거나 재설치하지 않는다.
+- 운영 호스트 PC 한 대, 기존 설치 경로/설정 우선. 무료 GitHub 연결 → 기존 인증 gh CLI → 등록된 고정 Issue 경로(해당 기능에서 지원 확인된 범위). 유료 도구/RDC 금지. 연결 도구 기능 미지원은 전체 연결 장애가 아니다.
+- A는 등록된 operation/schema의 고유 requestId 단회, 원본 status/code/실행 SHA/JSON·TXT 회수. B는 정확 파일 manifest/해시·현재 preimage CAS·lease·백업·복구·단회 Claim·실제 설치 영수증. 2026-12-02 Owner 정책에 따라 일반 코드·A/B에 중복 Owner 승인 추가 금지; 기존 보안/권리 보호 유지. 승인되지 않은 임의 원격 명령·SQL·경로 실행 금지.
+- 역사적 성공 증거(현재 상태로 복사하지 않음):
+
+| 원본 | 확인된 효과 | 재사용 범위 |
+|---|---|---|
+| [#2009](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2009#issuecomment-6947180283), Run 44077269668 | A401_PRIVATE23_SOURCE_READBACK_VERIFIED, 23/23 | 원자료 조회 방식. 전체 역사 이력 증명 아님 |
+| [#2716](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2716), Run 45015935303 | 후보 원자료 및 checkpoint 확인 | 7개 원자료 연결 |
+| [#2717](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2717#issuecomment-7078270219), Run 45015985293 | D1 7/7 READY | 후보 공개 결과 검증 |
+| [#2878](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2878#issuecomment-7094387304), Run 45131450648 | D1 19/19 READY, localMatches=true | 기존 공개 결과 검증 |
+| [#2791](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2791) | 기존 Core/Writer 자연 실행, 변경 없는 정상 분기 | 기존 주기와 게시기 유지 |
+| [#1328](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1328#issuecomment-6830664260), Run 43267690493 | WRITER_APPROVED_PREIMAGE_READONLY | 설치 전 현재 CAS 조회 방식 |
+| [#2728](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2728#issuecomment-7078499371), Run 45017438158 | WRITER_B_INSTALLED_VERIFIED, LOCAL_OVERLAY 2파일 | 정확 파일 선택 설치 방식만 재사용 |
+| [#2786](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2786#issuecomment-7088907211), Run 45092797706 | R2 로컬/D1/차트 마지막 점 일치 | 검증 방법만 재사용; R2 산식/키 변경 금지 |
+| [공개 CI 45139418016](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/45139418016), [UI CI 45142308760](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/45142308760) | 기존 7/19 공개 및 R2 PC·모바일 검증 | 기존 무료 검증 방식 재사용, UI 수정 없음 |
+| [#3306](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/3306#issuecomment-7128554019), Run 45373166159 | CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED | 필요 시 기존 공식 배포 읽기 |
+
+## 3. 산식 및 30개 입력 연결 계약
+지표 ID는 기존 카탈로그 원본 번호를 유지한다. 화면 번호나 배열 순서를 ID로 간주하지 않는다. 4요소 + 19 + 7의 내부 계산 입력 총 30개이며 현재 화면 표시 목록은 변경하지 않는다.
+
+| ID | 시계열 | 가중치 % | 변환 |
+|---|---|---:|---|
+| corePce | PCEPILFE | 14 | YoY, 목표 2 |
+| coreCpi | CPILFESL | 10 | YoY, CPI-PCE 차이 보정 |
+| cpi | CPIAUCSL | 6 | YoY, CPI-PCE 차이 보정 |
+| inflationExpectations | EXPINF5YR | 9 | % 원값, CPI 환산 목표 |
+| 31 | NY_FED_SCE_ONE_YEAR_MEDIAN | 5 | % 원값, 조사 편향 보정 |
+| 12 | CES0500000003 | 4 | YoY+3M (SA 확인) |
+| 13 | ECIALLCIV | 5 | 전년 동분기 대비 |
+| 14 | PRS85006111 | 4 | 전년 동분기 대비 |
+| 24 | WPSFD4 | 4 | YoY+3M (SA 확인) |
+| 25 | WPUID61 | 2 | YoY |
+| 5 | WPU1017 | 1 | YoY |
+| 6 | WPU102502 | 1 | YoY |
+| 7 | WPU081 | 1 | YoY |
+| 8 | WPU061 | 1 | YoY |
+| 9 | WPU012 | 1 | YoY |
+| 10 | WPU0221 | 1 | YoY |
+| 11 | WPU029 | 1 | YoY |
+| 22 | CUSR0000SEHA | 4 | YoY+3M (SA 확인) |
+| 23 | CUSR0000SEHC01 | 4 | YoY+3M (SA 확인) |
+| 1 | MCOILWTICO | 3 | 월간 YoY |
+| 3 | DHHNGSP | 2 | 월평균 YoY |
+| 2 | EMM_EPMR_PTE_NUS_DPG | 2 | 월평균 YoY |
+| 4 | EIA_INDUSTRIAL_US | 1 | YoY |
+| 19 | IREXFUELS | 3 | YoY |
+| 21 | NY_FED_GSCPI | 2 | 원래 표준화 지수 |
+| 18 | DTWEXBGS | 2 | 월평균 YoY, 방향 반전 |
+| 16 | MTS_TABLE_4_CUSTOMS_DUTIES_405 | 1 | 연속 12개월 누적액 YoY |
+| 26 | DPCERA3M086SBEA | 3 | YoY+3M (SA 확인) |
+| 29 | GMF | 2 | 실질 PCE YoY - 제조업 생산 YoY |
+| 28 | MTM/TI | 1 | 생산 YoY - PPI 근사 실질재고 YoY |
+| 합계 | 30개 | 100 | |
+
+산식: 목표 접근도 S=clip(100-30*max(x-T,0)-50*max(T-x,0),0,100). 일반 압력 z=(x-median(H))/(1.4826*MAD(H)), S=clip(75-25*z,0,100). SA 확인된 월간은 z=0.6*zYoY+0.4*z3M; 기타는 YoY. GSCPI는 native z, 달러는 부호 반전. 실질재고 YoY=100*((1+nominalYoY/100)/(1+finalDemandPpiYoY/100)-1). 가중합 I=sum(w_i*S_i)/100, w_i는 표의 % 숫자. 0~100 범위, 계산 중 반올림 금지.
+- YoY는 정확한 전년 동기(월 12개월/분기 4분기), 3M=100*((X_t/X_(t-3))^4-1). 주/일간 월평균은 완결된 비교 가능한 월만 사용. 누락 기간·중복·분모 0/부적절한 부호는 null; WTI 등 부호 문제에 임의 절댓값 사용 금지.
+- 기준 확정 계획: 기존 `buildInflationBatchA`의 coreCpi/headlineCpi target 계열 재사용(기존 60개 최소 paired wedge); 해당 평가 시점에 실제 가용한 자료만 사용. 5년 기대 목표는 CPI 환산 기준, SCE는 조사별 역사적 편향 보정. 구체적 역사창/보정은 기존 자료/정의 확인 후 명시적 고정값으로 결정. 앞선 제안은 월 60개월/분기 20분기이며 확정 운영 값이 아니다. 현재 함수의 최소 12개 기준만으로 무조건 정상이라고 판정하지 않는다. MAD=0, 이력 부족, 단위/빈티지 불일치, 가용일 미확인 시 해당 요인 미산출. 관세 순수납은 실효관세율이 아닌 대리지표이며 12개월 누적 분모 비양수는 미산출. 가중치 재배분·가짜 50점 금지.
+- 실제 PIT를 주장하려면 observationDate뿐 아니라 당시 availableAt/vintage 증거 필요. 현재 빈티지 과거값을 초기 발표값으로 소급하지 않는다. 현재 산식 코드가 READY만 신뢰하므로 호출측에서 가용일/정의/최신성 검증을 반드시 수행. 신규 산식/기준 고정 전 실제 운영값 전환 금지.
+
+## 4. 최소 코드 작업 순서 및 완료조건
+1. **이관**: 위 원본 blob을 기존 담당자 브랜치에 그대로 이관. 최신 main과 비교하여 필요한 파일만 통합하고 무관한 기존 브랜치 차이를 PR에 포함하지 않는다. 기존 PR/작업 충돌 확인.
+2. **PC 원자료 연결**: `worker/inflation-history-reader.mjs::loadStoredInflationSeries` (PCEPILFE/PCEPI/CPILFESL/CPIAUCSL/EXPINF5YR) 및 `scripts/pc-writer/inflation-causal-public-preview-r1.mjs`의 readPpi/readGasElectric/readSce/readSupply/readPit/readMacroSeries와 `inflation-causal-candidates-public-7-preview-r1.mjs`의 readSource/readObservations/provenance 검사를 재사용. 비공개 함수는 필요할 때만 최소 내부 조회 인터페이스로 연결. 기존 공개 projection의 summarize/project 함수는 13개 제한 그대로 유지하고 계산에는 요약 전 전체 관측 배열을 사용. PC의 기존 native read-only/query_only/일관된 읽기 트랜잭션을 재사용. 원자료 외부 게시 금지.
+   - 기존 root 설정 우선(기본 E:\ZGmini\data\pc-writer). `storage/core.sqlite`의 기존 api_history_snapshots_v1/chunks 및 market_input_batches_v1; `inflation-causal-r1/bls-ppi8.json`, `gas-dhhngsp.json`, `electricity-industrial-eia.json`; `supply-r10/gscpi.json`, `DPCERA3M086SBEA.json`; `inflation-causal/sce31/latest.json` 및 기존 해시 파일.
+   - 후보 폴더 `inflation-causal-candidates-r1/`: eia-us-regular-gasoline-weekly.json, treasury-mts-customs-duties.json, bls-cpi-ppi3.json, census-m3-manufacturing-inventories.json, fed-g17-manufacturing-ip.json. 기존 source/provenance 계약 보존.
+   - 결과: ID·단위·시점·유효 이력·기준값을 가진 30개 입력. 부족한 항목만 원인 명시, 신규 수집/공급자 변경 없이 미산출 유지. 26개 공개 READY 역사 증거는 기준 기간 충분성의 증거가 아니다.
+3. **계산 연결**: `scripts/pc-writer/market.mjs::calculateMarket` 기존 PC 실행에서 신규 `calculateInflation30({rows})` 결과를 전달. `worker/market-score-r1.mjs::createMarketScoreR1Handler/composeMarketSnapshot`의 `publicDomains.inflation:buildLegacyMarketInflationDomain(diagnostic,asOf)`에 신규 결과를 버전별로 연결. 비PC 방문자 GET에서 계산 금지; 기존 legacy 진단은 보존. `buildCmR1DomainResults`와 `buildCompositeMarketScore` 기존 계약 그대로. 신규 30개 완전하지 않을 때 기존 정상 점수/날짜/버전 그대로 보존, 신규 점수로 오표시 금지; 다른 영역 정상 처리 막지 않음.
+4. **과거 계산**: 기존 차트 기간/날짜 배열을 사용하여 각 가용 시점의 신규 산식 결과 계산. PIT 미확인 구간은 결측 유지; 현재 빈티지 값을 당시 가용값으로 주장하지 않는다. 이전 산식의 과거 저장본을 보존하고 신규 버전 이력과 혼합하지 않는다. 기존 기간 비교 데이터 역시 동일 신규 산식만 사용. 마지막 점=현재값 및 기준일 일치.
+5. **표시 연결**: `lib/economic-inflation-stored-display-r4.mjs::verifiedEconomicInflationScore/verifiedEconomicInflationChart`의 legacy 4개 전용 조건을 신규 버전 인식으로 최소 확장. 30개 고유 ID, 고정 가중치, 유효 점수, 가중합/관측일/이력 버전 확인. 기존 4요소 정상 표시 경로 보존. 기존 함수 반환 형태 유지. app UI 파일, 표/목록/문구/스타일/차트 컴포넌트 수정 금지.
+6. **기존 저장·게시**: `scripts/pc-writer/run-local.mjs` → `local-market-result.json`, `local-market-ledger.json` → `publish.mjs::publishMarket` → 기존 `market_public_snapshots_v1/current` → `worker/market-operational-store.mjs::storedMarketResponse` → `app/api/market-score/route.ts::GET`. 기존 계약으로 수용 가능하면 파일 변경 0. 신규 API/테이블/Writer/예약 없음. 정확한 신규 method/version, 30개 점수 및 기존 호환 공개 결과만 저장.
+7. **운영 적용**: 관련 회귀만 기존 CI로 검증 → 기존 전담 브랜치에서 승인된 변경만 PR → main. Writer 파일 변경은 현재 설치 원본 CAS/manifest/backup/lease 확인 후 기존 선택 설치 경로(#1328/#2728 방식). 설치 SHA·실행 SHA·main SHA·Cloudflare 배포 SHA 구분. 기존 정규 PC 계산/게시 경로 사용, 동일 효과 중복 실행 금지. Git Integration 자동 배포, 직접 Wrangler 배포/DNS 변경 금지.
+8. **완료 검증**: 실제 30개 원자료 계산값, 로컬 저장 결과, D1 current의 inflation, /api/market-score, 대상 페이지 점수 및 차트 끝점 값·날짜·버전 일치. 기존 8% 및 다른 11개 산식/R2/UI 유지. 필요한 관련 회귀(가중치·경계·결측·중복·시간/버전·역사 이력)만 기존 검사에 반영하고 새 검사 체계/워크플로우 없음. 관련 경로 실패 시 정확 실패 입력·조건 최소 수정 후 재검증; 무관한 실패를 전역 차단으로 확대하지 않는다.
+
+## 5. 진행 기록 및 종료
+- [x] 기본 산식 코드 작성(이전 별도 브랜치, 합성 입력 검증).
+- [ ] 기존 전담 브랜치 이관.
+- [ ] 실제 저장 이력·기준 확정 및 30개 입력 연결.
+- [ ] 신규 PC 산식 및 현재/과거 계산 연결.
+- [ ] 기존 표시 검증기 호환 및 관련 회귀.
+- [ ] 관련 변경 PR/main 및 선택 설치.
+- [ ] 기존 계산/게시 및 D1/API/페이지 값 검증.
+- [ ] 변경 범위 최종 확인 및 실행 이슈 종료.
+
+계획 등록 자체는 산식 운영 완료가 아니다. 현재 미확인: 30개 전체 실제 역사 자료, PIT/현재 빈티지 구분, 기대물가 기준 및 역사창 확정, 실제 설치·계산·게시. 원자료 조회가 실패하면 해당 요인만 명시하고 가짜 값을 만들지 않는다. 최종 완료는 실제 신규 값이 기존 페이지에 표시되고 차트와 일치하는 상태이다. 현재 요청은 계획 및 실행 이슈 등록까지이며 이 커밋에서 산식 이관이나 운영 변경은 하지 않는다.
