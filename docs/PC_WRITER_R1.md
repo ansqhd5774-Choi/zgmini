@@ -1,4 +1,8 @@
-# PC 저장 데이터 계산기
+# PC 저장 데이터 계산기 R1 — 역사 보관
+
+> **현행 실행 지침 아님 (2026-12-03 정리):** PC 계산만 이전하던 과거 설계는 [PC_WRITER_R2](PC_WRITER_R2.md)와 [현재 AGENTS](../AGENTS.md)의 PC 수집→원자료 저장→계산→저장 결과 게시→Cloudflare 제공으로 대체됐다. Cloudflare에서 원자료 수집/계산 Cron을 다시 활성화하지 않는다. [개정 전 불변 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/7fc88e768b19d86da1c2ba752aa8d4c3085a0ecd/docs/PC_WRITER_R1.md). 아래는 당시 결정·설계·증거이며 새 실행·설치·승인·검증의 근거로 사용하지 않는다.
+
+## 당시 기록
 
 사용자 승인: 기존 PC에서 무거운 계산을 실행하고 Cloudflare는 수집·저장·공개 조회를 담당한다. 산식, TTL, Cron 시간표, DB 스키마는 유지한다.
 
