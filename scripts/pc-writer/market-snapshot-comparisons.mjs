@@ -29,16 +29,24 @@ export function attachStoredDomainScoreComparisons(body,history=[]){
   if(current?.status!=='READY'||!validScore(current.score))continue;
   // Missing provenance is not permission to compare unrelated model vintages.
   if(!lineage(current)?.some(Boolean))continue;
+  const ownDate=current.id==='inflation'&&current.methodologyVersion==='CM_INFLATION_30_V1';
+  const currentDate=ownDate?current.asOfDate:body.asOfDate;
+  if(!validDate(currentDate)||currentDate>body.asOfDate)continue;
   const rows=[];
   for(const snapshot of history){
    if(!validDate(snapshot?.date)||snapshot.date>=body.asOfDate||snapshot?.body?.status!=='SUCCESS')continue;
    const previous=snapshot.body.domains?.find(d=>d?.id===current.id);
    if(previous?.status!=='READY'||!validScore(previous.score)
       ||!sameVerifiedLineage(current,previous))continue;
-   rows.push({label:snapshot.date,value:previous.score});
+   const previousDate=ownDate?previous.asOfDate:snapshot.date;
+   if(!validDate(previousDate)||previousDate>=currentDate||previousDate>snapshot.date)continue;
+   rows.push({label:previousDate,value:previous.score});
   }
+  // A carried inflation result keeps its actual evaluation date. Repeated
+  // snapshots of that same calculation must not become new observations.
+  const selected=ownDate?[...new Map(rows.map(row=>[row.label,row])).values()]:rows;
   const computed=liquidityStoredScoreComparisons(
-   [...rows,{label:body.asOfDate,value:current.score}],body.asOfDate,current.score
+   [...selected,{label:currentDate,value:current.score}],currentDate,current.score
   );
   // An existing validated producer comparison remains authoritative.
   current.scoreComparisons=Object.fromEntries(

@@ -6,13 +6,14 @@ const source=readFileSync(new URL('../scripts/pc-writer/run-local.mjs',import.me
 
 test('D05 witness is wired only to an inherited, live Core publication owner',()=>{
  const setup=source.indexOf('if(publish){\n  try{\n   const {createD05LocalCycleExclusiveWriter}');
- const compute=source.indexOf('const body=await calculateMarket(root,core,now,d05Writer?{onInputEvidence:e=>');
+ const compute=source.indexOf('const body=await calculateMarket(root,core,now,{');
  const saved=source.indexOf('await marketOperationalStore(core).writeScore(body,now);');
  const archive=source.indexOf("report.compositeObserved=await appendCompositeObservedFromCurrent(core,now);");
  const bridge=source.indexOf("if(marketReady&&d05Writer&&report.compositeObserved?.status==='LOCAL_STORED')");
  const receipt=source.indexOf("report.d05PrivateLineageStatus=");
  assert.ok(setup>=0&&compute>setup&&saved>compute&&archive>saved&&bridge>archive&&receipt>bridge);
  assert.match(source,/createD05LocalCycleExclusiveWriter\(\{pcHome:base\}\)/);
+ assert.match(source,/\.\.\.\(d05Writer\?\{onInputEvidence:e=>/);
  assert.match(source,/d05Captured=d05CaptureCount===1\?e:null/);
  assert.match(source,/if\(d05Writer\)d05MarketBody=body/);
 });

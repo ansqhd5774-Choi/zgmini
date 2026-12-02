@@ -129,13 +129,14 @@ function readObservations(meta,doc){
   return entries;
 }
 
-export function projectInflationCandidate7Row(meta,doc,{now=Date.now()}={}){
+export function projectInflationCandidate7Row(meta,doc,{now=Date.now(),captureHistory}={}){
   const source=SOURCES[meta?.id];
   if(!source||!doc||doc.schemaVersion!==1||doc.provider!==source.provider||
     doc.sourceVersion!==source.version||!validIso(doc.sourceStoredAt)||
     Date.parse(doc.sourceStoredAt)>now)
     fail('INFL7_SOURCE_PROVENANCE_INVALID');
   const observations=readObservations(meta,doc);
+  if(typeof captureHistory==='function')captureHistory({id:meta.id,series:meta.series,sourceStoredAt:doc.sourceStoredAt,observations:observations.map(row=>({...row}))});
   const last=observations.at(-1),previous=observations.at(-2);
   return {id:meta.id,series:meta.series,unit:meta.unit,status:'READY',
     value:last.value,previousValue:previous?.value??null,
@@ -145,14 +146,16 @@ export function projectInflationCandidate7Row(meta,doc,{now=Date.now()}={}){
 
 // Missing/invalid sources remain PENDING; no fabricated values or raw-data egress.
 // A caller must inspect `missing` and decide publication separately; this is not a publisher.
-export function previewInflationCandidates7(home,{now=Date.now()}={}){
+export function previewInflationCandidates7(home,{now=Date.now(),onStoredHistory}={}){
   const directory=path.join(approvedHome(home),FOLDER),cached=new Map();
   const missing={},rows=[];
+  const full=new Map();
+  const captureHistory=typeof onStoredHistory==='function'?row=>full.set(row.id,row):undefined;
   for(const meta of INFLATION_CANDIDATES_7){
     const name=SOURCES[meta.id].file;
     try{
       if(!cached.has(name))cached.set(name,readSource(directory,name));
-      rows.push(projectInflationCandidate7Row(meta,cached.get(name),{now}));
+      rows.push(projectInflationCandidate7Row(meta,cached.get(name),{now,captureHistory}));
     }catch(error){
       missing[meta.id]=/^INFL7_[A-Z0-9_]{3,80}$/.test(error?.message??'')?
         error.message:'INFL7_SOURCE_UNAVAILABLE';
@@ -170,6 +173,7 @@ export function previewInflationCandidates7(home,{now=Date.now()}={}){
     sourceVersion:'INFL7_PRESENTATION_'+digest(JSON.stringify(rows)),
     sourceStoredAt:at,indicators:rows};
   validateInflationCandidates7Public(payload,{now});
+  if(captureHistory)for(const row of ready){const history=full.get(row.id);if(history)onStoredHistory(history);}
   return {status:'PASS_READONLY',code:'INFL7_PUBLIC_PREVIEW',...common,payload};
 }
 

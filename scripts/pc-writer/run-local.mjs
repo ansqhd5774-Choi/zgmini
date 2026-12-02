@@ -115,10 +115,13 @@ try{
   report.usBreadth=await prepareUsBreadth(core,{now:new Date(now)});
  });
  const marketReady=await attemptOutput(report,'market',async()=>{
- const body=await calculateMarket(root,core,now,d05Writer?{onInputEvidence:e=>{
-  d05CaptureCount++;
-  d05Captured=d05CaptureCount===1?e:null;
- }}:undefined);
+ const body=await calculateMarket(root,core,now,{
+  onInflation30Evidence:e=>{report.inflation30=e;},
+  ...(d05Writer?{onInputEvidence:e=>{
+   d05CaptureCount++;
+   d05Captured=d05CaptureCount===1?e:null;
+  }}:{})
+ });
  // Reuse the published daily score history already read for the overall chart.
  const storedHistory=await marketOperationalStore(core).readScoreHistory({sinceDate:oneYearHistoryStart(now),limit:370});
  const currentInflation=body.domains?.find(d=>d.id==='inflation')??null;
@@ -151,8 +154,12 @@ try{
   for(const domain of body.domains){
    const old=previous.domains?.find(item=>item.id===domain.id);
    if(old?.status==='READY'&&typeof old.score==='number'&&Number.isFinite(old.score)
-     &&sameVerifiedLineage(domain,old))
-    domain.previousObservation={date:priorMarket.snapshot_key,currentDate:body.asOfDate,score:old.score};
+     &&sameVerifiedLineage(domain,old)){
+    if(domain.id==='inflation'&&domain.methodologyVersion==='CM_INFLATION_30_V1'){
+     if(typeof old.asOfDate==='string'&&typeof domain.asOfDate==='string'&&old.asOfDate<domain.asOfDate&&old.asOfDate<=priorMarket.snapshot_key)
+      domain.previousObservation={date:old.asOfDate,currentDate:domain.asOfDate,score:old.score};
+    }else domain.previousObservation={date:priorMarket.snapshot_key,currentDate:body.asOfDate,score:old.score};
+   }
   }
  }
  // Validate before replacing even the local current/day snapshot or result file.
