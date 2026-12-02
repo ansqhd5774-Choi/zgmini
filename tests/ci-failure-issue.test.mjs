@@ -333,7 +333,7 @@ test('comment acknowledgement requires an exact remote receipt readback',async()
 
 
 test('read-only browser and candidate workflows supersede only their own PR runs',()=>{
- const cases=[['community-chat-browser.yml','community-browser',true],['community-chat-candidate.yml','community-candidate',true],['w06-cnn-production-viewport-readonly.yml','w06-viewport',false]];
+ const cases=[['community-chat-browser.yml','community-browser',true],['community-chat-candidate.yml','community-candidate',true]];
  for(const [name,lane,manual] of cases){
   const yaml=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
   const key=manual?"${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}":"${{ github.event.pull_request.number }}";
@@ -342,6 +342,16 @@ test('read-only browser and candidate workflows supersede only their own PR runs
   assert.equal(/^  workflow_dispatch:/m.test(yaml),manual,name);
   assert.doesNotMatch(yaml,/^  (push|schedule|workflow_run):/m);
  }
+});
+
+test('W06 isolates Issue and dispatch requests; only the same PR may be superseded',()=>{
+ const yaml=readFileSync(new URL('../.github/workflows/w06-cnn-production-viewport-readonly.yml',import.meta.url),'utf8');
+ const key="${{ github.event.issue.number && format('issue-{0}', github.event.issue.number) || github.event.pull_request.number || format('dispatch-{0}', github.run_id) }}";
+ assert.ok(yaml.includes('concurrency:\n  group: w06-viewport-'+key+"\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}"));
+ assert.match(yaml,/^  issues:\n    types: \[opened\]$/m);
+ assert.match(yaml,/^  pull_request:/m);
+ assert.match(yaml,/^  workflow_dispatch:/m);
+ assert.doesNotMatch(yaml,/^  (push|schedule|workflow_run):/m);
 });
 
 test('exact closed bot receipt is reused, with no write or reopen',async()=>{
