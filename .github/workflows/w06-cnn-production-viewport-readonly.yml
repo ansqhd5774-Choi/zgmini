@@ -51,8 +51,8 @@ jobs:
           fi
       - name: Check test syntax
         run: node --check tests/w06-cnn-production-1d-viewport-readonly-r1.mjs
-      - name: Verify actual CNN 1D render and live 60s polling at 390 and 1440
-        run: node tests/w06-cnn-production-1d-viewport-readonly-r1.mjs
+      - name: Verify actual CNN current point in 1D and 1W at 390 and 1440
+        run: node tests/w06-cnn-production-1d-viewport-readonly-r1.mjs --current-point
       - name: Upload read-only production UI screenshots and result
         if: always()
         uses: actions/upload-artifact@v4
