@@ -17,7 +17,9 @@
 | 최근 조회 | [#5375](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5375): 두 공개 STATE_UNKNOWN/REDACTED, 실행 SHA 2c667d7a. 정확 원인 미확인. [#5381](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5381)은 과거 영수증 분류용 소스 후보, 현행 목표의 필수조건 아님 |
 
 ## 현행 진행
-관리 65% 유지, 실제 신규 자연 관측 E2E 0/1. 현재 운영 데이터의 동일 원본 정합성과 화면 연결 미입증. 실제 수집·게시 장애 여부는 새로운 증거로 판단한다. 다음 실행은 단일 계획의 1단계이며, 과거 CI·복구·설치 대기를 선행조건으로 가져오지 않는다.
+- [#5388](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5388), [Run 46932657966](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46932657966): PC 실제 읽기 PASS / CNN_CURRENT_POINT_MATCHED. 원본 requestId 53870000-52cb-4dcf-a2e0-202612030001, result JSON blob c5a8c05d85d76d8935b6f1cbde697a9bf8c8bacc. 원본 observedAt 2026-12-02T17:12:35.000Z (12-03 02:12:35 KST), score 32.3714285714286. localCurrent/localArchive/d1Current/d1Archive/oneDay/oneWeek 모두 true, providerCalls/d1Writes/operationalWrites=0. 단일 공개 최신 포인트 증거이며 전체 archive 검증이 아니다. 요청 종료, 재실행 금지.
+- 실행 생성까지 26분 14초, 실제 실행 68초. 댓글·PC 실패가 아니었다. 별도 응답 개선 [#5394](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5394) Main 병합 3800d24ae95342727b8b4f5eaca00605c9fe5ef1; 실제 신규 응답은 미입증, W06 완료조건 아님.
+- 1단계 완료, 2단계 데이터 수정 불필요. 관리 65% (기존 기준), 화면까지 연결된 신규 자연 관측 E2E 0/1. 3단계만 남음. 현 환경 직접 브라우저 접근은 zgmini.kr DNS 실패; 기존 UI 시험을 반복하지 않고 실제 현재 원본 연결의 미입증 범위만 확인한다.
 
 ## 원문 증거 보존 (실행 지시 아님)
 - [전용 브랜치 이전 전체 진행 원장 1,252행](https://github.com/ansqhd5774-Choi/zgmini/blob/3ca8eee1a353a90f55bc12e0786943caa9c98e4c/docs/W06_CNN_1MIN_INTRADAY_PROGRESS_LEDGER_20261124.md)
