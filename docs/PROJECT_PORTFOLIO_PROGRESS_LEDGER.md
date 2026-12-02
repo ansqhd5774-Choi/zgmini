@@ -7,12 +7,12 @@
 ## 통합 상태
 | ID | 기능 / 역할 | 원담당 브랜치 | 관리 판정 | 운영 증거 / 잔여 |
 |---|---|---|---|---|
-| W01 | 물가지표 | fix/economic12-inflation-legacy4-r35-20261021 | DONE, 5/5 (11/23) | [최종 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/fix/economic12-inflation-legacy4-r35-20261021/docs/INFLATION_5_STAGE_PROGRESS_LOG_R1_20261121.md), [실제 UI Run](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/45142308760); 승인된 5단계 범위. 재실행 없음. |
+| W01 | 물가지표 | fix/economic12-inflation-legacy4-r35-20261021 | 기존 5/5 DONE (11/23); 신규 산식 별도 | [최종 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/fix/economic12-inflation-legacy4-r35-20261021/docs/INFLATION_5_STAGE_PROGRESS_LOG_R1_20261121.md), [실제 UI Run](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/45142308760); 승인된 5단계 범위. 재실행 없음. [12/03 신규 30개 산식 계획](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md)은 별도 요청이며 원담당의 현행 진행 증거로 관리. |
 | W02 | 시장 캘린더 | codex/zgmini-gpt-workspace-20261025 | 종료 여부 미확정 (사용자 기억상 종료) | [상위 범위](https://github.com/ansqhd5774-Choi/zgmini/blob/codex/zgmini-gpt-workspace-20261025/docs/MARKET_CALENDAR_PROJECT_SCOPE_AND_HANDOFF_20261027.md), [Treasury 감사](https://github.com/ansqhd5774-Choi/zgmini/blob/codex/zgmini-gpt-workspace-20261025/docs/MARKET_CALENDAR_TREASURY_TAWS_AUDIT_R44_20261114.md): 과거 95/100은 Treasury 부분 기능만. Treasury 365일/R44 결측 283건/11월 ER1 완료, 2027 공개 일정 확인. 전체 종료 선언 미확보; 상세 감사 아래 참조. |
 | W03 | 테마 공포·탐욕 | codex/theme-fear-greed-integration-20261025 | DONE, 승인 범위 5/5 (11/22~23) | [최종 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/codex/theme-fear-greed-integration-20261025/docs/THEME_FEAR_GREED_INTEGRATION_HANDOFF_20261025.md), [#1009](https://github.com/ansqhd5774-Choi/zgmini/issues/1009). 기존 공개10/비공개 AI1 및 공통 확장 경로; 163테마 전량 출시 완료 아님. 별도 지시 없는 재개 금지. |
 | W04 | 고용지표 | codex/employment-1y-reader-r1 | DONE, 5/5 (11/26) | [최종 원장 §280~281](https://github.com/ansqhd5774-Choi/zgmini/blob/codex/employment-1y-reader-r1/docs/EMPLOYMENT_R6_PROGRESS_LOG_20261116.md), [D1 #3703](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/3703), [UI Run](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/45669018159). 역사 PIT 최초 가용시각 0/2880 별도 미입증; 정상 PARTIAL 보존. |
 | W05 | API–사이트 연결 | codex/api-site-integration-r1-20261026 | 사용자 완료 확정 및 Issue/PR 종료 기록 확보 | [11/25 종결 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/codex/issues-lifecycle-manager-20261123/docs/W01_W03_W05_ISSUE_PR_CLOSEOUT_20261125.md). 11/24 중앙 원장 주 기능 5/5 DONE; #3282 구조 5/5, #3306 활성 배포 PASS, #3325 운영 source PASS. 전면 runtime 동일 계보는 미입증; 종료 유지. 과거 R1~R6 부분 원장과 구분. |
-| W06 | UIUX 전문가 | codex/ui-improvements | 전체 UIUX 완료율 미산정 | 현재 미국 CNN 세부 작업은 codex/w06-cnn-1min-intraday-20261124, [현행 계획](https://github.com/ansqhd5774-Choi/zgmini/blob/codex/w06-cnn-1min-intraday-20261124/docs/W06_EXECUTION_PLAN.md), [원장](https://github.com/ansqhd5774-Choi/zgmini/blob/codex/w06-cnn-1min-intraday-20261124/docs/W06_CNN_1MIN_INTRADAY_PROGRESS_LEDGER_20261124.md): 관리 65%, 신규 자연 관측 E2E 0/1. 동일 observedAt/score SQLite→D1→current/1D/1W→PC/모바일 검증만 남음; 실제 실패 때만 최소 수정. 65%를 전체 UIUX에 전파하지 않음. |
+| W06 | UIUX 전문가 | codex/ui-improvements | 전체 UIUX 완료율 미산정; CNN 요청 범위 DONE (12/03) | [Main 종료계획](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/W06_EXECUTION_PLAN.md), [최종 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/W06_CNN_1MIN_INTRADAY_PROGRESS_LEDGER_20261124.md): 3단계 종료, 자연 관측 E2E 1/1. 기존 65%/0/1은 과거 상태. 해당 요청 재실행 없음. |
 | W07 | 독립 지원 | 고정 브랜치 없음 | 과제별 집계 | [기존 지원 결과](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6867573427). 현행 배정 미확인. 기능 완료율 분모 제외. |
 | W08 | 미확인 | 미확인 | UNASSIGNED_UNKNOWN | 공식 원본에서 별도 W08 미확인. 임의 배정 금지. |
 | COORD | 프로세스 총괄 | codex/controller-ops-lessons-20261105 | 지속 관리 | 공통 병목/역할 조정. 기능 완료율 분모 제외. |
@@ -26,7 +26,7 @@
 
 ## 다음 작업
 1. W02 전체 최종 종료 선언만 확인. W05 주 기능 5/5 증거 확보 완료; 선택적 감사 재개 금지.
-2. W06 원담당 현행 계획의 신규 자연 관측 E2E 결과만 추적. 총괄은 공통 병목만 지원하며 중복 요청 금지.
+2. W06 CNN 요청 범위 종료 확인; 추가 검증/재실행 금지. 전체 UIUX는 미산정. W01 신규 산식은 기존 완료 범위와 별개로 원담당 원장에서 관리.
 3. W07 현행 할당 또는 후속 W08 공식 분장 발견 때만 갱신.
 4. 기존 관제판 영향 분석 완료(아래). 다음은 별도 순수 집계 함수의 데이터 계약 검증이며 기존 Workflow에 새 필수 단계나 실행 조건을 추가하지 않는다.
 
@@ -41,3 +41,8 @@
 - [queue-board-runner.mjs](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/agent-handoff/queue-board-runner.mjs)의 pages/mapBounded/collectBoard와 Job Summary 출력은 기존 조회/표시 방식의 재사용 후보. MAX_BOARD_ISSUES=1000은 해당 board 범위 한도이며 프로젝트 분모가 아니다.
 - [기존 workflow](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/.github/workflows/agent-handoff-queue-board.yml)는 contents:read/issues:read. 프로젝트 원장 조회에 별도 저장소 권한 확대가 필요할 수 있으므로 이를 기존 handoff 필수 실행 단계에 연결하지 않는다.
 - 다음 구현은 총괄 브랜치에서 명시적인 원본 참조와 범위/상태/관측 시점의 구조화 입력을 검증하는 독립 순수 집계 함수 및 fixture. 읽기 실패는 UNKNOWN으로 해당 행만 표시하고 전체 개발을 차단하지 않는다. 기존 board 출력·권한·예약·운영 실행기는 변경하지 않는다. 자동 수집/배포는 아직 미구현.
+
+## #1837 현행/과거 상태 충돌 정정 — 2026-12-03
+- W06의 이전 65% 및 E2E 0/1을 Main 종료계획과 원장의 3단계 DONE/E2E 1/1로 대체했다. 전체 UIUX 완료율과 구분하며 최초 기능 집계 4/6의 분모·기존 종료 범위는 임의 변경하지 않는다.
+- W01의 기존 5단계 완료는 유지한다. 신규 산식 작업의 완료율을 과거 완료율로 추정하지 않는다.
+- [통합 지침 충돌 이슈 #1837](https://github.com/ansqhd5774-Choi/zgmini/issues/1837). [정정 이전 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/7d891fd0448f370181c6dfb78ab7d888a9dc0f03/docs/PROJECT_PORTFOLIO_PROGRESS_LEDGER.md)은 역사 증거로 보존한다. 이 정정은 기능 변경/수집/운영 실행 또는 새 완료조건이 아니다.
