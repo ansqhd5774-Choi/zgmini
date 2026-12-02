@@ -30,7 +30,7 @@ function harness({invalidKey=null,failReader=false}={}){
    return {results:key===invalidKey?[]:[{batch_key:key+':2026-11-09',body:JSON.stringify(selected[key].body),stored_at:now}]};
   }}}};
  }};
- const store={async readInput(key){reads.push(key);return selected[key]??null}};
+ const store={async readInput(key){reads.push(key);return selected[key]??null},async readScore(){return null}};
  const readStoredMarketInputs=async s=>{
   if(failReader)throw Error('ORIGINAL_READER_FAILED');
   await Promise.all(keys.map(key=>s.readInput(key)));
@@ -41,11 +41,11 @@ function harness({invalidKey=null,failReader=false}={}){
   'readStoredMarketInputs','observeStoredMarketInputs','buildStoredDiagnostic',
   'paidCompositeBreadthDomain','mergeEarningsProductionCandidate',
   'runEarningsR5ProductionCycle','readStoredEarningsRiskFourFactor',
-  'candidate2dbImportBoundary',code+'\nreturn calculateMarket;');
+  'candidate2dbImportBoundary','calculateStoredInflation30',code+'\nreturn calculateMarket;');
  const calculate=compile(mockFs,os,path,gunzipSync,pathToFileURL,()=>store,
   readStoredMarketInputs,observeStoredMarketInputs,()=>({}),()=>({}),
   x=>x,async()=>{throw Error('NO_OPTIONAL_EARNINGS');},async()=>null,
-  ()=>({transform:text=>({code:text})}));
+  ()=>({transform:text=>({code:text})}),async()=>({status:'PARTIAL',domain:null,missingFactors:['28'],reasons:{'28':'ALIGNED_YOY_OR_REFERENCE_UNAVAILABLE'}}));
  return {db,calculate,queries,reads};
 }
 

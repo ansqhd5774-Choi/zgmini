@@ -56,7 +56,7 @@ test('market domain preserves four-factor method; risk Inflation R2 remains inde
  const main=readFileSync('worker/market-score-r1.mjs','utf8');
  assert.match(risk,/calculateInflationR2At/);
  assert.doesNotMatch(risk,/buildLegacyMarketInflationDomain/);
- assert.ok(main.includes('inflation:buildLegacyMarketInflationDomain(diagnostic,asOf),'));
+ assert.ok(main.includes('inflation:inflation30Domain??buildLegacyMarketInflationDomain(diagnostic,asOf),'));
 });
 test('legacy R2 trend cannot be relabeled as valid four-factor history',()=>{
  const out=buildLegacyMarketInflationDomain(fixture(),date);
