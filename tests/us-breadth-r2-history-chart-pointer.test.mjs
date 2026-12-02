@@ -7,7 +7,7 @@ const r1=fs.readFileSync(new URL('../app/market-breadth-history-chart.tsx',impor
 const css=fs.readFileSync(new URL('../app/market-breadth-strip.module.css',import.meta.url),'utf8');
 const strip=fs.readFileSync(new URL('../app/market-breadth-strip.tsx',import.meta.url),'utf8');
 
-test('old R2 chart remains available as source history but cannot be reached from current UI',()=>{
+test('reused R2 percent chart preserves tooltip data; legacy strip remains disconnected',()=>{
  assert.match(r2,/history\.points/);
  assert.match(r2,/focused\.risingPct\.toFixed\(1\)/);
  assert.match(r2,/focused\.fallingPct\.toFixed\(1\)/);
@@ -17,7 +17,7 @@ test('old R2 chart remains available as source history but cannot be reached fro
  assert.doesNotMatch(strip,/market-breadth-r2-history-chart|market-breadth-r2-history\?market=usa/);
 });
 
-test('historical chart source retains pointer, keyboard accessibility without being activated',()=>{
+test('reused percent chart retains pointer and keyboard accessibility',()=>{
  assert.doesNotMatch(r2,/type=["']range["']|historySlider/);
  assert.doesNotMatch(css,/\.historySlider/);
  for(const handler of ['onPointerEnter','onPointerMove','onPointerDown','onPointerLeave'])
@@ -31,7 +31,7 @@ test('historical chart source retains pointer, keyboard accessibility without be
  assert.match(css,/\.historyTooltip\s*\{/);
 });
 
-test('current UI makes only read-only provisional request, no retired historical data fetch',()=>{
+test('renderer fetches nothing and legacy strip retains its isolated provisional contract',()=>{
  assert.doesNotMatch(r2,/fetch\(/);
  assert.match(css,/\.percent\s*\{\s*font-size:\s*11px/);
  assert.match(strip,/fetch\('\/api\/market-breadth\?market=usa&phase=provisional'/);

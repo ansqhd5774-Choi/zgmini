@@ -74,9 +74,9 @@ async function assertRealLineStartsAtLeft(page,period,width){
  assert(Math.abs(geometry.firstX-geometry.leftEdgeX)<=3,
   period+' '+width+'px first real point must touch left plot edge: '+JSON.stringify(geometry));
 }
-// A real 1D graph spans 24h even when only a few minutes of source history
-// exist. The empty time is left blank, not filled by fake points or isolated dots.
-async function assertTrueOneDayWindow(page,width,latestObservedAt){
+// The 24h window filters genuine observations; the approved category axis uses
+// equal spacing between those observations, without empty time slots.
+async function assertObservedOneDaySlots(page,width,expectedPoints){
  const chart=page.locator('.zg-fg-us .cnn-history-chart-hitbox');
  const geometry=await chart.evaluate(root=>{
   const line=root.querySelector('path.recharts-area-curve');
@@ -95,17 +95,26 @@ async function assertTrueOneDayWindow(page,width,latestObservedAt){
  assert(/^M/.test(geometry.d)&&/[CLQ]/.test(geometry.d.slice(1)),'source line is connected');
  assert(!/NaN|Infinity/.test(geometry.d));
  assert(Number.isFinite(geometry.firstX)&&Number.isFinite(geometry.left)&&geometry.width>0);
- const oldest=Date.parse(original[0].observedAt),newest=Date.parse(latestObservedAt);
- const expectedFraction=(newest-oldest)/(24*60*60000);
- const drawnFraction=(geometry.latestX-geometry.firstX)/geometry.width;
- assert(newest>oldest&&expectedFraction>0&&expectedFraction<1);
- assert(Math.abs(drawnFraction-expectedFraction)<0.008,
-  width+'px 1D must use a real 24-hour numeric domain, not a 2-hour zoom: '+JSON.stringify({geometry,expectedFraction,drawnFraction}));
- assert(geometry.firstX>geometry.left+geometry.width*0.9,
-  'a sparse genuine source must not be fabricated at the 24h left boundary: '+JSON.stringify(geometry));
+ const number='[-+]?(?:\\d*\\.\\d+|\\d+\\.?\\d*)(?:[eE][-+]?\\d+)?';
+ const commands=[...geometry.d.matchAll(/([MLC])([^MLC]*)/g)];
+ assert.equal(commands.map(x=>x[0]).join(''),geometry.d,'complete SVG curve commands');
+ assert.equal(commands[0]?.[1],'M');
+ const xs=commands.map(([,command,args])=>{
+  const values=(args.match(new RegExp(number,'g'))??[]).map(Number);
+  assert.equal(values.length,command==='C'?6:2,'one real vertex per SVG command');
+  assert.ok(values.every(Number.isFinite));
+  return values.at(-2);
+ });
+ assert.equal(xs.length,expectedPoints,width+'px no invented or omitted observation vertices');
+ const gaps=xs.slice(1).map((x,i)=>x-xs[i]);
+ assert.ok(gaps.every(g=>g>0),'strictly ordered observation slots');
+ assert.ok(Math.max(...gaps)-Math.min(...gaps)<=0.02,'uniform observation gaps: '+JSON.stringify(gaps));
+ assert.ok(Math.abs(xs[0]-geometry.left)<=3,'first observed slot touches left plot edge');
+ assert.ok(Math.abs(xs.at(-1)-(geometry.left+geometry.width))<=3,'last observed slot touches right plot edge');
+ assert.ok(Math.abs(geometry.latestX-xs.at(-1))<=0.02,'latest hotspot matches final source slot');
  assert.equal(geometry.latestFill,'transparent','latest mobile tap hotspot has no visible dot');
  assert(Number.isFinite(geometry.latestX)&&geometry.latestX-geometry.firstX>=10,
-  'two hours of genuine history must draw a visible line, not a cluster of dots: '+JSON.stringify(geometry));
+  'genuine history must draw a visible line, not a cluster of dots: '+JSON.stringify(geometry));
  assert.equal(geometry.visibleReferenceDots,0,'no visible dot markers are drawn at 1D source points');
 }
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -166,7 +175,7 @@ try{
   const curve=chart.locator('path.recharts-area-curve');
   const before=await curve.getAttribute('d');
   assert.ok(before?.length>20,width+'px two genuine one-minute buckets separated by 2h must draw a line');
-  await assertTrueOneDayWindow(page,width,sourceObservedAt);
+  await assertObservedOneDaySlots(page,width,original.length);
 
   if(width===390){
    const latest=chart.locator('.cnn-latest-point circle, circle.cnn-latest-point').first();
@@ -205,7 +214,7 @@ try{
   assert.notEqual(await curve.getAttribute('d'),beforeSameScore,
    width+'px new source timestamp should extend the actual chart line');
   assert.equal(await oneDay.getAttribute('aria-pressed'),'true');
-  await assertTrueOneDayWindow(page,width,newerSameScore.observedAt);
+  await assertObservedOneDaySlots(page,width,original.length+2);
   if(width===390){
    const latest=chart.locator('.cnn-latest-point circle, circle.cnn-latest-point').first();
    const b=await latest.boundingBox();

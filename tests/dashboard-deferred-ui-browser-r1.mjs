@@ -8,6 +8,9 @@ mkdirSync('artifacts/dashboard-deferred-ui',{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const sampleHistory=Array.from({length:90},(_,i)=>({date:new Date(Date.UTC(2026,7,1)+i*86400000).toISOString().slice(0,10),score:45+Math.sin(i/8)*12}));
 const breadthR2Points=[
+ {date:'2026-11-19',risingPct:65,unchangedPct:5,fallingPct:30},
+ {date:'2026-11-20',risingPct:47.5,unchangedPct:5,fallingPct:47.5},
+ {date:'2026-11-23',risingPct:60,unchangedPct:5,fallingPct:35},
  {date:'2026-11-24',risingPct:40,unchangedPct:5,fallingPct:55},
  {date:'2026-11-25',risingPct:38,unchangedPct:5,fallingPct:57},
  {date:'2026-11-26',risingPct:35,unchangedPct:5,fallingPct:60},
@@ -18,7 +21,7 @@ const breadthR2Current={
  observationDate:'2026-11-26',current:breadthR2Points.at(-1),
 };
 const breadthR2History={...breadthR2Current,points:breadthR2Points,
- firstDate:'2026-11-24',lastDate:'2026-11-26',historyComplete:false};
+ firstDate:'2026-11-19',lastDate:'2026-11-26',historyComplete:false};
 // Restored display-only breadth slots must not call retired suppliers or old history APIs.
 try{
  for(const width of [390,1440])for(const signedIn of [false,true]){
@@ -114,7 +117,8 @@ try{
    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
    await tip.waitFor({state:'hidden',timeout:3000});
    console.log('PASS mobile chart tooltip disappears on touch release');
-
+  }
+  {
    assert.equal(await page.locator('.usa-target-card .fg-breadth-slot, .korea-target-card .fg-breadth-slot').count(),2,
     'US paid R2 and Korean display-only breadth slots remain mounted');
    const us=page.locator('.usa-target-card .fg-breadth-slot');
@@ -133,9 +137,41 @@ try{
    await historyToggle.click();
    assert.equal(await historyToggle.getAttribute('aria-expanded'),'true');
    const paidHistory=page.getByRole('region',{name:'미국 전체 시장 확정 등락 비율 이력'});
-   await paidHistory.locator('svg[aria-label^="실제 저장된 3거래일"]').waitFor({state:'visible'});
-   assert.equal(await paidHistory.locator('svg path').count(),3,
-    'R2 confirmed history must draw three real lines without fabricated dates');
+   const svg=paidHistory.locator('svg[aria-label^="MarketParquet R2 일별"]');
+   await svg.waitFor({state:'visible'});
+   const geometry=await svg.evaluate(el=>{
+    const bars=[...el.querySelectorAll('rect[class*="historyNet"][class*="Bar"]')];
+    const base=Number(el.querySelector('line[class*="historyMidline"]')?.getAttribute('y1'));
+    return {base,bars:bars.map(b=>({x:Number(b.getAttribute('x')),y:Number(b.getAttribute('y')),h:Number(b.getAttribute('height')),cls:b.getAttribute('class')})),
+     sma:el.querySelectorAll('path[class*="historyTrendLine"]').length};
+   });
+   assert.equal(geometry.bars.length,6,'one bar per stored fixture day');
+   assert.ok(geometry.bars.some(b=>b.cls.includes('Positive')&&b.y<geometry.base));
+   assert.ok(geometry.bars.some(b=>b.cls.includes('Negative')&&Math.abs(b.y-geometry.base)<0.01));
+   assert.ok(geometry.bars.some(b=>b.cls.includes('Neutral')));
+   const gaps=geometry.bars.slice(1).map((b,i)=>b.x-geometry.bars[i].x);
+   assert.ok(gaps.every(g=>Math.abs(g-gaps[0])<0.01),'Friday to Monday equals other session gaps');
+   assert.ok(geometry.sma>=1,'six stored fixture sessions have trailing SMA');
+   const colors=await us.locator('[aria-label="상승: 35.0%"],[aria-label="보합: 5.0%"],[aria-label="하락: 60.0%"]').evaluateAll(items=>items.map(el=>({
+    actual:[...el.children].map(child=>getComputedStyle(child).color),
+    expected:getComputedStyle(el).color
+   })));
+   assert.equal(colors.length,3);
+   assert.equal(new Set(colors.map(c=>c.expected)).size,3,'three distinct theme colors');
+   assert.ok(colors.every(c=>c.actual.every(color=>color===c.expected)),'symbols and percentages share direction color');
+   await svg.focus();
+   await svg.press('End');
+   const tooltip=paidHistory.locator('[role="status"]');
+   await tooltip.waitFor({state:'visible'});
+   assert.match(await tooltip.innerText(),/2026\.11\.26/);
+   assert.match(await tooltip.innerText(),/35\.0%/);
+   assert.match(await tooltip.innerText(),/60\.0%/);
+   assert.match(await tooltip.innerText(),/5거래일 평균/);
+   await svg.press('Home');
+   assert.match(await tooltip.innerText(),/2026\.11\.19/);
+   assert.match(await tooltip.innerText(),/자료 부족/);
+   assert.equal(await paidHistory.getByText('5일 이동평균',{exact:true}).count(),1);
+   assert.doesNotMatch(await paidHistory.innerText(),/실관측|250개 비교 거래일|전일 종목 가격 결손/);
    await historyToggle.click();
    assert.equal(await historyToggle.getAttribute('aria-expanded'),'false');
    assert.equal(retiredBreadthRequests,0,'Retired breadth endpoints must not be requested');
