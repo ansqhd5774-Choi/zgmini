@@ -79,3 +79,8 @@ No PC/isolated-PC files, ACL, Task Scheduler, Writer/Core install, secrets, Acti
 5. Confirm actual Runner registration scope before physical adapter work.
 6. Reconcile #4135 only from read-only host proof; any B effect requires separate approval.
 7. Once all preceding work is complete, perform final consolidated natural Schedule verification.
+
+## 통합 프로젝트 진행률 관리 — 2026-12-03 KST
+
+- [통합 프로젝트 진행 원장](docs/PROJECT_PORTFOLIO_PROGRESS_LEDGER.md): 최초 분장 및 기능별 완료/미확인/진행 증거의 통합 조회 시작점. 기존 기능 원장과 실제 결과가 정본이며 신규 실행 Gate가 아니다.
+- 완료 범위 재실행 금지. W02 종료 기록과 W05 운영 최종 증거만 추가 확인하고 W06 현행 원담당 계획을 유지한다.
