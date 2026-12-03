@@ -187,6 +187,12 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - 기존 #5624 A Run 2개 completed/success 및 요약 4/4 재사용, 결과 댓글 후 closed/completed 원격 확인. A 재실행 0. #5626 실패 증거 보존 후 closed/not_planned.
 - 새 [#5627](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5627) 독립 B 명시적 단회 요청, requestId 18320000-5624-4db6-9c31-202612040002, 동일 preimage #5624 및 effect 662f761814559b5b7def43666f986d1a95575f0b519b5e1d02aa9df2f9fdb765. 신규 실행은 정정한 전제조건에 한정. 자동 재시도, 보호조건 변경, 새로운 A, 명세 변경 없음. #5627 원래 결과를 회수하고 실제 1파일 설치 및 계산을 확인한다. 2/5 유지.
 
+## 2026-12-04 #5627 Core 자연 유휴 보류 및 실제 상태 관측
+- #5627 JSON/TXT 2/2 및 최종 댓글 일치: BLOCKED / WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED, WRITER_B_PREFLIGHT_STOP, manifest 742c2dcfccd7a40de37191a37de82c4fa207929e3ef8b1fe7ac8ff4c54122a86. 이전 #5626 A 종료 조건 통과 및 실제 manifest 생성. 설치 source/fileCount 미확인. installer.mjs:183-226, core-idle-window.mjs:4-58에 따른 자연 유휴 창 관측/재확인 중 설치 전 stop. 표본/실제 Core 소유자/lock 현재 상태는 독립 B 결과에 미반환되므로 root cause 단정하지 않음.
+- 기존 writer-b/README.md의 자연 유휴 반복 실패 절차와 #2234 성공 확인. 독립 scoped B는 coreMaintenance를 받지 않으며 별도 신규 시작 억제 권한·정확 manifest가 필요한 경로로 임의 전환하지 않음. 동일 B 재요청 없음.
+- 판단을 바꿀 최소 추가 관측: 기존 [#3846](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/3846) 실제 PASS 경로를 재사용. sidecar-b/operating-probe.mjs의 inspectSidecarBCoreReadinessReadonly는 기능 이름과 달리 공통 R17 Core probe와 동일 E: Core cycle lock, coreReadyForMaintenance를 조회하며 공급자/DB/D1/Task 쓰기 없음. 과거 #3846은 quiet=true, 현재 증거는 아님. [#5629](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5629) 단회 접수(공통 Core readiness 목적), requestId 18320000-5627-4ba2-9a31-202612040003. 현재 상태/결과를 확인하고 조건 변화가 있을 때만 기존 승인 효과의 새 설치 여부 판단. Core lock 삭제/프로세스 종료/검사 완화 금지.
+- 2/5(40%) 유지. 설치/실제 계산 미완료.
+
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
