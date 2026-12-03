@@ -68,11 +68,13 @@ test('PC stored-only bridge: all 30 complete inputs, current result, and honest 
  const out=await calculateStoredInflation30(args);
  assert.equal(out.status,'READY',JSON.stringify(out.reasons));
  const d=out.domain;
+ assert.equal(d.methodologyVersion,'CM_INFLATION_30_V2');
  assert.equal(d.indicators.length,30);
  assert.equal(verifiedEconomicInflationScore(d,asOf),d.score);
  const chart=verifiedEconomicInflationChart(d,asOf,d.score);
  assert.equal(chart.at(-1).date,asOf);assert.equal(chart.at(-1).score,d.score);
  assert.ok(chart.slice(0,-1).every(p=>p.score===null));
+ assert.equal(chart.length,366);
  const later=Date.parse('2026-12-04T12:00:00Z');
  const missing=await calculateStoredInflation30({...args,now:later,read7:()=>{},previous:d});
  assert.equal(missing.status,'PARTIAL');assert.equal(missing.domain,d);
@@ -81,4 +83,39 @@ test('PC stored-only bridge: all 30 complete inputs, current result, and honest 
  assert.equal(verifiedEconomicInflationScore(invalid,asOf),null);
  const noFallback=await calculateStoredInflation30({...args,read7:()=>{}});
  assert.equal(noFallback.domain,null);
+});
+
+test('existing Writer reconstructs only available daily V2 history, retains V1 on incomplete inputs',async()=>{
+ const monthly=seq(203),daily=[],weekly=[];
+ for(let dt=Date.UTC(2010,0,1),i=0;dt<Date.UTC(2026,11,3);dt+=86400000,i++){
+  const d=new Date(dt),row={date:d.toISOString().slice(0,10),value:100+i/200+2*Math.sin(i/31)};
+  if(d.getUTCDay()>=1&&d.getUTCDay()<=5)daily.push(row);
+  if(d.getUTCDay()===1)weekly.push(row);
+ }
+ const sourceStoredAt='2026-11-30T20:00:00Z';
+ const series={},snapshots={};
+ for(const id of ['PCEPILFE','PCEPI','CPILFESL','CPIAUCSL','EXPINF5YR']){
+  series[id]=monthly.filter(r=>r.date<'2026-11-01').map(r=>({...r,value:id==='EXPINF5YR'?2+Math.sin(r.value):r.value+(id.includes('CPI')?2:0)}));
+  snapshots[id]={historyMode:'CURRENT_VINTAGE_ONLY',retrievedAt:sourceStoredAt};
+ }
+ const reader=catalog=>(_base,{onStoredHistory})=>{
+  for(const meta of catalog){
+   let observations=(meta.id==='2'?weekly:['3','18'].includes(meta.id)?daily:['13','14'].includes(meta.id)?monthly.filter(x=>[1,4,7,10].includes(Number(x.date.slice(5,7)))):monthly).filter(r=>r.date<'2026-12-01');
+   if(meta.id==='31')observations=observations.map(r=>({...r,value:3+Math.sin(r.value)}));
+   if(meta.id==='21')observations=observations.map(r=>({...r,value:Math.sin(r.value)}));
+   if(['26','29','24','28'].includes(meta.id))observations=observations.map((r,i)=>({...r,value:r.value+Number(meta.id)/9*Math.sin(i/5+Number(meta.id))}));
+   onStoredHistory({id:meta.id,series:meta.series,observations,sourceStoredAt});
+  }
+ };
+ const args={base:'fixture',db:null,now,readLegacy:async()=>({series,snapshots}),read19:reader(INFLATION_CAUSAL_19),read7:reader(INFLATION_CANDIDATES_7)};
+ const {domain,status,reasons}=await calculateStoredInflation30(args);
+ assert.equal(status,'READY',JSON.stringify(reasons));
+ const trend=new Map(domain.trend.map(x=>[x.label,x.value]));
+ assert.equal(trend.get('2026-11-29'),null);
+ assert.ok(Number.isFinite(trend.get('2026-11-30')));
+ assert.equal(trend.get('2026-12-01'),trend.get('2026-12-02'));
+ const v1={...domain,methodologyVersion:'CM_INFLATION_30_V1'};
+ assert.equal((await calculateStoredInflation30({...args,previous:v1,read7:()=>{}})).domain,v1);
+ const next=await calculateStoredInflation30({...args,previous:v1});
+ assert.equal(next.domain.methodologyVersion,'CM_INFLATION_30_V2');
 });

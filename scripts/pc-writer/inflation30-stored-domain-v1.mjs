@@ -2,29 +2,40 @@
 import {previewInflation19} from './inflation-causal-public-preview-r1.mjs';
 import {previewInflationCandidates7} from './inflation-causal-candidates-public-7-preview-r1.mjs';
 import {loadStoredInflationSeries} from '../../worker/inflation-history-reader.mjs';
-import {normalizeInflation30Inputs} from '../../lib/market-score/inflation30-inputs-v1.mjs';
+import {normalizeInflation30InputsV2,selectInflation30SnapshotsAsOf,INFLATION30_MIXED_METHOD} from '../../lib/market-score/inflation30-inputs-v2.mjs';
+import {INFLATION30_WEIGHTS} from '../../lib/market-score/inflation30-v1.mjs';
 import {INFLATION_CAUSAL_19} from '../../lib/inflation-causal-public-catalog.mjs';
 import {INFLATION_CANDIDATES_7} from '../../lib/inflation-causal-candidates-public-7-catalog.mjs';
 import {LEGACY_MARKET_INFLATION_PARTS} from '../../lib/market-score/inflation-legacy-public-domain.mjs';
 import {verifiedEconomicInflationScore,verifiedEconomicInflationChart} from '../../lib/economic-inflation-stored-display-r4.mjs';
-const METHOD='CM_INFLATION_30_V1';
+const METHOD=INFLATION30_MIXED_METHOD;
 const LEGACY=Object.freeze({corePce:'PCEPILFE',coreCpi:'CPILFESL',cpi:'CPIAUCSL',inflationExpectations:'EXPINF5YR',headlinePce:'PCEPI'});
 const metadata=new Map([...LEGACY_MARKET_INFLATION_PARTS,...INFLATION_CAUSAL_19,...INFLATION_CANDIDATES_7].map(x=>[x.id,x]));
 export async function calculateStoredInflation30({base,db,now,previous,readLegacy=loadStoredInflationSeries,read19=previewInflation19,read7=previewInflationCandidates7}={}){
- const asOf=new Date(now).toISOString().slice(0,10),sources={};
- const capture=row=>{sources[row.id]=row};
- try{
-  const stored=await readLegacy(db,{asOf});
-  for(const [id,series] of Object.entries(LEGACY)){
-   if(stored?.snapshots?.[series]?.historyMode!=='CURRENT_VINTAGE_ONLY')continue;
-   sources[id]={id,series,sourceStoredAt:stored.snapshots[series].retrievedAt,observations:stored.series?.[series]};
-  }
- }catch{}
+ const asOf=new Date(now).toISOString().slice(0,10),sources={},histories={};
+ const capture=row=>{sources[row.id]=row;};
+ const remember=row=>{
+  if(!row||typeof row.id!=='string'||!Number.isFinite(Date.parse(row.sourceStoredAt)))return;
+  (histories[row.id]??=[]).push(row);
+ };
+ const readLegacyAt=async date=>{
+  const rows={};
+  try{
+   const stored=await readLegacy(db,{asOf:date});
+   for(const [id,series] of Object.entries(LEGACY)){
+    if(stored?.snapshots?.[series]?.historyMode!=='CURRENT_VINTAGE_ONLY')continue;
+    rows[id]={id,series,sourceStoredAt:stored.snapshots[series].retrievedAt,observations:stored.series?.[series]};
+   }
+  }catch{}
+  return rows;
+ };
+ Object.assign(sources,await readLegacyAt(asOf));
  // Each established reader owns its provenance and storage checks; no provider fallback.
  try{read19(base,{now,onStoredHistory:capture});}catch{}
  try{read7(base,{now,onStoredHistory:capture});}catch{}
- const {rows,result,reasons}=normalizeInflation30Inputs({sources,asOf,now});
- const previousReady=previous?.methodologyVersion===METHOD&&
+ for(const row of Object.values(sources))remember(row);
+ const {rows,result,reasons}=normalizeInflation30InputsV2({sources,asOf,now});
+ const previousReady=['CM_INFLATION_30_V1',METHOD].includes(previous?.methodologyVersion)&&
   verifiedEconomicInflationScore(previous,asOf)!==null&&
   verifiedEconomicInflationChart(previous,asOf,previous.score).length>0;
  if(result.status!=='READY'){
@@ -37,16 +48,32 @@ export async function calculateStoredInflation30({base,db,now,previous,readLegac
   return {...item,status:'READY',observationDate:rows[item.id].observationDate,
    name:m.name,label:m.name,source:m.source??m.provider??m.series};
  });
- const previousTrend=previousReady?previous.trend:[];
+ const previousTrend=previousReady&&previous.methodologyVersion===METHOD?previous.trend:[];
  const dates=new Map((Array.isArray(previousTrend)?previousTrend:[]).filter(p=>typeof p.label==='string'&&p.label<asOf).map(p=>[p.label,p.value]));
  const start=new Date(asOf+'T00:00:00Z');start.setUTCFullYear(start.getUTCFullYear()-1);
  const first=start.toISOString().slice(0,10);
- // No current-vintage data masquerades as a historical PIT score.
- // Keep the existing one-year anchor dates and explicit gaps until actual
- // stored, historically available inputs or prior same-method scores exist.
- if(!dates.has(first))dates.set(first,null);
- const [y,m]=asOf.split('-').map(Number);
- for(let i=0;i<13;i++){const d=new Date(Date.UTC(y,m-i,0)).toISOString().slice(0,10);if(d>=first&&d<asOf&&!dates.has(d))dates.set(d,null);}
+ // Reconstruct only days for which the established private readers can prove
+ // the input snapshot was already available. Legacy SQLite can select older
+ // snapshots; other readers currently expose their validated latest snapshot.
+ // A missing historic input never blocks today's independently READY result.
+ const nonLegacyIds=Object.keys(INFLATION30_WEIGHTS).filter(id=>!Object.hasOwn(LEGACY,id));
+ const earliestComplete=Math.max(...nonLegacyIds.map(id=>Math.min(...(histories[id]??[]).map(row=>Date.parse(row.sourceStoredAt)))));
+ for(let t=Date.parse(first+'T00:00:00Z');t<Date.parse(asOf+'T00:00:00Z');t+=86400000){
+  const date=new Date(t).toISOString().slice(0,10);
+  if(typeof dates.get(date)==='number')continue; // preserve actual same-method scores
+  const cutoff=t+86400000-1;
+  if(cutoff<earliestComplete){dates.set(date,null);continue;}
+  let selected=selectInflation30SnapshotsAsOf(histories,cutoff);
+  if(Object.keys(LEGACY).some(id=>!selected[id])){
+   for(const row of Object.values(await readLegacyAt(date)))remember(row);
+   selected=selectInflation30SnapshotsAsOf(histories,cutoff);
+  }
+  if([...Object.keys(INFLATION30_WEIGHTS),'headlinePce'].some(id=>!selected[id])){
+   dates.set(date,null);continue;
+  }
+  const historical=normalizeInflation30InputsV2({sources:selected,asOf:date,now:cutoff}).result;
+  dates.set(date,historical.status==='READY'?historical.score:null);
+ }
  dates.set(asOf,result.score);
  const trend=[...dates].filter(([d])=>d>=first&&d<=asOf).sort(([a],[b])=>a.localeCompare(b)).map(([label,value])=>({label,value}));
  const domain={id:'inflation',...result,indicators,trend,asOfDate:asOf,updatedAt:new Date(now).toISOString(),source:'STORED_INFLATION30',freshness:'CURRENT_VINTAGE_ONLY'};
