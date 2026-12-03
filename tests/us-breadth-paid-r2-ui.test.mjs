@@ -11,7 +11,7 @@ test('US uses paid full-market percent reader; legacy IEX/free source not used',
   assert.match(cnn,/PaidUsBreadthR2Panel period=\{selectedPeriod\}/);
   assert.match(panel,/\/api\/market-breadth\?market=usa&phase=confirmed-r2/);
   assert.match(panel,/\/api\/market-breadth-r2-history\?market=usa/);
-  assert.match(panel,/MARKETPARQUET_PAID_SPLIT_ADJUSTED_DAILY/);
+  assert.doesNotMatch(panel,/MARKETPARQUET_PAID_SPLIT_ADJUSTED_DAILY|v\.source\s*===/);
   assert.doesNotMatch(panel,/\/api\/market-breadth\?market=usa&phase=provisional/);
   assert.doesNotMatch(panel,/MARKETPARQUET_FREE_SAMPLE/);
   assert.doesNotMatch(panel,/ALPACA_IEX/);
@@ -39,7 +39,7 @@ test('summary colors cover symbols and percentages and redundant visible caption
   for(const label of ['미국 전체 시장 확정 등락 비율</strong>','기준일 {dateLabel','실관측 {points.length}','전일 종목 가격 결손은 승인된 보합 분류 정책 적용'])
     assert.equal(panel.includes(label),false,label);
   assert.match(chart,/5일 이동평균/);
-  assert.match(panel,/검증된 유료 확정 이력이 아직 게시되지 않았습니다/);
+  assert.match(panel,/확정 등락 이력을 제공할 수 없습니다/);
   assert.match(chart,/기간에 보관된 확정치 이력이 없습니다/);
 });
 test('unverified current score remains missing and history retains its real date',()=>{
@@ -49,4 +49,12 @@ test('unverified current score remains missing and history retains its real date
   assert.match(panel,/h\.lastDate===h\.observationDate/);
   assert.match(panel,/h\.historyComplete===\(h\.points\.length===250\)/);
   assert.match(chart,/history\.lastDate/);
+});
+
+test('current and history resolve independently and missing current is not a connection plan',()=>{
+  assert.doesNotMatch(panel,/Promise\.all|연결 예정/);
+  assert.match(panel,/currentLoading\?"조회 중":"미제공"/);
+  assert.match(panel,/setCurrentLoading\(false\)/);
+  assert.match(panel,/load\("\/api\/market-breadth\?market=usa&phase=confirmed-r2"\)\.then\(latest=>/);
+  assert.match(panel,/load\("\/api\/market-breadth-r2-history\?market=usa"\)\.then\(past=>/);
 });
