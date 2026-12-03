@@ -215,6 +215,10 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - [#5632](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5632) 기존 보호 원장 결합형 3파일 효과 명세 PR, HEAD 07a0fbb00a6adb8e9c3458f4725d2ab320006521, blob 51492205c81c2e0e18da33ebd7cf2f894ebbc6a6, approvals/writer-effects/w01-inflation-reader-cpi-20261204.json, raw SHA256 48027dcaab10c9a27f3f57412acb6aaa40e1ac13cef774bf1b022d47ed623fa7. 이전 1파일 효과의 SHA 검산 일치 및 3파일 AFTER 해시 그대로. 정확 scope/candidate/실행 SHA 고정, 다른 파일/예약/DB/공급자/권한 변경 없음.
 - 기존 #5629 이후 새로운 Core 상태 증거를 찾았으나 동일 probe의 최신 결과는 여전히 #5629 busy. 통합 effect CI 이후 현재 관측을 1회 확보하여 변화가 있는 경우에만 B 접수. #5627 및 #5624 재실행 금지. 실제 설치·계산·게시 미완료, 2/5 유지.
 
+## 2026-12-04 #5632 병합 및 통합 설치 직전 Core 관측
+- #5632 CI 3/3 SUCCESS (47163132468,47163132200,47163132192), Main squash c4a5cbd2a40dff379c0e36ea3856c286e4867401, effect blob 51492205c81c2e0e18da33ebd7cf2f894ebbc6a6 원격 일치. 준비 완료, 설치 아님.
+- [#5633](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5633) 기존 Core readiness A 단회 요청 18320000-5632-4ba2-9a31-202612040004, 새 통합 설치 직전 상태 관측. 접수 후 댓글 1개. 결과 회수 후 quiet=true이면 기존 독립 B 단회 요청(실제 CAS/유휴 보호 유지), busy이면 동일 B 제출하지 않음. #5631 closed 상태와 exact effect 유지. 2/5.
+
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
