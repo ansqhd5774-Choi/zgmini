@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {chromium} from 'playwright';
+import {isMarketSession} from '../lib/market-score/breadth-b1-r3-calendar.mjs';
 
 // Actual public production, GET-only. No mocked data and no PC/Cloudflare writes.
 const base='https://zgmini.kr';
@@ -84,6 +85,29 @@ async function observeMarketSelection(page,context,viewport){
    observationDate:/^\d{4}-\d{2}-\d{2}$/.test(body?.observationDate??'')?body.observationDate:null,
    score:typeof body?.score==='number'&&Number.isFinite(body.score)&&body.score>=0&&body.score<=100?body.score:null,
    points:Array.isArray(body?.history)?body.history.length:null};
+  // Existing public GET only: distinguish exchange closures from missing
+  // published scores. Keep the source date keys and never infer a score.
+  try{
+   const usaResponse=await context.request.get(base+'/api/fear-greed',{timeout:15000,headers:{'cache-control':'no-cache'}});
+   const usaBody=await usaResponse.json();
+   const map=history=>new Map((Array.isArray(history)?history:[]).flatMap(p=>{
+    const date=String(p?.date??p?.timestamp??'').slice(0,10);
+    const score=p?.score??p?.value;
+    return /^\d{4}-\d{2}-\d{2}$/.test(date)?[[date,typeof score==='number'&&Number.isFinite(score)?score:null]]:[];
+   }));
+   const usa=map(usaBody.history),nasdaq=map(body?.history);
+   const end=[...usa.keys(),...nasdaq.keys()].sort().at(-1);
+   if(end&&usaResponse.ok()&&response.ok()){
+    const rows=[];
+    for(let t=Date.parse(end)-31*86400000;t<=Date.parse(end);t+=86400000){
+     const date=new Date(t).toISOString().slice(0,10);
+     rows.push({date,session:isMarketSession(date),usaPresent:usa.has(date),nasdaqPresent:nasdaq.has(date),
+      usa:usa.get(date)??null,nasdaq:nasdaq.get(date)??null});
+    }
+    out.sessionCoverage={status:'OBSERVED',rows};
+   }else out.sessionCoverage={status:'UNAVAILABLE'};
+  }catch{out.sessionCoverage={status:'UNAVAILABLE'};}
+  console.log('W06_MARKET_SESSION_COVERAGE '+JSON.stringify({viewport:viewport.width,...out.sessionCoverage}));
  }catch{out.api={status:'REQUEST_UNAVAILABLE'};}
  try{
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:30000});
