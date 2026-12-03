@@ -46,3 +46,9 @@
 - W06의 이전 65% 및 E2E 0/1을 Main 종료계획과 원장의 3단계 DONE/E2E 1/1로 대체했다. 전체 UIUX 완료율과 구분하며 최초 기능 집계 4/6의 분모·기존 종료 범위는 임의 변경하지 않는다.
 - W01의 기존 5단계 완료는 유지한다. 신규 산식 작업의 완료율을 과거 완료율로 추정하지 않는다.
 - [통합 지침 충돌 이슈 #1837](https://github.com/ansqhd5774-Choi/zgmini/issues/1837). [정정 이전 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/7d891fd0448f370181c6dfb78ab7d888a9dc0f03/docs/PROJECT_PORTFOLIO_PROGRESS_LEDGER.md)은 역사 증거로 보존한다. 이 정정은 기능 변경/수집/운영 실행 또는 새 완료조건이 아니다.
+
+
+## #1837 완료 증거 — 2026-12-03
+- 공식 7단계 문서 정리·검증 완료. 기준 259 Markdown 조사, 12/12 문서 시나리오 일치. MarketParquet 선행 PR #1838/#5475의 6개 변경 및 기존 유료 계약 보존. 본체 #1839 (`dc3867a0a57e5e3ca268b88472f0c30804d11e87`) 29/29 PR blob 일치, 제어 #5478 (`59292131bdcc39b46a906e5f1183b2d18e89bdbf`) 25/26 blob 일치 및 AGENTS의 최신 Main 3개 비공백 추가행과 PR 수정행 모두 보존. 양쪽 실제 Main 55/55 merge blob 일치. 각 병합 부모 대비 변경은 해당 29/26 Markdown에만 한정; 최신 제어 Main의 Writer 준비/독립 B 개선 등 타 변경 보존.
+- 본체 최종 정확 HEAD `b76640150ce695a75f9751d5d77502a21f60df9a` CI 4/4 SUCCESS, 제어 `36a2c152f790295ee1d9c49bf82fe4530a6a6c46` CI 3/3 SUCCESS. 이전 자산지표 wall-clock 1500ms 실패는 기록 보존, 새 HEAD PASS로 병합 조건 충족(부하 원인 미확정, 검사 변경 없음).
+- 이 완료는 [#1837](https://github.com/ansqhd5774-Choi/zgmini/issues/1837)의 문서 범위에 한정한다. 실제 기능 W01~W06 집계, 신규 Writer B 독립 설치 구현, W01 M/ABSENT 등은 완료로 변경하지 않는다. 별도 사용자 프로젝트 설정 갱신은 수행하지 않았으며 GitHub Main 반영과 구분한다. 신규 운영 실행·공급자 호출·설치·예약·배포 명령 없음.
