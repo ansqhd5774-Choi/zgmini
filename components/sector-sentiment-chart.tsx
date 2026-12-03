@@ -111,7 +111,19 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
  }));
  const toggle=(id:string)=>{if(compactSectorScores)dashboardSectorDefaultApplied.current=true;setHidden(previous=>{const next=new Set(previous);if(next.has(id))next.delete(id);else next.add(id);return next})};
  const end=rows.length?Date.parse(rows[rows.length-1].date):0;
- const visibleRows=rows.filter(row=>Date.parse(row.date)>=end-(embeddedDays??period)*86400000);
+ const start=end-(embeddedDays??period)*86400000;
+ let visibleRows=rows.filter(row=>Date.parse(row.date)>=start);
+ // A weekly market comparison can start on a closure where only CNN has
+ // a value. Include the preceding genuine observation, with its own date.
+ if(embeddedMarket&&embeddedDays===7&&visibleRows.length){
+  let anchorIndex=rows.indexOf(visibleRows[0]);
+  for(const {id} of series){
+   if(typeof visibleRows[0][id]==='number'||!visibleRows.some(row=>typeof row[id]==='number'))continue;
+   const previousIndex=rows.findLastIndex(row=>Date.parse(row.date)<start&&typeof row[id]==='number');
+   if(previousIndex>=0)anchorIndex=Math.min(anchorIndex,previousIndex);
+  }
+  visibleRows=rows.slice(anchorIndex);
+ }
  const latestSectorRow=rows.at(-1);
  const compactSectorScores=!themePicker&&series===SECTORS;
  const showDashboardThemeScores=themePicker&&dashboardThemeScores;
