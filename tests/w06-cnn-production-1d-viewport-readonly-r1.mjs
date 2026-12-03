@@ -136,6 +136,34 @@ async function observeMarketSelection(page,context,viewport){
     await usa.locator('.fg-chart-slot path.recharts-line-curve').nth(1).waitFor({state:'visible',timeout:20000});
     out.overlay={lineCount:await usa.locator('.fg-chart-slot path.recharts-line-curve').count(),extremaCount:await usa.locator('.fg-chart-slot [class*="extremum"]').count()};
     await page.screenshot({path:output+'/home-overlay-'+viewport.width+'.png'});
+    // Observe the existing 1W overlay in the same browser run, not a new gate.
+    try{
+     const blue=usa.locator('.fg-chart-slot path.recharts-line-curve[stroke="#3b82f6"]');
+     const previous=await blue.getAttribute('d');
+     await usa.locator('.fg-period-slot button[data-period-short="1W"]').click();
+     await page.waitForFunction(old=>{
+      const card=document.querySelector('[data-testid="cnn-reference-panel"]');
+      const path=card?.querySelector('.fg-chart-slot path.recharts-line-curve[stroke="#3b82f6"]');
+      const d=path?.getAttribute('d');
+      return card?.querySelector('button[data-period-short="1W"]')?.getAttribute('aria-pressed')==='true'&&d&&d!==old;
+     },previous,{timeout:20000});
+     out.weekOverlay=await usa.evaluate(card=>{
+      const svg=card.querySelector('.fg-chart-slot .recharts-surface');
+      const plot=svg?.querySelector('defs clipPath rect');
+      const paths=[...(svg?.querySelectorAll('path.recharts-line-curve')??[])].map(path=>{
+       const d=path.getAttribute('d')??'';
+       const point=path.getPointAtLength(0);
+       return {stroke:path.getAttribute('stroke'),startX:point.x,startY:point.y,moves:(d.match(/M/g)??[]).length,d};
+      });
+      const plotX=plot?Number(plot.getAttribute('x')):null;
+      return {plotX,paths,leadingDelta:paths.length===2?Math.abs(paths[0].startX-paths[1].startX):null,
+       extremaCount:svg?.querySelectorAll('.zg-chart-extremum').length??null};
+     });
+     await page.screenshot({path:output+'/home-overlay-1w-'+viewport.width+'.png'});
+    }catch(error){out.weekOverlay={status:'OBSERVATION_UNAVAILABLE',reason:error?.name==='TimeoutError'?'TIMEOUT':'READ_FAILED'};}
+    console.log('W06_MARKET_WEEK_OVERLAY '+JSON.stringify({viewport:viewport.width,...out.weekOverlay}));
+    await three.click();
+
     await usa.locator('[data-us-market="usa"]').click();
     await page.getByTestId('nasdaq-fear-greed-panel').waitFor({state:'visible',timeout:20000});
    }
