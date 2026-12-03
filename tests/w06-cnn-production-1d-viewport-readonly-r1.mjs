@@ -87,8 +87,17 @@ async function observeMarketSelection(page,context,viewport){
  }catch{out.api={status:'REQUEST_UNAVAILABLE'};}
  try{
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:30000});
-  await waitForInitialChart(page);
   const usa=page.getByTestId('cnn-reference-panel');
+  await usa.waitFor({state:'visible',timeout:30000});
+  const intro=page.locator('#zg-about-intro-dialog');
+  if(await intro.isVisible()){
+   await intro.getByRole('button',{name:'닫기',exact:true}).click();
+   await intro.waitFor({state:'hidden',timeout:15000});
+  }
+  // Home mounts a different wrapper from the educational detail page.
+  // Use the shared card's actual test ID and scroll into its lazy chart slot.
+  await usa.scrollIntoViewIfNeeded();
+  await waitChart('cnn-reference-panel');
   const choose=usa.locator('[data-us-market="nasdaq"]');
   await choose.waitFor({state:'visible',timeout:15000});
   // Compare the exact same 3M range in both market modes at the same viewport.
@@ -108,7 +117,7 @@ async function observeMarketSelection(page,context,viewport){
     await page.screenshot({path:output+'/home-nasdaq-'+viewport.width+'.png'});
    }
   }
- }catch{out.geometryStatus='OBSERVATION_UNAVAILABLE';}
+ }catch(error){out.geometryStatus='OBSERVATION_UNAVAILABLE';out.geometryFailure=error?.name==='TimeoutError'?'TIMEOUT':'READ_FAILED';}
  console.log('W06_MARKET_SELECTION_OBSERVATION '+JSON.stringify(out));
  return out;
 }
