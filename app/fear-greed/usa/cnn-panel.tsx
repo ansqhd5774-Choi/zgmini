@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { DEFAULT_MARKET_PERIOD, getMarketPeriodConfig, type MarketPeriod } from "../../market-card-shared";
 import { MarketPeriodControls } from "../../market-period-controls";
-import {UsMarketSelector,type SelectedUsMarket} from "./market-selector";
+import {UsMarketSelector,markets,type SelectedUsMarket} from "./market-selector";
+import SectorSentimentChart from "../../../components/sector-sentiment-chart";
 import { FearGreedCardShell } from "../../fear-greed-card-shell";
 import { PaidUsBreadthR2Panel } from "../../market-breadth-paid-r2-panel";
 import { MarketCardInsight } from "../../market-card-insight";
@@ -550,10 +551,11 @@ function NasdaqMarketView({payload,period,onPeriodChange,selector,showBreadth}:{
 export default function CnnPanel({ showEducation = false, showBreadth = false }: { showEducation?: boolean; showBreadth?: boolean }) {
   const {payload,loading}=useStoredIndex<IndexPayload>("/api/fear-greed");
   const {payload:nasdaqPayload,error:nasdaqError}=useStoredIndex<NasdaqPublicPayload>("/api/fear-greed/nasdaq",null,!showEducation);
-  const [selectedMarket,setSelectedMarket]=useState<SelectedUsMarket>("usa");
-  const [nasdaqPeriod,setNasdaqPeriod]=useState<MarketPeriod>(DEFAULT_MARKET_PERIOD);
+  const [selectedMarkets,setSelectedMarkets]=useState<SelectedUsMarket[]>(["usa"]);
   const nasdaqReady=nasdaqError===null&&nasdaqPayload?.status==="READY"&&nasdaqPayload.market==="nasdaq"&&nasdaqPayload.revision==="NASDAQ_ETF_FG_R2";
-  const activeMarket=!showEducation&&selectedMarket==="nasdaq"&&nasdaqReady?"nasdaq":"usa";
+  const activeMarkets=showEducation?["usa" as const]:selectedMarkets.filter(market=>market==="usa"||nasdaqReady);
+  const activeMarket=activeMarkets.length===1&&activeMarkets[0]==="nasdaq"?"nasdaq":"usa";
+  const comparison=activeMarkets.length!==1;
   const [selectedPeriod, setSelectedPeriod] = useState<UsaPeriod>(DEFAULT_MARKET_PERIOD);
   // In 1D the chart always uses actual CNN source observations in 1-minute buckets.
   // Verified PC checks remain stored separately; they are not 1-minute candles.
@@ -811,8 +813,30 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   });
 
   const chartStatus=archiveDelayedPeriod===selectedPeriod?"이력 갱신 지연":minuteMode?"CNN 원본 기준 최근 24시간":null;
-  const selector=!showEducation?<UsMarketSelector active={activeMarket} nasdaqReady={nasdaqReady} onChange={setSelectedMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
-  if(activeMarket==="nasdaq"&&nasdaqPayload&&nasdaqReady)return <NasdaqMarketView payload={nasdaqPayload} period={nasdaqPeriod} onPeriodChange={setNasdaqPeriod} selector={selector} showBreadth={showBreadth}/>;
+  const toggleMarket=(market:SelectedUsMarket)=>{
+    setSelectedMarkets(previous=>{
+      const next=new Set(previous);
+      if(next.has(market))next.delete(market);else next.add(market);
+      return [...next];
+    });
+    if(market==="nasdaq"&&!selectedMarkets.includes(market)&&selectedPeriod==="1D")setSelectedPeriod(DEFAULT_MARKET_PERIOD);
+  };
+  const selector=!showEducation?<UsMarketSelector active={activeMarkets} nasdaqReady={nasdaqReady} onChange={toggleMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
+  const comparisonSeries=markets.filter(item=>activeMarkets.some(id=>id===item.id)).map(item=>({id:item.id,name:item.label,color:item.color}));
+  const comparisonRows=new Map<string,{date:string;usa?:number|null;nasdaq?:number|null}>();
+  if(comparison&&activeMarkets.length>0){
+    // Compare the two existing daily observations on their own trading dates.
+    // Never forward-fill Nasdaq intraday values or substitute CNN scores.
+    for(const point of allHistory){
+      const date=point.date.slice(0,10);
+      comparisonRows.set(date,{date,usa:point.score});
+    }
+    for(const point of nasdaqPayload?.history??[]){
+      const date=point.date.slice(0,10);
+      comparisonRows.set(date,{...comparisonRows.get(date),date,nasdaq:point.score});
+    }
+  }
+  if(activeMarket==="nasdaq"&&nasdaqPayload&&nasdaqReady)return <NasdaqMarketView payload={nasdaqPayload} period={selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod} onPeriodChange={setSelectedPeriod} selector={selector} showBreadth={showBreadth}/>;
 
   return <>
     <FearGreedCardShell
@@ -870,16 +894,17 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
         onChange={setSelectedPeriod}
         ariaLabel="CNN 지수 기간 선택"
         includeOneDay
+        disableOneDay={activeMarkets.includes("nasdaq")}
       />}
       chart={<div style={{display:"flex",flexDirection:"column",height:"100%",minHeight:0,width:"100%"}}>
         {/* Reuse the original 18px status row. Never stack a second row above the chart. */}
         {selector??<small role="status" style={{display:"block",height:18,lineHeight:"18px",flexShrink:0,whiteSpace:"nowrap"}}>{chartStatus}</small>}
         <div style={{flex:1,minHeight:0,width:"100%"}} data-cnn-intraday-mode={minuteMode?1:"period"} data-cnn-bucket-count={minuteHistory?.buckets.length} data-cnn-period-point-count={periodChart?.length}>
-        {!archived?<div className="cnn-chart-empty" role="status"
+        {comparison?<SectorSentimentChart data={[...comparisonRows.values()]} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod).days}/>:!archived?<div className="cnn-chart-empty" role="status"
           data-cnn-archive-state={archiveDelayedPeriod===selectedPeriod?'delayed':'loading'}>
           {archiveDelayedPeriod===selectedPeriod?'상세 이력 확인 지연':'상세 이력 불러오는 중'}
         </div>:<MarketFearGreedChart
-        showExtrema={!minuteMode}
+        showExtrema={showEducation?!minuteMode:true}
         showIsolatedPoints={realChartPoints.length===1}
         hideLatestPointMarker={minuteMode&&realChartPoints.length>1}
         showLatestPointTouchTooltip
