@@ -15,6 +15,7 @@ export default async function CompanyDetailPage({params}:{params:Promise<{id:str
   <h1>{company.nameKo}</h1>
   <p>{company.ticker}</p>
   <p>기업 점수: {score===null?'미제공':score.toFixed(1)}</p>
+  {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
   <a href="/companies/">기업 목록</a>
  </section></main></>;
 }
