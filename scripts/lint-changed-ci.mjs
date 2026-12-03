@@ -37,6 +37,19 @@ export function lintChanged({event=process.env.GITHUB_EVENT_NAME,
     '--ignore-pattern','dist','--ignore-pattern','.next','--',...paths];
   const result=spawnSync('bash',args,{stdio:'inherit',env:process.env});
   if(result.error)throw result.error;
+  // Failure-only advisory evidence. The original lint process remains authoritative.
+  if(result.status===1&&paths.length<=40){
+    try{
+      const shadow=spawnSync('bash',['scripts/sites-env.sh','--',process.execPath,
+        'scripts/ci-lint-shadow.mjs',base,head,...paths],{
+        encoding:'utf8',timeout:15000,maxBuffer:64*1024,env:process.env
+      });
+      if(!shadow.error&&shadow.status===0){
+        const line=shadow.stdout.split('\n').find(s=>s.startsWith('CI_LINT_SHADOW '));
+        if(line)console.log(line);
+      }else console.log('CI_LINT_SHADOW unavailable');
+    }catch{console.log('CI_LINT_SHADOW unavailable');}
+  }
   return result.status??1;
 }
 if(process.argv[1]&&import.meta.url===new URL('file://'+process.argv[1]).href){
