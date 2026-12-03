@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mergeCnnObservedHistory,CNN_OBSERVED_HISTORY_VERSION} from '../lib/cnn-observed-history-r1.mjs';
 import {refreshPublicFeeds} from '../worker/public-feed-refresh.mjs';
 import {readFileSync} from 'node:fs';
+import ts from 'typescript';
 
 const point=(date,score)=>({status:'verified',observedAt:date,score,history:[{timestamp:date,score}]});
 const run=(old,next)=>mergeCnnObservedHistory(old,next,Date.parse(next.observedAt)+1000);
@@ -70,6 +71,45 @@ test('PC feed path stores bounded observed scores without changing other feed ou
  assert.equal(outputs.size,1);
 });
 
+// Source contract: inspect the actual JSX element, not property order or whitespace.
+function hasCnnPeriodControl(source){
+ const ast=ts.createSourceFile('fixture.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ if(ast.parseDiagnostics.length)return false;
+ const selected=[];
+ function visit(node){
+  if((ts.isJsxOpeningElement(node)||ts.isJsxSelfClosingElement(node))&&node.tagName.getText(ast)==='MarketPeriodControls'){
+   const props=node.attributes.properties;
+   const named=name=>props.filter(p=>ts.isJsxAttribute(p)&&p.name.getText(ast)===name);
+   const active=named('activeKey');
+   const isSelected=p=>p.initializer&&ts.isJsxExpression(p.initializer)&&p.initializer.expression&&ts.isIdentifier(p.initializer.expression)&&p.initializer.expression.text==='selectedPeriod';
+   if(active.some(isSelected)){
+    const day=named('includeOneDay');
+    selected.push(active.length===1&&day.length===1&&!props.some(ts.isJsxSpreadAttribute)&&(!day[0].initializer||(ts.isJsxExpression(day[0].initializer)&&day[0].initializer.expression?.kind===ts.SyntaxKind.TrueKeyword)));
+   }
+  }
+  ts.forEachChild(node,visit);
+ }
+ visit(ast);
+ return selected.length===1&&selected[0];
+}
+
+test('CNN period source contract accepts reordered properties without weakening the 1D requirement',()=>{
+ for(const source of [
+  '<MarketPeriodControls activeKey={selectedPeriod} includeOneDay />',
+  '<MarketPeriodControls includeOneDay activeKey={selectedPeriod} disableOneDay={other}/>',
+  '<MarketPeriodControls<UsaPeriod> onChange={setSelectedPeriod} includeOneDay={true} activeKey={selectedPeriod}/>',
+ ])assert.equal(hasCnnPeriodControl(source),true,source);
+ for(const source of [
+  '<MarketPeriodControls activeKey={selectedPeriod}/>',
+  '<MarketPeriodControls activeKey={selectedPeriod} includeOneDay={false}/>',
+  '<MarketPeriodControls activeKey={other} includeOneDay/>',
+  '<MarketPeriodControls activeKey={selectedPeriod} includeOneDay {...other}/>',
+  '<MarketPeriodControls activeKey={selectedPeriod} includeOneDay includeOneDay={false}/>',
+  '// <MarketPeriodControls activeKey={selectedPeriod} includeOneDay />',
+  '<><MarketPeriodControls activeKey={selectedPeriod} includeOneDay/><MarketPeriodControls activeKey={selectedPeriod} includeOneDay/></>',
+ ])assert.equal(hasCnnPeriodControl(source),false,source);
+});
+
 test('US-only 1D button and observed ranges reuse the current chart; Korea gets no new period',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
  const cnn=read('app/fear-greed/usa/cnn-panel.tsx');
@@ -78,7 +118,7 @@ test('US-only 1D button and observed ranges reuse the current chart; Korea gets 
  const shared=read('app/market-card-shared.ts');
  const css=read('app/globals.css');
  const store=read('worker/public-feed-store.mjs');
- assert.match(cnn,/<MarketPeriodControls\s+activeKey=\{selectedPeriod\}[\s\S]*?\bincludeOneDay\b\s*(?:disableOneDay=\{[^}]+\}\s*)?\/>/);
+ assert.equal(hasCnnPeriodControl(cnn),true);
  assert.match(cnn,/observedRanges=\{observedRanges\}/);
   // A real 1D minute bucket comes from CNN observedAt, never PC checkedAt.
   assert.match(cnn,/windowMinutes:1440/);
