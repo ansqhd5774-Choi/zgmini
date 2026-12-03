@@ -46,7 +46,7 @@ export default function SiteHeader({activeView=null,onSelectView,accountTools}:{
      : <>
        <a href="/">대시보드</a>
       </>}
-    {pageLinks.map(([href,label])=><a key={href} href={href} aria-current={pathname===href||(href==='/companies/'&&pathname.startsWith(href))?'page':undefined}>{label}</a>)}
+    {pageLinks.map(([href,label])=><a key={href} href={href} aria-current={pathname===href?'page':undefined}>{label}</a>)}
    </nav>
    <div className="zg-header-tools">
     <div className="zg-toolbar zg-toolbar-header">
