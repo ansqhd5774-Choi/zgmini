@@ -23,3 +23,10 @@ test("inflation methodology projection never fabricates a marker",()=>{
   );
   assert.equal(out[0].methodologyVersion,null);
 });
+
+test("mixed-frequency V2 preserves its actual evaluation date when carried",()=>{
+ const source=[{id:"inflation",methodologyVersion:"CM_INFLATION_30_V2",asOfDate:"2026-12-02"}];
+ const out=projectInflationMethodologyVersion([{id:"inflation",status:"READY",score:68.3,asOfDate:"2026-12-03"}],source);
+ assert.equal(out[0].methodologyVersion,"CM_INFLATION_30_V2");
+ assert.equal(out[0].asOfDate,"2026-12-02");
+});
