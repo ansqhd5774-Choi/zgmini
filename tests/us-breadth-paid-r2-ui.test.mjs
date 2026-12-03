@@ -9,7 +9,7 @@ const cnn=fs.readFileSync(new URL('../app/fear-greed/usa/cnn-panel.tsx',import.m
 
 test('US uses paid full-market percent reader; legacy IEX/free source not used',()=>{
   assert.match(cnn,/PaidUsBreadthR2Panel period=\{selectedPeriod\}/);
-  assert.match(panel,/\/api\/market-breadth\?market=usa&phase=confirmed-r2/);
+  assert.doesNotMatch(panel,/\/api\/market-breadth\?market=usa&phase=confirmed-r2/);
   assert.match(panel,/\/api\/market-breadth-r2-history\?market=usa/);
   assert.doesNotMatch(panel,/MARKETPARQUET_PAID_SPLIT_ADJUSTED_DAILY|v\.source\s*===/);
   assert.doesNotMatch(panel,/\/api\/market-breadth\?market=usa&phase=provisional/);
@@ -18,7 +18,7 @@ test('US uses paid full-market percent reader; legacy IEX/free source not used',
 });
 test('paid percent history reuses signed net bars and observed five-session SMA without fabricated counts',()=>{
   assert.match(panel,/MarketBreadthHistoryChart key=\{period\} history=\{history\} period=\{period\}/);
-  assert.match(panel,/checkedHistory\(past\)/);
+  assert.match(panel,/checkedHistory\(payload\)/);
   assert.doesNotMatch(panel,/pathFor\(|<svg\b/);
   assert.match(chart,/record\.risingPct - record\.fallingPct/);
   assert.match(chart,/historyNetPositiveBar/);
@@ -43,18 +43,22 @@ test('summary colors cover symbols and percentages and redundant visible caption
   assert.match(chart,/기간에 보관된 확정치 이력이 없습니다/);
 });
 test('unverified current score remains missing and history retains its real date',()=>{
-  assert.match(panel,/setCurrent\(checkedCurrent\(latest\)\?latest:null\)/);
-  assert.match(panel,/setHistory\(checkedHistory\(past\)\?past:null\)/);
+  assert.match(panel,/setCurrent\(checkedCurrent\(payload\)\?payload:null\)/);
+  assert.match(panel,/setHistory\(checkedHistory\(payload\)\?payload:null\)/);
   assert.match(panel,/available\?\.risingPct/);
   assert.match(panel,/h\.lastDate===h\.observationDate/);
   assert.match(panel,/h\.historyComplete===\(h\.points\.length===250\)/);
   assert.match(chart,/history\.lastDate/);
 });
 
-test('current and history resolve independently and missing current is not a connection plan',()=>{
+test('current and history consume the same snapshot; visible date identifies the confirmed value',()=>{
   assert.doesNotMatch(panel,/Promise\.all|연결 예정/);
   assert.match(panel,/currentLoading\?"조회 중":"미제공"/);
   assert.match(panel,/setCurrentLoading\(false\)/);
-  assert.match(panel,/load\("\/api\/market-breadth\?market=usa&phase=confirmed-r2"\)\.then\(latest=>/);
-  assert.match(panel,/load\("\/api\/market-breadth-r2-history\?market=usa"\)\.then\(past=>/);
+  assert.equal((panel.match(/void load\(/g)||[]).length,1);
+  assert.match(panel,/load\("\/api\/market-breadth-r2-history\?market=usa"\)\.then\(payload=>/);
+  assert.match(panel,/setCurrent\(checkedCurrent\(payload\)\?payload:null\)/);
+  assert.match(panel,/setHistory\(checkedHistory\(payload\)\?payload:null\)/);
+  assert.match(panel,/<time dateTime=\{available\.date\}/);
+  assert.match(panel,/확정일 \$\{available\.date\}/);
 });
