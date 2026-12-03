@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ETF_FG_REVISION,METRICS,marketEtfSymbols,requiredEtfSessions,computeEtfMarketRaw,normalizeEtfMarketScore,calculateEtfMarketHistory} from '../lib/etf-market-fear-greed-r2.mjs';
-import {planPaidEtfMarketHistory,calculateStoredEtfMarketHistory} from '../scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs';
+import {planPaidEtfMarketHistory,calculateStoredEtfMarketHistory,backfillPaidEtfMarketHistory} from '../scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs';
 import {projectNasdaqStoredScore} from '../worker/nasdaq-fg-public-r1.mjs';
 const symbols=marketEtfSymbols();
 const fixtures=dates=>new Map(dates.map(date=>[date,Object.fromEntries(symbols.map(s=>[s,{close:100,volume:1000}]))]));
@@ -67,4 +67,15 @@ test('public reader accepts only licensed ETF R2 derived score records',()=>{
  assert.deepEqual(projectNasdaqStoredScore(row,{now}).history,[{date:'2026-12-02',score:62}]);
  for(const patch of [{publicationAllowed:false},{revision:'NASDAQ_FG_R1'},{source:'FREE_SAMPLE'},{market:'usa'},{score:61}])assert.equal(projectNasdaqStoredScore({...row,body:{...body,...patch}},{now}).status,'UNAVAILABLE');
  assert.equal(projectNasdaqStoredScore(row,{now:now+9*86400000}).reason,'STORED_DATA_STALE');
+});
+
+test('ETF archive backfill uses only unused shared file budget and no new stock requests',async()=>{
+ const present=plan.sessions.slice(10);
+ let calls=0;
+ const store={paidDates:(_base,type)=>{assert.equal(type,'etf_daily');return present;},
+  collectPaidDaily:async(_base,opts)=>{calls++;assert.deepEqual(opts,{start:plan.sessions[0],end:plan.sessions[2],maxFiles:3,assetTypes:['etf_daily']});return {status:'STORED_READBACK_VERIFIED',downloaded:3,remaining:0};}};
+ const skipped=await backfillPaidEtfMarketHistory('fixture',{now,budget:0,store});
+ assert.equal(skipped.status,'BUDGET_EXHAUSTED');assert.equal(calls,0);
+ const run=await backfillPaidEtfMarketHistory('fixture',{now,budget:3,store});
+ assert.equal(run.downloaded,3);assert.equal(run.requestedDates,3);assert.equal(calls,1);
 });
