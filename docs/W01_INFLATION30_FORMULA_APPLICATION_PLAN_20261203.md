@@ -18,6 +18,11 @@
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
 
+## 2026-12-04 #5671 범위 병합 및 #5673 운영 원본 확인 요청 — 현행 실행점
+- 제어 PR #5671 HEAD 71656b38c6dc0f1506fb6e8fd05fecdea7962e76: CI 47194643462/47194643328/47194643567 3/3 SUCCESS, Main squash 284e813ef64c5427ab10902f37909b66c82c2b46 merged=true. Main 범위 파일 approvals/writer-preimage/w01-inventory-reference-20261204.json blob 84493cb1eee03614f06ae82bcd0fa71d5d1dc840, SHA256 95105c428ed7980d0bb01b19b2cee14d548dfa169987bce3abd9f74b43a70096. 기존 성공 범위 해시 및 SHA256 검산 일치.
+- [#5673](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5673) 기존 pc-job writer-install-preimage-readonly 단회 접수: requestId pc-w01-1832-inventory-reference-preimage-20261204-01, source 2c46ac8fe8dd99c78502b795e3d7954d55482c3e, 정확 세 파일 M. 접수 OPEN, 결과 댓글 없음; 아직 A PASS/실제 설치 미입증. 같은 요청 재제출 금지.
+- 다음 #5673 실제 영수증 → 기존 준비 효과 명세/독립 B 설치 → 현재 저장자료 실제 Writer 30 READY 및 로컬/D1/API/UI. 신규 발표 대기 금지. 전체 2/5(40%), 종전 실제 29/30, 개선 합성 시험 30/30.
+
 ## 2026-12-04 #1906 Main 병합 및 설치 범위 — 현행 실행점
 - #1906 정확 HEAD a6fdf8d9e83a40de707fbd75de08fdcc66005a16, Node 47193878838 / CodeQL 47193878750 / Source Secret Scan 47193879053 각각 completed SUCCESS(3/3). Main squash 2c46ac8fe8dd99c78502b795e3d7954d55482c3e 실제 merged=true.
 - Main의 변경 실행 소스 3개 blob 담당 시험 소스와 정확 일치. 제어 [PR #5671](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5671) 기존 Writer A 범위 명세 approvals/writer-preimage/w01-inventory-reference-20261204.json, HEAD 71656b38c6dc0f1506fb6e8fd05fecdea7962e76, [CI 47194643462](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/47194643462) in_progress. 기존 3파일 선택 설치 계약만 사용, 시험 파일 제외. 설치 요청·운영 계산 아직 미실행.
