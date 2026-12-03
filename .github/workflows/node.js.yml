@@ -123,6 +123,17 @@ jobs:
       - name: Audit production dependency vulnerabilities (high or critical)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm audit --omit=dev --audit-level=high --audit=true --fund=false
+      # Advisory only; preserve the required regression step and its original command.
+      - name: Observe static test impact (advisory)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: |
+          if timeout --signal=TERM --kill-after=1s 12s node scripts/ci-impact-shadow.mjs; then
+            :
+          else
+            echo 'CI_IMPACT_SHADOW unavailable; full regression preserved'
+          fi
       # #36: use completed main-push Node CI metadata; ignore in-flight runs.
       # No performance threshold, newly scheduled job, or external telemetry platform.
       - name: Observe completed Node CI queue and execution trends
