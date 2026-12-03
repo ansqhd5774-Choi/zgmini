@@ -161,3 +161,10 @@ DIA(다우 30 가격가중 추종), EDOW(동일가중 다우 30), DJD(배당수�
 - 후보 reader 실제 함수 fixture: Nasdaq 기존/개선 6/6 동일, Dow READY/격리/결측/미승인/stale 5/5. 실제 publisher 함수 본문에 fs/D1/paid-reader 모의 의존성 주입: Nasdaq 기존/개선 전체 결과·읽기/쓰기 trace 동일, Dow 독립 key CAS_READBACK_VERIFIED, PARTIAL 쓰기 0, D1 응답 불명 단회 쓰기 시도 후 NO_RETRY. 실제 DB/PC/공급자 호출 0. 시뮬레이션이지 운영 영수증 아님.
 - 변경 커밋 05fef4e85138a53ab2019b38391e39cf2e25f1f2, dfe1f275471f9fb4b99361e68a856e3416b6a8d2, a30b5534a4ae0c6dc9e1de3e511542b540732e1b, d889528dfa4859bbc2646d4515435f0abc2c9846. 최신 HEAD 정식 CI 별도 확인.
 - 실제 753거래일 ETF별 재고 및 empirical validation 미확인. 단계 4 계산 엔진 CI 완료, 단계 1 완료로 전체 정식 완료율 2/10(20%); 단계 2/3/5 부분 진행. 다음: 기존 Core hook 공유 예산/실패 격리/시장별 checkpoint 및 UI 연결의 소스 설계, 실제 paid 자료 검증 병행. Main 병합, 설치, 운영 API 게시 미실행.
+
+## 실행 기록 — Core 및 공통 UI 후보 연결
+- 이전 exact HEAD 35b192e16a478ff606c30e02acc553f449dbbd2d CI 3/3 SUCCESS (Node 47164187846, CodeQL 47164187939, Secret 47164187858).
+- 시장 selector 및 기존 ETF 단일 카드/섹터 overlay 재사용. READY+identity Dow만 활성, Russell disabled 유지. 7개 조합 실제 선택 조건 fixture PASS; USA 우선 gauge, Nasdaq+Dow는 Nasdaq gauge; 선택한 시장의 실제 날짜 행만 사용. 1D 일봉 시장 포함 시 비활성, 기존 디자인/공유 chart CSS 변경 0. 실제 브라우저 미검증.
+- 기존 runPaidUsR2StoredCycle finally 내 Nasdaq 이후 Dow 독립 lane. 추가 takeRemainingPaidCoreBudget/backfill/provider call 없음. 기존 Nasdaq의 753일 날짜 수집 재사용. Dow 별도 checkpoint marketparquet-paid/dow-last-run.json, onDowOutcome 제공. 운영 local-cycle 전체 교체 방지를 위해 기존 entrypoint 파일은 이번에 건드리지 않음. report.dow callback 실제 연결은 아직 미구현이며 보호 checkpoint와 별도. 필요성/최소 삽입을 운영 scope에서 판단.
+- 기존 Core 테스트 확장; 모의 함수 실제 본문 실행: 승인 config 부재·계산 성공/예외·checkpoint 실패·observer 실패 5/5 격리; UI 7조합, Dow 불가 fallback, 교육 페이지 분리 PASS. 실제 PC/D1 쓰기 0. 커밋 f2eb0749dc5f4d506b6f68dece5906846b374c18, 15a6556fe66db529b42fda91be4e903f79e59099, e7b7c7d2d8dc4b6ffada0496e71dcd49702f3da2, f575f82c357500f6cbdbae62537d32863110463f. 최신 HEAD CI/실제 운영 미검증.
+- 단계 1,4 완료 2/10(20%) 유지; 단계 5/6 소스 후보 연결, 정식 CI 및 실자료 검증 미완료. #1886 draft 유지. 다음: 정확 HEAD CI와 기존 운영 보호 경로에서 실제 4종 753세션/산식 적합성 검증, 필요한 기존 live observer 보완. 실제 자료 확보 및 계약 확정 전 Main 병합/설치/게시 금지. 신규 Workflow/DB/수집기 없음.
