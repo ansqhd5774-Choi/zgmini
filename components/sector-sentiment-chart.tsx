@@ -120,8 +120,14 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
   if(!compactSectorScores||dashboardSectorDefaultApplied.current||!latestSectorRow)return;
   const highest=legendSeries.at(0);
   if(!highest||typeof latestSectorRow[highest.id]!=='number'||!Number.isFinite(latestSectorRow[highest.id]))return;
-  dashboardSectorDefaultApplied.current=true;
-  setHidden(new Set(series.filter(({id})=>id!==highest.id).map(({id})=>id)));
+  // Apply the first asynchronous stored snapshot once, without a synchronous effect update.
+  let cancelled=false;
+  queueMicrotask(()=>{
+   if(cancelled||dashboardSectorDefaultApplied.current)return;
+   dashboardSectorDefaultApplied.current=true;
+   setHidden(new Set(series.filter(({id})=>id!==highest.id).map(({id})=>id)));
+  });
+  return ()=>{cancelled=true};
  },[compactSectorScores,latestSectorRow,legendSeries,series]);
  const shownSeries=series.filter(s=>!hidden.has(s.id));
  const rankedThemeEntries=showDashboardThemeScores?series.map((item,index)=>{
@@ -133,11 +139,16 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
  // Select the highest published score once, without overriding later manual toggles.
  useEffect(()=>{
   if(!showDashboardThemeScores||dashboardThemeDefaultApplied.current||!rankedThemeEntries.some(({score})=>score>=0))return;
-  dashboardThemeDefaultApplied.current=true;
-  const selected=new Set(rankedThemeEntries.filter(({score})=>score>=0).slice(0,1).map(({item})=>item.id));
-  setHidden(new Set(series.filter(({id})=>!selected.has(id)).map(({id})=>id)));
-  const list=legendRef.current;
-  if(list)list.scrollLeft=0;
+  let cancelled=false;
+  queueMicrotask(()=>{
+   if(cancelled||dashboardThemeDefaultApplied.current)return;
+   dashboardThemeDefaultApplied.current=true;
+   const selected=new Set(rankedThemeEntries.filter(({score})=>score>=0).slice(0,1).map(({item})=>item.id));
+   setHidden(new Set(series.filter(({id})=>!selected.has(id)).map(({id})=>id)));
+   const list=legendRef.current;
+   if(list)list.scrollLeft=0;
+  });
+  return ()=>{cancelled=true};
  },[showDashboardThemeScores,rankedThemeEntries,series]);
  const extrema=shownSeries.length===1?chartExtrema(visibleRows.map(row=>({date:row.date,value:row[shownSeries[0].id]}))):[];
  const heldRow=heldIndex===null?null:visibleRows[heldIndex];
