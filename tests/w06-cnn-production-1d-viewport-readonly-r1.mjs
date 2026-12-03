@@ -108,6 +108,15 @@ async function observeMarketSelection(page,context,viewport){
   await page.screenshot({path:output+'/home-usa-'+viewport.width+'.png'});
   if(out.api?.status==='READY'){
    try{await choose.click({timeout:10000});}catch{out.selection='NOT_ENABLED';}
+   // The same card must show both independently selected lines before solo Nasdaq.
+   if(await usa.locator('[data-us-market="nasdaq"][aria-pressed="true"]').count()){
+    await page.waitForFunction(()=>document.querySelectorAll('[data-testid="cnn-reference-panel"] .fg-chart-slot path.recharts-area-curve').length===2,undefined,{timeout:20000});
+    out.overlay=await dims('cnn-reference-panel');
+    out.overlay.lineCount=await usa.locator('.fg-chart-slot path.recharts-area-curve').count();
+    out.overlay.extremaCount=await usa.locator('.fg-chart-slot [class*="extremum"]').count();
+    await page.screenshot({path:output+'/home-overlay-'+viewport.width+'.png'});
+    await usa.locator('[data-us-market="usa"]').click();
+   }
    if(await page.getByTestId('nasdaq-fear-greed-panel').count()){
     await waitChart('nasdaq-fear-greed-panel');
     out.nasdaq=await dims('nasdaq-fear-greed-panel');
