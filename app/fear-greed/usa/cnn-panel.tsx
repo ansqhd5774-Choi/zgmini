@@ -499,7 +499,6 @@ function NasdaqMarketView({payload,period,onPeriodChange,selector,showBreadth}:{
   const end=Date.parse(payload.observationDate);
   const start=end-getMarketPeriodConfig(period).days*86400000;
   const data=payload.history.filter(point=>Date.parse(point.date)>=start&&Date.parse(point.date)<=end);
-  const all=payload.history.flatMap(point=>typeof point.score==="number"?[{date:point.date,time:Date.parse(point.date),score:point.score}]:[]);
   const valid=data.flatMap(point=>typeof point.score==="number"?[{date:point.date,time:Date.parse(point.date),score:point.score}]:[]);
   const axis=buildChartAxisTicks(valid,period);
   const stage=payload.score<25?"극단적 공포":payload.score<45?"공포":payload.score<=55?"중립":payload.score<=75?"탐욕":"극단적 탐욕";
@@ -507,7 +506,11 @@ function NasdaqMarketView({payload,period,onPeriodChange,selector,showBreadth}:{
   const dayDelta=typeof prior==="number"?payload.score-prior:null;
   const periodTarget=period==="1W"?subtractCalendarDays(payload.observationDate,7):
     subtractCalendarMonths(payload.observationDate,period==="1M"?1:period==="3M"?3:period==="6M"?6:12);
-  const baseline=historicalBaseline(all,periodTarget);
+  let baseline:number|null=null;
+  if(periodTarget!==null)for(const point of payload.history){
+    if(Date.parse(point.date)>periodTarget)break;
+    baseline=point.score;
+  }
   const periodDelta=baseline===null?null:payload.score-baseline;
   return <FearGreedCardShell
     className="usa-target-card"
@@ -526,7 +529,7 @@ function NasdaqMarketView({payload,period,onPeriodChange,selector,showBreadth}:{
       <div style={{flex:1,minHeight:0,width:"100%"}}>
         <MarketFearGreedChart
           showExtrema
-          showIsolatedPoints={valid.length===1}
+          showIsolatedPoints
           showLatestPointTouchTooltip
           color={fearGreedStateColor(stage)}
           data={data}
@@ -546,10 +549,10 @@ function NasdaqMarketView({payload,period,onPeriodChange,selector,showBreadth}:{
 
 export default function CnnPanel({ showEducation = false, showBreadth = false }: { showEducation?: boolean; showBreadth?: boolean }) {
   const {payload,loading}=useStoredIndex<IndexPayload>("/api/fear-greed");
-  const {payload:nasdaqPayload}=useStoredIndex<NasdaqPublicPayload>("/api/fear-greed/nasdaq",null,!showEducation);
+  const {payload:nasdaqPayload,error:nasdaqError}=useStoredIndex<NasdaqPublicPayload>("/api/fear-greed/nasdaq",null,!showEducation);
   const [selectedMarket,setSelectedMarket]=useState<SelectedUsMarket>("usa");
   const [nasdaqPeriod,setNasdaqPeriod]=useState<MarketPeriod>(DEFAULT_MARKET_PERIOD);
-  const nasdaqReady=nasdaqPayload?.status==="READY"&&nasdaqPayload.market==="nasdaq"&&nasdaqPayload.revision==="NASDAQ_FG_R1";
+  const nasdaqReady=nasdaqError===null&&nasdaqPayload?.status==="READY"&&nasdaqPayload.market==="nasdaq"&&nasdaqPayload.revision==="NASDAQ_FG_R1";
   const activeMarket=!showEducation&&selectedMarket==="nasdaq"&&nasdaqReady?"nasdaq":"usa";
   const [selectedPeriod, setSelectedPeriod] = useState<UsaPeriod>(DEFAULT_MARKET_PERIOD);
   // In 1D the chart always uses actual CNN source observations in 1-minute buckets.
