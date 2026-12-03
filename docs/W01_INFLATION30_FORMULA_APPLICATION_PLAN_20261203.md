@@ -171,6 +171,11 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - 제어 [#5622](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5622) exact HEAD 509d111fe7d090abf89ed4b053aaa5d44e010d84 CI 3/3 SUCCESS (47155403105,47155402983,47155402971), Main squash 068b9c553d594ca5dafea21f15b5bc5c19739759, scope blob 14a09b4b4b433ab7605ce71c87565c5915423f2b 재조회 일치. scope approvals/writer-preimage/w01-infl19-reader-compat-20261204.json, raw SHA256 5369d6a0b50fa3d7b2a5e03140db0b11acd57383e0540ed99daaeef51e677d35.
 - [#5624 실제 A 요청](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5624) 생성 및 readback, pc-job 라벨, requestId pc-w01-1832-infl19-reader-preimage-20261204-01, 정확 후보 b8008a55 및 scope 연결. 기존 #5602 성공과 동일한 계약. 접수 시점 open, 댓글 없음; 실행/결과 미확인. 다음은 동일 #5624 결과/JSON/TXT 회수, 실제 execution SHA로 기존 1파일 효과 명세 구성 및 정규 독립 B 단회 적용. 과거 A/B 재실행 금지. 실제 30개 READY/저장/게시 미완료, 2/5(40%) 유지.
 
+## 2026-12-04 #5624 A 영수증 및 1파일 효과 연결
+- #5624 동일 requestId에 seat2/run47156000931 및 seat1/run47156003035 공개 PASS 반환, 원격 JSON/TXT 4/4 대조. actualExecutionSha f26d3c07ee4db79270659e4b048592904bbf6537 일치. 공개 SUMMARY_ONLY이며 원본 파일 해시/보호 상태는 기존 B의 로컬 원장 결합으로 확인한다. 요청은 단회 제출했고 두 결과가 회수되었으며 A 재요청하지 않음.
+- 기존 #5603/#5604 1파일 성공 효과 계약 그대로 [#5625](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5625) 생성, exact HEAD 4f3ee406e41b14997a981ae481e64611cc6c406a, 파일 1개 approvals/writer-effects/w01-infl19-reader-compat-20261204.json, blob bee979030de54258fb2276c3dd86289d2c486545, raw SHA256 662f761814559b5b7def43666f986d1a95575f0b519b5e1d02aa9df2f9fdb765. 후보 b8008a55 및 #5624 실제 실행 SHA를 고정. 후보 AFTER SHA256은 앞선 원장과 동일. 준비 명세이고 운영 설치 완료 아님.
+- 다음 #5625 CI/병합/원격 동일 해시 확인 후 기존 #5604 독립 B 계약으로 단회 요청. 설치 영수증과 실제 계산을 분리하며 2/5 유지.
+
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
