@@ -309,6 +309,12 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - 공개 후보 #24/#28/#29 모두 READY/2026-09-01, 13점 공개 history. sourceStoredAt 각각 2026-11-16T10:30:02.905Z / 2026-11-22T11:05:08.555Z / 2026-11-07T22:40:02.928Z, 과거 #2716과 일치. 공개 13점은 전체 저장량이 아님. #28 신규 역사 보완/10월 저장 및 30 READY 아직 미입증. #5658 29/30(96.7%) 유지, 전체 2/5(40%).
 - 다음: 기존 정상 Census 수집이 실제 적격 시각(07:00 KST) 이후 실행됐는지 새 checkpoint/공개 sourceStoredAt 및 Writer 결과로 검증. 시각 경과 자체는 성공 아님. #28 잔존 시 실제 실패 조건(신규 수집 실패/역사 보완 미실행/3계열 정렬 표본)만 특정, 기존 보호 경로 또는 최소 호환 진단; 새 Gate·강제 호출·공급자 변경·설치 반복 금지. 성공 시 기존 w01-public-v2-readonly 및 API/UI 검증. 동일 공개 진단 PR/GET 반복 금지(신규 상태 전진 증거가 있을 때만 필요한 새 조회).
  
+## 2026-12-04 정규 적격 시각 해석 정정
+- Core bridge matchingEvent/planInflationCandidateCoreDue 실제 조건: 07:00 KST는 12/03 신규 발표 event의 적격 시각만 의미한다. #1901 실제 공개 달력에 11/03 이전 event도 존재. 이전 event가 미처리이고 동일 event cooldown·인증·수집 승인 등의 조건을 통과하면 07:00 전에도 기존 정규 수집 가능. #2716 당시 LEGACY_PARSER_RECOVERY checkpoint를 현재 checkpoint로 가정하지 않는다.
+- 04:36:54 KST 조건 시뮬레이션(실제 PC 실행 아님): 과거 legacy processed/attempted 상태를 가정하면 11/03 DUE, 11/03 정상 processed 상태 가정 시 SKIP, 동일 11/03 최근 attempt 가정 시 SKIP; 07:00 신규 12/03 DUE(승인·키·일정 상태 유효 가정). 현재 실제 eventKey/attempt/인증 미회수. 따라서 07:00 전 수집 불가 또는 07:00 수집 성공 보장으로 표현하지 않는다.
+- 기존 [#5605 결과 원본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/pc-process-inventory-47127484248-1-operating.json) 재조회: 과거 로컬 current/day/파일 해시 및 시각 일치, D1 current/day 존재, API/Writer 조회 성공; V2 version/READY/연결만 미충족. 조회기 자체의 실패가 아니다. 실제 V2 신규 결과에만 재사용.
+- 다음 실제 신규 #28 저장/Writer checkpoint 확인, 미산출 원인만 해결. 동일 공개 조회·설치·수집 요청 반복 없음. 현재 29/30, 2/5. 기존 수집기·예약·산식 및 공개 범위 변경 없음.
+
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
