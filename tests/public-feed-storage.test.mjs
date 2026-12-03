@@ -82,7 +82,8 @@ test('removed regional feeds have no polling or public routes while CNN and Kore
  const cnnPanel=readFileSync(new URL('../app/fear-greed/usa/cnn-panel.tsx',import.meta.url),'utf8');
  assert.match(cnnPanel,/PaidUsBreadthR2Panel period=\{selectedPeriod\}/);
  const paidUi=readFileSync(new URL('../app/market-breadth-paid-r2-panel.tsx',import.meta.url),'utf8');
- assert.match(paidUi,/\/api\/market-breadth\?market=usa&phase=confirmed-r2/);
+ assert.match(paidUi,/\/api\/market-breadth-r2-history\?market=usa/);
+ assert.doesNotMatch(paidUi,/\/api\/market-breadth\?market=usa&phase=confirmed-r2/);
  assert.doesNotMatch(paidUi,/MARKETPARQUET_PAID_SPLIT_ADJUSTED_DAILY/);
  const paidContract=readFileSync(new URL('../worker/us-breadth-paid-r2-contract.mjs',import.meta.url),'utf8');
  const paidReader=readFileSync(new URL('../worker/us-breadth-paid-r2-public.mjs',import.meta.url),'utf8');
