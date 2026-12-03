@@ -9,7 +9,7 @@ const cycle=fs.readFileSync(
 
 test('US paid R2 uses existing Core publish lane after paid storage, no new Task',()=>{
   assert.match(core,/if\(lane==='core'&&process\.argv\.includes\('--publish'\)\)\{/);
-  assert.match(core,/runPaidUsR2StoredCycle\(base,\{publish:true\}\)/);
+  assert.match(core,/runPaidUsR2StoredCycle\(base,\{publish:true,onNasdaqOutcome:outcome=>\{nasdaqOutcome=outcome;\}\}\)/);
   assert.match(core,/US_BREADTH_PAID_R2/);
   assert.ok(core.indexOf("collectPaidCurrent(base)")<
     core.indexOf("runPaidUsR2StoredCycle(base"));
@@ -30,7 +30,7 @@ test('R2 Archive backfill reuses current Core paid collector budget and only pub
   assert.match(core,/PAID_R2_CURRENT_COLLECTION_UNVERIFIED/);
   const historical=core.indexOf('planStoredPaidUsR2Backfill(base)');
   const current=core.indexOf('paidCurrentResult=await collectPaidCurrent(base)');
-  const derived=core.indexOf('runPaidUsR2StoredCycle(base,{publish:true})');
+  const derived=core.indexOf('runPaidUsR2StoredCycle(base,{publish:true,onNasdaqOutcome:');
   assert.ok(current>=0&&current<historical&&historical<derived);
   assert.equal(core.includes('--us-breadth-paid-r2-backfill'),false);
   assert.match(cycle,/export function checkApprovedPcRuntime\(base\)/);
@@ -44,4 +44,12 @@ test('unapproved Writer is checked before 250-day source scan',()=>{
   assert.match(cycle,/connection\?\.plan!=='full'/);
   assert.match(cycle,/config\.source!==source/);
   assert.match(cycle,/US_PAID_R2_LATEST_SESSION_NOT_STORED/);
+});
+
+test('existing Core report keeps Nasdaq outcome independent of collection and publication exit status',()=>{
+ assert.match(core,/report\.nasdaq=nasdaqOutcome;/);
+ assert.match(core,/status:publication\.status===0\?\(publicationPolicy\.collectionDegraded\?'COMPLETE_WITH_COLLECTION_GAPS':'COMPLETE'\):'PUBLICATION_NOT_VERIFIED'/);
+ assert.match(core,/if\(publication\.status!==0\)process\.exitCode=1;/);
+ assert.match(core,/SKIPPED_KOREA_LANE/);
+ assert.match(core,/SKIPPED_READONLY_LANE/);
 });
