@@ -25,10 +25,11 @@ test('sorts the whole list before rendering, including zero and missing, without
  assert.equal(model.companyTone(100),'120');
  assert.equal(model.companyTone(null),'210');
 });
-test('renders sorted full-card links, centered identity slots, no shortcut buttons or fake logo',()=>{
+test('renders sorted non-interactive cards without detail links or shortcut buttons',()=>{
  const html=renderToStaticMarkup(React.createElement(Directory,{entries:input}));
- const hrefs=[...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
- assert.deepEqual(hrefs,['/companies/HIGH/','/companies/MID/','/companies/LOW/','/companies/ZERO/','/companies/MISSING/']);
+ const names=[...html.matchAll(/<strong>([^<]+)<\/strong>/g)].map(m=>m[1]);
+ assert.deepEqual(names,['엔비디아','버크셔 해서웨이','리비안','영점','미제공']);
+ assert.doesNotMatch(html,/<a\s|href=/);
  assert.match(html,/<strong>엔비디아<\/strong>/);
  assert.match(html,/<span class="zg-company-score">0\.0<\/span>/);
  assert.match(html,/<span class="zg-company-score">—<\/span>/);
