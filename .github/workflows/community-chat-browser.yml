@@ -93,6 +93,11 @@ on:
       - 'tests/ci-browser-tools.test.mjs'
       - '.github/workflows/community-chat-browser.yml'
   workflow_dispatch:
+    inputs:
+      verify_w06_production:
+        description: 'Explicit W06 live acceptance (read-only)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -241,6 +246,7 @@ jobs:
         run: tail -n 120 /tmp/zgmini-chat-vite.log || true
 
   w06-production-readonly:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_w06_production }}
     # Independent live acceptance: preserve failure and evidence without
     # conflating the local UI job with the deployed data state.
     runs-on: ubuntu-24.04
