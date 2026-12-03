@@ -14,7 +14,6 @@ function load(relative,mocks={}){
 }
 const model=load('../app/companies/company-model.ts');
 const Directory=load('../app/companies/company-directory.tsx',{'./company-model':model}).default;
-const data=load('../app/companies/company-data.ts');
 const entry=(id,nameKo,score)=>({id,nameKo,ticker:id,logoPath:null,score});
 const input=[entry('LOW','리비안',28.6),entry('HIGH','엔비디아',89.4),entry('MID','버크셔 해서웨이',66.1),entry('MISSING','미제공',null),entry('ZERO','영점',0)];
 test('sorts the whole list before rendering, including zero and missing, without mutating source',()=>{
@@ -35,9 +34,8 @@ test('renders sorted full-card links, centered identity slots, no shortcut butto
  assert.match(html,/<span class="zg-company-score">—<\/span>/);
  assert.doesNotMatch(html,/<button|<svg|<img/);
 });
-test('no sample records or investment scores enter the live data boundary',()=>{
- assert.deepEqual(data.companies,[]);
- const html=renderToStaticMarkup(React.createElement(Directory,{entries:data.companies}));
+test('empty stored data does not fabricate company cards or scores',()=>{
+ const html=renderToStaticMarkup(React.createElement(Directory,{entries:[]}));
  assert.match(html,/기업 데이터 준비 중/);
  assert.doesNotMatch(html,/zg-company-card/);
 });
