@@ -7,10 +7,10 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 
 function load(relative,mocks={}){
- const file=new URL(relative,import.meta.url),module={exports:{}},require=createRequire(file);
+ const file=new URL(relative,import.meta.url),loadedModule={exports:{}},require=createRequire(file);
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:require(id),module,module.exports);
- return module.exports;
+ new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:require(id),loadedModule,loadedModule.exports);
+ return loadedModule.exports;
 }
 const model=load('../app/companies/company-model.ts');
 const Directory=load('../app/companies/company-directory.tsx',{'./company-model':model}).default;
