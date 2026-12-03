@@ -87,7 +87,16 @@ jobs:
       # Regression includes the synthetic D1 data contract (ci-data-contract-r2.test.mjs).
       - name: Regression tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
-        run: node --test tests/*.test.mjs
+        env:
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: |
+          node --test tests/*.test.mjs
+          # Advisory only: full regression above is the sole required test result.
+          if timeout --signal=TERM --kill-after=1s 12s node scripts/ci-impact-shadow.mjs; then
+            :
+          else
+            echo 'CI_IMPACT_SHADOW unavailable; full regression preserved'
+          fi
       - name: PC publication recovery tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node --test scripts/pc-writer/publication-guard.test.mjs scripts/pc-writer/korea-publication.test.mjs scripts/pc-writer/local-db.test.mjs scripts/pc-writer/inflation-causal-candidate-census-m3.test.mjs scripts/pc-writer/EARNINGS_R4_C_READ_MODEL_PREVIEW_READONLY.test.mjs
