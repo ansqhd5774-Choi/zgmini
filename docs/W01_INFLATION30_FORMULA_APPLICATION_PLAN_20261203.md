@@ -289,6 +289,10 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 ## 2026-12-04 #5655 실제 A 결과 — 설치 전 Writer checkpoint
 - [#5655](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5655#issuecomment-7388616892) PASS, actualExecutionSha f26d3c07ee4db79270659e4b048592904bbf6537. writer at 03:39:36.514 KST / source 791472fbc942d420fb5d6ed4c6015e2b5703ab61, W01 PARTIAL missing 19/28 / ALIGNED_YOY_OR_REFERENCE_UNAVAILABLE. #5654 요청 claim 03:42:02 KST 및 신규 installed overlay f79b187d07d5a7c4ed7bf9d74a168c0cf189eaae와 대조: 이 Writer는 명백히 설치 전 결과, #19 수정 실패 또는 정상화로 판정하지 않는다. #5655 단회 조회 CLOSED/completed. 정규 실행이 신규 overlay checkpoint를 기록한 뒤 확인. 동일 설치 및 동일 조건 조회 반복 금지. #28 07:00 KST 이후 정규 발표 수집 관측. 2/5(40%), 마지막 실제 28/30 유지.
  
+## 2026-12-04 #5656 실제 checkpoint 재조회
+- [#5656](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5656#issuecomment-7388672694) 설치 이후 03:46:45 KST 단회 접수, A PASS / actualExecutionSha f26d3c07ee4db79270659e4b048592904bbf6537. Writer at 03:39:36.514 KST / source 791472fbc942d420fb5d6ed4c6015e2b5703ab61, PARTIAL missing 19/28, ALIGNED_YOY_OR_REFERENCE_UNAVAILABLE. #5655와 동일 설치 이전 checkpoint. #5656 CLOSED/completed. 신규 overlay f79b187d07d5a7c4ed7bf9d74a168c0cf189eaae 실행 미입증, 재설치/동일 조건 A 반복 금지.
+- 본체 #1832 현행 실행점에 #5654 설치 성공 및 후속 검증 범위 갱신. 2/5(40%), 마지막 실제 28/30. 다음은 기존 정상 Core/Writer 실행의 신규 checkpoint 관측, #28 07:00 KST 이후 적격 정규 수집·저장·계산 결과 대조. 임의 강제 실행/예약 추가 없음. 기존 결과 보존.
+ 
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
