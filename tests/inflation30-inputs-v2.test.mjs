@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {nativeInflationInput,selectInflation30SnapshotsAsOf,normalizeInflation30InputsV2,calculateInflation30HistoryV2,INFLATION30_MIXED_METHOD} from '../lib/market-score/inflation30-inputs-v2.mjs';
+import {INFLATION30_WEIGHTS} from '../lib/market-score/inflation30-v1.mjs';
+import {INFLATION_CAUSAL_19} from '../lib/inflation-causal-public-catalog.mjs';
+import {INFLATION_CANDIDATES_7} from '../lib/inflation-causal-candidates-public-7-catalog.mjs';
+const MS=86400000;
+const NATIVE={"2":{"series":"EMM_EPMR_PTE_NUS_DPG","frequency":"WEEKLY"},"3":{"series":"DHHNGSP","frequency":"DAILY"},"18":{"series":"DTWEXBGS","frequency":"DAILY"}};
+const fixture=(weekly=false)=>{let arr=[];for(let t=Date.UTC(2019,0,1),i=0;t<=Date.UTC(2026,11,2);t+=MS,i++){let d=new Date(t);if(weekly?d.getUTCDay()===1:[1,2,3,4,5].includes(d.getUTCDay()))arr.push({date:d.toISOString().slice(0,10),value:100+i/300+Math.sin(i/37)*4})}return arr};
+const now=Date.parse('2026-12-03T00:00:00Z'),daily=fixture(),weekly=fixture(true);
+const src=(id,observations,sourceStoredAt="2026-12-02T23:00:00Z")=>({series:NATIVE[id].series,observations,sourceStoredAt});
+test('daily and weekly use independent latest dates and comparable annual change',()=>{
+ const d=nativeInflationInput(src('3',daily),'3',now),w=nativeInflationInput(src('2',weekly),'2',now);
+ assert.equal(d.row.status,'READY');assert.equal(d.row.observationDate,'2026-12-02');
+ assert.equal(w.row.status,'READY');assert.equal(w.row.observationDate,'2026-11-30');
+ const p=weekly.at(-1),prev=weekly.find(v=>v.date===new Date(Date.parse(p.date)-364*MS).toISOString().slice(0,10));
+ assert.equal(w.row.yoy,100*(p.value/prev.value-1));
+});
+test('no future release or future snapshot; same input until release',()=>{
+ const s=src('18',[...daily,{date:'2026-12-03',value:999,availableAt:'2026-12-03T22:00:00Z'}]);
+ assert.deepEqual(nativeInflationInput(s,'18',now),nativeInflationInput(s,'18',now+3600000));
+ assert.equal(nativeInflationInput(s,'18',now).row.observationDate,'2026-12-02');
+ assert.equal(nativeInflationInput(src('3',daily,'2026-12-04T00:00:00Z'),'3',now).row,null);
+});
+test('weekly exact annual lag required; genuine missing input remains missing',()=>{
+ const lag=new Date(Date.parse(weekly.at(-1).date)-364*MS).toISOString().slice(0,10);
+ assert.equal(nativeInflationInput(src('2',weekly.filter(v=>v.date!==lag)),'2',now).reason,'NATIVE_YEAR_COMPARISON_UNAVAILABLE');
+});
+test('as-of snapshot selection does not backdate revised data',()=>{
+ const a=src('3',daily.slice(0,-2),'2026-12-01T00:00:00Z'),b=src('3',daily,'2026-12-03T01:00:00Z');
+ assert.equal(selectInflation30SnapshotsAsOf({'3':[b,a]},now)['3'],a);
+ assert.equal(selectInflation30SnapshotsAsOf({'3':[b]},now)['3'],undefined);
+});
+test('full mixed frequency 30 factors, different monthly and quarterly vintages, weights unchanged',()=>{
+ const monthly=Array.from({length:203},(_,i)=>({date:new Date(Date.UTC(2010,i,1)).toISOString().slice(0,10),value:100+i/3+Math.sin(i)*2}));
+ const sources={};
+ const series={corePce:'PCEPILFE',coreCpi:'CPILFESL',cpi:'CPIAUCSL',inflationExpectations:'EXPINF5YR',headlinePce:'PCEPI'};
+ const put=(id,name,observations)=>{sources[id]={series:name,observations,sourceStoredAt:'2026-12-02T23:00:00Z'};};
+ for(const [id,name] of Object.entries(series))put(id,name,monthly.slice(0,id==='corePce'?201:203).map(r=>({...r,value:id==='inflationExpectations'?2+Math.sin(r.value):r.value+(name.includes('CPI')?2:0)})));
+ for(const m of [...INFLATION_CAUSAL_19,...INFLATION_CANDIDATES_7]){
+  let obs=m.id==='2'?weekly:['3','18'].includes(m.id)?daily:['13','14'].includes(m.id)?monthly.filter(r=>[1,4,7,10].includes(Number(r.date.slice(5,7)))):monthly;
+  if(m.id==='31')obs=monthly.map(r=>({...r,value:3+Math.sin(r.value)}));
+  if(m.id==='21')obs=monthly.map(r=>({...r,value:Math.sin(r.value)}));
+  if(['26','29','24','28'].includes(m.id))obs=obs.map((r,i)=>({...r,value:r.value+Number(m.id)/9*Math.sin(i/5+Number(m.id))}));
+  put(m.id,m.series,obs);
+ }
+ const out=normalizeInflation30InputsV2({sources,asOf:'2026-12-03',now});
+ assert.equal(out.result.status,'READY',JSON.stringify(out.reasons));
+ assert.equal(out.result.methodologyVersion,INFLATION30_MIXED_METHOD);
+ assert.equal(out.result.indicators.length,30);
+ assert.equal(Object.values(INFLATION30_WEIGHTS).reduce((a,b)=>a+b,0),100);
+ assert.equal(out.rows['3'].observationDate,'2026-12-02');
+ assert.equal(out.rows['2'].observationDate,'2026-11-30');
+ assert.notEqual(out.rows.corePce.observationDate,out.rows.cpi.observationDate);
+ const histories=Object.fromEntries(Object.entries(sources).map(([id,s])=>[id,[s]]));
+ const trend=calculateInflation30HistoryV2({evaluationDates:['2026-12-01','2026-12-02','2026-12-03'],histories,now});
+ assert.equal(trend[0].value,null);assert.equal(trend[1].value,out.result.score);assert.equal(trend[2].value,out.result.score);
+});
