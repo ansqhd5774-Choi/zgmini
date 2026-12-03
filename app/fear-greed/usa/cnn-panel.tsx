@@ -523,7 +523,7 @@ function NasdaqMarketView({payload,period,onPeriodChange,selector,showBreadth}:{
       dateLabel:"데이터 기준일",date:dateLabel(payload.observationDate),source:"ZGMINI · MarketParquet"}}
     score={{value:payload.score.toFixed(1),state:stage,caption:"",variant:"hero",dayDelta,periodDelta,
       periodLabel:periodComparisonLabels[period],metaDate:dateLabel(payload.observationDate),comparisonAriaLabel:"나스닥 공포탐욕 변화량"}}
-    period={<MarketPeriodControls activeKey={period} onChange={onPeriodChange} ariaLabel="나스닥 지수 기간 선택"/>}
+    period={<MarketPeriodControls<UsaPeriod> activeKey={period} onChange={value=>{if(value!=="1D")onPeriodChange(value);}} ariaLabel="나스닥 지수 기간 선택" includeOneDay disableOneDay/>}
     chart={<div style={{display:"flex",flexDirection:"column",height:"100%",minHeight:0,width:"100%"}}>
       {selector}
       <div style={{flex:1,minHeight:0,width:"100%"}}>
