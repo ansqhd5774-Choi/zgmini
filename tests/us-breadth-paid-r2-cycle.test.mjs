@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {runPaidUsR2StoredCycle,readyPaidUsR2FullYearPublication,nasdaqCoreOutcome}
+import {runPaidUsR2StoredCycle,readyPaidUsR2FullYearPublication,nasdaqCoreOutcome,dowCoreOutcome}
   from '../scripts/pc-writer/us-breadth-paid-r2-cycle.mjs';
 
 const dates=['2026-11-18','2026-11-19','2026-11-20'];
@@ -100,7 +100,7 @@ test('Core public-year gate precedes private output and D1 promotion',()=>{
 test('optional ETF lane cannot be suppressed by a stock calculation exception or unknown download budget',()=>{
   const source=fs.readFileSync(new URL('../scripts/pc-writer/us-breadth-paid-r2-cycle.mjs',import.meta.url),'utf8');
   const wrapper=source.slice(source.indexOf('export async function runPaidUsR2StoredCycle('));
-  assert.match(wrapper,/try\{\s*return await runPaidUsR2StoredCycleImpl\(base,options\);\s*\}finally\{\s*if\(options\.publish===true&&options\.store==null\)await runOptionalNasdaq\(base,options\);/);
+  assert.match(wrapper,/try\{\s*return await runPaidUsR2StoredCycleImpl\(base,options\);\s*\}finally\{\s*if\(options\.publish===true&&options\.store==null\)\{\s*try\{await runOptionalNasdaq\(base,options\);\}\s*finally\{await runOptionalDow\(base,options\);\}/);
   assert.match(wrapper,/if\(Number\.isSafeInteger\(budget\)&&budget>0&&budget<=40\)\{/);
   assert.match(wrapper,/BUDGET_UNVERIFIED_NO_COLLECTION/);
   assert.doesNotMatch(wrapper,/if\(budget===null[^\n]*return/);
@@ -136,4 +136,25 @@ test('Core outcome is bounded and strips raw details, unrecognized statuses and 
   {nonBlocking:true,status:'ETF_FG_INPUTS_INCOMPLETE',backfillStatus:'PARTIAL',downloaded:3,missingDates:700,ready:0,d1Writes:0});
  assert.deepEqual(nasdaqCoreOutcome({status:'SECRET',downloaded:41,missing:-1},
   {status:'SECRET',ready:251,d1Writes:2}),{nonBlocking:true,status:'NASDAQ_ETF_OUTCOME_UNVERIFIED',backfillStatus:null,downloaded:null,missingDates:null,ready:null,d1Writes:null});
+});
+
+test('Dow reads the shared ETF archive without a second budget or collection request',()=>{
+ const source=fs.readFileSync(new URL('../scripts/pc-writer/us-breadth-paid-r2-cycle.mjs',import.meta.url),'utf8');
+ const lane=source.slice(source.indexOf('async function runOptionalDow('));
+ assert.match(lane,/calculation=await runPaidEtfDowCycle/);
+ assert.doesNotMatch(lane,/takeRemainingPaidCoreBudget|backfillPaidEtfMarketHistory|collectPaidDaily/);
+ assert.match(lane,/dow-last-run\.json/);
+});
+test('Dow missing runtime reports independently and never changes stock or Nasdaq results',async t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-dow-core-outcome-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const dow=[],nasdaq=[];
+ const result=await runPaidUsR2StoredCycle(root,{publish:true,onNasdaqOutcome:r=>nasdaq.push(r),onDowOutcome:r=>dow.push(r)});
+ assert.equal(result.status,'US_PAID_R2_PC_CONFIG_UNAVAILABLE');
+ assert.equal(nasdaq.length,1);assert.equal(dow.length,1);
+ assert.equal(dow[0].status,result.status);assert.equal(dow[0].d1Writes,0);
+ assert.deepEqual(fs.readdirSync(root),[]);
+ const second=await runPaidUsR2StoredCycle(root,{publish:true,onDowOutcome:()=>{throw Error('observer');}});
+ assert.deepEqual(second,result);assert.deepEqual(fs.readdirSync(root),[]);
+ assert.equal(dowCoreOutcome({status:'SECRET',score:9}).status,'DOW_ETF_OUTCOME_UNVERIFIED');
 });
