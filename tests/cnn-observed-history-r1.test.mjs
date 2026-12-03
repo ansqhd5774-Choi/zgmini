@@ -78,7 +78,7 @@ test('US-only 1D button and observed ranges reuse the current chart; Korea gets 
  const shared=read('app/market-card-shared.ts');
  const css=read('app/globals.css');
  const store=read('worker/public-feed-store.mjs');
- assert.match(cnn,/<MarketPeriodControls[\s\S]*?includeOneDay\s*\/>/);
+ assert.match(cnn,/<MarketPeriodControls\s+activeKey=\{selectedPeriod\}[\s\S]*?\bincludeOneDay\b\s*(?:disableOneDay=\{[^}]+\}\s*)?\/>/);
  assert.match(cnn,/observedRanges=\{observedRanges\}/);
   // A real 1D minute bucket comes from CNN observedAt, never PC checkedAt.
   assert.match(cnn,/windowMinutes:1440/);
