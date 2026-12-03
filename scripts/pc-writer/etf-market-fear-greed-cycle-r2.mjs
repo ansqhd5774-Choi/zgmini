@@ -20,7 +20,7 @@ const DOW_PUBLICATION=Object.freeze({market:'dow',key:DOW_FG_PUBLIC_KEY,schema:'
 export async function runPaidEtfNasdaqCycle(base,options={}){
  return runPaidEtfCycle(base,NASDAQ_PUBLICATION,options);
 }
-// Candidate entrypoint only. The existing scheduled Core still invokes Nasdaq.
+// Dow entrypoint uses the same approved runtime and existing shared Core archive.
 export async function runPaidEtfDowCycle(base,options={}){
  return runPaidEtfCycle(base,DOW_PUBLICATION,options);
 }
