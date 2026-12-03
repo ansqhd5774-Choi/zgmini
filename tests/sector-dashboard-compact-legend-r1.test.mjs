@@ -86,8 +86,17 @@ test('sector and theme hover share the Korea 92px tooltip and expand only for mu
 });
 
 test('chart keeps full plotting width while single-series extremes remain available',()=>{
- assert.match(chart,/margin=\{\{top:6,right:12,bottom:0,left:0\}\}/);
- assert.match(chart,/fontSize=\{11\} width=\{32\} tickMargin=\{5\}/);
+ // Keep the existing sector dimensions contract while verifying the opt-in US layout.
+ const margin=chart.match(/const plotMargin=(.*);/);
+ const axis=chart.match(/const axisWidth=(.*);/);
+ assert.ok(margin&&axis,'chart geometry expressions must exist');
+ const geometry=new Function('embeddedMarket','mobileAxisRight','return {margin:'+margin[1]+',axisWidth:'+axis[1]+'}');
+ assert.deepEqual(geometry(false,false),{margin:{top:6,right:12,bottom:0,left:0},axisWidth:32});
+ assert.deepEqual(geometry(false,true),geometry(false,false));
+ assert.deepEqual(geometry(true,false),{margin:{top:6,right:14,bottom:4,left:0},axisWidth:28});
+ assert.deepEqual(geometry(true,true),{margin:{top:10,right:6,bottom:0,left:8},axisWidth:28});
+ assert.match(chart,/<LineChart[^>]*margin=\{plotMargin\}/);
+ assert.match(chart,/<YAxis[^\n]*fontSize=\{embeddedMarket\?9:11\}[^\n]*\{tickMargin:5\}[^\n]*width=\{axisWidth\}/);
  assert.match(chart,/const extrema=shownSeries\.length===1\?/);
  assert.match(chart,/ReferenceDot key=\{'extreme-'/);
  assert.doesNotMatch(chart,/ChartCurrentPoint|currentPoint|zg-chart-current|usePlotArea/);
