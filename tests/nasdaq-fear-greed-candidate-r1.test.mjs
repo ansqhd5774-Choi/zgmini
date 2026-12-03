@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {collectPaidDaily,paidDates} from '../scripts/pc-writer/marketparquet-paid-store.mjs';
-import {ETF_FG_REVISION,METRICS,marketEtfSymbols,requiredEtfSessions,computeEtfMarketRaw,normalizeEtfMarketScore,calculateEtfMarketHistory} from '../lib/etf-market-fear-greed-r2.mjs';
+import {ETF_FG_REVISION,marketEtfRevision,METRICS,marketEtfSymbols,requiredEtfSessions,computeEtfMarketRaw,normalizeEtfMarketScore,calculateEtfMarketHistory} from '../lib/etf-market-fear-greed-r2.mjs';
 import {planPaidEtfMarketHistory,calculateStoredEtfMarketHistory,backfillPaidEtfMarketHistory} from '../scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs';
 import {projectNasdaqStoredScore} from '../worker/nasdaq-fg-public-r1.mjs';
 const symbols=marketEtfSymbols();
@@ -112,4 +112,48 @@ test('missing provider dates remain incomplete after the offered subset is exhau
  }};
  const result=await backfillPaidEtfMarketHistory('fixture',{now,budget:3,store});
  assert.equal(result.status,'PARTIAL');assert.equal(result.missing,1);assert.equal(result.downloaded,1);
+});
+
+test('Dow candidate has isolated symbols and revision with the intended risk direction',()=>{
+ const ds=marketEtfSymbols('dow');
+ assert.deepEqual(ds,['DIA','EDOW','DJD','IEF']);
+ assert.equal(marketEtfRevision('dow'),'DOW_ETF_FG_R1');
+ assert.equal(marketEtfRevision(),ETF_FG_REVISION);
+ assert.throws(()=>marketEtfSymbols('russell'),/ETF_MARKET_UNREGISTERED/);
+ const dates=plan.sessions.slice(-252);
+ const observations=new Map(dates.map((date,i)=>[date,{
+  DIA:{close:100+i,volume:1000},EDOW:{close:100+i*2,volume:1000},
+  DJD:{close:100,volume:1000},IEF:{close:100,volume:1000}
+ }]));
+ const raw=computeEtfMarketRaw(windowFor(dates,observations),'dow');
+ assert.ok(raw.riskAppetite>0&&raw.participationProxy>0&&raw.safeHaven>0);
+ for(let i=0;i<dates.length;i++)observations.get(dates[i]).DJD.close=100+i*3;
+ assert.ok(computeEtfMarketRaw(windowFor(dates,observations),'dow').riskAppetite<0);
+ assert.equal(computeEtfMarketRaw(windowFor(dates,observations),'nasdaq'),null);
+ delete observations.get(dates.at(-1)).DJD;
+ assert.equal(computeEtfMarketRaw(windowFor(dates,observations),'dow'),null);
+});
+test('Dow candidate shares the paid archive but never promotes fixture results to public',async()=>{
+ const ds=marketEtfSymbols('dow'),dates=plan.sessions;
+ const observations=new Map(dates.map(date=>[date,Object.fromEntries(ds.map(s=>[s,{close:100,volume:1000}]))]));
+ const first=calculateEtfMarketHistory({market:'dow',sessions:dates.slice(0,504),observations,outputDays:1});
+ assert.equal(first.ready,1);assert.equal(first.points[0].score,50);
+ assert.equal(calculateEtfMarketHistory({market:'dow',sessions:dates.slice(0,503),observations,outputDays:1}).reason,'INSUFFICIENT_SESSIONS');
+ const result=calculateEtfMarketHistory({market:'dow',sessions:dates,observations});
+ assert.equal(result.revision,'DOW_ETF_FG_R1');assert.equal(result.ready,250);
+ assert.ok(result.points.every(p=>p.score===50));assert.equal(result.publicationAllowed,false);
+ observations.delete(dates.at(-1));
+ assert.equal(calculateEtfMarketHistory({market:'dow',sessions:dates,observations}).ready,249);
+ let reads=0;
+ const store={paidDates:()=>dates,readPaidEtfSeries:async(_base,input)=>{
+  reads++;assert.deepEqual(input.symbols,ds);assert.deepEqual(input.dates,dates);
+  return {source:'MARKETPARQUET_PAID',priceMode:'SPLIT_ADJUSTED_DAILY_CLOSE',
+   proofs:dates.map(date=>({date,sha256:'a'.repeat(64)})),
+   series:Object.fromEntries(ds.map(s=>[s,dates.map(date=>({date,close:100,volume:1000}))]))};
+ }};
+ const saved=await calculateStoredEtfMarketHistory('fixture',{market:'dow',now,store});
+ assert.equal(reads,1);assert.equal(saved.ready,250);assert.equal(saved.revision,'DOW_ETF_FG_R1');
+ assert.equal(saved.publicationAllowed,false);assert.equal(saved.providerCalls,0);assert.equal(saved.d1Writes,0);
+ const missing=await calculateStoredEtfMarketHistory('fixture',{market:'dow',now,store:{...store,paidDates:()=>dates.slice(1)}});
+ assert.equal(missing.status,'INPUTS_MISSING');assert.equal(missing.revision,'DOW_ETF_FG_R1');assert.equal(reads,1);
 });
