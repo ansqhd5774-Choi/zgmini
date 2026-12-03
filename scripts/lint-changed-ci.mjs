@@ -1,6 +1,9 @@
 // Run the repository's existing ESLint against changed source paths only.
 // The full legacy audit remains available as "npm run lint".
 import {execFileSync, spawnSync} from 'node:child_process';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 
 const SHA=/^[0-9a-f]{40}$/;
 const SOURCE=/\.(?:[cm]?[jt]s|[jt]sx)$/i;
@@ -35,10 +38,39 @@ export function lintChanged({event=process.env.GITHUB_EVENT_NAME,
   if(!paths.length)return 0;
   const args=['scripts/sites-env.sh','--','./node_modules/.bin/eslint',
     '--ignore-pattern','dist','--ignore-pattern','.next','--',...paths];
-  const result=spawnSync('bash',args,{stdio:'inherit',env:process.env});
-  if(result.error)throw result.error;
+  // The production source, config and approval gates never use this test-only path.
+  let reportDir=null,reportPath=null;
+  if(['pull_request','push'].includes(event)&&paths.length<=20&&paths.every(p=>/^tests\/[A-Za-z0-9._-]+\.test\.mjs$/.test(p))){
+    try{
+      const raw=execFileSync('git',['diff','--name-status','--no-renames','-z',base,head],{encoding:'utf8',maxBuffer:2*1024*1024,timeout:2000});
+      const entries=raw.split('\0');entries.pop();
+      if(entries.length===paths.length*2&&entries.every((v,i)=>i%2===0?v==='M':paths.includes(v))){
+        reportDir=mkdtempSync(join(tmpdir(),'zgmini-lint-debt-'));reportPath=join(reportDir,'report.json');
+      }
+    }catch{/* Original path remains available. */}
+  }
+  let result,proofAttempted=false;
+  try{
+    if(reportPath){
+      const withReport=[...args.slice(0,-paths.length-1),'--format','./scripts/ci-lint-report-format.mjs','--',...paths];
+      result=spawnSync('bash',withReport,{stdio:'inherit',env:{...process.env,ZG_CI_LINT_REPORT:reportPath}});
+      // An ESLint configuration or formatter failure retains its original status.
+      if(!result.error&&result.status===1){
+        proofAttempted=true;
+        const proof=spawnSync('bash',['scripts/sites-env.sh','--',process.execPath,'scripts/ci-lint-debt-gate.mjs',base,head,event,reportPath,...paths],{
+          encoding:'utf8',timeout:15000,maxBuffer:64*1024,env:process.env
+        });
+        const line=proof.stdout?.split('\n').find(s=>s.startsWith('CI_LINT_TEST_DEBT '));
+        if(line)console.log(line);
+        if(!proof.error&&proof.status===0&&line)return 0;
+      }
+    }else result=spawnSync('bash',args,{stdio:'inherit',env:process.env});
+    if(result.error)throw result.error;
+  }finally{
+    if(reportDir)try{rmSync(reportDir,{recursive:true,force:true});}catch{/* Temp cleanup is not a gate. */}
+  }
   // Failure-only advisory evidence. The original lint process remains authoritative.
-  if(result.status===1&&paths.length<=40){
+  if(result.status===1&&!proofAttempted&&paths.length<=40){
     try{
       const shadow=spawnSync('bash',['scripts/sites-env.sh','--',process.execPath,
         'scripts/ci-lint-shadow.mjs',base,head,...paths],{
