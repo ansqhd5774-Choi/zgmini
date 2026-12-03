@@ -26,3 +26,122 @@ DIA(다우 30 가격가중 추종), EDOW(동일가중 다우 30), DJD(배당수�
 
 ## 보호 원칙
 신규 전용 수집기/Task/DB table/Workflow/전역 Gate 없음. 승인된 기존 paid archive와 단일 공유 40-file 예산 사용; 날짜별 archive는 모든 ETF가 공유하므로 시장마다 중복 다운로드 금지. 기존 Nasdaq의 정상 기능·공통 Core 반환 및 예외를 보존. 운영 local-cycle Main 전체 덮어쓰기 금지; 나스닥 #5522/#5588 STOP과 #5600 insert-only 성공 선례 재사용. 기존 W06 공식 fixed-workflow-run 관측 이용, 동일 실행 중복 금지. #1854 보호 내부 원장 회수 미확인과 별개의 다우 작업이며 해당 작업을 강제 선행조건으로 만들지 않는다. 현재 진행률 1/10(10%); 제품 코드, 운영 설치/게시 미실행.
+
+## 실행 정본 R2 — 나스닥 실성공 경로를 재사용하는 상세 작업 지시 (2026-12-04 KST)
+
+상단 10단계의 순서/완료 정의를 아래로 구체화한다. 과거 성공 증거는 재사용할 계약의 근거이지 다우 신규 작업의 PASS가 아니다. 모든 신규 source/hash/ID는 실행 시 실제 값으로 확정한다. 아래 JSON의 `<...>`는 작성 위치를 나타내는 비실행 템플릿이다. 옛 요청을 복사하여 재실행하지 않는다.
+
+### 1. 작업 시작 및 기준 고정 — 완료 (1/10)
+- 본체 Main 3b47b296aaf5bf989d13a1078df2fe46b6113205, Nasdaq archive `fc8306fecc4263b17f32e39a89484122babe0c03`의 [완료·재사용 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/fc8306fecc4263b17f32e39a89484122babe0c03/docs/W06_NASDAQ_FEAR_GREED_COMPLETION_20261204.md). 이 원장의 본체 PR 17/Issue 9, 제어 PR 16/Issue 18 및 선례를 전체 참고한다.
+- 기존 [#1846 ETF R2](https://github.com/ansqhd5774-Choi/zgmini/pull/1846), [#1851 공통 paid hook](https://github.com/ansqhd5774-Choi/zgmini/pull/1851), [#1869 공용 차트](https://github.com/ansqhd5774-Choi/zgmini/pull/1869), [#1881 주간 경계](https://github.com/ansqhd5774-Choi/zgmini/pull/1881)의 실제 소스를 출발점으로 한다. 브랜치와 Main drift 비교 후 필요한 최소 파일만 수정한다.
+- 산식/공급자 권리: [AGENTS.md](https://github.com/ansqhd5774-Choi/zgmini/blob/main/AGENTS.md), [API_SOURCE_RIGHTS_REGISTRY.md](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/API_SOURCE_RIGHTS_REGISTRY.md). 기존 유료 아카이브의 구매 날짜·허용된 파생 점수 이용권 재사용. 무료 공개 거절에 대한 반복 문의, 신규 공급자/구매, 원가격 공개 금지.
+
+### 2. 저장 ETF 자료 확보 — 기존 자료 우선, 실자료 미확인
+정확한 소스 경로:
+- [marketparquet-paid-store.mjs](https://github.com/ansqhd5774-Choi/zgmini/blob/3b47b296aaf5bf989d13a1078df2fe46b6113205/scripts/pc-writer/marketparquet-paid-store.mjs): `paidDates(base,'etf_daily')`, `readPaidEtfSeries(base,{symbols,dates})`, `collectPaidDaily`.
+- [etf-market-fear-greed-stored-r2.mjs](https://github.com/ansqhd5774-Choi/zgmini/blob/3b47b296aaf5bf989d13a1078df2fe46b6113205/scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs): `planPaidEtfMarketHistory`, `calculateStoredEtfMarketHistory`, `backfillPaidEtfMarketHistory` 및 기존 완료 거래일 달력. 현재 Nasdaq 기본 market을 유지하면서 Dow 인수를 전달할 후보.
+- 운영 승인 PC sourceRoot: `projects/zgmini-earnings-history-pc-release`, 실제 root/base는 승인 runtime 설정에서 조회. Windows 경로 추정·Main 전체 동기화 금지.
+- 최근 완료 거래일을 기준으로 753개 거래일을 계산한다(최초 504). 2025-01-09 예외 유지. 4개 ETF는 날짜별 공용 etf_daily 파일을 읽는다. 날짜별 영수증 SHA256, source=MARKETPARQUET_PAID, priceMode=SPLIT_ADJUSTED_DAILY_CLOSE, 중복 없는 날짜/유효 close·volume 검증. 각 종목의 missingDates/missingSymbols 및 753일 연속성을 집계한다.
+- 기존 archive가 753일 모두 존재한다면 공급자 신규 호출 0. 실제 누락 날짜가 있을 때에만 현재 공용 수집기의 targetDates 및 365일 manifest 분할 사용. 파일 수 예산은 stock 우선 소비 후 남은 최대 40파일/회이며 ETF 날짜 단위로 1회 공유한다. Nasdaq와 Dow에 별도 40파일 부여 금지. 날짜 파일 내부 특정 ETF가 누락된 경우 동일 파일 무조건 재다운로드하거나 다른 원가격 합성 금지: 기존 paid receipt/실제 provider 제공 여부 진단.
+- 나스닥 성공 소스: [#1859](https://github.com/ansqhd5774-Choi/zgmini/pull/1859) Main 5c49811753f4107fb8f1ef7ca530d31cae535b83 → [제어 #5576](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5576) 2파일 설치. 첫 결측 연속구간 반복으로 이후 구간 정체되는 방식 금지.
+- 운영 읽기 경로: 기존 인증된 `core-status` 및 승인된 저장 reader/보호 원장. [제어 #5515](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5515), [#5538](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5538)는 실제 조회 PASS이나 SUMMARY_ONLY, 전체 기간 및 ETF별 재고 원격 회수 성공이 아니다. 따라서 이 요청을 반복하지 않으며 그것만으로 Dow 753일 존재를 가정하지 않는다. [제어 #5564](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5564)의 Nasdaq 보호 조회 소스와 [#5543](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5543)/[#5559](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5559) 공통 회수 계약이 현재 실제 지원하는 데이터만 재사용한다. Dow 4종 전체 재고가 기존 허용 반환 범위에 없다면 해당 관측값만 UNVERIFIED로 남겨 원담당의 승인된 PC 내부 reader에서 확인한다. 신규 임의 command/원문 외부 반출 금지. 별도로 순수 산식 fixture 및 소스 설계는 진행 가능하며 공통 원장 전체 회수를 전역 선행조건으로 만들지 않는다.
+- 완료 증거: 실제 날짜/ETF별 유효 건수와 결측, 구매 범위·receipt 검증 결과. 실제 확인 없이 753/753 PASS 또는 수집 필요로 단정 금지.
+
+### 3. 산식 확정 및 시뮬레이션 — 후보 검증
+- 기존 [lib/etf-market-fear-greed-r2.mjs](https://github.com/ansqhd5774-Choi/zgmini/blob/3b47b296aaf5bf989d13a1078df2fe46b6113205/lib/etf-market-fear-greed-r2.mjs)의 `computeEtfMarketRaw`, `normalizeEtfMarketScore`, `calculateEtfMarketHistory`, `requiredEtfSessions` 재사용. 산식 후보 DIA/EDOW/DJD/IEF와 상단 7요인 기준.
+- 현행 Nasdaq riskAppetite=relative(growth,large)이므로 Dow는 그 필드에 DJD를 그대로 넣어 부호가 뒤집히지 않도록 설계한다. 시장별 명시 numerator/denominator 설정(또는 동일 의미의 작은 분기)으로 DIA/DJD 방향을 표현하며 Nasdaq의 QQQJ/QQQ는 그대로 보존한다. distinct symbols는 4개. Dow revision 후보 DOW_ETF_FG_R1, Nasdaq revision NASDAQ_ETF_FG_R2 유지.
+- 동일 252일 raw window, 직전 252개 raw percentile(동률 half rank, 변동성 방향 반전), 동일 가중치 및 소수 1자리. 배당 미반영 split-adjusted close의 배당락 영향과 배당성향·상대강도 요인 상관성 확인. 대리지표임을 명확히 한다. 현재 선택은 후보이며 실제 데이터 검증/정의 확정 전 운영 게시 금지.
+- 기존 [tests/nasdaq-fear-greed-candidate-r1.test.mjs](https://github.com/ansqhd5774-Choi/zgmini/blob/3b47b296aaf5bf989d13a1078df2fe46b6113205/tests/nasdaq-fear-greed-candidate-r1.test.mjs) 확장: 입력 독립성, 방향성, 동률·0/100, warm-up 503/504/753, 누락 날짜/종목/무효 값, 미래일 제외, 과거 값 재작성 방지. Nasdaq 원본 출력 exact parity. fixture는 실데이터 백테스트와 구분.
+- 완료 증거: 다우 정의 확정, 순수 함수 테스트/실제 입력 결과와 누락 상태, 기존 Nasdaq 비교 PASS.
+
+### 4~5. 공통 계산·저장·게시 확장 — 후보 설계
+- 순수 registry에 시장별 symbol/revision 추가; 기존 default Nasdaq과 호출자 반환 계약 불변. 기존 stored adapter에 market 전달, 753일 날짜 공유, one backfill per Core cycle, 동일 영수증 재사용. [#1855](https://github.com/ansqhd5774-Choi/zgmini/pull/1855) finally/예산 null에서도 저장 계산 허용, [#1857](https://github.com/ansqhd5774-Choi/zgmini/pull/1857) checkpoint, [#1859](https://github.com/ansqhd5774-Choi/zgmini/pull/1859) targetDates, [#1864](https://github.com/ansqhd5774-Choi/zgmini/pull/1864) nonblocking Core outcome 개선을 기본 소스로 삼는다.
+- [us-breadth-paid-r2-cycle.mjs](https://github.com/ansqhd5774-Choi/zgmini/blob/3b47b296aaf5bf989d13a1078df2fe46b6113205/scripts/pc-writer/us-breadth-paid-r2-cycle.mjs) 기존 paid Core hook에서 시장별 실패 격리. Dow 계산 오류가 Nasdaq 계산, 기존 US return/throw 또는 Core 종료 상태를 바꾸지 않도록 한다. 기존 Core/공용 archive/40-file budget 유지. 새 독립 Task/Workflow/DB schema 금지.
+- [etf-market-fear-greed-cycle-r2.mjs](https://github.com/ansqhd5774-Choi/zgmini/blob/3b47b296aaf5bf989d13a1078df2fe46b6113205/scripts/pc-writer/etf-market-fear-greed-cycle-r2.mjs)의 checkApprovedPcRuntime → exact preimage → calculateStoredEtfMarketHistory → private immutable byte readback → D1 CAS/readback을 공유. `runPaidEtfNasdaqCycle` 기존 외부 호출 이름과 의미 보존. 시장별 key 및 revision 분리, 기존 Nasdaq key/history 손대지 않는다.
+- Dow 신규 후보 (아직 미구현): private `marketparquet-paid/derived/dow-etf-r1-<sha256>.json`, checkpoint `marketparquet-paid/dow-last-run.json`, 기존 Core report.dow 안전 상태. D1 기존 `public_feed_snapshots_v1`의 kind=output, feed_key=`fear-greed:dow:etf-r1`, snapshot_key=current, schema=`ZGMINI_DOW_ETF_FG_PUBLIC_V1`, revision=`DOW_ETF_FG_R1`. 기존 [worker/nasdaq-fg-public-r1.mjs](https://github.com/ansqhd5774-Choi/zgmini/blob/3b47b296aaf5bf989d13a1078df2fe46b6113205/worker/nasdaq-fg-public-r1.mjs) 공개 검증 계약을 공유/최소 확장하고 기존 Nasdaq export 보존. 신규 GET 후보 `app/api/fear-greed/dow/route.ts` → /api/fear-greed/dow; 기존 [Nasdaq route](https://github.com/ansqhd5774-Choi/zgmini/blob/3b47b296aaf5bf989d13a1078df2fe46b6113205/app/api/fear-greed/nasdaq/route.ts)처럼 저장 전용, no-store, 원가격/receipt/raw 데이터 미노출.
+- 250/250 CANDIDATE, private SHA256 byte 일치 후에만 공개 후보. 같은/과거 날짜 preserve, 신규 날짜 정확 CAS, stored_at/body readback, unknown outcome 재시도 금지. 실제 READY가 아니면 503 UNAVAILABLE; stale 및 invalid 구분. 과거 Nasdaq 공개 결과는 그대로 보존. PUBLIC API 성공과 직접 D1 receipt/보호 원장 회수는 별도로 기록.
+- 완료 증거: existing unit/contract regression, 기존 Nasdaq 상태/값 동일, 실제 운영 적용 전에는 소스 완료로만 기록.
+
+### 6. UI 연결 — 이미 성공한 공통 렌더러 사용
+- [market-selector.tsx](https://github.com/ansqhd5774-Choi/zgmini/blob/3b47b296aaf5bf989d13a1078df2fe46b6113205/app/fear-greed/usa/market-selector.tsx), [cnn-panel.tsx](https://github.com/ansqhd5774-Choi/zgmini/blob/3b47b296aaf5bf989d13a1078df2fe46b6113205/app/fear-greed/usa/cnn-panel.tsx), [sector-sentiment-chart.tsx](https://github.com/ansqhd5774-Choi/zgmini/blob/3b47b296aaf5bf989d13a1078df2fe46b6113205/components/sector-sentiment-chart.tsx)와 기존 단일 카드/period rail을 그대로 확장. Dow 초록 #22c55e 유지. 기존 4개 텍스트·색점, 균등 배치, 밝기로 선택 구분, 추가 장식 금지. Dow API READY일 때만 활성화, unavailable시 해당 선택만 제외하고 최소 1개 유지, Russell 비활성 유지. 일봉 시장 포함 시 1D 비활성.
+- [#1848](https://github.com/ansqhd5774-Choi/zgmini/pull/1848)/[#1849](https://github.com/ansqhd5774-Choi/zgmini/pull/1849) 카드/6-button rail 유지 → [#1869](https://github.com/ansqhd5774-Choi/zgmini/pull/1869)/[#1873](https://github.com/ansqhd5774-Choi/zgmini/pull/1873) 개별 토글/최소 한 개 선택 → [#1875](https://github.com/ansqhd5774-Choi/zgmini/pull/1875) plot 정렬 → [#1878](https://github.com/ansqhd5774-Choi/zgmini/pull/1878) embeddedMarket connectNulls → [#1881](https://github.com/ansqhd5774-Choi/zgmini/pull/1881) 1W 실제 선행 행 → [#1882](https://github.com/ansqhd5774-Choi/zgmini/pull/1882) 운영 SVG 좌표 회수. 실패/미병합 #1867/#1874 대신 최종 병합 소스 사용.
+- 단일 선택은 해당 시장 gauge/기간/최고·최저, 복수 선택은 기존 LineChart 중첩 및 극값 숨김. 비교 gauge는 기존 USA+Nasdaq 계약 유지, USA가 없는 복수 조합(Nasdaq+Dow)의 기준은 명시적이고 안정적으로 결정하여 확인. 세 개 시장 선택 조합 7개(USA, Nasdaq, Dow, USA+Nasdaq, USA+Dow, Nasdaq+Dow, USA+Nasdaq+Dow)를 검사. 실제 날짜 합집합, 1W 시작 행 보정, 중간 실선, 최신 미발표 점수 연장 금지. 정상 기간 및 섹터/테마 변경 금지.
+- 완료 증거: 기존 CSS/geometry, 토글/READY/1D, 점수·기간·tooltip·극값 및 7개 조합 회귀.
+
+### 7. CI와 Main 병합 — 기존 경로
+- GitHub 변경 파일/정확 HEAD/remote main 비교, 기존 Node.js CI(ESLint/Build/Typecheck/Regression), CodeQL, Source Secret Scan 사용. 변경에 해당하는 기존 W06 관측만 사용. 일반 Mocked UI CI에 실제 신규 게시 여부를 전역 실패 조건으로 추가하지 않는다([#1844](https://github.com/ansqhd5774-Choi/zgmini/pull/1844) PENDING 분리 선례).
+- PR exact HEAD PASS 및 scope 확인 후 병합. Main SHA와 main push 검사를 기록. [#1881](https://github.com/ansqhd5774-Choi/zgmini/pull/1881) CI 3/3·Main 5/5, [#1882](https://github.com/ansqhd5774-Choi/zgmini/pull/1882) 4/4 성공 선례. 병합과 운영 설치 및 공개 배포는 구분한다. Cloudflare Git integration 자동 배포 사용; direct Wrangler/다른 배포 브랜치 금지. 정확 deployment ID 미조회 시 명시.
+
+### 8. 실제 Writer A→B 설치 — 최초부터 성공 경로 사용
+기준은 Nasdaq의 성공한 `#5525 → #5526 → #5528 → #5530` 및 `#5585 → #5586 → #5599 → #5600`이다. 아래는 다우 신규 실행의 정확한 형식이며 아직 접수하지 않았다.
+
+**8-A. 선별 원본 조회 명세 (제어 저장소)**
+
+1. 본체 Main 병합 후 정확 candidate SHA 및 변경된 runtime 파일/의존성 closure를 확인한다. UI 전용 파일은 PC 설치 목록에 포함하지 않는다. 변경하지 않은 파일 재설치 없음. 제어 PR로 `approvals/writer-preimage/w06-dow-<scope>-<date>.json` 작성 후보. 실경로는 [#5525 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/a00a6b45ed2958db54151c1925dc2257e0fe9519/approvals/writer-preimage/w06-nasdaq-etf-existing-hooks-20261203.json) 및 [#5585 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/1fdd77069af4be13087ea640904bda1f01885d18/approvals/writer-preimage/w06-nasdaq-core-outcome-20261203.json)을 재사용. schema ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1, status APPROVED_A_READONLY, scope PC_WRITER_APPROVED_SOURCE_PREIMAGE, sourceRoot projects/zgmini-earnings-history-pc-release, files 실제 path와 A/M, allowOtherPaths=false.
+2. 제어 PR CI 및 Main 반영 후 해당 명세 bytes의 SHA256을 산출. Git blob SHA1과 혼동 금지.
+3. 제어 저장소 일반 Issue 제목 `pc-job`, 기존 계약의 `pc-job` 라벨을 사용. 실행된 성공 원본 [#5526](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5526), [#5550](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5550), [#5574](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5574), [#5586](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5586). 독립 A #5549는 PASS였지만 이 B 계약의 preimage 입구로 비호환이었으므로 같은 실수를 반복하지 않는다.
+
+```json
+{
+  "schema": "ZGMINI_PC_JOB_V1",
+  "requestId": "<new unique A request>",
+  "chatId": "<Dow task identity>",
+  "operation": "writer-install-preimage-readonly",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "sourceSha": "<exact merged candidate SHA>",
+  "preimageManifestPath": "<merged Dow scope path>",
+  "preimageManifestSha256": "<actual manifest SHA256>"
+}
+```
+
+4. A 원본 댓글, 원격 JSON/TXT, requestId, actualExecutionSha, PASS 및 closed/label 계약 확인. #5586 실제 Run [47046540841](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/47046540841), actualExecutionSha 4b96d79b30e56e3f8afad146bf28ed1243f1fcd8, SUMMARY_ONLY. 보호 원본은 PC 내부에서 기존 준비기가 확인한다. 원격 요약으로 파일별 해시를 아는 척하지 않는다. 동일 A 효과 중복 실행 금지.
+
+**8-B. 효과 명세 및 선별 설치**
+
+5. 기존 `approvals/writer-effects/w06-dow-<scope>-<date>.json` 후보 작성. [#5599 실제 성공 효과 원문](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/3faf3c253e2f68d87eec40a81a655899b06ec531/approvals/writer-effects/w06-nasdaq-core-outcome-20261203.json) 재사용. schema ZGMINI_WRITER_B_PREPARATION_EFFECT_V1, status PREPARATION_ONLY, sourceRepository/sourceBranch, candidateSourceSha, preimageIssueNumber, preimageRequestId, preimageManifestPath/Sha256, preimageExecutionSha, files, protectedPaths. 실제 A와 정확 candidate 고정. 일반 A/M 교체는 afterSha256 정확 후보 bytes 필수.
+6. **운영 local-cycle.mjs 전체 교체 금지.** Nasdaq #5522 및 #5588의 WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP을 반복하지 않는다. 기존 paid hook 수정만으로 가능하면 local-cycle을 건드리지 않는다. 필요한 최소 연결은 기존 [#5592](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5592), [#5596](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5596), [#5599](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5599) 성공 계약의 candidateSha256 및 고유 anchor/position/text 삽입 목록을 사용. `afterSha256:null`은 결정적 삽입에만 허용되고 보호 A+candidate+삽입으로 준비 시 AFTER를 계산, 설치기에서 다시 해시 검증한다. 전체 교체/A의 null 금지. 기존 #5599의 4 anchors/7줄은 Nasdaq 역사이므로 문자 그대로 재삽입하지 않는다. 실제 운영 anchor 유일성, import closure 및 기존 변경 보존 검증.
+7. 효과 PR의 CI/Main 및 실제 effect SHA256을 확인. 기존 독립 B 경로에서 제어 Issue 제목 `pc-writer-source-install`, 본문 다음 계약. 원본 [#5530](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5530), [#5553](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5553), [#5576](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5576), [#5600](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5600)의 요청/영수증 참조.
+
+```json
+{
+  "schema": "ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1",
+  "requestId": "<new unique B request>",
+  "chatId": "<Dow task identity>",
+  "operation": "pc-writer-source-install",
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "preimageIssueNumber": "<actual closed compatible A issue number: integer>",
+  "effectSha256": "<actual merged effect SHA256>"
+}
+```
+
+8. 실제 독립 maintenance receiver의 SUCCEEDED / WRITER_B_INSTALLED_VERIFIED 및 REPORT_UPLOAD VERIFIED, requestId/effect/manifest/candidate/actual Writer source/fileCount를 JSON/TXT/원본 댓글에서 일치 확인. #5530 6/6, #5553 1파일, #5561 1파일, #5576 2파일, #5600 2파일 성공. 특히 [#5600 영수증](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5600#issuecomment-7371344701): candidate b49d539cccbaec47bff93e724f4a613e81c0f0e3, actual Writer 9f3545659db2546a9ebbbe52ec36d3da6ac7eb72, effect b305a4ab23ed3b266ddf3ef94c8d963dd9dbb1c2c17d46fc7858413d39f8c7ad. 이 값은 역사적 증거이며 Dow 요청에 재사용 금지.
+9. 설치 성공은 계산/게시 성공이 아니다. 기존 자연 Core의 승인된 publish 경로로 250점 계산, private SHA·D1 CAS/readback 및 report.dow 상태 확인. 원본 수집/설치 반복하지 않는다. PROTECTED_STATE_UNCHANGED/WORKFLOW_ENABLED가 UNVERIFIED이면 그대로 기록. 기존 운영 상태·스케줄·source pin은 별도 실증.
+10. 오류시 원본 상태와 실제 first fail/receipt 확보. missing dependency STOP은 누락 경로·효과 closure를 특정하고 insert-only 등 검증 경로로 수정. 503만으로 원자료 부족/D1 row 부재를 단정하지 않는다. B 결과 불명/자동 retry 금지 상태에서는 재요청하지 않는다. 기존 인증·CAS·잠금·백업/복구 보호를 약화하지 않는다.
+
+### 9. 운영 공개 검증 — 성공한 W06 고정 경로
+- 나스닥 [#1866](https://github.com/ansqhd5774-Choi/zgmini/issues/1866) → [Run 47060603140](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/47060603140) 3/3, HTTP200 READY 22.5/250; [#1877](https://github.com/ansqhd5774-Choi/zgmini/issues/1877) → [Run 47141296203](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/47141296203); [#1879](https://github.com/ansqhd5774-Choi/zgmini/issues/1879) → [Run 47153702593](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/47153702593); [PR #1882 Run 47156432382](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/47156432382) 실제 PC1440/모바일390 시작좌표 각각 28/28, 8/8, SVG M=1, extrema=0, artifact 15751217682.
+- [기존 검증 스크립트](https://github.com/ansqhd5774-Choi/zgmini/blob/3b47b296aaf5bf989d13a1078df2fe46b6113205/tests/w06-cnn-production-1d-viewport-readonly-r1.mjs)의 observeMarketSelection에 Dow GET/선택/조합/주간 좌표·경로 및 스크린샷을 최소 확장. 기존 1D CNN·Nasdaq 검사/관측 범위 그대로; 새 필수 gate/워크플로우 없음. PR-trigger 실제 결과가 동일 배포에서 요구 범위를 이미 검증했다면 이를 재사용.
+- [공통 실행 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/github-capability-fallback.md): 인증 CLI가 있으면 `gh workflow run w06-cnn-production-viewport-readonly.yml --repo ansqhd5774-Choi/zgmini --ref main -f mode=full`. 일반챗에 dispatch/CLI가 없으면 본체 Issue 제목 `fixed-workflow-run`, 라벨 불필요. 본문에는 JSON만, 신규 UUID v4. 두 경로 동시 제출 금지.
+
+```json
+{
+  "schema": "ZGMINI_FIXED_WORKFLOW_REQUEST_V1",
+  "workflow": "w06-cnn-production-viewport-readonly",
+  "requestId": "<new UUID v4>",
+  "inputs": {"mode":"full"}
+}
+```
+
+- 기존 #1813 성공처럼 claim RUNNING은 접수일 뿐이다. 동일 requestId 최종 댓글 SUCCESS 및 admit-issue/cnn-live-ui/report-issue, 정확 실행 소스 SHA, Run 링크, `w06-cnn-production-1d-readonly` artifact를 대조. API와 화면 실제 조회에서 Dow 200 READY, 250점/최신 완료 거래일/0~100, D1 공개 결과와 일치, 기존 Nasdaq 및 CNN 정상 유지. 실제 단일/복수 7개 조합, 1W/1M/3M/6M/1Y, leadingDelta=0 (실제 시작 앵커 존재 시), 중간 선 M=1, 복수 extrema=0, 단일 최고·최저 및 기존 geometry, 미발표 끝점 미연장. 실제 데이터 없는 경우 그 상태를 보고하고 수치 생성 금지. 이전 Nasdaq의 plot 162×54/357×124는 참고 실측값이며 화면 viewport/CSS 변경에 관계없이 절대 수치 강제하는 새로운 gate를 만들지 않는다.
+- 명시적으로 실제 확인하지 않은 조합/기간/스크린샷/내부 원장/Cloudflare deploy ID를 PASS로 확대하지 않는다. 보호 상세 조회가 공개 성공과 별개일 경우 미확인 상태와 원본 담당자를 남긴다.
+
+### 10. 완료 원장 및 이슈 종료
+- 각 단계에서 실제 파일·commit·PR 정확 HEAD/CI·merge SHA, A/B issue/manifest/effect hash, 실제 운영 source·실행 결과, 공개 GET/차트 Run/artifact, 실패/재사용 이력 기록.
+- 공개 기능 완료와 내부 저장·계산 영수증 확인 상태 구분. 자료·검증 불충분 시 해당 단계만 미완료 유지. 정상 기능을 보호 원장 회수만으로 재설치하지 않는다. #1884 및 관련 Issue/PR은 실제 범위 완료에 맞추어 종결하며, 원래 Nasdaq 이슈 상태는 변경하지 않는다.
+- 이후 Russell도 검증된 공용 모델/운영 경로를 재사용할 수 있도록 다우 완료 브랜치/원장 작성. 현재는 계획 정밀화 완료, 개발 진행률 **1/10 (10%) 유지**. 신규 다우 제품 코드/PC 조회·설치·D1 게시·운영 실행은 이번 계획 수립에서 미실행.
+
+### 즉시 다음 실행
+1. 기존 paid archive에서 DIA/EDOW/DJD/IEF의 753 거래일 저장·권리·영수증 상태를 기존 승인 read-only 경로의 실제 지원 범위에서 확인.
+2. 실제 재고 확인과 독립적으로 순수 함수의 시장별 설정·revision·위험선호 방향 설계 및 fixture 검산 준비. 실제 저장값이 부족하면 누락만 기존 targetDates로 확보한다.
+3. 준비된 실제 결과로 2·3단계 판정 후 정확 scope의 소스 PR로 진행. 기존 Nasdaq 보호 원장 회수 문제를 다우 개발의 전역 차단 조건으로 사용하지 않는다.
