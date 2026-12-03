@@ -107,3 +107,14 @@ test('optional ETF lane cannot be suppressed by a stock calculation exception or
   assert.ok(wrapper.indexOf('if(!approved.ok)')<wrapper.indexOf('backfillPaidEtfMarketHistory(base'));
   assert.ok(wrapper.indexOf('BUDGET_UNVERIFIED_NO_COLLECTION')<wrapper.indexOf('runPaidEtfNasdaqCycle(base'));
 });
+
+test('Nasdaq reuses the atomic Writer checkpoint without blocking other Core lanes',()=>{
+ const source=fs.readFileSync(new URL('../scripts/pc-writer/us-breadth-paid-r2-cycle.mjs',import.meta.url),'utf8');
+ const wrapper=source.slice(source.indexOf('async function runOptionalNasdaq('));
+ assert.match(wrapper,/backfill=await backfillPaidEtfMarketHistory/);
+ assert.match(wrapper,/calculation=await runPaidEtfNasdaqCycle/);
+ assert.match(wrapper,/finally\{[\s\S]*if\(approved\?\.ok===true\)\{[\s\S]*await import\('\.\/d1\.mjs'\)[\s\S]*nasdaq-last-run\.json/);
+ assert.match(wrapper,/source:approved\.config\.source,backfill,calculation/);
+ assert.match(wrapper,/catch\{console\.warn\('NASDAQ_ETF_CHECKPOINT_WRITE_FAILED'\);\}/);
+ assert.match(wrapper,/d1Writes:null/);
+});
