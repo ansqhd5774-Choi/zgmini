@@ -18,6 +18,15 @@
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
 
+## 2026-12-04 #1906 실제 산식 개선 — 최신 실행점
+
+- 사용자 정정 및 명시 승인: **확보된 30개 지표에 적합한 산식으로 수정·재시험. 신규 발표/07:00 대기는 작업 조건이 아니다.** 과거 07:00 이후 수집 확인을 다음 행동으로 삼았던 기록은 역사 보존이며 현행 실행 지시가 아니다. 정상 수집기/예약/발표 일정 조사 종료. 실제 최신 저장 관측을 이용한다.
+- #5658 실제 Writer는 29개 점수 성공 및 #28 ALIGNED_YOY_OR_REFERENCE_UNAVAILABLE. 원자료 연결 이후 실패이며 과거 #2716 21개월 저장이 현 시점 전체 이력임을 가정하지 않는다. 21개월 연속일 때 현재 제외 최대 8개 YoY 기준 표본인 점을 기준으로 V2 #28의 고정 12개 제한을 제거. 유효한 실제 과거 비교 표본과 양의 MAD를 이용하며 빈 표본/0 MAD/없는 원자료의 가짜 점수 금지. V1 및 다른 29개 임계값, 가중치, 기존 MAD 산식, backward as-of/PIT 유지. 신규 공급자/수집기/예약/DB/공개 계약 변경 없음.
+- 담당 브랜치 실제 코드·시험 commit 08227c925e51ec968e18063991effda13be4f859. 변경 4파일: lib/market-score/inflation30-v1.mjs c1596be601bb32f43dc249856b36e49f98e179dc, inflation30-inputs-v1.mjs 60720adee332a194aa71656c0381f66790570076, inflation30-inputs-v2.mjs 0a0ed210412767a23f658314187925d62a118272, tests/inflation30-inputs-v2.test.mjs cb4fc331ffa552f0274e5946e0e7467995d4f1c8.
+- 정확 Git 소스를 격리 V8 JS에서 synchronous test/assert adapter로 실행한 V2 기존 회귀 10/10 PASS. 합성 21개월(2025-01~2026-09)에서 실제 비교 표본 8개, V2 전체 30 READY, 다른 29점 동일/가중치 합100%, 2027-01-03 평가에도 #28 관측일·점수 동일, V1 종전 제한 유지, 1개 표본의 0 MAD 및 원자료 부재에서 null 보존. **합성 시험이며 실제 PC 계산 결과가 아니다.** 기존 정규 Node CI 별도.
+- [PR #1906](https://github.com/ansqhd5774-Choi/zgmini/pull/1906) Main 34d507594c93385efb9409b474b5fddb038b23fb 기준 정확 4파일만 분리 반영, HEAD a6fdf8d9e83a40de707fbd75de08fdcc66005a16, diff 4파일 확인. 기존 전담 브랜치의 다른 PC overlay 및 원장 변경을 Main에 가져오지 않기 위한 통합 브랜치. 신규 업무/검증기/Workflow 없음.
+- 다음 필수 행동: #1906 기존 정규 CI 결과 회수 → 통과 시 기존 승인 범위의 선택 설치 및 설치 SHA 확인 → 현재 저장 자료로 실제 Writer 30 READY와 로컬 저장 → 기존 D1/API/UI 검증 → #1832 종료. 새 발표/수집 결과를 선행조건으로 두지 않는다. 이미 통과한 시험·이전 설치 반복 금지. 전체 2/5(40%), 실제 기존 29/30 보존, 개선 운영 적용 전.
+
 ## 마지막 유효 완료점 및 다음 행동
 - [본체 PR #1850](https://github.com/ansqhd5774-Choi/zgmini/pull/1850) CI 4/4 PASS, Main d14cc062b4087b5502fa9385a25987838a9b32f3. [제어 PR #5524](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5524) CI 3/3 PASS, Main dea7545db78188011da18ed9070799523ef21758.
 - V2 설치 후보 [ea8389b4](https://github.com/ansqhd5774-Choi/zgmini/commit/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce) 및 7개 파일 after hash를 그대로 사용. 이번 문서 commit HEAD를 설치 후보 SHA로 대체하지 않는다. PC 전용 run-local overlay를 Main에 통째로 병합하지 않는다.
