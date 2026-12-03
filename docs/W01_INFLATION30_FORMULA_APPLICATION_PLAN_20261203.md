@@ -31,7 +31,60 @@
 
 - 3단계 결과 회수: 기존 [공통 결과 회수 기록](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-7365771719)을 실제 V2 overlay 14d046b0 기준으로 정정, 구 V1/R3 요청 SUPERSEDED, 댓글 원격 readback 일치. 기존 등록 R54/ER1/R2 조회기는 대상 고정으로 V2 결과를 판정하지 못함. 공개 페이지 HTML 접근 성공(초기 로딩 상태), /api/market-score 응답은 현 도구에서 확보 불가. 설치 후 실제 계산/저장/게시 여부 STATE_UNKNOWN이며 산식 또는 원자료 실패로 판정하지 않음. 다음은 기존 인증 운영 환경에서 설치 후 Writer 및 저장 결과의 안전한 요약 회수. 지원 기록 수정은 실제 실행/회신 증거가 아니며 동일 진단·설치 재실행 없음.
 
+
+## 3단계 결과 회수 병목 — 원인 확정 및 최소 개선 설계 (2026-12-03)
+
+**상태: 소스 원인 확인·설계 완료, 구현/회귀/운영 반영 미실행. 현행 2/5(40%) 유지.** 실제 V2 설치 #5544 성공은 보존하며 계산·저장 여부는 STATE_UNKNOWN이다. 이번 분석을 산식 실패·원자료 부족·Core 실행 실패로 확대하지 않는다. 아래 작업은 기존 3~4단계 결과 회수의 세부 해결 방향이며 별도 단계·완료 Gate가 아니다.
+
+### 확인된 코드 조건
+- 제어 [controller/operations.mjs L284~300](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/controller/operations.mjs#L284-L300): readCore는 checkpoint의 존재/수정시각/상태 및 employmentR6만 투영하고 Writer inflation30을 반환하지 않는다.
+- 제어 [controller/writer-publication-evidence-readonly.mjs L105~146](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/controller/writer-publication-evidence-readonly.mjs#L105-L146): 기존 A급 writer-publication-evidence-readonly는 Writer/ledger 메타데이터 및 ER1/W05 고정 결과만 투영한다. market-r54-d1-api-readback-readonly도 고용 R54에 고정. 이를 W01 성공 판정에 재사용하지 않는다.
+- 실제 실행 소스 [controller/common.mjs L130~152](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/17208f2eaf8a5c4b623e47860ab4210325f266d9/controller/common.mjs#L130-L152): publicPcReportProjection은 report.result 전체를 제외하고 code를 PUBLIC_RESULT_CODE_REDACTED로 고정한다. publicJobLogEnvelope도 공개/가시성 불명 저장소에서 원본을 출력하지 않는다. 보안 의도는 유효하다.
+- 제어 [tools/independent-cas-watchdog-runtime.mjs L342~368](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/tools/independent-cas-watchdog-runtime.mjs#L342-L368): executeIndependentJob에서 raw.report의 status/code/검증된 실행 SHA만 보존하고 independentPublicReceipt는 고정 허용 코드 외 RESULT_REDACTED. terminal receipt도 상세 result를 포함하지 않는다. #5516 실제 PASS/RESULT_REDACTED와 일치하며 해당 요청 반복 금지.
+- #68은 협력 기록이지 실행 접수가 아니다. 기존 공용 결과 회수 기록은 V2 기준으로 정정되어 있으나 실제 회신 미확보.
+
+### 기존 실제 운영 경로 (소스 연결 확인, 설치 이후 실행은 미확인)
+기존 ZGMINI-PC-Local-Core → [local-cycle.mjs](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/scripts/pc-writer/local-cycle.mjs#L161-L200) → run-local.mjs --publish → [market.mjs L95~114](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/scripts/pc-writer/market.mjs#L95-L114) → calculateStoredInflation30 → [run-local.mjs L115~165](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/scripts/pc-writer/run-local.mjs#L115-L165) → 기존 SQLite current/day 및 local-market-result.json → publishMarket (local-market-ledger.json 및 D1 current readback) → /api/market-score → 기존 페이지. Writer finally는 local-writer-last-run.json에 report.inflation30을 저장한다. 기존 publicationCompatibility, assertCompleteMarket, lease/CAS/readback 및 이전 정상 결과 보존은 유지. 기존 수집 실패는 유효한 저장값의 계산/게시 자체를 일괄 차단하지 않는다. 새 Core/Writer 예약·실행기 불필요. #5544 설치 성공만으로 위 실행을 완료로 처리하지 않는다.
+
+### 개선 설계 — 기존 조회 기능 내 독립 projection
+우선 기존 인증 운영 환경과 이미 승인된 결과 회수 경로에서 위 저장 결과를 회수한다. 필요한 경우에만 제어 저장소 최신 main 기준으로 기존 writer-publication-evidence-readonly의 결과 projection을 확장한다. 본체 담당 브랜치는 원장과 업무 상태를 보존하며 공통 소스 변경은 제어 저장소의 관련 작업 범위에서 처리한다. 새로운 operation/검증기/Workflow/Runner/예약·DB·산식·공급자 변경 금지.
+
+```js
+// 기존 reader 내부의 보호된 로컬 결과 projection 설계.
+// 기존 ER1/W05 처리나 전체 status에 조건을 추가하지 않는다.
+const METHODS = new Set(['CM_INFLATION_30_V1', 'CM_INFLATION_30_V2']);
+const STATES = new Set(['READY', 'PARTIAL', 'CALCULATION_FAILED']);
+function projectInflation30(writer) {
+  const d = writer?.inflation30;
+  if (!d || typeof d !== 'object' || Array.isArray(d))
+    return { status: 'NOT_OBSERVED' };
+  return {
+    status: STATES.has(d.status) ? d.status : 'UNKNOWN',
+    methodologyVersion: METHODS.has(d.selectedMethodology)
+      ? d.selectedMethodology : null,
+    asOfDate: safeTime(d.selectedAsOfDate)?.slice(0, 10) ?? null,
+    // 상세 missingFactors/reasons는 기존 보호 원장에서 확인.
+    // 고정 ID/사유 enum 및 길이 제한 후에만 로컬 요약에 포함.
+  };
+}
+// inspectWriterPublicationEvidence 내부에서 writer를 확보한 뒤:
+try { result.w01 = projectInflation30(w); }
+catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
+// 기존 result.status/code, ER1/W05/ledger 및 반환 계약 유지.
+```
+
+위 코드는 설계 예시이며 실제 구현에서 Gregorian YYYY-MM-DD 엄격 검증, 원래 계산 시각/Writer source/실제 local current/day 및 동일 회차 저장·readback 일치 여부를 구분한다. READY만으로 신규 V2 저장 성공을 선언하지 않는다. PARTIAL은 이전 정상 V1/V2 fallback일 수 있다. 읽기 실패/없는 기록을 계산 실패로 치환하지 않는다. 기존 원장 상세를 공개하거나 임의 문자열·원자료·해시·경로·인증정보를 전송하지 않는다.
+
+**전송 계약:** publicPcReportProjection/publicJobLogEnvelope/독립 receipt의 기존 공개 제한은 유지. 로컬 projection 추가만으로 공개 회수가 가능해지지 않는다는 점을 명시한다. 기존 승인된 비공개/안전한 결과 반환 경로가 있으면 우선 재사용한다. 고정 상태 코드의 신규 공개 범위가 필요한 경우 별도 보안 범위 판단·필요한 사용자 승인을 거치며, 범용 result 노출이나 공개 보호 완화로 해결하지 않는다. 독립 receipt 또는 일반 A를 반복 제출하여 동일 redaction을 재현하지 않는다. 기존 결과가 실제 확보되면 불필요한 공통 소스 변경은 생략한다.
+
+### 비간섭 회귀 범위 및 다음 실행
+- READY V2 + 동일 회차 local 저장 증거, PARTIAL + V1/V2 이전 결과, CALCULATION_FAILED, NOT_OBSERVED, 잘못된 날짜/버전, 읽기 실패 각각 독립 분류.
+- W01 누락/오류에도 ER1/W05 결과와 기존 operation status/code·실행/자원 조건은 동일. 타 기능 실패를 W01의 별도 사전 Gate로 추가하지 않는다. 결과 전송 실패는 기존 영수증의 전송만 재개하고 실제 효과 재실행 금지.
+- 공개/가시성 불명에서 원본 result/자유 문자열/보호 값 유출 0. 기존 보안·인증·CAS·lease·백업 계약 유지.
+- 다음: 기존 인증 경로의 V2 Writer/저장 결과 회수 → 필요할 때 위 최소 projection/기존 반환 계약 개선의 관련 회귀·정규 CI·정규 운영 적용 → 실제 계산/저장 결과 확인 → D1 current/day 및 API/페이지 대조 → 원장 갱신/종료. 기존 실행/설치 성과를 재사용하고 작업을 전역 대기로 확대하지 않는다.
+
+
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
-- [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 1/5와 합산하지 않는다.
+- [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
 - 이번 변경은 계획과 원장 정정뿐이며 운영 파일/산식/DB/게시 변경 또는 신규 CI 실행·설치를 수행한 것이 아니다.
