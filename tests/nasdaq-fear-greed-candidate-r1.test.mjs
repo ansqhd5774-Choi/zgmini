@@ -59,3 +59,21 @@ test('historical calculation retains trading-session gaps and does not reread ra
  assert.equal(lastGap.ready,249);assert.equal(lastGap.points.at(-1).score,null);
  assert.equal(buildNasdaqCandidateHistory({...input,sessions:sessions.slice(1)}).minimumSessions,754);
 });
+
+import {projectNasdaqStoredScore} from '../worker/nasdaq-fg-public-r1.mjs';
+test('stored Nasdaq public reader excludes unapproved, stale and mismatched candidates',()=>{
+ const now=Date.parse('2026-12-03T02:00:00Z'),stamp='2026-12-03T01:00:00Z';
+ const body={schema:'ZGMINI_NASDAQ_FG_PUBLIC_V1',revision:'NASDAQ_FG_R1',market:'nasdaq',status:'READY',
+  publicationAllowed:true,observationDate:'2026-12-02',score:62,sourceStoredAt:stamp,updatedAt:stamp,
+  history:[{date:'2026-11-30',score:53,rawPrice:123},{date:'2026-12-01',score:null},{date:'2026-12-02',score:62}],
+  rawInputs:{private:true}};
+ const row={body,storedAt:Date.parse(stamp)};
+ const projected=projectNasdaqStoredScore(row,{now});
+ assert.deepEqual(projected,{status:'READY',market:'nasdaq',revision:'NASDAQ_FG_R1',observationDate:'2026-12-02',
+  score:62,updatedAt:stamp,history:[{date:'2026-11-30',score:53},{date:'2026-12-01',score:null},{date:'2026-12-02',score:62}]});
+ for(const patch of [{publicationAllowed:false},{market:'usa'},{revision:'NASDAQ_FG_CANDIDATE_R1'},{score:61}]){
+  assert.equal(projectNasdaqStoredScore({...row,body:{...body,...patch}},{now}).status,'UNAVAILABLE');
+ }
+ assert.equal(projectNasdaqStoredScore(row,{now:now+9*86400000}).reason,'STORED_DATA_STALE');
+ assert.equal(projectNasdaqStoredScore(null,{now}).status,'UNAVAILABLE');
+});
