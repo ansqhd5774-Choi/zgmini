@@ -181,6 +181,12 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - [#5626](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5626) 기존 #5604 성공과 동일한 7필드 독립 Writer B 요청으로 단회 접수, 3라벨 동시 지정/원격 확인, requestId 18320000-5624-4db6-9c31-202612040001, preimage #5624, effect SHA256 662f761814559b5b7def43666f986d1a95575f0b519b5e1d02aa9df2f9fdb765. 설치 결과는 이 요청에서 회수하며 재전송하지 않는다.
 - 접수 이후 최초 조회 댓글 수 2. 아직 최종 설치 성공 및 실제 계산 정상화 확정하지 않음. 2/5 유지. 다음 동일 #5626 영수증/실행 SHA/파일 수 확인→기존 계산 실행 및 안전한 결과 조회→나머지 원인 분리.
 
+## 2026-12-04 #5626 준비 실패 원인 정정 및 #5627 접수
+- #5626 최종 JSON/TXT 2/2 일치, BLOCKED / WRITER_B_PREPARATION_OWNER_STOP, 설치 manifest/source/fileCount 미발행. 단순 공용 접수 경고가 실제 실패 원인이 아님.
+- 실제 실패 조건: writer-b/single-pc-owner-once.mjs:43-50 validateScopedPreparationIssue는 A issue.state==='closed'를 요구한다. #5624 A 성공 결과를 회수했지만 담당자가 종료하지 않고 B를 제출해 해당 조건 불충족. 이전 #5602는 closed/completed. 독립 entry에서 이 검증은 원본 ledger 결합, candidate stage, onInstallStart/installer claim보다 앞이며, #5626은 설치 전 BLOCKED. 담당 판단 오류로 명시.
+- 기존 #5624 A Run 2개 completed/success 및 요약 4/4 재사용, 결과 댓글 후 closed/completed 원격 확인. A 재실행 0. #5626 실패 증거 보존 후 closed/not_planned.
+- 새 [#5627](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5627) 독립 B 명시적 단회 요청, requestId 18320000-5624-4db6-9c31-202612040002, 동일 preimage #5624 및 effect 662f761814559b5b7def43666f986d1a95575f0b519b5e1d02aa9df2f9fdb765. 신규 실행은 정정한 전제조건에 한정. 자동 재시도, 보호조건 변경, 새로운 A, 명세 변경 없음. #5627 원래 결과를 회수하고 실제 1파일 설치 및 계산을 확인한다. 2/5 유지.
+
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
