@@ -1,7 +1,7 @@
 // Existing paid archive only; no new provider, downloader, or scheduler.
 import {paidDates,readPaidEtfSeries,collectPaidDaily} from './marketparquet-paid-store.mjs';
 import {latestCompletedSession,isMarketSession} from '../../lib/market-score/breadth-b1-r3-calendar.mjs';
-import {marketEtfSymbols,requiredEtfSessions,calculateEtfMarketHistory,ETF_FG_REVISION} from '../../lib/etf-market-fear-greed-r2.mjs';
+import {marketEtfSymbols,requiredEtfSessions,calculateEtfMarketHistory,marketEtfRevision} from '../../lib/etf-market-fear-greed-r2.mjs';
 const day=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T00:00:00Z'))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
 // Official special closure already recorded in ASSET_R10_B_OPERATIONAL_CONTRACT.
 // Keep this correction local to the new market model; do not alter other feeds.
@@ -16,7 +16,7 @@ export function planPaidEtfMarketHistory(base,{market='nasdaq',outputDays=250,no
  const listed=store.paidDates(base,'etf_daily');
  if(!Array.isArray(listed)||listed.some(d=>!day(d)))throw Error('ETF_FG_ARCHIVE_INDEX_INVALID');
  const present=new Set(listed),missingDates=sessions.filter(d=>!present.has(d));
- return {status:missingDates.length?'INPUTS_MISSING':'DATES_PRESENT_UNVERIFIED',market,revision:ETF_FG_REVISION,
+ return {status:missingDates.length?'INPUTS_MISSING':'DATES_PRESENT_UNVERIFIED',market,revision:marketEtfRevision(market),
   symbols,sessions,required,firstDate:sessions[0],lastDate:sessions.at(-1),missingDates,
   present:required-missingDates.length,publicationAllowed:false,providerCalls:0,d1Writes:0};
 }

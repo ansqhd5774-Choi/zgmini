@@ -72,6 +72,8 @@ try{
  let paidCurrentResult=null;
  let nasdaqOutcome={nonBlocking:true,status:lane!=='core'?'SKIPPED_KOREA_LANE':
   process.argv.includes('--publish')?'NASDAQ_ETF_OUTCOME_UNVERIFIED':'SKIPPED_READONLY_LANE'};
+  let dowOutcome={nonBlocking:true,status:lane!=='core'?'SKIPPED_KOREA_LANE':
+   process.argv.includes('--publish')?'DOW_ETF_OUTCOME_UNVERIFIED':'SKIPPED_READONLY_LANE'};
  if(lane==='core'){
   try{const {collectPaidCurrent}=await import('./marketparquet-paid-store.mjs');
    paidCurrentResult=await collectPaidCurrent(base);
@@ -143,7 +145,7 @@ try{
   try{
    const {runPaidUsR2StoredCycle}=await import('./us-breadth-paid-r2-cycle.mjs');
    console.log('US_BREADTH_PAID_R2 '+JSON.stringify(
-    await runPaidUsR2StoredCycle(base,{publish:true,onNasdaqOutcome:outcome=>{nasdaqOutcome=outcome;}})));
+    await runPaidUsR2StoredCycle(base,{publish:true,onNasdaqOutcome:outcome=>{nasdaqOutcome=outcome;},onDowOutcome:outcome=>{dowOutcome=outcome;}})));
   }catch(e){
    const code=/^(?:US_PAID_R2_|PAID_R2_)[A-Z0-9_]+$/.test(String(e?.code??''))
     ?e.code:'US_PAID_R2_RUNTIME_FAILED';
@@ -333,6 +335,7 @@ try{
  }:{nonBlocking:true,status:'SKIPPED_KOREA_LANE'};
  const report={at:new Date().toISOString(),lane,collectionExit:collection.status,collectionStatus:collectionReport?.status??null,inflationRecurring,inflationCandidates,supplyR10,alpacaIncremental,sp500Shadow,sectorFearGreed,researchBreadthR10V9Shadow,publicationExit:publication.status,publishRequested,publishSkipped,publicationPolicy,progressive,researchProspective,researchFundFlowProspective,researchBreadthProspective,researchEarningsR5OfficialRefresh,researchEarningsRiskProvisionalR23,researchEarningsR5Prospective,status:publication.status===0?(publicationPolicy.collectionDegraded?'COMPLETE_WITH_COLLECTION_GAPS':'COMPLETE'):'PUBLICATION_NOT_VERIFIED'};
  report.nasdaq=nasdaqOutcome;
+ report.dow=dowOutcome;
  report.coreCycleId=coreCycleId;
  report.coreCycleStartedAt=new Date(cycleStartedAt).toISOString();
  report.coreCheckoutSourceSha=checkoutSourceAtStart;

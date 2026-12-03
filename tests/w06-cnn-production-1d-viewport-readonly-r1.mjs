@@ -177,6 +177,69 @@ async function observeMarketSelection(page,context,viewport){
    }
   }
  }catch(error){out.geometryStatus='OBSERVATION_UNAVAILABLE';out.geometryFailure=error?.name==='TimeoutError'?'TIMEOUT':'READ_FAILED';}
+
+ // Extend this same read-only observation to Dow; no new gate or Workflow.
+ try{
+  const response=await context.request.get(base+'/api/fear-greed/dow',{timeout:10000,headers:{'cache-control':'no-cache'}});
+  let body=null;try{body=await response.json();}catch{}
+  out.dowApi={httpStatus:response.status(),status:body?.status==='READY'?'READY':body?.status==='UNAVAILABLE'?'UNAVAILABLE':null,
+   revision:body?.revision==='DOW_ETF_FG_R1'?body.revision:null,
+   observationDate:/^\d{4}-\d{2}-\d{2}$/.test(body?.observationDate??'')?body.observationDate:null,
+   score:typeof body?.score==='number'&&body.score>=0&&body.score<=100?body.score:null,
+   points:Array.isArray(body?.history)?body.history.length:null,
+   validPoints:Array.isArray(body?.history)?body.history.filter(p=>typeof p?.score==='number'&&p.score>=0&&p.score<=100).length:null};
+  const group=page.locator('[aria-label="시장 선택"]').first();
+  const dow=group.locator('[data-us-market="dow"]');
+  out.dowSelectorDisabled=await dow.count()?await dow.isDisabled():null;
+  if(response.ok()&&out.dowApi.status==='READY'&&out.dowApi.revision==='DOW_ETF_FG_R1'&&out.api?.status==='READY'){
+   const order=['usa','nasdaq','dow'],colors={usa:'#fbbf24',nasdaq:'#3b82f6',dow:'#22c55e'};
+   const groups=[['usa'],['usa','dow'],['dow'],['nasdaq','dow'],['nasdaq'],['usa','nasdaq'],['usa','nasdaq','dow']];
+   const observations=[];
+   out.dowCombinations=observations;
+   for(const ids of groups){
+    // Add before removing so the last selected market is never toggled away.
+    for(const id of ids){
+     const button=group.locator('[data-us-market="'+id+'"]');
+     if(await button.getAttribute('aria-pressed')!=='true')await button.click({timeout:5000});
+    }
+    for(const id of order.filter(id=>!ids.includes(id))){
+     const button=group.locator('[data-us-market="'+id+'"]');
+     if(await button.getAttribute('aria-pressed')==='true')await button.click({timeout:5000});
+    }
+    const gauge=ids.includes('usa')?'cnn-reference-panel':ids.includes('nasdaq')?'nasdaq-fear-greed-panel':'dow-fear-greed-panel';
+    const card=page.getByTestId(gauge);
+    const result={ids,gauge,periods:[]};
+    observations.push(result);
+    for(const period of ['1W','1M','3M','6M','1Y']){
+     const control=card.locator('button[data-period-short="'+period+'"]');
+     if(await control.getAttribute('aria-pressed')!=='true')await control.click({timeout:5000});
+     await page.waitForFunction(({gauge,ids,period,colors})=>{
+      const el=document.querySelector('[data-testid="'+gauge+'"]');
+      if(!el||el.querySelector('button[data-period-short="'+period+'"]')?.getAttribute('aria-pressed')!=='true')return false;
+      const pressed=[...el.querySelectorAll('[data-us-market][aria-pressed="true"]')].map(b=>b.getAttribute('data-us-market'));
+      if(pressed.length!==ids.length||!ids.every(id=>pressed.includes(id)))return false;
+      const svg=el.querySelector('.fg-chart-slot .recharts-surface');
+      if(!svg)return false;
+      if(ids.length===1)return !!svg.querySelector('path.recharts-area-curve[d^="M"]');
+      const paths=[...svg.querySelectorAll('path.recharts-line-curve[d^="M"]')];
+      return paths.length===ids.length&&ids.every(id=>paths.some(p=>p.getAttribute('stroke')===colors[id]));
+     },{gauge,ids,period,colors},{timeout:5000});
+     const observed=await card.evaluate(el=>{
+      const svg=el.querySelector('.fg-chart-slot .recharts-surface');
+      const paths=[...svg.querySelectorAll('path.recharts-line-curve')].map(p=>({stroke:p.getAttribute('stroke'),
+       startX:p.getPointAtLength(0).x,moves:(p.getAttribute('d')?.match(/M/g)??[]).length}));
+      const extrema=svg.querySelectorAll('[class*="extremum"]').length;
+      return {paths,extremaCount:extrema,oneDayDisabled:el.querySelector('button[data-period-short="1D"]')?.disabled??null,
+       leadingDelta:paths.length>1?Math.max(...paths.map(p=>p.startX))-Math.min(...paths.map(p=>p.startX)):null};
+     });
+     result.periods.push({period,...observed});
+    }
+    if(ids.length===1)result.geometry=await dims(gauge);
+    await page.screenshot({path:output+'/home-dow-'+ids.join('-')+'-'+viewport.width+'.png'});
+   }
+  }
+ }catch(error){out.dowObservationFailure=error?.name==='TimeoutError'?'TIMEOUT':'READ_FAILED';}
+ console.log('W06_DOW_MARKET_SELECTION '+JSON.stringify({viewport:viewport.width,api:out.dowApi,disabled:out.dowSelectorDisabled,combinations:out.dowCombinations,failure:out.dowObservationFailure}));
  console.log('W06_MARKET_SELECTION_OBSERVATION '+JSON.stringify(out));
  return out;
 }

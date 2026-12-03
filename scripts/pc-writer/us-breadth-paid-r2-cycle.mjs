@@ -146,7 +146,10 @@ export async function runPaidUsR2StoredCycle(base,options={}){
  try{
   return await runPaidUsR2StoredCycleImpl(base,options);
  }finally{
-  if(options.publish===true&&options.store==null)await runOptionalNasdaq(base,options);
+  if(options.publish===true&&options.store==null){
+   try{await runOptionalNasdaq(base,options);}
+   finally{await runOptionalDow(base,options);}
+  }
  }
 }
 // Use the existing Writer atomic checkpoint, independently of console retention.
@@ -219,4 +222,37 @@ export function nasdaqCoreOutcome(backfill,calculation){
   backfillStatus:NASDAQ_CORE_BACKFILL_STATUS.has(backfill?.status)?backfill.status:null,
   downloaded:count(backfill?.downloaded,40),missingDates:count(calculation?.missingDates??backfill?.missing,753),
   ready:count(calculation?.ready,250),d1Writes:count(calculation?.d1Writes,1)};
+}
+
+// The Nasdaq lane already consumes the single shared ETF date backfill.
+// Dow reads that same archive; never request or take another file budget.
+async function runOptionalDow(base,options){
+ let approved,calculation=null;
+ try{
+  approved=checkApprovedPcRuntime(base);
+  if(!approved.ok){calculation={status:approved.status,d1Writes:0,providerCalls:0};return;}
+  const {runPaidEtfDowCycle}=await import('./etf-market-fear-greed-cycle-r2.mjs');
+  calculation=await runPaidEtfDowCycle(base,{now:options.now??Date.now()});
+  console.log('DOW_ETF '+JSON.stringify(calculation));
+ }catch{
+  calculation={status:'DOW_ETF_OUTCOME_UNVERIFIED',d1Writes:null};
+  console.warn('DOW_ETF_OUTCOME_UNVERIFIED');
+ }finally{
+  if(approved?.ok===true){
+   try{
+    const {save}=await import('./d1.mjs');
+    save(path.join(base,'marketparquet-paid','dow-last-run.json'),{
+     schema:'ZGMINI_DOW_ETF_LAST_RUN_V1',at:new Date().toISOString(),
+     source:approved.config.source,calculation,
+    });
+   }catch{console.warn('DOW_ETF_CHECKPOINT_WRITE_FAILED');}
+  }
+  try{
+   if(typeof options.onDowOutcome==='function')options.onDowOutcome(dowCoreOutcome(calculation));
+  }catch{console.warn('DOW_ETF_CORE_OUTCOME_OBSERVER_FAILED');}
+ }
+}
+export function dowCoreOutcome(calculation){
+ const summary=nasdaqCoreOutcome(null,calculation);
+ return {...summary,status:summary.status==='NASDAQ_ETF_OUTCOME_UNVERIFIED'?'DOW_ETF_OUTCOME_UNVERIFIED':summary.status};
 }

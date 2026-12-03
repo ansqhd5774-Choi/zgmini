@@ -9,7 +9,7 @@ const cycle=fs.readFileSync(
 
 test('US paid R2 uses existing Core publish lane after paid storage, no new Task',()=>{
   assert.match(core,/if\(lane==='core'&&process\.argv\.includes\('--publish'\)\)\{/);
-  assert.match(core,/runPaidUsR2StoredCycle\(base,\{publish:true,onNasdaqOutcome:outcome=>\{nasdaqOutcome=outcome;\}\}\)/);
+  assert.match(core,/runPaidUsR2StoredCycle\(base,\{publish:true,onNasdaqOutcome:outcome=>\{nasdaqOutcome=outcome;\},onDowOutcome:outcome=>\{dowOutcome=outcome;\}\}\)/);
   assert.match(core,/US_BREADTH_PAID_R2/);
   assert.ok(core.indexOf("collectPaidCurrent(base)")<
     core.indexOf("runPaidUsR2StoredCycle(base"));
@@ -48,6 +48,8 @@ test('unapproved Writer is checked before 250-day source scan',()=>{
 
 test('existing Core report keeps Nasdaq outcome independent of collection and publication exit status',()=>{
  assert.match(core,/report\.nasdaq=nasdaqOutcome;/);
+ assert.match(core,/report\.dow=dowOutcome;/);
+ assert.match(core,/DOW_ETF_OUTCOME_UNVERIFIED/);
  assert.match(core,/status:publication\.status===0\?\(publicationPolicy\.collectionDegraded\?'COMPLETE_WITH_COLLECTION_GAPS':'COMPLETE'\):'PUBLICATION_NOT_VERIFIED'/);
  assert.match(core,/if\(publication\.status!==0\)process\.exitCode=1;/);
  assert.match(core,/SKIPPED_KOREA_LANE/);
