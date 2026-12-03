@@ -216,8 +216,10 @@ export function previewInflation19(root,{openDb=file=>new DatabaseSync(file,{rea
  // Check each collected row against the public contract independently.
  // A bad research row remains PENDING; valid rows retain their stored evidence.
  const collected=INFLATION_CAUSAL_19.map(m=>records[m.id]).filter(Boolean);
- const probeAt=Math.max(0,...collected.map(r=>Date.parse(r.sourceStoredAt)));
  for(const r of collected){
+  // The probe contains only this READY row. A future sibling must not
+  // invalidate otherwise eligible stored observations at this as-of time.
+  const probeAt=Date.parse(r.sourceStoredAt);
   const probe={schemaVersion:INFLATION_CAUSAL_PUBLIC_SCHEMA,status:'PARTIAL',
    score:null,sourceVersion:'INFL19_INDIVIDUAL_PREFLIGHT_V1',sourceStoredAt:probeAt,
    indicators:INFLATION_CAUSAL_19.map(m=>m.id===r.id?r:absent(m))};
