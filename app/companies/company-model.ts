@@ -20,10 +20,6 @@ export function rankCompanies(entries: readonly CompanyEntry[]): CompanyEntry[] 
  });
 }
 
-export function companyHref(id:string):string {
- return '/companies/'+encodeURIComponent(id)+'/';
-}
-
 // Provisional presentation palette: red → yellow → green. Missing is neutral.
 export function companyTone(score:number|null):string {
  const value=validCompanyScore(score);
