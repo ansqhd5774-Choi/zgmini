@@ -95,3 +95,9 @@
 - [ ] 변경 범위 최종 확인 및 실행 이슈 종료.
 
 계획 등록 자체는 산식 운영 완료가 아니다. 현재 미확인: 30개 전체 실제 역사 자료, PIT/현재 빈티지 구분, 기대물가 기준 및 역사창 확정, 실제 설치·계산·게시. 원자료 조회가 실패하면 해당 요인만 명시하고 가짜 값을 만들지 않는다. 최종 완료는 실제 신규 값이 기존 페이지에 표시되고 차트와 일치하는 상태이다. 현재 요청은 계획 및 실행 이슈 등록까지이며 이 커밋에서 산식 이관이나 운영 변경은 하지 않는다.
+
+## 2026-12-03 — 설치 대상 정합화 및 기존 독립 B PR 충돌 해소
+- 기존 #5492 STOP과 #5437 보호 원장의 ABSENT 기록을 재사용. 후보 b550089a의 `scripts/pc-writer/market.mjs` 및 `inflation30-stored-domain-v1.mjs`가 `lib/economic-inflation-stored-display-r4.mjs`를 직접 import하므로 해당 파일은 PC 설치 필수이며 제외하지 않는다. A scope의 digest 및 보호 원장의 expectedEffect와 B effect change 동치 검사가 있어 기존 A 또는 effect만 변경할 수 없다.
+- 기존 제어 브랜치 `approval/inflation-candidate-seven-source-writer-b-20261108`의 [#5482](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5482)에 [새 불변 A scope R2](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/a2c397c9f3877936c5d65f80a5b944854d453fcb/approvals/writer-preimage/w01-inflation30-1832-r2.json) 추가, commit a2c397c9, blob 1e7460779348e8d701e1f56d1071ae27df860801. 동일 10경로에서 해당 1개 M→A, 6M/4A; 나머지 9개 및 원본 #5437과 기존 명세 보존. 다른 9개 현재 상태는 보호 원장과 실제 조회로 확인해야 한다.
+- #5482 기존 독립 B 구현의 이전 HEAD 17544fa7 CI 13/13 SUCCESS. Main 6683441d와 겹친 3경로를 3-way 통합(동일 문서 삽입은 양쪽 보존, 소스 수정은 비중첩), 두 부모의 merge commit [22dd8b3c](https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/22dd8b3c2bcd281510140d80c7e77e495c91ee2f), 기존 브랜치 non-force 전진. 비교 main 대비 behind=0, 14개 변경 경로, PR mergeable=true. 최신 HEAD CI 13개 진행 중으로 이전 CI를 새 HEAD 성공으로 간주하지 않는다. 새 브랜치/Workflow/운영 설치 없음.
+- 다음: 정확 최신 HEAD CI 및 Main 반영 후 변경된 불변 scope R2에 대한 고유 A 조회 1회(기존 #5437 재실행이 아님), 정확 결과에 묶인 R2 effect 명세 작성 및 기존 독립 준비 실행. #5482 실제 Receiver/Watchdog 운영 적용과 고정 독립 B 지원 확인 후 단회 설치 및 실제 계산·게시·D1/API/UI 검증. 기존 보호/권한 및 원자료 계약 유지. 기존 8단계 기준 3/8 완료(산식·이관·표시 회귀), 3부분, 2미완료; 산식 운영 성과는 아직 없음.
