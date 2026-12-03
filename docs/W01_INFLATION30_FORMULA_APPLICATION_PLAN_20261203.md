@@ -198,6 +198,14 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - 독립 원인 조사: 2026-11-22 과거 실제 #22/#23 저장 각각 237개, 최신 2026-10-01 (results/45014552903-1-seat-1.json). BLS 공식 https://www.bls.gov/cpi/notices/2026/12m-changes-202610.htm 에서 2025-10 미발표로 2026-10 전년비 불가 확인. 현재 private 원자료의 정확한 월별 coverage는 미확인. V1 normalize의 마지막 k 고정은 해당 결측에서 #22/#23 ALIGNED_YOY, CPI/Core CPI TARGET_OR_VALUE를 재현하는 코드 조건. #29는 #26 공통 reader 의존, #28은 #29/#24 및 reference 12개 필요. 이들의 현재 실패 확정 전 별도 산식/수집 변경 없음.
 - [#1885](https://github.com/ansqhd5774-Choi/zgmini/pull/1885) 개발 Main 3b47b296aaf5bf989d13a1078df2fe46b6113205 기반 정확 3파일 PR, HEAD eeda840d56e5a1bb0269d3a9ce98f76514ff1a46. V2 전용 옵션: #22/#23/cpi/coreCpi의 최신 전년 동월 값이 없을 때에만 실제 직전 1개월의 정확 YoY 및 필요한 3m 비교가 있으면 그 관측일로 평가. 기존 기준표본, 목표, 점수, 가중치, V1 기본동작 및 PIT 검증 유지. 여러 달 건너뛰기/미래 빈티지/값 생성 금지. 한 달로 제한한 것은 보수적인 코드 선택이며 실제 운영 승인·설치/계산 성공을 뜻하지 않는다. 담당 브랜치에도 동일 3blob 반영: 91d12022cf03d6f02e3c6f5853fc06661d69c866, ece28ad80b7f29a5c2f7a08115ba901eca19cdbd, 27f2401cb391b43cf0948d4934238d395a74c509. CI 검증 후 필요 최소 소스 2파일과 앞선 reader 1파일의 공통 설치 범위 검토, 현재 원본/유휴 확인 이후 설치. 2/5 유지.
  
+## 2026-12-04 #1885 병합 및 통합 3파일 선택 설치 준비
+- #1885 exact HEAD eeda840d56e5a1bb0269d3a9ce98f76514ff1a46 CI 3/3 SUCCESS (47161472138,47161472150,47161472192), Main squash d1c838515f5204deb1ead27a8a095468e21e48ae, #1880 reader와 V2 CPI 수정 2파일 원격 blob 일치. 실제 설치 전.
+- [#5630](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5630) exact HEAD 46ca948e6cdcd79e9e3402df1ead2805316ee982, scope blob 136713cac4d58238001f054f48dda32015cb30b1, approvals/writer-preimage/w01-inflation-reader-cpi-20261204.json, SHA256 353880cbeaf98999fcecccbbf30199a7e5e92fe3a5ef94c77ba6c8f7fc3da51c. 3개 M 대상만, 기존 1파일 효과를 합쳐 별도 설치 2회 대신 1회 적용. 테스트 제외. 정확 후보 SHA d1c838515f5204deb1ead27a8a095468e21e48ae. AFTER SHA256:
+  - scripts/pc-writer/inflation-causal-public-preview-r1.mjs: b07d0bf15f2356f2f2f442b2e3cb161873513b63683e3a5b655cd0d65ef5d7da
+  - lib/market-score/inflation30-inputs-v1.mjs: 59e86f67c06639b775367563b7b7930ef2e38211a94a2356d852052b8c954805
+  - lib/market-score/inflation30-inputs-v2.mjs: 0cf07e01fb26406207a10319518a19f4c7cc95857215bd5579b8c8d6a9ea6e79
+- #5630 CI/병합 후 새 후보와 3파일 범위에 대한 A 원본을 확보하고 closed/completed 확인 후 정확 effect 작성. #5624 원본은 이전 1파일 범위이므로 새 대상에 확대 사용하지 않음. #5627 busy 이후 자연 유휴 확인 전 B 제출하지 않음. #5629 02:15 KST busy는 과거 관측으로만 유지. 신규 Core pause 권한/예약 변경 없음. 2/5(40%).
+ 
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
