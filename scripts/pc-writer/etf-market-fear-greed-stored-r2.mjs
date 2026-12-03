@@ -1,5 +1,5 @@
 // Existing paid archive only; no new provider, downloader, or scheduler.
-import {paidDates,readPaidEtfSeries} from './marketparquet-paid-store.mjs';
+import {paidDates,readPaidEtfSeries,collectPaidDaily} from './marketparquet-paid-store.mjs';
 import {latestCompletedSession,isMarketSession} from '../../lib/market-score/breadth-b1-r3-calendar.mjs';
 import {marketEtfSymbols,requiredEtfSessions,calculateEtfMarketHistory,ETF_FG_REVISION} from '../../lib/etf-market-fear-greed-r2.mjs';
 const day=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T00:00:00Z'))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
@@ -43,4 +43,19 @@ export async function calculateStoredEtfMarketHistory(base,options={}){
  return {...calculated,source:saved.source,priceMode:saved.priceMode,symbols:plan.symbols,
   firstInputDate:plan.firstDate,lastInputDate:plan.lastDate,missingSymbols,sourceReceipts:saved.proofs,
   providerCalls:0,d1Writes:0,publicationAllowed:false};
+}
+
+// The existing Core supplies only the unused portion of its 40-file budget.
+// Select a contiguous missing run to avoid repeatedly scanning old paid files.
+export async function backfillPaidEtfMarketHistory(base,{budget=0,now=Date.now(),store={paidDates,collectPaidDaily}}={}){
+ if(!Number.isSafeInteger(budget)||budget<0||budget>40)throw Error('ETF_FG_BUDGET_INVALID');
+ const dates=store.paidDates(base,'etf_daily');
+ const throughDate=dates.filter(d=>d<=latestCompletedSession(new Date(now))&&session(d)).at(-1);
+ if(!throughDate)return {status:'ETF_ARCHIVE_NOT_CONNECTED',downloaded:0};
+ const plan=planPaidEtfMarketHistory(base,{now,throughDate,store});
+ if(!budget||!plan.missingDates.length)return {status:plan.missingDates.length?'BUDGET_EXHAUSTED':'DATES_PRESENT_UNVERIFIED',downloaded:0,missing:plan.missingDates.length,throughDate};
+ const first=plan.sessions.indexOf(plan.missingDates[0]),missing=new Set(plan.missingDates),target=[];
+ for(let i=first;i<plan.sessions.length&&target.length<budget&&missing.has(plan.sessions[i]);i++)target.push(plan.sessions[i]);
+ const result=await store.collectPaidDaily(base,{start:target[0],end:target.at(-1),maxFiles:budget,assetTypes:['etf_daily']});
+ return {status:result.status,downloaded:result.downloaded,remaining:result.remaining,requestedDates:target.length,throughDate};
 }
