@@ -416,6 +416,8 @@ test('browser checks retain independent outcomes and require only their actual p
  assert.match(liveJob,/install --with-deps chromium/);
  assert.ok(liveJob.includes('run: node '+liveW06));
  assert.doesNotMatch(liveJob,/^    needs:/m);
+ assert.ok(liveJob.includes("if: "+String.fromCharCode(36)+"{{ github.event_name == 'workflow_dispatch' && inputs.verify_w06_production }}"));
+ assert.match(yml,/verify_w06_production:\n[^\n]+\n        type: boolean\n        default: false/);
  assert.match(liveJob,/Upload W06 production evidence\n        if: always\(\)/);
  for(const {block,path} of commands){
   if(path===liveW06){
