@@ -71,3 +71,38 @@ export function buildStoredNasdaqHistory(base,{sessions,universes,marketSeries,o
  }});
  return result;
 }
+
+// Plan only the inputs used by the existing history calculation. No downloads,
+// raw file reads, new timers, DB writes, or changes to other market consumers.
+export function planStoredNasdaqHistory(base,{sessions,universes,marketSeries,outputDays=250,store={paidDates}}={}){
+ const day=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T00:00:00Z'))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
+ if(!Array.isArray(sessions)||sessions.some((d,i)=>!day(d)||(i>0&&d<=sessions[i-1]))||
+    !Number.isSafeInteger(outputDays)||outputDays<1||outputDays>250)
+  throw Error('NASDAQ_HISTORY_PLAN_INPUT_INVALID');
+ const minimumSessions=504+outputDays;
+ if(sessions.length<minimumSessions)return {status:'INSUFFICIENT_SESSION_HISTORY',minimumSessions,availableSessions:sessions.length,providerCalls:0};
+ const days=sessions.slice(-minimumSessions),rawDays=days.slice(252);
+ // The 125-session momentum and 20-session relative returns require an
+ // earlier start than the first raw score day, but not the full stock window.
+ const required={
+  stockDaily:days,
+  etfDaily:[...new Set([...days.slice(232,-20),...rawDays])].sort(),
+  nasdaqIndex:days.slice(128),
+  nasdaqSmallCap:[...new Set([...days.slice(232,-20),...rawDays])].sort(),
+  putCall:rawDays,vxn:rawDays,universe:rawDays,
+ };
+ const stocked=new Set(store.paidDates(base,'stock_daily'));
+ const etfs=new Set(store.paidDates(base,'etf_daily'));
+ const datedSeries=name=>new Set((Array.isArray(marketSeries?.[name])?marketSeries[name]:[]).filter(p=>day(p?.date)&&Number.isFinite(p.value)&&(name==='putCall'?p.value>=0:p.value>0)).map(p=>p.date));
+ const available={stockDaily:stocked,etfDaily:etfs,nasdaqIndex:datedSeries('nasdaqIndex'),
+  nasdaqSmallCap:datedSeries('nasdaqSmallCap'),putCall:datedSeries('putCall'),vxn:datedSeries('vxn'),
+  universe:new Set(universes instanceof Map?[...universes].filter(([date,u])=>u?.date===date&&Array.isArray(u.members)&&u.members.length>0&&Array.isArray(u.strengthMembers)&&u.strengthMembers.length>0).map(([date])=>date):[])};
+ const coverage=Object.fromEntries(Object.entries(required).map(([name,expected])=>{
+  const missing=expected.filter(d=>!available[name].has(d));
+  return [name,{required:expected.length,present:expected.length-missing.length,missing:missing.length,
+   firstMissing:missing[0]??null,lastMissing:missing.at(-1)??null}];
+ }));
+ return {status:Object.values(coverage).some(x=>x.missing)?'INPUTS_MISSING':'DATES_PRESENT_UNVERIFIED',
+  minimumSessions,firstDate:days[0],lastDate:days.at(-1),firstScoreDate:days[504],
+  coverage,publicationAllowed:false,providerCalls:0,d1Writes:0,operationalWrites:0};
+}
