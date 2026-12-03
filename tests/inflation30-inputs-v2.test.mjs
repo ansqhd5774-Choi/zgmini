@@ -103,3 +103,26 @@ test('V2 prefers a complete latest month, does not skip multiple months or use a
  const future=cpiGapSources();future['22'].sourceStoredAt='2026-12-04T00:00:00Z';
  assert.equal(run(future).rows['22'],undefined);
 });
+
+test('V2 nonfuel imports use only the immediately preceding exact YoY for an absent base',()=>{
+ const run=(gaps,sourceStoredAt='2026-12-02T23:00:00Z')=>{
+  const observations=cpiGapMonths.filter(x=>!gaps.includes(x.date));
+  const input={sources:{'19':{series:'IREXFUELS',sourceStoredAt,observations}},asOf:'2026-12-03',now};
+  return {v1:normalizeInflation30Inputs(input),v2:normalizeInflation30InputsV2(input),observations};
+ };
+ const gap=run(['2025-10-01']);
+ assert.equal(gap.v1.rows['19'].status,'PARTIAL');
+ assert.equal(gap.v1.rows['19'].observationDate,'2026-10-01');
+ assert.equal(gap.v2.rows['19'].status,'READY');
+ assert.equal(gap.v2.rows['19'].observationDate,'2026-09-01');
+ const value=date=>gap.observations.find(x=>x.date===date).value;
+ assert.equal(gap.v2.rows['19'].yoy,100*(value('2026-09-01')/value('2025-09-01')-1));
+ assert.ok(gap.v2.rows['19'].referenceYoy.length>=12);
+ assert.ok(Number.isFinite(gap.v2.result.indicators.find(x=>x.id==='19').score));
+ assert.equal(gap.observations.some(x=>x.date==='2025-10-01'),false);
+ assert.equal(run([]).v2.rows['19'].observationDate,'2026-10-01');
+ assert.equal(run(['2025-10-01','2025-09-01']).v2.rows['19'].status,'PARTIAL');
+ assert.equal(run([], '2026-12-04T00:00:00Z').v2.rows['19'],undefined);
+ const sparse={sources:{'19':{series:'IREXFUELS',sourceStoredAt:'2026-12-02T23:00:00Z',observations:gap.observations.filter(x=>x.date>='2025-09-01')}},asOf:'2026-12-03',now};
+ assert.equal(normalizeInflation30InputsV2(sparse).rows['19'].status,'PARTIAL');
+});
