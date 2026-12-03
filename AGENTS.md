@@ -1,3 +1,7 @@
+## 최우선 조회·반환 규칙 — 2026-12-04
+
+**모든 담당자·신규 대화는 첫 Issue/원장 조회 전에 이 규칙부터 적용한다.** `#issuecomment-<ID>`는 인증 REST `GET /repos/{owner}/{repo}/issues/comments/{ID}`로 해당 댓글만 읽는다. 일반 업무에서 공용 #68 전체 댓글/전체 스레드 조회(`fetch_issue_comments` 포함)를 금지한다. ID 미상은 자기 Issue/requestId·직접 링크부터 찾고 필요한 페이지를 제한 조회한 뒤 대화에 반환하기 전에 관련 필드만 선별한다. 지침/코드/로그도 필요한 구간만 조회한다. 전수조사가 실제 필요한 경우 페이지별 확인·중복 제거·누락 검증을 유지하되 전체 원문을 대화에 넣지 않는다. 마지막 유효 증거를 재사용하고 새 요청/회신에 정확한 직접 링크를 남긴다. 기존 인증·권한·안전·증거 보존은 유지하며 새 실행 Gate를 만들지 않는다. [상세 공통 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md#조회출력대화-인계의-범위-관리) · [#5688](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5688).
+
 ## 공통 독립 복구 경로 — 2026-12-03 실PC 적용 완료
 
 운영 Controller 설치 잠금·구버전 Receiver를 일반 개발/CI의 전역 중단 조건으로 사용하지 않는다. 실제 복구는 [공통 독립 복구 계약·정확한 Issue JSON·성공 사례](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/independent-recovery-lanes.md)를 따른다. 일반 ChatGPT도 기존 GitHub Issue 도구로 요청하고 PC 실행 결과 댓글을 회수하며 사용자 Windows 수동 실행을 먼저 요구하지 않는다. #5427 잠금 중 독립 진단, #5429 #5363 단회 복구, #5431 보관 증거 재조회, #5432 기존 독립 A, #5433 같은 버전 갱신 기록 재사용이 실제 PASS했다. 과거 Windows 직접 인계와 사건 번호 전용 제약을 현재 조건으로 복원하지 않는다. 원본/진행 중 claim·CAS·역사 UNKNOWN은 보존하고 같은 효과를 반복하지 않는다. Controller/Receiver 종료 시나리오는 fixture 검사이며 실제 운영 장애를 인위적으로 만들지 않았다.
