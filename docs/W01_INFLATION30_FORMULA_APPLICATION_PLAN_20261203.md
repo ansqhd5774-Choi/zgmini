@@ -226,6 +226,10 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 ## 2026-12-04 #5634 최신 실제 Writer 계산 기록
 - #5634 독립 A PASS actualExecutionSha f26d3c07ee4db79270659e4b048592904bbf6537. [실제 결과](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5634#issuecomment-7386787445). Writer at 2026-12-03T17:34:23.045Z (02:34:23 KST), source 0a8cf3342b4f4ac9011f8202cb88ffb7b5083ccf. #5618 00:48:35 KST보다 새로운 계산 기록, 동일 source, PARTIAL 25개 및 고정 사유 완전 일치. 새 reader/CPI 수정은 미설치이므로 새 코드 실패가 아니다. Core/Writer 전체 유휴 확인은 아니나 최근 Writer가 계산 기록을 갱신했다는 실행 변화 증거. #5634 조회 종료. 다음 기존 Core 상태를 실제 설치 시점에 판정하는 B 보호 절차 재사용, 동일 상태의 추가 관측 반복하지 않음. 2/5 유지.
 
+## 2026-12-04 #5635 통합 설치 단회 접수
+- #5634 02:34:23 KST 실제 Writer 계산 checkpoint 전진으로 #5633 02:32:49 busy 관측 이후 운영 변화 확인. Core 전체 quiet=true를 직접 확인한 것은 아님. 새로운 통합 3파일 효과에 대해 기존 독립 B 설치기의 유한 자연유휴 관측·실시간 CAS를 사용하기로 판단. 이전에 계획한 외부 quiet 조회를 추가 선행 Gate로 반복하지 않음. #5627 구 1파일 효과 replay 아님.
+- [#5635](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5635) 독립 B 단회 접수, requestId 18320000-5631-4db6-9c31-202612040001, A #5631 CLOSED 재확인, effect 48027dcaab10c9a27f3f57412acb6aaa40e1ac13cef774bf1b022d47ed623fa7, Main effect blob 51492205c81c2e0e18da33ebd7cf2f894ebbc6a6, 중복 효과 Issue 0건 확인 후 3개 고정 라벨 접수. 현재 댓글 2개. 설치 최종 영수증/실제 실행 source/3파일 검증은 미완료. Core 상태, 기존 소스, 예약, lock, DB 직접 변경 없음. 다음 #5635 실제 결과 회수, 성공 시 신규 Writer 결과 및 계산/저장/게시 검증. 2/5 유지.
+
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
