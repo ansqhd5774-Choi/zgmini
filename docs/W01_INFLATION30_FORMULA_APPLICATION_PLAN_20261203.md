@@ -34,7 +34,7 @@
 
 ## 3단계 결과 회수 병목 — 원인 확정 및 최소 개선 설계 (2026-12-03)
 
-**상태: 소스 원인 확인·설계 완료, 구현/회귀/운영 반영 미실행. 현행 2/5(40%) 유지.** 실제 V2 설치 #5544 성공은 보존하며 계산·저장 여부는 STATE_UNKNOWN이다. 이번 분석을 산식 실패·원자료 부족·Core 실행 실패로 확대하지 않는다. 아래 작업은 기존 3~4단계 결과 회수의 세부 해결 방향이며 별도 단계·완료 Gate가 아니다.
+**상태: 기존 보호 조회기 개선 코드 및 관련 회귀·Main 병합 완료. 운영 Controller 적용과 승인된 결과 회수는 미완료. 현행 2/5(40%) 유지.** 실제 V2 설치 #5544 성공은 보존하며 계산·저장 여부는 STATE_UNKNOWN이다. 이번 분석을 산식 실패·원자료 부족·Core 실행 실패로 확대하지 않는다. 아래 작업은 기존 3~4단계 결과 회수의 세부 해결 방향이며 별도 단계·완료 Gate가 아니다.
 
 ### 확인된 코드 조건
 - 제어 [controller/operations.mjs L284~300](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/controller/operations.mjs#L284-L300): readCore는 checkpoint의 존재/수정시각/상태 및 employmentR6만 투영하고 Writer inflation30을 반환하지 않는다.
@@ -83,6 +83,12 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - 공개/가시성 불명에서 원본 result/자유 문자열/보호 값 유출 0. 기존 보안·인증·CAS·lease·백업 계약 유지.
 - 다음: 기존 인증 경로의 V2 Writer/저장 결과 회수 → 필요할 때 위 최소 projection/기존 반환 계약 개선의 관련 회귀·정규 CI·정규 운영 적용 → 실제 계산/저장 결과 확인 → D1 current/day 및 API/페이지 대조 → 원장 갱신/종료. 기존 실행/설치 성과를 재사용하고 작업을 전역 대기로 확대하지 않는다.
 
+
+
+### 실제 구현 및 검증 — 2026-12-03
+- 제어 [PR #5554](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5554), 최신 main a69c9ee6 기준 별도 공통 지원 브랜치 fix/w01-writer-evidence-return-20261203 (본체 전담 브랜치 유지), 정확 HEAD 287f99643f076e787c8a47b399353375bd11e299. 기존 reader와 기존 테스트 두 파일만 수정. 기존 Writer checkpoint에서 W01 상태, V1/V2 선택 버전, 엄격한 Gregorian 기준일, 30개 고정 ID/12개 알려진 사유만 보호된 로컬 결과로 투영. W01 예외는 w01에만 EVIDENCE_UNAVAILABLE; 기존 ER1/W05와 전체 status/code 및 실행/보호/공개 전송 계약 변경 없음. 실제 저장/게시 검증으로 과대 해석하지 않음.
+- 검증: 정확 소스 기반 순수 JS 8/8, 독립 결측/예외/동료 결과 비교 5/5, 원본 소스 역변환 동일. 격리 Node 22.16.0에서 원격 Git blob 일치 4/4 (reader 76f7e7b1, 시험 909e893e, fixed-readonly-bytes 94927a3f, ER1 reader 67d030eb), 기존 시험 포함 실제 node --test tests/writer-publication-evidence-readonly.test.mjs **17/17 PASS**, 신규 3개 및 기존 14개. SQLite/WAL fixture 사용, 실제 PC·DB·D1 변경 0. 최초 sandbox DNS 실패는 GitHub connector 원문 및 Git blob 검증으로 해결. 정규 CI 3/3 SUCCESS (47035175008,47035174905,47035174904); 이 3개 CI는 위 신규 시험 파일을 직접 실행하지 않았으므로 별도의 실제 격리 결과와 구분. [Main 병합 f73224ab](https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/f73224abf80961e23b26a252c7e10704d03dec75), Main reader/시험 blob 재조회 일치.
+- 남은 실제 장애는 **반환 경로**. publicPcReportProjection 및 독립 receipt는 기존대로 상세 결과를 제거하고 로컬 보호 정보는 원격 조회 불가. 보호 조회기의 개선만 설치하거나 동일 A를 재제출하면 실제 결과를 원격 회수할 수 없으므로 Controller 갱신을 아직 실행하지 않음(다른 업무 중단 없음). 공개 페이지 초기 HTML은 조회되나 API JSON 미회수. 신규 공개 범위/보안 변경은 기존 정책에 따라 필요한 범위만 별도 판단; 기존 승인된 인증 비공개 경로를 우선하거나 사용자 명시 승인으로 W01 고정 상태 enum과 이미 공개 승인된 결과만 안전한 반환 계약에 연결. 원자료/개별 결측 사유/비공개 원장/자유 문자열 공개 금지. 해당 전송 경로가 실제 확보되면 필요한 최소 기존 Controller 적용 및 V2 실제 결과 회수. V2 설치 #5544 재실행 없음. 현재 3단계 계산·저장/4단계 게시 미입증.
 
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
