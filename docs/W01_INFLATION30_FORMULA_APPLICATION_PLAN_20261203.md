@@ -206,6 +206,10 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
   - lib/market-score/inflation30-inputs-v2.mjs: 0cf07e01fb26406207a10319518a19f4c7cc95857215bd5579b8c8d6a9ea6e79
 - #5630 CI/병합 후 새 후보와 3파일 범위에 대한 A 원본을 확보하고 closed/completed 확인 후 정확 effect 작성. #5624 원본은 이전 1파일 범위이므로 새 대상에 확대 사용하지 않음. #5627 busy 이후 자연 유휴 확인 전 B 제출하지 않음. #5629 02:15 KST busy는 과거 관측으로만 유지. 신규 Core pause 권한/예약 변경 없음. 2/5(40%).
  
+## 2026-12-04 #5630 병합 및 #5631 통합 원본 조회 접수
+- #5630 CI 3/3 SUCCESS (47162135152,47162135645,47162134510), Main squash 58531ac789735ee6c2d5c29bc95a61e07c5f18eb, merged=true 및 scope blob 136713cac4d58238001f054f48dda32015cb30b1 원격 일치. 
+- [#5631](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5631) A 단회 접수, requestId pc-w01-1832-reader-cpi-preimage-20261204-01, 후보 d1c838515f5204deb1ead27a8a095468e21e48ae, scope SHA256 353880cbeaf98999fcecccbbf30199a7e5e92fe3a5ef94c77ba6c8f7fc3da51c. 새 범위 3파일의 정확 원본 증거이며 기존 #5624 A 반복이 아님. 접수 후 댓글 0개. 완료는 해당 원본의 실제 JSON/TXT/실행 SHA로 판단, A CLOSED 확인 후 B effect 작성. 현재 Core 유휴 미확인, B 접수하지 않음. 2/5 유지.
+ 
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
