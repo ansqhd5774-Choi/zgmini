@@ -405,9 +405,25 @@ test('browser checks retain independent outcomes and require only their actual p
  const live=new Set(["tests/w05-bea-production-readonly-r1.mjs","tests/w06-production-singlepoint-readonly-r1.mjs","tests/production-assets-network-r1.mjs","tests/w04-r54-production-ui-readonly-r1.mjs"]);
  const blocks=yml.split(/^      - name: /m);
  const commands=blocks.flatMap(block=>[...block.matchAll(/^        run: node ((?:tests\/|scripts\/ci-)[^\n]+)$/gm)].map(m=>({block,path:m[1]})));
- assert.deepEqual(commands.map(x=>x.path),names);
+ assert.deepEqual(commands.map(x=>x.path).sort(),[...names].sort());
  assert.equal(commands.length,21);
+ const liveW06="tests/w06-production-singlepoint-readonly-r1.mjs";
+ const boundary=yml.indexOf('\n  w06-production-readonly:\n');
+ assert.ok(boundary>0);
+ const localJob=yml.slice(0,boundary), liveJob=yml.slice(boundary);
+ assert.ok(!localJob.includes('run: node '+liveW06));
+ assert.match(liveJob,/run: npm ci/);
+ assert.match(liveJob,/install --with-deps chromium/);
+ assert.ok(liveJob.includes('run: node '+liveW06));
+ assert.doesNotMatch(liveJob,/^    needs:/m);
+ assert.ok(liveJob.includes("if: "+String.fromCharCode(36)+"{{ github.event_name == 'workflow_dispatch' && inputs.verify_w06_production }}"));
+ assert.match(yml,/verify_w06_production:\n[^\n]+\n        type: boolean\n        default: false/);
+ assert.match(liveJob,/Upload W06 production evidence\n        if: always\(\)/);
  for(const {block,path} of commands){
+  if(path===liveW06){
+   assert.doesNotMatch(block,/^        if:/m);
+   continue;
+  }
   const expected="        if: "+String.fromCharCode(36)+"{{ !cancelled() && steps.browsers.outcome == 'success'"+(live.has(path)?'':" && steps.local_ui.outcome == 'success'")+" }}";
   assert.ok(block.split('\n').includes(expected),path);
  }

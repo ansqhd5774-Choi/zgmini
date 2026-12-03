@@ -93,6 +93,11 @@ on:
       - 'tests/ci-browser-tools.test.mjs'
       - '.github/workflows/community-chat-browser.yml'
   workflow_dispatch:
+    inputs:
+      verify_w06_production:
+        description: 'Explicit W06 live acceptance (read-only)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -155,9 +160,6 @@ jobs:
       - name: Verify W06 latest-point genuine touchscreen and hover with local isolated fixture
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && steps.local_ui.outcome == 'success' }}
         run: node tests/w06-mobile-touch-local-r1.mjs
-      - name: Verify W06 actual Production 1D and 6 periods at 390/1440 read-only
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        run: node tests/w06-production-singlepoint-readonly-r1.mjs
       - name: Verify Production first-party JavaScript assets with read-only Chromium
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
         run: node tests/production-assets-network-r1.mjs
@@ -236,10 +238,41 @@ jobs:
             artifacts/w04-r54-touch-local/
             artifacts/theme-visible-asof/
             artifacts/production-assets-network/
-            artifacts/w06-production-readonly/
             artifacts/w06-touch-local/
           if-no-files-found: warn
           retention-days: 7
       - name: Show local dev errors on failure
         if: failure()
         run: tail -n 120 /tmp/zgmini-chat-vite.log || true
+
+  w06-production-readonly:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_w06_production }}
+    # Independent live acceptance: preserve failure and evidence without
+    # conflating the local UI job with the deployed data state.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked repository dependencies
+        run: npm ci
+      - name: Install isolated test-only Playwright and axe-core
+        run: bash scripts/ci-browser-tools.sh community
+      - name: Install Chromium
+        run: node "$ZGMINI_BROWSER_TOOLS_DIR/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Verify W06 actual Production 1D and 6 periods at 390/1440 read-only
+        run: node tests/w06-production-singlepoint-readonly-r1.mjs
+      - name: Upload W06 production evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: w06-production-readonly
+          path: artifacts/w06-production-readonly/
+          if-no-files-found: warn
+          retention-days: 7
