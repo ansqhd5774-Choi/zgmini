@@ -53,6 +53,39 @@ test('full mixed frequency 30 factors, different monthly and quarterly vintages,
  assert.equal(out.rows['3'].observationDate,'2026-12-02');
  assert.equal(out.rows['2'].observationDate,'2026-11-30');
  assert.notEqual(out.rows.corePce.observationDate,out.rows.cpi.observationDate);
+ // Reproduce the confirmed 21-month inventory history, without assuming a new release.
+ const short={...sources,'28':{...sources['28'],observations:sources['28'].observations.filter(p=>p.date>='2025-01-01'&&p.date<='2026-09-01')}};
+ assert.equal(short['28'].observations.length,21);
+ const reduced=normalizeInflation30InputsV2({sources:short,asOf:'2026-12-03',now});
+ assert.equal(reduced.rows['28'].observationDate,'2026-09-01');
+ assert.equal(reduced.rows['28'].referenceYoy.length,8);
+ assert.equal(reduced.result.status,'READY',JSON.stringify(reduced.reasons));
+ const score28=reduced.result.indicators.find(p=>p.id==='28').score;
+ const row=reduced.rows['28'];
+ const center=xs=>{const a=[...xs].sort((a,b)=>a-b),i=Math.floor(a.length/2);return a.length%2?a[i]:(a[i-1]+a[i])/2};
+ const median=center(row.referenceYoy),mad=1.4826*center(row.referenceYoy.map(x=>Math.abs(x-median)));
+ const current=row.alignedProductionYoy-100*((1+row.yoy/100)/(1+row.alignedDeflatorYoy/100)-1);
+ assert.ok(mad>0);
+ assert.ok(Math.abs(score28-Math.max(0,Math.min(100,75-25*(current-median)/mad)))<1e-10);
+ for(const indicator of reduced.result.indicators.filter(p=>p.id!=='28'))
+  assert.deepEqual(indicator,out.result.indicators.find(p=>p.id===indicator.id));
+ assert.ok(Math.abs(reduced.result.score-out.result.score)<=1+1e-10);
+ const next=normalizeInflation30InputsV2({sources:short,asOf:'2027-01-03',now:Date.parse('2027-01-03T00:00:00Z')});
+ assert.equal(next.result.status,'READY',JSON.stringify(next.reasons));
+ assert.equal(next.rows['28'].observationDate,'2026-09-01');
+ assert.equal(next.result.indicators.find(p=>p.id==='28').score,score28);
+ const legacy=normalizeInflation30Inputs({sources:short,asOf:'2026-12-03',now});
+ assert.equal(legacy.rows['28'].status,'PARTIAL');
+ assert.ok(legacy.result.missingFactors.includes('28'));
+ // One prior annual comparison has zero MAD: it cannot produce a fabricated score.
+ const sparse={...short,'28':{...short['28'],observations:short['28'].observations.slice(-14)}};
+ const insufficient=normalizeInflation30InputsV2({sources:sparse,asOf:'2026-12-03',now});
+ assert.equal(insufficient.rows['28'].referenceYoy.length,1);
+ assert.ok(insufficient.result.missingFactors.includes('28'));
+ assert.equal(insufficient.result.indicators.find(p=>p.id==='28').score,null);
+ const absent=normalizeInflation30InputsV2({sources:{...short,'28':undefined},asOf:'2026-12-03',now});
+ assert.equal(absent.reasons['28'],'STORED_SERIES_UNAVAILABLE');
+ assert.ok(absent.result.missingFactors.includes('28'));
  const histories=Object.fromEntries(Object.entries(sources).map(([id,s])=>[id,[s]]));
  const trend=calculateInflation30HistoryV2({evaluationDates:['2026-12-01','2026-12-02','2026-12-03'],histories,now});
  assert.equal(trend[0].value,null);assert.equal(trend[1].value,out.result.score);assert.equal(trend[2].value,out.result.score);
