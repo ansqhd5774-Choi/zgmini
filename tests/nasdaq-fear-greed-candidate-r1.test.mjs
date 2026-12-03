@@ -6,7 +6,7 @@ import path from 'node:path';
 import {collectPaidDaily,paidDates} from '../scripts/pc-writer/marketparquet-paid-store.mjs';
 import {ETF_FG_REVISION,marketEtfRevision,METRICS,marketEtfSymbols,requiredEtfSessions,computeEtfMarketRaw,normalizeEtfMarketScore,calculateEtfMarketHistory} from '../lib/etf-market-fear-greed-r2.mjs';
 import {planPaidEtfMarketHistory,calculateStoredEtfMarketHistory,backfillPaidEtfMarketHistory} from '../scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs';
-import {projectNasdaqStoredScore} from '../worker/nasdaq-fg-public-r1.mjs';
+import {NASDAQ_FG_PUBLIC_KEY,DOW_FG_PUBLIC_KEY,projectNasdaqStoredScore,projectDowStoredScore} from '../worker/nasdaq-fg-public-r1.mjs';
 const symbols=marketEtfSymbols();
 const fixtures=dates=>new Map(dates.map(date=>[date,Object.fromEntries(symbols.map(s=>[s,{close:100,volume:1000}]))]));
 const windowFor=(dates,observations)=>dates.map(date=>({date,etfs:observations.get(date)}));
@@ -156,4 +156,26 @@ test('Dow candidate shares the paid archive but never promotes fixture results t
  assert.equal(saved.publicationAllowed,false);assert.equal(saved.providerCalls,0);assert.equal(saved.d1Writes,0);
  const missing=await calculateStoredEtfMarketHistory('fixture',{market:'dow',now,store:{...store,paidDates:()=>dates.slice(1)}});
  assert.equal(missing.status,'INPUTS_MISSING');assert.equal(missing.revision,'DOW_ETF_FG_R1');assert.equal(reads,1);
+});
+
+test('Dow public projection is isolated from Nasdaq and requires complete paid results',()=>{
+ const stamp='2026-12-03T01:00:00Z',dates=plan.sessions.slice(-250);
+ const body={schema:'ZGMINI_DOW_ETF_FG_PUBLIC_V1',revision:'DOW_ETF_FG_R1',market:'dow',
+  status:'READY',publicationAllowed:true,source:'MARKETPARQUET_PAID',priceMode:'SPLIT_ADJUSTED_DAILY_CLOSE',
+  observationDate:dates.at(-1),score:50,sourceStoredAt:stamp,updatedAt:stamp,
+  history:dates.map(date=>({date,score:50,rawPrice:123})),sourceFileSha256:'a'.repeat(64)};
+ const row={body,storedAt:Date.parse(stamp)};
+ assert.notEqual(DOW_FG_PUBLIC_KEY,NASDAQ_FG_PUBLIC_KEY);
+ assert.equal(projectDowStoredScore(row,{now}).status,'READY');
+ assert.equal(projectDowStoredScore(row,{now}).history.length,250);
+ assert.deepEqual(projectDowStoredScore(row,{now}).history.at(-1),{date:dates.at(-1),score:50});
+ assert.equal(projectNasdaqStoredScore(row,{now}).status,'UNAVAILABLE');
+ for(const patch of [{publicationAllowed:false},{market:'nasdaq'},{revision:ETF_FG_REVISION},
+  {schema:'ZGMINI_NASDAQ_ETF_FG_PUBLIC_V2'},{source:'FREE_SAMPLE'},
+  {history:body.history.slice(1)},{history:[{...body.history[0],score:null},...body.history.slice(1)]}])
+  assert.equal(projectDowStoredScore({...row,body:{...body,...patch}},{now}).status,'UNAVAILABLE');
+ assert.equal(projectDowStoredScore(row,{now:now+9*86400000}).reason,'STORED_DATA_STALE');
+ const nasdaq={...row,body:{...body,schema:'ZGMINI_NASDAQ_ETF_FG_PUBLIC_V2',revision:ETF_FG_REVISION,market:'nasdaq'}};
+ assert.equal(projectDowStoredScore(nasdaq,{now}).status,'UNAVAILABLE');
+ assert.equal(projectNasdaqStoredScore(nasdaq,{now}).status,'READY');
 });
