@@ -49,6 +49,79 @@ function observationSpacing(path){
   maxDeviation:Math.max(...gaps)-Math.min(...gaps)};
 }
 
+// Observe the existing Nasdaq API and dashboard geometry using this same
+// read-only browser run. A missing daily feed is evidence, not a new CNN gate.
+async function observeMarketSelection(page,context,viewport){
+ const out={viewport:viewport.width,api:null,usa:null,nasdaq:null,comparison:null};
+ const dims=async id=>page.getByTestId(id).evaluate(el=>{
+  const size=node=>{
+   if(!node)return null;
+   const r=node.getBoundingClientRect();
+   return {width:Math.round(r.width*100)/100,height:Math.round(r.height*100)/100};
+  };
+  const chart=el.querySelector('.fg-chart-slot .recharts-surface');
+  const plot=chart?.querySelector('defs clipPath rect');
+  return {card:size(el),gauge:size(el.querySelector('.fg-score-slot')),period:size(el.querySelector('.fg-period-slot')),
+   slot:size(el.querySelector('.fg-chart-slot')),selector:size(el.querySelector('[aria-label="시장 선택"]')),
+   chart:size(chart),plot:plot?{width:Number(plot.getAttribute('width')),height:Number(plot.getAttribute('height'))}:null,
+   scoreLabel:el.querySelector('.cnn-score-orb[role="group"]')?.getAttribute('aria-label')??null,
+   periods:el.querySelectorAll('.fg-period-slot button').length,
+   selectorDisabled:el.querySelector('[data-us-market="nasdaq"]')?.disabled??null};
+ });
+ const waitChart=id=>page.waitForFunction(testId=>{
+  const el=document.querySelector('[data-testid="'+testId+'"]');
+  const chart=el?.querySelector('.fg-chart-slot .recharts-surface');
+  const r=chart?.getBoundingClientRect();
+  return !!r&&r.width>0&&r.height>0&&!!chart.querySelector('path.recharts-area-curve');
+ },id,{timeout:20000});
+ try{
+  const response=await context.request.get(base+'/api/fear-greed/nasdaq',{timeout:15000,headers:{'cache-control':'no-cache'}});
+  let body=null;try{body=await response.json();}catch{}
+  const known=['READY','UNAVAILABLE'];
+  const reasons=['STORED_DATA_MISSING','STORED_DATA_INVALID','STORED_DATA_STALE'];
+  out.api={httpStatus:response.status(),status:known.includes(body?.status)?body.status:null,
+   reason:reasons.includes(body?.reason)?body.reason:null,
+   observationDate:/^\d{4}-\d{2}-\d{2}$/.test(body?.observationDate??'')?body.observationDate:null,
+   score:typeof body?.score==='number'&&Number.isFinite(body.score)&&body.score>=0&&body.score<=100?body.score:null,
+   points:Array.isArray(body?.history)?body.history.length:null};
+ }catch{out.api={status:'REQUEST_UNAVAILABLE'};}
+ try{
+  await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:30000});
+  const usa=page.getByTestId('cnn-reference-panel');
+  await usa.waitFor({state:'visible',timeout:30000});
+  const intro=page.locator('#zg-about-intro-dialog');
+  if(await intro.isVisible()){
+   await intro.getByRole('button',{name:'닫기',exact:true}).click();
+   await intro.waitFor({state:'hidden',timeout:15000});
+  }
+  // Home mounts a different wrapper from the educational detail page.
+  // Use the shared card's actual test ID and scroll into its lazy chart slot.
+  await usa.scrollIntoViewIfNeeded();
+  await waitChart('cnn-reference-panel');
+  const choose=usa.locator('[data-us-market="nasdaq"]');
+  await choose.waitFor({state:'visible',timeout:15000});
+  // Compare the exact same 3M range in both market modes at the same viewport.
+  const three=usa.locator('.fg-period-slot button[data-period-short="3M"]');
+  if(await three.count()&&await three.getAttribute('aria-pressed')!=='true')await three.click();
+  await waitChart('cnn-reference-panel');
+  out.usa=await dims('cnn-reference-panel');
+  await page.screenshot({path:output+'/home-usa-'+viewport.width+'.png'});
+  if(out.api?.status==='READY'){
+   try{await choose.click({timeout:10000});}catch{out.selection='NOT_ENABLED';}
+   if(await page.getByTestId('nasdaq-fear-greed-panel').count()){
+    await waitChart('nasdaq-fear-greed-panel');
+    out.nasdaq=await dims('nasdaq-fear-greed-panel');
+    const keys=['card','gauge','period','slot','selector','chart','plot'];
+    out.comparison=Object.fromEntries(keys.map(k=>[k,out.usa[k]&&out.nasdaq[k]?
+      {widthDelta:Math.round((out.nasdaq[k].width-out.usa[k].width)*100)/100,heightDelta:Math.round((out.nasdaq[k].height-out.usa[k].height)*100)/100}:null]));
+    await page.screenshot({path:output+'/home-nasdaq-'+viewport.width+'.png'});
+   }
+  }
+ }catch(error){out.geometryStatus='OBSERVATION_UNAVAILABLE';out.geometryFailure=error?.name==='TimeoutError'?'TIMEOUT':'READ_FAILED';}
+ console.log('W06_MARKET_SELECTION_OBSERVATION '+JSON.stringify(out));
+ return out;
+}
+
 async function inspect(viewport){
  const context=await browser.newContext({viewport,locale:'ko-KR',timezoneId:'Asia/Seoul',
   serviceWorkers:'block',isMobile:viewport.width===390,hasTouch:viewport.width===390,
@@ -151,6 +224,7 @@ async function inspect(viewport){
    before,after,propagation,scoreChanged,noReload:true,productionWrites:0};
   console.log('W06_CNN_REAL_PRODUCTION_1D '+JSON.stringify(result));
   assert.notEqual(propagation,'MISMATCH','current, archive and visible score mismatch');
+  result.marketSelection=await observeMarketSelection(page,context,viewport);
   return result;
  }catch(err){
   try{await page.screenshot({path:output+'/failed-'+viewport.width+'.png'});}catch{}
