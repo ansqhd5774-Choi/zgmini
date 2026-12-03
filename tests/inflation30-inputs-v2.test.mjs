@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {nativeInflationInput,selectInflation30SnapshotsAsOf,normalizeInflation30InputsV2,calculateInflation30HistoryV2,INFLATION30_MIXED_METHOD} from '../lib/market-score/inflation30-inputs-v2.mjs';
 import {INFLATION30_WEIGHTS} from '../lib/market-score/inflation30-v1.mjs';
+import {normalizeInflation30Inputs} from '../lib/market-score/inflation30-inputs-v1.mjs';
 import {INFLATION_CAUSAL_19} from '../lib/inflation-causal-public-catalog.mjs';
 import {INFLATION_CANDIDATES_7} from '../lib/inflation-causal-candidates-public-7-catalog.mjs';
 const MS=86400000;
@@ -70,4 +71,35 @@ test('V2 trend comparison excludes prior V1 snapshot',()=>{
  const body={asOfDate:'2026-12-03',domains:[domain]};
  attachStoredDomainScoreComparisons(body,[{date:'2026-11-26',body:{status:'SUCCESS',domains:[{...domain,methodologyVersion:'CM_INFLATION_30_V1',asOfDate:'2026-11-26',score:5}]}}]);
  assert.equal(domain.scoreComparisons.week,5);
+});
+
+// Official October 2025 CPI comparison gap, synthetic stored observations.
+const cpiGapMonths=Array.from({length:202},(_,i)=>({date:new Date(Date.UTC(2010,i,1)).toISOString().slice(0,10),value:100+i/3+Math.sin(i)*2}));
+const cpiGapIds={coreCpi:'CPILFESL',cpi:'CPIAUCSL','22':'CUSR0000SEHA','23':'CUSR0000SEHC01'};
+function cpiGapSources(gaps=['2025-10-01']){
+ const sourceStoredAt='2026-12-02T23:00:00Z';
+ return Object.fromEntries(Object.entries({...cpiGapIds,corePce:'PCEPILFE',headlinePce:'PCEPI'}).map(([id,series])=>[id,{series,sourceStoredAt,observations:cpiGapMonths.filter(x=>!Object.hasOwn(cpiGapIds,id)||!gaps.includes(x.date))}]));
+}
+test('V2 uses the immediately preceding exact CPI comparison, without filling missing October 2025 or changing V1',()=>{
+ const sources=cpiGapSources(),input={sources,asOf:'2026-12-03',now};
+ const v1=normalizeInflation30Inputs(input),v2=normalizeInflation30InputsV2(input);
+ for(const id of Object.keys(cpiGapIds)){
+  assert.equal(v1.rows[id].status,'PARTIAL');
+  assert.equal(v1.rows[id].observationDate,'2026-10-01');
+  assert.equal(v2.rows[id].status,'READY',JSON.stringify(v2.reasons));
+  assert.equal(v2.rows[id].observationDate,'2026-09-01');
+  const rows=sources[id].observations;
+  assert.equal(v2.rows[id].yoy,100*(rows.find(x=>x.date==='2026-09-01').value/rows.find(x=>x.date==='2025-09-01').value-1));
+  assert.equal(rows.some(x=>x.date==='2025-10-01'),false);
+  assert.ok(Number.isFinite(v2.result.indicators.find(x=>x.id===id).score));
+ }
+});
+test('V2 prefers a complete latest month, does not skip multiple months or use a future vintage',()=>{
+ const run=sources=>normalizeInflation30InputsV2({sources,asOf:'2026-12-03',now});
+ const full=run(cpiGapSources([]));
+ for(const id of Object.keys(cpiGapIds))assert.equal(full.rows[id].observationDate,'2026-10-01');
+ const missing=run(cpiGapSources(['2025-10-01','2025-09-01']));
+ for(const id of Object.keys(cpiGapIds))assert.equal(missing.rows[id].status,'PARTIAL');
+ const future=cpiGapSources();future['22'].sourceStoredAt='2026-12-04T00:00:00Z';
+ assert.equal(run(future).rows['22'],undefined);
 });
