@@ -6,7 +6,7 @@ import './companies.css';
 
 export const metadata:Metadata={
  title:'기업 | ZGmini',
- description:'기업 목록 및 기업 정보',
+ description:'기업 목록',
  alternates:{canonical:'/companies/'},
  robots:{index:false,follow:true},
 };
