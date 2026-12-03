@@ -484,8 +484,8 @@ function buildMarketInsight({
 
 type EtfPublicPayload = {
   status: "READY";
-  market: "nasdaq"|"dow";
-  revision: "NASDAQ_ETF_FG_R2"|"DOW_ETF_FG_R1";
+  market: "nasdaq"|"dow"|"russell";
+  revision: "NASDAQ_ETF_FG_R2"|"DOW_ETF_FG_R1"|"RUSSELL_ETF_FG_R1";
   observationDate: string;
   score: number;
   updatedAt: string;
@@ -500,8 +500,8 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
   selector:ReactNode;
   showBreadth:boolean;
 }){
-  const marketName=payload.market==='dow'?'다우':'나스닥';
-  const marketTitle=payload.market==='dow'?'DOW JONES':'NASDAQ';
+  const marketName=payload.market==='russell'?'러셀':payload.market==='dow'?'다우':'나스닥';
+  const marketTitle=payload.market==='russell'?'RUSSELL 2000':payload.market==='dow'?'DOW JONES':'NASDAQ';
   const end=Date.parse(payload.observationDate);
   const start=end-getMarketPeriodConfig(period).days*86400000;
   const data=payload.history.filter(point=>Date.parse(point.date)>=start&&Date.parse(point.date)<=end);
@@ -557,12 +557,14 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const {payload,loading}=useStoredIndex<IndexPayload>("/api/fear-greed");
   const {payload:nasdaqPayload,error:nasdaqError}=useStoredIndex<EtfPublicPayload>("/api/fear-greed/nasdaq",null,!showEducation);
   const {payload:dowPayload,error:dowError}=useStoredIndex<EtfPublicPayload>("/api/fear-greed/dow",null,!showEducation);
+  const {payload:russellPayload,error:russellError}=useStoredIndex<EtfPublicPayload>("/api/fear-greed/russell",null,!showEducation);
   const [selectedMarkets,setSelectedMarkets]=useState<SelectedUsMarket[]>(["usa"]);
   const nasdaqReady=nasdaqError===null&&nasdaqPayload?.status==="READY"&&nasdaqPayload.market==="nasdaq"&&nasdaqPayload.revision==="NASDAQ_ETF_FG_R2";
   const dowReady=dowError===null&&dowPayload?.status==="READY"&&dowPayload.market==="dow"&&dowPayload.revision==="DOW_ETF_FG_R1";
-  const availableMarkets=selectedMarkets.filter(market=>market==="usa"||(market==="nasdaq"&&nasdaqReady)||(market==="dow"&&dowReady));
+  const russellReady=russellError===null&&russellPayload?.status==="READY"&&russellPayload.market==="russell"&&russellPayload.revision==="RUSSELL_ETF_FG_R1";
+  const availableMarkets=selectedMarkets.filter(market=>market==="usa"||(market==="nasdaq"&&nasdaqReady)||(market==="dow"&&dowReady)||(market==="russell"&&russellReady));
   const activeMarkets:readonly SelectedUsMarket[]=showEducation||availableMarkets.length===0?["usa"]:availableMarkets;
-  const activeMarket=activeMarkets.includes("usa")?"usa":activeMarkets.includes("nasdaq")?"nasdaq":"dow";
+  const activeMarket=activeMarkets.includes("usa")?"usa":activeMarkets.includes("nasdaq")?"nasdaq":activeMarkets.includes("dow")?"dow":"russell";
   const comparison=activeMarkets.length!==1;
   const [selectedPeriod, setSelectedPeriod] = useState<UsaPeriod>(DEFAULT_MARKET_PERIOD);
   // In 1D the chart always uses actual CNN source observations in 1-minute buckets.
@@ -823,7 +825,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const chartStatus=archiveDelayedPeriod===selectedPeriod?"이력 갱신 지연":minuteMode?"CNN 원본 기준 최근 24시간":null;
   const toggleMarket=(market:SelectedUsMarket)=>{
     setSelectedMarkets(previous=>{
-      const next=new Set(previous.filter(id=>id==="usa"||(id==="nasdaq"&&nasdaqReady)||(id==="dow"&&dowReady)));
+      const next=new Set(previous.filter(id=>id==="usa"||(id==="nasdaq"&&nasdaqReady)||(id==="dow"&&dowReady)||(id==="russell"&&russellReady)));
       if(next.size===0)next.add("usa");
       if(next.has(market)){
         if(next.size===1)return previous;
@@ -833,12 +835,12 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
     });
     if(market!=="usa"&&!activeMarkets.includes(market)&&selectedPeriod==="1D")setSelectedPeriod(DEFAULT_MARKET_PERIOD);
   };
-  const selector=!showEducation?<UsMarketSelector active={activeMarkets} nasdaqReady={nasdaqReady} dowReady={dowReady} onChange={toggleMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
+  const selector=!showEducation?<UsMarketSelector active={activeMarkets} nasdaqReady={nasdaqReady} dowReady={dowReady} russellReady={russellReady} onChange={toggleMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
   const comparisonSeries=markets.filter(item=>activeMarkets.some(id=>id===item.id)).map(item=>({id:item.id,name:item.label,color:item.color}));
-  const comparisonRows=new Map<string,{date:string;usa?:number|null;nasdaq?:number|null;dow?:number|null}>();
+  const comparisonRows=new Map<string,{date:string;usa?:number|null;nasdaq?:number|null;dow?:number|null;russell?:number|null}>();
   if(comparison){
     // Include only selected markets and actual observations, never forward-fill.
-    for(const [id,history] of [["usa",allHistory],["nasdaq",nasdaqPayload?.history??[]],["dow",dowPayload?.history??[]]] as const){
+    for(const [id,history] of [["usa",allHistory],["nasdaq",nasdaqPayload?.history??[]],["dow",dowPayload?.history??[]],["russell",russellPayload?.history??[]]] as const){
       if(!activeMarkets.includes(id))continue;
       for(const point of history){
         const date=point.date.slice(0,10);
@@ -848,8 +850,8 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   }
   const dailyPeriod=selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod;
   const overlay=comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={[...comparisonRows.values()]} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(dailyPeriod).days}/></Suspense>:null;
-  const etfPayload=activeMarket==="nasdaq"&&nasdaqReady?nasdaqPayload:activeMarket==="dow"&&dowReady?dowPayload:null;
-  // Stable gauge: USA when selected; otherwise Nasdaq before Dow.
+  const etfPayload=activeMarket==="nasdaq"&&nasdaqReady?nasdaqPayload:activeMarket==="dow"&&dowReady?dowPayload:activeMarket==="russell"&&russellReady?russellPayload:null;
+  // Stable gauge: USA when selected; otherwise Nasdaq, Dow, then Russell.
   if(etfPayload)return <EtfMarketView payload={etfPayload} period={dailyPeriod} onPeriodChange={setSelectedPeriod} selector={selector} showBreadth={showBreadth} comparisonChart={overlay}/>;
 
   return <>
