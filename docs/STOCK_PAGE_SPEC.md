@@ -131,3 +131,17 @@
 4. 실제 확보 결과에 따라 공통 소제목을 수정하고 보조 후보를 분리한다. 고정된 임의 커버리지 수치나 종목별 수집기를 새 완료 조건으로 추가하지 않는다.
 
 이번 기록은 공식 소스/기존 코드 조회 및 데이터 확보 경로 조사다. 운영 PC 수집·DB·예약·CI·게시 변경 없음. 전체 종목 실제 데이터 확보율은 미산출.
+
+## D009 — 실제 운영 PC 원자료 보유 검증 (2026-12-04 KST)
+
+[PR #5670](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5670) 기존 운영 read-only Workflow 재사용. [#5672](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5672#issuecomment-7391104941) / Run 47194751139 / [실제 JSON](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/pc-process-inventory-47194751139-1-operating.json) 및 TXT PASS, 05:20:50 KST. operationalWrites=providerCalls=d1Writes=automaticRetries=0.
+
+| 자료 | 실제 확인 |
+|---|---|
+| MarketParquet stock_daily | 영수증 날짜 255개(2025-11-19~2026-12-02), 최신 원본·투영 SHA 검증, 6481 고유 symbol/유효 행, 중복·무효 0 |
+| SEC companyfacts.zip | 20634 고유 CIK 파일명, 중복 0, 기타 엔트리 0; 내부 재무 내용/최신성 미검증 |
+| SEC 추출 companyfacts 및 submissions | 각 500개 파일 |
+
+6481은 최신 공급자 증권 행 수, 20634는 현재 상장 여부 무관한 ZIP CIK 엔트리 수. 둘을 직접 나눠 확보율을 산출하지 않는다. 255개 날짜는 영수증 목록이고 전 기간 해시·연속성 증명은 아니다. 기존 500개 추출 범위로 전체 자료를 판단하지 않는다.
+
+SEC 공식 ticker/CIK JSON 웹 응답 재확인. 전체 원본 바이트 container download 실패. 기존 실적 모듈은 S&P 500 CIK 선택 추출을 사용하며 전체 매핑의 로컬 저장 증거는 미확보. 다음은 기존 승인 quota-controlled PC 수집 경로에서 NasdaqTrader 및 SEC 공식 전체 식별 목록 확보 → 동일 기준 대상 종목/CIK 매핑 → 기존 ZIP의 해당 기업별 재무 필드 검증. 전체 ZIP 재다운로드, 원자료 공개, 새로운 Controller 설치, 읽기 전용 Workflow에 공급자 호출을 숨겨 추가하는 행위 금지. #5667 공용 복구 사건 별도 유지. 6단계 중 1단계 완료, 2·3단계 일부 진행; 전체 커버리지 미산출.
