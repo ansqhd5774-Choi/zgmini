@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {collectPaidDaily,paidDates} from '../scripts/pc-writer/marketparquet-paid-store.mjs';
 import {ETF_FG_REVISION,METRICS,marketEtfSymbols,requiredEtfSessions,computeEtfMarketRaw,normalizeEtfMarketScore,calculateEtfMarketHistory} from '../lib/etf-market-fear-greed-r2.mjs';
 import {planPaidEtfMarketHistory,calculateStoredEtfMarketHistory,backfillPaidEtfMarketHistory} from '../scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs';
 import {projectNasdaqStoredScore} from '../worker/nasdaq-fg-public-r1.mjs';
@@ -73,9 +77,39 @@ test('ETF archive backfill uses only unused shared file budget and no new stock 
  const present=plan.sessions.slice(10);
  let calls=0;
  const store={paidDates:(_base,type)=>{assert.equal(type,'etf_daily');return present;},
-  collectPaidDaily:async(_base,opts)=>{calls++;assert.deepEqual(opts,{start:plan.sessions[0],end:plan.sessions[2],maxFiles:3,assetTypes:['etf_daily']});return {status:'STORED_READBACK_VERIFIED',downloaded:3,remaining:0};}};
+  collectPaidDaily:async(_base,opts)=>{calls++;assert.deepEqual(opts,{start:plan.sessions[0],end:plan.sessions[9],maxFiles:3,assetTypes:['etf_daily'],targetDates:plan.sessions.slice(0,10)});present.unshift(...plan.sessions.slice(0,3));return {status:'RUNNING',downloaded:3,remaining:7};}};
  const skipped=await backfillPaidEtfMarketHistory('fixture',{now,budget:0,store});
  assert.equal(skipped.status,'BUDGET_EXHAUSTED');assert.equal(calls,0);
  const run=await backfillPaidEtfMarketHistory('fixture',{now,budget:3,store});
- assert.equal(run.downloaded,3);assert.equal(run.requestedDates,3);assert.equal(calls,1);
+ assert.equal(run.downloaded,3);assert.equal(run.requestedDates,3);assert.equal(run.missing,7);assert.equal(calls,1);
+});
+
+// Real collector implementation, isolated fixture storage and mock licensed HTTP.
+test('unoffered first missing date cannot block later offered ETF dates',async t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'nasdaq-targeted-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const base=path.join(root,'pc-writer');
+ const [first,unrelated,later,last]=['2026-11-23','2026-11-24','2026-11-25','2026-11-27'];
+ const bytes=date=>Buffer.from('PAR1'+date+'PAR1');
+ const offered=[unrelated,later,last];
+ const downloads=[];
+ const fetchImpl=async url=>{
+  const u=new URL(url);
+  if(u.pathname==='/api/v1/assets')return new Response(JSON.stringify({plan:'full',assets:[{asset_type:'etf_daily',access:'full',latest_date:last}]}));
+  if(u.pathname==='/api/v1/manifest/etf_daily')return new Response(JSON.stringify({asset_type:'etf_daily',files:offered.map(date=>({date,file_size_bytes:bytes(date).length,download_url:'https://marketparquet.com/file/'+date}))}));
+  const date=u.pathname.split('/').at(-1);downloads.push(date);return new Response(bytes(date));
+ };
+ const result=await collectPaidDaily(base,{start:first,end:last,maxFiles:1,assetTypes:['etf_daily'],targetDates:[first,later,last],apiKey:'fixture',sleep:async()=>{},fetchImpl,readParquet:async raw=>[{date:Buffer.from(raw).toString().slice(4,-4),symbol:'ONEQ',close:100,volume:100}]});
+ assert.deepEqual(downloads,[later]);assert.deepEqual(paidDates(base,'etf_daily'),[later]);
+ assert.equal(result.downloaded,1);assert.equal(result.remaining,1);assert.equal(result.status,'RUNNING');
+});
+test('missing provider dates remain incomplete after the offered subset is exhausted',async()=>{
+ const present=plan.sessions.filter((_,i)=>i!==0&&i!==5);
+ const store={paidDates:()=>present,collectPaidDaily:async(_base,opts)=>{
+  assert.deepEqual(opts.targetDates,[plan.sessions[0],plan.sessions[5]]);
+  present.push(plan.sessions[5]);present.sort();
+  return {status:'STORED_READBACK_VERIFIED',downloaded:1,remaining:0};
+ }};
+ const result=await backfillPaidEtfMarketHistory('fixture',{now,budget:3,store});
+ assert.equal(result.status,'PARTIAL');assert.equal(result.missing,1);assert.equal(result.downloaded,1);
 });

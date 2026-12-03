@@ -64,7 +64,7 @@ export async function readPaidEtfSeries(base,{symbols,dates,readParquet}={}){
  }
  return {series,proofs,source:'MARKETPARQUET_PAID',priceMode:'SPLIT_ADJUSTED_DAILY_CLOSE',confirmedRaw1hCompatible:false};
 }
-async function collectPaidDailyImpl(base,{start,end,maxFiles=40,assetTypes=TYPES,fetchImpl=fetch,readParquet,apiKey,sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+async function collectPaidDailyImpl(base,{start,end,maxFiles=40,assetTypes=TYPES,targetDates=null,fetchImpl=fetch,readParquet,apiKey,sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
  need(day(start)&&(!end||day(end))&&(!end||start<=end)&&Number.isSafeInteger(maxFiles)&&maxFiles>0,'MP_PAID_RANGE_INVALID');
  // Preserve the existing stock+ETF default; an approved R2 archive chunk may
  // restrict collection to stock_daily without downloading unrelated ETF history.
@@ -72,6 +72,16 @@ async function collectPaidDailyImpl(base,{start,end,maxFiles=40,assetTypes=TYPES
   &&new Set(assetTypes).size===assetTypes.length
   &&assetTypes.every(type=>TYPES.includes(type)),'MP_PAID_ASSET_TYPES_INVALID');
  const selectedTypes=assetTypes.slice();
+ // Optional fixed ETF history selection: never scan/revalidate unrelated files.
+ // The normal shared current/stock collection contract is unchanged.
+ let targets=null;
+ if(targetDates!==null){
+  need(selectedTypes.length===1&&selectedTypes[0]==='etf_daily'&&end&&
+   Array.isArray(targetDates)&&targetDates.length>0&&targetDates.length<=753&&
+   targetDates.every((d,i)=>day(d)&&d>=start&&d<=end&&(i===0||d>targetDates[i-1])),
+   'MP_PAID_ETF_TARGET_DATES_INVALID');
+  targets=new Set(targetDates);
+ }
  const home=paidRoot(base);fs.mkdirSync(home,{recursive:true});const lock=path.join(home,'collection.lock');
  try{fs.writeFileSync(lock,JSON.stringify({pid:process.pid,at:new Date().toISOString()}),{flag:'wx'});}catch(e){if(e.code==='EEXIST')return {status:'RUNNING_OTHER_CONSUMER',downloaded:0};throw e;}
  const report={status:'STARTED',downloaded:0,reused:0,remaining:0,apiRequests:0,fileRequests:0,dates:{},themeDatesExposed:0,themeExposureErrors:[],d1Writes:0};
@@ -91,6 +101,7 @@ async function collectPaidDailyImpl(base,{start,end,maxFiles=40,assetTypes=TYPES
     const seen=new Set();
     for(const item of manifest.files.sort((a,b)=>a.date.localeCompare(b.date))){
      const date=item.date;need(day(date)&&date>=from&&date<=last&&!seen.has(date),'MP_PAID_MANIFEST_DATE_INVALID');seen.add(date);
+     if(targets&&!targets.has(date))continue;
      const file=path.join(home,type,date+'.parquet');
      if(fs.existsSync(file+'.json')){readPaidDaily(base,type,date);report.reused++;}
      else if(report.downloaded>=maxFiles){report.remaining++;continue;}
