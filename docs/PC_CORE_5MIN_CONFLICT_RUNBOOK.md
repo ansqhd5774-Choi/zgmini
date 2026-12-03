@@ -86,9 +86,9 @@ git -C "E:\ZGmini\projects\zgmini-earnings-history-pc-release" status --porcelai
 - [PR #759 — D1 불명확한 쓰기 상태 재조회](https://github.com/ansqhd5774-Choi/zgmini/pull/759)
 - [PC 수집·저장·계산 운영 계약](PC_WRITER_R2.md) · [E: 경로 운영 계약](PC_STORAGE_E_DRIVE.md)
 
-## 7. Alpaca 공유 한도·독립 Node 연결 게이트 (2026-11-02 추가)
+## 7. 역사: Alpaca 공유 한도·독립 Node 연결 게이트 (2026-11-02 당시)
 
-이 절은 [Alpaca 공통 예약 계약](ALPACA_SHARED_QUOTA_R1.md) 및 선별 보호 PR #953에 대한 **운영 검증 절차**다. Core의 5분 시작 주기와 공급자 API 요청 주기를 혼동하지 않는다. 모의시험 통과나 `main` 병합은 실제 PC 설치·계정 전체 보호 PASS가 아니다.
+이 절은 [Alpaca 과거 예약 계약](ALPACA_SHARED_QUOTA_R1.md) 및 선별 보호 PR #953의 당시 검증 절차를 보존한다. 12/02 Alpaca 사용 금지 후에는 아래 신규 호출·원격 헤더 실측·자연 Core 2회 검증·재설치 지시를 실행하지 않는다. 실제 폐기 증거는 [#5197](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5197#issuecomment-7360842301). 다른 활성 공급자·공통 실행 보호는 유지한다. Core의 5분 시작 주기와 공급자 API 요청 주기를 혼동하지 않는다. 모의시험 통과나 `main` 병합은 실제 PC 설치·계정 전체 보호 PASS가 아니다.
 
 1. **READ_ONLY 경로:** 실제 등록 Task Action → VBS/launcher → Core → R10/섹터/기타 자식 Node·수동 백필의 호출 경로를 확인한다. 같은 Alpaca 계정인지와 모든 프로세스의 실제 데이터 루트가 동일한지 **일치 여부만** 기록한다. API 키/비밀값, 전체 요청 URL, 개인 경로는 보고하지 않는다.
 2. **참여 여부:** `data.alpaca.markets` 호출은 같은 `base`의 `createQuotaFetch(...mode:'enforce')`를 통과해야 한다. `collect-local.mjs`가 전달한 래핑 fetch는 중복 보호하지 않는다. 미참여 호출 또는 알 수 없는 계정 외부 호출이 있으면 `ACCOUNT_WIDE_30_PERCENT=UNVERIFIED`다.

@@ -1,9 +1,11 @@
-# W01 물가지표 — 개편 5단계 작업계획서
+# W01 물가지표 — 개편 5단계 작업계획서 (역사 기록)
+
+> **현행 실행 지침 아님 (2026-12-03 정리):** 2026-11-23 기존 5/5 DONE의 완료 조건·실행 순서 보존본이다. [기존 진행 증거](INFLATION_5_STAGE_PROGRESS_LOG_R1_20261121.md)와 [12/03 신규 30개 산식 계획](W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md)을 구분한다. 이전 단계의 재실행·재설치를 요구하지 않는다. [개정 전 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/b328daa36e2e8027a756f9a5f1ad51288add8014/docs/INFLATION_5_STAGE_EXECUTION_PLAN_R1_20261121.md).
 
 - 개편 기준일: 2026-11-21
 - 저장소: `ansqhd5774-Choi/zgmini`
 - 전담 브랜치: `fix/economic12-inflation-legacy4-r35-20261021`
-- **본 파일은 완료 조건과 실행 순서의 정본이다. 상태와 증거는 [별도 진행기록서](INFLATION_5_STAGE_PROGRESS_LOG_R1_20261121.md)에서만 관리한다.**
+- **본 파일은 완료된 기존 5단계의 당시 완료 조건과 실행 순서 정본이다. 증거는 [기존 진행기록서](INFLATION_5_STAGE_PROGRESS_LOG_R1_20261121.md)에 보존한다. 신규 산식 업무의 실행 순서는 위 12/03 계획을 따른다.**
 - 세부 26개 입력·공개 계약: [기존 상세 실행계획](INFLATION_26_SOURCE_AND_PUBLICATION_EXECUTION_PLAN_R1_20261110.md)
 - 과거 71개 항목과 전체 상세 기록: [기존 보관 원장](INFLATION_71_STEP_EXECUTION_LEDGER_R1_20261116.md). 기존 완료·승인 증거는 초기화하지 않는다.
 

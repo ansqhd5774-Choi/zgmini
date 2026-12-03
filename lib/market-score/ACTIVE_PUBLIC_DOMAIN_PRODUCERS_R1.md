@@ -1,10 +1,12 @@
-# ZGMINI Public Domain Producers — Revision 1 ACTIVE
+# ZGMINI Public Domain Producers — Revision 1 (HISTORICAL)
+
+> Historical approval record. Revision 4 superseded this producer-wiring revision; [canonical revision reference](ACTIVE_PUBLIC_DOMAIN_PRODUCERS.md). Later approved domain-specific contracts and actual registered runtime take precedence. Do not reactivate or recalculate a historical model from this record. Formula and weight evidence below is unchanged.
 
 Approved: 2026-09-22
 
 This revision supplements CM-R1 without changing CM-R1 domain weights.
 
-## C1 Consumption — ACTIVE
+## C1 Consumption — ACTIVE AT THAT REVISION
 
 ```
 ConsumptionScore =
@@ -22,7 +24,7 @@ Policy:
 No approved US producer + universe + PIT/coverage contract exists yet.
 No proxy substitution is allowed.
 
-## K1 Commodities — ACTIVE
+## K1 Commodities — ACTIVE AT THAT REVISION
 
 ```
 CommoditiesScore =

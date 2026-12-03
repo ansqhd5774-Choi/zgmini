@@ -31,7 +31,7 @@ Node 24 이상을 사용한다. `seed-local.mjs`는 기존 금융 테이블을 �
 
 `install-local.mjs`는 같은 SHA의 실제 VERIFIED 결과 이후에만 Windows 예약 작업을 등록한다. 현재 설치 코드는 `local-cycle.mjs` launcher를 생성하므로, 운영 quota runner launcher를 유지보수 목적으로 재등록하는 도구로 실행하지 않는다. `install.mjs`는 이전 writer 설치용이며 이전 경로 수정 목적으로 실행하지 않는다.
 
-core는 기본 5분, Korea는 매시 37분이며 이란 작업 `ZGMINI-PC-Iran-Progress-R13`도 운영 대상이다. 실제 주기는 등록값을 확인한다. 이전 `ZGMINI-PC-Writer`는 비활성 복구용으로 보존한다. PC·로그인 세션·인터넷·E: 연결이 필요하며 채팅·Codex 창이 열려 있을 필요는 없다.
+core는 기본 5분, Korea는 매시 37분이며 실제 주기는 등록값을 확인한다. 이란 `ZGMINI-PC-Iran-Progress-R13` 예약은 사용자 승인 폐기(APPROVED_RETIRED_ABSENT)로 복원하지 않는다. 별도 승인된 이란 기사 수집·저장·게시의 현행 등록 경로와 기존 원자료는 보존한다. 이전 `ZGMINI-PC-Writer`는 비활성 복구용으로 보존한다. PC·로그인 세션·인터넷·E: 연결이 필요하며 채팅·Codex 창이 열려 있을 필요는 없다.
 
 ## Cloudflare 전환
 PC 실제 게시와 D1 read-back 검증 후 Git Integration으로 배포한다. `ZGMINI_COLLECTION_TARGET=pc`는 scheduled handler를 I/O 이전에 종료한다. Cloudflare cron 목록은 비운다. D1 공개 결과 저장소와 HTTP 읽기 계약은 유지한다. direct Wrangler 배포나 DNS 변경은 하지 않는다.

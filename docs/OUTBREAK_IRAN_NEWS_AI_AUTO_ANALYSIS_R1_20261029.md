@@ -20,7 +20,7 @@
 
 ## 운영 PC의 독립 10분 예약 실행
 
-운영 경로: `E:\ZGmini\data\iran-progress-r13\`, Node `E:\ZGmini\runtime\node.exe`(기존 승인 구성 우선). 새로운 예약 작업만 생성하며 기존 `ZGMINI-PC-Iran-Progress-R13`, `ZGMINI-PC-Local-Core`, `ZGMINI-PC-Local-Korea`를 변경하지 않는다.
+운영 경로: 기존 승인 구성의 `E:\ZGmini\data\iran-progress-r13\`, Node `E:\ZGmini\runtime\node.exe`. 당시 신규 예약 설계는 2026-10-29 이력이다. 현행 등록된 AI 분석 작업만 재사용하고 신규/중복 예약을 만들지 않는다. 폐기된 `ZGMINI-PC-Iran-Progress-R13`은 복원하지 않으며 기존 Core/Korea 및 승인된 별도 뉴스 계약을 변경하지 않는다.
 
 1. 프로젝트의 최신 승인 소스가 운영 PC에 준비되어 있는지 확인한다. 이 채팅에서는 운영 PC의 파일·Ollama·계정에 직접 접근할 수 없으므로 설치나 실행 성공을 주장하지 않는다.
 2. `scripts\iran-progress\IRAN_NEWS_ANALYSIS_R1_INSTALL.cmd`를 **한 번만** 실행한다. `news-analysis-schedule-r1.mjs`가 새 작업 `ZGMINI-PC-Iran-News-Analysis-R1`을 10분 주기로 등록하거나 동일한 기존 설정만 검증한다. 충돌하는 동명 작업은 덮어쓰지 않는다.

@@ -1,4 +1,6 @@
-# ZGMINI 물가지표 — 미등록 11개 원본 후보 등록 검토 R2
+# ZGMINI 물가지표 — 미등록 11개 원본 후보 등록 검토 R2 (역사 기록)
+
+> **현행 재실행 지시 아님 (2026-12-03 정리):** 2026-11-23 기존 W01 5/5 DONE은 [12/03 신규 산식 계획](W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md)에서 재확인됐다. 30요소 산식 교체는 별도 신규 작업이다. 기존 26종 수집/공개/검증 완료 이력을 다시 미완료로 돌리거나 구 단계·요청을 재실행하지 않는다. 과거 후보·산식·원자료·권리·검증 기록은 보존한다. 당시 미등록 11개 검토의 미확인 상태는 별도 후보 증거이며 신규 승인/운영 완료로 간주하지 않는다. 아래 상태·다음 실행은 작성 당시 이력이다. [개정 전 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/2cbab0db62a3a9d88a6269eeb02594facd63dae5/docs/INFLATION_MISSING11_REGISTRATION_REVIEW_R2_20261108.md).
 
 - 기준일: 2026-11-08 KST
 - 연구·작업 브랜치: `fix/economic12-inflation-legacy4-r35-20261021`
