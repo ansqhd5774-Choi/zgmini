@@ -482,23 +482,26 @@ function buildMarketInsight({
   return `${stage} 구간에서 뚜렷한 방향 변화는 확인되지 않습니다.`;
 }
 
-type NasdaqPublicPayload = {
+type EtfPublicPayload = {
   status: "READY";
-  market: "nasdaq";
-  revision: "NASDAQ_ETF_FG_R2";
+  market: "nasdaq"|"dow";
+  revision: "NASDAQ_ETF_FG_R2"|"DOW_ETF_FG_R1";
   observationDate: string;
   score: number;
   updatedAt: string;
   history: Array<{date:string;score:number|null}>;
 };
 
-function NasdaqMarketView({payload,period,onPeriodChange,selector,showBreadth}:{
-  payload:NasdaqPublicPayload;
+function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,comparisonChart}:{
+  payload:EtfPublicPayload;
+  comparisonChart?:ReactNode;
   period:MarketPeriod;
   onPeriodChange:(period:MarketPeriod)=>void;
   selector:ReactNode;
   showBreadth:boolean;
 }){
+  const marketName=payload.market==='dow'?'다우':'나스닥';
+  const marketTitle=payload.market==='dow'?'DOW JONES':'NASDAQ';
   const end=Date.parse(payload.observationDate);
   const start=end-getMarketPeriodConfig(period).days*86400000;
   const data=payload.history.filter(point=>Date.parse(point.date)>=start&&Date.parse(point.date)<=end);
@@ -518,19 +521,19 @@ function NasdaqMarketView({payload,period,onPeriodChange,selector,showBreadth}:{
   return <FearGreedCardShell
     className="usa-target-card"
     layoutVariant="shared"
-    testId="nasdaq-fear-greed-panel"
+    testId={`${payload.market}-fear-greed-panel`}
     marketState="ready"
     busy={false}
     titleLink={false}
-    header={{flag:"/flags/us.svg",eyebrow:"NASDAQ FEAR & GREED INDEX",title:"미국 시장",description:"NASDAQ",
+    header={{flag:"/flags/us.svg",eyebrow:`${marketTitle} FEAR & GREED INDEX`,title:"미국 시장",description:marketTitle,
       dateLabel:"데이터 기준일",date:dateLabel(payload.observationDate),source:"ZGMINI · MarketParquet"}}
     score={{value:payload.score.toFixed(1),state:stage,caption:"",variant:"hero",dayDelta,periodDelta,
-      periodLabel:periodComparisonLabels[period],metaDate:dateLabel(payload.observationDate),comparisonAriaLabel:"나스닥 공포탐욕 변화량"}}
-    period={<MarketPeriodControls<UsaPeriod> activeKey={period} onChange={value=>{if(value!=="1D")onPeriodChange(value);}} ariaLabel="나스닥 지수 기간 선택" includeOneDay disableOneDay/>}
+      periodLabel:periodComparisonLabels[period],metaDate:dateLabel(payload.observationDate),comparisonAriaLabel:`${marketName} 공포탐욕 변화량`}}
+    period={<MarketPeriodControls<UsaPeriod> activeKey={period} onChange={value=>{if(value!=="1D")onPeriodChange(value);}} ariaLabel={`${marketName} 지수 기간 선택`} includeOneDay disableOneDay/>}
     chart={<div style={{display:"flex",flexDirection:"column",height:"100%",minHeight:0,width:"100%"}}>
       {selector}
       <div style={{flex:1,minHeight:0,width:"100%"}}>
-        <MarketFearGreedChart
+        {comparisonChart??<MarketFearGreedChart
           showExtrema
           showIsolatedPoints
           showLatestPointTouchTooltip
@@ -539,10 +542,10 @@ function NasdaqMarketView({payload,period,onPeriodChange,selector,showBreadth}:{
           axisTicks={axis.ticks}
           axisLabels={axis.labels}
           latestPoint={valid.at(-1)??null}
-          instanceKey={"nasdaq-"+period}
-          gradientId="nasdaq-fg-fill"
+          instanceKey={payload.market+"-"+period}
+          gradientId={`${payload.market}-fg-fill`}
           formatTooltipLabel={cnnUsMultiDayTooltipDate}
-        />
+        />}
       </div>
     </div>}
     breadth={showBreadth?<PaidUsBreadthR2Panel period={period}/>:undefined}
@@ -552,12 +555,14 @@ function NasdaqMarketView({payload,period,onPeriodChange,selector,showBreadth}:{
 
 export default function CnnPanel({ showEducation = false, showBreadth = false }: { showEducation?: boolean; showBreadth?: boolean }) {
   const {payload,loading}=useStoredIndex<IndexPayload>("/api/fear-greed");
-  const {payload:nasdaqPayload,error:nasdaqError}=useStoredIndex<NasdaqPublicPayload>("/api/fear-greed/nasdaq",null,!showEducation);
+  const {payload:nasdaqPayload,error:nasdaqError}=useStoredIndex<EtfPublicPayload>("/api/fear-greed/nasdaq",null,!showEducation);
+  const {payload:dowPayload,error:dowError}=useStoredIndex<EtfPublicPayload>("/api/fear-greed/dow",null,!showEducation);
   const [selectedMarkets,setSelectedMarkets]=useState<SelectedUsMarket[]>(["usa"]);
   const nasdaqReady=nasdaqError===null&&nasdaqPayload?.status==="READY"&&nasdaqPayload.market==="nasdaq"&&nasdaqPayload.revision==="NASDAQ_ETF_FG_R2";
-  const availableMarkets=selectedMarkets.filter(market=>market==="usa"||nasdaqReady);
+  const dowReady=dowError===null&&dowPayload?.status==="READY"&&dowPayload.market==="dow"&&dowPayload.revision==="DOW_ETF_FG_R1";
+  const availableMarkets=selectedMarkets.filter(market=>market==="usa"||(market==="nasdaq"&&nasdaqReady)||(market==="dow"&&dowReady));
   const activeMarkets:readonly SelectedUsMarket[]=showEducation||availableMarkets.length===0?["usa"]:availableMarkets;
-  const activeMarket=activeMarkets.length===1&&activeMarkets[0]==="nasdaq"?"nasdaq":"usa";
+  const activeMarket=activeMarkets.includes("usa")?"usa":activeMarkets.includes("nasdaq")?"nasdaq":"dow";
   const comparison=activeMarkets.length!==1;
   const [selectedPeriod, setSelectedPeriod] = useState<UsaPeriod>(DEFAULT_MARKET_PERIOD);
   // In 1D the chart always uses actual CNN source observations in 1-minute buckets.
@@ -818,31 +823,34 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const chartStatus=archiveDelayedPeriod===selectedPeriod?"이력 갱신 지연":minuteMode?"CNN 원본 기준 최근 24시간":null;
   const toggleMarket=(market:SelectedUsMarket)=>{
     setSelectedMarkets(previous=>{
-      const next=new Set(previous);
+      const next=new Set(previous.filter(id=>id==="usa"||(id==="nasdaq"&&nasdaqReady)||(id==="dow"&&dowReady)));
+      if(next.size===0)next.add("usa");
       if(next.has(market)){
         if(next.size===1)return previous;
         next.delete(market);
       }else next.add(market);
       return [...next];
     });
-    if(market==="nasdaq"&&!selectedMarkets.includes(market)&&selectedPeriod==="1D")setSelectedPeriod(DEFAULT_MARKET_PERIOD);
+    if(market!=="usa"&&!activeMarkets.includes(market)&&selectedPeriod==="1D")setSelectedPeriod(DEFAULT_MARKET_PERIOD);
   };
-  const selector=!showEducation?<UsMarketSelector active={activeMarkets} nasdaqReady={nasdaqReady} onChange={toggleMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
+  const selector=!showEducation?<UsMarketSelector active={activeMarkets} nasdaqReady={nasdaqReady} dowReady={dowReady} onChange={toggleMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
   const comparisonSeries=markets.filter(item=>activeMarkets.some(id=>id===item.id)).map(item=>({id:item.id,name:item.label,color:item.color}));
-  const comparisonRows=new Map<string,{date:string;usa?:number|null;nasdaq?:number|null}>();
-  if(comparison&&activeMarkets.length>0){
-    // Compare the two existing daily observations on their own trading dates.
-    // Never forward-fill Nasdaq intraday values or substitute CNN scores.
-    for(const point of allHistory){
-      const date=point.date.slice(0,10);
-      comparisonRows.set(date,{date,usa:point.score});
-    }
-    for(const point of nasdaqPayload?.history??[]){
-      const date=point.date.slice(0,10);
-      comparisonRows.set(date,{...comparisonRows.get(date),date,nasdaq:point.score});
+  const comparisonRows=new Map<string,{date:string;usa?:number|null;nasdaq?:number|null;dow?:number|null}>();
+  if(comparison){
+    // Include only selected markets and actual observations, never forward-fill.
+    for(const [id,history] of [["usa",allHistory],["nasdaq",nasdaqPayload?.history??[]],["dow",dowPayload?.history??[]]] as const){
+      if(!activeMarkets.includes(id))continue;
+      for(const point of history){
+        const date=point.date.slice(0,10);
+        comparisonRows.set(date,{...comparisonRows.get(date),date,[id]:point.score});
+      }
     }
   }
-  if(activeMarket==="nasdaq"&&nasdaqPayload&&nasdaqReady)return <NasdaqMarketView payload={nasdaqPayload} period={selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod} onPeriodChange={setSelectedPeriod} selector={selector} showBreadth={showBreadth}/>;
+  const dailyPeriod=selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod;
+  const overlay=comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={[...comparisonRows.values()]} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(dailyPeriod).days}/></Suspense>:null;
+  const etfPayload=activeMarket==="nasdaq"&&nasdaqReady?nasdaqPayload:activeMarket==="dow"&&dowReady?dowPayload:null;
+  // Stable gauge: USA when selected; otherwise Nasdaq before Dow.
+  if(etfPayload)return <EtfMarketView payload={etfPayload} period={dailyPeriod} onPeriodChange={setSelectedPeriod} selector={selector} showBreadth={showBreadth} comparisonChart={overlay}/>;
 
   return <>
     <FearGreedCardShell
@@ -899,14 +907,14 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
         activeKey={selectedPeriod}
         onChange={setSelectedPeriod}
         ariaLabel="CNN 지수 기간 선택"
-        disableOneDay={activeMarkets.includes("nasdaq")}
+        disableOneDay={activeMarkets.some(market=>market!=="usa")}
         includeOneDay
       />}
       chart={<div style={{display:"flex",flexDirection:"column",height:"100%",minHeight:0,width:"100%"}}>
         {/* Reuse the original 18px status row. Never stack a second row above the chart. */}
         {selector??<small role="status" style={{display:"block",height:18,lineHeight:"18px",flexShrink:0,whiteSpace:"nowrap"}}>{chartStatus}</small>}
         <div style={{flex:1,minHeight:0,width:"100%"}} data-cnn-intraday-mode={minuteMode?1:"period"} data-cnn-bucket-count={minuteHistory?.buckets.length} data-cnn-period-point-count={periodChart?.length}>
-        {comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={[...comparisonRows.values()]} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod).days}/></Suspense>:!archived?<div className="cnn-chart-empty" role="status"
+        {comparison?overlay:!archived?<div className="cnn-chart-empty" role="status"
           data-cnn-archive-state={archiveDelayedPeriod===selectedPeriod?'delayed':'loading'}>
           {archiveDelayedPeriod===selectedPeriod?'상세 이력 확인 지연':'상세 이력 불러오는 중'}
         </div>:<MarketFearGreedChart
