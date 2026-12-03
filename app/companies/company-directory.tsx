@@ -1,0 +1,29 @@
+'use client';
+
+import {useState,type CSSProperties} from 'react';
+import {companyTone,rankCompanies,validCompanyScore,type CompanyEntry} from './company-model';
+
+export function CompanyCard({company}:{company:CompanyEntry}){
+ const [imageFailed,setImageFailed]=useState(false);
+ const score=validCompanyScore(company.score);
+ const style={'--company-hue':companyTone(score)} as CSSProperties;
+ return <article className="zg-company-card" style={style}
+  data-score-state={score===null?'missing':'available'}
+  aria-label={company.nameKo+' '+company.ticker+' '+(score===null?'점수 미제공':score.toFixed(1)+'점')}>
+  <span className="zg-company-logo" aria-hidden="true">
+   {/* eslint-disable-next-line @next/next/no-img-element */}
+   {company.logoPath&&!imageFailed?<img src={company.logoPath} alt="" width={28} height={28} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setImageFailed(true)}/>:<span className="zg-company-logo-fallback">{company.ticker.slice(0,2)}</span>}
+  </span>
+  <span className="zg-company-identity">
+   <strong>{company.nameKo}</strong>
+   <span className="zg-company-ticker">{company.ticker}</span>
+  </span>
+  <span className="zg-company-score">{score===null?'—':score.toFixed(1)}</span>
+ </article>;
+}
+
+export default function CompanyDirectory({entries}:{entries:readonly CompanyEntry[]}){
+ const ordered=rankCompanies(entries);
+ return ordered.length===0?<p className="zg-company-empty">기업 데이터 준비 중</p>:
+  <div className="zg-company-grid">{ordered.map(company=><CompanyCard key={company.id} company={company}/>)}</div>;
+}

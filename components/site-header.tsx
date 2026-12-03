@@ -1,6 +1,8 @@
 "use client";
 
-import {useEffect,useRef,useState,type ReactNode} from "react";
+import {useEffect,useRef,type ReactNode} from "react";
+import Link from "next/link";
+import {usePathname} from "next/navigation";
 import CollectionHealthIndicator from "@/components/collection-health-indicator";
 import RiskDetailSideRails from "@/components/risk-detail-side-rails";
 import FomcCountdown from "@/components/fomc-countdown";
@@ -15,9 +17,9 @@ export default function SiteHeader({activeView=null,onSelectView,accountTools}:{
  accountTools?:ReactNode;
 }){
  const headerRef=useRef<HTMLElement>(null);
- const [pathname,setPathname]=useState('');
- useEffect(()=>{setPathname(window.location.pathname)},[]);
- const pageLinks=[['/risk-indicators/','위험 지표'],['/economic-indicators/','경제 지표'],['/sector-fear-greed/','섹터 공포·탐욕'],['/theme-fear-greed/','테마 공포·탐욕'],['/market-calendar/','시장 캘린더']] as const;
+ const currentPath=usePathname()??'';
+ const pathname=currentPath&&currentPath!=='/'?currentPath.replace(/\/+$/,'')+'/':currentPath;
+ const pageLinks=[['/risk-indicators/','위험 지표'],['/economic-indicators/','경제 지표'],['/sector-fear-greed/','섹터 공포·탐욕'],['/theme-fear-greed/','테마 공포·탐욕'],['/market-calendar/','시장 캘린더'],['/companies/','기업']] as const;
  useEffect(()=>{
   const header=headerRef.current;
   if(!header)return;
@@ -44,7 +46,7 @@ export default function SiteHeader({activeView=null,onSelectView,accountTools}:{
        <button type="button" aria-current={activeView==="dashboard"?"page":undefined} onClick={()=>onSelectView("dashboard")}>대시보드</button>
       </>
      : <>
-       <a href="/">대시보드</a>
+       <Link href="/">대시보드</Link>
       </>}
     {pageLinks.map(([href,label])=><a key={href} href={href} aria-current={pathname===href?'page':undefined}>{label}</a>)}
    </nav>
