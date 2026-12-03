@@ -149,9 +149,18 @@ test('existing Core paid hooks hand off remaining capacity once without changing
  await collectPaidDaily(s.base,s.options);
  const current=await collectPaidCurrent(s.base,s.options);
  assert.equal(current.downloaded,0);
- const stock=await collectPaidDaily(s.base,{...s.options,assetTypes:['stock_daily']});
- assert.equal(stock.downloaded,0);
- assert.equal(takeRemainingPaidCoreBudget(s.base),40);
+ const earlier='2026-11-18',bytes=Buffer.from('PAR1olderPAR1');
+ const stock=await collectPaidDaily(s.base,{...s.options,start:earlier,end:earlier,assetTypes:['stock_daily'],
+  fetchImpl:async(url)=>{
+   const u=String(url);
+   if(u.endsWith('/assets'))return Response.json({plan:'full',assets:[{asset_type:'stock_daily',access:'full',latest_date:s.date}]});
+   if(u.includes('/manifest/stock_daily'))return Response.json({asset_type:'stock_daily',files:[{date:earlier,file_size_bytes:bytes.length,download_url:'https://bucket.r2.cloudflarestorage.com/older'}]});
+   return new Response(bytes);
+  },
+  readParquet:async()=>[{date:earlier,symbol:'SPY',close:99,volume:1000}],
+ });
+ assert.equal(stock.downloaded,1);
+ assert.equal(takeRemainingPaidCoreBudget(s.base),39);
  assert.equal(takeRemainingPaidCoreBudget(s.base),null);
 });
 test('failed shared collection prevents an unverified Nasdaq budget handoff',async t=>{
