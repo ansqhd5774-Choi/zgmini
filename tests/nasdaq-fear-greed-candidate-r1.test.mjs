@@ -77,3 +77,33 @@ test('stored Nasdaq public reader excludes unapproved, stale and mismatched cand
  assert.equal(projectNasdaqStoredScore(row,{now:now+9*86400000}).reason,'STORED_DATA_STALE');
  assert.equal(projectNasdaqStoredScore(null,{now}).status,'UNAVAILABLE');
 });
+
+import {planStoredNasdaqHistory} from '../scripts/pc-writer/nasdaq-fear-greed-stored-candidate-r1.mjs';
+test('backfill plan counts only required dates and keeps metadata separate from verified input',()=>{
+ const sessions=Array.from({length:754},(_,i)=>new Date(Date.UTC(2023,0,i+1)).toISOString().slice(0,10));
+ const rows=sessions.map(date=>({date,value:1}));
+ const universes=new Map(sessions.slice(252).map(date=>[date,{date,members:['A'],strengthMembers:['A']}]));
+ const marketSeries=Object.fromEntries(['nasdaqIndex','nasdaqSmallCap','putCall','vxn'].map(key=>[key,rows]));
+ const store={paidDates:(_base,type)=>type==='stock_daily'?sessions:sessions.slice(232)};
+ const result=planStoredNasdaqHistory('fixture',{sessions,universes,marketSeries,store});
+ assert.equal(result.status,'DATES_PRESENT_UNVERIFIED');
+ assert.equal(result.coverage.stockDaily.required,754);
+ assert.equal(result.coverage.etfDaily.required,522);
+ assert.equal(result.coverage.nasdaqIndex.required,626);
+ assert.equal(result.coverage.putCall.required,502);
+ assert.equal(result.coverage.universe.required,502);
+ assert.equal(result.firstScoreDate,sessions[504]);
+ assert.equal(result.publicationAllowed,false);
+ const missing=planStoredNasdaqHistory('fixture',{sessions,universes,marketSeries:{...marketSeries,vxn:[]},store});
+ assert.equal(missing.status,'INPUTS_MISSING');
+ assert.equal(missing.coverage.vxn.missing,502);
+});
+test('missing market series does not scan paid stock history',()=>{
+ const sessions=Array.from({length:253},(_,i)=>new Date(Date.UTC(2025,0,i+1)).toISOString().slice(0,10));
+ const date=sessions.at(-1);
+ let reads=0;
+ const result=buildNasdaqRawCandidate({sessions,universe:{date,members:['A'],strengthMembers:['A']},
+  readStocks:()=>{reads++;throw Error('unexpected read');},marketSeries:{}});
+ assert.equal(result.reason,'MISSING_MARKET_SERIES');
+ assert.equal(reads,0);
+});
