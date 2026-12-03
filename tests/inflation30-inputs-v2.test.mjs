@@ -56,3 +56,10 @@ test('full mixed frequency 30 factors, different monthly and quarterly vintages,
  const trend=calculateInflation30HistoryV2({evaluationDates:['2026-12-01','2026-12-02','2026-12-03'],histories,now});
  assert.equal(trend[0].value,null);assert.equal(trend[1].value,out.result.score);assert.equal(trend[2].value,out.result.score);
 });
+
+test('date-only release metadata preserves known observations without inventing an earlier release',()=>{
+ const same=src('18',daily.map(r=>r.date==='2026-12-02'?{...r,availableAt:'2026-12-02'}:r));
+ assert.equal(nativeInflationInput(same,'18',now).row.observationDate,'2026-12-02');
+ const future=src('18',[...daily,{date:'2026-12-03',value:999,availableAt:'2026-12-03'}]);
+ assert.equal(nativeInflationInput(future,'18',now).row.observationDate,'2026-12-02');
+});
