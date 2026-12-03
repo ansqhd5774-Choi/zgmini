@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { DEFAULT_MARKET_PERIOD, getMarketPeriodConfig, type MarketPeriod } from "../../market-card-shared";
 import { MarketPeriodControls } from "../../market-period-controls";
 import {UsMarketSelector,markets,type SelectedUsMarket} from "./market-selector";
-import SectorSentimentChart from "../../../components/sector-sentiment-chart";
+
 import { FearGreedCardShell } from "../../fear-greed-card-shell";
 import { PaidUsBreadthR2Panel } from "../../market-breadth-paid-r2-panel";
 import { MarketCardInsight } from "../../market-card-insight";
@@ -20,6 +20,8 @@ import {startStoredRefresh} from '../../../lib/market-score/live-refresh.mjs';
 import {aggregateCnnIntraday,cnnDisplayScore} from '../../../lib/cnn-intraday-buckets-r1.mjs';
 import {buildCnnPeriodChart,projectCnnObservedRanges} from '../../../lib/cnn-period-chart-r1.mjs';
 import FactorAnalysisR2,{type FactorR2} from '../factor-analysis-r2';
+
+const SectorSentimentChart=lazy(()=>import("../../../components/sector-sentiment-chart"));
 
 type HistoryPoint = {
   date?: string;
@@ -893,14 +895,14 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
         activeKey={selectedPeriod}
         onChange={setSelectedPeriod}
         ariaLabel="CNN 지수 기간 선택"
-        includeOneDay
         disableOneDay={activeMarkets.includes("nasdaq")}
+        includeOneDay
       />}
       chart={<div style={{display:"flex",flexDirection:"column",height:"100%",minHeight:0,width:"100%"}}>
         {/* Reuse the original 18px status row. Never stack a second row above the chart. */}
         {selector??<small role="status" style={{display:"block",height:18,lineHeight:"18px",flexShrink:0,whiteSpace:"nowrap"}}>{chartStatus}</small>}
         <div style={{flex:1,minHeight:0,width:"100%"}} data-cnn-intraday-mode={minuteMode?1:"period"} data-cnn-bucket-count={minuteHistory?.buckets.length} data-cnn-period-point-count={periodChart?.length}>
-        {comparison?<SectorSentimentChart data={[...comparisonRows.values()]} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod).days}/>:!archived?<div className="cnn-chart-empty" role="status"
+        {comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={[...comparisonRows.values()]} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod).days}/></Suspense>:!archived?<div className="cnn-chart-empty" role="status"
           data-cnn-archive-state={archiveDelayedPeriod===selectedPeriod?'delayed':'loading'}>
           {archiveDelayedPeriod===selectedPeriod?'상세 이력 확인 지연':'상세 이력 불러오는 중'}
         </div>:<MarketFearGreedChart
