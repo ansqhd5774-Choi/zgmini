@@ -482,7 +482,7 @@ function buildMarketInsight({
 type NasdaqPublicPayload = {
   status: "READY";
   market: "nasdaq";
-  revision: "NASDAQ_FG_R1";
+  revision: "NASDAQ_ETF_FG_R2";
   observationDate: string;
   score: number;
   updatedAt: string;
@@ -520,7 +520,7 @@ function NasdaqMarketView({payload,period,onPeriodChange,selector,showBreadth}:{
     busy={false}
     titleLink={false}
     header={{flag:"/flags/us.svg",eyebrow:"NASDAQ FEAR & GREED INDEX",title:"미국 시장",description:"NASDAQ",
-      dateLabel:"데이터 기준일",date:dateLabel(payload.observationDate),source:"ZGMINI"}}
+      dateLabel:"데이터 기준일",date:dateLabel(payload.observationDate),source:"ZGMINI · MarketParquet"}}
     score={{value:payload.score.toFixed(1),state:stage,caption:"",variant:"hero",dayDelta,periodDelta,
       periodLabel:periodComparisonLabels[period],metaDate:dateLabel(payload.observationDate),comparisonAriaLabel:"나스닥 공포탐욕 변화량"}}
     period={<MarketPeriodControls activeKey={period} onChange={onPeriodChange} ariaLabel="나스닥 지수 기간 선택"/>}
@@ -543,7 +543,7 @@ function NasdaqMarketView({payload,period,onPeriodChange,selector,showBreadth}:{
       </div>
     </div>}
     breadth={showBreadth?<PaidUsBreadthR2Panel period={period}/>:undefined}
-    footer={{children:<>데이터 출처: ZGMINI</>}}
+    footer={{children:<>데이터 출처: MarketParquet</>}}
   />;
 }
 
@@ -552,7 +552,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const {payload:nasdaqPayload,error:nasdaqError}=useStoredIndex<NasdaqPublicPayload>("/api/fear-greed/nasdaq",null,!showEducation);
   const [selectedMarket,setSelectedMarket]=useState<SelectedUsMarket>("usa");
   const [nasdaqPeriod,setNasdaqPeriod]=useState<MarketPeriod>(DEFAULT_MARKET_PERIOD);
-  const nasdaqReady=nasdaqError===null&&nasdaqPayload?.status==="READY"&&nasdaqPayload.market==="nasdaq"&&nasdaqPayload.revision==="NASDAQ_FG_R1";
+  const nasdaqReady=nasdaqError===null&&nasdaqPayload?.status==="READY"&&nasdaqPayload.market==="nasdaq"&&nasdaqPayload.revision==="NASDAQ_ETF_FG_R2";
   const activeMarket=!showEducation&&selectedMarket==="nasdaq"&&nasdaqReady?"nasdaq":"usa";
   const [selectedPeriod, setSelectedPeriod] = useState<UsaPeriod>(DEFAULT_MARKET_PERIOD);
   // In 1D the chart always uses actual CNN source observations in 1-minute buckets.
