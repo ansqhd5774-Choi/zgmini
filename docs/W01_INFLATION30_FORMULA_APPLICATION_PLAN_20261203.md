@@ -268,6 +268,11 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - #5647 실제 busy 이후 신규 Writer 진행 확인용 [#5649](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5649#issuecomment-7387972471) 단회 PASS / actualExecutionSha f26d3c07ee4db79270659e4b048592904bbf6537, writer at 2026-12-04 03:18:58.133 KST / source e424aa5bedf307ae51904a017cb81f2d51bf5952, W01 PARTIAL, missing 19/28, ALIGNED_YOY_OR_REFERENCE_UNAVAILABLE. #5649 CLOSED/completed. #1891 설치 실패 영수증과 일치; 신규 Writer 실행은 Core 유휴·#28 실제 수집을 증명하지 않는다.
 - 03:15:20 busy 이후 03:18:58 신규 Writer checkpoint라는 상태 변화가 확인되어 [#5650](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5650) 기존 고정 Core 유휴 A 단회 요청, requestId 18320000-5649-4ba2-9a31-202612040001. 해당 관측의 실제 quiet 확인 전 새 B 금지. 이전 #5642 실패 ID 자동 재시도 금지. 정확 원본/효과 CAS를 기존 실행기가 확인한다. 별도 pause 효과 승인과 지원 경로 미확인, 사전 승인 확대 없음. 현행 2/5(40%), 실제 28/30.
  
+## 2026-12-04 #5650 실제 유휴 재관측 종료
+- [#5650](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5650#issuecomment-7388020776) Run 47172678587, requestId 18320000-5649-4ba2-9a31-202612040001, JSON/TXT 2/2 원격 조회, 03:21:37.136 KST PC runner zgmini-pc-05, PASS/CNN_B_CORE_READINESS_COLLECTED. taskEnabled=true/taskState=4/taskInstanceCount=0/coreProcessCount=1/unknownCoreProcessLines=0/coreCycleLockPresent=true/coreQuiet=false. 03:15:20 #5647에서 3→1 관련 프로세스 감소, 동일 lock인지/소유자/종료 시각 미입증. 운영 쓰기·provider·D1·retry 0. #5650 CLOSED/completed.
+- 새 B 제출 없음: 마지막 관측에도 유휴 아님, #5642 원본 종료 상태 유지. 정상 Writer 03:18:58 전진은 #5649에서 확인했으므로 Core 장애로 확정하지 않는다. 동일 관측 반복 금지. 실제 유휴 변화가 확인되면 기존 #1891/#5641 후보와 승인 효과 및 #5640 보호 원본 유효성 대조 후 단회 B. 승인된 360초 신규 시작 억제 경로는 기존 별도 manifest 방식, 현재 독립 효과에 소급 적용 불가. 추가 유지보수 효과는 승인/정확 원본 없이 사용하지 않는다.
+- Census 공식 M3 일정 https://www.census.gov/manufacturing/m3/release_schedule.html 에서 October 2026 Full Report 12/3/2026 10:00 ET 재확인. 07:00 KST 이전 날짜 gate; 실제 발표/저장 성공 미입증. 기존 #5604 정상 수집 경로 유지. 신규 요청·코드 변경·수집 강제 없음. 현재 2/5(40%), 실제 마지막 28/30.
+ 
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
