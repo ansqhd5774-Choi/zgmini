@@ -105,16 +105,39 @@ async function observeMarketSelection(page,context,viewport){
   if(await three.count()&&await three.getAttribute('aria-pressed')!=='true')await three.click();
   await waitChart('cnn-reference-panel');
   out.usa=await dims('cnn-reference-panel');
+  out.usa.extrema=await usa.locator('.fg-chart-slot .zg-chart-extremum').count();
   await page.screenshot({path:output+'/home-usa-'+viewport.width+'.png'});
   if(out.api?.status==='READY'){
    try{await choose.click({timeout:10000});}catch{out.selection='NOT_ENABLED';}
+   // The shared sector plot now overlays independently selected market lines.
+   // Observe rather than gate the separate CNN live-data checks.
+   await page.waitForFunction(()=>{
+    const card=document.querySelector('[data-testid="cnn-reference-panel"]');
+    return card?.querySelector('[data-us-market="usa"]')?.getAttribute('aria-pressed')==='true'
+     &&card?.querySelector('[data-us-market="nasdaq"]')?.getAttribute('aria-pressed')==='true'
+     &&card.querySelectorAll('.fg-chart-slot path.recharts-line-curve').length===2;
+   },null,{timeout:20000});
+   out.overlay=await dims('cnn-reference-panel');
+   out.overlay.lines=await usa.locator('.fg-chart-slot path.recharts-line-curve').count();
+   out.overlay.extrema=await usa.locator('.fg-chart-slot .zg-chart-extremum').count();
+   await page.screenshot({path:output+'/home-overlay-'+viewport.width+'.png'});
+   await usa.locator('[data-us-market="usa"]').click();
+   await page.getByTestId('nasdaq-fear-greed-panel').waitFor({state:'visible',timeout:20000});
    if(await page.getByTestId('nasdaq-fear-greed-panel').count()){
     await waitChart('nasdaq-fear-greed-panel');
     out.nasdaq=await dims('nasdaq-fear-greed-panel');
+    out.nasdaq.extrema=await page.getByTestId('nasdaq-fear-greed-panel').locator('.fg-chart-slot .zg-chart-extremum').count();
     const keys=['card','gauge','period','slot','selector','chart','plot'];
     out.comparison=Object.fromEntries(keys.map(k=>[k,out.usa[k]&&out.nasdaq[k]?
       {widthDelta:Math.round((out.nasdaq[k].width-out.usa[k].width)*100)/100,heightDelta:Math.round((out.nasdaq[k].height-out.usa[k].height)*100)/100}:null]));
     await page.screenshot({path:output+'/home-nasdaq-'+viewport.width+'.png'});
+    out.overlayGeometry=Object.fromEntries(keys.map(k=>[k,out.usa[k]&&out.overlay[k]?{widthDelta:Math.round((out.overlay[k].width-out.usa[k].width)*100)/100,heightDelta:Math.round((out.overlay[k].height-out.usa[k].height)*100)/100}:null]));
+    const nasdaq=page.getByTestId('nasdaq-fear-greed-panel');
+    await nasdaq.locator('[data-us-market="usa"]').click();
+    await usa.locator('.fg-chart-slot path.recharts-line-curve').first().waitFor({state:'visible',timeout:20000});
+    await usa.locator('[data-us-market="nasdaq"]').click();
+    await waitChart('cnn-reference-panel');
+    out.restored={extrema:await usa.locator('.fg-chart-slot .zg-chart-extremum').count(),usaPressed:await usa.locator('[data-us-market="usa"]').getAttribute('aria-pressed'),nasdaqPressed:await usa.locator('[data-us-market="nasdaq"]').getAttribute('aria-pressed')};
    }
   }
  }catch(error){out.geometryStatus='OBSERVATION_UNAVAILABLE';out.geometryFailure=error?.name==='TimeoutError'?'TIMEOUT':'READ_FAILED';}
