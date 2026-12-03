@@ -176,6 +176,11 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - 기존 #5603/#5604 1파일 성공 효과 계약 그대로 [#5625](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5625) 생성, exact HEAD 4f3ee406e41b14997a981ae481e64611cc6c406a, 파일 1개 approvals/writer-effects/w01-infl19-reader-compat-20261204.json, blob bee979030de54258fb2276c3dd86289d2c486545, raw SHA256 662f761814559b5b7def43666f986d1a95575f0b519b5e1d02aa9df2f9fdb765. 후보 b8008a55 및 #5624 실제 실행 SHA를 고정. 후보 AFTER SHA256은 앞선 원장과 동일. 준비 명세이고 운영 설치 완료 아님.
 - 다음 #5625 CI/병합/원격 동일 해시 확인 후 기존 #5604 독립 B 계약으로 단회 요청. 설치 영수증과 실제 계산을 분리하며 2/5 유지.
 
+## 2026-12-04 독립 B #5626 단회 접수
+- #5625 CI 3/3 SUCCESS (47156618134,47156618175,47156618093), Main squash 332bb2d5a36c20d997ea6043810f1213637c4bb3 및 effect blob bee979030de54258fb2276c3dd86289d2c486545 재조회 일치.
+- [#5626](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5626) 기존 #5604 성공과 동일한 7필드 독립 Writer B 요청으로 단회 접수, 3라벨 동시 지정/원격 확인, requestId 18320000-5624-4db6-9c31-202612040001, preimage #5624, effect SHA256 662f761814559b5b7def43666f986d1a95575f0b519b5e1d02aa9df2f9fdb765. 설치 결과는 이 요청에서 회수하며 재전송하지 않는다.
+- 접수 이후 최초 조회 댓글 수 2. 아직 최종 설치 성공 및 실제 계산 정상화 확정하지 않음. 2/5 유지. 다음 동일 #5626 영수증/실행 SHA/파일 수 확인→기존 계산 실행 및 안전한 결과 조회→나머지 원인 분리.
+
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
