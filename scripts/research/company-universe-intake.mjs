@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {fetchCandidate} from '../pc-writer/earnings-r5-official-refresh-r1.mjs';
 import {createCompatibleSecQuotaFetch} from '../pc-writer/sec-legacy-quota-bridge.mjs';
 import {secGuardOptionsFromEnv} from '../pc-writer/sec-guard-runtime-config.mjs';
@@ -107,7 +107,7 @@ export async function acquireIdentityResearch({base,workspace,runId,execute=fals
    }catch{analysisCode='IDENTITY_OR_ARCHIVE_ANALYSIS_UNVERIFIED';}
   }
   const report={schema:'ZGMINI_COMPANY_RESEARCH_INTAKE_V1',status:summary&&inventory?'IDENTITY_SNAPSHOT_VERIFIED':'PARTIAL',observedAt:new Date().toISOString(),providerCalls,quotaAccounting:'EXISTING_SEC_GUARD_AND_QUOTA_LEDGER_ONLY',outcomes,receipts,summary,inventory,analysisCode,rawPublications:0,operationalDbWrites:0,d1Writes:0};
-  fs.writeFileSync(path.join(run,'coverage-summary-'+Date.now()+'.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx'});
+  fs.writeFileSync(path.join(run,'coverage-summary-'+randomUUID()+'.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx'});
   return report;
  }finally{fs.closeSync(fd);fs.unlinkSync(claim);}
 }
