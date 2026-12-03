@@ -93,3 +93,41 @@
 - 실제 과거 주가/캔들 공개권, 무료 애널리스트 컨센서스, FINRA 상업적 이용 가능 경로는 미확보. FINRA 개인용 API 및 기존 거절/폐기된 무료 공급자(Twelve Data, Alpaca, MarketParquet 무료)는 선정하지 않는다. SEC FTD는 공매도 잔량의 대체값이 아니다.
 - [Google 게시자 정책](https://support.google.com/publisherpolicies/answer/10502938) 준수: 자체 분석의 독자적 가치, 원문·사진 복제 제한, 출처 표시 등 해당 공급자 조건 유지. 실제 사이트 승인과 구분.
 - 이번 변경은 조사 결과의 기록만 수행한다. 상세 페이지 구현, 신규 API 연결, 수집·DB·D1·CI·운영 배포 변경 없음.
+
+## D008 — 미국 전체 주식 공통 데이터 확보 우선 (2026-12-04 KST)
+
+사용자 결정: IONQ만 연결되는 공급자를 전체 기업 공통 메뉴의 필수 입력으로 채택하지 않는다. 미국 전체 상장주식의 실제 데이터 확보 범위부터 검증하며, 확보 불가능한 항목은 소제목을 조정한다. 공급자 이용권·기존 유료 MarketParquet 예외·비실시간·기존 PC 운영 원칙(D007)을 유지한다.
+
+### 전체 종목 확보 우선순위 및 실제 확인
+
+- SEC [거래소별 티커/CIK JSON](https://www.sec.gov/files/company_tickers_exchange.json): 공식 JSON 웹 조회 성공. 전체 행 수 및 현재 대상 종목과의 일치율은 아직 미산출. 발행사 CIK와 증권별 ticker는 서로 다른 식별 단위이며 종류주·합병·변경 티커·복수 상장·SPAC·신규 상장·ETF 여부를 구분한다. 사용자 확정 대상 범위를 분모로 사용하고 공급자 행 수를 전체 미국 주식 수로 대체하지 않는다.
+- SEC [일괄 API 안내](https://www.sec.gov/search-filings/edgar-application-programming-interfaces): companyfacts.zip 및 submissions.zip 야간 갱신 확인. [재무 일괄 자료](https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets), [13F 일괄 자료](https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets), [FTD](https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data) 공식 배포 경로 확인. AAPL 2026 10-K, JPM 2025 10-K, ABR 2026 Q3 10-Q 등록, SANA 2026 Q2 10-Q 원문/등록을 실제 웹 조회하여 기업 유형별 자료 존재 확인. 전체 ZIP 다운로드·구조화 재무 전수 검증은 미완료.
+- MarketParquet: [거래일별 전체 종목 파일](https://marketparquet.com/documentation), [수록 범위](https://marketparquet.com/faq) 확인. 기존 유료 일봉 검증 이력 재사용. 원본 가격 비공개; 신규 호출 전에 실제 저장 날짜·종목과 SEC 매핑을 확인한다.
+- 기존 코드: scripts/pc-writer/earnings-r5-official-refresh-r1.mjs 의 SEC bulk ZIP 수집/해시/추출 계약은 실적용 기존 universe의 CIK만 선택한다. scripts/pc-writer/earnings-r5-production-cycle-r1.mjs 는 기존 companyfacts/submissions 로컬 자료를 읽는다. 기존 산식·공통 호출 제어·운영 저장소를 보존하고 전체 기업 범위를 별도 데이터 소비자로 설계한다. lib/market-score/earnings-e1-r5-input-contract.mjs 의 US GAAP 검증은 전체 상장주식 공통 계약으로 무조건 확장하지 않는다.
+- 현재 실행 환경에서 SEC/NasdaqTrader 공식 원문 파일 직접 다운로드는 DNS 해석 실패. 웹 조회로 공식 경로와 일부 공시 확인 가능하지만 실제 파일 전체 수집/결측률은 미검증. 운영 PC에서 기존 등록 경로의 실제 수집 영수증을 확인하고 필요 시 승인된 공통 수집 경로를 재사용한다. 단순 연결 실패를 공급자 부적합으로 판정하지 않는다.
+
+### 메뉴 판정 (전수 커버리지 확인 전 잠정)
+
+| 기존 메뉴 | 전체 주식 공통 입력 후보 | 조정 방향 |
+|---|---|---|
+| 개요 | SEC 식별 및 공개 공시 | 유지 후보 |
+| 기술적 분석 | MarketParquet 유료 일봉 | 유지 후보 |
+| 재무 | SEC XBRL/공시 | 유지 후보; 업종·회계기준·결측 구분 |
+| 실적 | SEC XBRL/공시 | 유지 후보; 무매출/신규 상장 구분 |
+| 가치평가 | SEC 재무 및 비복원성 내부 계산 | 실제 주가 역산 가능한 출력 금지, 적자/금융 등 정의 차이 분리 |
+| 성장성 | SEC 매출·이익 및 공시 | 유지 후보; 산업 통계는 보조 |
+| 경쟁력 | SEC 공시 중심 | 특허·논문·정부계약은 보편 필수 평가가 아닌 해당 기업 참고 후보 |
+| 주주·수급 | SEC 13F/소유 공시, MarketParquet 파생 | 유지 후보; FTD는 공매도 대체 금지; 공시 지연·실제 대상 구분 |
+| 뉴스·공시 | SEC 공시 | 공시 공통 기반, GDELT 기업 식별 및 확보율 미검증 |
+| 경쟁사 비교 | 동일 정의의 공통 데이터 | 산업 분류·비교군 확보 후 유지 후보 |
+
+보조 후보: BEA/BLS/Census/EIA는 산업 집계이며 개별 기업 자료가 아니다. openFDA는 바이오·의료 관련 해당 기업/제품에 한정. OpenAlex/USPTO/USAspending은 모든 기업의 확정적 일치/관측값을 보장하지 않는다. 이런 자료를 전 기업 필수 산식·평가 점수의 결측 대체값으로 사용하지 않는다. 선택 정보는 향후 실제 적용 가능성이 입증되는 경우에만 추가한다.
+
+### 다음 실제 확보 작업
+
+1. 동일 기준일의 대상 거래소 증권 목록과 기존 유료 주식 원자료 종목을 대조하여 전체 분모를 확정한다.
+2. 기존 저장 SEC 아카이브/공시 자료의 실제 파일 존재·날짜·해시·종목 매핑을 확인하고 부족한 범위만 공통 수집한다. 전수 파일을 다운로드했다고 보고하지 않는다.
+3. 종목별 CIK 연결 및 필드별 유효 데이터 수, 최신 공시일, 유효 이력 길이, N/A(구조적 비해당)/미공시/수집 실패/식별 실패를 구분해 전체 및 업종별 커버리지 산출한다. 금융·REIT·무매출·SPAC·신규 상장 등 대표 사례도 별도 대조한다.
+4. 실제 확보 결과에 따라 공통 소제목을 수정하고 보조 후보를 분리한다. 고정된 임의 커버리지 수치나 종목별 수집기를 새 완료 조건으로 추가하지 않는다.
+
+이번 기록은 공식 소스/기존 코드 조회 및 데이터 확보 경로 조사다. 운영 PC 수집·DB·예약·CI·게시 변경 없음. 전체 종목 실제 데이터 확보율은 미산출.
