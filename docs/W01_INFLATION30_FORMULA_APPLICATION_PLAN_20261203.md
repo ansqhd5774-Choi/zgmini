@@ -210,6 +210,11 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - #5630 CI 3/3 SUCCESS (47162135152,47162135645,47162134510), Main squash 58531ac789735ee6c2d5c29bc95a61e07c5f18eb, merged=true 및 scope blob 136713cac4d58238001f054f48dda32015cb30b1 원격 일치. 
 - [#5631](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5631) A 단회 접수, requestId pc-w01-1832-reader-cpi-preimage-20261204-01, 후보 d1c838515f5204deb1ead27a8a095468e21e48ae, scope SHA256 353880cbeaf98999fcecccbbf30199a7e5e92fe3a5ef94c77ba6c8f7fc3da51c. 새 범위 3파일의 정확 원본 증거이며 기존 #5624 A 반복이 아님. 접수 후 댓글 0개. 완료는 해당 원본의 실제 JSON/TXT/실행 SHA로 판단, A CLOSED 확인 후 B effect 작성. 현재 Core 유휴 미확인, B 접수하지 않음. 2/5 유지.
  
+## 2026-12-04 #5631 원본 완료 및 #5632 통합 설치 효과
+- #5631 동일 requestId, Run 47162466169/47162468382 completed/success, 공개 JSON/TXT 4/4 및 actualExecutionSha f26d3c07ee4db79270659e4b048592904bbf6537 일치. 원본 파일별 CAS는 보호 원장에 유지. #5631 closed/completed 원격 재확인. A 재실행 없음.
+- [#5632](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5632) 기존 보호 원장 결합형 3파일 효과 명세 PR, HEAD 07a0fbb00a6adb8e9c3458f4725d2ab320006521, blob 51492205c81c2e0e18da33ebd7cf2f894ebbc6a6, approvals/writer-effects/w01-inflation-reader-cpi-20261204.json, raw SHA256 48027dcaab10c9a27f3f57412acb6aaa40e1ac13cef774bf1b022d47ed623fa7. 이전 1파일 효과의 SHA 검산 일치 및 3파일 AFTER 해시 그대로. 정확 scope/candidate/실행 SHA 고정, 다른 파일/예약/DB/공급자/권한 변경 없음.
+- 기존 #5629 이후 새로운 Core 상태 증거를 찾았으나 동일 probe의 최신 결과는 여전히 #5629 busy. 통합 effect CI 이후 현재 관측을 1회 확보하여 변화가 있는 경우에만 B 접수. #5627 및 #5624 재실행 금지. 실제 설치·계산·게시 미완료, 2/5 유지.
+
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
