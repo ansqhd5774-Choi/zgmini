@@ -31,7 +31,8 @@ export async function verifyReport({base,head,event,paths,report,git,readHead,li
   // Git tree identity and working bytes must both be regular files.
   for(const sha of [base,head]){
    const entry=git(['ls-tree','-z',sha,'--',path]);
-   if(!new RegExp('^100(?:644|755) blob [a-f0-9]{40}\\t'+path.replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&')+'\\0$').test(entry))return strict;
+   const parts=entry.split('\t');
+   if(parts.length!==2||!/^100(?:644|755) blob [a-f0-9]{40}$/.test(parts[0])||parts[1]!==path+'\0')return strict;
   }
   const before=git(['show',base+':'+path]),after=git(['show',head+':'+path]);
   if(Buffer.byteLength(before)>MAX||Buffer.byteLength(after)>MAX||readHead(path)!==after)return strict;

@@ -49,14 +49,14 @@ export function lintChanged({event=process.env.GITHUB_EVENT_NAME,
       }
     }catch{/* Original path remains available. */}
   }
-  let result;
+  let result,proofAttempted=false;
   try{
     if(reportPath){
       const withReport=[...args.slice(0,-paths.length-1),'--format','./scripts/ci-lint-report-format.mjs','--',...paths];
       result=spawnSync('bash',withReport,{stdio:'inherit',env:{...process.env,ZG_CI_LINT_REPORT:reportPath}});
-      // Formatter/config failure is not a waiver; retain the original CLI path.
-      if(!result.error&&result.status===2)result=spawnSync('bash',args,{stdio:'inherit',env:process.env});
-      else if(!result.error&&result.status===1){
+      // An ESLint configuration or formatter failure retains its original status.
+      if(!result.error&&result.status===1){
+        proofAttempted=true;
         const proof=spawnSync('bash',['scripts/sites-env.sh','--',process.execPath,'scripts/ci-lint-debt-gate.mjs',base,head,event,reportPath,...paths],{
           encoding:'utf8',timeout:15000,maxBuffer:64*1024,env:process.env
         });
@@ -70,7 +70,7 @@ export function lintChanged({event=process.env.GITHUB_EVENT_NAME,
     if(reportDir)try{rmSync(reportDir,{recursive:true,force:true});}catch{/* Temp cleanup is not a gate. */}
   }
   // Failure-only advisory evidence. The original lint process remains authoritative.
-  if(result.status===1&&paths.length<=40){
+  if(result.status===1&&!proofAttempted&&paths.length<=40){
     try{
       const shadow=spawnSync('bash',['scripts/sites-env.sh','--',process.execPath,
         'scripts/ci-lint-shadow.mjs',base,head,...paths],{
