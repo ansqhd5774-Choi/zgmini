@@ -18,7 +18,7 @@ import {cnnUsMultiDayTooltipDate} from '../../../lib/cnn-tooltip-calendar-date-r
 import {useStoredIndex} from '../../../components/use-stored-index';
 import {startStoredRefresh} from '../../../lib/market-score/live-refresh.mjs';
 import {aggregateCnnIntraday,cnnDisplayScore} from '../../../lib/cnn-intraday-buckets-r1.mjs';
-import {buildCnnPeriodChart,projectCnnObservedRanges} from '../../../lib/cnn-period-chart-r1.mjs';
+import {buildCnnPeriodChart,projectCnnObservedRanges,buildUsMarketComparisonRows} from '../../../lib/cnn-period-chart-r1.mjs';
 import FactorAnalysisR2,{type FactorR2} from '../factor-analysis-r2';
 
 const SectorSentimentChart=lazy(()=>import("../../../components/sector-sentiment-chart"));
@@ -829,19 +829,10 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   };
   const selector=!showEducation?<UsMarketSelector active={activeMarkets} nasdaqReady={nasdaqReady} onChange={toggleMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
   const comparisonSeries=markets.filter(item=>activeMarkets.some(id=>id===item.id)).map(item=>({id:item.id,name:item.label,color:item.color}));
-  const comparisonRows=new Map<string,{date:string;usa?:number|null;nasdaq?:number|null}>();
-  if(comparison&&activeMarkets.length>0){
-    // Compare the two existing daily observations on their own trading dates.
-    // Never forward-fill Nasdaq intraday values or substitute CNN scores.
-    for(const point of allHistory){
-      const date=point.date.slice(0,10);
-      comparisonRows.set(date,{date,usa:point.score});
-    }
-    for(const point of nasdaqPayload?.history??[]){
-      const date=point.date.slice(0,10);
-      comparisonRows.set(date,{...comparisonRows.get(date),date,nasdaq:point.score});
-    }
-  }
+  const comparisonDays=getMarketPeriodConfig(selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod).days;
+  const comparisonRows=comparison?buildUsMarketComparisonRows({
+    usa:allHistory,nasdaq:nasdaqPayload?.history??[],days:comparisonDays
+  }):[];
   if(activeMarket==="nasdaq"&&nasdaqPayload&&nasdaqReady)return <NasdaqMarketView payload={nasdaqPayload} period={selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod} onPeriodChange={setSelectedPeriod} selector={selector} showBreadth={showBreadth}/>;
 
   return <>
@@ -906,7 +897,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
         {/* Reuse the original 18px status row. Never stack a second row above the chart. */}
         {selector??<small role="status" style={{display:"block",height:18,lineHeight:"18px",flexShrink:0,whiteSpace:"nowrap"}}>{chartStatus}</small>}
         <div style={{flex:1,minHeight:0,width:"100%"}} data-cnn-intraday-mode={minuteMode?1:"period"} data-cnn-bucket-count={minuteHistory?.buckets.length} data-cnn-period-point-count={periodChart?.length}>
-        {comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={[...comparisonRows.values()]} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod).days}/></Suspense>:!archived?<div className="cnn-chart-empty" role="status"
+        {comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={comparisonRows} series={comparisonSeries} embeddedDays={comparisonDays}/></Suspense>:!archived?<div className="cnn-chart-empty" role="status"
           data-cnn-archive-state={archiveDelayedPeriod===selectedPeriod?'delayed':'loading'}>
           {archiveDelayedPeriod===selectedPeriod?'상세 이력 확인 지연':'상세 이력 불러오는 중'}
         </div>:<MarketFearGreedChart
