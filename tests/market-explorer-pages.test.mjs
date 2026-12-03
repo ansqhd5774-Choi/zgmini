@@ -7,10 +7,10 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 
 function load(relative,mocks={}){
- const file=new URL(relative,import.meta.url),module={exports:{}},require=createRequire(file);
+ const file=new URL(relative,import.meta.url),loadedModule={exports:{}},require=createRequire(file);
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:id.endsWith('.css')?{}:require(id),module,module.exports);
- return module.exports;
+ new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:id.endsWith('.css')?{}:require(id),loadedModule,loadedModule.exports);
+ return loadedModule.exports;
 }
 const catalog=load('../components/market-explorer-catalog.ts');
 const snapshots={
@@ -91,13 +91,14 @@ test('theme screen withdraws previous ETF scores immediately when stored feed fa
 
 test('shared header provides the agreed menu order on both dashboard and detail pages',()=>{
  const Countdown=load('../components/fomc-countdown.tsx');
- const Header=load('../components/site-header.tsx',{'@/components/fomc-countdown':Countdown,'@/components/collection-health-indicator':{default:()=>null},'@/components/risk-detail-side-rails':{default:()=>null},'@/components/market-explorer-catalog':{RISK_CARDS:catalog.RISK_CARDS??[]}}).default;
+ const Header=load('../components/site-header.tsx',{'next/navigation':{usePathname:()=>'/companies/'},'next/link':{default:props=>React.createElement('a',props)},'@/components/fomc-countdown':Countdown,'@/components/collection-health-indicator':{default:()=>null},'@/components/risk-detail-side-rails':{default:()=>null},'@/components/market-explorer-catalog':{RISK_CARDS:catalog.RISK_CARDS??[]}}).default;
  for(const props of [{},{activeView:'dashboard',onSelectView:()=>{}}]){
   const html=renderToStaticMarkup(React.createElement(Header,props));
   const nav=html.split('<nav aria-label="주 메뉴">')[1].split('</nav>')[0];
   const labels=['대시보드','위험 지표','경제 지표','섹터 공포·탐욕','테마 공포·탐욕','시장 캘린더','기업'];
   const positions=labels.map(label=>nav.indexOf(label));assert.ok(positions.every((p,i)=>p>=0&&(i===0||p>positions[i-1])));
   assert.doesNotMatch(nav,/아웃브레이크/);
+  assert.match(nav,/<a[^>]*href="\/companies\/"[^>]*aria-current="page"[^>]*>기업<\/a>/);
   assert.match(html,/class="zg-fomc-bar"/);
   assert.doesNotMatch(html,/class="zg-fomc-flag"/);
   assert.doesNotMatch(html.split('class="zg-fomc-bar"')[1],/<a /);
