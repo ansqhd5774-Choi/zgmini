@@ -175,3 +175,56 @@ DIA(다우 30 가격가중 추종), EDOW(동일가중 다우 30), DJD(배당수�
 - 기존 `tests/w06-cnn-production-1d-viewport-readonly-r1.mjs`의 동일 실행에 Dow GET과 실제 화면 7개 조합×5기간 관측 추가(ac309a52c301d1e2dec45f045e17f7b91dfcc901). 390/1440 gauge·SVG series·극값·1D·시작 좌표·스크린샷 기록. 미게시/관측 불가를 별도로 기록하고 기존 CNN gate를 추가 차단하지 않음. 신규 Workflow 없음. 실제 화면 실행/검증은 아직 아님.
 - 기존 유료 권리 대장: 2026-11-20 Complete Archive/Keep Current 사용자 승인 확인, 구매 날짜 범위의 비복원성 0~100점 허용. 실제 4종 receipt/구매 날짜 coverage 미확인. 제어 #5543 기존 인계에 승인된 저장 reader에서 753세션·종목별 유효/누락 집계 확인 요청(comment 7387069760). 조회 성공이 아니라 지원 요청이며 추가 운영 실행/설치 없음. #5559 범위/스케줄 변경, 중복 #5515/#5538 조회 금지.
 - 단계 1,4,6 소스 완료 3/10(30%). 단계 2/3/5 부분 진행, 최신 HEAD CI/실자료 산식/운영 적용 미완료. #1886 draft 유지. 다음: 정확 최신 CI와 보호 저장 집계 회수 → 실제 입력 기반 산식 확인 → 후보 최종 판정 → Main/Writer A/B 선별 설치.
+
+## 실행 기록 — 2026-12-04: CI 완료 및 운영 준비 범위 확정
+- 정확 후보 HEAD 15233c5557ba2ed33ae95230547e8f6e984d7508: CI 4/4 SUCCESS. Node [47166473583](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/47166473583), CodeQL [47166473594](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/47166473594), Secret [47166473574](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/47166473574), 기존 W06 live [47166473635](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/47166473635).
+- 실제 job 144467928470 로그: 390px USA/Nasdaq startX 8/8, 1440px 28/28, M=1 및 extrema=0. 다우 공개 GET 두 화면 모두 HTTP404, selector disabled=true. 신규 후보는 미배포 상태이므로 정상적인 미적용 관측이지 다우 READY/차트 성공 증거가 아니다. 기존 production 조회 중복 실행하지 않는다.
+- 단계 5의 공통 게시/Core 연결 소스와 정식 CI 완료. 단계 1/4/5/6 소스 단계 완료로 4/10(40%); 단계 2/3 실제 자료·실자료 산식, 7~10 미완료. 최신 문서 커밋과 기능 검증 HEAD는 구분한다.
+
+### 실제 자료 검증의 범위와 담당
+- 제어 #5543에 이미 자료 조회 요청(7387069760) 존재, 신규 결과 없음. #5559 최신 정본은 4/5(80%) 공통 소스 개선 완료, 운영 적용 미완료. 등록 `config/operations.json` 및 `controller/operations.mjs` 대조: `w06-fixed-receipt-readonly`는 고정 과거 원장 조회, `source-inventory-runtime-readonly`는 SQLite 전용, `core-status`는 251일 메타데이터 및 Nasdaq checkpoint. 다우 전용 753일 실제 ETF Reader 원격 실행 기능은 확인되지 않음. 이 기능 누락을 PC 장애 전체 또는 데이터 부족으로 해석하지 않는다. 동일 요청 반복, 임의 operation, 보호 원문 공개, 새 공통 Workflow 금지.
+- 아래는 현재 승인된 운영 PC와 인증된 로컬 Codex 세션에서 기존 Reader를 직접 사용하는 **읽기 전용 검증 절차**. 현재 일반챗에서 해당 PC 세션을 직접 실행할 수 없으므로 아직 실행하지 않았다. #5543/#1884 기존 인계에서 활용하고 사용자에게 수동 CMD 실행을 요구하지 않는다. GitHub 후보를 격리된 검증 checkout에서 정확 HEAD로 확보하고, 의존성 hyparquet가 기존 정상 환경에서 사용 가능함을 확인. 운영 checkout을 변경하거나 새 패키지를 임의 설치하지 않는다. 실제 운영 Core에 설정된 ZGMINI_PC_HOME을 안전하게 내부에서 사용하며 값 자체를 출력하지 않는다. 환경을 알 수 없으면 실행하지 않고 미확인 기록. 후보 Reader는 `readPaidDaily`에서 paid full plan·실제 raw SHA256·바이트 길이 확인, `readPaidEtfSeries`에서 실제 parquet decode·날짜/종목/가격/거래량 유효성 확인. `calculateStoredEtfMarketHistory`는 기존 receipt 검사 및 공통 산식 수행, 공급처 호출 및 D1 쓰기 없음.
+
+```js
+// 승인된 격리 후보 checkout에서 Node ESM으로 실행할 본문.
+// ZGMINI_PC_HOME은 실제 운영 Core의 승인된 기존 data root.
+import {calculateStoredEtfMarketHistory} from './scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs';
+const base=process.env.ZGMINI_PC_HOME;
+if(!base)throw Error('APPROVED_PC_HOME_UNVERIFIED');
+try {
+ const result=await calculateStoredEtfMarketHistory(base,{market:'dow'});
+ const points=(result.points??[]).filter(p=>typeof p.score==='number'&&Number.isFinite(p.score));
+ const summary={
+  market:'dow',revision:result.revision??null,status:result.status,
+  firstDate:result.firstInputDate??result.firstDate??null,
+  lastDate:result.lastInputDate??result.lastDate??null,
+  required:result.required??753,
+  missingDates:result.missingDates?.length??null,
+  missingSymbols:result.missingSymbols??null,
+  receiptCount:result.sourceReceipts?.length??null,
+  ready:result.ready??null,
+  scoreMin:points.length?Math.min(...points.map(p=>p.score)):null,
+  scoreMax:points.length?Math.max(...points.map(p=>p.score)):null,
+  scoreMean:points.length?Math.round(10*points.reduce((s,p)=>s+p.score,0)/points.length)/10:null,
+  providerCalls:0,d1Writes:0,publicationAllowed:false
+ };
+ console.log(JSON.stringify(summary));
+} catch(e) {
+ const code=typeof e?.code==='string'&&/^MP_PAID_[A-Z0-9_]{1,96}$/.test(e.code)?e.code:'DOW_READONLY_VALIDATION_FAILED';
+ console.log(JSON.stringify({market:'dow',status:'UNVERIFIED',code,providerCalls:0,d1Writes:0,publicationAllowed:false}));
+}
+```
+
+- 753 receipts / 4종 missingSymbols=0 / ready=250 및 구매 날짜 범위를 실제 로컬 승인 자료와 대조한다. 입력 날짜 누락 시 adapter가 decode 전에 멈추므로 receiptCount/missingSymbols=null은 미확인이지 0이 아니다. 실제 점수 분포·배당락/요인 민감도는 내부 자료에서 별도 분석하며 이 요약 하나만으로 경험적 산식 검증을 완료하지 않는다. 내부 원본, 경로, 자격증명, raw 가격, receipt hash는 외부 반출하지 않는다.
+
+### Writer B 선별 적용 후보 — 총 6파일, 새로운 승인/실행 아님
+| 경로 | 후보 효과 |
+|---|---|
+| lib/etf-market-fear-greed-r2.mjs | M: 시장별 ETF 모델 |
+| scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs | M: 독립 revision |
+| scripts/pc-writer/etf-market-fear-greed-cycle-r2.mjs | M: 공용 게시기 |
+| scripts/pc-writer/us-breadth-paid-r2-cycle.mjs | M: 독립 Dow lane / 공유 수집 |
+| worker/nasdaq-fg-public-r1.mjs | M: 공용 public projection |
+| scripts/pc-writer/local-cycle.mjs | M: 최소 삽입만 |
+- 모두 실제 Nasdaq 설치 이력에 있었던 파일이며 신규 import 파일 없음. 현재 6개는 예상 scope이며 실제 A 조회에서 PRESENT/의존성/운영 원본 drift 대조 후 확정. UI/API/tests/docs는 PC 설치에서 제외. Main 전체 덮어쓰기 금지.
+- 성공 #5600의 실제 Writer source 9f3545659db2546a9ebbbe52ec36d3da6ac7eb72는 원격 본체 GitHub에서 404로 조회되지 않아 실제 운영 local-cycle 원문을 원격에서 확인할 수 없다. 기존 효과 원문 [#5599](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/3faf3c253e2f68d87eec40a81a655899b06ec531/approvals/writer-effects/w06-nasdaq-core-outcome-20261203.json)만 확정 참조. 실제 A 원본에서 anchor 및 유일성을 확인 후 `dowOutcome` 초기화·기존 callback 확장·`report.dow`의 최소 삽입 효과를 만든다. 기존 Nasdaq의 4개 anchor를 무검증 재사용하지 않는다. 후보가 최종 병합되기 전 A/B 접수 또는 hash 명세 확정하지 않는다.
