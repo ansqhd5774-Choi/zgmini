@@ -12,8 +12,7 @@ import {localDatabase} from './local-db.mjs';
 import {installLocalRuntime} from './local-env.mjs';
 import {client,credential,read,save,hash} from './d1.mjs';
 import {mergeStoredCompositeTrend,oneYearHistoryStart} from '../../worker/composite-history.mjs';
-import {attachStoredDomainScoreComparisons,attachStoredEarningsFactorTrends,sameVerifiedLineage} from './market-snapshot-comparisons.mjs';
-import {attachStoredGrowthFactorTrends} from './growth-r2-saved-factor-history.mjs';
+import {attachStoredDomainScoreComparisons,sameVerifiedLineage} from './market-snapshot-comparisons.mjs';
 import {publicationCompatibility,recoverPublication,appendPublicationEvent} from './publication-guard.mjs';
 import {koreaPublicationPlan} from './korea-publication.mjs';
 import {readAssetR10Projection} from './asset-r10-projection.mjs';
@@ -22,7 +21,6 @@ import {buildSupplyR10} from './supply-r10.mjs';
 import {acceptsStoredUpdate} from '../../lib/market-score/live-refresh.mjs';
 import {publishCoreArrowState} from './score-arrow-publication.mjs';
 import {requiresRecessionR3DisplayRefresh} from './recession-r3-refresh.mjs';
-import {requiresInflationR2TrendDateRefresh,inflationR2AsOfTrendCompatibility} from './inflation-r2-trend-date-refresh.mjs';
 import {requiresLiquidityR2DisplayRefresh} from './liquidity-r2-refresh.mjs';
 import {requiresCreditR2DisplayRefresh} from './credit-r2-refresh.mjs';
 import {requiresDebtHistoryRefresh} from './debt-history-refresh.mjs';
@@ -37,9 +35,6 @@ const publish=process.argv.includes('--publish');
 // Candidate only: recurring inflation research sidecar writes require their own
 // approved publication scope and exact installed-source manifest before enablement.
 const INFLATION_19_AUTO_PUBLICATION_APPROVED=true;
-// W05 recurring scope: the three saved-only sidecars, no provider or SQLite writes.
-// Deployment of this activation candidate requires the exact Writer B source CAS.
-const W05_SAVED_SIDECARS_AUTO_PUBLICATION_APPROVED=true;
 const config=read(path.join(base,'config.json'));
 const source=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();
 if(publish){
@@ -52,7 +47,7 @@ if(publish){
 // Explicit saved-only W06 lane; no Core calculation, provider fetch, history DB,
 // Core ledger overwrite, or installation/scheduler effect.
 if(process.argv.includes('--cnn-minute')){
- if(!publish||process.argv.slice(2).some(arg=>!['--cnn-minute','--publish'].includes(arg)))throw Error('CNN_MINUTE_PUBLICATION_SCOPE_STOP');
+ if(!publish||process.argv.slice(2).length!==2||process.argv.slice(2).some(arg=>!['--cnn-minute','--publish'].includes(arg)))throw Error('CNN_MINUTE_PUBLICATION_SCOPE_STOP');
  if(config.source!==source)throw Error('CNN_MINUTE_SOURCE_NOT_APPROVED');
  const dirty=execFileSync('git',['status','--porcelain','--untracked-files=all','--','lib','worker','scripts/pc-writer'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();
  if(dirty)throw Error('CNN_MINUTE_SOURCE_NOT_APPROVED');
@@ -69,8 +64,10 @@ if(process.argv.includes('--cnn-minute')){
   receipt.status='FAILED';
   receipt.error=/^[A-Z0-9_]+$/.test(error.message??'')?error.message:'CNN_MINUTE_PUBLICATION_FAILED';
   process.exitCode=1;
- }finally{core.close();console.log(JSON.stringify(receipt));}
-}else{
+ }finally{core.close();}
+ fs.writeSync(1,JSON.stringify(receipt)+'\n');
+ process.exit(receipt.status==='VERIFIED'?0:1);
+}
 const seed=read(path.join(base,'local-seed-progress.json'));
 if(!Object.keys(seed).length||Object.values(seed).some(x=>!x.complete))throw Error('LOCAL_SEED_INCOMPLETE');
 const core=localDatabase(path.join(base,'storage','core.sqlite'));
@@ -101,7 +98,8 @@ try{
  const {projectionWriter}=await import('../../worker/projection-runtime-r52.mjs');
  const {PUBLIC_PROJECTION_KEYS}=await import('../../worker/market-public-projection-store.mjs');
  const now=Date.now();
- // Reuse the already-owned local-cycle lock; never acquire a new Core lease.
+ // Private D05 metadata is enabled only for the existing local-cycle parent
+ // holding its exclusive lock. Direct run-local invocations never append.
  let d05Writer=null,d05Captured=null,d05CaptureCount=0,d05MarketBody=null;
  if(publish){
   try{
@@ -144,8 +142,6 @@ try{
   });
  }
  attachStoredDomainScoreComparisons(body,storedHistory);
- attachStoredEarningsFactorTrends(body,storedHistory);
- attachStoredGrowthFactorTrends(body,storedHistory);
  // Compare published-calculation snapshots from distinct dates, not reconstructed curves.
  const priorRows=(await core.prepare("SELECT snapshot_key,body FROM market_public_snapshots_v1 WHERE snapshot_key!='current' AND snapshot_key<? ORDER BY snapshot_key DESC LIMIT 30").bind(body.asOfDate).all()).results;
  const priorMarket=priorRows.find(row=>/^\d{4}-\d{2}-\d{2}$/.test(row.snapshot_key)&&JSON.parse(row.body).status==='SUCCESS');
@@ -183,24 +179,12 @@ try{
  };
  });
  if(!marketReady)report.market={status:'PREVIOUS_RELEASE_PRESERVED'};
- // D05 final OUTPUT validation reuses the already committed market score/day
- // snapshots. No indicator collection, new SQLite key or additional write.
- // This is independent of the legacy composite archive signature/no-op gate.
- // Any optional evidence failure must preserve the approved market publisher.
- if(marketReady){
-  try{
-   const {readVerifiedMarketFinalOutputs}=await import('../../lib/score-history/d05-final-score-local-readback-r1.mjs');
-   report.d05FinalOutputReadback=await readVerifiedMarketFinalOutputs(core,{
-    calculatedAtMs:now,now:Date.now(),
-   });
-  }catch{report.d05FinalOutputReadback={status:'UNPROVEN_LOCAL_FINAL_OUTPUT'};}
- }
  if(marketReady)await attemptOutput(report,'composite-archive-local',async()=>{
   const {appendCompositeObservedFromCurrent}=await import('./composite-observed-archive-r1.mjs');
   report.compositeObserved=await appendCompositeObservedFromCurrent(core,now);
  });
- // Private selected-input metadata only, following an existing saved archive.
- // Failure must not block the already approved market calculation or publisher.
+ // Never place source batch keys, input hashes, or the private record itself in
+ // the existing report. An evidence failure cannot block score publication.
  if(marketReady&&d05Writer&&report.compositeObserved?.status==='LOCAL_STORED'){
   try{
    const {recordD05LineageFromStoredArchive}=await import('../../lib/score-history/d05-lineage-local-record-r1.mjs');
@@ -276,29 +260,33 @@ try{
   const existing=await core.prepare('SELECT body FROM market_public_snapshots_v1 WHERE snapshot_key=?').bind(PUBLIC_PROJECTION_KEYS[id]).first('body');
   const envelope=existing?JSON.parse(existing):null;
   const p=envelope?.projection;
-  const recessionR3Refresh=id==='recession'&&requiresRecessionR3DisplayRefresh(envelope);
-  const liquidityR2Refresh=id==='liquidityCrisis'&&requiresLiquidityR2DisplayRefresh(envelope);
-  const creditR2Refresh=id==='creditRisk'&&requiresCreditR2DisplayRefresh(envelope);
-  const debtHistoryRefresh=id==='debtRisk'&&requiresDebtHistoryRefresh(envelope);
-  // Repair only the legacy future-month-end evaluation label using saved PIT
-  // inputs; unchanged checkpoints and unrelated projections remain untouched.
-  const inflationR2DateRefresh=id==='inflation'&&requiresInflationR2TrendDateRefresh(envelope);
-  // Preserve the approved installed W01 compatibility path: a matching
-  // checkpoint needs only the stored trend-label repair, not recalculation.
-  if(inflationR2DateRefresh&&p?.status==='READY'&&p.sourceVersion===checkpoint.sourceVersion&&p.sourceStoredAt===checkpoint.sourceStoredAt){
-   const corrected=inflationR2AsOfTrendCompatibility(envelope.payload);
-   if(corrected!==envelope.payload){
+  if(id==='inflation'&&p?.status==='READY'&&p.sourceVersion===checkpoint.sourceVersion&&p.sourceStoredAt===checkpoint.sourceStoredAt){
+   const {inflationR2AsOfTrendCompatibility}=await import('./inflation-r2-trend-date-refresh.mjs');
+   const corrected=inflationR2AsOfTrendCompatibility(envelope?.payload);
+   if(corrected!==envelope?.payload){
     await projectionWriter(core).write(id,corrected,Date.now(),checkpoint);
     report.projections.push({id,status:'LOCAL_READY'});
     return;
    }
   }
-  if(p?.status!=='READY'||p.sourceVersion!==checkpoint.sourceVersion||p.sourceStoredAt!==checkpoint.sourceStoredAt||recessionR3Refresh||liquidityR2Refresh||creditR2Refresh||debtHistoryRefresh||inflationR2DateRefresh){
+  const recessionR3Refresh=id==='recession'&&requiresRecessionR3DisplayRefresh(envelope);
+  const liquidityR2Refresh=id==='liquidityCrisis'&&requiresLiquidityR2DisplayRefresh(envelope);
+  const creditR2Refresh=id==='creditRisk'&&requiresCreditR2DisplayRefresh(envelope);
+  const debtHistoryRefresh=id==='debtRisk'&&requiresDebtHistoryRefresh(envelope);
+  if(p?.status!=='READY'||p.sourceVersion!==checkpoint.sourceVersion||p.sourceStoredAt!==checkpoint.sourceStoredAt||recessionR3Refresh||liquidityR2Refresh||creditR2Refresh||debtHistoryRefresh){
    const input=r10?.status==='READY'?null:await loadProjectionSource(id,scope,{now:checkpoint.sourceStoredAt});
-   const built=r10?.status==='READY'?r10.payload:await builders[id](input);
-   // A legacy installed builder can still return the old date label.
-   // Use the already approved, pure W01 repair; current builders are a no-op.
-   const payload=id==='inflation'?inflationR2AsOfTrendCompatibility(built):built;
+   const payload=r10?.status==='READY'?r10.payload:await builders[id](input);
+   // Same saved-input repair must apply after a changed projection checkpoint.
+   // The installed legacy scorer is left intact; only its produced trend is corrected.
+   if(id==='inflation'){
+    const {inflationR2AsOfTrendCompatibility}=await import('./inflation-r2-trend-date-refresh.mjs');
+    const repaired=inflationR2AsOfTrendCompatibility(payload);
+    if(repaired!==payload){
+     await projectionWriter(core).write(id,repaired,Date.now(),checkpoint);
+     report.projections.push({id,status:'LOCAL_READY'});
+     return;
+    }
+   }
    await projectionWriter(core).write(id,payload,Date.now(),checkpoint);
   }
   report.projections.push({id,status:'LOCAL_READY'});
@@ -318,25 +306,22 @@ try{
  // Score only complete future monthly cohorts from already-saved PC inputs.
  // This local calculation also runs without --publish; an unavailable D1
  // cannot prevent the derived score from being stored for a later publication.
- await attemptOutput(report,'market-calendar-er1-future',async()=>{
-  const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
-  const {refreshSavedER1MonthlyOutputs}=await import('./market-calendar-er1-auto-output.mjs');
-  report.er1Future=await refreshSavedER1MonthlyOutputs({store:publicFeedStore(core),now});
- });
- // Derived R44 grades from the pinned private source + stored calendar days.
- // No supplier GET during calculation and no change to ER1 calculation.
+ // R44 market-cap from pinned private CSV, independently of ER1 score.
  await attemptOutput(report,'market-calendar-r44-delta',async()=>{
   const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
   const {refreshSavedDeltaR44Output}=await import('./market-calendar-deltascreener-output.mjs');
   report.deltaR44=await refreshSavedDeltaR44Output({store:publicFeedStore(core),now,pcHome:base});
- });
- // Separate taxonomy only; R44 grades remain exactly as published and validated.
- await attemptOutput(report,'market-calendar-taxonomy',async()=>{
-  const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
-  const {refreshSavedMarketCalendarTaxonomy}=await import('./market-calendar-taxonomy-output.mjs');
-  report.marketCalendarTaxonomy=await refreshSavedMarketCalendarTaxonomy({
-   store:publicFeedStore(core),now,
+  // Separate taxonomy projection from the exact stored R44 cohort.
+  await attemptOutput(report,'market-calendar-taxonomy',async()=>{
+   const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
+   const {refreshSavedMarketCalendarTaxonomy}=await import('./market-calendar-taxonomy-output.mjs');
+   report.marketCalendarTaxonomy=await refreshSavedMarketCalendarTaxonomy({store:publicFeedStore(core),now});
   });
+ });
+ await attemptOutput(report,'market-calendar-er1-future',async()=>{
+  const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
+  const {refreshSavedER1MonthlyOutputs}=await import('./market-calendar-er1-auto-output.mjs');
+  report.er1Future=await refreshSavedER1MonthlyOutputs({store:publicFeedStore(core),now});
  });
  if(publish){
   // Each output below owns its validation and readback; marketReady never gates peers.
@@ -409,6 +394,9 @@ try{
    const {publishInflationCandidates7Auto}=await import('./inflation-causal-candidates-public-7-auto-publication-r1.mjs');
    report.inflation7=await publishInflationCandidates7Auto({pcHome:base,remote,coreDb:config.core});
   });
+  // Reuse the existing public snapshot table; publish only the bounded display score.
+  {
+   const W05_SAVED_SIDECARS_AUTO_PUBLICATION_APPROVED=true;
   // W05 saved-only informational sidecars. Activation candidate for the
   // three-key recurring D1 scope; install only through exact Writer B CAS.
   // Reuse the existing run-local Writer lane and its attemptOutput isolation;
@@ -425,7 +413,7 @@ try{
     });
    }
   }
-  // Reuse the existing public snapshot table; publish only the bounded display score.
+  }
   await attemptOutput(report,'rate-sentiment-publication',async()=>{report.rateSentiment.publication=(await publishPublicRateSentiment(remote,config.core,rateSentiment)).status;});
   try{report.stagflation.publication=(await publishStagflation(remote,config.core,stagflation)).status;}catch(error){report.stagflation.publication='UNVERIFIED';report.stagflation.reason=/^STAGFLATION_[A-Z_]+$/.test(error.message??'')?error.message:'STAGFLATION_PUBLICATION_FAILED';}
   try{report.stagflationLatest.publication=await publishLatestStagflation(remote,config.core,stagflationLatest);}catch{report.stagflationLatest.publication={status:'UNVERIFIED'};}
@@ -455,11 +443,11 @@ try{
   };
   for(const row of outputs){
    await attemptOutput(report,'feed:'+row.feed_key,async()=>{
-   if(row.feed_key==='fear-greed'){
-    const {publishCnnCurrent}=await import('./cnn-observed-archive-publication-r1.mjs');
-    report.cnnCurrentPublication=await publishCnnCurrent(core,remote,config.core);
-    return;
-   }
+    if(row.feed_key==='fear-greed'){
+     const {publishCnnCurrent}=await import('./cnn-observed-archive-publication-r1.mjs');
+     report.cnnCurrentPublication=await publishCnnCurrent(core,remote,config.core);
+     return;
+    }
    const existing=(await remote.query(config.core,"SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'",[row.feed_key])).results[0];
    if(isER1MonthlyFeedKey(row.feed_key)){
     const evidence=er1MonthlyD1Readback(row,existing);
@@ -480,12 +468,12 @@ try{
     if(vintage.status!=='VERIFIED')throw Error('ER1_VINTAGE_BACKLOG_PENDING');
    }
    if(existing?.stored_at>=row.stored_at){
-    assertER1ReadbackConsistent(recordER1Readback(row,existing));
-    recordR44Readback(row,existing);return;
+    recordR44Readback(row,existing);
+    assertER1ReadbackConsistent(recordER1Readback(row,existing));return;
    }
    if(existing&&!acceptsStoredUpdate(JSON.parse(existing.body),JSON.parse(row.body))){
-    recordER1Readback(row,existing);
-    recordR44Readback(row,existing);return;
+    recordR44Readback(row,existing);
+    recordER1Readback(row,existing);return;
    }
    await remote.request(config.core,[{sql:"INSERT INTO public_feed_snapshots_v1(kind,feed_key,snapshot_key,body,stored_at) VALUES('output',?,'current',?,?) ON CONFLICT(kind,feed_key,snapshot_key) DO UPDATE SET body=excluded.body,stored_at=excluded.stored_at WHERE excluded.stored_at>public_feed_snapshots_v1.stored_at",params:[row.feed_key,row.body,row.stored_at]}]);
    const check=(await remote.query(config.core,"SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'",[row.feed_key])).results[0];
@@ -524,5 +512,3 @@ try{
 }catch(error){report.status='FAILED';report.error=/^[A-Z0-9_]+$/.test(error.message??'')?error.message:error.code??'LOCAL_WRITER_FAILED';process.exitCode=1;}
 finally{globalThis.fetch=originalFetch;console.warn=originalWarn;hook.deregister();core.close();history.close();save(path.join(base,'local-writer-last-run.json'),report);if(publish){appendPublicationEvent(base,{at:report.at,source,status:report.status,error:report.error??null,recovery:report.recovery?.outcome??null});try{updateDataAlert(base,{key:'publication',failed:report.status!=='VERIFIED'});}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}}console.log(JSON.stringify(report));}
 
-
-}
