@@ -160,6 +160,12 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - 다음 필수 실행: 기존 reader(onStoredHistory)→sources→V1/V2 정규화 경계에서 실제 실패 입력 조건을 분리하고, #22/#23/#28 비교 표본 및 CPI/Core CPI 짝표본을 확인한다. 기존 저장 시계열 및 보호 원장 활용, 실제 원인만 최소 수정·관련 회귀·정규 실행. 새 전체 수집·재설치·동일 #5618 조회·신규 검증기/예약 금지. 실제 V2 저장/D1/API/UI 미완료. 현행 2/5(40%) 유지.
 - 공통 Main 4d86e682d291a36e46b773ff38e3691237e1c385의 independent-controller-abc.md에는 operation과 반환 계약은 이미 기록되었으나 #5618 실제 성공 예시 링크는 없음. 시작/작업전/운영 Runbook의 성공 사례 연결은 별도 공통 문서 보완 범위이며 W01 계산의 선행 Gate가 아니다.
 
+## 2026-12-04 19개 저장 reader 공통 결함 수정
+- #5618 누락 집합 대조: 기존 19개 지표 전부, 추가 7개 중 22/23/28/29, legacy 4개 중 CPI/Core CPI. [#2878](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2878) 과거 19/19 로컬/D1 일치 및 [#2791](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2791) Writer/projection 19 READY는 기존 성공 증거이며 현시점 원자료 완전성의 증거가 아니다. #5512 10파일 scope에 두 reader 포함, #5544 7파일 scope에는 미포함.
+- 확인된 소스 결함 1: previewInflation19의 모든 개별 preflight에 전체 최대 sourceStoredAt를 사용하여 단일 미래 snapshot이 19개 전체를 격리할 수 있음. 기존 validator 조건의 19행 합성 시뮬레이션 old 0/19, new 18/19, 미래 1건 제외. 실제 source의 각 행별 저장시각을 사용하도록 최소 수정. 기존 테스트 파일에 8개 PPI sibling 중 1개 미래 snapshot 회귀 추가. 실제 Node/CI 결과와 운영 원인 입증은 별도.
+- 확인된 소스 결함 2: 19 reader는 exact E: 문자열을 요구하지만 7 reader/19 auto-publication은 실제 canonical target을 대조한다. W01 calculateStoredInflation30은 raw base를 전달하고 기존 catch가 root 예외를 삼킨다. [E: 저장 계약](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/PC_STORAGE_E_DRIVE.md)에서 C: 호환 junction 인정. 동일한 승인 E: realpath 확인 후 기존 E: 읽기 경로 유지, 다른 target/missing E 차단 유지. Windows 실제 원인/경로 검증 미완료.
+- 담당 소스/테스트 commit 7338f1c, edf642d, badb6539 원격 readback 일치. 담당 브랜치와 Main의 역사 overlay 혼입 방지 목적으로 최신 Main 85624223 기반 임시 통합 브랜치에서 동일 2개 blob만 반영한 [PR #1880](https://github.com/ansqhd5774-Choi/zgmini/pull/1880), HEAD 679799f6a031204a8b3562ecb9467aa082e4af41, compare 2파일/behind=0. CI/병합/운영 설치 미확인. 실제 #5618 실패 조건은 미입증. 다음: 정규 CI, 정확 변경분 병합 및 기존 선택 설치 계약, 실제 계산 원인 구분/정상화. 별도 공급자 호출, 신규 예약, DB/가중치/보호조건 변경 없음. 2/5 유지.
+
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
