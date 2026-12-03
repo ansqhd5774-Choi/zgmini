@@ -145,3 +145,22 @@
 6481은 최신 공급자 증권 행 수, 20634는 현재 상장 여부 무관한 ZIP CIK 엔트리 수. 둘을 직접 나눠 확보율을 산출하지 않는다. 255개 날짜는 영수증 목록이고 전 기간 해시·연속성 증명은 아니다. 기존 500개 추출 범위로 전체 자료를 판단하지 않는다.
 
 SEC 공식 ticker/CIK JSON 웹 응답 재확인. 전체 원본 바이트 container download 실패. 기존 실적 모듈은 S&P 500 CIK 선택 추출을 사용하며 전체 매핑의 로컬 저장 증거는 미확보. 다음은 기존 승인 quota-controlled PC 수집 경로에서 NasdaqTrader 및 SEC 공식 전체 식별 목록 확보 → 동일 기준 대상 종목/CIK 매핑 → 기존 ZIP의 해당 기업별 재무 필드 검증. 전체 ZIP 재다운로드, 원자료 공개, 새로운 Controller 설치, 읽기 전용 Workflow에 공급자 호출을 숨겨 추가하는 행위 금지. #5667 공용 복구 사건 별도 유지. 6단계 중 1단계 완료, 2·3단계 일부 진행; 전체 커버리지 미산출.
+
+## D010 — SEC ZIP 실제 내용 전수 검사 (2026-12-04 KST)
+
+[운영 #5675](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5675) / [JSON](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/pc-process-inventory-47199423625-1-operating.json), PR #5674, 05:46:50 KST. PARTIAL / SEC_ARCHIVE_CIK_SCAN_FINISHED. 20634/20634 처리, 유효 20564, 검증 불통과 70, 남은 0. 불통과 원인은 세분화되지 않았으며 원자료 손상으로 단정하지 않는다.
+
+| 재무 후보 | 과거 유효 관측 CIK | 최근 365일 결산 관측 CIK |
+|---|---:|---:|
+| revenue | 13830 | 5201 |
+| netIncome | 17042 | 6820 |
+| operatingIncome | 13946 | 5370 |
+| assets | 17005 | 6812 |
+| liabilities | 15124 | 6121 |
+| equity | 16233 | 6391 |
+| cash | 15807 | 5560 |
+| operatingCashFlow | 16655 | 6701 |
+| eps | 12650 | 5817 |
+| shares | 15791 | 6019 |
+
+기준 2026-12-03 ET, cutoff 2025-12-03. 표는 archive CIK 단위이고 현재 미국 상장 증권 커버리지 아님. 유효 관측은 표준 태그·단위·공시일 검증에 따른 존재 여부이며 최신 분기·완전한 기간·재무 비교 가능성을 보장하지 않는다. 공급자 호출·운영 데이터 쓰기·D1 쓰기 0. 다음은 공식 거래소/SEC 식별 스냅샷 확보와 MarketParquet 증권/CIK 매칭, 대상 종목별 실제 필드 집계. 기존 70개는 전역 차단하지 않는다.
