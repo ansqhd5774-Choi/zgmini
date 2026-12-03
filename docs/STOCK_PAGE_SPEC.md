@@ -164,3 +164,7 @@ SEC 공식 ticker/CIK JSON 웹 응답 재확인. 전체 원본 바이트 contain
 | shares | 15791 | 6019 |
 
 기준 2026-12-03 ET, cutoff 2025-12-03. 표는 archive CIK 단위이고 현재 미국 상장 증권 커버리지 아님. 유효 관측은 표준 태그·단위·공시일 검증에 따른 존재 여부이며 최신 분기·완전한 기간·재무 비교 가능성을 보장하지 않는다. 공급자 호출·운영 데이터 쓰기·D1 쓰기 0. 다음은 공식 거래소/SEC 식별 스냅샷 확보와 MarketParquet 증권/CIK 매칭, 대상 종목별 실제 필드 집계. 기존 70개는 전역 차단하지 않는다.
+
+## D011 — 기존 SEC ZIP 직접 매칭 연구 경로 (2026-12-04 KST)
+
+[PR #1913](https://github.com/ansqhd5774-Choi/zgmini/pull/1913) exact HEAD `f0f55a0b17cac5aaaf3b68d2f56032cfb32b45df`, Main `d827fc67f9b01fc866b867fe4f8e6c9e20a0bebd`, CI 3/3·check 4/4 PASS, Main 변경 3파일 blob 일치. [Node Run 47218276932](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/47218276932) 실제 ZIP 회귀 2/2 PASS. `scripts/research/company-universe-coverage.mjs`의 factsZip 옵션은 기존 전체 ZIP에서 필요한 CIK만 CRC/CIK 검증해 읽고, 최근 365일/과거 관측 및 누락·무효를 분리한다. 기존 ZIP 재다운로드·전체 압축 해제 불필요. 입력은 검토된 동일 기준일 universe, SEC mapping, 기존 stock_daily projection/receipt, 기존 companyfacts.zip, submissions 디렉터리, asOf. 실PC 대상 종목 매칭 및 실제 전체 상장주식 분모 확보율은 미검증. 공식 식별 3종 영수증 0/3 확인, #5676 복구 OPEN 및 일반 pc-job disabled_manually. 기존 공용 지원 요청 [직접 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-7392469298)을 재사용하고 신규 수집 중복 요청 없이 정확한 인증 실행/영수증을 확인한다.
