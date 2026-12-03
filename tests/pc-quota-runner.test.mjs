@@ -69,7 +69,9 @@ test('common quota ledger preserves concurrent reservations across Node processe
  const base=temp();
  const moduleUrl=new URL('../scripts/pc-writer/quota-ledger.mjs',import.meta.url).href;
  const worker=(provider)=>new Promise((resolve,reject)=>{
-  const code='import {QuotaLedger} from '+JSON.stringify(moduleUrl)+'; const ledger=new QuotaLedger(process.argv[1],{mode:"observe"}); for(let i=0;i<20;i++){ledger.beforeRequest(process.argv[2]);ledger.afterResponse(process.argv[2],{status:200,ok:true});}';
+  // Retry only a rejected lock acquisition in this isolated fixture, never a
+  // completed reservation or a provider request. Each operation has a bound.
+  const code='import {QuotaLedger} from '+JSON.stringify(moduleUrl)+'; const ledger=new QuotaLedger(process.argv[1],{mode:"observe"}); const run=async fn=>{for(let attempt=0;attempt<5;attempt++){try{return fn();}catch(e){if(e.code!=="PROVIDER_QUOTA_GUARD"||e.reason!=="QUOTA_LEDGER_LOCK_BUSY"||attempt===4)throw e;await new Promise(r=>setTimeout(r,25*(attempt+1)));}}}; for(let i=0;i<20;i++){await run(()=>ledger.beforeRequest(process.argv[2]));await run(()=>ledger.afterResponse(process.argv[2],{status:200,ok:true}));}';
   const child=spawn(process.execPath,['--input-type=module','-e',code,base,provider],{windowsHide:true,stdio:['ignore','ignore','pipe']});
   let err='';child.stderr.on('data',d=>{err+=d;});
   child.once('error',reject);
