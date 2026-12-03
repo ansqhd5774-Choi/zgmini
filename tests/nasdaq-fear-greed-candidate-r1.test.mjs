@@ -25,3 +25,16 @@ test('breadth uses only explicit dated members and real volume',()=>{
  assert.equal(computeNasdaqDailyBreadth({...args,members:['A','MISSING']}).status,'UNAVAILABLE');
  assert.equal(computeNasdaqDailyBreadth({...args,members:['A','A']}).status,'UNAVAILABLE');
 });
+
+import {buildNasdaqRawCandidate} from '../lib/nasdaq-fear-greed-raw-candidate-r1.mjs';
+test('seven raw candidate observations use explicit dated inputs',()=>{
+ const sessions=Array.from({length:253},(_,i)=>new Date(Date.UTC(2025,0,i+1)).toISOString().slice(0,10));
+ const date=sessions.at(-1),readStocks=d=>[{date:d,symbol:'A',close:d===date?110:100,volume:300},{date:d,symbol:'B',close:d===date?90:100,volume:100}];
+ const marketSeries=Object.fromEntries(['nasdaqIndex','nasdaqSmallCap','qqq','treasury','putCall','vxn'].map(n=>[n,sessions.map(d=>({date:d,value:n==='putCall'?0.5:n==='vxn'?20:100}))]));
+ const input={sessions,universe:{date,members:['A','B'],strengthMembers:['A','B']},readStocks,marketSeries};
+ assert.deepEqual(buildNasdaqRawCandidate(input).values,{momentum:0,stockStrength:0,volumeBreadth:0.5,putCall:0.5,volatility:20,riskAppetite:0,safeHaven:0});
+ assert.equal(buildNasdaqRawCandidate({...input,universe:{...input.universe,date:sessions[0]}}).values,null);
+ assert.equal(buildNasdaqRawCandidate({...input,marketSeries:{...marketSeries,vxn:[]}}).values,null);
+ assert.equal(buildNasdaqRawCandidate({...input,readStocks:d=>d===sessions[0]?[]:readStocks(d)}).reason,'INCOMPLETE_STRENGTH_HISTORY');
+ assert.equal(buildNasdaqRawCandidate({...input,universe:{...input.universe,members:['A','B','C']}}).reason,'INCOMPLETE_DAILY_BREADTH');
+});
