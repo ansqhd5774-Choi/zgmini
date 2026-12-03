@@ -810,7 +810,8 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
     };
   });
 
-  const selector=!showEducation?<UsMarketSelector active={activeMarket} nasdaqReady={nasdaqReady} onChange={setSelectedMarket}/>:null;
+  const chartStatus=archiveDelayedPeriod===selectedPeriod?"이력 갱신 지연":minuteMode?"CNN 원본 기준 최근 24시간":null;
+  const selector=!showEducation?<UsMarketSelector active={activeMarket} nasdaqReady={nasdaqReady} onChange={setSelectedMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
   if(activeMarket==="nasdaq"&&nasdaqPayload&&nasdaqReady)return <NasdaqMarketView payload={nasdaqPayload} period={nasdaqPeriod} onPeriodChange={setNasdaqPeriod} selector={selector} showBreadth={showBreadth}/>;
 
   return <>
@@ -871,8 +872,8 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
         includeOneDay
       />}
       chart={<div style={{display:"flex",flexDirection:"column",height:"100%",minHeight:0,width:"100%"}}>
-        {selector}
-        {(showEducation||archiveDelayedPeriod===selectedPeriod||minuteMode)&&<small role="status" style={{display:"block",height:18,lineHeight:"18px",flexShrink:0,whiteSpace:"nowrap"}}>{archiveDelayedPeriod===selectedPeriod?"이력 갱신 지연":minuteMode?"CNN 원본 기준 최근 24시간":null}</small>}
+        {/* Reuse the original 18px status row. Never stack a second row above the chart. */}
+        {selector??<small role="status" style={{display:"block",height:18,lineHeight:"18px",flexShrink:0,whiteSpace:"nowrap"}}>{chartStatus}</small>}
         <div style={{flex:1,minHeight:0,width:"100%"}} data-cnn-intraday-mode={minuteMode?1:"period"} data-cnn-bucket-count={minuteHistory?.buckets.length} data-cnn-period-point-count={periodChart?.length}>
         {!archived?<div className="cnn-chart-empty" role="status"
           data-cnn-archive-state={archiveDelayedPeriod===selectedPeriod?'delayed':'loading'}>
