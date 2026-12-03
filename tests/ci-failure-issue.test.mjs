@@ -255,26 +255,27 @@ test('missing failed-job identity is refused before incident writes',async()=>{
  assert.equal(calls.length,1);
 });
 
-test('Node CI keeps required gates mandatory and skips expensive checks after source failure',()=>{
- const yml=readFileSync(new URL('../.github/workflows/node.js.yml',import.meta.url),'utf8');
- const blocks=yml.split('      - name: ');
+test('Node CI keeps required gates mandatory and only gates build-dependent checks on source success',()=>{
+ const source=readFileSync(new URL('../.github/workflows/node.js.yml',import.meta.url),'utf8');
+ const steps=yaml.load(source,{schema:yaml.CORE_SCHEMA}).jobs.check.steps;
  const independent=['Lint changed source (ESLint)','Validate changed GitHub Actions YAML (actionlint)',
-  'Audit production dependency vulnerabilities (high or critical)'];
- const gated=['Type check','Validate public-to-PC architecture boundaries',
-  'Regression tests',
-  'PC publication recovery tests','Cloudflare candidate read contracts'];
+  'Validate public-to-PC architecture boundaries','PC publication recovery tests',
+  'Cloudflare candidate read contracts','Audit production dependency vulnerabilities (high or critical)'];
+ const gated=['Type check','Regression tests'];
+ const preparation=["!cancelled()","steps.install.outcome == 'success'"];
+ const sourceSuccess=[...preparation,"steps.lint.outcome == 'success'","steps.actionlint.outcome == 'success'"];
  for(const name of [...independent,...gated,'Build','Measure client JS/CSS bundle sizes']){
-  const step=blocks.find(block=>block.startsWith(name+'\n'));
-  assert.ok(step,name);
-  assert.doesNotMatch(step,/continue-on-error:\s*true/);
-  if(independent.includes(name)||gated.includes(name))assert.ok(step.includes("steps.install.outcome == 'success'"),name);
-  if(gated.includes(name)){
-   assert.ok(step.includes("steps.lint.outcome == 'success'"),name);
-   assert.ok(step.includes("steps.actionlint.outcome == 'success'"),name);
+  const matches=steps.filter(s=>s.name===name);assert.equal(matches.length,1,name);
+  const step=matches[0];assert.equal(step['continue-on-error']??false,false,name);
+  if(independent.includes(name)||gated.includes(name)){
+   const condition=step.if?.match(/^\s*\$\{\{([\s\S]*?)\}\}\s*$/);assert.ok(condition,name);
+   const terms=condition[1].split('&&').map(s=>s.trim().replace(/\s+/g,' ')).sort();
+   assert.deepEqual(terms,[...(independent.includes(name)?preparation:sourceSuccess)].sort(),name);
   }
  }
- assert.ok(yml.indexOf('- name: Lint changed source')<yml.indexOf('- name: Build'));
- assert.ok(yml.indexOf('- name: Validate changed GitHub Actions YAML')<yml.indexOf('- name: Build'));
+ const index=name=>steps.findIndex(s=>s.name===name);
+ assert.ok(index('Lint changed source (ESLint)')<index('Build'));
+ assert.ok(index('Validate changed GitHub Actions YAML (actionlint)')<index('Build'));
 });
 
 test('101 attempt jobs are fully paged, including a failure on page two',async()=>{
