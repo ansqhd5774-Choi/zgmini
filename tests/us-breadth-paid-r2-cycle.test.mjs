@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {runPaidUsR2StoredCycle,readyPaidUsR2FullYearPublication}
+import {runPaidUsR2StoredCycle,readyPaidUsR2FullYearPublication,nasdaqCoreOutcome}
   from '../scripts/pc-writer/us-breadth-paid-r2-cycle.mjs';
 
 const dates=['2026-11-18','2026-11-19','2026-11-20'];
@@ -117,4 +117,23 @@ test('Nasdaq reuses the atomic Writer checkpoint without blocking other Core lan
  assert.match(wrapper,/source:approved\.config\.source,backfill,calculation/);
  assert.match(wrapper,/catch\{console\.warn\('NASDAQ_ETF_CHECKPOINT_WRITE_FAILED'\);\}/);
  assert.match(wrapper,/d1Writes:null/);
+});
+
+test('actual missing config is reported to Core without checkpoint writes or changing US result',async t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-nasdaq-core-outcome-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const seen=[];
+ const result=await runPaidUsR2StoredCycle(root,{publish:true,onNasdaqOutcome:r=>seen.push(r)});
+ assert.equal(result.status,'US_PAID_R2_PC_CONFIG_UNAVAILABLE');
+ assert.deepEqual(seen,[{nonBlocking:true,status:'US_PAID_R2_PC_CONFIG_UNAVAILABLE',backfillStatus:null,downloaded:null,missingDates:null,ready:null,d1Writes:0}]);
+ assert.deepEqual(fs.readdirSync(root),[]);
+ const again=await runPaidUsR2StoredCycle(root,{publish:true,onNasdaqOutcome:()=>{throw Error('observer failure');}});
+ assert.deepEqual(again,result);assert.deepEqual(fs.readdirSync(root),[]);
+});
+test('Core outcome is bounded and strips raw details, unrecognized statuses and errors',()=>{
+ assert.deepEqual(nasdaqCoreOutcome({status:'PARTIAL',downloaded:3,missing:700,raw:'private'},
+  {status:'ETF_FG_INPUTS_INCOMPLETE',missingDates:700,ready:0,d1Writes:0,score:42,code:'PRIVATE',missingSymbols:{ONEQ:1}}),
+  {nonBlocking:true,status:'ETF_FG_INPUTS_INCOMPLETE',backfillStatus:'PARTIAL',downloaded:3,missingDates:700,ready:0,d1Writes:0});
+ assert.deepEqual(nasdaqCoreOutcome({status:'SECRET',downloaded:41,missing:-1},
+  {status:'SECRET',ready:251,d1Writes:2}),{nonBlocking:true,status:'NASDAQ_ETF_OUTCOME_UNVERIFIED',backfillStatus:null,downloaded:null,missingDates:null,ready:null,d1Writes:null});
 });
