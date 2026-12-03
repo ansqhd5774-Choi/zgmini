@@ -188,14 +188,27 @@ async function observeMarketSelection(page,context,viewport){
    score:typeof body?.score==='number'&&body.score>=0&&body.score<=100?body.score:null,
    points:Array.isArray(body?.history)?body.history.length:null,
    validPoints:Array.isArray(body?.history)?body.history.filter(p=>typeof p?.score==='number'&&p.score>=0&&p.score<=100).length:null};
+  const russellResponse=await context.request.get(base+'/api/fear-greed/russell',{timeout:10000,headers:{'cache-control':'no-cache'}}).catch(()=>null);
+  let russellBody=null;try{russellBody=await russellResponse?.json();}catch{}
+  out.russellApi={httpStatus:russellResponse?.status()??null,status:russellBody?.status==='READY'?'READY':russellBody?.status==='UNAVAILABLE'?'UNAVAILABLE':null,
+   revision:russellBody?.revision==='RUSSELL_ETF_FG_R1'?russellBody.revision:null,
+   observationDate:/^\d{4}-\d{2}-\d{2}$/.test(russellBody?.observationDate??'')?russellBody.observationDate:null,
+   score:typeof russellBody?.score==='number'&&russellBody.score>=0&&russellBody.score<=100?russellBody.score:null,
+   points:Array.isArray(russellBody?.history)?russellBody.history.length:null,
+   validPoints:Array.isArray(russellBody?.history)?russellBody.history.filter(p=>typeof p?.score==='number'&&p.score>=0&&p.score<=100).length:null};
   const group=page.locator('[aria-label="시장 선택"]').first();
   const dow=group.locator('[data-us-market="dow"]');
   out.dowSelectorDisabled=await dow.count()?await dow.isDisabled():null;
+  const russell=group.locator('[data-us-market="russell"]');
+  out.russellSelectorDisabled=await russell.count()?await russell.isDisabled():null;
   if(response.ok()&&out.dowApi.status==='READY'&&out.dowApi.revision==='DOW_ETF_FG_R1'&&out.api?.status==='READY'){
-   const order=['usa','nasdaq','dow'],colors={usa:'#fbbf24',nasdaq:'#3b82f6',dow:'#22c55e'};
+   const russellReady=russellResponse?.ok()&&out.russellApi.status==='READY'&&out.russellApi.revision==='RUSSELL_ETF_FG_R1';
+   const order=russellReady?['usa','nasdaq','dow','russell']:['usa','nasdaq','dow'],colors={usa:'#fbbf24',nasdaq:'#3b82f6',dow:'#22c55e',russell:'#a855f7'};
    const groups=[['usa'],['usa','dow'],['dow'],['nasdaq','dow'],['nasdaq'],['usa','nasdaq'],['usa','nasdaq','dow']];
+   if(russellReady)groups.push(['russell'],...groups.map(ids=>[...ids,'russell']));
    const observations=[];
    out.dowCombinations=observations;
+   out.russellCombinations=[];
    for(const ids of groups){
     // Add before removing so the last selected market is never toggled away.
     for(const id of ids){
@@ -206,10 +219,10 @@ async function observeMarketSelection(page,context,viewport){
      const button=group.locator('[data-us-market="'+id+'"]');
      if(await button.getAttribute('aria-pressed')==='true')await button.click({timeout:5000});
     }
-    const gauge=ids.includes('usa')?'cnn-reference-panel':ids.includes('nasdaq')?'nasdaq-fear-greed-panel':'dow-fear-greed-panel';
+    const gauge=ids.includes('usa')?'cnn-reference-panel':ids.includes('nasdaq')?'nasdaq-fear-greed-panel':ids.includes('dow')?'dow-fear-greed-panel':'russell-fear-greed-panel';
     const card=page.getByTestId(gauge);
     const result={ids,gauge,periods:[]};
-    observations.push(result);
+    (ids.includes('russell')?out.russellCombinations:observations).push(result);
     for(const period of ['1W','1M','3M','6M','1Y']){
      const control=card.locator('button[data-period-short="'+period+'"]');
      if(await control.getAttribute('aria-pressed')!=='true')await control.click({timeout:5000});
@@ -235,11 +248,12 @@ async function observeMarketSelection(page,context,viewport){
      result.periods.push({period,...observed});
     }
     if(ids.length===1)result.geometry=await dims(gauge);
-    await page.screenshot({path:output+'/home-dow-'+ids.join('-')+'-'+viewport.width+'.png'});
+    await page.screenshot({path:output+'/home-'+(ids.includes('russell')?'russell':'dow')+'-'+ids.join('-')+'-'+viewport.width+'.png'});
    }
   }
  }catch(error){out.dowObservationFailure=error?.name==='TimeoutError'?'TIMEOUT':'READ_FAILED';}
  console.log('W06_DOW_MARKET_SELECTION '+JSON.stringify({viewport:viewport.width,api:out.dowApi,disabled:out.dowSelectorDisabled,combinations:out.dowCombinations,failure:out.dowObservationFailure}));
+ console.log('W06_RUSSELL_MARKET_SELECTION '+JSON.stringify({viewport:viewport.width,api:out.russellApi,disabled:out.russellSelectorDisabled,combinations:out.russellCombinations,failure:out.dowObservationFailure}));
  console.log('W06_MARKET_SELECTION_OBSERVATION '+JSON.stringify(out));
  return out;
 }

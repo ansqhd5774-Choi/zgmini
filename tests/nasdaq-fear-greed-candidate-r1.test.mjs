@@ -6,7 +6,7 @@ import path from 'node:path';
 import {collectPaidDaily,paidDates} from '../scripts/pc-writer/marketparquet-paid-store.mjs';
 import {ETF_FG_REVISION,marketEtfRevision,METRICS,marketEtfSymbols,requiredEtfSessions,computeEtfMarketRaw,normalizeEtfMarketScore,calculateEtfMarketHistory} from '../lib/etf-market-fear-greed-r2.mjs';
 import {planPaidEtfMarketHistory,calculateStoredEtfMarketHistory,backfillPaidEtfMarketHistory} from '../scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs';
-import {NASDAQ_FG_PUBLIC_KEY,DOW_FG_PUBLIC_KEY,projectNasdaqStoredScore,projectDowStoredScore} from '../worker/nasdaq-fg-public-r1.mjs';
+import {NASDAQ_FG_PUBLIC_KEY,DOW_FG_PUBLIC_KEY,RUSSELL_FG_PUBLIC_KEY,projectNasdaqStoredScore,projectDowStoredScore,projectRussellStoredScore} from '../worker/nasdaq-fg-public-r1.mjs';
 const symbols=marketEtfSymbols();
 const fixtures=dates=>new Map(dates.map(date=>[date,Object.fromEntries(symbols.map(s=>[s,{close:100,volume:1000}]))]));
 const windowFor=(dates,observations)=>dates.map(date=>({date,etfs:observations.get(date)}));
@@ -119,7 +119,7 @@ test('Dow candidate has isolated symbols and revision with the intended risk dir
  assert.deepEqual(ds,['DIA','EDOW','DJD','IEF']);
  assert.equal(marketEtfRevision('dow'),'DOW_ETF_FG_R1');
  assert.equal(marketEtfRevision(),ETF_FG_REVISION);
- assert.throws(()=>marketEtfSymbols('russell'),/ETF_MARKET_UNREGISTERED/);
+ assert.throws(()=>marketEtfSymbols('unregistered'),/ETF_MARKET_UNREGISTERED/);
  const dates=plan.sessions.slice(-252);
  const observations=new Map(dates.map((date,i)=>[date,{
   DIA:{close:100+i,volume:1000},EDOW:{close:100+i*2,volume:1000},
@@ -178,4 +178,54 @@ test('Dow public projection is isolated from Nasdaq and requires complete paid r
  const nasdaq={...row,body:{...body,schema:'ZGMINI_NASDAQ_ETF_FG_PUBLIC_V2',revision:ETF_FG_REVISION,market:'nasdaq'}};
  assert.equal(projectDowStoredScore(nasdaq,{now}).status,'UNAVAILABLE');
  assert.equal(projectNasdaqStoredScore(nasdaq,{now}).status,'READY');
+});
+
+test('Russell model shares the existing seven-factor engine and isolates revision, direction and gaps',async()=>{
+ const rs=marketEtfSymbols('russell'),dates=plan.sessions;
+ assert.deepEqual(rs,['IWM','IWC','IWO','IWN','IEF']);
+ assert.equal(marketEtfRevision('russell'),'RUSSELL_ETF_FG_R1');
+ assert.equal(marketEtfRevision('dow'),'DOW_ETF_FG_R1');
+ assert.equal(marketEtfRevision(),ETF_FG_REVISION);
+ const observations=new Map(dates.map(date=>[date,Object.fromEntries(rs.map(s=>[s,{close:100,volume:1000}]))]));
+ const first=calculateEtfMarketHistory({market:'russell',sessions:dates.slice(0,504),observations,outputDays:1});
+ assert.equal(first.ready,1);assert.equal(first.points[0].score,50);
+ const all=calculateEtfMarketHistory({market:'russell',sessions:dates,observations});
+ assert.equal(all.ready,250);assert.equal(all.publicationAllowed,false);
+ assert.ok(all.points.every(p=>p.score===50));
+ let reads=0;
+ const store={paidDates:()=>dates,readPaidEtfSeries:async(_base,input)=>{
+  reads++;assert.deepEqual(input.symbols,rs);assert.deepEqual(input.dates,dates);
+  return {source:'MARKETPARQUET_PAID',priceMode:'SPLIT_ADJUSTED_DAILY_CLOSE',
+   proofs:dates.map(date=>({date,sha256:'a'.repeat(64)})),
+   series:Object.fromEntries(rs.map(s=>[s,dates.map(date=>({date,close:100,volume:1000}))]))};
+ }};
+ const saved=await calculateStoredEtfMarketHistory('fixture',{market:'russell',now,store});
+ assert.equal(reads,1);assert.equal(saved.ready,250);assert.equal(saved.revision,'RUSSELL_ETF_FG_R1');
+ assert.equal(saved.publicationAllowed,false);assert.equal(saved.providerCalls,0);assert.equal(saved.d1Writes,0);
+ for(let i=0;i<dates.length;i++){const x=observations.get(dates[i]);x.IWM.close=100+i;x.IWC.close=100+i*2;x.IWO.close=100+i*3;}
+ let raw=computeEtfMarketRaw(windowFor(dates.slice(-252),observations),'russell');
+ assert.ok(raw.participationProxy>0&&raw.riskAppetite>0&&raw.safeHaven>0);
+ for(let i=0;i<dates.length;i++)observations.get(dates[i]).IWN.close=100+i*4;
+ raw=computeEtfMarketRaw(windowFor(dates.slice(-252),observations),'russell');
+ assert.ok(raw.riskAppetite<0);
+ delete observations.get(dates.at(-1)).IWC;
+ assert.equal(calculateEtfMarketHistory({market:'russell',sessions:dates,observations}).ready,249);
+});
+
+test('Russell public reader isolates identity and refuses partial or unlicensed history',()=>{
+ const stamp='2026-12-03T01:00:00Z',dates=plan.sessions.slice(-250);
+ const body={schema:'ZGMINI_RUSSELL_ETF_FG_PUBLIC_V1',revision:'RUSSELL_ETF_FG_R1',market:'russell',
+ status:'READY',publicationAllowed:true,source:'MARKETPARQUET_PAID',priceMode:'SPLIT_ADJUSTED_DAILY_CLOSE',
+ observationDate:dates.at(-1),score:50,sourceStoredAt:stamp,updatedAt:stamp,
+ history:dates.map(date=>({date,score:50,rawPrice:123}))};
+ const row={body,storedAt:Date.parse(stamp)};
+ assert.equal(new Set([RUSSELL_FG_PUBLIC_KEY,DOW_FG_PUBLIC_KEY,NASDAQ_FG_PUBLIC_KEY]).size,3);
+ const projected=projectRussellStoredScore(row,{now});
+ assert.equal(projected.status,'READY');assert.equal(projected.history.length,250);
+ assert.deepEqual(projected.history.at(-1),{date:dates.at(-1),score:50});
+ assert.equal(projectDowStoredScore(row,{now}).status,'UNAVAILABLE');
+ assert.equal(projectNasdaqStoredScore(row,{now}).status,'UNAVAILABLE');
+ for(const patch of [{publicationAllowed:false},{market:'dow'},{revision:'DOW_ETF_FG_R1'},{source:'FREE_SAMPLE'},{history:body.history.slice(1)},{history:[{...body.history[0],score:null},...body.history.slice(1)]}])
+  assert.equal(projectRussellStoredScore({...row,body:{...body,...patch}},{now}).status,'UNAVAILABLE');
+ assert.equal(projectRussellStoredScore(row,{now:now+9*86400000}).reason,'STORED_DATA_STALE');
 });

@@ -148,7 +148,7 @@ export async function runPaidUsR2StoredCycle(base,options={}){
  }finally{
   if(options.publish===true&&options.store==null){
    try{await runOptionalNasdaq(base,options);}
-   finally{await runOptionalDow(base,options);}
+   finally{try{await runOptionalDow(base,options);}finally{await runOptionalRussell(base,options);}}
   }
  }
 }
@@ -255,4 +255,36 @@ async function runOptionalDow(base,options){
 export function dowCoreOutcome(calculation){
  const summary=nasdaqCoreOutcome(null,calculation);
  return {...summary,status:summary.status==='NASDAQ_ETF_OUTCOME_UNVERIFIED'?'DOW_ETF_OUTCOME_UNVERIFIED':summary.status};
+}
+
+// Russell shares the existing date archive; no additional collection.
+async function runOptionalRussell(base,options){
+ let approved,calculation=null;
+ try{
+  approved=checkApprovedPcRuntime(base);
+  if(!approved.ok){calculation={status:approved.status,d1Writes:0,providerCalls:0};return;}
+  const {runPaidEtfRussellCycle}=await import('./etf-market-fear-greed-cycle-r2.mjs');
+  calculation=await runPaidEtfRussellCycle(base,{now:options.now??Date.now()});
+  console.log('RUSSELL_ETF '+JSON.stringify(calculation));
+ }catch{
+  calculation={status:'RUSSELL_ETF_OUTCOME_UNVERIFIED',d1Writes:null};
+  console.warn('RUSSELL_ETF_OUTCOME_UNVERIFIED');
+ }finally{
+  if(approved?.ok===true){
+   try{
+    const {save}=await import('./d1.mjs');
+    save(path.join(base,'marketparquet-paid','russell-last-run.json'),{
+     schema:'ZGMINI_RUSSELL_ETF_LAST_RUN_V1',at:new Date().toISOString(),
+     source:approved.config.source,calculation,
+    });
+   }catch{console.warn('RUSSELL_ETF_CHECKPOINT_WRITE_FAILED');}
+  }
+  try{
+   if(typeof options.onRussellOutcome==='function')options.onRussellOutcome(russellCoreOutcome(calculation));
+  }catch{console.warn('RUSSELL_ETF_CORE_OUTCOME_OBSERVER_FAILED');}
+ }
+}
+export function russellCoreOutcome(calculation){
+ const summary=nasdaqCoreOutcome(null,calculation);
+ return {...summary,status:summary.status==='NASDAQ_ETF_OUTCOME_UNVERIFIED'?'RUSSELL_ETF_OUTCOME_UNVERIFIED':summary.status};
 }

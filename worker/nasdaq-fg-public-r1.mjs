@@ -4,8 +4,10 @@ import {countCompletedSessionsSince,latestCompletedSession} from '../lib/market-
 
 export const NASDAQ_FG_PUBLIC_KEY='fear-greed:nasdaq:etf-r2';
 export const DOW_FG_PUBLIC_KEY='fear-greed:dow:etf-r1';
+export const RUSSELL_FG_PUBLIC_KEY='fear-greed:russell:etf-r1';
 const NASDAQ_CONTRACT=Object.freeze({market:'nasdaq',schema:'ZGMINI_NASDAQ_ETF_FG_PUBLIC_V2',revision:'NASDAQ_ETF_FG_R2'});
 const DOW_CONTRACT=Object.freeze({market:'dow',schema:'ZGMINI_DOW_ETF_FG_PUBLIC_V1',revision:'DOW_ETF_FG_R1'});
+const RUSSELL_CONTRACT=Object.freeze({market:'russell',schema:'ZGMINI_RUSSELL_ETF_FG_PUBLIC_V1',revision:'RUSSELL_ETF_FG_R1'});
 const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const score=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100;
 export function projectNasdaqStoredScore(row,options={}){
@@ -14,12 +16,15 @@ export function projectNasdaqStoredScore(row,options={}){
 export function projectDowStoredScore(row,options={}){
  return projectStoredEtfScore(row,DOW_CONTRACT,options);
 }
+export function projectRussellStoredScore(row,options={}){
+ return projectStoredEtfScore(row,RUSSELL_CONTRACT,options);
+}
 function projectStoredEtfScore(row,contract,{now=Date.now()}={}){
  const b=row?.body;
  if(!b||b.schema!==contract.schema||b.revision!==contract.revision||b.market!==contract.market||b.status!=='READY'||b.publicationAllowed!==true||b.source!=='MARKETPARQUET_PAID'||b.priceMode!=='SPLIT_ADJUSTED_DAILY_CLOSE')
   return {status:'UNAVAILABLE',reason:'STORED_DATA_MISSING'};
  if(!day(b.observationDate)||!score(b.score)||!Array.isArray(b.history)||b.history.length<1||b.history.length>250||
-   (contract.market==='dow'&&(b.history.length!==250||b.history.some(p=>!score(p?.score))))||
+   (contract.market!=='nasdaq'&&(b.history.length!==250||b.history.some(p=>!score(p?.score))))||
    b.history.some((p,i)=>!day(p?.date)||(p.score!==null&&!score(p.score))||(i>0&&p.date<=b.history[i-1].date))||
    b.history.at(-1).date!==b.observationDate||b.history.at(-1).score!==b.score)
   return {status:'UNAVAILABLE',reason:'STORED_DATA_INVALID'};

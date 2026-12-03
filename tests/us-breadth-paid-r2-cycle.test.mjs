@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {runPaidUsR2StoredCycle,readyPaidUsR2FullYearPublication,nasdaqCoreOutcome,dowCoreOutcome}
+import {runPaidUsR2StoredCycle,readyPaidUsR2FullYearPublication,nasdaqCoreOutcome,dowCoreOutcome,russellCoreOutcome}
   from '../scripts/pc-writer/us-breadth-paid-r2-cycle.mjs';
 
 const dates=['2026-11-18','2026-11-19','2026-11-20'];
@@ -100,7 +100,7 @@ test('Core public-year gate precedes private output and D1 promotion',()=>{
 test('optional ETF lane cannot be suppressed by a stock calculation exception or unknown download budget',()=>{
   const source=fs.readFileSync(new URL('../scripts/pc-writer/us-breadth-paid-r2-cycle.mjs',import.meta.url),'utf8');
   const wrapper=source.slice(source.indexOf('export async function runPaidUsR2StoredCycle('));
-  assert.match(wrapper,/try\{\s*return await runPaidUsR2StoredCycleImpl\(base,options\);\s*\}finally\{\s*if\(options\.publish===true&&options\.store==null\)\{\s*try\{await runOptionalNasdaq\(base,options\);\}\s*finally\{await runOptionalDow\(base,options\);\}/);
+  assert.match(wrapper,/try\{\s*return await runPaidUsR2StoredCycleImpl\(base,options\);\s*\}finally\{\s*if\(options\.publish===true&&options\.store==null\)\{\s*try\{await runOptionalNasdaq\(base,options\);\}\s*finally\{try\{await runOptionalDow\(base,options\);\}finally\{await runOptionalRussell\(base,options\);\}\}/);
   assert.match(wrapper,/if\(Number\.isSafeInteger\(budget\)&&budget>0&&budget<=40\)\{/);
   assert.match(wrapper,/BUDGET_UNVERIFIED_NO_COLLECTION/);
   assert.doesNotMatch(wrapper,/if\(budget===null[^\n]*return/);
@@ -157,4 +157,19 @@ test('Dow missing runtime reports independently and never changes stock or Nasda
  const second=await runPaidUsR2StoredCycle(root,{publish:true,onDowOutcome:()=>{throw Error('observer');}});
  assert.deepEqual(second,result);assert.deepEqual(fs.readdirSync(root),[]);
  assert.equal(dowCoreOutcome({status:'SECRET',score:9}).status,'DOW_ETF_OUTCOME_UNVERIFIED');
+});
+
+test('Russell uses shared archive and preserves existing lanes on missing runtime',async t=>{
+ const source=fs.readFileSync(new URL('../scripts/pc-writer/us-breadth-paid-r2-cycle.mjs',import.meta.url),'utf8');
+ const lane=source.slice(source.indexOf('async function runOptionalRussell('));
+ assert.match(lane,/calculation=await runPaidEtfRussellCycle/);
+ assert.doesNotMatch(lane,/takeRemainingPaidCoreBudget|backfillPaidEtfMarketHistory|collectPaidDaily/);
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-russell-core-outcome-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const seen=[];
+ const result=await runPaidUsR2StoredCycle(root,{publish:true,onNasdaqOutcome:r=>seen.push(r),onDowOutcome:r=>seen.push(r),onRussellOutcome:r=>{seen.push(r);throw Error('observer');}});
+ assert.equal(result.status,'US_PAID_R2_PC_CONFIG_UNAVAILABLE');
+ assert.equal(seen.length,3);assert.ok(seen.every(r=>r.status===result.status&&r.d1Writes===0));
+ assert.deepEqual(fs.readdirSync(root),[]);
+ assert.equal(russellCoreOutcome({status:'SECRET'}).status,'RUSSELL_ETF_OUTCOME_UNVERIFIED');
 });
