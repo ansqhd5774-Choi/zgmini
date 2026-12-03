@@ -8,9 +8,9 @@
 기존 저장 원자료 30개를 V2로 계산하여 현재·가용 과거 점수 및 기존 기간 비교·차트를 로컬 저장 → D1 → API → [기존 페이지](https://zgmini.kr/economic-indicators/inflation/)에 반영한다. 일별 2/주별 1/월별 25/분기별 2, 가중치 100%, backward as-of/PIT 및 실제 발표·가용 시각, 일간 전년 동일일 이전 최대 7일, 주간 정확 52주, 기존 월/분기·보정·직접 비교 계약을 유지한다. 이전 정상값과 V1 이력의 날짜·버전 보존. UI/문구/레이아웃/차트 표현, 공급자/수집기/예약/DB 구조/Controller/Runner/Watchdog/다른 영역/R2/DNS 변경 금지. 종합 물가 비중 8% 유지.
 
 ## 현행 체크리스트 (유일한 진행률 기준)
-**1/5 완료(20%) — 2단계 진행 중.** 단계 재분류일 뿐 신규 운영 성과가 발생한 것은 아니다.
+**2/5 완료(40%) — 3단계 실제 계산·저장 진행 대상.** V2 실제 선택 설치 성공 반영.
 - [x] 1. V2 산식 개발 및 기존 Writer·표시 연결, 관련 회귀·정규 CI·Main 병합 완료. 기존 유효 증거 재사용.
-- [ ] 2. 운영 PC 7개 파일 선택 설치. #5536 이후 최신 상태 확인, 실제 변경된 원본에 필요한 A/CAS와 기존 독립 B 준비·선택 설치 및 실제 설치 영수증 회수.
+- [x] 2. 운영 PC 7개 파일 선택 설치 — #5544 실제 설치 성공 및 원격 영수증 일치.
 - [ ] 3. 기존 Writer/정규 실행 경로에서 저장 자료로 현재·가용 과거 V2 점수 실제 계산 및 로컬 저장. 설치 이후 기존 실행·checkpoint를 먼저 회수하고 이미 실행된 효과는 반복하지 않는다.
 - [ ] 4. 기존 D1 게시·재조회, 로컬/D1/API/홈페이지 점수·기준일·버전·기간 비교·차트 마지막 값 일치 확인. 기존 UI 유지.
 - [ ] 5. 기존 담당 원장 갱신 및 #1832 종료. 실제 계산·저장·게시·표시 증거와 정확한 미입증 구간 기록.
@@ -26,7 +26,7 @@
 - [#5539](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5539#issuecomment-7367180664) 변경된 운영 원본 A 단회 실행 PASS, requestId `pc-w01-1832-preimage-v2-20261203-02`, [Run 47032035308](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/47032035308), JSON/TXT 2/2 원격 일치, actualExecutionSha 17208f2eaf8a5c4b623e47860ab4210325f266d9, SUMMARY_ONLY(파일별 CAS는 보호 원장에 있음). #5539 CLOSED. 기존 #5527 재실행 없음.
 - [#5541](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5541) 새 불변 PREPARATION_ONLY 효과 명세 HEAD 9657ae632a0951ac66d9a4c39f8f41e1d6f48e1c, 정확 CI 3/3 SUCCESS, Main squash 5f0cd72c7cd2b064aca6c48bf2869cd9a435f303, Main 효과 blob a24033eb3e424aa6842411045b31e6191dee9bf9 재조회 일치. 후보 ea8389b4 및 7개 after hash 유지, 새 A #5539/R2 scope만 연결.
 - [#5542](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5542#issuecomment-7367239699) 실제 PASS / PREPARED_NOT_AUTHORIZED, INDEPENDENT_WATCHDOG, 원본 A #5539, controlSha 5f0cd72c7cd2b064aca6c48bf2869cd9a435f303, 7파일, effectSha256 06f8e2e727f6b0736f473c6f55f9609304b08c18698e775ef700fedc88e56b26, manifestSha256 e1d20912d76c543516a9d57e5cf77893c8beaf9ad4e6d31e9fec229602be3a2b, operationalWrites=0, executionAuthorized=false. 준비 이슈 CLOSED.
-- [#5544](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5544) 기존 독립 B 7필드 계약 및 3개 필수 라벨로 V2 7파일 선택 설치 단회 접수, requestId `18320000-5542-4db6-9c31-202612030009`, 정확한 #5542 effectSha256 연결. [독립 접수 QUEUED](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5544#issuecomment-7367273061) 확인. 별도 공용 접수기의 REQUEST_MANIFEST_OR_IDENTITY_INVALID 댓글은 독립 7필드 요청의 최종 실행 거부 증거가 아니다. 실제 설치 결과 미회수, 중복 접수 금지. 다음: #5544 실제 설치 영수증 회수 → 성공 시 단계 3~5. 기존 V1 #5512 설치는 역사 증거이며 V2 성공 아님.
+- [#5544 실제 설치 영수증](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5544#issuecomment-7367313692) SUCCEEDED / WRITER_B_INSTALLED_VERIFIED, INDEPENDENT_MAINTENANCE_RECEIVER, 7파일, candidate ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce, 실제 overlay 14d046b09b12baa79296e1279a2b702c10e3de62, effect 06f8e2e727f6b0736f473c6f55f9609304b08c18698e775ef700fedc88e56b26, manifest e1d20912d76c543516a9d57e5cf77893c8beaf9ad4e6d31e9fec229602be3a2b, JSON/TXT 2/2 원격 readback 일치. 자동 재시도 금지. protectedStateUnchanged/workflowEnabled null 보존. #5544 CLOSED. 공용 접수 거부 댓글과 별개 독립 실제 설치 성공. V2 재설치 금지. 다음: 기존 정규 Writer 설치 후 실행/checkpoint 및 계산·저장 결과 회수 → 단계 4~5. 설치 성공을 계산/게시 성공으로 확대하지 않는다.
 - 기존 공통 [AGENTS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/AGENTS.md), [PC_AUTOMATION_STANDARD](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md), [Writer B 실행 계약](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/writer-b-execution-routes.md), 기존 Core/Writer 및 저장·게시 경로 재사용. 새 승인 Gate 없음.
 
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
