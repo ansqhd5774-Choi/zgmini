@@ -176,10 +176,18 @@ export function readMacroSeries(db,id,series,captureHistory){
 function readDollar(db,captureHistory){return readMacroSeries(db,'18','DTWEXBGS',captureHistory);}
 export function previewInflation19(root,{openDb=file=>new DatabaseSync(file,{readOnly:true,timeout:1000}),
  now=Date.now(),onStoredHistory}={}){
- if(typeof root!=='string'||!path.isAbsolute(root)||
-  (process.platform==='win32'&&path.win32.normalize(root).toLowerCase()!==
-   path.win32.normalize(APPROVED).toLowerCase())||
-  !fs.lstatSync(root).isDirectory())throw Error('INFL19_APPROVED_HOME_DENIED');
+ if(typeof root!=='string'||!path.isAbsolute(root))throw Error('INFL19_APPROVED_HOME_DENIED');
+ // Follow the established Writer home contract: a legacy C: junction is
+ // allowed only when it resolves to the exact approved E: directory.
+ if(process.platform==='win32'){
+  try{
+   const actual=fs.realpathSync.native(root),approved=fs.realpathSync.native(APPROVED);
+   if(path.win32.normalize(actual).toLowerCase()!==path.win32.normalize(approved).toLowerCase()||
+    !fs.statSync(approved).isDirectory())throw Error('INFL19_APPROVED_HOME_DENIED');
+  }catch{throw Error('INFL19_APPROVED_HOME_DENIED');}
+  // Retain the fixed E: path for subsequent reads (including native DB open).
+  root=APPROVED;
+ }else if(!fs.lstatSync(root).isDirectory())throw Error('INFL19_APPROVED_HOME_DENIED');
  const records={},missing={};
  const full=new Map();
  const captureHistory=typeof onStoredHistory==='function'?row=>full.set(row.id,row):undefined;
