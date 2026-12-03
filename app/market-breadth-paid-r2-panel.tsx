@@ -6,15 +6,14 @@ import {MarketBreadthHistoryChart} from "./market-breadth-r2-history-chart";
 import styles from "./market-breadth-strip.module.css";
 
 /**
- * Whole-US MarketParquet PAID confirmed breadth. This component only consumes
- * percent-only verified public GETs. It must never synthesize stock counts or
- * fall back to retired free/IEX R1/R2 snapshots.
+ * Whole-US confirmed breadth from the verified public GETs.
+ * Provider rights and provenance are enforced by the API reader, not the UI.
+ * Never synthesize stock counts or fall back to a different feed.
  */
 type Period = MarketPeriod | "1D";
 type Point = {date:string; risingPct:number; unchangedPct:number; fallingPct:number};
 type PaidCurrent = {
   status:"READY"; market:"usa"; phase:"CONFIRMED";
-  source:"MARKETPARQUET_PAID_SPLIT_ADJUSTED_DAILY";
   observationDate:string; current:Point;
 };
 type PaidHistory = PaidCurrent & {
@@ -35,7 +34,6 @@ const checkedCurrent=(x:unknown):x is PaidCurrent=>{
   if(!x||typeof x!=="object")return false;
   const v=x as PaidCurrent;
   return v.market==="usa"&&v.status==="READY"&&v.phase==="CONFIRMED"
-    &&v.source==="MARKETPARQUET_PAID_SPLIT_ADJUSTED_DAILY"
     &&day(v.observationDate)&&checkedPoint(v.current)
     &&v.current.date===v.observationDate;
 };
@@ -57,6 +55,7 @@ export function PaidUsBreadthR2Panel({period="1Y"}:{period?:Period}){
   const [current,setCurrent]=useState<PaidCurrent|null>(null);
   const [history,setHistory]=useState<PaidHistory|null>(null);
   const [expanded,setExpanded]=useState(false);
+  const [currentLoading,setCurrentLoading]=useState(true);
   const id=useId();
 
   useEffect(()=>{
@@ -68,12 +67,13 @@ export function PaidUsBreadthR2Panel({period="1Y"}:{period?:Period}){
         return response.ok?await response.json() as unknown:null;
       }catch{return null;}
     };
-    void Promise.all([
-      load("/api/market-breadth?market=usa&phase=confirmed-r2"),
-      load("/api/market-breadth-r2-history?market=usa"),
-    ]).then(([latest,past])=>{
+    void load("/api/market-breadth?market=usa&phase=confirmed-r2").then(latest=>{
       if(!active)return;
       setCurrent(checkedCurrent(latest)?latest:null);
+      setCurrentLoading(false);
+    });
+    void load("/api/market-breadth-r2-history?market=usa").then(past=>{
+      if(!active)return;
       setHistory(checkedHistory(past)?past:null);
     });
     return ()=>{active=false;controller.abort();};
@@ -88,7 +88,7 @@ export function PaidUsBreadthR2Panel({period="1Y"}:{period?:Period}){
       onClick={()=>setExpanded(v=>!v)}>
       <div className={styles.stats}>
         <div className={styles.heading}><strong>미국 등락 지수</strong>
-          {!available&&<small className={styles.pending}>연결 예정</small>}
+          {!available&&<small className={styles.pending}>{currentLoading?"조회 중":"미제공"}</small>}
         </div>
         {([
           ["up","상승","▲",available?.risingPct],
@@ -104,7 +104,7 @@ export function PaidUsBreadthR2Panel({period="1Y"}:{period?:Period}){
       <div className={styles.track} role="img"
         aria-label={available
           ?`상승 ${percentLabel(available.risingPct)}, 보합 ${percentLabel(available.unchangedPct)}, 하락 ${percentLabel(available.fallingPct)}, 확정일 ${current?.observationDate}`
-          :"유료 원자료로 검증된 현재 등락 비율이 없습니다"}>
+          :"현재 제공 가능한 등락 비율이 없습니다"}>
         {available&&<>
           <span className={styles.rising} style={{width:available.risingPct+"%"}}/>
           <span className={styles.unchanged} style={{width:available.unchangedPct+"%"}}/>
@@ -114,7 +114,7 @@ export function PaidUsBreadthR2Panel({period="1Y"}:{period?:Period}){
     </button>
     <div id={id} className={styles.details} role="region"
       aria-label="미국 전체 시장 확정 등락 비율 이력" hidden={!expanded}>
-      {!history?<p className={styles.historyEmpty}>검증된 유료 확정 이력이 아직 게시되지 않았습니다.</p>
+      {!history?<p className={styles.historyEmpty}>확정 등락 이력을 제공할 수 없습니다.</p>
         :expanded?<MarketBreadthHistoryChart key={period} history={history} period={period}/>:null}
     </div>
   </section>;
