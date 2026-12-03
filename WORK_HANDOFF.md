@@ -3,13 +3,13 @@
 2026-12-03 KST. 소속 `ansqhd5774-Choi/zgmini / codex/controller-ops-lessons-20261105`. [역할 정본](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/REPOSITORY_ROLES.md).
 
 ## 현재 인수 업무
-- [#1837 양대 Main 지침 충돌·폐기 실행 지시 정리](https://github.com/ansqhd5774-Choi/zgmini/issues/1837): 단일 실행 원장. 공통 지침/운영 정본/원장만 정리하며 운영 코드·공급자·PC·예약·보안·DB 변경 없음.
+- [#1837 양대 Main 지침 충돌·폐기 실행 지시 정리](https://github.com/ansqhd5774-Choi/zgmini/issues/1837): 7단계 문서 작업과 Main 검증 완료, 최종 Issue 종결 처리 대상. [본체 #1839](https://github.com/ansqhd5774-Choi/zgmini/pull/1839) `dc3867a0a57e5e3ca268b88472f0c30804d11e87`, [제어 #5478](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5478) `59292131bdcc39b46a906e5f1183b2d18e89bdbf` 병합 및 55개 문서 Main readback 검증 완료(54개 PR blob 일치, 제어 AGENTS 최신 추가분과 PR 변경 모두 보존). 문서 시나리오 12/12, 본체 최종 CI 4/4, 제어 3/3. 기존 운영·공급자·PC·예약·보안·DB 변경 없음. 같은 작업을 다시 시작하지 않는다.
 - [통합 프로젝트 진행 원장](docs/PROJECT_PORTFOLIO_PROGRESS_LEDGER.md): 관리용 집계. 원담당의 현행 계획 및 실제 결과가 정본이며 집계 자체는 실행 명령이 아니다.
 
 ## 현재 적용하는 공통 정본
 - [본체 AGENTS](https://github.com/ansqhd5774-Choi/zgmini/blob/main/AGENTS.md), [제어 AGENTS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/AGENTS.md), [공통 작업 표준](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md). 실제 효과별 필요한 범위만 확인.
 - [단일 운영 PC](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/single-operating-pc.md), [Owner 승인 면제·조건부 승인](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/owner-approval-policy.md), [독립 복구 경로](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/independent-recovery-lanes.md), [기능별 GitHub 대체 경로](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/github-capability-fallback.md).
-- 신규 대화 최초 진입 및 실제 변경·상충 증거가 있는 경우에만 관련 지침/원본을 확인한다. 이미 유효한 증거·원래 requestId/Claim/checkpoint를 재사용하며 현행 문서의 충돌은 #1837에서 바로잡는다.
+- 신규 대화 최초 진입 및 실제 변경·상충 증거가 있는 경우에만 관련 지침/원본을 확인한다. 이미 유효한 증거·원래 requestId/Claim/checkpoint를 재사용하며 #1837에서 정리한 현행 문서를 사용하고 새 실제 상충 증거가 있을 때만 해당 범위를 정정한다.
 
 ## 폐기 또는 완료된 실행 지시 (재실행 금지)
 | 과거 작업 지시 | 현행 증거 및 범위 |
