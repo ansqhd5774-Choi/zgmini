@@ -6,6 +6,7 @@ import os from 'node:os';
 import {
   CENSUS_M3_INVENTORIES_FILE,
   collectCensusM3Inventories,
+  censusM3RequestYears,
   normalizeCensusM3Inventories,
 } from './inflation-causal-candidate-census-m3.mjs';
 
@@ -427,4 +428,41 @@ test('Census last-good metadata must match public MTM/TI contract before any sup
     base:fixture.writer,censusKey:'fixture-key',quotaFetch,now});
   assert.equal(unchanged.status,'UNCHANGED','existing correctly labeled last-good remains usable');
   assert.equal(calls,4,'the normal approved path still performs its two yearly GETs');
+});
+
+test('W01 Census bootstrap preserves normal refresh unless complete prior-year history still misses the minimum reference window',()=>{
+ const months=(y,n=12)=>Array.from({length:n},(_,i)=>({date:y+'-'+String(i+1).padStart(2,'0')+'-01'}));
+ const observed=[...months(2025),...months(2026,9)];
+ assert.equal(observed.length,21);
+ assert.deepEqual(censusM3RequestYears(2026,observed),[2024,2026]);
+ assert.deepEqual(censusM3RequestYears(2026,[...months(2024),...observed]),[2025,2026]);
+ assert.deepEqual(censusM3RequestYears(2026,observed.filter(x=>x.date!=='2025-06-01')),[2025,2026]);
+ assert.deepEqual(censusM3RequestYears(2026,[]),[2025,2026]);
+ assert.deepEqual(censusM3RequestYears(2026,months(2025)),[2025,2026]);
+ assert.deepEqual(censusM3RequestYears(2026,Array(30).fill({date:'2026-09-01'})),[2025,2026]);
+});
+test('W01 Census actual 21-month fixture gains historical coverage within two existing GETs, then resumes normal refresh',async t=>{
+ const fixture=base();t.after(fixture.clear);
+ const calls=[],makeRows=(year,n)=>Array.from({length:n},(_,i)=>
+  row(year,String(i+1).padStart(2,'0'),String(800000+(year-2024)*1000+i)));
+ const quotaFetch=async url=>{
+  const year=Number(new URL(url).searchParams.get('time'));calls.push(year);
+  return response(payload(...makeRows(year,year===2026?9:12)));
+ };
+ const collect=()=>collectCensusM3Inventories({base:fixture.writer,censusKey:'fixture-key',quotaFetch,now});
+ const first=await collect();
+ assert.deepEqual(calls,[2025,2026]);assert.equal(first.count,21);
+ const before=JSON.parse(fs.readFileSync(path.join(fixture.writer,CENSUS_M3_INVENTORIES_FILE),'utf8'));
+ calls.length=0;
+ const repair=await collect();
+ assert.deepEqual(calls,[2024,2026]);assert.equal(repair.providerRequests,2);
+ assert.equal(repair.count,33);assert.equal(repair.stored,true);
+ const after=JSON.parse(fs.readFileSync(path.join(fixture.writer,CENSUS_M3_INVENTORIES_FILE),'utf8'));
+ assert.deepEqual(after.observations.filter(x=>x.date>='2025-01-01'),before.observations);
+ assert.equal(after.observations[0].date,'2024-01-01');
+ assert.equal(after.observations.at(-1).date,'2026-09-01');
+ calls.length=0;
+ const normal=await collect();
+ assert.deepEqual(calls,[2025,2026]);assert.equal(normal.providerRequests,2);
+ assert.equal(normal.status,'UNCHANGED');assert.equal(normal.count,33);
 });

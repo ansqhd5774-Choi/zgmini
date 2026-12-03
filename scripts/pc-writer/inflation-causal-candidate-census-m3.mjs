@@ -150,6 +150,28 @@ function atomic(file,doc){
   return sha(bytes);
 }
 
+// W01 V2 needs one current YoY and at least 12 prior YoY references.
+ // Keep the current-year request in every cycle. Only when the stored prior
+ // year is already complete and the 25-month minimum still has a gap in
+ // year-2, use the existing historical request slot to fill that gap.
+ // This is a collection coverage repair, not a calculation readiness verdict.
+export function censusM3RequestYears(year,observations=[]){
+ const normal=[year-1,year];
+ if(!Number.isInteger(year)||year<2002||!Array.isArray(observations))return normal;
+ const months=new Set(observations.map(x=>x?.date).filter(d=>
+  typeof d==='string'&&/^20\d{2}-(0[1-9]|1[0-2])-01$/.test(d)));
+ const dateAt=k=>String(Math.floor(k/12))+'-'+String(k%12+1).padStart(2,'0')+'-01';
+ const current=[...months].filter(d=>d.startsWith(String(year)+'-')).sort();
+ if(!current.length)return normal;
+ // Do not trade away a missing previous-year observation or ordinary refresh
+ // when the minimum historic window is already covered.
+ for(let i=0;i<12;i++)if(!months.has(dateAt((year-1)*12+i)))return normal;
+ const last=year*12+Number(current.at(-1).slice(5,7))-1;
+ const olderGap=Array.from({length:25},(_,i)=>last-i)
+  .some(k=>Math.floor(k/12)===year-2&&!months.has(dateAt(k)));
+ return olderGap?[year-2,year]:normal;
+}
+
 export async function collectCensusM3Inventories({base,censusKey,quotaFetch,now=new Date()}={}){
   if(typeof base!=='string'||path.basename(path.resolve(base)).toLowerCase()!=='pc-writer'||!safeDir(base))
     throw fail('CENSUS_M3_PC_BASE_DENIED');
@@ -172,7 +194,7 @@ export async function collectCensusM3Inventories({base,censusKey,quotaFetch,now=
   // Each API response belongs to Census. Archive its exact bytes regardless
   // of whether a year includes nulls or zero usable monthly observations.
   const rawDir=child(dir,'raw');
-  for(const y of [year-1,year]){
+  for(const y of censusM3RequestYears(year,prior?.observations??[])){
     const url=new URL(CENSUS_M3_ENDPOINT);
     for(const [k,v] of Object.entries({
       get:'data_type_code,time_slot_id,time_slot_date,seasonally_adj,category_code,cell_value,error_data',
