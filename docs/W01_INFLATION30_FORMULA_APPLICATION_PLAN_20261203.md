@@ -219,6 +219,10 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - #5632 CI 3/3 SUCCESS (47163132468,47163132200,47163132192), Main squash c4a5cbd2a40dff379c0e36ea3856c286e4867401, effect blob 51492205c81c2e0e18da33ebd7cf2f894ebbc6a6 원격 일치. 준비 완료, 설치 아님.
 - [#5633](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5633) 기존 Core readiness A 단회 요청 18320000-5632-4ba2-9a31-202612040004, 새 통합 설치 직전 상태 관측. 접수 후 댓글 1개. 결과 회수 후 quiet=true이면 기존 독립 B 단회 요청(실제 CAS/유휴 보호 유지), busy이면 동일 B 제출하지 않음. #5631 closed 상태와 exact effect 유지. 2/5.
 
+## 2026-12-04 #5633 실제 Core 관측 및 최신 Writer 결과 확인
+- #5633 Run 47163419805 completed/success, JSON/TXT 2/2 확인. 02:32:49 KST Core enabled=true, state=4, instance=0, relatedProcess=1, unknown=0, cycleLock=true, quiet=false. #5629 02:15의 relatedProcess=2→1 변화만 확인; 동일 회차/소유자/정체 여부 단정하지 않는다. #5633 관측 CLOSED/completed. #5631 closed 및 통합 effect blob 51492205c81c2e0e18da33ebd7cf2f894ebbc6a6 재확인. 현재 B 미제출, 동일 Core 조회 반복 없음.
+- 실제 계산 결과의 독립 확인: #5618의 마지막 Writer checkpoint 00:48:35 KST 이후 1시간 44분 경과 및 Core 활동이 관측되었으므로 기존 [#5618 실제 성공](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5618#issuecomment-7383929919)과 동일 고정 요약 operation의 새 현재 시점 [#5634](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5634) 단회 A 접수. requestId pc-w01-1832-writer-after-core-20261204-02. 목적은 마지막 실행 시각/source/미산출 지표 변화 확인이며 reader/CPI 수정 설치의 사후검증이 아니다. 새 Writer at/source 확인 전 계산 결과 변화 단정 금지. 변동 없는 결과면 동일 조회 재실행하지 않는다. 이후 Core 실제 유휴 확보 시 기존 통합 설치 경로 진행. 승인 밖 신규 시작 억제, 강제 종료, lock 삭제, 예약 변경 없음. 2/5 유지.
+
 ## 역사 기록 (읽기 전용, 실행 계획 아님)
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
