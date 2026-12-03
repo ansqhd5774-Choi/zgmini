@@ -39,8 +39,10 @@ export function summarizeSecMapping(directory,sec){
  const ex=x=>({'AMEX':'NYSE AMERICAN','NYSE MKT':'NYSE AMERICAN','NYSEAMERICAN':'NYSE AMERICAN','NYSEARCA':'NYSE ARCA'})[normal(x)]??normal(x);
  const index=new Map();
  for(const r of sec.data){if(!Array.isArray(r))throw Error('SEC_MAP_ROW_INVALID');const c=String(r[ix[0]]),t=symbol(r[ix[1]]),e=ex(r[ix[2]]);if(!/^\d{1,10}$/.test(c)||Number(c)===0||!t||!e)continue;const k=e+'\0'+t;const s=index.get(k)??new Set();s.add(c.padStart(10,'0'));index.set(k,s);}
- const total={candidateSecurities:0,uniqueMatch:0,missing:0,ambiguous:0},byExchange={},uniqueIssuers=new Set(),seen=new Set();
- for(const r of directory.rows){if(r.test||r.etf)continue;const k=ex(r.exchange)+'\0'+symbol(r.ticker);if(seen.has(k)){total.ambiguous++;total.candidateSecurities++;byExchange[r.exchange].ambiguous++;byExchange[r.exchange].candidateSecurities++;continue;}seen.add(k);const m=index.get(k);byExchange[r.exchange]??={candidateSecurities:0,uniqueMatch:0,missing:0,ambiguous:0};const a=byExchange[r.exchange];a.candidateSecurities++;total.candidateSecurities++;const status=m?.size===1?'uniqueMatch':m?.size>1?'ambiguous':'missing';a[status]++;total[status]++;if(status==='uniqueMatch')uniqueIssuers.add([...m][0]);}
+ const total={candidateSecurities:0,uniqueMatch:0,missing:0,ambiguous:0},byExchange={},uniqueIssuers=new Set(),frequency=new Map();
+ const candidates=directory.rows.filter(r=>!r.test&&!r.etf);
+ for(const r of candidates){const k=ex(r.exchange)+'\0'+symbol(r.ticker);frequency.set(k,(frequency.get(k)??0)+1);}
+ for(const r of candidates){const k=ex(r.exchange)+'\0'+symbol(r.ticker);const m=index.get(k);byExchange[r.exchange]??={candidateSecurities:0,uniqueMatch:0,missing:0,ambiguous:0};const a=byExchange[r.exchange];a.candidateSecurities++;total.candidateSecurities++;const status=frequency.get(k)>1?'ambiguous':m?.size===1?'uniqueMatch':m?.size>1?'ambiguous':'missing';a[status]++;total[status]++;if(status==='uniqueMatch')uniqueIssuers.add([...m][0]);}
  return {scope:'NON_ETF_NON_TEST_SECURITIES_INCLUDING_OTHER_SECURITY_TYPES',total,byExchange,uniqueMappedIssuers:uniqueIssuers.size};
 }
 export const IDENTITY_SOURCES=Object.freeze({
