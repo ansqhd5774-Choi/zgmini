@@ -45,3 +45,51 @@
 - 기업은 아이온큐(IONQ) 단일 카드만 배치한다. 점수는 미확정이므로 대시로 표시하고 중립 색상을 사용한다. 기존 일정 배너의 favicon 표시 방식과 실패 대체 표기를 재사용한다.
 - D002의 상세 페이지 이동은 추후 구현 대상으로 유지하되 이번에는 상세 페이지 및 카드 링크를 만들지 않는다. 앞서 추가된 상세 라우트와 이동 링크를 제거했다.
 - 다른 기업 등록, 점수 산식, 데이터 공급자, DB/API/PC 변경, 검색·필터 등 추가 작업을 하지 않는다. 이후 기능은 사용자의 추가 지시에 따라 진행한다.
+
+## D005 — 점수 배치 간소화 (2026-12-04 KST)
+
+- 실제 운영 화면에서 아이온큐 단일 카드 표시를 사용자 제공 캡처로 확인했다.
+- 카드 점수의 별도 테두리·배경·배지 패딩을 제거하고 오른쪽 세로 중앙 정렬의 숫자만 표시한다. 미확정 점수는 기존 대시를 유지한다.
+- 다른 카드 요소, 데이터, 상세 페이지 및 CI 설정은 변경하지 않는다.
+
+## D006 — 기업명 및 티커 정중앙 배치 (2026-12-04 KST)
+
+- 기업명과 티커의 중심을 카드 전체의 수평 중심에 일치시킨다. 데스크톱·모바일 모두 좌우 열의 폭을 동일하게 설정하며 로고는 왼쪽, 점수는 오른쪽 세로 중앙에 유지한다.
+- 70점 초록색 카드 시안은 표현 예시로만 사용하며 실제 기업 점수는 미확정 상태를 유지한다. 점수에 따른 기존 배경·테두리·숫자 색상 방식은 보존한다.
+- 카드 크기, 기업 수, 기타 기능 및 CI 설정은 변경하지 않는다.
+
+## D007 — 기업 상세 페이지 공급자 이용권 검증 원장 (2026-12-04 KST)
+
+사용자 확정 조건: 신규 데이터 공급자는 ① 무료 수집·이용 가능 ② 상업적 이용(Google AdSense 광고 수익형 웹사이트) 가능 ③ 원자료 또는 비복원성 파생 데이터 공개 가능의 세 조건을 동시에 충족해야 한다. 실시간 시세·장중 스트리밍·주문 기능 제외. 기존 구매 승인된 MarketParquet 유료 계약만 예외 유지. 본 기록은 앞선 공식 문서 이용권 조사 결과를 보존하며, 신규 공급자 운영 연결·게시 승인 또는 실제 API 연결 성공 증거가 아니다.
+
+### 공급자 목록 (12개)
+
+| 공급자 | 무료 범위 | 상업적 공개 범위 및 제한 | 활용 영역 | 판정 | 공식 근거 / API 문서 |
+|---|---|---|---|---|---|
+| SEC EDGAR | 무료, API 키 불필요 | 공개 공시·재무 사실 재사용; 제3자 저작권 자료 별도, 전체 사용자 요청 초당 최대 10회 | 개요·재무·실적·공시·13F·Form 4 | 적합 | [재사용 정책](https://www.sec.gov/about/webmaster-frequently-asked-questions) / [EDGAR API](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) |
+| SEC FTD | 공개 파일 무료 | 공개 결제불이행 집계; 공매도 잔량과 동일시 금지 | 결제불이행 위험 | 적합 | [SEC FTD 데이터](https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data) |
+| GDELT | 공개 데이터 무료 | 상업 이용 허용, 출처·링크 표시; 원 언론 기사 전문·사진 권리 미포함 | 뉴스 관심도·감성·사건 통계 | 적합 | [이용 정책](https://www.gdeltproject.org/about.html) |
+| BEA | 무료 공개 API | 별도 제한 없는 정부 작성 자료 | 산업 GDP·성장률 | 적합 | [재사용 정책](https://www.bea.gov/help/faq/147) / [API](https://apps.bea.gov/api/) |
+| BLS | 무료 공개 API | 공개 도메인 정부 통계, 출처 표시; 제한 자료 제외 | 산업 고용·임금·생산성 | 적합 | [저작권 정책](https://www.bls.gov/opub/copyright-information.htm) / [API](https://www.bls.gov/developers/) |
+| EIA | 무료 공개 API | 정부 작성 공개 자료; 별도 저작권 자료 제외 | 에너지 산업·수요·가격 통계 | 적합 | [재사용 정책](https://www.eia.gov/about/copyrights_reuse.php) / [API](https://www.eia.gov/opendata/) |
+| Census | 무료 공개 API 범위 | 출처 명시, 비식별 공개 집계, 이용약관 준수 | 산업 규모·사업체·무역 | 적합 | [API 이용약관](https://www.census.gov/data/developers/about/terms-of-service.html) |
+| OpenAlex | 무료 API 한도 및 공개 데이터 범위 | CC0 데이터; 무료 API 이용량 내 사용, 논문 원문 저작권 별도 | 연구성과·인용·공동 연구 | 조건부 적합 | [API 요금·무료 범위](https://help.openalex.org/access/pricing/) / [문서](https://docs.openalex.org/) |
+| USPTO | 공개 특허 데이터 무료 범위 | 정부 작성/공개 도메인 자료 중심; 제3자 권리 및 계정·API별 조건 확인 | 특허·기술 분야·출원 추이 | 조건부 적합 | [이용약관](https://www.uspto.gov/terms-use-uspto-website) |
+| USAspending | 무료 공개 API | 공개 정부 계약·지출 집계에 한정, 별도 제한 자료 제외 | 정부 계약·지원금 | 적합 | [공식 API](https://api.usaspending.gov/) |
+| openFDA | 무료 공개 API | CC0 적용 자료에 한정, 별도 제한 자료 제외 | 바이오·의료기기·승인·리콜 | 적합 | [라이선스](https://open.fda.gov/license/) / [API](https://open.fda.gov/apis/) |
+| MarketParquet | 기존 유료 Complete Archive + Keep Current | 승인된 비복원성 파생 결과; 원가격·원본 거래량 비공개, 무료 경로 복원 금지 | 기술적 분석·자체 점수 | 기존 계약 유지 | [라이선스](https://marketparquet.com/license) / [공급자 결정 정본](MARKETPARQUET_REMOVAL.md) / [권리 대장](API_SOURCE_RIGHTS_REGISTRY.md) |
+
+집계: 무료 이용권 적합 후보 9개, 조건부 2개, 기존 유료 유지 1개. 적합은 위 공개 자료·이용 조건에 한정한 문서 조사 판정이다. 공개 웹사이트에서 모든 필드의 무조건적 재배포가 가능하다는 의미가 아니며 AdSense 심사 통과를 보장하지 않는다.
+
+### 상세 페이지 분류 및 공급자 연결 후보
+
+개요(SEC), 기술적 분석(MarketParquet), 재무(SEC), 실적(SEC), 가치평가(SEC+MarketParquet 내부 계산), 성장성(SEC·BEA·Census), 경쟁력(SEC·USPTO·OpenAlex·USAspending), 주주·수급(SEC·SEC FTD·MarketParquet), 뉴스·공시(SEC·GDELT), 경쟁사 비교(검증된 기존 자료의 자체 계산). BLS·EIA·openFDA는 해당 산업 분석에 선택 활용한다. 전체 10개 대분류는 사용자 수용 설계안이며 구체 산식·가중치·필드별 게시 계약은 미확정.
+
+### 실제 확보 범위와 남은 작업
+
+- 아이온큐 CIK 0001824920: 앞선 조사에서 SEC 공시 원문 및 재무제표 조회를 보고했다. 본 기록에는 원문 수치·완전성 증거를 별도로 수록하지 않으며, CompanyFacts/Submissions JSON의 실제 운영 PC 연결·수집·저장은 미검증이다. [CompanyFacts](https://data.sec.gov/api/xbrl/companyfacts/CIK0001824920.json) / [Submissions](https://data.sec.gov/submissions/CIK0001824920.json).
+- 신규 공급자별 실제 계정·호출 한도·무료 범위·아이온큐 식별 및 데이터 항목/기간/결측을 확인한다. 조건부 후보는 해당 API 조건과 무료 이용 가능 범위 확인 후 결정한다. 기존 유효 권리 증거는 재사용한다.
+- 기존 MarketParquet 공유 일봉 저장소 및 SEC 호출 제어 구조를 재사용한다. 공급처 수집 → PC 원자료 저장/재조회 → PC 계산 → 승인된 파생/공개 결과 게시 → GET은 게시 결과 조회. 기존 Core·예약을 재사용하는 방향이며 새 예약·수집 주기·계정·비용을 이 기록으로 승인하지 않는다.
+- 실제 과거 주가/캔들 공개권, 무료 애널리스트 컨센서스, FINRA 상업적 이용 가능 경로는 미확보. FINRA 개인용 API 및 기존 거절/폐기된 무료 공급자(Twelve Data, Alpaca, MarketParquet 무료)는 선정하지 않는다. SEC FTD는 공매도 잔량의 대체값이 아니다.
+- [Google 게시자 정책](https://support.google.com/publisherpolicies/answer/10502938) 준수: 자체 분석의 독자적 가치, 원문·사진 복제 제한, 출처 표시 등 해당 공급자 조건 유지. 실제 사이트 승인과 구분.
+- 이번 변경은 조사 결과의 기록만 수행한다. 상세 페이지 구현, 신규 API 연결, 수집·DB·D1·CI·운영 배포 변경 없음.
