@@ -59,6 +59,8 @@ export function MarketFearGreedChart({
   showLatestPointTouchTooltip = false,
   showIsolatedPoints = false,
   hideLatestPointMarker = false,
+  lineOnly = false,
+  comparisonSeries = [],
 }: {
   data: MarketFearGreedChartPoint[];
   axisTicks: string[];
@@ -82,13 +84,15 @@ export function MarketFearGreedChart({
   showLatestPointTouchTooltip?: boolean;
   showIsolatedPoints?: boolean;
   hideLatestPointMarker?: boolean;
+  lineOnly?: boolean;
+  comparisonSeries?: ReadonlyArray<{dataKey:string;name:string;color:string}>;
 }) {
   const mobileAxisRight=useDashboardMobileAxis();
   const animate=useContext(MarketChartAnimationContext);
   const prefersReducedMotion = usePrefersReducedMotion();
   const [touchReleased, setTouchReleased] = useState(false);
   const [latestTouched, setLatestTouched] = useState(false);
-  const extrema=compact||!showExtrema?[]:chartExtrema(data.map(p=>({date:/^\d{8}$/.test(p.date)?`${p.date.slice(0,4)}-${p.date.slice(4,6)}-${p.date.slice(6,8)}`:p.date.slice(0,10),value:p.score})));
+  const extrema=compact||!showExtrema||comparisonSeries.length>0?[]:chartExtrema(data.map(p=>({date:/^\d{8}$/.test(p.date)?`${p.date.slice(0,4)}-${p.date.slice(4,6)}-${p.date.slice(6,8)}`:p.date.slice(0,10),value:p.score})));
   const rangeByDate=new Map(observedRanges.map(row=>[row.date,row]));
   const chartX=(date:string)=>timeAxis?Date.parse(date):date;
   const chartData=timeAxis?data.map(point=>({...point,chartTime:Date.parse(point.date)})):data;
@@ -196,6 +200,10 @@ export function MarketFearGreedChart({
         cursor={{ stroke: 'var(--zg-chart-crosshair,#aab2bc)', strokeDasharray: '3 4' }}
         content={({ active, payload: tooltipPayload, label: tooltipLabel }) => {
           if (!active || !tooltipPayload?.length) return null;
+          if(comparisonSeries.length>0)return <div className="cnn-history-tooltip">
+            <span>{formatTooltipLabel(String(tooltipLabel))}</span>
+            {tooltipPayload.filter(entry=>typeof entry.value==="number"&&Number.isFinite(entry.value)).map(entry=><strong key={String(entry.dataKey)} style={{color:entry.color}}>{entry.name} {Number(entry.value).toFixed(1)}</strong>)}
+          </div>;
           const rawTooltipValue = tooltipPayload[0]?.value;
           const tooltipValue = typeof rawTooltipValue === 'number' && Number.isFinite(rawTooltipValue)
             ? rawTooltipValue
@@ -211,11 +219,12 @@ export function MarketFearGreedChart({
         }}
       />
       <Area
-        type="monotone"
+        type={lineOnly?"linear":"monotone"}
         dataKey="score"
+        name={comparisonSeries.length?"미국시장":undefined}
         stroke={lineSegments ? 'none' : color}
         strokeDasharray={dashed ? '5 5' : undefined}
-        fill={`url(#${gradientId})`}
+        fill={lineOnly?"none":`url(#${gradientId})`}
         strokeWidth={2.2}
         dot={false}
         connectNulls={false}
@@ -225,6 +234,7 @@ export function MarketFearGreedChart({
         animationDuration={950}
         animationEasing="ease-out"
       />
+      {comparisonSeries.map(series=><Area key={series.dataKey} type="linear" dataKey={series.dataKey} name={series.name} stroke={series.color} fill="none" strokeWidth={2.2} dot={false} activeDot={{r:3.5,strokeWidth:0,fill:series.color}} connectNulls={false} isAnimationActive={false}/>)}
       {showIsolatedPoints&&data.map((point,index)=>typeof point.score==='number'&&point.date!==latestPoint?.date&&typeof data[index-1]?.score!=='number'&&typeof data[index+1]?.score!=='number'?<ReferenceDot key={`isolated-${point.date}`} x={chartX(point.date)} y={point.score} r={2.5} fill={color} stroke="none" ifOverflow="visible"/>:null)}
       {observedRanges.filter(row=>row.high>row.low).map(row=><ReferenceLine
         key={`cnn-observed-range-${instanceKey}-${row.date}`}
