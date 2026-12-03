@@ -10,12 +10,14 @@ const markets=[
  {id:'russell',label:'러셀',color:'#a855f7'},
 ] as const;
 
-export function UsMarketSelector({active,nasdaqReady,onChange}:{
+export function UsMarketSelector({active,nasdaqReady,onChange,statusText}:{
  active:SelectedUsMarket;
  nasdaqReady:boolean;
+ statusText?:string|null;
  onChange:(market:SelectedUsMarket)=>void;
 }){
  return <div className={styles.row} role="group" aria-label="시장 선택">
+  <span role="status" className={styles.status}>{statusText}</span>
   {markets.map(({id,label,color})=><button key={id} type="button" className={styles.tab}
    data-us-market={id}
    aria-pressed={active===id}
