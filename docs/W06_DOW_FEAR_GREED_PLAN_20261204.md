@@ -154,3 +154,10 @@ DIA(다우 30 가격가중 추종), EDOW(동일가중 다우 30), DJD(배당수�
 - 실제 후보 함수 및 기존 달력 함수의 JS fixture 실행: 2023-12-01~2026-12-02 753세션; 기존/개선 Nasdaq 250점 전체 JSON 동일, Dow 250/250, 위험선호 양방향, 마지막 결측 249/250, 503세션 부족, 기존 paid adapter mock 250/250 및 providerCalls=0/d1Writes=0/publicationAllowed=false. 실제 데이터 백테스트 및 Node.js CI는 별도 미실행/미확인. 이 기록은 synthetic 증거이며 실제 paid archive 존재 증거 아님.
 - 운영 연결/게시/API/UI는 미변경. 산식 확정 및 데이터 기반 검증 전 후보 유지. 다음: 현행 승인된 PC 내부 reader의 실제 지원 범위에서 4종 원자료 및 이용권 확인, 독립 소스 회귀 CI, 이후 공통 게시/UI 확장. 기존 보호 회수 문제를 전역 개발 차단으로 만들지 않는다.
 - 단계 완료율 1/10(10%) 유지; 2~4단계 부분 진행. 재고/산식 실자료 검증·정식 CI 미완료를 완료로 계산하지 않음.
+
+## 실행 기록 — 게시/API 후보 연결
+- 이전 HEAD 2a70dc83df456235ff9d7e2b282f679c763fddc9 정확 CI 3/3 SUCCESS: Node 47163017900, CodeQL 47163017826, Secret 47163017864.
+- 공용 reader와 기존 PC publisher를 시장별 고정 contract로 확장, 기존 Nasdaq export/key/Revision 및 호출 경로 보존. Dow D1 key fear-greed:dow:etf-r1, schema ZGMINI_DOW_ETF_FG_PUBLIC_V1, revision DOW_ETF_FG_R1, private file dow-etf-r1-<sha256>.json. Dow READY는 250개 모두 유효한 점수 필요. 기존 Nasdaq 허용 범위 변경 없음. 신규 저장 전용 GET app/api/fear-greed/dow/route.ts. 기존 scheduled Core는 아직 Nasdaq만 호출. 실제 Dow 운영 게시 활성화 없음.
+- 후보 reader 실제 함수 fixture: Nasdaq 기존/개선 6/6 동일, Dow READY/격리/결측/미승인/stale 5/5. 실제 publisher 함수 본문에 fs/D1/paid-reader 모의 의존성 주입: Nasdaq 기존/개선 전체 결과·읽기/쓰기 trace 동일, Dow 독립 key CAS_READBACK_VERIFIED, PARTIAL 쓰기 0, D1 응답 불명 단회 쓰기 시도 후 NO_RETRY. 실제 DB/PC/공급자 호출 0. 시뮬레이션이지 운영 영수증 아님.
+- 변경 커밋 05fef4e85138a53ab2019b38391e39cf2e25f1f2, dfe1f275471f9fb4b99361e68a856e3416b6a8d2, a30b5534a4ae0c6dc9e1de3e511542b540732e1b, d889528dfa4859bbc2646d4515435f0abc2c9846. 최신 HEAD 정식 CI 별도 확인.
+- 실제 753거래일 ETF별 재고 및 empirical validation 미확인. 단계 4 계산 엔진 CI 완료, 단계 1 완료로 전체 정식 완료율 2/10(20%); 단계 2/3/5 부분 진행. 다음: 기존 Core hook 공유 예산/실패 격리/시장별 checkpoint 및 UI 연결의 소스 설계, 실제 paid 자료 검증 병행. Main 병합, 설치, 운영 API 게시 미실행.
