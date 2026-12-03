@@ -17,7 +17,7 @@ export default function SiteHeader({activeView=null,onSelectView,accountTools}:{
  const headerRef=useRef<HTMLElement>(null);
  const [pathname,setPathname]=useState('');
  useEffect(()=>{setPathname(window.location.pathname)},[]);
- const pageLinks=[['/risk-indicators/','위험 지표'],['/economic-indicators/','경제 지표'],['/sector-fear-greed/','섹터 공포·탐욕'],['/theme-fear-greed/','테마 공포·탐욕'],['/market-calendar/','시장 캘린더']] as const;
+ const pageLinks=[['/risk-indicators/','위험 지표'],['/economic-indicators/','경제 지표'],['/sector-fear-greed/','섹터 공포·탐욕'],['/theme-fear-greed/','테마 공포·탐욕'],['/market-calendar/','시장 캘린더'],['/companies/','기업']] as const;
  useEffect(()=>{
   const header=headerRef.current;
   if(!header)return;
@@ -46,7 +46,7 @@ export default function SiteHeader({activeView=null,onSelectView,accountTools}:{
      : <>
        <a href="/">대시보드</a>
       </>}
-    {pageLinks.map(([href,label])=><a key={href} href={href} aria-current={pathname===href?'page':undefined}>{label}</a>)}
+    {pageLinks.map(([href,label])=><a key={href} href={href} aria-current={pathname===href||(href==='/companies/'&&pathname.startsWith(href))?'page':undefined}>{label}</a>)}
    </nav>
    <div className="zg-header-tools">
     <div className="zg-toolbar zg-toolbar-header">
