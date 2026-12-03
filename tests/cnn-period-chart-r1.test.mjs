@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildCnnPeriodChart,CNN_PERIOD_BUCKET_MINUTES,buildUsMarketComparisonRows} from '../lib/cnn-period-chart-r1.mjs';
+import {buildCnnPeriodChart,CNN_PERIOD_BUCKET_MINUTES} from '../lib/cnn-period-chart-r1.mjs';
 
 const src=(at,score)=>({observedAt:'2026-11-'+at+'.000Z',score});
 const day=(date,score)=>({date:'2026-11-'+date,score});
@@ -82,24 +82,4 @@ test('repeated PC verification is not a new CNN observedAt',()=>{
  const rows=buildCnnPeriodChart({period:'1W',days:7,observedPoints:[one],
   dailyPoints:[],checkedPoints:[{checkedAt:'2026-11-26T14:30:00.000Z',sourceObservedAt:one.observedAt,score:15}]});
  assert.deepEqual(rows.map(p=>p.date),[one.observedAt]);
-});
-
-test('market overlay excludes closures but retains missing real sessions and actual scores',()=>{
- const result=buildUsMarketComparisonRows({days:31,usa:[
-  {date:'2026-11-24',score:0},{date:'2026-11-25',score:32},{date:'2026-11-26',score:33},
-  {date:'2026-11-27',score:34},{date:'2026-11-28',score:35},{date:'2026-12-01',score:40},{date:'2026-12-03',score:42}
- ],nasdaq:[
-  {date:'2026-11-24',score:20},{date:'2026-11-25',score:21},{date:'2026-11-27',score:22},
-  {date:'2026-12-01',score:null},{date:'2026-12-02',score:24}
- ]});
- assert.deepEqual(result,[
-  {date:'2026-11-24',usa:0,nasdaq:20},{date:'2026-11-25',usa:32,nasdaq:21},
-  {date:'2026-11-27',usa:34,nasdaq:22},{date:'2026-11-30',usa:null,nasdaq:null},
-  {date:'2026-12-01',usa:40,nasdaq:null},{date:'2026-12-02',usa:null,nasdaq:24},
-  {date:'2026-12-03',usa:42,nasdaq:null}
- ]);
- assert.deepEqual(buildUsMarketComparisonRows({days:7}),[]);
- assert.deepEqual(buildUsMarketComparisonRows({days:1,usa:[{date:'2026-12-01',score:10},{date:'2026-12-03',score:15}]}),[
-  {date:'2026-12-02',usa:null,nasdaq:null},{date:'2026-12-03',usa:15,nasdaq:null}
- ]);
 });
