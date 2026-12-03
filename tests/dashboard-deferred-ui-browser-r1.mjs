@@ -50,11 +50,11 @@ try{
        {observedAt:'2026-10-30T12:00:00Z',score:34.5},
       ],checkedPoints:[],
     }
-    :isPaidCurrent?breadthR2Current
+    :isPaidCurrent?{status:'UNAVAILABLE',reason:'US_PAID_R2_STALE_OBSERVATION'}
     :isPaidHistory?breadthR2History
     :path.startsWith('/api/market-breadth')?(retiredBreadthRequests++,{status:'UNAVAILABLE'})
     :{status:'UNAVAILABLE'};
-   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)});
+   return route.fulfill({status:isPaidCurrent?503:200,contentType:'application/json',body:JSON.stringify(payload)});
   });
   await page.goto(base,{waitUntil:'networkidle',timeout:45000});
   await page.locator('.zg-dashboard[data-view="dashboard"]').waitFor({state:'visible'});
@@ -124,6 +124,9 @@ try{
    const us=page.locator('.usa-target-card .fg-breadth-slot');
    const kr=page.locator('.korea-target-card .fg-breadth-slot');
    await us.locator('[aria-label="상승: 35.0%"]').waitFor({state:'visible'});
+   const summaryDate=us.locator('button time[datetime="2026-11-26"]');
+   await summaryDate.waitFor({state:'visible'});
+   assert.equal(await summaryDate.innerText(),'2026.11.26','Summary identifies the actual saved observation date');
    for(const [label,value] of [['상승','35.0%'],['보합','5.0%'],['하락','60.0%']]){
     assert.equal(await us.locator(`[aria-label="${label}: ${value}"]`).count(),1,
       'Verified paid R2 '+label+' percentage must render without count fabrication');
@@ -165,6 +168,7 @@ try{
    await tooltip.waitFor({state:'visible'});
    assert.match(await tooltip.innerText(),/2026\.11\.26/);
    assert.match(await tooltip.innerText(),/35\.0%/);
+   assert.match(await tooltip.innerText(),/5\.0%/);
    assert.match(await tooltip.innerText(),/60\.0%/);
    assert.match(await tooltip.innerText(),/5거래일 평균/);
    await svg.press('Home');
@@ -175,8 +179,8 @@ try{
    await historyToggle.click();
    assert.equal(await historyToggle.getAttribute('aria-expanded'),'false');
    assert.equal(retiredBreadthRequests,0,'Retired breadth endpoints must not be requested');
-   assert.equal(breadthR2Requests.filter(path=>path==='/api/market-breadth').length,1,
-    'US paid R2 confirmed current feed must be requested once');
+   assert.equal(breadthR2Requests.filter(path=>path==='/api/market-breadth').length,0,
+    'Separate strict current endpoint must not be requested by the dated snapshot UI');
    assert.equal(breadthR2Requests.filter(path=>path==='/api/market-breadth-r2-history').length,1,
     'US paid R2 verified history feed must be requested once');
    console.log('PASS paid R2 breadth and Korea missing-data UI without retired API requests');
