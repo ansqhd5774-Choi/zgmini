@@ -50,7 +50,7 @@ function SectorTooltipCard({date,entries}:{date:string;entries:SectorTooltipEntr
  </div>;
 }
 
-export default function SectorSentimentChart({data=[],series=SECTORS,title='섹터별 공포·탐욕',draggable=false,themePicker=false,dashboardThemeScores=false,linkToDetail=true,showProvisionalNotice=true,snapshot,provisionalBySeries}:{data?:ChartInputRow[];series?:readonly SentimentSeries[];title?:string;draggable?:boolean;themePicker?:boolean;dashboardThemeScores?:boolean;linkToDetail?:boolean;showProvisionalNotice?:boolean;snapshot?:SectorSnapshotMeta;provisionalBySeries?:Record<string,string>}){
+export default function SectorSentimentChart({data=[],series=SECTORS,title='섹터별 공포·탐욕',draggable=false,themePicker=false,dashboardThemeScores=false,linkToDetail=true,showProvisionalNotice=true,snapshot,provisionalBySeries,embeddedDays}:{data?:ChartInputRow[];series?:readonly SentimentSeries[];title?:string;draggable?:boolean;themePicker?:boolean;dashboardThemeScores?:boolean;linkToDetail?:boolean;showProvisionalNotice?:boolean;snapshot?:SectorSnapshotMeta;provisionalBySeries?:Record<string,string>;embeddedDays?:number}){
  const mobileAxisRight=useDashboardMobileAxis();
  const [hidden,setHidden]=useState<Set<string>>(()=>new Set(series===SECTORS?SECTORS.map(sector=>sector.id):dashboardThemeScores?series.map(item=>item.id):[]));
  const drag=useRef<{x:number;left:number;active:boolean;moved:boolean}>({x:0,left:0,active:false,moved:false});
@@ -108,7 +108,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  }));
  const toggle=(id:string)=>{if(compactSectorScores)dashboardSectorDefaultApplied.current=true;setHidden(previous=>{const next=new Set(previous);if(next.has(id))next.delete(id);else next.add(id);return next})};
  const end=rows.length?Date.parse(rows[rows.length-1].date):0;
- const visibleRows=rows.filter(row=>Date.parse(row.date)>=end-period*86400000);
+ const visibleRows=rows.filter(row=>Date.parse(row.date)>=end-(embeddedDays??period)*86400000);
  const latestSectorRow=rows.at(-1);
  const compactSectorScores=!themePicker&&series===SECTORS;
  const showDashboardThemeScores=themePicker&&dashboardThemeScores;
@@ -149,10 +149,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   setHeldPosition(placeSectorHeldTooltip({pointerX:clientX-rect.left,pointerY:clientY-rect.top,
    plotWidth:rect.width,plotHeight:rect.height,tooltipWidth:width,tooltipHeight:height}));
  };
- return <section className={`zg-sector-chart${compactSectorScores?' zg-sector-score-card':''}${themePicker?" zg-theme-picker-enabled":""}${showDashboardThemeScores?' zg-theme-score-card':''}`} aria-label={`${series.length}개 ${title} 비교 차트`}>
-  <div className="zg-sector-chart-heading"><h2>{draggable?<Sparkles size={18} aria-hidden="true"/>:<Layers3 size={18} aria-hidden="true"/>}{showDashboardThemeScores?<a href="/theme-fear-greed/">{title}</a>:autoStored&&linkToDetail?<a href="/sector-fear-greed/">{title}</a>:title}</h2><div className="zg-sector-period" aria-label={`${title} 기간`}>{[[7,'1W'],[30,'1M'],[90,'3M'],[180,'6M'],[365,'1Y']].map(([days,label])=><button key={days} type="button" aria-pressed={period===days} onClick={()=>setPeriod(Number(days))}>{label}</button>)}</div></div>
-  {showProvisionalNotice&&hasProvisional&&<small className="zg-provisional-label" role="status">{datedRows.at(-1)?.date} 잠정 · 점선 구간</small>}
-  <div className="zg-sector-chart-plot" onPointerDownCapture={event=>{if(event.pointerType==='mouse'&&event.button!==0)return;heldPointer.current=event.pointerId;if(event.pointerType==='mouse')event.currentTarget.setPointerCapture(event.pointerId);moveHeld(event.clientX,event.clientY,event.currentTarget);setTouchTooltip(event.pointerType!=='mouse');if(event.pointerType==='mouse')event.preventDefault()}} onPointerUpCapture={releasePlot} onPointerCancelCapture={releasePlot} onLostPointerCapture={releasePlot} onPointerMoveCapture={event=>{if(heldPointer.current===event.pointerId){moveHeld(event.clientX,event.clientY,event.currentTarget)}else if(event.pointerType==='mouse')setTouchTooltip(null)}}>
+ const plot=<div className="zg-sector-chart-plot" style={embeddedDays===undefined?undefined:{height:"100%",width:"100%"}} onPointerDownCapture={event=>{if(event.pointerType==='mouse'&&event.button!==0)return;heldPointer.current=event.pointerId;if(event.pointerType==='mouse')event.currentTarget.setPointerCapture(event.pointerId);moveHeld(event.clientX,event.clientY,event.currentTarget);setTouchTooltip(event.pointerType!=='mouse');if(event.pointerType==='mouse')event.preventDefault()}} onPointerUpCapture={releasePlot} onPointerCancelCapture={releasePlot} onLostPointerCapture={releasePlot} onPointerMoveCapture={event=>{if(heldPointer.current===event.pointerId){moveHeld(event.clientX,event.clientY,event.currentTarget)}else if(event.pointerType==='mouse')setTouchTooltip(null)}}>
    {heldRow&&<div ref={heldTooltipRef} className="zg-sector-held-tooltip" style={{left:heldPosition.x,top:heldPosition.y}}><SectorTooltipCard date={heldRow.date} entries={shownSeries.flatMap(item=>typeof heldRow[item.id]==='number'&&Number.isFinite(heldRow[item.id])?[{id:item.id,name:item.name,color:item.color,score:Number(heldRow[item.id])}]:[])}/></div>}
    {!rows.length&&<ChartAxisLabels ticks={[0,25,50,75,100]} top={2.15} bottom={97.85} left={4.67}/>}
    {!rows.length?<svg className="zg-chart-empty-svg" width="100%" height="100%" viewBox="0 0 600 280" preserveAspectRatio="none" role="img" aria-label={`${title} 차트, 0부터 100점 축`}><rect x="36" y="6" width="552" height="268" fill="#071a27"/>{[0,25,50,75,100].map(value=>{const y=274-value*2.68;return <g key={value}><line x1="36" x2="588" y1={y} y2={y} stroke={value===50?'#64748b':'#25465a'} strokeDasharray="3 5"/><text x="28" y={y+4} textAnchor="end" fontSize="11" fill="#9db0c2">{value}</text></g>})}</svg>:<ResponsiveContainer width="100%" height="100%">
@@ -171,7 +168,12 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
      {heldRow&&shownSeries.map(s=>typeof heldRow[s.id]==='number'?<ReferenceDot key={'held-'+s.id} x={heldRow.date} y={Number(heldRow[s.id])} r={4} fill={s.color} stroke="#fff" ifOverflow="visible"/>:null)}
     </LineChart>
    </ResponsiveContainer>}
-  </div>
+  </div>;
+ if(embeddedDays!==undefined)return plot;
+ return <section className={`zg-sector-chart${compactSectorScores?' zg-sector-score-card':''}${themePicker?" zg-theme-picker-enabled":""}${showDashboardThemeScores?' zg-theme-score-card':''}`} aria-label={`${series.length}개 ${title} 비교 차트`}>
+  <div className="zg-sector-chart-heading"><h2>{draggable?<Sparkles size={18} aria-hidden="true"/>:<Layers3 size={18} aria-hidden="true"/>}{showDashboardThemeScores?<a href="/theme-fear-greed/">{title}</a>:autoStored&&linkToDetail?<a href="/sector-fear-greed/">{title}</a>:title}</h2><div className="zg-sector-period" aria-label={`${title} 기간`}>{[[7,'1W'],[30,'1M'],[90,'3M'],[180,'6M'],[365,'1Y']].map(([days,label])=><button key={days} type="button" aria-pressed={period===days} onClick={()=>setPeriod(Number(days))}>{label}</button>)}</div></div>
+  {showProvisionalNotice&&hasProvisional&&<small className="zg-provisional-label" role="status">{datedRows.at(-1)?.date} 잠정 · 점선 구간</small>}
+  {plot}
   {themePicker?<>
    <div className="zg-theme-picker-clip">
    <div id="zg-theme-picker-options" className={`zg-theme-picker-panel${pickerOpen?' is-open':''}`} role="region" aria-label="테마 선택" aria-hidden={!pickerOpen} inert={!pickerOpen} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setPickerOpen(false);}}}>
