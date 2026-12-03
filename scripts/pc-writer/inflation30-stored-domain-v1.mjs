@@ -63,11 +63,12 @@ export async function calculateStoredInflation30({base,db,now,previous,readLegac
   if(typeof dates.get(date)==='number')continue; // preserve actual same-method scores
   const cutoff=t+86400000-1;
   if(cutoff<earliestComplete){dates.set(date,null);continue;}
-  let selected=selectInflation30SnapshotsAsOf(histories,cutoff);
-  if(Object.keys(LEGACY).some(id=>!selected[id])){
-   for(const row of Object.values(await readLegacyAt(date)))remember(row);
-   selected=selectInflation30SnapshotsAsOf(histories,cutoff);
-  }
+  // The latest available legacy vintage may change on any evaluation date.
+  // Query the existing indexed as-of reader on each uncalculated eligible day,
+  // not only when an older snapshot is absent. No provider calls.
+  const selected=selectInflation30SnapshotsAsOf(histories,cutoff);
+  for(const id of Object.keys(LEGACY))delete selected[id];
+  Object.assign(selected,await readLegacyAt(date));
   if([...Object.keys(INFLATION30_WEIGHTS),'headlinePce'].some(id=>!selected[id])){
    dates.set(date,null);continue;
   }

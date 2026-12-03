@@ -118,4 +118,19 @@ test('existing Writer reconstructs only available daily V2 history, retains V1 o
  assert.equal((await calculateStoredInflation30({...args,previous:v1,read7:()=>{}})).domain,v1);
  const next=await calculateStoredInflation30({...args,previous:v1});
  assert.equal(next.domain.methodologyVersion,'CM_INFLATION_30_V2');
+ // A December 1 vintage must supersede November 30 even when a valid
+ // November snapshot is already selected. December 3 current is distinct.
+ const calls=[];
+ const withVintage=async(_db,{asOf:date})=>{
+  calls.push(date);
+  const retrievedAt=date==='2026-11-30'?sourceStoredAt:date==='2026-12-03'?'2026-12-03T01:00:00Z':'2026-12-01T01:00:00Z';
+  const observed=series.PCEPILFE.map((r,i,a)=>({...r,value:r.value+(i===a.length-1&&date!=='2026-11-30'?3:0)}));
+  return {series:{...series,PCEPILFE:observed},snapshots:Object.fromEntries(Object.entries(snapshots).map(([id,s])=>[id,{...s,retrievedAt}]))};
+ };
+ const changed=await calculateStoredInflation30({...args,readLegacy:withVintage});
+ assert.equal(changed.status,'READY',JSON.stringify(changed.reasons));
+ const actual=new Map(changed.domain.trend.map(p=>[p.label,p.value]));
+ assert.ok(calls.includes('2026-11-30')&&calls.includes('2026-12-01')&&calls.includes('2026-12-02'));
+ assert.notEqual(actual.get('2026-11-30'),actual.get('2026-12-01'));
+ assert.equal(actual.get('2026-12-01'),actual.get('2026-12-02'));
 });
