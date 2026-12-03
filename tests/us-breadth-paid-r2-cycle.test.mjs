@@ -96,3 +96,14 @@ test('Core public-year gate precedes private output and D1 promotion',()=>{
   assert.ok(guard>0&&guard<privateSave&&privateSave<d1Import);
   assert.match(cycle,/US_PAID_R2_FULL_YEAR_HISTORY_REQUIRED/);
 });
+
+test('optional ETF lane cannot be suppressed by a stock calculation exception or unknown download budget',()=>{
+  const source=fs.readFileSync(new URL('../scripts/pc-writer/us-breadth-paid-r2-cycle.mjs',import.meta.url),'utf8');
+  const wrapper=source.slice(source.indexOf('export async function runPaidUsR2StoredCycle('));
+  assert.match(wrapper,/try\{\s*return await runPaidUsR2StoredCycleImpl\(base,options\);\s*\}finally\{\s*if\(options\.publish===true&&options\.store==null\)await runOptionalNasdaq\(base,options\);/);
+  assert.match(wrapper,/if\(Number\.isSafeInteger\(budget\)&&budget>0&&budget<=40\)\{/);
+  assert.match(wrapper,/BUDGET_UNVERIFIED_NO_COLLECTION/);
+  assert.doesNotMatch(wrapper,/if\(budget===null[^\n]*return/);
+  assert.ok(wrapper.indexOf('if(!approved.ok)')<wrapper.indexOf('backfillPaidEtfMarketHistory(base'));
+  assert.ok(wrapper.indexOf('BUDGET_UNVERIFIED_NO_COLLECTION')<wrapper.indexOf('runPaidEtfNasdaqCycle(base'));
+});
