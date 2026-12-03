@@ -67,14 +67,13 @@ export function PaidUsBreadthR2Panel({period="1Y"}:{period?:Period}){
         return response.ok?await response.json() as unknown:null;
       }catch{return null;}
     };
-    void load("/api/market-breadth?market=usa&phase=confirmed-r2").then(latest=>{
+    // Both views consume the same published snapshot, even when its
+    // observation date precedes the latest completed market session.
+    void load("/api/market-breadth-r2-history?market=usa").then(payload=>{
       if(!active)return;
-      setCurrent(checkedCurrent(latest)?latest:null);
+      setCurrent(checkedCurrent(payload)?payload:null);
+      setHistory(checkedHistory(payload)?payload:null);
       setCurrentLoading(false);
-    });
-    void load("/api/market-breadth-r2-history?market=usa").then(past=>{
-      if(!active)return;
-      setHistory(checkedHistory(past)?past:null);
     });
     return ()=>{active=false;controller.abort();};
   },[]);
@@ -88,7 +87,8 @@ export function PaidUsBreadthR2Panel({period="1Y"}:{period?:Period}){
       onClick={()=>setExpanded(v=>!v)}>
       <div className={styles.stats}>
         <div className={styles.heading}><strong>미국 등락 지수</strong>
-          {!available&&<small className={styles.pending}>{currentLoading?"조회 중":"미제공"}</small>}
+          {available?<small className={styles.pending}><time dateTime={available.date}>{available.date.replaceAll("-",".")}</time> 기준</small>
+            :<small className={styles.pending}>{currentLoading?"조회 중":"미제공"}</small>}
         </div>
         {([
           ["up","상승","▲",available?.risingPct],
@@ -103,7 +103,7 @@ export function PaidUsBreadthR2Panel({period="1Y"}:{period?:Period}){
       </div>
       <div className={styles.track} role="img"
         aria-label={available
-          ?`상승 ${percentLabel(available.risingPct)}, 보합 ${percentLabel(available.unchangedPct)}, 하락 ${percentLabel(available.fallingPct)}, 확정일 ${current?.observationDate}`
+          ?`상승 ${percentLabel(available.risingPct)}, 보합 ${percentLabel(available.unchangedPct)}, 하락 ${percentLabel(available.fallingPct)}, 확정일 ${available.date}`
           :"현재 제공 가능한 등락 비율이 없습니다"}>
         {available&&<>
           <span className={styles.rising} style={{width:available.risingPct+"%"}}/>
