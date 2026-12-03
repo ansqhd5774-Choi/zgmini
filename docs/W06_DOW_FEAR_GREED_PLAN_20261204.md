@@ -145,3 +145,12 @@ DIA(다우 30 가격가중 추종), EDOW(동일가중 다우 30), DJD(배당수�
 1. 기존 paid archive에서 DIA/EDOW/DJD/IEF의 753 거래일 저장·권리·영수증 상태를 기존 승인 read-only 경로의 실제 지원 범위에서 확인.
 2. 실제 재고 확인과 독립적으로 순수 함수의 시장별 설정·revision·위험선호 방향 설계 및 fixture 검산 준비. 실제 저장값이 부족하면 누락만 기존 targetDates로 확보한다.
 3. 준비된 실제 결과로 2·3단계 판정 후 정확 scope의 소스 PR로 진행. 기존 Nasdaq 보호 원장 회수 문제를 다우 개발의 전역 차단 조건으로 사용하지 않는다.
+
+## 실행 기록 — 2026-12-04: 공통 엔진 후보 및 저장 조회 범위 확인
+
+- Main d1c838515f5204deb1ead27a8a095468e21e48ae와 작업 기준의 차이는 별개 물가 산식 3파일뿐; 수정 대상 3파일 blob이 최신 Main과 동일함을 직접 확인. 해당 물가 변경 미수정.
+- 단계 2: 기존 제어 `controller/us-breadth-r2-private-readonly.mjs` 실제 원문 확인. WINDOW=251, receiptDates/firstDate/lastDate와 metadata 검사만 제공, fullHistoryVerified/sourceShaReadbackVerified/calendarContinuityVerified=false. Nasdaq last-run 전용이며 다우 753일 종목별 조회 기능 없음. #5543/#5559 실제 최신 댓글도 보호 상세 회수 미완료. 동일 core-status 요청 반복하지 않음. 실제 753일 재고/구매 범위는 UNVERIFIED.
+- 단계 3~4 일부: 후보 코드 `lib/etf-market-fear-greed-r2.mjs` (9dcee268594aa0c2e12e7b62408cf3d08e4ff9b7), `scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs` (37dcf0483ae577a33d0439c879067e8df5f9d730), 기존 `tests/nasdaq-fear-greed-candidate-r1.test.mjs` (ef0eaee61e4efc238b925aed61cc6ecf7963b7df). Dow DIA/EDOW/DJD/IEF와 DOW_ETF_FG_R1, DIA/DJD 명시 분자·분모. Nasdaq symbol 순서/revision/기존 계산 보존. 미등록 Russell 차단.
+- 실제 후보 함수 및 기존 달력 함수의 JS fixture 실행: 2023-12-01~2026-12-02 753세션; 기존/개선 Nasdaq 250점 전체 JSON 동일, Dow 250/250, 위험선호 양방향, 마지막 결측 249/250, 503세션 부족, 기존 paid adapter mock 250/250 및 providerCalls=0/d1Writes=0/publicationAllowed=false. 실제 데이터 백테스트 및 Node.js CI는 별도 미실행/미확인. 이 기록은 synthetic 증거이며 실제 paid archive 존재 증거 아님.
+- 운영 연결/게시/API/UI는 미변경. 산식 확정 및 데이터 기반 검증 전 후보 유지. 다음: 현행 승인된 PC 내부 reader의 실제 지원 범위에서 4종 원자료 및 이용권 확인, 독립 소스 회귀 CI, 이후 공통 게시/UI 확장. 기존 보호 회수 문제를 전역 개발 차단으로 만들지 않는다.
+- 단계 완료율 1/10(10%) 유지; 2~4단계 부분 진행. 재고/산식 실자료 검증·정식 CI 미완료를 완료로 계산하지 않음.
