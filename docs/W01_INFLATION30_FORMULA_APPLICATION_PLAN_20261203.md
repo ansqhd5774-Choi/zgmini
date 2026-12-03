@@ -143,3 +143,6 @@
 - 사용자 승인: 일 2 / 주 1 / 월 25 / 분기 2 독립 관측 주기, backward as-of, 정상 미발표 시 유효값 유지. 30개 기존 가중치·평가함수·직접 비교 기간 정렬 유지. 기존 V1 설치 영수증 보존, V2와 구분. 새 브랜치 및 수집/예약/DB/Controller/UI 변경 없음.
 - [V2 순수 후보 및 6/6 격리 회귀](https://github.com/ansqhd5774-Choi/zgmini/commit/4b6125f7bf4a5edf0af1e43f6d6ac3bb19b62c82); 일간 동일 전년 달력일 이전 7일 이내, 주간 정확 52주, 원래 주기 5년 reference, 12 distinct months 이상. 사용자 승인 정책을 유지.
 - 기존 Writer 진입점에서 V2를 선택하고 실제 reader로 확보된 저장시각 기반 최신 스냅샷과 기존 SQLite 날짜별 조회를 활용해 1년 평가일을 계산. 기존 동일 V2 이력 보존, 이전 V1 fallback의 날짜/버전 보존. 현재 확보한 비legacy reader는 최신 snapshot만 노출하므로 과거 원본 증거가 없는 날은 null; 추가 archive 실제 회수/연결 범위는 미완료. 과거 자료 미입증은 현재 READY를 막지 않음. V2 표시 허용, 같은 버전 과거 trend에서 기존 비교 함수 재사용. 실제 Node CI, 운영 적용/계산/게시 미완료.
+
+- Main 통합: PC 전용 overlay 포함 후보 [da65d294](https://github.com/ansqhd5774-Choi/zgmini/commit/da65d294618129b98eb91aeb34806e0c06bcac1b) 불변 보존. main fa10752ad87c17095b1f8de05ae80559c2033d4f의 전체 파일을 보존하고 W01 변경만 적용한 정상 merge commit으로 전담 브랜치를 전진한다. run-local.mjs는 main 원문에 V2 조건 1개만 적용; PC 전용 overlay를 Main에 반입하지 않는다. 운영 적용은 기존 실제 설치본과 선택 파일 CAS/manifest 계약을 사용하며 아직 운영 파일을 변경하지 않음.
+- 정확 Git 원문 기반 통합 격리 JS 회귀 13/13 PASS. 정규 Node CI 및 실제 운영 검증과 별개.

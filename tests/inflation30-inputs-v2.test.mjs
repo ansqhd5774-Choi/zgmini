@@ -63,3 +63,11 @@ test('date-only release metadata preserves known observations without inventing 
  const future=src('18',[...daily,{date:'2026-12-03',value:999,availableAt:'2026-12-03'}]);
  assert.equal(nativeInflationInput(future,'18',now).row.observationDate,'2026-12-02');
 });
+
+import {attachStoredDomainScoreComparisons} from '../scripts/pc-writer/market-snapshot-comparisons.mjs';
+test('V2 trend comparison excludes prior V1 snapshot',()=>{
+ const domain={id:'inflation',methodologyVersion:'CM_INFLATION_30_V2',source:'STORED_INFLATION30',status:'READY',score:70,asOfDate:'2026-12-03',trend:[{label:'2026-11-26',value:65},{label:'2026-12-03',value:70}]};
+ const body={asOfDate:'2026-12-03',domains:[domain]};
+ attachStoredDomainScoreComparisons(body,[{date:'2026-11-26',body:{status:'SUCCESS',domains:[{...domain,methodologyVersion:'CM_INFLATION_30_V1',asOfDate:'2026-11-26',score:5}]}}]);
+ assert.equal(domain.scoreComparisons.week,5);
+});

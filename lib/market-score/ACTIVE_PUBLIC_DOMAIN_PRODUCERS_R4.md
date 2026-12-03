@@ -1,6 +1,8 @@
-# ZGMINI Public Domain Producers — Revision 4 ACTIVE
+# ZGMINI Public Domain Producers — Revision 4 (versioned approval record)
 
 Approved: 2026-10-01
+
+This is the preserved R4 version of [the canonical producer revision document](ACTIVE_PUBLIC_DOMAIN_PRODUCERS.md), not a second independently active configuration. Later approved domain-specific contracts and actual registered runtime take precedence. No formula or weight changes are made here.
 
 This revision supersedes Revision 3 for active public-domain producer wiring while preserving CM-R1 domain weights. Revisions 1, 2 and 3 remain preserved.
 

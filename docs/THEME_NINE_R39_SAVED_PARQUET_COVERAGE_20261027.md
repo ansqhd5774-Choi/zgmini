@@ -1,4 +1,6 @@
-# R39: 기존 MarketParquet에 R32 63 ETF가 있는지 1회 검사
+# R39: 기존 MarketParquet에 R32 63 ETF가 있는지 1회 검사 (역사 기록)
+
+> **현행 실행 지침 아님 (2026-12-03 정리):** 2026-10-27 저장 Parquet 일회성 조사다. 당시 무료/GMH 기준은 현재 [MarketParquet 유료 전환](MARKETPARQUET_REMOVAL.md)과 구분하며 같은 저장 조사·무료 권리·가격 모드 검증을 반복 요구하지 않는다. 유효한 당시 조사 증거 및 기존 이력은 보존한다. [개정 전 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/b328daa36e2e8027a756f9a5f1ad51288add8014/docs/THEME_NINE_R39_SAVED_PARQUET_COVERAGE_20261027.md).
 
 ## 목적
 

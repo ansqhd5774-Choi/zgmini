@@ -1,10 +1,12 @@
-# ZGMINI Public Domain Producers — Revision 2 ACTIVE
+# ZGMINI Public Domain Producers — Revision 2 (HISTORICAL)
+
+> Historical approval record. Revision 4 superseded this producer-wiring revision; [canonical revision reference](ACTIVE_PUBLIC_DOMAIN_PRODUCERS.md). Later approved domain-specific contracts and actual registered runtime take precedence. Do not reactivate or recalculate a historical model from this record. Formula and weight evidence below is unchanged.
 
 Approved: 2026-10-01
 
 This revision supersedes Revision 1 for active public-domain producer wiring while preserving CM-R1 domain weights. Revision 1 remains preserved.
 
-## C1 Consumption — ACTIVE
+## C1 Consumption — ACTIVE AT THAT REVISION
 
 ```
 ConsumptionScore =
@@ -48,7 +50,7 @@ Policy:
 - no missing-weight renormalization;
 - EMA restarts after a missing market-session gap rather than bridging unavailable history.
 
-## K1 Commodities — ACTIVE
+## K1 Commodities — ACTIVE AT THAT REVISION
 
 ```
 CommoditiesScore =

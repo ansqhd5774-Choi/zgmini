@@ -7,19 +7,22 @@ export function MarketPeriodControls<T extends MarketPeriod | "1D">({
   onChange,
   ariaLabel,
   includeOneDay = false,
+  disableOneDay = false,
 }: {
   activeKey: T;
   onChange: (key: T) => void;
   ariaLabel: string;
   includeOneDay?: boolean;
+  disableOneDay?: boolean;
 }) {
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   // The Korea card continues to receive the original five options unchanged.
   const periods = includeOneDay ? [{ key: "1D" as const, label: "1일", days: 1 }, ...marketPeriods] : marketPeriods;
 
+  const isDisabled = (index:number) => disableOneDay && periods[index]?.key === "1D";
   const activate = (index: number) => {
     const item = periods[index];
-    if (!item) return;
+    if (!item || isDisabled(index)) return;
     onChange(item.key as T);
     buttonRefs.current[index]?.focus();
   };
@@ -40,6 +43,11 @@ export function MarketPeriodControls<T extends MarketPeriod | "1D">({
     if (nextIndex === null) return;
 
     event.preventDefault();
+    // Keep the identical six-button rail but skip unavailable observations.
+    if (isDisabled(nextIndex)) {
+      const step = event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "End" ? -1 : 1;
+      nextIndex = (nextIndex + step + periods.length) % periods.length;
+    }
     activate(nextIndex);
   };
 
@@ -54,7 +62,8 @@ export function MarketPeriodControls<T extends MarketPeriod | "1D">({
       }}
       aria-label={`${item.label} 보기`}
       aria-pressed={activeKey === item.key}
-      onClick={() => onChange(item.key as T)}
+      disabled={isDisabled(index)}
+      onClick={() => { if (!isDisabled(index)) onChange(item.key as T); }}
       onKeyDown={(event) => handleKeyDown(event, index)}
     >
       {item.label}

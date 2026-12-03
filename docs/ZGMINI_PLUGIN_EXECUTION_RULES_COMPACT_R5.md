@@ -1,4 +1,8 @@
-ZGMINI PLUGIN & EXECUTION RULES — COMPACT R5 FINAL
+# ZGMINI PLUGIN & EXECUTION RULES — COMPACT R5 FINAL — 역사 보관
+
+> **현행 실행 지침 아님 (2026-12-03 정리):** R5는 이전 전달문이다. 현행 도구·운영·공급자 정책은 [본체 AGENTS](../AGENTS.md)와 [PC 공통 작업 표준](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md), [무료 도구 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/FREE_TOOL_FALLBACK_RUNBOOK.md)을 적용한다. 유료 도구/RDC 사용 금지, 승인된 유료 데이터 유지, PC 수집·계산·Cloudflare 저장 결과 제공, 단일 PC, 효과별 승인·보호를 적용한다. 아래 R5의 유료 브라우저/Remote Desktop Commander/CMD-only/Cloudflare Cron 허용·전역 Gate 문구를 현행으로 복원하지 않는다. [개정 전 불변 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/7fc88e768b19d86da1c2ba752aa8d4c3085a0ecd/docs/ZGMINI_PLUGIN_EXECUTION_RULES_COMPACT_R5.md). 아래는 당시 결정·설계·증거이며 새 실행·설치·승인·검증의 근거로 사용하지 않는다.
+
+## 당시 기록
 
 ## 0. 최상위 원칙
 - 승인된 산식·데이터 구조·Revision·작업 기준 최우선.

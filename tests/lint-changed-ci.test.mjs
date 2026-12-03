@@ -38,3 +38,24 @@ test('generated assets and traversal paths never enter the executable lint file 
   '/absolute/file.ts','C:\\\\outside\\\\s.js','app/a.ts'
  ]),['app/a.ts']);
 });
+
+test('ESLint respects explicit CommonJS format without weakening ESM rules',async()=>{
+ const {ESLint}=await import('eslint');
+ const eslint=new ESLint();
+ const existing=await eslint.lintFiles([
+  'scripts/fixed-workflow-issue-bridge.cjs',
+  'tests/fixed-workflow-issue-bridge.test.cjs',
+ ]);
+ assert.equal(existing.length,2);
+ for(const result of existing){
+  assert.equal(result.errorCount,0,JSON.stringify(result.messages));
+ }
+ const source="const crypto = require('node:crypto'); module.exports = crypto;";
+ const [newCjs]=await eslint.lintText(source,{filePath:'scripts/new-commonjs-example.cjs'});
+ assert.equal(newCjs.errorCount,0,JSON.stringify(newCjs.messages));
+ const [esm]=await eslint.lintText("const crypto = require('node:crypto'); export default crypto;",{
+  filePath:'scripts/new-esm-example.mjs',
+ });
+ assert.ok(esm.messages.some(message=>message.ruleId==='@typescript-eslint/no-require-imports'
+  &&message.severity===2),JSON.stringify(esm.messages));
+});

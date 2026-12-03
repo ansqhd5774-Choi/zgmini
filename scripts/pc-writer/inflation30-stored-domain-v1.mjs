@@ -71,8 +71,11 @@ export async function calculateStoredInflation30({base,db,now,previous,readLegac
   if([...Object.keys(INFLATION30_WEIGHTS),'headlinePce'].some(id=>!selected[id])){
    dates.set(date,null);continue;
   }
-  const historical=normalizeInflation30InputsV2({sources:selected,asOf:date,now:cutoff}).result;
-  dates.set(date,historical.status==='READY'?historical.score:null);
+  // An independent historic calculation failure does not discard today's score.
+  try{
+   const historical=normalizeInflation30InputsV2({sources:selected,asOf:date,now:cutoff}).result;
+   dates.set(date,historical.status==='READY'?historical.score:null);
+  }catch{dates.set(date,null);}
  }
  dates.set(asOf,result.score);
  const trend=[...dates].filter(([d])=>d>=first&&d<=asOf).sort(([a],[b])=>a.localeCompare(b)).map(([label,value])=>({label,value}));

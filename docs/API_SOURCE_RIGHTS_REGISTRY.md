@@ -2,7 +2,7 @@
 
 > **최신 2026-11-20 결정:** 사용자가 Complete Archive + Keep Current 유료 구매와 섹터·테마 연결을 승인했고 공개 이용권 해결을 확인했다. 실PC 인증 `plan=full` 및 최신 일봉 다운로드가 검증됐다. 해당 유료 연결에는 [최신 결정](MARKETPARQUET_REMOVAL.md)을 적용한다. 무료 거절 기록과 다른 공급자 권리 상태는 보존하며 같은 권리 검토를 반복하지 않는다.
 
-> **과거 2026-11-16 무료 사용 결정:** MarketParquet는 [사용 제거 정본](MARKETPARQUET_REMOVAL.md)에 따라 모든 신규·기존 실행 경로에서 제외한다. 무료 파생 공개 불허·무료 예외 거절이 이유다. 아래 유료 상품 안내는 과거 회신 기록일 뿐 구매·재도입·계속 사용 지시가 아니다. 문제가 생기면 MarketParquet 연결을 제거하고 가능한 입력 범위를 설계한다.
+> **무료와 유료의 구분 — 2026-12-03 재확정:** 2026-11-16 제거 결정은 과거 무료 계약·무료 파생 공개 경로에만 적용한다. 승인된 Complete Archive + Keep Current 유료 연결은 [공급자 결정 정본](MARKETPARQUET_REMOVAL.md)에 따라 유지한다. 무료 거절 이력·출처별 라이선스와 원가격 비공개는 보존하며, 과거 무료 경로 제거 지시를 현재 유료 연결의 제거·복구 금지·재문의·추가 승인 근거로 사용하지 않는다.
 
 - 최초 기록: 2026-11-07 KST. **최종 회신 대조: 2026-11-08 KST.**
 - 범위: ZGMINI 관련 Gmail에서 확인된 **10개 공급자의 API·데이터 권한 문의**(2026-10~11월 발신 및 후속 회신). 공급자·상품/피드·무료/유료 요금제·내부 분석/공개 파생 지표/원자료 재배포를 각각 구분한다.
@@ -54,7 +54,9 @@
 - `epsTrend.30daysAgo`는 API에서 제공하는 30일 전 값이나 특정 회계 목표 기간에 대해 별도 복원한 PIT consensus snapshot 보증은 아님. S&P 500 전 종목 100% 커버리지 약속도 확인되지 않았고 다종목 단일 batch endpoint는 없다고 답변. 공식 [요금제](https://axionquant.com/pricing/).
 - 구매하지 않은 Starter 데이터 접근·상업 공개 라이선스가 자동 확보됐다고 표현하지 않는다.
 
-### GetMarketHistory — 2026-11-17 현행 라이선스와 실제 사이트 게시 조건 (2026-11-18 재확인)
+### GetMarketHistory — 2026-11-17 라이선스 및 당시 GMH-only 게시 후보 (2026-11-18 재확인)
+
+아래 GMH-only R178 조건과 11/18 미확정 플래그는 당시 후보에 한정한다. 승인된 유료 MarketParquet 전환의 현행 운영 조건으로 적용하지 않는다. GMH 및 과거 무료 입력의 권리 증거 자체는 보존한다.
 
 - [GetMarketHistory 공식 이용약관 §5 Data License](https://getmarkethistory.com/docs/terms) (현행 2026-11-17 시행): 명시된 *계정 정상 상태* 등 이용 조건 아래 **원시 시간봉(또는 L2/L3)을 대량 복원할 수 없는 파생 신호·지표·분석·차트의 제작·배포**를 허용한다. §6은 **무료 샘플도 동일 데이터이고 같은 약관**을 적용한다고 명시한다. 다만 §5의 라이선스 부여 문구는 *계정 정상 상태*에 조건부이므로 익명·무계정 GET에 그대로 적용된다고 단정할 수 없다. 사람 담당자의 개별 회신을 받았다는 뜻은 아니다. 과거 10/22 발신 메일은 10/25 최종 반송이므로 이력 그대로 유지한다.
 - [Partners & redistribution](https://getmarkethistory.com/docs/partners/): 원시 바/가격을 방문자에게 **원자료 형태로 표시하거나 배포**하는 행위는 Display 또는 Redistribution 계약이 따로 필요하다. 일반 데이터 라이선스를 raw API/가격 차트 공개권으로 확장하지 않는다.
@@ -62,12 +64,12 @@
 - **원자료와 완성된 게시를 구분:** 2026-11-16 PC R181은 14/14 필수 ETF/SPY 원장 저장 메타(`LOCAL_PRIMARY_STORED`) 확인이지만, 원장 보고 시간봉 합계 1,509건만으로 **252거래일 점수 이력**이 재구성됐다는 증거는 아니다. R179/R178의 모델·날짜·이력 길이·seed 해시·원자료 SHA·D1 기존 키와 별도 CAS/readback, R32 최신 교집합의 **비퇴행**을 검증해야 한다.
 - **실행 원칙:** 공식 약관의 조건부 허용을 `publicationAuthorized=true`·`derivedLicenseVerified=true` 등의 자동 승격 근거로 단독 사용하지 않는다. 해당 게시물의 공급자 계보·무료/유료 플랜 조건·원가격 미노출·비복원성·다른 공급자 권리를 실제 검증한 뒤 승인된 Writer에서만 필요한 최소 D1 쓰기를 한다. 무료 MarketParquet/Twelve Data/Alpaca의 거절·미확인 상태는 그대로 유지한다.
 
-### 2026-11-18 현행 약관 검증과 W03 실PC 증거의 분리
+### 2026-11-18 당시 약관 검증과 W03 실PC 증거의 분리 (이력)
 
 - **약관 버전:** 공개 [Terms §5·§6](https://getmarkethistory.com/docs/terms)는 2026-11-17 시행이다. 이전 대장의 2026-10-29 시행 표기는 과거 버전 근거로만 남기고 현행 권리 판단을 대체하지 않는다. 현행 §5는 정상 상태 계정에 데이터를 사용할 라이선스를 부여하면서 원자료를 대량 복원할 수 없는 파생물 배포를 허용한다. §6은 무료 샘플도 같은 데이터를 포함하고 같은 약관을 적용한다고 설명한다. [Partners](https://getmarkethistory.com/docs/partners/)는 파생물 공유와 원시 가격·시세 차트 표시/원자료 재배포를 구분한다. **익명·무계정 1h GET이 §5의 계정 정상 상태 요건을 충족하는지, 상위 거래소·공급자별 사용 제한을 포괄하는지는 이 조항만으로 확인되지 않는다.**
 - **이번에 확보한 실제 계보:** 기존 [운영 PC #2166](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2166)의 GMH-only 14종·30 raw 페이지·679 거래일·7×252(1,764) 비공개 점수 SHA 결과 및 [PC #2185](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2185)의 실제 수집 요청시각 `2026-11-16T11:47:59.532Z`·14종/30페이지 원본 SHA 재검증·원격 JSON/TXT 2/2 PASS를 각각 재사용한다. 2026-11-13의 **관측일**, 2026-11-16의 **수집 요청시각** 및 미래 **게시 시각**을 구분한다. 이 증거는 **소스 계보·계산/원자료 무결성** 증거이며 운영자 라이선스 수락·계정 정상 상태·비복원성의 독립 증명·배포 승인·D1 CAS는 아니다.
-- **현재 R178 공개 대상:** 신규 7테마×252 거래일의 비공개 projection은 개별 1h OHLCV/원가격·rawRows·volume을 표시하지 않고 0~100점/날짜·테마 ETF 명칭만 후보로 작성한다. 공개 Worker 역시 `theme`, `etfs`, `score`, `history.date/score`만 전송하도록 projection을 제한한다. **출력 필드 감사는 라이선스 전체·원가격의 대량 역추정 불가를 수학적으로 인증한 것이 아니다.** 기존 D1 R178 행에는 사용 중지된 MarketParquet 보조 계보가 남아 있으므로 해당 행의 권리가 GMH로 소급되지 않는다.
-- **보호·다음 실제 조건:** `publicationAuthorized=false`, `upstreamCommercialRightsVerified=false`, `derivedLicenseVerified=false`, `sourcePriceReconciled=false` 유지. 실제 게시 전 GMH 라이선스 적용 범위와 비복원성/상위 공급자 권리의 운영자 승인, 기존 R178 D1 정확한 CAS·readback 및 독립 R32 비퇴행 확인이 필요하다. 승인되지 않은 유료 구매·추가 GET·TTL 완화·MarketParquet 재도입은 하지 않는다.
+- **당시 R178 공개 후보:** 신규 7테마×252 거래일의 비공개 projection은 개별 1h OHLCV/원가격·rawRows·volume을 표시하지 않고 0~100점/날짜·테마 ETF 명칭만 후보로 작성한다. 공개 Worker 역시 `theme`, `etfs`, `score`, `history.date/score`만 전송하도록 projection을 제한한다. **출력 필드 감사는 라이선스 전체·원가격의 대량 역추정 불가를 수학적으로 인증한 것이 아니다.** 기존 D1 R178 행에는 사용 중지된 MarketParquet 보조 계보가 남아 있으므로 해당 행의 권리가 GMH로 소급되지 않는다.
+- **당시 후보 보호·게시 조건:** `publicationAuthorized=false`, `upstreamCommercialRightsVerified=false`, `derivedLicenseVerified=false`, `sourcePriceReconciled=false` 유지. 실제 게시 전 GMH 라이선스 적용 범위와 비복원성/상위 공급자 권리의 운영자 승인, 기존 R178 D1 정확한 CAS·readback 및 독립 R32 비퇴행 확인이 필요하다. 승인되지 않은 유료 구매·추가 GET·TTL 완화·MarketParquet 재도입은 하지 않는다.
 
 ## 3. 회신 미확보 문의의 기술적 상태 및 용도
 
