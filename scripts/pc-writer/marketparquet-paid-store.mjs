@@ -64,7 +64,7 @@ export async function readPaidEtfSeries(base,{symbols,dates,readParquet}={}){
  }
  return {series,proofs,source:'MARKETPARQUET_PAID',priceMode:'SPLIT_ADJUSTED_DAILY_CLOSE',confirmedRaw1hCompatible:false};
 }
-export async function collectPaidDaily(base,{start,end,maxFiles=40,assetTypes=TYPES,fetchImpl=fetch,readParquet,apiKey,sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+async function collectPaidDailyImpl(base,{start,end,maxFiles=40,assetTypes=TYPES,fetchImpl=fetch,readParquet,apiKey,sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
  need(day(start)&&(!end||day(end))&&(!end||start<=end)&&Number.isSafeInteger(maxFiles)&&maxFiles>0,'MP_PAID_RANGE_INVALID');
  // Preserve the existing stock+ETF default; an approved R2 archive chunk may
  // restrict collection to stock_daily without downloading unrelated ETF history.
@@ -117,10 +117,32 @@ export async function collectPaidDaily(base,{start,end,maxFiles=40,assetTypes=TY
  }finally{fs.unlinkSync(lock);}
 }
 
+// One Core invocation shares its existing 40-file allowance. This is only
+// an in-process accounting handoff, not a persistent lock or new scheduler.
+let coreBudget=null;
+export function takeRemainingPaidCoreBudget(base){
+ if(!coreBudget||coreBudget.base!==base)return null;
+ const snapshot=coreBudget;coreBudget=null;
+ return snapshot.valid?40-snapshot.used:null;
+}
+export async function collectPaidDaily(base,options={}){
+ const tracked=coreBudget?.base===base?coreBudget:null;
+ try{
+  const result=await collectPaidDailyImpl(base,options);
+  if(tracked){
+   if(!['STORED_READBACK_VERIFIED','RUNNING','PARTIAL'].includes(result.status)||
+    !Number.isSafeInteger(result.downloaded)||result.downloaded<0||tracked.used+result.downloaded>40)tracked.valid=false;
+   else tracked.used+=result.downloaded;
+  }
+  return result;
+ }catch(error){if(tracked)tracked.valid=false;throw error;}
+}
 export async function collectPaidCurrent(base,options={}){
+ coreBudget=null;
  const stock=paidDates(base,'stock_daily').at(-1),etf=paidDates(base,'etf_daily').at(-1);
  // Existing paid receipts are the opt-in produced by the authorized connection.
  // An empty installation never silently revives a legacy free collector.
  if(!stock||!etf)return {status:'NOT_CONNECTED',providerRequests:0};
+ coreBudget={base,used:0,valid:true};
  return collectPaidDaily(base,{...options,start:[stock,etf].sort()[0],maxFiles:40});
 }

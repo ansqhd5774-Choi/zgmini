@@ -69,7 +69,7 @@ const coreProofFileSha256=Object.fromEntries([
 try{
  const lane=process.argv.includes('--korea')?'korea':'core';
  // Paid sector/theme inputs share one stored archive; no extra Task or publisher.
- let paidCurrentResult=null,paidStockBackfillConsumed=0;
+ let paidCurrentResult=null;
  if(lane==='core'){
   try{const {collectPaidCurrent}=await import('./marketparquet-paid-store.mjs');
    paidCurrentResult=await collectPaidCurrent(base);
@@ -114,12 +114,10 @@ try{
      }));
     }else{
      const {collectPaidDaily}=await import('./marketparquet-paid-store.mjs');
-     paidStockBackfillConsumed=null; // Unknown collection effects cannot be counted as zero.
      const collection=await collectPaidDaily(base,{
       start:plan.firstDate,end:plan.lastDate,maxFiles:budget,
       assetTypes:['stock_daily'],
      });
-     if(Number.isSafeInteger(collection.downloaded)&&collection.downloaded>=0&&collection.downloaded<=budget)paidStockBackfillConsumed=collection.downloaded;
      console.log('US_BREADTH_PAID_R2_BACKFILL '+JSON.stringify({
       status:collection.status,firstDate:plan.firstDate,lastDate:plan.lastDate,
       missingBefore:plan.missingCount,downloaded:collection.downloaded,
@@ -331,30 +329,7 @@ try{
   sectors:sectorFearGreedR3Report?.sectors??null,
   error:sectorFearGreedR3Report?.error??(sectorFearGreedR3?.error?.code??null),
  }:{nonBlocking:true,status:'SKIPPED_KOREA_LANE'};
- // Optional Nasdaq ETF lane comes after existing publication and research work.
- // Reuse the same paid archive, lock and remaining 40-file allowance.
- let nasdaqEtf={status:'SKIPPED',providerCalls:0,d1Writes:0};
- if(lane==='core'&&publishRequested){
-  try{
-   const {checkApprovedPcRuntime}=await import('./us-breadth-paid-r2-cycle.mjs');
-   const approved=checkApprovedPcRuntime(base);
-   if(approved.ok){
-    const used=paidCurrentResult?.downloaded;
-    if(['STORED_READBACK_VERIFIED','RUNNING','PARTIAL'].includes(paidCurrentResult?.status)&&
-       Number.isSafeInteger(used)&&Number.isSafeInteger(paidStockBackfillConsumed)&&
-       used>=0&&paidStockBackfillConsumed>=0&&used+paidStockBackfillConsumed<=40){
-     try{
-      const {backfillPaidEtfMarketHistory}=await import('./etf-market-fear-greed-stored-r2.mjs');
-      console.log('NASDAQ_ETF_BACKFILL '+JSON.stringify(await backfillPaidEtfMarketHistory(base,{budget:40-used-paidStockBackfillConsumed})));
-     }catch{console.warn('NASDAQ_ETF_BACKFILL_FAILED_PREVIOUS_INPUTS_PRESERVED');}
-    }
-    const {runPaidEtfNasdaqCycle}=await import('./etf-market-fear-greed-cycle-r2.mjs');
-    nasdaqEtf=await runPaidEtfNasdaqCycle(base);
-   }else nasdaqEtf={status:approved.status,d1Writes:0,providerCalls:0};
-  }catch{nasdaqEtf={status:'NASDAQ_ETF_OUTCOME_UNVERIFIED',d1Writes:null,providerCalls:null};}
- }
- console.log('NASDAQ_ETF '+JSON.stringify(nasdaqEtf));
- const report={nasdaqEtf,at:new Date().toISOString(),lane,collectionExit:collection.status,collectionStatus:collectionReport?.status??null,inflationRecurring,inflationCandidates,supplyR10,alpacaIncremental,sp500Shadow,sectorFearGreed,researchBreadthR10V9Shadow,publicationExit:publication.status,publishRequested,publishSkipped,publicationPolicy,progressive,researchProspective,researchFundFlowProspective,researchBreadthProspective,researchEarningsR5OfficialRefresh,researchEarningsRiskProvisionalR23,researchEarningsR5Prospective,status:publication.status===0?(publicationPolicy.collectionDegraded?'COMPLETE_WITH_COLLECTION_GAPS':'COMPLETE'):'PUBLICATION_NOT_VERIFIED'};
+ const report={at:new Date().toISOString(),lane,collectionExit:collection.status,collectionStatus:collectionReport?.status??null,inflationRecurring,inflationCandidates,supplyR10,alpacaIncremental,sp500Shadow,sectorFearGreed,researchBreadthR10V9Shadow,publicationExit:publication.status,publishRequested,publishSkipped,publicationPolicy,progressive,researchProspective,researchFundFlowProspective,researchBreadthProspective,researchEarningsR5OfficialRefresh,researchEarningsRiskProvisionalR23,researchEarningsR5Prospective,status:publication.status===0?(publicationPolicy.collectionDegraded?'COMPLETE_WITH_COLLECTION_GAPS':'COMPLETE'):'PUBLICATION_NOT_VERIFIED'};
  report.coreCycleId=coreCycleId;
  report.coreCycleStartedAt=new Date(cycleStartedAt).toISOString();
  report.coreCheckoutSourceSha=checkoutSourceAtStart;

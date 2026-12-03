@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {collectPaidDaily,paidRoot,readPaidDaily,readPaidProjection,readPaidEtfSeries} from './marketparquet-paid-store.mjs';
+import {collectPaidDaily,collectPaidCurrent,takeRemainingPaidCoreBudget,paidRoot,readPaidDaily,readPaidProjection,readPaidEtfSeries} from './marketparquet-paid-store.mjs';
 function setup(t,{plan='full',conflict=false}={}){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'mp-paid-test-')),base=path.join(root,'pc-writer');t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const date='2026-11-19',bytes=Buffer.from('PAR1validatedPAR1'),calls=[];
@@ -141,4 +141,31 @@ test('wrong date and duplicate symbol fail before raw persistence',async t=>{
 test('bounded collection resumes from stored receipts',async t=>{
  const s=setup(t);const first=await collectPaidDaily(s.base,{...s.options,maxFiles:1});assert.equal(first.status,'RUNNING');assert.equal(first.remaining,1);
  const second=await collectPaidDaily(s.base,{...s.options,maxFiles:1});assert.equal(second.status,'STORED_READBACK_VERIFIED');assert.equal(second.downloaded,1);assert.equal(second.reused,1);
+});
+
+test('existing Core paid hooks hand off remaining capacity once without changing stock results',async t=>{
+ const s=setup(t);
+ assert.equal(takeRemainingPaidCoreBudget(s.base),null);
+ await collectPaidDaily(s.base,s.options);
+ const current=await collectPaidCurrent(s.base,s.options);
+ assert.equal(current.downloaded,0);
+ const earlier='2026-11-18',bytes=Buffer.from('PAR1olderPAR1');
+ const stock=await collectPaidDaily(s.base,{...s.options,start:earlier,end:earlier,assetTypes:['stock_daily'],
+  fetchImpl:async(url)=>{
+   const u=String(url);
+   if(u.endsWith('/assets'))return Response.json({plan:'full',assets:[{asset_type:'stock_daily',access:'full',latest_date:s.date}]});
+   if(u.includes('/manifest/stock_daily'))return Response.json({asset_type:'stock_daily',files:[{date:earlier,file_size_bytes:bytes.length,download_url:'https://bucket.r2.cloudflarestorage.com/older'}]});
+   return new Response(bytes);
+  },
+  readParquet:async()=>[{date:earlier,symbol:'SPY',close:99,volume:1000}],
+ });
+ assert.equal(stock.downloaded,1);
+ assert.equal(takeRemainingPaidCoreBudget(s.base),39);
+ assert.equal(takeRemainingPaidCoreBudget(s.base),null);
+});
+test('failed shared collection prevents an unverified Nasdaq budget handoff',async t=>{
+ const s=setup(t);await collectPaidDaily(s.base,s.options);
+ await collectPaidCurrent(s.base,s.options);
+ await assert.rejects(collectPaidDaily(s.base,{...s.options,fetchImpl:async()=>{throw Error('offline')}}));
+ assert.equal(takeRemainingPaidCoreBudget(s.base),null);
 });
