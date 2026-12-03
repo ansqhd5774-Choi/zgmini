@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import yaml from 'js-yaml';
 import {REPO,WORKFLOWS,triage,markerFor,caseKeyFor,classifyFailureStage,recommendedNextAction,stageKeyFor,stageMarkerFor,boundedRetryEligibility,boundedRetryMarkerFor} from '../scripts/ci-failure-issue.mjs';
 
 const event=(overrides={})=>({
@@ -332,26 +333,40 @@ test('comment acknowledgement requires an exact remote receipt readback',async()
 });
 
 
+// Reuse js-yaml already present in the locked CI install. Parse mappings,
+// not source layout: declaration order, indentation and comments are irrelevant.
+const communityKey="${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}";
+const w06Key="${{ github.event.issue.number && format('issue-{0}', github.event.issue.number) || github.event.pull_request.number || format('dispatch-{0}', github.run_id) }}";
+const cancelPR="${{ github.event_name == 'pull_request' }}";
+function assertWorkflowIsolation(source,{lane,key,issue=false}){
+ const workflow=yaml.load(source,{schema:yaml.CORE_SCHEMA});
+ assert.ok(workflow&&typeof workflow==='object'&&!Array.isArray(workflow));
+ const events=workflow.on;
+ assert.ok(events&&typeof events==='object'&&!Array.isArray(events));
+ assert.deepEqual(Object.keys(events).sort(),issue?['issues','pull_request','workflow_dispatch']:['pull_request','workflow_dispatch']);
+ if(issue)assert.deepEqual(events.issues?.types,['opened']);
+ const concurrency=workflow.concurrency;
+ assert.ok(concurrency&&typeof concurrency==='object'&&!Array.isArray(concurrency));
+ assert.equal(concurrency.group,lane+'-'+key);
+ assert.equal(concurrency['cancel-in-progress'],cancelPR);
+}
 test('read-only browser and candidate workflows supersede only their own PR runs',()=>{
- const cases=[['community-chat-browser.yml','community-browser',true],['community-chat-candidate.yml','community-candidate',true]];
- for(const [name,lane,manual] of cases){
-  const yaml=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
-  const key=manual?"${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}":"${{ github.event.pull_request.number }}";
-  const cancel=manual?"${{ github.event_name == 'pull_request' }}":'true';
-  assert.ok(yaml.includes('concurrency:\n  group: '+lane+'-'+key+'\n  cancel-in-progress: '+cancel),name);
-  assert.equal(/^  workflow_dispatch:/m.test(yaml),manual,name);
-  assert.doesNotMatch(yaml,/^  (push|schedule|workflow_run):/m);
+ for(const [name,lane] of [['community-chat-browser.yml','community-browser'],['community-chat-candidate.yml','community-candidate']]){
+  const source=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
+  assertWorkflowIsolation(source,{lane,key:communityKey});
  }
 });
-
 test('W06 isolates Issue and dispatch requests; only the same PR may be superseded',()=>{
- const yaml=readFileSync(new URL('../.github/workflows/w06-cnn-production-viewport-readonly.yml',import.meta.url),'utf8');
- const key="${{ github.event.issue.number && format('issue-{0}', github.event.issue.number) || github.event.pull_request.number || format('dispatch-{0}', github.run_id) }}";
- assert.ok(yaml.includes('concurrency:\n  group: w06-viewport-'+key+"\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}"));
- assert.match(yaml,/^  issues:\n    types: \[opened\]$/m);
- assert.match(yaml,/^  pull_request:/m);
- assert.match(yaml,/^  workflow_dispatch:/m);
- assert.doesNotMatch(yaml,/^  (push|schedule|workflow_run):/m);
+ const source=readFileSync(new URL('../.github/workflows/w06-cnn-production-viewport-readonly.yml',import.meta.url),'utf8');
+ assertWorkflowIsolation(source,{lane:'w06-viewport',key:w06Key,issue:true});
+});
+test('workflow isolation accepts equivalent YAML layouts but rejects changed event or cancel semantics',()=>{
+ const opts={lane:'w06-viewport',key:w06Key,issue:true};
+ const group='w06-viewport-'+w06Key;
+ const source=['on:','  issues:','    types: [opened]','  pull_request:','  workflow_dispatch:','concurrency:','  group: '+group,'  cancel-in-progress: '+cancelPR].join('\n');
+ const reordered=['concurrency:','    # declaration order is not a contract','    cancel-in-progress: '+cancelPR,'    group: '+group,'on:','    workflow_dispatch:','    pull_request:','    issues: {types: [opened]}'].join('\n');
+ for(const positive of [source,reordered,source.replace('on:',"'on':"),source.replace('types: [opened]','types:\n      - opened')])assertWorkflowIsolation(positive,opts);
+ for(const negative of [source.replace(cancelPR,'true'),source.replace(group,'shared'),source.replace('[opened]','[labeled]'),source.replace('  pull_request:','  push:\n  pull_request:'),source.replace('  workflow_dispatch:\n',''),source+'\n  group: duplicate',source.replace('  issues:\n    types: [opened]\n',''),source.replace('on:','on: []\nunused:')])assert.throws(()=>assertWorkflowIsolation(negative,opts));
 });
 
 test('exact closed bot receipt is reused, with no write or reopen',async()=>{
