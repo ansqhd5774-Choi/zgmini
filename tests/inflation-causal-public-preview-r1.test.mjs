@@ -141,3 +141,31 @@ test('one invalid private PPI sibling does not hide the other seven saved resear
    .filter(id=>['5','6','7','8','9','10','11','25'].includes(id)).length,8);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('one future-dated PPI sibling cannot quarantine the other seven as-of histories',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'w01-infl19-asof-independent-'));
+ const home=path.join(root,'pc-writer'),dir=path.join(home,'inflation-causal-r1');
+ fs.mkdirSync(dir,{recursive:true});
+ const ids=['WPU1017','WPU102502','WPU081','WPU061','WPU012','WPU0221','WPU029','WPUID61'];
+ const stored='2026-11-16T10:30:02.905Z',future='2026-11-19T10:30:02.905Z';
+ const now=Date.parse('2026-11-18T11:00:00.000Z');
+ const doc={schemaVersion:1,provider:'BLS',sourceVersion:'BLS_API_V2_PPI_BATCH8_R1',
+  sourceStoredAt:future,ids,
+  series:Object.fromEntries(ids.map(id=>[id,[{date:'2026-08-01',value:100},{date:'2026-09-01',value:101}]])),
+  seriesSourceStoredAt:Object.fromEntries(ids.map(id=>[id,id==='WPU102502'?future:stored]))};
+ try{
+  fs.writeFileSync(path.join(dir,'bls-ppi8.json'),JSON.stringify(doc));
+  const histories=[];
+  const result=previewInflation19(home,{now,openDb:()=>{throw Error('NO_DB_FIXTURE');},
+   onStoredHistory:row=>histories.push(row)});
+  assert.equal(result.status,'PASS_READONLY');
+  assert.equal(result.ready,7);
+  assert.equal(result.payload.sourceStoredAt,Date.parse(stored));
+  assert.equal(result.payload.indicators.find(r=>r.id==='6').status,'PENDING');
+  assert.equal(histories.length,7);
+  assert.ok(histories.every(r=>r.id!=='6'&&Date.parse(r.sourceStoredAt)<=now));
+  assert.equal(result.providerCalls,0);
+  assert.equal(result.dbWrites,0);
+  assert.equal(result.d1Writes,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
