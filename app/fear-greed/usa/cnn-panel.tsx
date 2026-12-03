@@ -555,7 +555,8 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const {payload:nasdaqPayload,error:nasdaqError}=useStoredIndex<NasdaqPublicPayload>("/api/fear-greed/nasdaq",null,!showEducation);
   const [selectedMarkets,setSelectedMarkets]=useState<SelectedUsMarket[]>(["usa"]);
   const nasdaqReady=nasdaqError===null&&nasdaqPayload?.status==="READY"&&nasdaqPayload.market==="nasdaq"&&nasdaqPayload.revision==="NASDAQ_ETF_FG_R2";
-  const activeMarkets:readonly SelectedUsMarket[]=showEducation?["usa"]:selectedMarkets.filter(market=>market==="usa"||nasdaqReady);
+  const availableMarkets=selectedMarkets.filter(market=>market==="usa"||nasdaqReady);
+  const activeMarkets:readonly SelectedUsMarket[]=showEducation||availableMarkets.length===0?["usa"]:availableMarkets;
   const activeMarket=activeMarkets.length===1&&activeMarkets[0]==="nasdaq"?"nasdaq":"usa";
   const comparison=activeMarkets.length!==1;
   const [selectedPeriod, setSelectedPeriod] = useState<UsaPeriod>(DEFAULT_MARKET_PERIOD);
@@ -818,7 +819,10 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const toggleMarket=(market:SelectedUsMarket)=>{
     setSelectedMarkets(previous=>{
       const next=new Set(previous);
-      if(next.has(market))next.delete(market);else next.add(market);
+      if(next.has(market)){
+        if(next.size===1)return previous;
+        next.delete(market);
+      }else next.add(market);
       return [...next];
     });
     if(market==="nasdaq"&&!selectedMarkets.includes(market)&&selectedPeriod==="1D")setSelectedPeriod(DEFAULT_MARKET_PERIOD);
