@@ -33,12 +33,12 @@ test('dates, signs and units are explicit',()=>{
  assert.equal(formatFact(facts.find(f=>f.unit==='shares')),'432,462,651주');
 });
 
-test('detail route renders actual filing rows, date, source and return navigation',()=>{
+test('detail route renders actual filing rows, date, source and return navigation',async()=>{
  const file=new URL('../app/companies/ionq/page.tsx',import.meta.url),pageModule={exports:{}},req=createRequire(file);
- const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./filing-snapshot':m.exports,'../companies.css':{},'./ionq.css':{}};
+ const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./filing-snapshot':m.exports,'cloudflare:workers':{env:{}},'../../../lib/ionq-filing-public.mjs':{readIonqPublic:async()=>null},'../companies.css':{},'./ionq.css':{}};
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:req(id),pageModule,pageModule.exports);
- const html=renderToStaticMarkup(React.createElement(pageModule.exports.default));
+ const html=renderToStaticMarkup(await pageModule.exports.default());
  assert.match(html,/아이온큐/);
  assert.match(html,/2026-11-05/);
  assert.match(html,/173,831,000 USD/);
