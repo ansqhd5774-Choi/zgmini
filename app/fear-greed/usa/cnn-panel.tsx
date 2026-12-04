@@ -487,7 +487,7 @@ function buildMarketInsight({
 type EtfPublicPayload = {
   status: "READY";
   market: "nasdaq"|"dow"|"russell";
-  revision: "NASDAQ_ETF_FG_R2"|"DOW_ETF_FG_R1"|"RUSSELL_ETF_FG_R1";
+  revision: "NASDAQ_ETF_FG_R2"|"DOW_ETF_FG_R1"|"RUSSELL_ETF_FG_R1"|"NASDAQ_ETF_FG_GF_R1"|"DOW_ETF_FG_GF_R1"|"RUSSELL_ETF_FG_GF_R1";
   observationDate: string;
   score: number;
   updatedAt: string;
@@ -563,9 +563,9 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const {payload:dowPayload,error:dowError}=useStoredIndex<EtfPublicPayload>("/api/fear-greed/dow",null,!showEducation);
   const {payload:russellPayload,error:russellError}=useStoredIndex<EtfPublicPayload>("/api/fear-greed/russell",null,!showEducation);
   const [selectedMarkets,setSelectedMarkets]=useState<SelectedUsMarket[]>(["usa"]);
-  const nasdaqReady=nasdaqError===null&&nasdaqPayload?.status==="READY"&&nasdaqPayload.market==="nasdaq"&&nasdaqPayload.revision==="NASDAQ_ETF_FG_R2";
-  const dowReady=dowError===null&&dowPayload?.status==="READY"&&dowPayload.market==="dow"&&dowPayload.revision==="DOW_ETF_FG_R1";
-  const russellReady=russellError===null&&russellPayload?.status==="READY"&&russellPayload.market==="russell"&&russellPayload.revision==="RUSSELL_ETF_FG_R1";
+  const nasdaqReady=nasdaqError===null&&nasdaqPayload?.status==="READY"&&nasdaqPayload.market==="nasdaq"&&(nasdaqPayload.revision==="NASDAQ_ETF_FG_R2"||nasdaqPayload.revision==="NASDAQ_ETF_FG_GF_R1");
+  const dowReady=dowError===null&&dowPayload?.status==="READY"&&dowPayload.market==="dow"&&(dowPayload.revision==="DOW_ETF_FG_R1"||dowPayload.revision==="DOW_ETF_FG_GF_R1");
+  const russellReady=russellError===null&&russellPayload?.status==="READY"&&russellPayload.market==="russell"&&(russellPayload.revision==="RUSSELL_ETF_FG_R1"||russellPayload.revision==="RUSSELL_ETF_FG_GF_R1");
   const availableMarkets=selectedMarkets.filter(market=>market==="usa"||(market==="nasdaq"&&nasdaqReady)||(market==="dow"&&dowReady)||(market==="russell"&&russellReady));
   const activeMarkets:readonly SelectedUsMarket[]=showEducation||availableMarkets.length===0?["usa"]:availableMarkets;
   const activeMarket=activeMarkets.includes("usa")?"usa":activeMarkets.includes("nasdaq")?"nasdaq":activeMarkets.includes("dow")?"dow":"russell";
