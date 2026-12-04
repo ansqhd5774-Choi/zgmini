@@ -36,10 +36,9 @@ export default function SiteHeader({activeView=null,onSelectView,accountTools}:{
  const showRiskSideRails=RISK_CARDS.some(card=>card.href===pathname);
  return <><header ref={headerRef} className="zg-header zg-site-header text-white">
   <div className="zg-header-inner">
-   {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-   <a href="/" aria-label="ZGmini 대시보드로 이동" className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+   <Link href="/" prefetch={false} aria-label="ZGmini 대시보드로 이동" className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
      <div className="min-w-0"><img src="/zgmini-name-528.webp" alt="ZGmini" width={528} height={149} className="h-auto w-36 max-w-full rounded mix-blend-lighten sm:w-44"/></div>
-   </a>
+   </Link>
    <nav aria-label="주 메뉴">
     {onSelectView
      ? <>
