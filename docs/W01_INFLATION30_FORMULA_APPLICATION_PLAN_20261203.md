@@ -18,6 +18,11 @@
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
 
+## 2026-12-04 #5720/#5721 실제 복원 후 상태 및 공통 지원 #5723 — 현행 실행점
+- #5721 Run 47264388947 실제 PASS, 13:09:55.761 KST Core enabled=true/state=4/instances=0/relatedProcesses=2/unknown=0/cycleLock=true, 현재 실행 중. #5720 Run 47264298059 13:09:41.094 KST 기존 local current/day/result bytes 일치, configuredSourceMatches=true, V2 미반영. 양쪽 JSON/TXT 일치. 당시 quiet 실패 개별 조건은 미입증. installer.mjs ORIGINAL_VERIFIED 복원 경로 및 후속 운영 관측으로 기존 서비스 유지 확인. #5716 실패 원장 보존, #5716/#5720/#5721 종료. 조회 반복 금지.
+- [공통 장애 #5723](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5723) 실제 실패 증거 및 최소 공통 개선 범위 등록, [공통 조정 #68 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-7401061815) 지원 요청. 인수·실행 아직 미확인. W01 담당 책임 유지. 당시 원인 미확인 상태의 재설치 반복이나 공통 검사 완화 금지. #5723은 새 Gate가 아니라 실제 설치 실패 지원 경로.
+- 다음: 기존 보호 원장으로 당시 실패 조건 구분 또는 실제 안전 실행 조건 변경 확인→기존 3파일 선택 설치→30 READY/저장/D1/API/UI. 산식/CI/A/연구 완료 증거 재사용. 신규 수집/발표 대기 없음. 전체 40%.
+
 ## 2026-12-04 #5716 Core 재활성화 실패 — 현행 실행점
 - [#5716 실제 실패](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5716#issuecomment-7400815428), requestId 18320000-5673-4db6-9c31-202612040002, JSON/TXT 2/2 일치: FAILED / WRITER_B_CORE_REENABLE_NOT_QUIET_STOP / WRITER_B_INSTALL_STOP_RESTORED, manifest ffa96ea9fe99d10c7f09c2c880b083d098d6a4ecea82e1a7beb6aa7709f43497. 자동 재시도 false. 복원은 설치기 보고, 실제 source/config/Task 후속 확인 필요.
 - 소스 조건: writer-b/windows-guards.mjs restoreCoreAfterSourcePair의 PREPARED 경로는 enabled=false, state 1/3, instances/relatedProcesses/unknownProcessLines=0, cycle lock absent를 요구하며 기본 최대 3초/3표본(예약 hold 1표본). 정확한 당시 불충족 항목은 공개 영수증에 없으므로 추측으로 확정하지 않는다. 동일 설치 재요청·잠금 삭제·검사 완화 금지.
