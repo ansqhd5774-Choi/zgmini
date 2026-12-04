@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {calculateConsumptionR5,CONSUMPTION_R5,R5_WEIGHTS} from '../lib/market-score/consumption-r5.mjs';
 import {buildCmR1DomainResults} from '../lib/market-score/domain-adapter-r1.mjs';
 import {buildCompositeMarketScore} from '../lib/market-score/composite-model-r1.mjs';
-import {verifiedEconomicConsumptionScore,verifiedEconomicConsumptionChart,isEconomicConsumptionChartCurrent} from '../lib/economic-consumption-stored-display-r4.mjs';
+import {verifiedEconomicConsumptionScore,verifiedEconomicConsumptionChart,isEconomicConsumptionChartCurrent,consumptionGapGuides} from '../lib/economic-consumption-stored-display-r4.mjs';
 
 const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
 const asOf='2023-04-30';
@@ -146,4 +146,23 @@ test('economic detail page gates consumer current score and 13-point chart, reta
  assert.match(panel,/isEconomicConsumptionChartCurrent\(consumptionChart,domain,payload\?\.asOfDate,score\)/);
  assert.match(panel,/id==="growth"\?growthChart:id==="consumption"\?consumptionChart/);
  assert.match(panel,/employmentListRows\(employmentData\?\.indicators\?\?\[\]\)/);
+});
+
+test('consumption gap guides only connect actual bounding values; no numeric gap or extrapolation',()=>{
+ const points=[{date:'2025-08-01',score:null},{date:'2025-09-01',score:0},{date:'2025-10-01',score:null},{date:'2025-11-01',score:null},{date:'2025-12-01',score:100},{date:'2026-01-01',score:42},{date:'2026-02-01',score:null}];
+ const original=structuredClone(points);
+ assert.deepEqual(consumptionGapGuides(points),[{from:points[1],to:points[4]}]);
+ assert.deepEqual(points,original);
+ assert.deepEqual(consumptionGapGuides(points.slice(0,4)),[]);
+ assert.deepEqual(consumptionGapGuides([]),[]);
+});
+test('omitted internal calendar month becomes null only and gets the existing dotted guide',()=>{
+ const {domain,original}=published();
+ const missing=domain.trend[5].date;
+ domain.trend.splice(5,1);
+ const chart=verifiedEconomicConsumptionChart(domain,asOf,original.score);
+ assert.deepEqual(chart[5],{date:missing,score:null});
+ assert.deepEqual(consumptionGapGuides(chart),[{from:chart[4],to:chart[6]}]);
+ assert.equal(isEconomicConsumptionChartCurrent(chart,domain,asOf,original.score),true);
+ assert.match(panel,/gapGuides=\{id==="consumption"\?consumptionGapGuides\(chart\):undefined\}/);
 });

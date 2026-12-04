@@ -41,6 +41,9 @@ try{
    assert.equal(await list.getAttribute("aria-hidden"),"true");
    const left=page.getByRole("button",{name:"위험지표 목록 열기"});
    await left.click();
+   // React commits asynchronously; require the same visible state after one click.
+   // No extra click, skipped assertion, or fixed sleep: a lost click still fails.
+   await page.waitForFunction(()=>document.querySelector("#zg-risk-side-nav-panel")?.getAttribute("aria-hidden")==="false",null,{timeout:5000});
    assert.equal(await list.getAttribute("aria-hidden"),"false");
    await page.waitForFunction(()=>{const b=document.querySelector("#zg-risk-side-nav-panel")?.getBoundingClientRect();return Boolean(b&&b.left>=0&&b.right<innerWidth);},null,{timeout:5000});
    let b=await list.boundingBox();

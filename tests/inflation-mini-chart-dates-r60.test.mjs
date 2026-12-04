@@ -47,3 +47,14 @@ test('source component uses tested geometry and preserves existing SVG contracts
  assert.match(src,/viewBox=\{`0 0 \$\{WIDTH\} \$\{HEIGHT\}`\}/);
  assert.match(src,/<path className="inflation-mini-chart-line"/);
 });
+
+test('opt-in dotted mini guides span only explicitly bounded breaks with the same geometry',()=>{
+ const points=[row('2025-09-01',0),row('2025-11-01',100,true),row('2025-12-01',42)];
+ const original=structuredClone(points);
+ const solid=inflationMiniChartPath(points);
+ const [a,b]=solid.match(/M[0-9.]+ [0-9.]+/g);
+ assert.equal(inflationMiniChartPath(points,true),a+' L'+b.slice(1));
+ assert.deepEqual(points,original);
+ assert.equal(inflationMiniChartPath(points.slice(1),true),'');
+ assert.equal(inflationMiniChartPath([row('2025-09-01',0),row('2025-10-01',100)],true),'');
+});
