@@ -73,6 +73,10 @@ PR [#1974](https://github.com/ansqhd5774-Choi/zgmini/pull/1974) Main 29b0f197310
 
 [#5943 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5943#issuecomment-7427471383), source 80e5cf7fbc07a595a6d793fd391cecd7801ac7e3, resultSha256 fbd6577e2f4fb2e26b63b2484e7161eacab137fe5fb5e7eaa9a82c120ea6e212, private blob aab34711f6d6be35d1cfda9d244dbf3ebd7d1700 확인. 3개 마진 각각 분기 11/11·연간 3/3, 두 재무상태 비율 각각 12/12, 총 66/66 유효, 누락 0. 최신값 D077과 일치. #5943 completed 종료. [PR #1987](https://github.com/ansqhd5774-Choi/zgmini/pull/1987) 기존 차트 선택 목록에 검증된 비율 5개만 연결, % 단위·계산값 사선·산식·SEC 출처, 원래 12개 데이터/차트 구조 보존. 비율 시리즈는 기존 공개 SEC 입력의 표시용 계산이며 D1 신규 쓰기/Writer 설치/공급자 호출/점수 없음. 비율의 전년 비교는 현재 추가하지 않음. UI 선택 표시 SSR 회귀 1개 추가. 최신 head 7d668c59f2f34551c77eda89c5db9094c5f24ce8 CI 대기(47449820001,47449820015,47449820020). 이전 head Node CI cancelled, 이전 성공으로 대체하지 않음. 실제 브라우저 조작 미검증, Main 미병합. 재무비율 75% (실자료·계산·UI 구현, CI/운영 미완료). 다음 정확 head CI 및 변경 범위 확인, 병합 후 공개 화면 검증. 전체 30% 확인 하한.
 
+## D079 — 재무비율 Main 병합 완료 (2026-12-05 KST)
+
+[PR #1987](https://github.com/ansqhd5774-Choi/zgmini/pull/1987) exact head 7d668c59f2f34551c77eda89c5db9094c5f24ce8 CI 3/3 PASS (Node 47449820020, CodeQL 47449820015, Secret 47449820001). Main squash 67c35beb04d1ab5a21238b7993f5371c32a989f7, behind=0, 변경 4개 blob 모두 일치. 기존 공개 시계열로 비율 5개 계산·선택 표시, #5943 실자료 66/66 PASS 재사용. 기존 Writer/D1/신규 수집 변경 없음. Main push Production SEO Health 47450469830 등 진행 중; 자동배포 exact Version/비율 선택 화면 미검증. 이전 Cloudflare 조회 #5931은 해당 시점 SUMMARY_ONLY이며 이번 신규 배포 증거로 재사용하지 않는다. 기존 사용자 캡처의 11막대 매출 차트 정상 표시 증거는 유지하되 성장성/비율 화면 및 조작까지 확대하지 않는다. 비율 개발 3/4(75% 이상, 병합 완료·운영 확인 남음), 시계열 90%, 성장성 75%, 전체 30% 확인 하한 유지. 다음 단계: Main push 결과 및 기존 공식 Cloudflare 조회로 실제 배포 확인, 사용자 제공 화면 또는 검증된 무료 경로로 비율 선택 확인. 독립 후속 개요/공시 정보는 #5840 확보 자료 및 기존 SEC 원본 범위만 조사; 전체 종목 매칭, 새 수집, 가격 공개, 평가 점수 임의 확정 금지.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
