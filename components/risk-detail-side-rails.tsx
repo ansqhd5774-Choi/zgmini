@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {
  Activity,BarChart3,ChartNoAxesCombined,ChevronRight,CircleDollarSign,
  Layers3,Menu,ShieldAlert,TrendingDown,WalletCards,X,Zap
@@ -19,16 +19,22 @@ const RISK_ICON={
  supplyShockSafety:Zap,
 } as const;
 const WIDE_QUERY="(min-width: 1650px)";
+function subscribeWide(notify:()=>void){
+ const media=window.matchMedia(WIDE_QUERY);
+ media.addEventListener("change",notify);
+ return()=>media.removeEventListener("change",notify);
+}
+const getWide=()=>window.matchMedia(WIDE_QUERY).matches;
+const getServerWide=()=>null;
 
 export default function RiskDetailSideRails({pathname}:{pathname:string}){
- const [mediaWide,setWide]=useState<boolean|null>(null);
+ const mediaWide=useSyncExternalStore<boolean|null>(subscribeWide,getWide,getServerWide);
  const wide=mediaWide===true;
  const [leftOpen,setLeftOpen]=useState(false);
  const leftButton=useRef<HTMLButtonElement>(null);
  useEffect(()=>{
   const media=window.matchMedia(WIDE_QUERY);
-  const update=()=>{setWide(media.matches);setLeftOpen(false);};
-  setWide(media.matches);
+  const update=()=>setLeftOpen(false);
   media.addEventListener("change",update);
   return()=>media.removeEventListener("change",update);
  },[]);
