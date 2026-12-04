@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {read,save} from './d1.mjs';
-import {readIonqFilingCandidate} from '../research/ionq-filing-candidate.mjs';
+import {readIonqFilingCandidate} from '../../lib/ionq-filing-candidate.mjs';
 import {IONQ_PUBLIC_KEY,projectIonqFiling,parseIonqPublic,compareIonqFilings} from '../../lib/ionq-filing-public.mjs';
 const SELECT='SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=?';
 const INSERT='INSERT INTO market_public_snapshots_v1(snapshot_key,body,stored_at) VALUES(?,?,?) ON CONFLICT(snapshot_key) DO NOTHING';
