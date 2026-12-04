@@ -38,7 +38,7 @@ export function UsMarketSelector({active,nasdaqReady,dowReady,russellReady,score
    aria-pressed={active.includes(id)}
    disabled={(id==='russell'&&!russellReady)||(id==='nasdaq'&&!nasdaqReady)||(id==='dow'&&!dowReady)}
    onClick={()=>{if(id==='usa'||(id==='nasdaq'&&nasdaqReady)||(id==='dow'&&dowReady)||(id==='russell'&&russellReady))onChange(id);}}>
-   <span className={styles.dot} aria-hidden="true" style={{'--market-dot':color} as CSSProperties}/><span>{label}<span className={styles.score} data-market-score>{formatted??'—'}</span></span>
+   <span className={styles.dot} aria-hidden="true" style={{'--market-dot':color} as CSSProperties}/><span className={styles.label}><span data-market-label>{label}</span><span className={styles.score} data-market-score><span data-market-score-text>{formatted??'—'}</span></span></span>
   </button></Fragment>})}
  </div>;
 }
