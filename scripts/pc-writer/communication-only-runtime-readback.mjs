@@ -57,3 +57,18 @@ export function inspectCommunicationRuntime(base,{afterUtc}={}){
  const allowedDelivery=['WINDOW_STARTED','WINDOW_ALREADY_OPEN','WINDOW_FAILED','WINDOW_STATE_UNKNOWN','PLATFORM_UNSUPPORTED'];
  return {stateRead:state.status,logRead:log.status,statusRead:status.status,communicationVersion:s.communicationVersion??null,legacyCount:Object.keys(s.legacyActive??{}).length,activeCount:activeEntries.length,activeTransportOnly,textMatches,logTailTruncated:log.tailTruncated??false,logRowsTruncated:log.rowsTruncated??false,taggedRecords:tagged,actualRequests:requests,firstObservation:first===null?null:new Date(first).toISOString(),lastObservation:last===null?null:new Date(last).toISOString(),counts,knownEndpoints:latest.size,reflected,pending,mismatch,transitionCounts,delivery:delivery.status==='OBSERVED'&&delivery.value?.at>=after&&allowedDelivery.includes(delivery.value.status)?delivery.value.status:null,checks:[{id:'readback',stateObserved:state.status==='OBSERVED',logObserved:log.status==='OBSERVED',newScope:s.communicationVersion===1,actualTransport:tagged>0&&requests>0,activeTransportOnly,textMatches,reflectedAll:latest.size>0&&pending===0&&mismatch===0}]};
 }
+
+ // Diagnose the exact log reader condition without returning paths or contents.
+ export function inspectCommunicationExecution(base,{afterUtc}={}){
+  const after=Date.parse(afterUtc);
+  const probe=name=>{
+   try{const p=path.join(base,name),s=fs.lstatSync(p);return {status:'PRESENT',file:s.isFile(),directory:s.isDirectory(),symlink:s.isSymbolicLink(),bytes:s.size,modifiedAt:new Date(s.mtimeMs).toISOString()};}
+   catch(e){return {status:'UNAVAILABLE',code:['ENOENT','EACCES','EPERM','ERR_ACCESS_DENIED'].includes(e.code)?e.code:'OTHER'};}
+  };
+  const receipt=name=>{const p=probe(name),v=readSmall(base,name,JSON.parse),x=v.value??{},at=Date.parse(x.at??'');return {...p,read:v.status,at:Number.isFinite(at)?new Date(at).toISOString():null,afterInstallClaim:Number.isFinite(at)&&at>=after,source:/^[a-f0-9]{40}$/.test(x.source??'')?x.source:null,statusCode:/^[A-Z0-9_]{1,80}$/.test(x.status??'')?x.status:null,collectionExit:Number.isInteger(x.collection?.status)?x.collection.status:null};};
+  const log=probe('provider-endpoint-events.jsonl');
+  let parent,fd,readTest;
+  try{const s=fs.lstatSync(base);parent={directory:s.isDirectory(),symlink:s.isSymbolicLink()};}catch(e){parent={code:e.code==='ERR_ACCESS_DENIED'?'ERR_ACCESS_DENIED':'OTHER'};}
+  if(log.status==='PRESENT'&&log.file&&!log.symlink&&log.bytes>0)try{fd=fs.openSync(path.join(base,'provider-endpoint-events.jsonl'),'r');const st=fs.fstatSync(fd),buf=Buffer.alloc(1);readTest={bytes:fs.readSync(fd,buf,0,1,st.size-1)};}catch(e){readTest={code:['ENOENT','EACCES','EPERM','ERR_ACCESS_DENIED'].includes(e.code)?e.code:'OTHER'};}finally{if(fd!==undefined)try{fs.closeSync(fd)}catch{}}
+  return {parent,log,readTest:readTest??null,alert:receipt('data-alert-state.json'),collection:receipt('local-collection-last-run.json'),cycle:receipt('local-cycle-last-run.json'),checks:[{id:'execution'}]};
+ }
