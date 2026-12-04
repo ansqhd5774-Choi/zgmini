@@ -1,5 +1,6 @@
 'use client';
 import {useState} from 'react';
+import {compareIonqHistoryPoint} from '../../../lib/ionq-history-comparison.mjs';
 type Source={accession:string;filed:string;form:string;start:string|null;end:string;value:number};
 type Point={start:string|null;end:string;value:number|null;method:string;reason?:string;sources:Source[]};
 type Mode='quarterly'|'annual'|'cumulative'|'points';
@@ -11,6 +12,7 @@ const modes=(s:HistorySeries):Mode[]=>s.kind==='balance'||s.kind==='cover'?['poi
 const display=(v:number|null,unit:string)=>v===null?'—':new Intl.NumberFormat('ko-KR',{maximumFractionDigits:unit==='USD/shares'?2:0}).format(v)+(unit==='shares'?'주':unit==='USD/shares'?' USD/주':' USD');
 const sec=(a:string)=>'https://www.sec.gov/Archives/edgar/data/1824920/'+a.replace(/-/g,'')+'/'+a+'-index.htm';
 const period=(p:Point,mode:Mode)=>mode==='annual'?p.end.slice(0,4):mode==='quarterly'||mode==='cumulative'?p.end.slice(0,4)+' Q'+Math.ceil(Number(p.end.slice(5,7))/3):p.end;
+const comparisonStatus:Record<string,string>={POSITIVE_TURNAROUND:'양수 전환',NEGATIVE_TURNAROUND:'음수 전환',NEGATIVE_NARROWED:'음수 규모 축소',NEGATIVE_WIDENED:'음수 규모 확대',UNCHANGED_NEGATIVE:'변화 없음',UNCHANGED_ZERO:'변화 없음',ZERO_OR_SIGN_BOUNDARY:'기준값 0 또는 부호 경계',MISSING:'비교 자료 없음'};
 export default function IonqHistory({history}:{history:HistoryData}){
  const [id,setId]=useState('revenue'),[selected,setSelected]=useState<Mode>('quarterly');
  const [active,setActive]=useState<string|null>(null);
@@ -18,6 +20,7 @@ export default function IonqHistory({history}:{history:HistoryData}){
  if(!series)return null;
  const available=modes(series),mode=available.includes(selected)?selected:available[0],points=series[mode];
  const focus=points.find(p=>p.end===active)??points.filter(p=>p.value!==null).at(-1)??points.at(-1);
+ const comparison=compareIonqHistoryPoint(series,mode,focus);
  const valid=points.flatMap(p=>p.value===null?[]:[p.value]);
  const min=Math.min(0,...valid),max=Math.max(0,...valid),range=max-min||1;
  const width=720,height=220,left=72,right=12,top=12,bottom=40,plotW=width-left-right,plotH=height-top-bottom;
@@ -43,5 +46,12 @@ export default function IonqHistory({history}:{history:HistoryData}){
   <div className="zg-ionq-history-detail"><label>기준 기간 <select value={focus?.end??''} onChange={e=>setActive(e.target.value)}>{points.map(p=><option key={p.end} value={p.end}>{period(p,mode)}</option>)}</select></label>
    {focus&&<><strong>{display(focus.value,series.unit)}</strong><span>{focus.method==='MISSING'?'직접 공시 또는 검증 자료 없음':focus.method==='DERIVED_DIFFERENCE'?'누적자료 차분 계산':'직접 공시'}</span><div>{focus.sources.map((s,i)=><a key={i} href={sec(s.accession)}>SEC {s.form} ({s.filed})</a>)}</div></>}
   </div>
+  {comparison&&<div className="zg-ionq-history-comparison">
+   <span>{mode==='annual'?'전년 대비':'전년 동기 대비'} ({comparison.previous.end})</span>
+   <span>전기 {display(comparison.previous.value,series.unit)}</span>
+   <strong>{comparison.delta===null?'—':(comparison.delta>0?'+':'')+display(comparison.delta,series.unit)}</strong>
+   <strong>{comparison.percent===null?(comparisonStatus[comparison.status]??'—'):(comparison.percent>0?'+':'')+comparison.percent.toFixed(2)+'%'}</strong>
+   <div>{(comparison.previous.sources??[]).map((s:Source,i:number)=><a key={i} href={sec(s.accession)}>전기 SEC {s.form} ({s.filed})</a>)}</div>
+  </div>}
  </section>;
 }
