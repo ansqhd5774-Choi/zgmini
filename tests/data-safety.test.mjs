@@ -76,3 +76,21 @@ test('market validation diagnostics retain domain IDs and branch, never raw scor
   assert(!JSON.stringify(e.marketValidation).includes('private-token-example'));return true;
  });
 });
+
+test('Writer records legacy assertion diagnostics without replacing operating validator',()=>{
+ const source=fs.readFileSync(new URL('../scripts/pc-writer/run-local.mjs',import.meta.url),'utf8');
+ const start=source.indexOf(' try{assertCompleteMarket(body);}catch(error){');
+ const end=source.indexOf('\n await marketOperationalStore(core).writeScore(body,now);',start);
+ assert(start>=0&&end>start);
+ // Execute the actual isolated local validation boundary with an older validator.
+ const run=new Function('assertCompleteMarket','body','report',source.slice(start,end));
+ const body={overall:{status:'PARTIAL',score:null},domains:DOMAIN_WEIGHTS.map(d=>({id:d.id,status:d.id==='inflation'?'PARTIAL':'READY',score:d.id==='inflation'?null:0}))};
+ const report={};
+ const failure=Error('MARKET_REQUIRED_SCORE_MISSING');
+ assert.throws(()=>run(()=>{throw failure},body,report),e=>e===failure);
+ assert.equal(report.marketValidation.branch,'LEGACY_ASSERTION_REJECTED');
+ assert.deepEqual(report.marketValidation.issues,[{id:'inflation',reason:'NOT_READY'}]);
+ assert.equal(report.marketValidation.overallReady,false);
+ const good={};run(()=>{},body,good);assert.deepEqual(good,{});
+ const unrelated={};const other=Error('private-token-example');assert.throws(()=>run(()=>{throw other},body,unrelated),e=>e===other);assert.deepEqual(unrelated,{});
+});
