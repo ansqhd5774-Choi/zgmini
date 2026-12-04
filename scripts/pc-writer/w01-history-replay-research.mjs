@@ -1,0 +1,84 @@
+// Actual stored-vintage replay, no provider or operational writes.
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {gunzipSync} from 'node:zlib';
+import {DatabaseSync} from 'node:sqlite';
+import {previewInflation19,summarize} from './inflation-causal-public-preview-r1.mjs';
+import {previewInflationCandidates7,projectInflationCandidate7Row} from './inflation-causal-candidates-public-7-preview-r1.mjs';
+import {loadStoredInflationSeries} from '../../worker/inflation-history-reader.mjs';
+import {INFLATION_CAUSAL_19} from '../../lib/inflation-causal-public-catalog.mjs';
+import {INFLATION_CANDIDATES_7} from '../../lib/inflation-causal-candidates-public-7-catalog.mjs';
+import {INFLATION30_WEIGHTS} from '../../lib/market-score/inflation30-v1.mjs';
+import {normalizeInflation30InputsV2,selectInflation30SnapshotsAsOf} from '../../lib/market-score/inflation30-inputs-v2.mjs';
+const sha=b=>createHash('sha256').update(b).digest('hex');
+const LEGACY={corePce:'PCEPILFE',coreCpi:'CPILFESL',cpi:'CPIAUCSL',inflationExpectations:'EXPINF5YR',headlinePce:'PCEPI'};
+const PIT={'1':'MCOILWTICO','12':'CES0500000003','13':'ECIALLCIV','14':'PRS85006111','19':'IREXFUELS'};
+const validTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+export async function replayW01History(root,asOf){
+ const now=Date.parse(asOf+'T23:59:59.999Z'),first='2025-12-04';
+ const native=new DatabaseSync(path.join(root,'storage','core.sqlite'),{readOnly:true});
+ const histories={},current={},warnings={},remember=row=>{
+  if(!row||!validTime(row.sourceStoredAt)||!Array.isArray(row.observations))return;
+  const list=histories[row.id]??=[];
+  if(!list.some(x=>JSON.stringify(x)===JSON.stringify(row)))list.push(row);
+ };
+ const capture=row=>{current[row.id]=row;remember(row);};
+ const db={prepare:sql=>({bind:(...args)=>({first:async()=>native.prepare(sql).get(...args)??null})})};
+ try{
+  native.exec('BEGIN');
+  // Exact existing preview contracts, sharing this read transaction.
+  previewInflation19(root,{now,onStoredHistory:capture,openDb:()=>({prepare:sql=>native.prepare(sql),exec:sql=>{if(sql!=='PRAGMA query_only=ON')throw Error('READ_SCOPE');},close(){}})});
+  previewInflationCandidates7(root,{now,onStoredHistory:capture});
+  for(const [id,dataset] of Object.entries(PIT)){
+   const meta=INFLATION_CAUSAL_19.find(m=>m.id===id);
+   const snapshots=native.prepare("SELECT snapshot_sha256,retrieved_at,history_mode,row_count,chunk_hashes_json,provenance_json FROM api_history_snapshots_v1 WHERE provider='FRED' AND dataset=? AND history_mode='INITIAL_RELEASE_ONLY' AND retrieved_at<=? ORDER BY retrieved_at LIMIT 100").all(dataset,new Date(now).toISOString());
+   for(const s of snapshots)try{
+    const chunks=JSON.parse(s.chunk_hashes_json),provenance=JSON.parse(s.provenance_json);
+    if(!Array.isArray(chunks)||!chunks.length||chunks.length>100||sha(JSON.stringify({schemaVersion:1,provider:'FRED',dataset,provenance,chunks}))!==s.snapshot_sha256)throw Error('MANIFEST');
+    const rows=[];for(const h of chunks){
+     const c=native.prepare("SELECT payload_json,row_count FROM api_history_chunks_v1 WHERE provider='FRED' AND dataset=? AND chunk_sha256=?").get(dataset,h);
+     if(!c||sha(c.payload_json)!==h)throw Error('CHUNK');
+     const p=JSON.parse(c.payload_json);if(!Array.isArray(p)||p.length!==c.row_count)throw Error('COUNT');rows.push(...p);
+    }
+    if(rows.length!==s.row_count)throw Error('TOTAL');
+    summarize(meta,rows.filter(r=>validTime(r.availableAt)&&Date.parse(r.availableAt)<=Date.parse(s.retrieved_at)),s.retrieved_at,{captureHistory:remember});
+   }catch{warnings[id]=(warnings[id]??0)+1;}
+  }
+  // Existing macro batches retain original stored_at; never use observation date as vintage.
+  for(const s of native.prepare("SELECT body,stored_at FROM market_input_batches_v1 WHERE batch_key LIKE 'macro:%' AND stored_at<=? ORDER BY stored_at LIMIT 370").all(now))try{
+   const doc=JSON.parse(s.body.startsWith('gzip:')?gunzipSync(Buffer.from(s.body.slice(5),'base64'),{maxOutputLength:30000000}).toString('utf8'):s.body);
+   for(const [id,dataset] of [['18','DTWEXBGS']]){
+    const meta=INFLATION_CAUSAL_19.find(m=>m.id===id);
+    summarize(meta,doc.series?.[dataset],Number(s.stored_at),{captureHistory:remember});
+   }
+  }catch{warnings.macro=(warnings.macro??0)+1;}
+  // Candidate parsed backups are content-addressed and retain original stored timestamp.
+  const dir=path.join(root,'inflation-causal-candidates-r1','backups');
+  for(const name of fs.readdirSync(dir).slice(0,2000)){
+   const match=name.match(/^bls-cpi-ppi3-([a-f0-9]{64})\.json$/);if(!match)continue;
+   try{const file=path.join(dir,name),st=fs.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||st.size>8000000)throw Error('FILE');
+    const bytes=fs.readFileSync(file);if(sha(bytes)!==match[1])throw Error('HASH');
+    const doc=JSON.parse(bytes.toString('utf8'));
+    for(const meta of INFLATION_CANDIDATES_7.filter(m=>['22','23','24'].includes(m.id)))projectInflationCandidate7Row(meta,doc,{now,captureHistory:remember});
+   }catch{warnings.backup=(warnings.backup??0)+1;}
+  }
+  const allIds=[...Object.keys(INFLATION30_WEIGHTS),'headlinePce'];
+  const nonLegacy=allIds.filter(id=>!Object.hasOwn(LEGACY,id));
+  const coverage=Object.fromEntries(nonLegacy.map(id=>[id,{count:histories[id]?.length??0,earliest:histories[id]?.map(r=>r.sourceStoredAt).sort()[0]??null,latest:histories[id]?.map(r=>r.sourceStoredAt).sort().at(-1)??null}]));
+  const result=[],missingCounts={},unavailableByDay=[];
+  for(let t=Date.parse(first+'T00:00:00Z');t<=Date.parse(asOf+'T00:00:00Z');t+=86400000){
+   const day=new Date(t).toISOString().slice(0,10),cutoff=t+86400000-1;
+   const selected=selectInflation30SnapshotsAsOf(histories,cutoff);
+   const missing=nonLegacy.filter(id=>!selected[id]);
+   if(missing.length){for(const id of missing)missingCounts[id]=(missingCounts[id]??0)+1;result.push({date:day,score:null});continue;}
+   const legacy=await loadStoredInflationSeries(db,{asOf:day});
+   for(const [id,dataset] of Object.entries(LEGACY))if(legacy.snapshots[dataset]?.historyMode==='CURRENT_VINTAGE_ONLY')selected[id]={id,series:dataset,sourceStoredAt:legacy.snapshots[dataset].retrievedAt,observations:legacy.series[dataset]};
+   const calc=normalizeInflation30InputsV2({sources:selected,asOf:day,now:cutoff});
+   result.push({date:day,score:calc.result.status==='READY'?calc.result.score:null});
+   if(calc.result.status!=='READY')unavailableByDay.push({date:day,missing:calc.result.missingFactors,reasons:calc.reasons});
+  }
+  const valid=result.filter(x=>x.score!==null);
+  return {asOf,coverage,warnings,missingCounts,unavailableByDay,slots:result.length,validCount:valid.length,valid,checks:[1],operationalWrites:0};
+ }finally{native.close();}
+}
