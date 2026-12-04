@@ -2,7 +2,7 @@
 // invoke a provider, mutate alert state, launch a popup, or return raw records.
 import fs from 'node:fs';
 import path from 'node:path';
-import {readProviderEndpointEvents,safeCommunicationPaths} from './provider-endpoint-fingerprint.mjs';
+import {safeCommunicationPaths} from './provider-endpoint-fingerprint.mjs';
 const endpoint=/^[a-z0-9.-]+:[a-f0-9]{32}$/;
 function readSmall(base,file,parse){
  try{
@@ -25,7 +25,13 @@ export function inspectCommunicationRuntime(base,{afterUtc}={}){
  delivery=readSmall(base,'data-alert-delivery.json',JSON.parse);
  if(!Number.isFinite(after))throw Error('INVALID_OBSERVATION_START');
  const s=state.value??{},seen=s.communicationSeen??{},active=s.active??{},events=Array.isArray(s.events)?s.events:[];
- const log=readProviderEndpointEvents(base),latest=new Map(),counts={OK:0,FAILED:0,UNKNOWN:0};
+ // The research ACL grants the exact log leaf, not its parent directory.
+ // Use the existing authorized leaf reader; never broaden readPaths or alter ACLs.
+ const leaf=readSmall(base,'provider-endpoint-events.jsonl',s=>s);
+ const complete=typeof leaf.value==='string'&&leaf.value.endsWith('\n');
+ const rows=complete?leaf.value.trimEnd().split(/\r?\n/):[];
+ const log={status:leaf.status==='OBSERVED'&&!complete?'LOG_INCOMPLETE':leaf.status,lines:rows.slice(-16000),tailTruncated:false,rowsTruncated:rows.length>16000};
+ const latest=new Map(),counts={OK:0,FAILED:0,UNKNOWN:0};
  let tagged=0,requests=0,first=null,last=null;
  for(const line of log.status==='OBSERVED'?log.lines:[]){
   let e;try{e=JSON.parse(line)}catch{continue}
