@@ -46,8 +46,8 @@ test('retired Alpaca ETF health cannot be revived by a historical success or fai
 
 test('feed event retains fixed reason but not arbitrary text and remains compatible with old reports',()=>{
  const base=fs.mkdtempSync(path.join(os.tmpdir(),'feed-reason-'));try{
- appendCollectionEvent(base,{at:new Date(now).toISOString(),feeds:[{key:'market-data',status:'FAILED',reason:'FEED_REQUIRED_INPUT_MISSING',raw:'private-token-example'},{key:'core-pce',status:'FAILED',reason:'private-token-example'},{key:'fear-greed',status:'COMPLETE'}]});
+ appendCollectionEvent(base,{at:new Date(now).toISOString(),feeds:[{key:'market-data',status:'FAILED',reason:'FEED_REQUIRED_INPUT_MISSING',targets:['corePce','private-token-example','corePce'],raw:'private-token-example'},{key:'core-pce',status:'FAILED',reason:'private-token-example'},{key:'fear-greed',status:'COMPLETE'}]});
  const raw=fs.readFileSync(path.join(base,'collection-events.jsonl'),'utf8');assert(!raw.includes('private-token-example'));
- assert.deepEqual(JSON.parse(raw).feeds,[{key:'market-data',status:'FAILED',reason:'FEED_REQUIRED_INPUT_MISSING'},{key:'core-pce',status:'FAILED'},{key:'fear-greed',status:'COMPLETE'}]);
+ assert.deepEqual(JSON.parse(raw).feeds,[{key:'market-data',status:'FAILED',reason:'FEED_REQUIRED_INPUT_MISSING',targets:['corePce']},{key:'core-pce',status:'FAILED'},{key:'fear-greed',status:'COMPLETE'}]);
  }finally{fs.rmSync(base,{recursive:true,force:true})}
 });
