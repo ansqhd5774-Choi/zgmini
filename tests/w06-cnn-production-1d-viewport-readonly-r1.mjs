@@ -123,6 +123,8 @@ async function observeMarketSelection(page,context,viewport){
   const reasons=['STORED_DATA_MISSING','STORED_DATA_INVALID','STORED_DATA_STALE'];
   out.api={httpStatus:response.status(),status:known.includes(body?.status)?body.status:null,
    reason:reasons.includes(body?.reason)?body.reason:null,
+   revision:['NASDAQ_ETF_FG_R2','NASDAQ_ETF_FG_GF_R1'].includes(body?.revision)?body.revision:null,
+   validPoints:Array.isArray(body?.history)?body.history.filter(p=>typeof p?.score==='number'&&Number.isFinite(p.score)&&p.score>=0&&p.score<=100).length:null,
    observationDate:/^\d{4}-\d{2}-\d{2}$/.test(body?.observationDate??'')?body.observationDate:null,
    score:typeof body?.score==='number'&&Number.isFinite(body.score)&&body.score>=0&&body.score<=100?body.score:null,
    points:Array.isArray(body?.history)?body.history.length:null};
@@ -224,7 +226,7 @@ async function observeMarketSelection(page,context,viewport){
   const response=await context.request.get(base+'/api/fear-greed/dow',{timeout:10000,headers:{'cache-control':'no-cache'}});
   let body=null;try{body=await response.json();}catch{}
   out.dowApi={httpStatus:response.status(),status:body?.status==='READY'?'READY':body?.status==='UNAVAILABLE'?'UNAVAILABLE':null,
-   revision:body?.revision==='DOW_ETF_FG_R1'?body.revision:null,
+   revision:['DOW_ETF_FG_R1','DOW_ETF_FG_GF_R1'].includes(body?.revision)?body.revision:null,
    observationDate:/^\d{4}-\d{2}-\d{2}$/.test(body?.observationDate??'')?body.observationDate:null,
    score:typeof body?.score==='number'&&body.score>=0&&body.score<=100?body.score:null,
    points:Array.isArray(body?.history)?body.history.length:null,
@@ -232,7 +234,7 @@ async function observeMarketSelection(page,context,viewport){
   const russellResponse=await context.request.get(base+'/api/fear-greed/russell',{timeout:10000,headers:{'cache-control':'no-cache'}}).catch(()=>null);
   let russellBody=null;try{russellBody=await russellResponse?.json();}catch{}
   out.russellApi={httpStatus:russellResponse?.status()??null,status:russellBody?.status==='READY'?'READY':russellBody?.status==='UNAVAILABLE'?'UNAVAILABLE':null,
-   revision:russellBody?.revision==='RUSSELL_ETF_FG_R1'?russellBody.revision:null,
+   revision:['RUSSELL_ETF_FG_R1','RUSSELL_ETF_FG_GF_R1'].includes(russellBody?.revision)?russellBody.revision:null,
    observationDate:/^\d{4}-\d{2}-\d{2}$/.test(russellBody?.observationDate??'')?russellBody.observationDate:null,
    score:typeof russellBody?.score==='number'&&russellBody.score>=0&&russellBody.score<=100?russellBody.score:null,
    points:Array.isArray(russellBody?.history)?russellBody.history.length:null,
@@ -242,8 +244,8 @@ async function observeMarketSelection(page,context,viewport){
   out.dowSelectorDisabled=await dow.count()?await dow.isDisabled():null;
   const russell=group.locator('[data-us-market="russell"]');
   out.russellSelectorDisabled=await russell.count()?await russell.isDisabled():null;
-  if(response.ok()&&out.dowApi.status==='READY'&&out.dowApi.revision==='DOW_ETF_FG_R1'&&out.api?.status==='READY'){
-   const russellReady=russellResponse?.ok()&&out.russellApi.status==='READY'&&out.russellApi.revision==='RUSSELL_ETF_FG_R1';
+  if(response.ok()&&out.dowApi.status==='READY'&&['DOW_ETF_FG_R1','DOW_ETF_FG_GF_R1'].includes(out.dowApi.revision)&&out.api?.status==='READY'){
+   const russellReady=russellResponse?.ok()&&out.russellApi.status==='READY'&&['RUSSELL_ETF_FG_R1','RUSSELL_ETF_FG_GF_R1'].includes(out.russellApi.revision);
    const order=russellReady?['usa','nasdaq','dow','russell']:['usa','nasdaq','dow'],colors={usa:'#fbbf24',nasdaq:'#3b82f6',dow:'#22c55e',russell:'#a855f7'};
    const groups=[['usa'],['usa','dow'],['dow'],['nasdaq','dow'],['nasdaq'],['usa','nasdaq'],['usa','nasdaq','dow']];
    if(russellReady)groups.push(['russell'],...groups.map(ids=>[...ids,'russell']));
@@ -297,6 +299,7 @@ async function observeMarketSelection(page,context,viewport){
    }
   }
  }catch(error){out.dowObservationFailure=error?.name==='TimeoutError'?'TIMEOUT':'READ_FAILED';}
+ console.log('W06_GF_API_OBSERVATION '+JSON.stringify({viewport:viewport.width,markets:Object.fromEntries([['nasdaq',out.api],['dow',out.dowApi],['russell',out.russellApi]].map(([market,api])=>[market,{revision:api?.revision??null,observationDate:api?.observationDate??null,score:api?.score??null,points:api?.points??null,validPoints:api?.validPoints??null,gfReady:api?.httpStatus===200&&api?.status==='READY'&&api?.revision===market.toUpperCase()+'_ETF_FG_GF_R1'&&api?.points===250&&api?.validPoints===250}]))}));
  console.log('W06_DOW_MARKET_SELECTION '+JSON.stringify({viewport:viewport.width,api:out.dowApi,disabled:out.dowSelectorDisabled,combinations:out.dowCombinations,failure:out.dowObservationFailure}));
  console.log('W06_RUSSELL_MARKET_SELECTION '+JSON.stringify({viewport:viewport.width,api:out.russellApi,disabled:out.russellSelectorDisabled,combinations:out.russellCombinations,failure:out.dowObservationFailure}));
  console.log('W06_MARKET_SELECTION_OBSERVATION '+JSON.stringify(out));
