@@ -376,3 +376,8 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 - [개편 전 담당 계획서 원문](https://github.com/ansqhd5774-Choi/zgmini/blob/ea8389b4bfcb70e2f5b6e731ef4bdb0a3283b9ce/docs/W01_INFLATION30_FORMULA_APPLICATION_PLAN_20261203.md) — 당시 V1/V2 계획, 산식 표, 기존 실행 이력 및 완료·실패 증거 전체를 불변 보존.
 - [#1832 이슈](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 과거 기록 및 댓글은 증거 전용. 11월 기존 완료 5/5와 71단계 원장은 별도 역사 업무이며 현행 2/5와 합산하지 않는다.
 - 이번 변경은 계획과 원장 정정뿐이며 운영 파일/산식/DB/게시 변경 또는 신규 CI 실행·설치를 수행한 것이 아니다.
+
+## 2026-12-04 #5778 실제 3파일 설치 성공 — 최신 유효 실행점
+- [#5778](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5778#issuecomment-7403690718) SUCCEEDED / WRITER_B_INSTALLED_VERIFIED, JSON/TXT 일치, 운영 SHA `d7e1a73be84f7633b4e5edb60c04b83539d1f3c1`, 후보 `2c46ac8fe8dd99c78502b795e3d7954d55482c3e`, 정확 3파일. 새 A #5775 및 #5776 effect `c76d763e68c0f94dc96e6d2e71085495990618a00893269c253ff3e77b0d2f5a`, manifest `15d9b5765f8f93ade8554e8d5815fc62f51c374f021e76e75a317c6d51feddd3`. 이전 #5716/#5739/#5771 실패 이력 및 claim 보존. 설치 반복 금지.
+- [#5781](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5781#issuecomment-7403751528) 15:41:40 KST STATE_UNKNOWN/W01_PUBLIC_V2_NOT_OBSERVED. 기존 로컬 current/day/result 보존·bytes 일치; Writer configuredSourceMatches=false, V2 local/D1/API 미관측. [#5783](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5783#issuecomment-7403787295) 실제 조회 PASS: Writer 15:31:24 KST, 이전 source `79134db95a29445547e23980784f44d41ae7e3e8`, PARTIAL #28. 신규 설치 소스의 계산 실패 근거가 아니다. 기존 #5708 #28 실자료 연구 PASS 재사용.
+- 현재 2/5(40%). 기존 Core의 신규 소스 Writer checkpoint 회수 → 실제 30 READY/로컬 저장 → D1/API/UI 일치 → 종료. 기존 허용목록에서 현재 별도 W01 Writer 강제 실행 경로 미확보; 임의 shell/Task 시작/수집 재호출/새 예약/설치 변경 금지. 같은 checkpoint 조회 반복 없이 실제 신규 실행 증거로 재개. 이전 설치 관련 지시보다 본 실행점이 우선.
