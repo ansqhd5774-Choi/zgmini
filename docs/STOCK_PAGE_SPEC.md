@@ -2,7 +2,7 @@
 
 - 관리 이슈: #1883
 - 전용 브랜치: `codex/stock-page-20261204`
-- 상태: 아이온큐 1개 카드 UI 구현; 상세 데이터/페이지 개발은 D044 현행 계획 우선
+- 상태: 아이온큐 1개 카드 및 SEC 12항목 자동 게시 운영 확인; 후속 상세 개발은 D044/D063 우선
 
 ## D044 — 현행 우선 작업 계획: 아이온큐(IONQ) 단일 기업 (2026-12-05 KST)
 
@@ -29,6 +29,12 @@
 [PR #1968](https://github.com/ansqhd5774-Choi/zgmini/pull/1968) exact HEAD 038e2856eb4a414b7251f56d0cfe8c240ca989ce CI 3/3 PASS; squash Main 46e5a2f30f388f7c4ed68a3c3d0abc3fb7e5d883, 두 변경 파일 blob 일치. [#5852 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5852#issuecomment-7423364329), resultSha256 875f12d8c67030f04d70d6697a6e7665fe2d439169c941b30336b45fb504f5be, private blob bc6338bb19a9208f517ba86ad754d6717411fe7b 일치. 12/12 available, 기존 공개 10-Q 스냅샷 수치 12/12 정확 일치, 동일 accession 0001193125-26-449829, 결산일 2026-09-30, 공시일 2026-11-05. #5852 completed 종료. 공급자 호출/운영 쓰기/게시 0. 재연구 불필요.
 
 기존 운영 페이지 /companies/ionq/의 날짜 고정 스냅샷은 보존한다. 기존 PC Writer run.mjs와 D1 client 및 market_public_snapshots_v1 테이블 재사용 방향으로, 기업 전용 단일 키/정확한 schema/실제 공시일 비교를 적용하는 최소 연결을 준비한다. 기존 market score key/만료/lease 및 E1-R5 산식·수집 주기를 수정하지 않는다. 신규 공시가 없으면 쓰기 0, 결측/충돌/이전 공시/출처 불일치 시 기존 공개본 유지. 공개 GET은 저장 결과만 조회하고 공급자 호출·계산·쓰기 없음. 공개 payload는 독립 확인된 SEC 공개 사실로 한정하며 보호 연구 wrapper/유료 원가격은 포함 금지. 현재까지 자동 게시/Writer 설치/실제 D1 쓰기 미실행. 새 예약·Controller 등록·전체 종목 매칭 금지.
+
+## D063 — 12개 SEC 항목 자동 게시 운영 완료 및 다음 상세 개발 (2026-12-05 KST)
+
+D052의 미실행 상태를 대체한다. PR #1969 Main 1a4d0a844d5c35e1829b22cde11054ba33905262, exact HEAD CI 3/3, 변경 blob 10/10. [#5869 설치 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5869#issuecomment-7424960720) installed ff606ad286255b48dca812c22808d7db52f15614, 5파일. [#5880 실행](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5880#issuecomment-7425795521) 동일 source PUBLISH, UNCHANGED_SOURCE. [#5883 게시 원장](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5883#issuecomment-7425835401) VERIFIED, 12/12 값/기간/단위 일치, accession 0001193125-26-449829, storedAt 1796420494001, bodySha256 e2d282c8cb4d8e20eabe47551e1da9e29ca2cb15a2ad885971fb02bb342b2dfd. 사용자 첨부 화면에서 D1 stored 전용 문구 영업현금흐름(누적) 및 12개 표시값 확인. fallback 문구는 영업현금흐름(9개월 누적)으로 다르다. [#5886 Cloudflare 조회](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5886#issuecomment-7425900056) PASS SUMMARY_ONLY; 활성 Version ID 독립 대조는 미확인, 사용자 화면과 소스 분기 비교로 공개 연결 확인. 최초 12개 자동 게시 세부 작업 6/6 완료. 전체 10대 메뉴 미완료로 #1883 유지.
+
+다음 상세 개발: #5840 보존된 174 관측에서 시계열 범위 대조 완료(재수집 0). 매출/영업손익/귀속 순이익/연결 순이익/기본 EPS 각 2024Q1~2026Q3의 Q1~Q3 직접 관측 9개 및 2023~2025 연간 3개. 재무상태 4항목(자산/부채/지배기업자본/현금) 각 12 결산일 관측. 영업현금흐름 12 누적/연간, 발행주식은 공시표지와 결산일 각 12개로 구분. Q4 손익/매출은 동일 회계연도 연간-9개월 누적의 출처/정정공시 정합성 검증 후 파생 가능; EPS는 연간 EPS에서 누적 EPS 차감 금지(가중평균주식수 차이). 현금흐름 단일 분기는 동일 회계연도 누적 차분 검증. 결측을 0으로 대체하지 않는다. 1차 상세 시계열 설계는 기존 자료가 있는 재무/실적 메뉴부터; 신규 공급자 호출, 기존 12항목 게시 경로 반복 설치 및 전체 종목 매칭 금지. 확정하지 않은 점수/산식은 추가하지 않는다.
 
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
