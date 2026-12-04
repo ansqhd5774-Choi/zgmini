@@ -7,6 +7,7 @@ import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,Ref
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import ChartExtremumPoint from './chart-extremum-point';
 import ChartInspectionObserver,{type ChartInspectionHandler} from './chart-inspection-observer';
+import {MarketHoverAxisDate,MarketHoverAxisTick} from './market-hover-axis-date';
 import './sector-sentiment-chart.css';
 import ChartAxisLabels from './chart-axis-labels';
 import {uniqueChartTooltipEntries} from '../lib/chart-tooltip-unique.mjs';
@@ -168,6 +169,8 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  },[showDashboardThemeScores,rankedThemeEntries,series]);
  const extrema=shownSeries.length===1?chartExtrema(visibleRows.map(row=>({date:row.date,value:row[shownSeries[0].id]}))):[];
  const heldRow=heldIndex===null?null:visibleRows[heldIndex];
+ const dateAxis=embeddedMarket&&Boolean(onInspectPoint);
+ const hoverAxisProps={heldDate:heldRow?.date??null,suppressHover:touchTooltip===false};
  const moveHeld=(clientX:number,clientY:number,element:HTMLDivElement)=>{
   const rect=element.getBoundingClientRect();
   const index=clampedChartIndex(clientX,rect.left+plotMargin.left+(mobileAxisRight?0:axisWidth),rect.width-plotMargin.left-plotMargin.right-axisWidth,visibleRows.length);
@@ -180,19 +183,20 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
    plotWidth:rect.width,plotHeight:rect.height,tooltipWidth:width,tooltipHeight:height}));
  };
  const plot=<div className="zg-sector-chart-plot" style={embeddedDays===undefined?undefined:{height:"100%",width:"100%"}} onPointerDownCapture={event=>{if(event.pointerType==='mouse'&&event.button!==0)return;heldPointer.current=event.pointerId;if(event.pointerType==='mouse')event.currentTarget.setPointerCapture(event.pointerId);moveHeld(event.clientX,event.clientY,event.currentTarget);setTouchTooltip(event.pointerType!=='mouse');if(event.pointerType==='mouse')event.preventDefault()}} onPointerUpCapture={releasePlot} onPointerCancelCapture={releasePlot} onLostPointerCapture={releasePlot} onPointerLeave={onInspectPoint?()=>{if(heldPointer.current===null)onInspectPoint(null)}:undefined} onPointerMoveCapture={event=>{if(heldPointer.current===event.pointerId){moveHeld(event.clientX,event.clientY,event.currentTarget)}else if(event.pointerType==='mouse')setTouchTooltip(null)}}>
-   {heldRow&&<div ref={heldTooltipRef} className="zg-sector-held-tooltip" style={{left:heldPosition.x,top:heldPosition.y}}><SectorTooltipCard date={heldRow.date} entries={shownSeries.flatMap(item=>typeof heldRow[item.id]==='number'&&Number.isFinite(heldRow[item.id])?[{id:item.id,name:item.name,color:item.color,score:Number(heldRow[item.id])}]:[])}/></div>}
+   {heldRow&&!dateAxis&&<div ref={heldTooltipRef} className="zg-sector-held-tooltip" style={{left:heldPosition.x,top:heldPosition.y}}><SectorTooltipCard date={heldRow.date} entries={shownSeries.flatMap(item=>typeof heldRow[item.id]==='number'&&Number.isFinite(heldRow[item.id])?[{id:item.id,name:item.name,color:item.color,score:Number(heldRow[item.id])}]:[])}/></div>}
    {!rows.length&&<ChartAxisLabels ticks={[0,25,50,75,100]} top={2.15} bottom={97.85} left={4.67}/>}
    {!rows.length?<svg className="zg-chart-empty-svg" width="100%" height="100%" viewBox="0 0 600 280" preserveAspectRatio="none" role="img" aria-label={`${title} 차트, 0부터 100점 축`}><rect x="36" y="6" width="552" height="268" fill="#071a27"/>{[0,25,50,75,100].map(value=>{const y=274-value*2.68;return <g key={value}><line x1="36" x2="588" y1={y} y2={y} stroke={value===50?'#64748b':'#25465a'} strokeDasharray="3 5"/><text x="28" y={y+4} textAnchor="end" fontSize="11" fill="#9db0c2">{value}</text></g>})}</svg>:<ResponsiveContainer width="100%" height="100%">
     <LineChart data={visibleRows} margin={plotMargin}>
      <CartesianGrid vertical={false} stroke="#25465a" strokeDasharray="3 5"/>
-     <XAxis dataKey="date" stroke={embeddedMarket?undefined:"#9db0c2"} fontSize={embeddedMarket?9:11} {...(embeddedMarket?{tick:{fill:"var(--zg-text-meta,#a8bcd0)",fontSize:9},tickMargin:5}:{})} axisLine={false} tickLine={false} tickFormatter={date=>String(date).slice(5)} minTickGap={36}/>
+     <XAxis dataKey="date" stroke={embeddedMarket?undefined:"#9db0c2"} fontSize={embeddedMarket?9:11} {...(embeddedMarket?{tick:dateAxis?<MarketHoverAxisTick {...hoverAxisProps} formatTick={date=>date.slice(5)}/>: {fill:"var(--zg-text-meta,#a8bcd0)",fontSize:9},tickMargin:5}:{})} axisLine={false} tickLine={false} tickFormatter={date=>String(date).slice(5)} minTickGap={36}/>
      <YAxis orientation={mobileAxisRight?"right":"left"} domain={[0,100]} ticks={[0,25,50,75,100]} interval={0} axisLine={false} tickLine={false} stroke={embeddedMarket?undefined:"#9db0c2"} fontSize={embeddedMarket?9:11} {...(embeddedMarket?{tick:{fill:"var(--zg-text-meta,#a8bcd0)",fontSize:9}}:{tickMargin:5})} width={axisWidth}/>
      <ReferenceLine y={50} stroke="#64748b" strokeDasharray="3 5"/>
      <Tooltip active={heldRow||touchTooltip===false?false:undefined} offset={12} allowEscapeViewBox={{x:false,y:false}} wrapperStyle={{zIndex:20,pointerEvents:'none'}} isAnimationActive={false} cursor={{stroke:'#cbd5e1',strokeWidth:1,strokeDasharray:'3 3'}} content={({active,payload,label})=>{
        const date=active&&payload?.length?String(label):null;
        return <>{onInspectPoint&&!heldRow&&<ChartInspectionObserver date={date} onInspectPoint={onInspectPoint}/>}
-        {date!==null&&payload?.length?<SectorTooltipCard date={String(label)} entries={uniqueChartTooltipEntries(payload).flatMap(entry=>{const score=Number(entry.value);return Number.isFinite(score)&&score>=0&&score<=100?[{id:String(entry.dataKey),name:String(entry.name),color:String(entry.color??'#94a3b8'),score}]:[]})}/>:null}</>;
+        {!dateAxis&&date!==null&&payload?.length?<SectorTooltipCard date={String(label)} entries={uniqueChartTooltipEntries(payload).flatMap(entry=>{const score=Number(entry.value);return Number.isFinite(score)&&score>=0&&score<=100?[{id:String(entry.dataKey),name:String(entry.name),color:String(entry.color??'#94a3b8'),score}]:[]})}/>:null}</>;
       }}/>
+     {dateAxis&&<MarketHoverAxisDate {...hoverAxisProps}/>}
      {series.map(sector=>hasProvisional?[
       <Line key={sector.id+'-solid'} dataKey={sector.id+'__solid'} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>,
       <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={sector.name} stroke={sector.color} strokeDasharray="4 5" hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>

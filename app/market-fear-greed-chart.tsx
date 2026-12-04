@@ -52,6 +52,7 @@ export type MarketFearGreedChartProps = {
   showIsolatedPoints?: boolean;
   hideLatestPointMarker?: boolean;
   onInspectPoint?: ChartInspectionHandler;
+  axisDateOnly?: boolean;
 };
 const Renderer=lazy(()=>import('./market-fear-greed-chart-renderer'));
 export function MarketFearGreedChart(props:MarketFearGreedChartProps){

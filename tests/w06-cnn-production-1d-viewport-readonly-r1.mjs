@@ -79,7 +79,13 @@ async function observeMarketSelection(page,context,viewport){
   const read=()=>row.evaluate(el=>{
    const root=el.getBoundingClientRect();
    const buttons=[...el.querySelectorAll('[data-us-market]')];
+   const chart=el.closest('.fg-chart-slot');
+   const hover=chart?.querySelector('[data-testid="market-hover-axis-date"]');
+   const dateRect=hover?.getBoundingClientRect();
+   const ticks=[...(chart?.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick-value')??[])].filter(t=>getComputedStyle(t).visibility!=='hidden');
+   const overlaps=dateRect?ticks.filter(t=>{const r=t.getBoundingClientRect();return r.left<dateRect.right&&r.right>dateRect.left&&r.top<dateRect.bottom&&r.bottom>dateRect.top;}).length:0;
    return {date:el.getAttribute('data-inspection-date'),
+    hoverAxis:{date:hover?.getAttribute('data-hover-date')??null,text:hover?.textContent??null,overlaps,scoreTooltips:chart?.querySelectorAll('.cnn-history-tooltip').length??null},
     scores:Object.fromEntries(buttons.map(b=>[b.getAttribute('data-us-market'),b.querySelector('[data-market-score]')?.textContent??null])),
     layout:{width:root.width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,
      dividers:[...el.querySelectorAll('[data-market-divider]')].map((d,i)=>{const rect=d.getBoundingClientRect(),left=buttons[i].getBoundingClientRect(),right=buttons[i+1].getBoundingClientRect();const glyph=buttons[i].querySelector('[data-market-score-text]')?.getBoundingClientRect(),dot=buttons[i+1].querySelector('span[aria-hidden="true"]')?.getBoundingClientRect();return {width:rect.width,height:rect.height,leftGap:rect.left-left.right,rightGap:right.left-rect.right,centerError:Math.abs((rect.left+rect.right-left.right-right.left)/2),visibleLeftGap:glyph?rect.left-glyph.right:null,visibleRightGap:dot?dot.left-rect.right:null,visibleCenterError:glyph&&dot?Math.abs((rect.left+rect.right-glyph.right-dot.left)/2):null};}),

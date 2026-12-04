@@ -6,6 +6,7 @@ import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import {placeSectorHeldTooltip} from '../lib/sector-tooltip-position.mjs';
 import ChartExtremumPoint from '../components/chart-extremum-point';
 import ChartInspectionObserver,{type ChartInspectionHandler} from '../components/chart-inspection-observer';
+import {MarketHoverAxisDate,MarketHoverAxisTick} from '../components/market-hover-axis-date';
 import {
   Area,
   AreaChart,
@@ -62,6 +63,7 @@ export function MarketFearGreedChart({
   showIsolatedPoints = false,
   hideLatestPointMarker = false,
   onInspectPoint,
+  axisDateOnly=false,
 }: {
   data: MarketFearGreedChartPoint[];
   axisTicks: string[];
@@ -86,6 +88,7 @@ export function MarketFearGreedChart({
   showIsolatedPoints?: boolean;
   hideLatestPointMarker?: boolean;
   onInspectPoint?: ChartInspectionHandler;
+  axisDateOnly?: boolean;
 }) {
   const mobileAxisRight=useDashboardMobileAxis();
   const animate=useContext(MarketChartAnimationContext);
@@ -96,6 +99,8 @@ export function MarketFearGreedChart({
   const inspectionPointer=useRef<number|null>(null);
   const [heldTouch,setHeldTouch]=useState<{point:MarketFearGreedChartPoint;x:number;y:number}|null>(null);
   const touchInspecting=heldTouch!==null;
+  const dateAxis=axisDateOnly&&!timeAxis&&!compact;
+  const hoverAxisProps={heldDate:heldTouch?.point.date??null,suppressHover:touchReleased};
   // Use the same categorical-slot mapping as the embedded multi-market chart.
   // A rect in SVG defs has no rendered CSS box. Use its SVG coordinates
   // relative to the real surface, with the same margin fallback as sector.
@@ -189,7 +194,7 @@ export function MarketFearGreedChart({
     onTouchCancel={() => {releaseInspection();touchOrigin.current=null;setTouchReleased(true);setLatestTouched(false);onInspectPoint?.(null);}}
     onPointerMove={event => { if (event.pointerType === 'mouse') setTouchReleased(false); }}
   >
-    {heldTouch&&<div className="cnn-history-tooltip" role="status" style={{position:'absolute',left:heldTouch.x,top:heldTouch.y,zIndex:3,pointerEvents:'none'}}>
+    {heldTouch&&!dateAxis&&<div className="cnn-history-tooltip" role="status" style={{position:'absolute',left:heldTouch.x,top:heldTouch.y,zIndex:3,pointerEvents:'none'}}>
       <span>{formatTooltipLabel(heldTouch.point.date)}</span>
       <strong style={{color:fearGreedStateColor(heldTouch.point.score===null?'확인 불가':heldTouch.point.score<45?'공포':heldTouch.point.score<=55?'중립':'탐욕')}}>{heldTouch.point.score===null?'—':heldTouch.point.score.toFixed(1)}</strong>
     </div>}
@@ -214,7 +219,7 @@ export function MarketFearGreedChart({
         tickLine={false}
         tickMargin={5}
         tickFormatter={(value) => timeAxis?timeAxis.labels.get(Number(value))??'':axisLabels.get(String(value))??''}
-        tick={{ fill: 'var(--zg-text-meta,#a8bcd0)', fontSize: 9 }}
+        tick={dateAxis?<MarketHoverAxisTick {...hoverAxisProps} formatTick={value=>axisLabels.get(value)??''}/>: { fill: 'var(--zg-text-meta,#a8bcd0)', fontSize: 9 }}
       />
       {compact ? <YAxis orientation={mobileAxisRight?"right":"left"}
         hide
@@ -283,13 +288,14 @@ export function MarketFearGreedChart({
           const observedRange=rangeByDate.get(sourceLabel);
           return <>
             {onInspectPoint&&!touchInspecting&&<ChartInspectionObserver date={sourceLabel} score={tooltipValue} onInspectPoint={onInspectPoint}/>}
-            <div className="cnn-history-tooltip">
+            {!dateAxis&&<div className="cnn-history-tooltip">
             <span>{formatTooltipLabel(sourceLabel)}</span>
             <strong style={{color:marketScoreBands?(tooltipValue===null?'#94a3b8':tooltipValue<25?'#ef4444':tooltipValue<40?'#f59e0b':tooltipValue<60?'#94a3b8':tooltipValue<75?'#22c55e':'#10b981'):fearGreedStateColor(tooltipValue===null?'확인 불가':tooltipValue<45?'공포':tooltipValue<=55?'중립':'탐욕')}}>{tooltipValue === null ? '—' : tooltipValue.toFixed(1)}</strong>
             {observedRange&&<small>실제 수집 최저 {observedRange.low.toFixed(1)} · 최고 {observedRange.high.toFixed(1)}</small>}
-          </div></>;
+          </div>}</>;
         }}
       />
+      {dateAxis&&<MarketHoverAxisDate {...hoverAxisProps}/>}
       <Area
         type="monotone"
         dataKey="score"
@@ -319,7 +325,7 @@ export function MarketFearGreedChart({
       {extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={chartX(data[point.index].date)} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={data.map(p=>({x:chartX(p.date),value:p.score}))} count={data.length} color={color}/>}/>)}
     </AreaChart>
     </ResponsiveContainer>
-    {showLatestPointTouchTooltip&&latestTouched&&latestPoint&&
+    {!dateAxis&&showLatestPointTouchTooltip&&latestTouched&&latestPoint&&
       <div data-testid="w04-r54-latest-touch-tooltip" role="status"
         className="cnn-history-tooltip"
         style={{position:'absolute',right:10,bottom:10,zIndex:3,pointerEvents:'none'}}>

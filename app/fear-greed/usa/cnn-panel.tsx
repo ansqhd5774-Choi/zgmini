@@ -539,6 +539,7 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
         {comparisonChart??<MarketFearGreedChart
           showExtrema
           onInspectPoint={onInspectPoint}
+          axisDateOnly={Boolean(onInspectPoint)}
           showIsolatedPoints
           showLatestPointTouchTooltip
           color={fearGreedStateColor(stage)}
@@ -940,6 +941,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
         </div>:<MarketFearGreedChart
         showExtrema={showEducation?!minuteMode:true}
         onInspectPoint={showEducation?undefined:onInspectPoint}
+        axisDateOnly={!showEducation&&selectedPeriod!=="1D"}
         showIsolatedPoints={realChartPoints.length===1}
         hideLatestPointMarker={minuteMode&&realChartPoints.length>1}
         showLatestPointTouchTooltip
