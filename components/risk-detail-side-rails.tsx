@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {
  Activity,BarChart3,ChartNoAxesCombined,ChevronRight,CircleDollarSign,
  Layers3,Menu,ShieldAlert,TrendingDown,WalletCards,X,Zap
@@ -19,15 +19,22 @@ const RISK_ICON={
  supplyShockSafety:Zap,
 } as const;
 const WIDE_QUERY="(min-width: 1650px)";
+function subscribeWide(notify:()=>void){
+ const media=window.matchMedia(WIDE_QUERY);
+ media.addEventListener("change",notify);
+ return()=>media.removeEventListener("change",notify);
+}
+const getWide=()=>window.matchMedia(WIDE_QUERY).matches;
+const getServerWide=()=>null;
 
 export default function RiskDetailSideRails({pathname}:{pathname:string}){
- const [wide,setWide]=useState(false);
+ const mediaWide=useSyncExternalStore<boolean|null>(subscribeWide,getWide,getServerWide);
+ const wide=mediaWide===true;
  const [leftOpen,setLeftOpen]=useState(false);
  const leftButton=useRef<HTMLButtonElement>(null);
  useEffect(()=>{
   const media=window.matchMedia(WIDE_QUERY);
-  const update=()=>{setWide(media.matches);setLeftOpen(false);};
-  update();
+  const update=()=>setLeftOpen(false);
   media.addEventListener("change",update);
   return()=>media.removeEventListener("change",update);
  },[]);
@@ -56,7 +63,7 @@ export default function RiskDetailSideRails({pathname}:{pathname:string}){
    </nav>
   </aside>
   <div className="zg-risk-side-actions" aria-label="상세페이지 도구">
-   <button ref={leftButton} type="button" className="zg-risk-side-action is-left" aria-label={leftOpen?"위험지표 목록 닫기":"위험지표 목록 열기"} aria-controls="zg-risk-side-nav-panel" aria-expanded={leftOpen} onClick={()=>setLeftOpen(v=>!v)}><Menu size={22}/></button>
+   <button ref={leftButton} type="button" disabled={mediaWide===null} className="zg-risk-side-action is-left" aria-label={leftOpen?"위험지표 목록 닫기":"위험지표 목록 열기"} aria-controls="zg-risk-side-nav-panel" aria-expanded={leftOpen} onClick={()=>setLeftOpen(v=>!v)}><Menu size={22}/></button>
   </div>
  </div>;
 }
