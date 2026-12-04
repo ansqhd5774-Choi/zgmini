@@ -13,3 +13,19 @@
 .zg-ionq-fact dt small{display:block;font-size:10px;color:#a9bfcd;margin-top:4px}
 .zg-ionq-fact dd{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;margin:0;overflow-wrap:anywhere}
 .zg-ionq-source{margin-top:16px}
+
+.zg-ionq-history{margin-top:18px;padding:12px;border:1px solid var(--zg-border,#1d3b51);border-radius:7px;min-width:0}
+.zg-ionq-history h2{font-size:15px;margin:0}
+.zg-ionq-history-controls,.zg-ionq-history-detail{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px}
+.zg-ionq-history-controls label,.zg-ionq-history-detail label{display:flex;align-items:center;gap:6px;min-width:0}
+.zg-ionq-history-controls select,.zg-ionq-history-detail select,.zg-ionq-history-controls button{color:inherit;background:#102939;border:1px solid #345368;border-radius:4px;padding:6px;font:inherit;max-width:100%}
+.zg-ionq-history-controls [role=group]{display:flex;gap:4px;flex-wrap:wrap}
+.zg-ionq-history-controls button[aria-pressed=true]{background:#345368;border-color:#6daed1}
+.zg-ionq-history-controls button:focus-visible,.zg-ionq-history-controls select:focus-visible,.zg-ionq-history-detail select:focus-visible{outline:2px solid #a7d9f4;outline-offset:2px}
+.zg-ionq-history-unit{font-size:11px;color:#a9bfcd;margin:10px 0 0}
+.zg-ionq-history-chart{display:block;width:100%;height:auto;margin:8px 0}
+.zg-ionq-history-detail{border-top:1px solid var(--zg-border,#1d3b51);padding-top:10px}
+.zg-ionq-history-detail strong{font-size:13px;font-variant-numeric:tabular-nums}
+.zg-ionq-history-detail span{color:#a9bfcd}
+.zg-ionq-history-detail div{display:flex;flex-wrap:wrap;gap:8px}
+.zg-ionq-history-detail a{color:#a7d9f4;text-decoration:underline}
