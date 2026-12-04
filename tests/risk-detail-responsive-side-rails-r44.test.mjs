@@ -63,8 +63,10 @@ test("removing risk chat leaves both risk and dashboard content geometry unchang
 });
 
  test("risk navigation waits for media initialization without resetting an initial click",()=>{
- assert.match(rails,/useState<boolean\|null>\(null\)/);
+ assert.match(rails,/useSyncExternalStore<boolean\|null>\(subscribeWide,getWide,getServerWide\)/);
+ assert.match(rails,/const getServerWide=\(\)=>null/);
  assert.match(rails,/disabled=\{mediaWide===null\}/);
- assert.match(rails,/const update=\(\)=>\{setWide\(media\.matches\);setLeftOpen\(false\);\};\s*setWide\(media\.matches\);/);
+ assert.match(rails,/const update=\(\)=>setLeftOpen\(false\);\s*media\.addEventListener/);
+ assert.doesNotMatch(rails,/setWide\(/);
  assert.match(rails,/media\.addEventListener\("change",update\)/);
 });
