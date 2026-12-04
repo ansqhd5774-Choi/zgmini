@@ -165,6 +165,19 @@ try{
  // Validate before replacing even the local current/day snapshot or result file.
  try{assertCompleteMarket(body);}catch(error){
   if(error?.marketValidation)report.marketValidation=error.marketValidation;
+  else if(['MARKET_REQUIRED_SCORE_MISSING','MARKET_REQUIRED_TREND_MISSING'].includes(error?.message)){
+   // Older approved operating validators do not attach diagnostic metadata.
+   // Observe the rejected candidate here without replacing the validator.
+   const ids=['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','breadth','dollarFx','commodities'];
+   const domains=Array.isArray(body?.domains)?body.domains:[];
+   const valid=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100;
+   report.marketValidation={branch:error.message==='MARKET_REQUIRED_TREND_MISSING'?'TREND':'LEGACY_ASSERTION_REJECTED',
+    domainCount:domains.length,overallReady:body?.overall?.status==='READY'&&valid(body.overall.score),
+    issues:ids.flatMap(id=>{const matches=domains.filter(x=>x?.id===id);
+     if(matches.length!==1)return [{id,reason:matches.length?'DUPLICATE_DOMAIN':'DOMAIN_MISSING'}];
+     return matches[0].status!=='READY'?[{id,reason:'NOT_READY'}]:!valid(matches[0].score)?[{id,reason:'INVALID_SCORE'}]:[];
+    })};
+  }
   throw error;
  }
  await marketOperationalStore(core).writeScore(body,now);
