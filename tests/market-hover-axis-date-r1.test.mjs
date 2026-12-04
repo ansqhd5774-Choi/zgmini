@@ -36,3 +36,15 @@ test('only opted-in market charts suppress duplicated value cards, retaining ins
  assert.match(label,/!suppressHover&&active/);
  assert.match(label,/cnnUsMultiDayTooltipDate\(raw\)/);
 });
+
+test('axis date cannot reactivate from Recharts retained touch state after release',()=>{
+ const renderer=read('app/market-fear-greed-chart-renderer.tsx');
+ const comparison=read('components/sector-sentiment-chart.tsx');
+ assert.match(renderer,/suppressHover:touchReleased\|\|!mouseHover/);
+ assert.match(renderer,/dateAxis&&!mouseHover\) \? false : undefined/);
+ assert.match(renderer,/if\(dateAxis\)\{setTouchReleased\(true\);setMouseHover\(false\);\}/);
+ assert.match(renderer,/source\?\.firesTouchEvents\|\|inspectionPointer\.current!==null\|\|touchOrigin\.current/);
+ assert.match(comparison,/suppressHover:touchTooltip===false\|\|!mouseHover/);
+ assert.match(comparison,/if\(dateAxis\)setMouseHover\(false\);onInspectPoint\?\.\(null\)/);
+ assert.match(comparison,/dateAxis&&!mouseHover\)\?false:undefined/);
+});
