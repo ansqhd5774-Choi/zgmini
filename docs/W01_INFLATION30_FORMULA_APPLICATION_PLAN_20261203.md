@@ -8,7 +8,7 @@
 기존 저장 원자료 30개를 V2로 계산하여 현재·가용 과거 점수 및 기존 기간 비교·차트를 로컬 저장 → D1 → API → [기존 페이지](https://zgmini.kr/economic-indicators/inflation/)에 반영한다. 일별 2/주별 1/월별 25/분기별 2, 가중치 100%, backward as-of/PIT 및 실제 발표·가용 시각, 일간 전년 동일일 이전 최대 7일, 주간 정확 52주, 기존 월/분기·보정·직접 비교 계약을 유지한다. 이전 정상값과 V1 이력의 날짜·버전 보존. UI/문구/레이아웃/차트 표현, 공급자/수집기/예약/DB 구조/Controller/Runner/Watchdog/다른 영역/R2/DNS 변경 금지. 종합 물가 비중 8% 유지.
 
 ## 현행 체크리스트 (유일한 진행률 기준)
-**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #5934 병합, #5937 B 결과부터 재개.
+**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #5937 명세 경로 오류, #5939 정정 CI부터 재개.
 - [x] 1. V2 산식 개발 및 기존 Writer·표시 연결, 관련 회귀·정규 CI·Main 병합 완료. 기존 유효 증거 재사용.
 - [x] 2. 운영 PC 7개 파일 선택 설치 — #5544 실제 설치 성공 및 원격 영수증 일치.
 - [x] 3. 실제 기존 Writer 계산 및 로컬 V2 저장 — #5861 PASS. 가용 증거 없는 과거 점수는 null 유지.
@@ -103,6 +103,12 @@
 - #5934 CI 3/3 PASS, Main merged 3a196a497decfee30ed0f42d2216f070c097e202. 실제 효과 원문 SHA256 bdfb0c33a7fe517c2f9dbb56b99f0de2ea58b923a7a08405929b3cfc2a7823d2. #5932 보호 원장과 기존 5파일 후보 연결.
 - [#5937](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5937) 독립 B 단회 요청, requestId 18320000-5932-4db6-9c31-202612050001, preimage #5932, 기존 3라벨 및 정확 효과 digest. #5930 소모 ID 재사용 없음. 기존 승인 범위·불변 후보 6abd92b5e5639cec7dafdbba134c5ebe9c98bc8d 유지.
 - 다음 #5937 실제 결과 회수 → 설치 성공 시 실제 재계산/로컬·D1/API separate backcast 및 PIT/current 보존 확인 → CF Git Integration PC/mobile 검증. 또 BASE drift 시 무조건 반복하지 않고 실제 관련 충돌 및 공통 기준 갱신 경로 확인. 현재 3/5(60%), 운영 설치 미확인.
+
+### 2026-12-05 #5937 명세 경로 오류 / #5939 정정 — 최신 실행점
+- [#5937 실제 BLOCKED](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5937#issuecomment-7427291750), JSON/TXT 일치. code/firstFail WRITER_B_SCOPED_BYTES_STOP, lastPass REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED, automaticRetryAllowed=false. 설치 전 명세 원문 검증 차단.
+- 실제 코드 `writer-b/independent-receiver-entry.mjs::readIndependentWriterApprovals`는 A scopePath의 /writer-preimage/를 /writer-effects/로 바꾼 동일 basename에서 bytes를 읽고 request.effectSha256과 대조한다. 담당자가 #5934에서 별도 rebound basename을 작성한 오류. 기존 canonical 파일은 #5922, 요청 해시는 #5932 rebound. 원인 명확. #5932 A 재실행 불필요, 실제 기준 drift 여부는 다음 B CAS가 확인.
+- [#5939](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5939) HEAD 426c6becb34a74e3d24e01e9aa71cb60bdf9dab6. 기존 정확 canonical `approvals/writer-effects/w01-backcast-chart-20261205.json`만 #5934 원문과 일치하도록 수정. 기존 A #5932, 후보 6abd92b5e5639cec7dafdbba134c5ebe9c98bc8d, scope SHA 및 5파일 AFTER unchanged. 이전 효과는 git history로 보존. 설치기/운영/권한 변경 없음.
+- 다음 #5939 CI/merge → A body에서 유도한 정확 canonical 파일 원문 SHA256 재대조(기대 bdfb0c33a7fe517c2f9dbb56b99f0de2ea58b923a7a08405929b3cfc2a7823d2; 실제 계산 필수) → 기존 #5932 보호 원장으로 새 B ID 단회 제출 → 설치·계산·D1/API·PC/mobile. #5937 ID 재사용 금지. 실제 원본 drift가 발생하면 그 조건에 한정해 대응. 현재 3/5(60%).
 
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
