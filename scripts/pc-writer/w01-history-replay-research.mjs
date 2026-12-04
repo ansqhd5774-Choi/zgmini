@@ -15,7 +15,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const LEGACY={corePce:'PCEPILFE',coreCpi:'CPILFESL',cpi:'CPIAUCSL',inflationExpectations:'EXPINF5YR',headlinePce:'PCEPI'};
 const PIT={'1':'MCOILWTICO','12':'CES0500000003','13':'ECIALLCIV','14':'PRS85006111','19':'IREXFUELS'};
 const validTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
-export async function replayW01History(root,asOf){
+export async function replayW01History(root,asOf,{observationPeriodResearch=false}={}){
  const now=Date.parse(asOf+'T23:59:59.999Z'),first='2025-12-04';
  const native=new DatabaseSync(path.join(root,'storage','core.sqlite'),{readOnly:true});
  let stage='BEGIN';
@@ -105,6 +105,47 @@ export async function replayW01History(root,asOf){
   }
   stage='AS_OF_CALCULATION';
   const allIds=[...Object.keys(INFLATION30_WEIGHTS),'headlinePce'];
+  if(observationPeriodResearch){
+   // Separate, non-PIT feasibility only. Keep true sourceStoredAt and actual
+   // evaluation clock; restrict observations to each historical period.
+   // Missing release dates are NOT invented. No score is a historical live score.
+   const latest=selectInflation30SnapshotsAsOf(histories,now);
+   const legacy=await loadStoredInflationSeries(db,{asOf});
+   for(const [id,dataset] of Object.entries(LEGACY))if(legacy.snapshots[dataset]?.historyMode==='CURRENT_VINTAGE_ONLY')
+    latest[id]={id,series:dataset,sourceStoredAt:legacy.snapshots[dataset].retrievedAt,observations:legacy.series[dataset]};
+   const nativeIds=new Set(['2','3','18']),quarterIds=new Set(['13','14']);
+   const dateOf=r=>r.date??r.observationDate??r.month;
+   const monthEnd=(y,m)=>new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);
+   const clip=(row,id,day)=>{
+    const end=Date.parse(day+'T23:59:59.999Z');
+    const observations=row.observations.filter(r=>{
+     const d=dateOf(r);if(typeof d!=='string'||!/^\d{4}-\d{2}(?:-\d{2})?$/.test(d))return false;
+     const full=d.length===7?d+'-01':d;
+     if(r.availableAt!=null&&(!validTime(r.availableAt)||Date.parse(r.availableAt)>end))return false;
+     if(nativeIds.has(id))return full<=day;
+     if(full.slice(0,7)>=day.slice(0,7))return false;
+     if(quarterIds.has(id)){
+      const y=Number(full.slice(0,4)),m=Number(full.slice(5,7));
+      return (m-1)%3===0&&monthEnd(y,m+2)<=day;
+     }
+     return true;
+    });
+    return {...row,observations};
+   };
+   const days=[],missingCounts={},failedDays=[];
+   const original=normalizeInflation30InputsV2({sources:latest,asOf,now}).result;
+   for(let t=Date.parse(first+'T00:00:00Z');t<=Date.parse(asOf+'T00:00:00Z');t+=86400000){
+    const date=new Date(t).toISOString().slice(0,10);
+    const clipped=Object.fromEntries(allIds.filter(id=>latest[id]).map(id=>[id,clip(latest[id],id,date)]));
+    try{
+     const c=normalizeInflation30InputsV2({sources:clipped,asOf,now});
+     if(c.result.status==='READY')days.push({date,score:c.result.score});
+     else{failedDays.push({date,missing:c.result.missingFactors});for(const id of c.result.missingFactors)missingCounts[id]=(missingCounts[id]??0)+1;}
+    }catch{failedDays.push({date,missing:['CALCULATION_ERROR']});}
+   }
+   return {contract:'RESEARCH_ONLY_CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT',publicationAllowed:false,asOf,sourceCount:Object.keys(latest).length,originalCurrentStatus:original.status,originalCurrentScore:original.score,slots:366,validCount:days.length,firstValid:days[0]?.date??null,lastValid:days.at(-1)?.date??null,days,missingCounts,failedDays,warnings,checks:[1],operationalWrites:0};
+  }
+
   const nonLegacy=allIds.filter(id=>!Object.hasOwn(LEGACY,id));
   const coverage=Object.fromEntries(nonLegacy.map(id=>[id,{count:histories[id]?.length??0,earliest:histories[id]?.map(r=>r.sourceStoredAt).sort()[0]??null,latest:histories[id]?.map(r=>r.sourceStoredAt).sort().at(-1)??null}]));
   const result=[],missingCounts={},unavailableByDay=[];
@@ -123,3 +164,5 @@ export async function replayW01History(root,asOf){
   return {asOf,priorProof,coverage,warnings,missingCounts,unavailableByDay,slots:result.length,validCount:valid.length,valid,checks:[1],operationalWrites:0};
  }catch(e){return {status:'REPLAY_INCOMPLETE',failedStage:stage,diagnostic:['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ENOENT'].includes(e?.code)?e.code:e?.name==='TypeError'?'TypeError':'Error',warnings,checks:[],operationalWrites:0};}finally{native.close();}
 }
+
+export function researchW01ObservationPeriods(root,asOf){return replayW01History(root,asOf,{observationPeriodResearch:true});}
