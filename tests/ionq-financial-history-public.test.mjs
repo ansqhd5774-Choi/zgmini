@@ -9,7 +9,7 @@ function fixture(){
  const r=(val,start,end,filed='2026-11-05',form='10-Q')=>({val,start,end,filed,form,accn});
  for(const tag of ['RevenueFromContractWithCustomerExcludingAssessedTax','OperatingIncomeLoss','NetIncomeLoss','ProfitLoss','EarningsPerShareBasic','NetCashProvidedByUsedInOperatingActivities']){
   const ocf=tag==='NetCashProvidedByUsedInOperatingActivities',unit=tag==='EarningsPerShareBasic'?'USD/shares':'USD';
-  put(gaap,tag,unit,[r(10,ocf?'2026-01-01':'2026-07-01','2026-09-30'),r(30,'2025-01-01','2025-12-31','2026-02-25','10-K')]);
+  put(gaap,tag,unit,[r(10,ocf?'2026-01-01':'2026-07-01','2026-09-30'),r(30,'2025-01-01','2025-12-31','2026-02-25','10-K'),...(ocf?[r(5,'2026-01-01','2026-03-31','2026-05-07')]:[])]);
  }
  for(const tag of ['Assets','Liabilities','StockholdersEquity','CashAndCashEquivalentsAtCarryingValue','CommonStockSharesOutstanding'])put(gaap,tag,tag==='CommonStockSharesOutstanding'?'shares':'USD',[r(100,undefined,'2026-09-30')]);
  put(dei,'EntityCommonStockSharesOutstanding','shares',[r(123,undefined,'2026-10-28')]);
