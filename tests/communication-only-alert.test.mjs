@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {observeCommunicationFetch,appendProviderEndpointEvent,providerEndpointFingerprint,readProviderEndpointEvents} from '../scripts/pc-writer/provider-endpoint-fingerprint.mjs';
+import {classifyCommunication,refreshCommunicationAlerts,alertCollectionReport,updateDataAlert} from '../scripts/pc-writer/local-data-alert.mjs';
+
+const url='https://apps.bea.gov/api/data?key=fixture-private',other='https://api.stlouisfed.org/fred/series/observations';
+const key=u=>{const x=providerEndpointFingerprint(u);return x.host+':'+x.id};
+const time=1800000000000;
+function fixture(){
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-comm-only-'));
+ let now=time,warnings=0;
+ const notify=()=>{warnings++;return {status:'TEST_ONLY'}};
+ const refresh=()=>refreshCommunicationAlerts(base,{now,notify});
+ const state=()=>JSON.parse(fs.readFileSync(path.join(base,'data-alert-state.json'),'utf8'));
+ const record=async(u,results,at=++now)=>{
+  let n=0;
+  const observer=observeCommunicationFetch(async()=>{
+   const x=results[n++];if(x instanceof Error)throw x;
+   return {status:x};
+  },{now:()=>at});
+  for(const x of results){if(x instanceof Error)await assert.rejects(observer.fetch(u),e=>e===x);else assert.equal((await observer.fetch(u)).status,x);}
+  appendProviderEndpointEvent(base,{at:new Date(at).toISOString(),communicationPaths:observer.paths});
+ };
+ return {base,refresh,state,record,notify,get warnings(){return warnings},close(){fs.rmSync(base,{recursive:true,force:true});}};
+}
+test('pure communication classifier rejects unknown and incomplete evidence',()=>{
+ for(const [requests,statuses,expected] of [
+  [1,{200:1},'OK'],[1,{204:1},'OK'],[1,{304:1},'OK'],[1,{302:1},'UNKNOWN'],
+  [1,{401:1},'FAILED'],[1,{403:1},'FAILED'],[1,{429:1},'FAILED'],[1,{503:1},'FAILED'],
+  [1,{TIMEOUT:1},'FAILED'],[1,{NETWORK_ERROR:1},'FAILED'],[1,{UNKNOWN:1},'UNKNOWN'],
+  [1,{PROVIDER_QUOTA_GUARD:1},'UNKNOWN'],[0,{},'UNKNOWN'],[2,{200:1},'UNKNOWN'],
+  [2,{200:1,503:1},'FAILED'],[2,{200:1,UNKNOWN:1},'UNKNOWN'],
+  [1,{200:2,503:-1},'UNKNOWN']
+ ])assert.equal(classifyCommunication({requests,statuses}),expected,JSON.stringify(statuses));
+});
+test('actual HTTP responses only: no warning for calculation partial, no fake recovery from cache or unrelated endpoint',async()=>{
+ const f=fixture();try{
+  await f.record(url,[503]);f.refresh();assert.equal(f.warnings,1);assert(f.state().active[key(url)]);
+  await f.record(url,[503]);f.refresh();assert.equal(f.warnings,1);
+  alertCollectionReport(f.base,{job:'consumption',status:'SOURCE_FAILED',reason:'R5_INPUT_INCOMPLETE'},f.notify);
+  updateDataAlert(f.base,{key:'publication',failed:true},f.notify);
+  updateDataAlert(f.base,{key:'collection',failed:false},f.notify);
+  await f.record(other,[200]);f.refresh();assert(f.state().active[key(url)]);
+  f.refresh();assert.equal(f.warnings,1);
+  await f.record(url,[200],time);f.refresh();assert(f.state().active[key(url)]);
+  await f.record(url,[200]);f.refresh();assert.deepEqual(f.state().active,{});
+  assert.equal(f.state().events.at(-1).status,'COMMUNICATION_RECOVERED');
+  alertCollectionReport(f.base,{job:'consumption',status:'SOURCE_FAILED',reason:'R5_INPUT_INCOMPLETE'},f.notify);
+  f.refresh();assert.deepEqual(f.state().active,{});assert.equal(f.warnings,1);
+  await f.record(url,[429]);f.refresh();assert.equal(f.warnings,2);
+  const log=fs.readFileSync(path.join(f.base,'provider-endpoint-events.jsonl'),'utf8');
+  assert(!log.includes('fixture-private'));assert(!log.includes('/api/data'));
+ }finally{f.close();}
+});
+test('network rejection evidence is explicit, unknown local error is never transport failure',async()=>{
+ const f=fixture();try{
+  const local=Object.assign(new Error('fixture-private'),{code:'PROVIDER_QUOTA_GUARD'});
+  const cancelled=Object.assign(new Error('cancelled'),{name:'AbortError'});
+  await f.record(url,[local,cancelled]);f.refresh();assert.equal(f.warnings,0);
+  const dns=Object.assign(new TypeError('fixture-private'),{cause:{code:'ENOTFOUND'}});
+  await f.record(url,[dns]);f.refresh();assert.equal(f.warnings,1);assert.equal(f.state().active[key(url)].detail,'NETWORK_ERROR');
+  await f.record(url,[cancelled,200]);f.refresh();assert(f.state().active[key(url)]);
+  await f.record(url,[200]);f.refresh();assert.deepEqual(f.state().active,{});
+  const timeout=Object.assign(new Error('fixture-private'),{name:'TimeoutError'});
+  await f.record(url,[timeout]);f.refresh();assert.equal(f.warnings,2);assert.equal(f.state().active[key(url)].detail,'TIMEOUT');
+ }finally{f.close();}
+});
+test('legacy warnings are retired without invented recovery and keep operational recovery history',()=>{
+ const f=fixture();try{
+  const legacy={version:2,active:{consumption:{since:time-10,lastSeen:time-5,label:'소비'},publication:{since:time-10,label:'시장 점수 게시'}},pending:{},events:[{at:time-10,key:'consumption',status:'FAILED_BLOCKED'}]};
+  fs.writeFileSync(path.join(f.base,'data-alert-state.json'),JSON.stringify(legacy));
+  f.refresh();const s=f.state();
+  assert.deepEqual(s.active,{});assert.deepEqual(s.legacyActive,legacy.active);assert(s.recoveryActive.consumption);
+  assert.equal(s.events.at(-1).status,'LEGACY_SCOPE_RETIRED');assert.equal(f.warnings,0);
+  assert(!s.events.some(x=>x.status==='COMMUNICATION_RECOVERED'));
+ }finally{f.close();}
+});
+test('untyped old endpoint evidence and a concurrent/failed log read cannot change alert state',async()=>{
+ const f=fixture();try{
+  const fp=providerEndpointFingerprint(url);
+  appendProviderEndpointEvent(f.base,{at:new Date(time).toISOString(),endpointPaths:{[fp.host]:{[fp.id]:{requests:1,statuses:{503:1}}}}});
+  f.refresh();assert.deepEqual(f.state().active,{});
+  await f.record(url,[503]);f.refresh();
+  refreshCommunicationAlerts(f.base,{now:time+100,notify:f.notify,readLog:()=>({status:'LOG_CHANGED',lines:[]})});
+  assert(f.state().active[key(url)]);assert.equal(f.warnings,1);
+  assert.equal(readProviderEndpointEvents(f.base).status,'OBSERVED');
+ }finally{f.close();}
+});
+test('transport observer stays inside quota and owner-retirement admission; both lanes append only once in finally',()=>{
+ const source=fs.readFileSync(new URL('../scripts/pc-writer/collect-local.mjs',import.meta.url),'utf8');
+ assert.match(source,/createCompatibleSecQuotaFetch\(\{base,originalFetch:communication\.fetch,/);
+ assert.match(source,/finally\{\s*globalThis\.fetch=originalFetch;[\s\S]*communicationPaths:communication\.paths/);
+ assert.match(source,/if\(!cnnOnly\)try\{refreshCommunicationAlerts\(base\)/);
+});
