@@ -8,10 +8,10 @@
 기존 저장 원자료 30개를 V2로 계산하여 현재·가용 과거 점수 및 기존 기간 비교·차트를 로컬 저장 → D1 → API → [기존 페이지](https://zgmini.kr/economic-indicators/inflation/)에 반영한다. 일별 2/주별 1/월별 25/분기별 2, 가중치 100%, backward as-of/PIT 및 실제 발표·가용 시각, 일간 전년 동일일 이전 최대 7일, 주간 정확 52주, 기존 월/분기·보정·직접 비교 계약을 유지한다. 이전 정상값과 V1 이력의 날짜·버전 보존. UI/문구/레이아웃/차트 표현, 공급자/수집기/예약/DB 구조/Controller/Runner/Watchdog/다른 영역/R2/DNS 변경 금지. 종합 물가 비중 8% 유지.
 
 ## 현행 체크리스트 (유일한 진행률 기준)
-**2/5 완료(40%) — 3단계 실제 계산·저장 진행 대상.** V2 실제 선택 설치 성공 반영.
+**3/5 완료(60%) — 4단계 실제 홈페이지 표시 검증 대상.** #5861 V2 로컬·D1·API 일치.
 - [x] 1. V2 산식 개발 및 기존 Writer·표시 연결, 관련 회귀·정규 CI·Main 병합 완료. 기존 유효 증거 재사용.
 - [x] 2. 운영 PC 7개 파일 선택 설치 — #5544 실제 설치 성공 및 원격 영수증 일치.
-- [ ] 3. 기존 Writer/정규 실행 경로에서 저장 자료로 현재·가용 과거 V2 점수 실제 계산 및 로컬 저장. 설치 이후 기존 실행·checkpoint를 먼저 회수하고 이미 실행된 효과는 반복하지 않는다.
+- [x] 3. 실제 기존 Writer 계산 및 로컬 V2 저장 — #5861 PASS. 가용 증거 없는 과거 점수는 null 유지.
 - [ ] 4. 기존 D1 게시·재조회, 로컬/D1/API/홈페이지 점수·기준일·버전·기간 비교·차트 마지막 값 일치 확인. 기존 UI 유지.
 - [ ] 5. 기존 담당 원장 갱신 및 #1832 종료. 실제 계산·저장·게시·표시 증거와 정확한 미입증 구간 기록.
 
@@ -393,3 +393,7 @@ catch { result.w01 = { status: 'EVIDENCE_UNAVAILABLE' }; }
 ## 2026-12-04 #5807 확정 원인 및 별도 소비 복구 범위 — 최신 실행점
 - #5798 effective R5_COLLECTION_STALE; approved 11/25 9.80 days at UTC evaluation end, September READY; 12/04 pending October PARTIAL employment/payroll. #5807 actual protected readback blob 4986df0d4a861ad3c53b2756c590c52a42657056: 2026-10 current labor inputs available; 2025-10 EMRATIO and CPI VALUE_MISSING, derived realPayroll missing; 2025-10 privateEmployment/weeklyEarnings available. Both rawFinite=false, referenceCount=119/120 (required>=108). Official BLS CPS shutdown and CPI shutdown FAQs establish 2025-10 structural missing source. No repeat provider collection, reference threshold relaxation or invented October values.
 - [#1947 separate consumption recovery proposal](https://github.com/ansqhd5774-Choi/zgmini/issues/1947): preserve weights and exact YoY, only documented structural gap, test preceding same-month eligible labor pair within one month (2026-09 vs 2025-09), actual observation/release provenance, no TTL, assertion, PIT backdating or raw changes. This proposal changes consumer scoring methodology, outside W01 explicit scope; no operational authorization presumed. Existing 30/30 actual W01 READY and 3-file installation retained. Current blocking dependency is confirmed consumer input comparison, not W01. Next approved consumer recovery or existing compatible solution, then actual W01 local/D1/API/UI verification. Overall 2/5 (40%).
+
+## 2026-12-05 KST — 실제 V2 저장·게시 성공, UI 확인만 남음
+- #5839 실제 운영 3파일 설치 SUCCEEDED, source 6ccd2cb48457324ac5ecc74789879ffc8cae8551. #5861 Run 47421357076 05:43:34.365 KST PASS W01_PUBLIC_V2_MATCHED, JSON/TXT 일치. 2026-12-04 score 70.36270522644351, CM_INFLATION_30_V2, 30 factors; local current/day/result bytes, Writer calculation/checkpoint/source linkage, D1 current/day, API and publication ledger all match. Trend 366 date slots (not 366 valid observed scores); last 2026-12-04 same score; 5 period comparisons null. No fabricated past values; source-availability-limited historical slots retained. Current/dated publication scope only, not full historical PIT proof.
+- Stage 3 complete (3/5, 60%). Stage 4 D1/API complete, actual homepage/detail desktop/mobile outstanding. Existing free browser test validation-only draft #1972, exact HEAD 90840881bff122eab4c8ecfc33c15d54b4f3711d. No runtime changes or new workflow; next recover live UI logs, finite/null history count and current score/date/version/latest marker. Stage 5 final ledger/closure. No reinstallation/recalculation/duplicate #5861.
