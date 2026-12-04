@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import {fearGreedStateColor} from '../lib/fear-greed-state-color.mjs';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
+import {placeSectorHeldTooltip} from '../lib/sector-tooltip-position.mjs';
 import ChartExtremumPoint from '../components/chart-extremum-point';
 import ChartInspectionObserver,{type ChartInspectionHandler} from '../components/chart-inspection-observer';
 import {
@@ -93,29 +94,39 @@ export function MarketFearGreedChart({
   const [latestTouched, setLatestTouched] = useState(false);
   const touchOrigin=useRef<{x:number;y:number;dragged:boolean}|null>(null);
   const inspectionPointer=useRef<number|null>(null);
-  const [touchInspecting,setTouchInspecting]=useState(false);
+  const [heldTouch,setHeldTouch]=useState<{point:MarketFearGreedChartPoint;x:number;y:number}|null>(null);
+  const touchInspecting=heldTouch!==null;
   // Use the same categorical-slot mapping as the embedded multi-market chart.
-  // Read the actual plot bounds so the Y-axis and mobile chart padding are excluded.
-  const inspectTouch=(clientX:number,element:HTMLDivElement)=>{
+  // A rect in SVG defs has no rendered CSS box. Use its SVG coordinates
+  // relative to the real surface, with the same margin fallback as sector.
+  const inspectTouch=(clientX:number,clientY:number,element:HTMLDivElement)=>{
     if(!onInspectPoint||timeAxis)return;
-    const clip=element.querySelector('.recharts-surface defs clipPath rect');
-    const bounds=clip?.getBoundingClientRect();
-    if(!bounds||bounds.width<=0)return;
-    const index=clampedChartIndex(clientX,bounds.left,bounds.width,data.length);
+    const surface=element.querySelector<SVGSVGElement>('.recharts-surface');
+    const bounds=surface?.getBoundingClientRect();
+    if(!surface||!bounds||bounds.width<=0)return;
+    const clip=surface.querySelector('defs clipPath rect');
+    const scale=bounds.width/(surface.viewBox.baseVal.width||bounds.width);
+    const left=clip?Number(clip.getAttribute('x'))*scale:(mobileAxisRight?8:28);
+    const width=clip?Number(clip.getAttribute('width'))*scale:bounds.width-left-(mobileAxisRight?34:14);
+    const index=clampedChartIndex(clientX,bounds.left+left,width,data.length);
     const point=index===null?null:data[index];
-    onInspectPoint(point?{date:point.date,score:point.score}:null);
+    if(!point){setHeldTouch(null);onInspectPoint(null);return;}
+    const box=element.getBoundingClientRect();
+    const position=placeSectorHeldTooltip({pointerX:clientX-box.left,pointerY:clientY-box.top,plotWidth:box.width,plotHeight:box.height,tooltipWidth:112,tooltipHeight:56});
+    setHeldTouch({point,...position});
+    onInspectPoint({date:point.date,score:point.score});
   };
   const releaseInspection=()=>{
     if(inspectionPointer.current===null)return;
     inspectionPointer.current=null;
-    setTouchInspecting(false);
+    setHeldTouch(null);
     onInspectPoint?.(null);
   };
   useEffect(()=>{
     if(!onInspectPoint)return;
     const release=()=>{
       if(!touchOrigin.current&&inspectionPointer.current===null)return;
-      inspectionPointer.current=null;setTouchInspecting(false);
+      inspectionPointer.current=null;setHeldTouch(null);
       touchOrigin.current=null;setTouchReleased(true);setLatestTouched(false);onInspectPoint(null);
     };
     window.addEventListener("touchend",release);
@@ -139,11 +150,12 @@ export function MarketFearGreedChart({
     onPointerDownCapture={onInspectPoint&&!timeAxis?event=>{
       if(event.pointerType!=='touch')return;
       inspectionPointer.current=event.pointerId;
-      setTouchInspecting(true);
-      inspectTouch(event.clientX,event.currentTarget);
+      setTouchReleased(false);
+      setLatestTouched(false);
+      inspectTouch(event.clientX,event.clientY,event.currentTarget);
     }:undefined}
     onPointerMoveCapture={onInspectPoint&&!timeAxis?event=>{
-      if(inspectionPointer.current===event.pointerId)inspectTouch(event.clientX,event.currentTarget);
+      if(inspectionPointer.current===event.pointerId)inspectTouch(event.clientX,event.clientY,event.currentTarget);
     }:undefined}
     onPointerUpCapture={onInspectPoint?event=>{if(inspectionPointer.current===event.pointerId)releaseInspection();}:undefined}
     onPointerCancelCapture={onInspectPoint?event=>{if(inspectionPointer.current===event.pointerId)releaseInspection();}:undefined}
@@ -177,6 +189,10 @@ export function MarketFearGreedChart({
     onTouchCancel={() => {releaseInspection();touchOrigin.current=null;setTouchReleased(true);setLatestTouched(false);onInspectPoint?.(null);}}
     onPointerMove={event => { if (event.pointerType === 'mouse') setTouchReleased(false); }}
   >
+    {heldTouch&&<div className="cnn-history-tooltip" role="status" style={{position:'absolute',left:heldTouch.x,top:heldTouch.y,zIndex:3,pointerEvents:'none'}}>
+      <span>{formatTooltipLabel(heldTouch.point.date)}</span>
+      <strong style={{color:fearGreedStateColor(heldTouch.point.score===null?'확인 불가':heldTouch.point.score<45?'공포':heldTouch.point.score<=55?'중립':'탐욕')}}>{heldTouch.point.score===null?'—':heldTouch.point.score.toFixed(1)}</strong>
+    </div>}
     <ResponsiveContainer width="100%" height="100%" initialDimension={{width:1,height:1}}>
     <AreaChart data={chartData} accessibilityLayer={false} tabIndex={-1} margin={compact ? {top:6,right:6,left:6,bottom:6} : mobileAxisRight ? {top:10,right:6,left:8,bottom:0} : { top: 6, right: 14, left: 0, bottom: 4 }}>
       <defs>
@@ -239,6 +255,8 @@ export function MarketFearGreedChart({
         <ReferenceLine y={55} stroke="rgba(168,188,208,.80)" strokeDasharray="3 5" strokeWidth={1}/>
         <ReferenceLine y={75} stroke="rgba(35,201,143,.40)" strokeDasharray="3 5" strokeWidth={1}/>
       </>}
+      {heldTouch&&<ReferenceLine x={chartX(heldTouch.point.date)} stroke="var(--zg-chart-crosshair,#aab2bc)" strokeDasharray="3 4" ifOverflow="hidden"/>}
+      {heldTouch&&typeof heldTouch.point.score==='number'&&<ReferenceDot x={chartX(heldTouch.point.date)} y={heldTouch.point.score} r={3.5} fill={color} stroke="none" ifOverflow="hidden"/>}
       {latestPoint ? <ReferenceDot
         key={`latest-${instanceKey}-${latestPoint.date}-${latestPoint.score}`}
         className="cnn-latest-point"
@@ -251,11 +269,11 @@ export function MarketFearGreedChart({
         ifOverflow="visible"
       /> : null}
       <Tooltip
-        active={touchReleased ? false : undefined}
+        active={touchReleased||touchInspecting ? false : undefined}
         isAnimationActive="auto"
         cursor={{ stroke: 'var(--zg-chart-crosshair,#aab2bc)', strokeDasharray: '3 4' }}
         content={({ active, payload: tooltipPayload, label: tooltipLabel }) => {
-          if (touchReleased || !active || !tooltipPayload?.length) return onInspectPoint&&!touchInspecting?<ChartInspectionObserver date={null} onInspectPoint={onInspectPoint}/>:null;
+          if (touchReleased || touchInspecting || !active || !tooltipPayload?.length) return onInspectPoint&&!touchInspecting?<ChartInspectionObserver date={null} onInspectPoint={onInspectPoint}/>:null;
           const rawTooltipValue = tooltipPayload[0]?.value;
           const tooltipValue = typeof rawTooltipValue === 'number' && Number.isFinite(rawTooltipValue)
             ? rawTooltipValue
