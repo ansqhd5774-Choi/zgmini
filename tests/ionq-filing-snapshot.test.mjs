@@ -33,12 +33,15 @@ test('dates, signs and units are explicit',()=>{
  assert.equal(formatFact(facts.find(f=>f.unit==='shares')),'432,462,651주');
 });
 
-test('detail route renders actual filing rows, date, source and return navigation',async()=>{
+async function renderPage(history=null){
  const file=new URL('../app/companies/ionq/page.tsx',import.meta.url),pageModule={exports:{}},req=createRequire(file);
- const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./filing-snapshot':m.exports,'cloudflare:workers':{env:{}},'../../../lib/ionq-filing-public.mjs':{readIonqPublic:async()=>null},'../../../lib/ionq-financial-history-public.mjs':{readIonqHistory:async()=>null},'./financial-history':{default:()=>null},'../companies.css':{},'./ionq.css':{}};
+ const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./filing-snapshot':m.exports,'cloudflare:workers':{env:{}},'../../../lib/ionq-filing-public.mjs':{readIonqPublic:async()=>null},'../../../lib/ionq-financial-history-public.mjs':{readIonqHistory:async()=>history},'./financial-history':{default:()=>null},'../companies.css':{},'./ionq.css':{}};
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:req(id),pageModule,pageModule.exports);
- const html=renderToStaticMarkup(await pageModule.exports.default());
+ return renderToStaticMarkup(await pageModule.exports.default());
+}
+test('detail route renders actual filing rows, date, source and return navigation',async()=>{
+ const html=await renderPage();
  assert.match(html,/아이온큐/);
  assert.match(html,/2026-11-05/);
  assert.match(html,/173,831,000 USD/);
@@ -46,4 +49,15 @@ test('detail route renders actual filing rows, date, source and return navigatio
  assert.equal((html.match(/<dd>/g)||[]).length,12);
  assert.match(html,/href="\/companies\/"/);
  assert.ok(html.includes(filing.source));
+ assert.match(html,/SEC CIK 0001824920/);
+ assert.doesNotMatch(html,/재무자료 출처 공시/);
+});
+
+test('verified history renders a scoped reference list without claiming a full filing feed',async()=>{
+ const history={schema:'ZGMINI_IONQ_PUBLIC_HISTORY_V1',ticker:'IONQ',cik:'0001824920',asOf:'2026-12-04',series:[{quarterly:[{method:'REPORTED',sources:[{accession:'0001193125-26-449829',filed:'2026-11-05',form:'10-Q'}]}],annual:[],cumulative:[],points:[]}]};
+ const html=await renderPage(history);
+ assert.match(html,/재무자료 출처 공시 \(1건\)/);
+ assert.match(html,/전체 공시 목록은 아닙니다/);
+ assert.match(html,/0001193125-26-449829-index.htm/);
+ assert.equal((html.match(/<dd>/g)||[]).length,12);
 });
