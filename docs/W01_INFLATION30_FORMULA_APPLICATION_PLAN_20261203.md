@@ -8,7 +8,7 @@
 기존 저장 원자료 30개를 V2로 계산하여 현재·가용 과거 점수 및 기존 기간 비교·차트를 로컬 저장 → D1 → API → [기존 페이지](https://zgmini.kr/economic-indicators/inflation/)에 반영한다. 일별 2/주별 1/월별 25/분기별 2, 가중치 100%, backward as-of/PIT 및 실제 발표·가용 시각, 일간 전년 동일일 이전 최대 7일, 주간 정확 52주, 기존 월/분기·보정·직접 비교 계약을 유지한다. 이전 정상값과 V1 이력의 날짜·버전 보존. UI/문구/레이아웃/차트 표현, 공급자/수집기/예약/DB 구조/Controller/Runner/Watchdog/다른 영역/R2/DNS 변경 금지. 종합 물가 비중 8% 유지.
 
 ## 현행 체크리스트 (유일한 진행률 기준)
-**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #5861 현재 V2 일치, #5885 관측 단위 과거 가용성 결과 회수부터 재개.
+**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #5861 현재 V2 일치, #5888 별도 연구 결과 회수부터 재개.
 - [x] 1. V2 산식 개발 및 기존 Writer·표시 연결, 관련 회귀·정규 CI·Main 병합 완료. 기존 유효 증거 재사용.
 - [x] 2. 운영 PC 7개 파일 선택 설치 — #5544 실제 설치 성공 및 원격 영수증 일치.
 - [x] 3. 실제 기존 Writer 계산 및 로컬 V2 저장 — #5861 PASS. 가용 증거 없는 과거 점수는 null 유지.
@@ -49,6 +49,12 @@
 - 실제 코드 `lib/market-score/inflation30-inputs-v2.mjs::selectInflation30SnapshotsAsOf/nativeInflationInput`, `inflation30-inputs-v1.mjs::normalize`가 sourceStoredAt을 먼저 판정하고 관측 availableAt을 이후 확인한다. `worker/inflation-history-reader.mjs`는 CURRENT_VINTAGE_ONLY snapshot만 선택한다. 실제 과거 최초 발표값/빈티지가 증명된 행과 최신 수정값을 분리해야 하며 일괄 저장일 제한 삭제나 모든 관측일의 발표일 간주 금지.
 - [#5885](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5885) 실제 관측 단위 가용성 연구 제출. 정확 source `27442c82ea061ec450f18fa20db145dc4cea7089`, entry `scripts/pc-writer/w01-observation-availability-research.mjs`. 기존 승인 SQLite 및 원자료에서 30개 지표+PCE 보정 입력의 실제 availableAt/releaseDate/realtimeStart/realtimeEnd/vintageMethod 등 유무·건수, 전체 관련 DB snapshot mode, 원본 chunk/manifest SHA 및 rowCount를 확인. 이전 해시 비교/저장본 재계산 반복 아님. 운영·수집·DB·D1 쓰기 없음.
 - 다음 #5885 privateDelivery 결과 회수 → 최초발표/과거 빈티지 입증 입력과 미입증 입력 분류 → 기존 승인 PIT 범위 내 가능한 관측 단위 재구성 코드/실자료 검증 → 필요한 경우만 기존 Writer A/B 적용·저장·게시·차트. 당시 발표일만 확인되고 그 값의 당시 빈티지가 증명되지 않으면 정확 PIT로 간주하지 않는다. 다른 재구성 계약이 필요하면 별도 범위로 명확히 제안하고 운영 반영하지 않는다. 3/5(60%).
+
+### 2026-12-05 #5885 실제 관측 단위 가용성 검증 완료 — 최신 실행점
+- #5885 PASS, private result Blob 2ed739eb0db5cfa6474dcefa93e691dbd569a7d1. 9/30 지표(#1/12/13/14/19 및 기존 4개)와 headlinePce 보정 입력에 검증된 INITIAL_RELEASE_ONLY snapshot/availableAt/releaseDate/realtime pair가 존재. 21/30 지표는 당시 값·가용 시각 미입증: #2/3/4/5/6/7/8/9/10/11/16/18/21/22/23/24/25/26/28/29/31. #18 current-vintage realtime metadata는 최초 발표값 증거 아님. 관련 DB chunk와 해당 manifest/row count 확인, earnings companion 별도 manifest 계약을 오류로 단정하지 않음. errors=[]; 운영 쓰기 0.
+- 엄격 PIT 전체 재구성은 기존 자료만으로 미입증. 저장일 제한을 일괄 제거하거나 관측일을 발표일로 소급하지 않는다. 기존 PIT/public methodology·현재 점수·이력 보존. #5885 및 #5875 결과 재사용.
+- [#5888](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5888) 별도 연구-only 관측기간 기준 backcast 가능성 검증. source `806b046f1ec309a6a2f018d187554c3ef4662889`, 기존 `w01-history-replay-research.mjs::researchW01ObservationPeriods`, 기존 수식 재사용, 실제 sourceStoredAt 및 계산시계 유지, 관측기간 cutoff·알려진 availableAt 필터·완료 월/분기 조건을 적용. 결과는 `RESEARCH_ONLY_CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT`로 구분하고 절대 실제 당시 점수나 정확 PIT로 게시하지 않는다. 새 운영 입력/공급자/예약 없음. research 결과만으로 산식/공개 데이터 계약 변경 승인 간주 금지.
+- 다음 #5888 protected 결과 회수, 실제 산출 가능 기간/결측 원인/최신 점수 일치 여부 판정. 과거 차트 재구성에 non-PIT 결과가 필요한 경우 정확한 의미/기간/제약과 변경 범위를 사용자에게 제시해 승인 여부를 구분하고 그 이전에는 운영 반영하지 않는다. 원래 PIT 유지 시 기존 자료로 불가능한 범위 명시. 반복 조사·날짜 대기·재설치 금지. 전체 3/5(60%).
 
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
