@@ -36,20 +36,17 @@ test('empty public feed input and partial output are blocked; diagnostics remain
  assert.doesNotThrow(()=>assertFeedInput('core-pce-diagnostics',{providers:[]},Date.now()));
  assert.doesNotThrow(()=>assertFeedOutput('fear-greed',{score:0,history:[{score:0}]}));
 });
-test('warning deduplicates failures, persists Korean status and only clears the recovered item',()=>{
+test('legacy generic collection and publication warnings cannot create or clear transport alerts',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-alert-'));let windows=0;
  const notify=()=>{windows++;return {status:'TEST_NOTIFICATION'};};
  try{
-  updateDataAlert(dir,{key:'credit',failed:true,now:100},notify);
-  updateDataAlert(dir,{key:'credit',failed:true,now:200,sourceDiagnostic:{provider:'BLS',httpStatus:503,attempts:2}},notify);assert.equal(windows,1);
-  assert.match(fs.readFileSync(path.join(dir,'data-alert-status.txt'),'utf8'),/BLS 응답 503 · 2회 시도/);
+  assert.equal(updateDataAlert(dir,{key:'credit',failed:true,now:100},notify).status,'IGNORED_NON_TRANSPORT');
+  updateDataAlert(dir,{key:'publication',failed:true,now:200},notify);
   alertCollectionReport(dir,{job:'rates',status:'COMPLETE'},notify);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'data-alert-state.json'))).active.credit.since,100);
-  assert.match(fs.readFileSync(path.join(dir,'data-alert-status.txt'),'utf8'),/채권·신용/);
-  alertCollectionReport(dir,{job:'credit',status:'COMPLETE'},notify);
-  assert.equal(Object.keys(JSON.parse(fs.readFileSync(path.join(dir,'data-alert-state.json'))).active).length,0);
-  updateDataAlert(dir,{key:'credit',failed:true,now:300},notify);assert.equal(windows,2);
-  alertCollectionReport(dir,{feeds:[{key:'fear-greed',status:'FAILED'}]},notify);assert.equal(windows,3);
+  alertCollectionReport(dir,{job:'credit',status:'SOURCE_FAILED',reason:'R5_INPUT_INCOMPLETE'},notify);
+  alertCollectionReport(dir,{feeds:[{key:'fear-greed',status:'FAILED'}]},notify);
+  assert.equal(windows,0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'data-alert-state.json'))).active,{});
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
 
