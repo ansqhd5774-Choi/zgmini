@@ -84,12 +84,13 @@ async function observeMarketSelection(page,context,viewport){
   try{
    if(viewport.width===390){
     cdp=await context.newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-8,y}]});
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-8,y,id:1}]});
+    await page.waitForTimeout(120);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y,id:1}]});
    }else await page.mouse.move(x,y);
    await page.waitForFunction(()=>!!document.querySelector('[aria-label="시장 선택"][data-inspection-date]:not([data-inspection-date=""])'),null,{timeout:3000});
    const during=await read();
-   if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+20,y}]});
+   if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+20,y,id:1}]});
    else await page.mouse.move(x+20,y);
    await page.waitForTimeout(150);
    const moved=await read();
