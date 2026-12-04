@@ -8,7 +8,7 @@
 기존 저장 원자료 30개를 V2로 계산하여 현재·가용 과거 점수 및 기존 기간 비교·차트를 로컬 저장 → D1 → API → [기존 페이지](https://zgmini.kr/economic-indicators/inflation/)에 반영한다. 일별 2/주별 1/월별 25/분기별 2, 가중치 100%, backward as-of/PIT 및 실제 발표·가용 시각, 일간 전년 동일일 이전 최대 7일, 주간 정확 52주, 기존 월/분기·보정·직접 비교 계약을 유지한다. 이전 정상값과 V1 이력의 날짜·버전 보존. UI/문구/레이아웃/차트 표현, 공급자/수집기/예약/DB 구조/Controller/Runner/Watchdog/다른 영역/R2/DNS 변경 금지. 종합 물가 비중 8% 유지.
 
 ## 현행 체크리스트 (유일한 진행률 기준)
-**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 한계 확인 및 실제 차트 검증.** #5861 현재 V2 일치, #5875 추가 과거점 0. 아래 최신 종료점 기준.
+**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #5861 현재 V2 일치, #5885 관측 단위 과거 가용성 결과 회수부터 재개.
 - [x] 1. V2 산식 개발 및 기존 Writer·표시 연결, 관련 회귀·정규 CI·Main 병합 완료. 기존 유효 증거 재사용.
 - [x] 2. 운영 PC 7개 파일 선택 설치 — #5544 실제 설치 성공 및 원격 영수증 일치.
 - [x] 3. 실제 기존 Writer 계산 및 로컬 V2 저장 — #5861 PASS. 가용 증거 없는 과거 점수는 null 유지.
@@ -43,6 +43,12 @@
 - #5875 PASS/RESEARCH_COMPLETED, protected result Blob 735abceaec6dab6e57955a9f731202cf6e874766. #2576 11/21 원본/파싱본 해시와 현재 #21/#26 각각 2/2 불일치, 두 번 확인 안정. 실자료 V2 replay 366 slots, 1 finite (12/04 70.36270522644351), 365 null. #5874 결과와 동일. 해당 저장본의 이전 가용성 입증 실패, 추가 V2 복구 0. 기존 자료·이전 해시만으로 이전 점수 복구할 수 없음. 과거 원본 영수증과 이전 산식 이력 보존. #5874/#5875 결과 회수 완료, 동일 재계산/해시 조사/Writer 설치 반복 금지.
 - 현행 정상 운영 경로: calculateStoredInflation30의 same-method previousTrend 보존 및 dates.set(asOf,result.score) → 기존 local/D1 current/day. 다음 실제 신규 UTC 평가일의 READY 점수부터 유효점을 자연 누적한다. 두 개 이상 실제 날짜 점수가 확보되면 기존 miniTrendGeometry가 선을 표시한다. 현재 1점의 경우 기존 UI는 이력 부족으로 표시하도록 명시되어 있으며, no-marker/no-synthetic-line 회귀 계약(tests/market-score-mini-chart-ui.test.mjs)도 확인했다. 사용자 확정 UI 계약과 충돌하는 단일점 표시 변경은 임의 적용하지 않는다. 실제 결측 양쪽에 유효점이 없는 경우 점선도 생성하지 않는다.
 - #1832 현재 3/5(60%): 현재 계산·저장·게시·홈/상세 점수는 성공, 요청된 과거 차트 복구는 자료 한계로 미완료. 다음 필수 행동은 신규 실제 V2 날짜 저장이 발생한 뒤 기존 w01-public-v2-readonly/공개 API에서 유효점 수와 마지막 점 확인(동일 상태 조회 반복 금지). 별도 백업/공급자/산식/현재 빈티지 기반 소급 차트/표시 계약 변경은 범위 밖이므로 임의 수행하지 않는다. 더 긴 과거 복구는 당시 실제 원본 확보 또는 별도 명시 승인된 비PIT 재구성 계약이 있어야 가능하다. 신규 예약·감시 작업 금지. 
+
+### 2026-12-05 최신 실행점 — 관측 단위 과거 가용성 (날짜 대기 방향 철회)
+- #5875의 기존 저장본 SHA 대조/실자료 재계산 결과는 유효한 증거로 보존한다. 추가 유효점 0은 기존 저장본 방식에 한정되며 모든 과거 자료 재구성 불가로 확대하지 않는다. 단순 다음 UTC 날짜 대기는 요청된 과거 차트 복구의 해결책이 아니므로 철회한다.
+- 실제 코드 `lib/market-score/inflation30-inputs-v2.mjs::selectInflation30SnapshotsAsOf/nativeInflationInput`, `inflation30-inputs-v1.mjs::normalize`가 sourceStoredAt을 먼저 판정하고 관측 availableAt을 이후 확인한다. `worker/inflation-history-reader.mjs`는 CURRENT_VINTAGE_ONLY snapshot만 선택한다. 실제 과거 최초 발표값/빈티지가 증명된 행과 최신 수정값을 분리해야 하며 일괄 저장일 제한 삭제나 모든 관측일의 발표일 간주 금지.
+- [#5885](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5885) 실제 관측 단위 가용성 연구 제출. 정확 source `27442c82ea061ec450f18fa20db145dc4cea7089`, entry `scripts/pc-writer/w01-observation-availability-research.mjs`. 기존 승인 SQLite 및 원자료에서 30개 지표+PCE 보정 입력의 실제 availableAt/releaseDate/realtimeStart/realtimeEnd/vintageMethod 등 유무·건수, 전체 관련 DB snapshot mode, 원본 chunk/manifest SHA 및 rowCount를 확인. 이전 해시 비교/저장본 재계산 반복 아님. 운영·수집·DB·D1 쓰기 없음.
+- 다음 #5885 privateDelivery 결과 회수 → 최초발표/과거 빈티지 입증 입력과 미입증 입력 분류 → 기존 승인 PIT 범위 내 가능한 관측 단위 재구성 코드/실자료 검증 → 필요한 경우만 기존 Writer A/B 적용·저장·게시·차트. 당시 발표일만 확인되고 그 값의 당시 빈티지가 증명되지 않으면 정확 PIT로 간주하지 않는다. 다른 재구성 계약이 필요하면 별도 범위로 명확히 제안하고 운영 반영하지 않는다. 3/5(60%).
 
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
