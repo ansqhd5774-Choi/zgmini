@@ -15,7 +15,8 @@ test("dashboard and eight analytical details share one sticky navigational heade
  assert.match(shared,/<nav aria-label="주 메뉴">/);
  assert.match(shared,/href="\/"/);
  assert.doesNotMatch(shared,/href="\/outbreak\/"/);
- assert.match(shared,/aria-label="ZGmini 대시보드로 이동"/);
+ assert.match(shared,/<Link href="\/" prefetch=\{false\} aria-label="ZGmini 대시보드로 이동"/);
+ assert.doesNotMatch(shared,/eslint-disable[^\n]*no-html-link-for-pages/);
  assert.match(home,/<SiteHeader accountTools=\{/);
  assert.doesNotMatch(home,/<header className="zg-header text-white"/);
  for(const route of routes){
