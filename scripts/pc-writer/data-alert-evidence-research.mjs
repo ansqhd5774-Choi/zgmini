@@ -80,3 +80,21 @@ export function inspectRemainingAlertEvidence(base,retained){
  const summary=x=>x&&typeof x==='object'?Object.fromEntries(Object.entries(x).filter(([k,v])=>['status','reason','readyDomains','totalDomains','missingDomains','partialDomains','missingFactors','code','asOfDate'].includes(k)&&(v===null||typeof v==='string'||typeof v==='number'||Array.isArray(v)&&v.every(y=>typeof y==='string')))):null;
  return {status:'READY',files:{providers:providers.state,collection:collection.state,writer:writer.state,latest:latest.state},correlations,writer:{at:w.at,source:w.source,status:w.status,market:summary(w.market),failures:w.failures,diagnostics:Object.fromEntries(Object.entries(w).filter(([k])=>/^(inflation30|market|consumption|d05InputEvidence|collectionHealth)$/.test(k)).map(([k,v])=>[k,summary(v)]))},latest:{at:l.at,job:l.job,lane:l.lane,status:l.status,reason:l.reason,feeds:l.feeds?.map(f=>({key:f.key,status:f.status}))},checks:[1,1,1]};
 }
+
+ // Final bounded readback: distinguish saved accepted inputs from rejected attempts.
+export async function inspectSavedAlertInputs(base){
+ const {DatabaseSync}=await import('node:sqlite');
+ const db=new DatabaseSync(path.join(base,'storage','core.sqlite'),{readOnly:true});
+ const pointSummary=rows=>{const valid=Array.isArray(rows)?rows.filter(x=>typeof x?.date==='string'&&Number.isFinite(x.value)):[];return {count:valid.length,first:valid[0]?.date??null,last:valid.at(-1)?.date??null};};
+ const decode=r=>r?{at:new Date(r.stored_at).toISOString(),body:JSON.parse(r.body)}:null;
+ try{
+  db.exec('BEGIN');
+  const get=db.prepare("SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind=? AND feed_key=? AND snapshot_key='current'");
+  const input=decode(get.get('input','market-data')),output=decode(get.get('output','market-data'));
+  const i=input?.body??{},o=output?.body??{};
+  const market=decode(db.prepare("SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key='current'").get());
+  const m=market?.body??{};
+  const w=read(base,'local-writer-last-run.json',8*1024*1024).value??{};
+  return {status:'READY',feed:{inputAt:input?.at??null,outputAt:output?.at??null,blsStatus:i.blsStatus??null,bls:(i.blsRows??[]).map(([id,rows])=>({id,...pointSummary(rows)})),fred:(i.fredResults??[]).map(x=>({id:x.id,name:x.name,status:x.status,...pointSummary(x.data)})),missingObservations:i.missingObservations??[],outputStatus:o.status??null,indicators:Object.entries(o.indicators??{}).map(([id,x])=>({id,date:x.currentDate,valid:Number.isFinite(x.currentValue),points:x.chart?.length??0})),summaryCount:o.summary?.length??0},lastAcceptedMarket:{at:market?.at??null,status:m.status,overallStatus:m.overall?.status,domains:(m.domains??[]).map(x=>({id:x.id,status:x.status,finite:Number.isFinite(x.score),missingFactors:x.missingFactors??[],asOfDate:x.asOfDate??null}))},writer:{at:w.at,source:w.source,status:w.status,failures:w.failures,inflation30:w.inflation30?{status:w.inflation30.status,missingFactors:w.inflation30.missingFactors,reasons:w.inflation30.reasons,selectedMethodology:w.inflation30.selectedMethodology,selectedAsOfDate:w.inflation30.selectedAsOfDate}:null},checks:[{id:'saved-feed'},{id:'last-accepted-market'}]};
+ }finally{try{db.exec('ROLLBACK')}finally{db.close()}}
+}
