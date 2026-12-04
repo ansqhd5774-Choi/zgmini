@@ -1,4 +1,5 @@
 import {createProgressiveComputationCache} from './market-score-computation-cache.mjs';
+import {verifiedInflationBackcast} from '../lib/economic-inflation-stored-display-r4.mjs';
 import {buildCompositeMarketScore} from "../lib/market-score/composite-model-r1.mjs";
 import {MARKETPARQUET_REMOVED_CODE} from "../lib/marketparquet-retirement.mjs";
 import {buildLegacyMarketInflationDomain} from "../lib/market-score/inflation-legacy-public-domain.mjs";
@@ -54,9 +55,10 @@ function diagnostics8(snapshot){
 export function projectInflationMethodologyVersion(compositeDomains=[],sourceDomains=[]){
   const inflation=sourceDomains.find(domain=>domain?.id==="inflation");
   const methodologyVersion=inflation?.methodologyVersion??null;
+  const backcast=verifiedInflationBackcast(inflation,inflation?.asOfDate);
   return (Array.isArray(compositeDomains)?compositeDomains:[]).map(domain=>
     domain?.id==="inflation"
-      ? {...domain,methodologyVersion,...(['CM_INFLATION_30_V1','CM_INFLATION_30_V2'].includes(methodologyVersion)?{asOfDate:inflation.asOfDate??null}:{}),...(methodologyVersion==='CM_INFLATION_30_V2'&&inflation.inflationBackcast?{inflationBackcast:inflation.inflationBackcast}:{})}
+      ? {...domain,methodologyVersion,...(['CM_INFLATION_30_V1','CM_INFLATION_30_V2'].includes(methodologyVersion)?{asOfDate:inflation.asOfDate??null}:{}),...(backcast?{inflationBackcast:backcast}:{})}
       : domain
   );
 }
