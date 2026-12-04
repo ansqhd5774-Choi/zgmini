@@ -8,7 +8,7 @@
 기존 저장 원자료 30개를 V2로 계산하여 현재·가용 과거 점수 및 기존 기간 비교·차트를 로컬 저장 → D1 → API → [기존 페이지](https://zgmini.kr/economic-indicators/inflation/)에 반영한다. 일별 2/주별 1/월별 25/분기별 2, 가중치 100%, backward as-of/PIT 및 실제 발표·가용 시각, 일간 전년 동일일 이전 최대 7일, 주간 정확 52주, 기존 월/분기·보정·직접 비교 계약을 유지한다. 이전 정상값과 V1 이력의 날짜·버전 보존. UI/문구/레이아웃/차트 표현, 공급자/수집기/예약/DB 구조/Controller/Runner/Watchdog/다른 영역/R2/DNS 변경 금지. 종합 물가 비중 8% 유지.
 
 ## 현행 체크리스트 (유일한 진행률 기준)
-**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #5861 현재 V2 일치, #1975 재계산 차트 구현 CI부터 재개.
+**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #1975 Main 병합, #5919 정확 A scope CI부터 재개.
 - [x] 1. V2 산식 개발 및 기존 Writer·표시 연결, 관련 회귀·정규 CI·Main 병합 완료. 기존 유효 증거 재사용.
 - [x] 2. 운영 PC 7개 파일 선택 설치 — #5544 실제 설치 성공 및 원격 영수증 일치.
 - [x] 3. 실제 기존 Writer 계산 및 로컬 V2 저장 — #5861 PASS. 가용 증거 없는 과거 점수는 null 유지.
@@ -67,6 +67,11 @@
 - #5888 결과와 구분된 과거 재계산 표시 적용 제안에 대한 사용자 후속 작업 지시를 해당 차트 범위의 진행 승인으로 해석. 기존 PIT trend, 현재 30개 산식, 가중치, 종합점수/비교, 과거 저장행 보존. 다른 영역/수집기/DB schema/권한 변경 없음. 
 - [PR #1975](https://github.com/ansqhd5774-Choi/zgmini/pull/1975), branch `fix/1832-inflation-backcast-chart-20261205`, base 2a0ed599d50c5534e5aabba400500a0432cf3efe, HEAD 2b7894e7c94bc14636f487353d17c15aa34805f3. 11파일(운영/표시 7, 회귀시험 4). `calculateInflation30Backcast` 재사용 V2 normalizer, 실제 계산시각 및 원본 sourceStoredAt 유지, 관측기간 cutoff/known availableAt 필터. 날짜별 한번만 계산·동일일 기존 결과 재사용. Optional `inflationBackcast` (lookAheadSafe=false, calculatedAt, asOfDate, points) 공개용 metadata/point allowlist, 실제 PIT 점수 우선, 기존 `trend`/composite/scoreComparisons 불변. UI 기존 미니/상세 차트만 구분된 재계산 사용, 출처 고지. 재계산 데이터는 당시 발표값 기준이 아님. 과거 일자 별도 저장행 불변.
 - 정규 CI/merge/Writer 설치/배포/실제 결과 미완료. #5888 연구 248일 수치를 그대로 운영에 복사하지 않고 새 실제 Writer 결과 검증. 운영 날짜 변화 시 실제 수량·기준일 달라질 수 있음. 다음 #1975 CI 확인 및 필요한 범위 회귀 수정 → Main 병합 → 실제 변경 Writer 5파일(계산기/Writer/표시 검증 helper/adapter/worker projection) A preimage 및 B 선택 설치, UI 2파일 기존 CF Git Integration 배포 → 정규 Writer 계산 저장 → 기존 D1 current/day + 실제 API 별도 backcast/기존 PIT 검증 → PC/mobile 차트·고지/기간 비교 확인 → 종결. 설치 SHA와 배포 SHA, 실제 저장 데이터 구분. #5839/#5861 운영 성공 경로 재사용. 전체 3/5(60%).
+
+### 2026-12-05 #1975 병합 완료 / #5919 실제 A 범위 준비 — 최신 실행점
+- #1975 최초 CI 6개 고정 source-string assertion 불일치, 6241/6257 pass, 관련 6개 테스트 정합 수정 후 HEAD 8d5afda4f5ed8fb132355f2c359e7bd7d9c83cb4 CI 4/4 success. Main squash 6abd92b5e5639cec7dafdbba134c5ebe9c98bc8d 실제 merged. 운영 소스/DB/D1은 아직 미변경.
+- [control PR #5919](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5919) 정확 5개 Writer M 파일 A scope `approvals/writer-preimage/w01-backcast-chart-20261205.json`, HEAD 70c79c42ab7f6b2a9422941e55d3583c5265374f. 대상: lib/market-score/inflation30-inputs-v2.mjs, scripts/pc-writer/inflation30-stored-domain-v1.mjs, lib/economic-inflation-stored-display-r4.mjs, lib/market-score/domain-adapter-r1.mjs, worker/market-score-r1.mjs. UI/test 파일은 Writer 설치 제외. #5835/#5839 실제 성공 계약을 재사용.
+- 다음: #5919 CI/merge → exact scope bytes SHA256 → A `writer-install-preimage-readonly` (candidate 6abd92b5e5639cec7dafdbba134c5ebe9c98bc8d), 결과 회수 → 정확 AFTER 및 A 원장 기반 effect manifest CI/merge → 독립 B 기존 경로 → Writer 실제 저장·게시/별도 backcast 및 PIT 보존 대조 → CF Git Integration UI 실제 검증. #1975 main push 및 배포 확인은 독립 진행. 전체 3/5(60%), 차트 운영 단계 미완료.
 
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
