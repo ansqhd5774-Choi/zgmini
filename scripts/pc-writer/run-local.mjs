@@ -163,7 +163,10 @@ try{
   }
  }
  // Validate before replacing even the local current/day snapshot or result file.
- assertCompleteMarket(body);
+ try{assertCompleteMarket(body);}catch(error){
+  if(error?.marketValidation)report.marketValidation=error.marketValidation;
+  throw error;
+ }
  await marketOperationalStore(core).writeScore(body,now);
  save(path.join(base,'local-market-result.json'),body);
  if(d05Writer)d05MarketBody=body;
