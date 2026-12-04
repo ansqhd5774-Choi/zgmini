@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {chromium} from 'playwright';
+import {verifiedEconomicConsumptionScore,verifiedEconomicConsumptionChart,consumptionGapGuides} from '../lib/economic-consumption-stored-display-r4.mjs';
 
 // Read-only Production acceptance for #1324. No page routing, POST, auth,
 // browser storage sharing, provider collection, database or deployment writes.
 const ORIGIN='https://zgmini.kr';
-const ROUTES=['/debt-risk/','/supply-shock/','/inflation/','/economic-indicators/inflation/'];
+const ROUTES=['/debt-risk/','/supply-shock/','/inflation/','/economic-indicators/inflation/','/economic-indicators/consumption/'];
 const VIEWPORTS=[{width:390,height:844},{width:1440,height:900}];
 const RETIRED_VIRTUAL_JS=[
  'shared-risk-indicator-width-r1-BPME5l_j.js',
@@ -18,6 +19,8 @@ const isRetired=url=>RETIRED_VIRTUAL_JS.some(name=>pathname(url).endsWith('/'+na
 const concise=url=>pathname(url);
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const reports=[];
+const consumptionReports=[];
+mkdirSync('artifacts/production-assets-network',{recursive:true});
 try{
  for(const route of ROUTES)for(const viewport of VIEWPORTS){
   const context=await browser.newContext({viewport,locale:'ko-KR',serviceWorkers:'block'});
@@ -47,6 +50,42 @@ try{
    scriptCount=await page.locator('script[src]').count();
    stylesheetCount=await page.locator('link[rel=stylesheet]').count();
   }catch(e){error=String(e.message).slice(0,240);}
+  if(route==='/economic-indicators/consumption/'&&error===null){
+   const observation={viewport:viewport.width+'x'+viewport.height,phase:'UNVERIFIED'};
+   try{
+    const api=await context.request.get(ORIGIN+'/api/market-score',{timeout:35000,headers:{accept:'application/json','cache-control':'no-cache'}});
+    assert.equal(api.status(),200);
+    const snapshot=await api.json(),domain=snapshot.domains?.find(d=>d?.id==='consumption');
+    const score=verifiedEconomicConsumptionScore(domain,snapshot.asOfDate);
+    const chart=verifiedEconomicConsumptionChart(domain,snapshot.asOfDate,score);
+    const guides=consumptionGapGuides(chart);
+    Object.assign(observation,{apiStatus:api.status(),asOfDate:snapshot.asOfDate,domainStatus:domain?.status??null,observationDate:domain?.updatedAt??null,score,chartPoints:chart.length,nullPoints:chart.filter(p=>p.score===null).map(p=>p.date),expectedGuides:guides.map(g=>({from:g.from.date,to:g.to.date}))});
+    const hero=page.getByTestId('economic-consumption-hero');
+    await hero.waitFor({state:'visible',timeout:30000});
+    if(score===null||chart.length<2){
+     observation.phase='NO_VERIFIED_PUBLIC_CHART';
+    }else{
+     await hero.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:40000});
+     const displayed=(await hero.locator('.fg-score-slot').innerText()).replace(/\s+/g,'');
+     assert(displayed.includes(score.toFixed(1)),'live consumption score equals stored verified score');
+     // Existing renderer uses a ReferenceLine with the specific 4 5 dash and .65 opacity.
+     const dashed=hero.locator('.recharts-reference-line line[stroke-dasharray="4 5"][stroke-opacity="0.65"]');
+     if(guides.length)await page.waitForFunction(expected=>{
+      const root=document.querySelector('[data-testid="economic-consumption-hero"]');
+      return root?.querySelectorAll('.recharts-reference-line line[stroke-dasharray="4 5"][stroke-opacity="0.65"]').length===expected;
+     },guides.length,{timeout:20000});
+     const rendered=await dashed.evaluateAll(lines=>lines.map(line=>({x1:Number(line.getAttribute('x1')),x2:Number(line.getAttribute('x2')),y1:Number(line.getAttribute('y1')),y2:Number(line.getAttribute('y2')),dash:line.getAttribute('stroke-dasharray')})));
+     Object.assign(observation,{renderedGuides:rendered,miniDashes:await page.locator('svg.inflation-mini-chart path[stroke-dasharray="4 5"]').count(),documentWidth:await page.evaluate(()=>document.documentElement.scrollWidth)});
+     assert.equal(rendered.length,guides.length,'live dotted segment count equals bounded missing runs in real API');
+     assert(rendered.every(l=>[l.x1,l.x2,l.y1,l.y2].every(Number.isFinite)&&l.x2>l.x1),'dotted guide must span real bounding points');
+     assert(observation.documentWidth<=viewport.width+2,'no horizontal overflow');
+     observation.phase=guides.length?'OBSERVED':'NO_BOUNDED_GAP';
+    }
+    await page.screenshot({path:'artifacts/production-assets-network/consumption-'+viewport.width+'.png',fullPage:false});
+   }catch(e){observation.phase='FAIL';observation.failure=String(e?.message??e).slice(0,500);}
+   consumptionReports.push(observation);
+   console.log('CONSUMPTION_PRODUCTION_READONLY '+JSON.stringify(observation));
+  }
   const report={route,viewport:viewport.width+'x'+viewport.height,
    documentStatus,mainCount,scriptCount,stylesheetCount,
    firstPartyJsRequested:requestedJS.length,retiredJsRequested:requestedRetired,
@@ -59,8 +98,8 @@ try{
 mkdirSync('artifacts/production-assets-network',{recursive:true});
 writeFileSync('artifacts/production-assets-network/issue-1324-readonly.json',
  JSON.stringify({schema:'ZGMINI_ISSUE_1324_PRODUCTION_READONLY_R1',
-  checkedAt:new Date().toISOString(),reports},null,2)+'\n');
-assert.equal(reports.length,ROUTES.length*VIEWPORTS.length,'all 8 route/viewport checks executed');
+  checkedAt:new Date().toISOString(),reports,consumptionReports},null,2)+'\n');
+assert.equal(reports.length,ROUTES.length*VIEWPORTS.length,'all route/viewport checks executed');
 for(const r of reports){
  assert.equal(r.documentStatus,200,r.route+' document HTTP status '+r.viewport);
  assert.equal(r.error,null,r.route+' browser navigation '+r.viewport);
@@ -72,4 +111,6 @@ for(const r of reports){
  assert.deepEqual(r.firstPartyJsFailed,[],r.route+' first-party JS failed '+r.viewport);
  assert.deepEqual(r.pageErrors,[],r.route+' JavaScript exceptions '+r.viewport);
 }
-console.log('PASS Issue #1324 first-party JS Network: 4 routes x 2 viewport, no retired JS requests or JS 404');
+assert.equal(consumptionReports.length,2,'both live consumption viewports attempted');
+assert(consumptionReports.every(r=>r.phase!=='FAIL'),'consumption live DOM mismatch; inspect explicit report');
+console.log('PASS first-party JS Network: '+ROUTES.length+' routes x '+VIEWPORTS.length+' viewport, no retired JS requests or JS 404');
