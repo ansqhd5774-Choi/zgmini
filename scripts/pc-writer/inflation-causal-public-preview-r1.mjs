@@ -93,7 +93,7 @@ export function readPpi(root,{onSeriesError,captureHistory}={}){
  }
  return result;
 }
-function readGasElectric(root,id,captureHistory){
+export function readGasElectric(root,id,captureHistory){
  const rel=id==='3'?'inflation-causal-r1/gas-dhhngsp.json':
   'inflation-causal-r1/electricity-industrial-eia.json';
  const doc=readJson(root,rel);
@@ -105,7 +105,7 @@ function readGasElectric(root,id,captureHistory){
  return summarize(INFLATION_CAUSAL_19.find(x=>x.id===id),doc.observations,doc.sourceStoredAt,
   {dateField:id==='4'?'month':'date',captureHistory});
 }
-function readSce(root,captureHistory){
+export function readSce(root,captureHistory){
  const meta=readJson(root,'inflation-causal/sce31/latest.json',65536);
  if(meta?.status!=='STORED'||meta.source!=='NY_FED_SCE_ONE_YEAR_MEDIAN'||
    !/^[a-f0-9]{64}$/.test(meta.downloadSha256??'')||!stamp(meta.fetchedAt)||
@@ -138,7 +138,7 @@ export function readSupply(root,id,captureHistory){
  const storedAt=doc?.sourceStoredAt??doc?.storedAt??m.storedAt??jsonStat.mtimeMs;
  return summarize(INFLATION_CAUSAL_19.find(x=>x.id===id),rows,storedAt,{captureHistory});
 }
-function readPit(db,meta,captureHistory){
+export function readPit(db,meta,captureHistory){
  const name=PIT.get(meta.id);
  const row=db.prepare(`SELECT retrieved_at,history_mode,chunk_hashes_json,row_count
   FROM api_history_snapshots_v1 WHERE provider='FRED' AND dataset=?
