@@ -8,7 +8,7 @@
 기존 저장 원자료 30개를 V2로 계산하여 현재·가용 과거 점수 및 기존 기간 비교·차트를 로컬 저장 → D1 → API → [기존 페이지](https://zgmini.kr/economic-indicators/inflation/)에 반영한다. 일별 2/주별 1/월별 25/분기별 2, 가중치 100%, backward as-of/PIT 및 실제 발표·가용 시각, 일간 전년 동일일 이전 최대 7일, 주간 정확 52주, 기존 월/분기·보정·직접 비교 계약을 유지한다. 이전 정상값과 V1 이력의 날짜·버전 보존. UI/문구/레이아웃/차트 표현, 공급자/수집기/예약/DB 구조/Controller/Runner/Watchdog/다른 영역/R2/DNS 변경 금지. 종합 물가 비중 8% 유지.
 
 ## 현행 체크리스트 (유일한 진행률 기준)
-**3/5 완료(60%) — 4단계 가용 과거 V2 시계열 복구 및 실제 화면 검증.** #5861 현재 V2 로컬·D1·API 일치, #5870 결과 회수부터 재개.
+**3/5 완료(60%) — 4단계 가용 과거 V2 시계열 복구 및 실제 화면 검증.** #5861 현재 V2 로컬·D1·API 일치, #5875 결과 회수부터 재개.
 - [x] 1. V2 산식 개발 및 기존 Writer·표시 연결, 관련 회귀·정규 CI·Main 병합 완료. 기존 유효 증거 재사용.
 - [x] 2. 운영 PC 7개 파일 선택 설치 — #5544 실제 설치 성공 및 원격 영수증 일치.
 - [x] 3. 실제 기존 Writer 계산 및 로컬 V2 저장 — #5861 PASS. 가용 증거 없는 과거 점수는 null 유지.
@@ -17,7 +17,7 @@
 
 ## 현행 4단계 세부 실행 순서 — 2026-12-05 KST (최신)
 **현재 3/5(60%).** #5861 실제 현재 V2 70.36270522644351점, 30/30, 2026-12-04 기준, Writer/로컬/D1/API 일치. #1972 실제 PC·모바일 홈 70점, 상세 70.4점 확인. 시계열 366일 중 유효 1일/결측 365일, 기간 비교 5종 null. 차트 누락 원인은 유효점 부족이며 연결 자체 장애는 미입증. 현재 점수·산식·가중치·기존 이력 보존.
-1. **현재 실행점:** [#5870](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5870) 실제 저장자료 V2 재계산 결과 회수. 연구 source `55427c8f146ed0324c36499814fc3bdeb9f1cda8`, entry `scripts/pc-writer/w01-history-replay-research.mjs`, 기존 independent research route. #5866 실자료 inventory PASS 재사용: FRED 스냅샷, macro 65일, SHA 일치 BLS3 백업 1개, 기존 V2 유효 1일. #5870 결과 아직 미회수. 동일 조회/재계산 중복 요청 금지.
+1. **이전 실행점(종료):** [#5870](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5870) 실제 저장자료 V2 재계산 결과 회수. 연구 source `55427c8f146ed0324c36499814fc3bdeb9f1cda8`, entry `scripts/pc-writer/w01-history-replay-research.mjs`, 기존 independent research route. #5866 실자료 inventory PASS 재사용: FRED 스냅샷, macro 65일, SHA 일치 BLS3 백업 1개, 기존 V2 유효 1일. #5870 결과 아직 미회수. 동일 조회/재계산 중복 요청 금지.
 2. #5870 결과로 실제 유효 날짜·점수·가용 시점과 미산출 지표 원인 구분. 과거 자료가 실제로 있을 때만 기존 as-of reader, 검증된 FRED 스냅샷/chunk, 일자별 macro 배치, 기존 백업 parser 활용. raw archive 개수나 관측일을 과거 저장 시점으로 대체하지 않는다. 이전 R2/4요소 점수를 V2로 혼합 금지.
 3. 유효 과거 점수 확보 경로가 입증되면 기존 `scripts/pc-writer/inflation30-stored-domain-v1.mjs`와 필요한 기존 reader만 최소 수정, 현재 산식/가중치 보존 및 과거 null·동일 날짜·미래 빈티지·기존 유효점 보존 회귀시험 → 기존 CI/Main. 실제 데이터 한계라면 무의미한 코드 수정/설치 없이 복구 가능 범위를 확정한다.
 4. 변경이 필요한 경우에만 기존 Writer A preimage → 정확한 effect → B 선택 설치 경로(#5835/#5839 성공 계약 재사용, 신규 효과에 기존 CAS 유지) → 정규 Writer 실제 계산·로컬 저장 → D1 current/day 게시 및 기존 readback. #5861 완료점 반복 금지.
@@ -26,13 +26,18 @@
 - 위 순서는 기존 5단계 계획의 4단계 세부 절차이며 새 단계·Gate가 아니다. 아래 과거 실행점과 상충하면 이 최신 절을 따른다. #1947의 1개월 대체 제안은 폐기됨(사용자 null/점선 확정); #1960/#5839/#5861 완료된 제한적 부분 게시 계약 유지. 별도 유료 도구·새 Runner/Workflow/예약·공급자 추가 금지.
 
 ### 4단계 검증된 실제 운영 경로 (2026-12-05 재확인)
-- **연구 결과 회수:** `pc-independent-research` → `RESEARCH_RESULT.privateDelivery` → 비공개 저장소의 정확한 path/Blob SHA → JSON.value. [#5866 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5866#issuecomment-7424032548), [공식 계약](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/independent-research-execution.md). 현재 #5870은 열린 요청이며 완료 댓글 미회수. 실행 성공을 아직 주장하지 않는다.
+- **연구 결과 회수:** `pc-independent-research` → `RESEARCH_RESULT.privateDelivery` → 비공개 저장소의 정확한 path/Blob SHA → JSON.value. [#5866 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5866#issuecomment-7424032548), [공식 계약](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/independent-research-execution.md). #5870 실패 후 #5874 실제 PASS. 최신 #5875 결과 미회수.
 - **계산 연결:** `scripts/pc-writer/market.mjs::calculateMarket` → `scripts/pc-writer/inflation30-stored-domain-v1.mjs::calculateStoredInflation30` → 기존 V2 normalizer. #5870 결과에서 실제 추가 유효점과 해당 당시 입력 출처가 확인된 경우에만 보존된 과거 버전 선택 경로를 통합한다. 현재 정상 점수 계산 경로는 그대로 유지.
 - **선택 설치(소스 변경 시):** [#5835 A PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5835#issuecomment-7408057134) 기존 `writer-install-preimage-readonly` → 병합된 정확한 preimage/effect SHA256 → [#5839 B SUCCEEDED](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5839#issuecomment-7422333409) 기존 `pc-writer-source-install`, schema `ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1`, 세 라벨 `pc-maintenance,pc-independent,pc-writer-b-install`. 새 변경 파일·의존성만 확인, 기존 CAS/claim/lease/복구 유지. 과거 요청/효과 재실행 금지. [공식 계약](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/writer-b-execution-routes.md).
 - **정규 계산·저장·게시:** `scripts/pc-writer/run-local.mjs`의 기존 `calculateMarket → assertCompleteMarket → marketOperationalStore(core).writeScore` → `local-market-result.json` → `scripts/pc-writer/publish.mjs::publishMarket/marketPlan` → 기존 D1 `market_public_snapshots_v1` current/day → 원장. #5861 실제 Writer linkage·current/day·D1·원장 PASS 재사용. 과거 시계열은 기존 body.trend에 검증된 점만 반영, 과거 별도 저장 행을 임의 덮어쓰지 않는다. 새 공급자 수집/강제 Task/예약/Controller 불필요.
 - **조회:** 실제 변경·정규 실행 이후에만 `pc-process-inventory-readonly` / `ZGMINI_PC_PROCESS_INVENTORY_REQUEST_V1` / role operating / probe `w01-public-v2-readonly`로 단회 요청. [#5861 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5861#issuecomment-7423725609)의 기존 JSON/TXT 경로 사용. 기존 probe는 날짜 슬롯 수와 마지막 점을 검증하므로 유효점 수·결측 구간은 실제 API/browser 결과로 별도 대조.
 - **화면:** 기존 `.github/workflows/community-chat-browser.yml` → `tests/production-assets-network-r1.mjs` read-only Playwright(390×844/1440×900), [#1972 실제 run](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/47421983269)에서 홈/상세 현재점과 1 finite/365 null 확인. 과거 데이터가 변경된 후만 재검증. 버전명 화면 표시를 강제했던 잘못된 assertion은 재사용하지 않고 실제 API version 및 기존 화면 계약만 확인한다. 새 Workflow/유료 도구 금지.
 - #5870에 추가 유효점이 없다면 원인과 복구 한계를 확정하고 현재 결과를 보존한다. 과거 V2가 존재하지 않는 구간을 가짜 값·다른 산식·외삽으로 채우지 않는다. 반복 조사/설치가 복구 수단이 될 수 없는 경우 그 경로를 중단하고 실제 추가 데이터/공개 표시 범위의 결정을 분리한다.
+
+### 2026-12-05 최신 재계산 실행점 (이전 #5870 지시 대체)
+- #5870 FAIL, #5874 수정 연구 실제 PASS 및 비공개 결과 회수(Blob 4dbd24e42be08c9a4c1e2889760ac2370009c6ad). 366일 중 유효 1일(12/04, 70.36270522644351), 추가 유효점 0. #21/#26의 확보된 최신 버전 시간이 12/04 18:23 UTC, #3은 12/03. #21/#26 이전 버전 미선택이 과거 전체 점수 누락의 직접 입력 조건. 코드상 supply-source-validation.mjs는 동일 경로 raw/json을 교체하고 기존 버전을 별도 보관하지 않는다. 실제 과거 완전성 미입증. 현재 점수 정상 보존.
+- #2576 실제 11/21 원본·파싱본 해시 영수증이 존재하므로 그 바이트와 현재 파일이 모두 일치할 때에만 해당 당시 가용성이 증명된다. [#5875](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5875) 단회 제출, source f42315bfedd817ecd9c893744dfd3c0980abd416. 정확한 두 파일 쌍 SHA 일치 시에만 11/21 보수적 cutoff 적용한 실자료 재계산, 불일치 시 현재 자료 시각 유지. 추가 유효점 유무로 운영 수정 여부 결정. #5874의 macro/backup 경고도 보존, 무조건 추가 실행 금지.
+- 다음: #5875 실제 결과 회수 → 확보된 추가 점수만 통합 검토. 추가 유효점 없고 이전 정확한 자료 증거가 없으면 과거 시계열 복원 불가 범위를 확정하고, 현재 실제 저장·게시 유지. 기존 정규 Writer가 날짜별 V2 유효점을 누적하도록 둔다. UI에서 단일 점을 보이게 하는 경우 별도 최소 표시 수정 범위를 판단하며 실선/점선으로 없는 과거 값 생성 금지. 3/5(60%), 신규 운영 설치 없음.
 
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
