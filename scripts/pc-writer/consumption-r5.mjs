@@ -16,6 +16,14 @@ const groupIds=['release','pce','income',...fredGroups.map(([key])=>key)];
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const fresh=(at,now)=>Number.isSafeInteger(at)&&now>=at&&now-at<R5_DAY_MS;
 const stageKey=id=>'consumption-r5-stage-'+id;
+// Preserve actual batch storage time separately from the oldest source acquisition.
+function reusableBatch(row,now){
+ if(!fresh(row?.storedAt,now))return false;
+ const evidence=row.body?.collectionEvidence;
+ if(evidence===undefined)return true; // existing accepted/pending format
+ return evidence?.version===R5_STAGE_VERSION&&Object.keys(evidence.acquiredAt??{}).length===groupIds.length&&
+ groupIds.every(id=>fresh(evidence.acquiredAt[id],now)&&evidence.acquiredAt[id]<=row.storedAt);
+}
 const reasons=new Set(['R5_PROVIDER_HTTP','R5_FRED_SCHEMA','R5_BEA_SCHEMA','R5_BEA_DATE','R5_BEA_VALUE_OR_RELEASE','R5_FRED_RELEASE_MISSING','R5_FRED_VALUE','R5_STAGE_INPUT_INVALID','R5_READBACK','R5_INPUT_INCOMPLETE','R5_PROVIDER_CONFIGURATION_MISSING','R5_COLLECTION_FAILED']);
 const safeReason=e=>reasons.has(e?.message)?e.message:'R5_COLLECTION_FAILED';
 function normalizeRelease(rows){
@@ -59,13 +67,14 @@ function validStage(id,row,now){
 
 export async function collectConsumptionR5({db,fetchImpl=globalThis.fetch,now=Date.now(),providers,store:providedStore,clock=Date.now}={}){
  const store=providedStore??marketOperationalStore(db),previous=await store.readInput('consumption-r5');
- if(previous&&now>=previous.storedAt&&now-previous.storedAt<R5_DAY_MS)return {status:'COMPLETE',providerRequests:0};
+ if(reusableBatch(previous,now))return {status:'COMPLETE',providerRequests:0};
  const pending=await store.readInput('consumption-r5-pending');
- if(pending&&now>=pending.storedAt&&now-pending.storedAt<R5_DAY_MS){
+ if(reusableBatch(pending,now)){
   const result=calculateConsumptionR5(pending.body,{asOfDate:new Date(now).toISOString().slice(0,10)});
   if(result.status==='READY'){
    await store.writeInput('consumption-r5',pending.body,pending.storedAt);
-   if(hash((await store.readInput('consumption-r5'))?.body)!==hash(pending.body))throw Error('R5_READBACK');
+   const accepted=await store.readInput('consumption-r5');
+   if(accepted?.storedAt!==pending.storedAt||hash(accepted?.body)!==hash(pending.body))throw Error('R5_READBACK');
    return {status:'COMPLETE',providerRequests:0,resumed:true,score:result.score,observationDate:result.updatedAt,trendPoints:result.trend.length};
   }
  }
@@ -108,7 +117,8 @@ export async function collectConsumptionR5({db,fetchImpl=globalThis.fetch,now=Da
   await collectGroup('income',async()=>normalizeBea(await bea('NIPA','T20600'),[37,35,40]));
   for(const [key,id] of fredGroups)await collectGroup(key,async()=>normalizeFred(await fred(id),await fred(id,true)));
   if(groupIds.some(id=>!groups.has(id)))return {status:'FAILED',reason:failures[0]?.reason??'R5_STAGE_INPUT_INVALID',failedGroups:failures,readyGroups:groups.size,providerRequests:requests};
-  const acquiredAt=Math.min(...groupIds.map(id=>groups.get(id).acquiredAt));
+  const assembledAt=clock();
+  if(!Number.isSafeInteger(assembledAt)||assembledAt<now||groupIds.some(id=>!fresh(groups.get(id).acquiredAt,assembledAt)))return {status:'FAILED',reason:'R5_STAGE_INPUT_INVALID',providerRequests:requests};
   const releases=groups.get('release').payload,releaseMap=new Map(releases.map(x=>[x.date,x.realtime_start]));
   const pce=groups.get('pce').payload,income=groups.get('income').payload;
   const series={},sourceSeries={};
@@ -131,13 +141,14 @@ export async function collectConsumptionR5({db,fetchImpl=globalThis.fetch,now=Da
   for(const [key,id] of fredGroups){series[key]=groups.get(key).payload;sourceSeries[key]=id;}
   series.realPayroll=merge(merge(series.privateEmployment,series.weeklyEarnings,(a,b)=>a*b),series.cpi,(a,b)=>b>0?a/b*100:null);
   const body={series,categoryIds:categories.map(x=>`pceCategory${x}`),categoryLabels:Object.fromEntries(categories.map(line=>[`pceCategory${line}`,pce.find(x=>+x.LineNumber===line)?.LineDescription])),sourceSeries,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false,releaseDateMethod:'ALFRED_INITIAL_RELEASE; BEA_PIO_CALENDAR',sources:{pce3:'BEA U20306 line 1',pce12:'BEA U20306 line 1',perCapita:'BEA U20306 line 1 / T20600 line 40',income3:'BEA T20600 line 37',income12:'BEA T20600 line 37',employment:'BLS / FRED EMRATIO',payroll:'BLS USPRIV × CES0500000011 / CPIAUCSL',saving:'BEA T20600 line 35',debt:'Federal Reserve / FRED CDSP',delinquency:'Federal Reserve / FRED DRCLACBS',diffusion:'BEA U20306 16 non-overlapping categories',goods:'BEA U20306 line 2',services:'BEA U20306 line 13'}};
+  body.collectionEvidence={version:R5_STAGE_VERSION,acquiredAt:Object.fromEntries(groupIds.map(id=>[id,groups.get(id).acquiredAt]))};
   body.sourceVersion='CONSUMPTION_R5:'+hash(body);
-  await store.writeInput('consumption-r5-pending',body,acquiredAt);
-  const pendingCheck=await store.readInput('consumption-r5-pending');if(pendingCheck?.storedAt!==acquiredAt||hash(pendingCheck?.body)!==hash(body))throw Error('R5_READBACK');
+  await store.writeInput('consumption-r5-pending',body,assembledAt);
+  const pendingCheck=await store.readInput('consumption-r5-pending');if(pendingCheck?.storedAt!==assembledAt||hash(pendingCheck?.body)!==hash(body))throw Error('R5_READBACK');
   const result=calculateConsumptionR5(pendingCheck.body,{asOfDate:new Date(now).toISOString().slice(0,10)});
   if(result.status!=='READY')return {status:'FAILED',reason:'R5_INPUT_INCOMPLETE',missingFactors:result.missingFactors,providerRequests:requests};
-  await store.writeInput('consumption-r5',pendingCheck.body,acquiredAt);
-  const check=await store.readInput('consumption-r5');if(check?.storedAt!==acquiredAt||hash(check?.body)!==hash(body))throw Error('R5_READBACK');
+  await store.writeInput('consumption-r5',pendingCheck.body,assembledAt);
+  const check=await store.readInput('consumption-r5');if(check?.storedAt!==assembledAt||hash(check?.body)!==hash(body))throw Error('R5_READBACK');
   return {status:'COMPLETE',providerRequests:requests,observationDate:result.updatedAt,score:result.score,trendPoints:result.trend.length,areas:result.areas};
  }catch(error){return {status:'FAILED',reason:safeReason(error),providerRequests:requests};}
 }
