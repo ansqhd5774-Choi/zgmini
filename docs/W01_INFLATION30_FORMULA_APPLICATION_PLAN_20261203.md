@@ -18,6 +18,11 @@
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
 
+## 2026-12-04 #5725 공통 실패 관측 유실 수정 — 현행 실행점
+- #5723 외부 인수 미확인. W01 담당 직접 최소 공통 개선 [PR #5725](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5725), HEAD 98d83374ae08d1488648c6fd80505a42e5925550, 변경 7파일. 기존 quiet guard/sample/time/CAS/claim/rollback 유지, 기존 idleObservation을 실패 순간에 생성해 installer→독립 Receiver→maintenance JSON/TXT로 전달. 정상/lock/active/unknown/queued/reserved 실제 source 격리 시뮬레이션 6/6 PASS. 정규 CI 47267140189/47267140212/47267140245 SUCCESS, 나머지 3 in_progress. 운영 미적용. 실패 당시 정확한 predicate는 가용 영수증/phase-only journal에서 미입증; 관측 유실 결함 수정이며 원래 런타임 원인 해결로 확대 금지.
+- 추가 구조적 제약: r17-writer-b/r17-b-claim.mjs claimScopedWriterEffect exclusive effect hash claim은 설치 Claim 후 ORIGINAL_VERIFIED 복원에도 보존된다. #5716 동일 효과를 새 requestId만 바꿔 재실행하거나 claim 삭제/형식만 바꾼 해시로 우회하지 않는다. 실제 안전 실행 조건 변화와 기존 정규 재계획 계약 필요. [#5723 진행 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5723#issuecomment-7401325516).
+- 다음 #5725 CI→정규 소스/운영 적용 경로, 이미 복원된 효과의 정규 재계획 확인→기존 승인 3파일 적용→실제 30 READY/저장/D1/API/UI. 진단 개선을 추가 업무 Gate로 만들지 않으며, 기존 안전 재계획 경로가 확보되면 직접 진행. #5708/A/기존 CI 반복 금지. 전체 2/5(40%).
+
 ## 2026-12-04 #5720/#5721 실제 복원 후 상태 및 공통 지원 #5723 — 현행 실행점
 - #5721 Run 47264388947 실제 PASS, 13:09:55.761 KST Core enabled=true/state=4/instances=0/relatedProcesses=2/unknown=0/cycleLock=true, 현재 실행 중. #5720 Run 47264298059 13:09:41.094 KST 기존 local current/day/result bytes 일치, configuredSourceMatches=true, V2 미반영. 양쪽 JSON/TXT 일치. 당시 quiet 실패 개별 조건은 미입증. installer.mjs ORIGINAL_VERIFIED 복원 경로 및 후속 운영 관측으로 기존 서비스 유지 확인. #5716 실패 원장 보존, #5716/#5720/#5721 종료. 조회 반복 금지.
 - [공통 장애 #5723](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5723) 실제 실패 증거 및 최소 공통 개선 범위 등록, [공통 조정 #68 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-7401061815) 지원 요청. 인수·실행 아직 미확인. W01 담당 책임 유지. 당시 원인 미확인 상태의 재설치 반복이나 공통 검사 완화 금지. #5723은 새 Gate가 아니라 실제 설치 실패 지원 경로.
