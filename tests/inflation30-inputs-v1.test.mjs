@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {calculateInflation30,INFLATION30_WEIGHTS} from '../lib/market-score/inflation30-v1.mjs';
 import {normalizeInflation30Inputs} from '../lib/market-score/inflation30-inputs-v1.mjs';
 import {calculateStoredInflation30} from '../scripts/pc-writer/inflation30-stored-domain-v1.mjs';
-import {verifiedEconomicInflationScore,verifiedEconomicInflationChart} from '../lib/economic-inflation-stored-display-r4.mjs';
+import {verifiedEconomicInflationScore,verifiedEconomicInflationChart,verifiedInflationBackcast,inflationChartDisplay} from '../lib/economic-inflation-stored-display-r4.mjs';
 import {INFLATION_CAUSAL_19} from '../lib/inflation-causal-public-catalog.mjs';
 import {INFLATION_CANDIDATES_7} from '../lib/inflation-causal-candidates-public-7-catalog.mjs';
 const now=Date.parse('2026-12-03T12:00:00Z'),asOf='2026-12-03';
@@ -75,6 +75,30 @@ test('PC stored-only bridge: all 30 complete inputs, current result, and honest 
  assert.equal(chart.at(-1).date,asOf);assert.equal(chart.at(-1).score,d.score);
  assert.ok(chart.slice(0,-1).every(p=>p.score===null));
  assert.equal(chart.length,366);
+ const backcast=verifiedInflationBackcast(d,asOf);
+ assert.ok(backcast);
+ assert.equal(backcast.lookAheadSafe,false);
+ assert.equal(backcast.calculatedAt,new Date(now).toISOString());
+ assert.ok(backcast.points.some(p=>typeof p.value==='number'));
+ assert.ok(backcast.points.every(p=>p.label<asOf));
+ const display=inflationChartDisplay(d,asOf,d.score);
+ assert.equal(display.reconstructed,true);
+ assert.equal(display.points.at(-1).score,d.score);
+ assert.ok(display.points.filter(p=>typeof p.score==='number').length>1);
+ assert.ok(verifiedEconomicInflationChart(d,asOf,d.score).slice(0,-1).every(p=>p.score===null));
+ const actualDate=backcast.points.find(p=>typeof p.value==='number').label;
+ const withActual={...d,trend:d.trend.map(p=>p.label===actualDate?{...p,value:0}:p)};
+ assert.equal(inflationChartDisplay(withActual,asOf,d.score).points.find(p=>p.date===actualDate).score,0);
+ for(const invalid of [
+  {...backcast,lookAheadSafe:true},
+  {...backcast,points:[{label:asOf,value:99}]},
+  {...backcast,points:[{label:'2026-02-30',value:99}]},
+  {...backcast,points:[{label:actualDate,value:101}]},
+  {...backcast,points:[{label:actualDate,value:1},{label:actualDate,value:2}]},
+ ])assert.equal(inflationChartDisplay({...d,inflationBackcast:invalid},asOf,d.score).reconstructed,false);
+ const reused=await calculateStoredInflation30({...args,previous:d});
+ assert.deepEqual(reused.domain.inflationBackcast,backcast);
+ assert.equal(reused.domain.score,d.score);
  const later=Date.parse('2026-12-04T12:00:00Z');
  const missing=await calculateStoredInflation30({...args,now:later,read7:()=>{},previous:d});
  assert.equal(missing.status,'PARTIAL');assert.equal(missing.domain,d);

@@ -19,6 +19,7 @@ import {breadthB1R4PreviousSessionDelta as breadthPreviousSessionDelta} from '..
 import {marketTrendWindowR1} from '../lib/market-score/market-trend-window-r1.mjs';
 import {normalizeMarketTrendPointsR4} from '../lib/market-score/market-trend-normalize-r4.mjs';
 import {appendPublishedDomainCurrent,verifiedPublishedDomainCurrentR4} from '../lib/market-score/published-domain-trend-r4.mjs';
+import {inflationChartDisplay} from '../lib/economic-inflation-stored-display-r4.mjs';
 import {miniTrendGeometry,miniTrendLastPointMetadata} from '../lib/market-score/mini-trend-geometry.mjs';
 import {amplifyCompositeDisplayScore,amplifyCompositeDisplayTrend} from '../lib/market-score/composite-display-sensitivity-r1.mjs';
 import {mergeCompositeObservedDisplay} from '../lib/market-score/composite-observed-display-r1.mjs';
@@ -68,6 +69,8 @@ type MarketScoreDomain={
  state?:string|null;
  interpretation?:string|null;
  methodologyVersion?:string|null;
+ asOfDate?:string|null;
+ inflationBackcast?:unknown;
  observationDate?:string|null;
  dataPhase?:'OBSERVED'|'CARRY_FORWARD';
  scoreChange?:number|null;
@@ -239,7 +242,9 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const domainChartDays=periodDays;
  const domainChartTrends=useMemo(()=>r55DomainIds.map(id=>{
   const domain=market?.domains?.find(d=>d.id===id);
-  const daily=marketTrendWindowR1(normalizeMarketTrendPointsR4(domain?.trend,market?.updatedAt),domainChartDays,{includeBoundaryCarry:false});
+  const inflationDisplay=id==='inflation'&&domain?inflationChartDisplay(domain,domain.asOfDate,domain.score):null;
+  const displayTrend=inflationDisplay?.reconstructed?inflationDisplay.points:domain?.trend;
+  const daily=marketTrendWindowR1(normalizeMarketTrendPointsR4(displayTrend,market?.updatedAt),domainChartDays,{includeBoundaryCarry:false});
   const score=domain?.status==='READY'&&validPublicScore(domain.score)?domain.score:null;
   // The global snapshot time is not the source event time for old monthly data.
   const current=score===null?null:verifiedPublishedDomainCurrentR4(domain,market?.updatedAt);
@@ -325,6 +330,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
        const domain=market?.domains?.find(d=>d.id===r55DomainIds[index]);
        const score=domain?.status==='READY'&&validPublicScore(domain.score)?domain.score:null;
        const trend=domainChartTrends[index];
+       const reconstructed=r55DomainIds[index]==='inflation'&&inflationChartDisplay(domain,domain?.asOfDate,score).reconstructed;
        const v9Breadth=r55DomainIds[index]==='breadth'&&domain?.methodologyVersion==='BREADTH_R10_V9_FIXED_5F_VALID_OBSERVATION_SHADOW';
        const v9Movement=v9Breadth&&typeof domain?.scoreChange==='number'&&Number.isFinite(domain.scoreChange)?domain.scoreChange:null;
        const breadthDelta=r55DomainIds[index]==='breadth'?breadthPreviousSessionDelta(domain?.trend):domainObservationDelta(domain?.trend,score,domain?.previousObservation);
@@ -366,12 +372,13 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
            >{directionDelta===null?'—':directionDelta>0?'▲':directionDelta<0?'▼':'-'}</span>
           <div className="zg-r55-card-compact-scale"><ScoreScale score={score} label={`${m.label} 점수`} color={score===null?'#64748b':scoreColor(score)}/></div>
          </div>
-         <div className="zg-r55-card-visual">
+         <div className="zg-r55-card-visual" title={reconstructed?'과거 재계산 · 당시 발표값 기준(PIT) 아님':undefined}>
           {trend.length>0
-           ?<CardTrend data={trend} label={m.label} color={score===null?'#94a3b8':scoreColor(score)} periodDays={domainChartDays} missingDates={r55DomainIds[index]==='consumption'?(domain?.trend??[]).filter(point=>point.value==null&&point.score==null).map(point=>point.date??point.label??''):undefined}/>
+           ?<CardTrend data={trend} label={reconstructed?m.label+' · 과거 재계산(PIT 아님)':m.label} color={score===null?'#94a3b8':scoreColor(score)} periodDays={domainChartDays} missingDates={r55DomainIds[index]==='consumption'?(domain?.trend??[]).filter(point=>point.value==null&&point.score==null).map(point=>point.date??point.label??''):undefined}/>
            :<div className="zg-r55-card-spark-empty" aria-label={`${m.label} 추이 데이터 없음`}>—</div>}
          </div>
         </div>
+        {reconstructed&&<small data-testid="inflation-backcast-label" style={{fontSize:10,color:'var(--zg-text-meta,#a8bcd0)'}}>과거 재계산 · PIT 아님</small>}
         <div className="zg-r55-card-wide-scale"><ScoreScale score={score} label={`${m.label} 점수`} color={score===null?'#64748b':scoreColor(score)}/></div>
         <div className="zg-r55-scale-labels" aria-hidden="true"><span>0</span><span>50</span><span>100</span></div>
 

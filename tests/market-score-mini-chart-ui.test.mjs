@@ -34,6 +34,8 @@ test("market charts span their actual observations while summary periods retain 
   assert.match(src,/SummaryTrend data=\{overallTrend\}[^\n]*periodDays=\{periodDays\}/);
   assert.match(src,/const domainChartDays=periodDays/);
   assert.match(src,/CardTrend data=\{trend\}[^\n]*periodDays=\{domainChartDays\}/);
+ assert.match(src,/inflationDisplay\?\.reconstructed\?inflationDisplay\.points:domain\?\.trend/);
+ assert.match(src,/inflation-backcast-label/);
 });
 
 test("domain mini charts keep the fixed 0-100 score scale while time spacing is numeric",()=>{

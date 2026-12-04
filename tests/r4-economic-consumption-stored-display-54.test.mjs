@@ -164,5 +164,5 @@ test('omitted internal calendar month becomes null only and gets the existing do
  assert.deepEqual(chart[5],{date:missing,score:null});
  assert.deepEqual(consumptionGapGuides(chart),[{from:chart[4],to:chart[6]}]);
  assert.equal(isEconomicConsumptionChartCurrent(chart,domain,asOf,original.score),true);
- assert.match(panel,/gapGuides=\{id==="consumption"\?consumptionGapGuides\(chart\):undefined\}/);
+ assert.match(panel,/gapGuides=\{id==="consumption"\|\|id==="inflation"\?consumptionGapGuides\(chart\):undefined\}/);
 });
