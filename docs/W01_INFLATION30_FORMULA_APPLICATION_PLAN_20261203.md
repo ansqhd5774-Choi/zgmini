@@ -18,6 +18,12 @@
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
 
+## 2026-12-04 #5714 차단 원인 수정 및 #5716 설치 요청 — 현행 실행점
+- [#5714 실제 결과](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5714#issuecomment-7400651569): BLOCKED / WRITER_B_PREPARATION_OWNER_STOP, JSON/TXT 일치, 설치 SHA/manifest/fileCount 미검증, automaticRetryAllowed=false. 접수 경고와 실제 독립 실행 구분. 원인: 담당자가 A #5673 PASS 확인 후 종료 처리를 누락. 기존 writer-b/single-pc-owner-once.mjs validateScopedPreparationIssue는 issue.state==='closed' 필수. #5673 실제 OPEN 확인, 다른 공개 신원/본문 조건 일치. 산식/수집/DB/Runner 문제 아님.
+- #5673 PASS 원장·원본 요청 보존하고 CLOSED/completed 정상 종료, #5714 terminal BLOCKED 보존 후 종료(설치 성공 아님). 기존 설치 보호 조건 변경 없음. A/연구/CI/manifest 재작업 없음.
+- [#5716](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5716) 명확한 실패 조건 수정 후 새 고유 B 요청 18320000-5673-4db6-9c31-202612040002, 동일 기존 승인 effect 0aeb1761312d515d832010f0602c8941c962d3ed6c878f29382795a648402f3c 및 A #5673. 원본 A CLOSED readback, 새 요청 OPEN 댓글 0. 실제 설치 미확인. 재제출 금지.
+- 다음 #5716 설치 영수증→실제 Writer 30 READY 및 저장→D1/API/UI→#1832 종료. 전체 2/5(40%). 기존 성공한 #28 실자료 연구 및 CI 재실행 금지.
+
 ## 2026-12-04 #5711 병합 및 #5714 실제 3파일 설치 요청 — 현행 실행점
 - #5711 정확 HEAD fca053e60baa32605a7260efb83c0d5eda443b12: CI 47259807413/47259807361/47259807339 3/3 SUCCESS, Main squash dac358f1bd21914841ed2dcb428f4dad9cb586f3 merged=true. 준비 효과 blob b86763013c4de5b27d81e755c2db36a7287d4b65 시험/병합 일치.
 - [#5714](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5714) 실제 독립 B 단회 요청, requestId 18320000-5673-4db6-9c31-202612040001, 원본 A #5673, effectSha256 0aeb1761312d515d832010f0602c8941c962d3ed6c878f29382795a648402f3c, candidate 2c46ac8fe8dd99c78502b795e3d7954d55482c3e. #5654 실제 성공 계약의 7필드/3라벨 재사용. 원본 요청 OPEN, 댓글 0, 설치 결과 아직 미확인. 같은 효과 재요청 금지.
