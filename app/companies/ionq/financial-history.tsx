@@ -1,0 +1,47 @@
+'use client';
+import {useState} from 'react';
+type Source={accession:string;filed:string;form:string;start:string|null;end:string;value:number};
+type Point={start:string|null;end:string;value:number|null;method:string;reason?:string;sources:Source[]};
+type Mode='quarterly'|'annual'|'cumulative'|'points';
+export type HistorySeries={id:string;unit:string;kind:string;quarterly:Point[];annual:Point[];cumulative:Point[];points:Point[]};
+export type HistoryData={anchor:{periodEnd:string;filed:string};series:HistorySeries[]};
+const labels:Record<string,string>={revenue:'매출',operatingIncome:'영업손익',parentIncome:'지배기업 귀속 순이익',consolidatedIncome:'연결 순이익',basicEps:'기본 EPS',assets:'총자산',liabilities:'총부채',parentEquity:'지배기업 주주자본',cash:'현금 및 현금성 자산',operatingCashFlow:'영업현금흐름',coverShares:'발행주식 수(공시 표지)',balanceShares:'발행주식 수(결산일)'};
+const modeLabel:Record<Mode,string>={quarterly:'분기',annual:'연간',cumulative:'연초 누적',points:'기준일'};
+const modes=(s:HistorySeries):Mode[]=>s.kind==='balance'||s.kind==='cover'?['points']:s.kind==='cashflow'?['quarterly','annual','cumulative']:['quarterly','annual'];
+const display=(v:number|null,unit:string)=>v===null?'—':new Intl.NumberFormat('ko-KR',{maximumFractionDigits:unit==='USD/shares'?2:0}).format(v)+(unit==='shares'?'주':unit==='USD/shares'?' USD/주':' USD');
+const sec=(a:string)=>'https://www.sec.gov/Archives/edgar/data/1824920/'+a.replace(/-/g,'')+'/'+a+'-index.htm';
+const period=(p:Point,mode:Mode)=>mode==='annual'?p.end.slice(0,4):mode==='quarterly'||mode==='cumulative'?p.end.slice(0,4)+' Q'+Math.ceil(Number(p.end.slice(5,7))/3):p.end;
+export default function IonqHistory({history}:{history:HistoryData}){
+ const [id,setId]=useState('revenue'),[selected,setSelected]=useState<Mode>('quarterly');
+ const series=history.series.find(s=>s.id===id)??history.series[0];
+ if(!series)return null;
+ const available=modes(series),mode=available.includes(selected)?selected:available[0],points=series[mode];
+ const [active,setActive]=useState<string|null>(null);
+ const focus=points.find(p=>p.end===active)??points.filter(p=>p.value!==null).at(-1)??points.at(-1);
+ const valid=points.flatMap(p=>p.value===null?[]:[p.value]);
+ const min=Math.min(0,...valid),max=Math.max(0,...valid),range=max-min||1;
+ const width=720,height=220,left=72,right=12,top=12,bottom=40,plotW=width-left-right,plotH=height-top-bottom;
+ const y=(v:number)=>top+(max-v)/range*plotH,zero=y(0),step=plotW/Math.max(1,points.length),bar=Math.min(30,step*.64);
+ const scale=series.unit==='USD/shares'?1:Math.max(Math.abs(min),Math.abs(max))>=1e9?1e9:Math.max(Math.abs(min),Math.abs(max))>=1e6?1e6:1;
+ const axisUnit=series.unit==='USD/shares'?'USD/주':(scale===1e9?'십억 ':scale===1e6?'백만 ':'')+(series.unit==='shares'?'주':'USD');
+ const tick=(v:number)=>new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2}).format(v/scale);
+ return <section className="zg-ionq-history" aria-labelledby="ionq-history-heading">
+  <header><h2 id="ionq-history-heading">재무·실적 추이</h2><p>결산일 {history.anchor.periodEnd} · 공시일 {history.anchor.filed}</p></header>
+  <div className="zg-ionq-history-controls"><label>항목 <select value={series.id} onChange={e=>{setId(e.target.value);setActive(null);}}>{history.series.map(s=><option key={s.id} value={s.id}>{labels[s.id]}</option>)}</select></label>
+   <div role="group" aria-label="기간">{available.map(m=><button type="button" key={m} aria-pressed={mode===m} onClick={()=>{setSelected(m);setActive(null);}}>{modeLabel[m]}</button>)}</div>
+  </div>
+  <p className="zg-ionq-history-unit">{axisUnit} · 직접 공시값 / 파생 계산값(사선) · 누락(—)</p>
+  {valid.length?<svg className="zg-ionq-history-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={labels[series.id]+' '+modeLabel[mode]+' 차트'}>
+   <defs><pattern id="ionq-derived-bar" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#476f89"/><line x1="0" y1="0" x2="0" y2="5" stroke="#b9d0de" strokeWidth="2"/></pattern></defs>
+   {[...new Set([min,0,max])].map(v=><g key={v}><line x1={left} x2={width-right} y1={y(v)} y2={y(v)} stroke="#345368"/><text x={left-7} y={y(v)+4} textAnchor="end" fill="#a9bfcd" fontSize="11">{tick(v)}</text></g>)}
+   {points.map((p,i)=>{const x=left+step*(i+.5),v=p.value;return <g key={p.end}>
+     {v===null?<text x={x} y={zero-5} textAnchor="middle" fill="#a9bfcd" fontSize="12">—</text>:<rect x={x-bar/2} y={Math.min(y(v),zero)} width={bar} height={Math.max(1,Math.abs(y(v)-zero))} fill={p.method==='DERIVED_DIFFERENCE'?'url(#ionq-derived-bar)':'#6daed1'} stroke={focus?.end===p.end?'#e1f2ff':'none'}/>}
+     {(points.length<=6||i%2===0||i===points.length-1)&&<text x={x} y={height-14} textAnchor="middle" fontSize="10" fill="#a9bfcd">{period(p,mode).replace(/^20/,'')}</text>}
+     <title>{period(p,mode)}: {display(v,series.unit)}</title>
+    </g>;})}
+  </svg>:<p>공시된 자료가 없습니다.</p>}
+  <div className="zg-ionq-history-detail"><label>기준 기간 <select value={focus?.end??''} onChange={e=>setActive(e.target.value)}>{points.map(p=><option key={p.end} value={p.end}>{period(p,mode)}</option>)}</select></label>
+   {focus&&<><strong>{display(focus.value,series.unit)}</strong><span>{focus.method==='MISSING'?'직접 공시 또는 검증 자료 없음':focus.method==='DERIVED_DIFFERENCE'?'누적자료 차분 계산':'직접 공시'}</span><div>{focus.sources.map((s,i)=><a key={i} href={sec(s.accession)}>SEC {s.form} ({s.filed})</a>)}</div></>}
+  </div>
+ </section>;
+}
