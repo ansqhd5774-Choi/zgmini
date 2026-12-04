@@ -17,3 +17,12 @@ test('history chart labels derived and missing points and keeps source navigatio
  assert.match(html,/61,890,000 USD/);assert.match(html,/—/);assert.match(html,/url\(#ionq-derived-bar\)/);
  assert.match(html,/0001193125-26-071562-index.htm/);assert.match(html,/0001193125-25-266942-index.htm/);
 });
+
+test('history panel renders aligned prior period, delta, percent and prior SEC source',()=>{
+ const series={id:'revenue',unit:'USD',kind:'flow',annual:[],cumulative:[],points:[],quarterly:[
+ {start:'2025-07-01',end:'2025-09-30',value:39866000,method:'REPORTED',sources:[{...source,accession:'0001193125-25-266942',filed:'2025-11-05',form:'10-Q',start:'2025-07-01',end:'2025-09-30',value:39866000}]},
+ {start:'2026-07-01',end:'2026-09-30',value:173831000,method:'REPORTED',sources:[{...source,accession:'0001193125-26-449829',filed:'2026-11-05',form:'10-Q',start:'2026-07-01',end:'2026-09-30',value:173831000}]}]};
+ const html=renderToStaticMarkup(React.createElement(mod.exports.default,{history:{anchor:{periodEnd:'2026-09-30',filed:'2026-11-05'},series:[series]}}));
+ assert.match(html,/전년 동기 대비/);assert.match(html,/39,866,000 USD/);assert.match(html,/\+133,965,000 USD/);assert.match(html,/\+336\.04%/);
+ assert.match(html,/0001193125-25-266942-index.htm/);
+});

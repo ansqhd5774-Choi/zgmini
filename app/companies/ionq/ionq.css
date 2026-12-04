@@ -29,3 +29,8 @@
 .zg-ionq-history-detail span{color:#a9bfcd}
 .zg-ionq-history-detail div{display:flex;flex-wrap:wrap;gap:8px}
 .zg-ionq-history-detail a{color:#a7d9f4;text-decoration:underline}
+
+.zg-ionq-history-comparison{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--zg-border,#1d3b51);font-size:12px;font-variant-numeric:tabular-nums}
+.zg-ionq-history-comparison span{color:#a9bfcd}
+.zg-ionq-history-comparison div{display:flex;gap:8px;flex-wrap:wrap}
+.zg-ionq-history-comparison a{color:#a7d9f4;text-decoration:underline}
