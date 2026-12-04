@@ -44,3 +44,15 @@ test('same-date conflicting values stay missing and future filings are excluded'
  assert.equal(p(series(d,'revenue'),'2024-12-31').value,null);
  assert.throws(()=>buildIonqFinancialHistory({...d,ticker:'OTHER'},asOf),/IONQ_HISTORY_INPUT_INVALID/);
 });
+
+test('same-value later comparatives recover Q4 using original filing vintages',()=>{
+ const d=fixture(),original=d.financials[0].observations.slice(0,4);
+ d.financials[0].observations=original.map(r=>({...r,filed:'2026-05-01'})).concat(d.financials[0].observations[4]);
+ const audit={ticker:d.ticker,cik:d.cik,asOf,series:[{id:'revenue',tag:original[0].tag,unit:'USD',rows:original}]};
+ const get=(input,vintage)=>p(buildIonqFinancialHistory(input,asOf,vintage).series.find(s=>s.id==='revenue'),'2024-12-31');
+ assert.equal(get(d,null).value,null);
+ assert.equal(get(d,audit).value,40);
+ assert.equal(get(d,audit).sources[1].filed,'2024-11-01');
+ d.financials[0].observations[3].value=61;
+ assert.equal(get(d,audit).value,null);
+});
