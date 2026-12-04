@@ -145,7 +145,14 @@ export async function runMarketOperationalRefresh({env,job,store,now=Date.now(),
    const d=collected?.sourceDiagnostic;
    const sourceDiagnostic=selected==='earnings'&&collected?.failureCode==='WIKIPEDIA_UNIVERSE_REQUEST_FAILED'&&d?.provider==='WIKIPEDIA'&&d.stage==='UNIVERSE_REQUEST'&&Number.isInteger(d.httpStatus)&&d.httpStatus>=100&&d.httpStatus<=599
     ?{provider:'WIKIPEDIA',stage:'UNIVERSE_REQUEST',httpStatus:d.httpStatus}:null;
-   return {status:'SOURCE_FAILED',job:selected,sourceStatus:collectedStatus,...(sourceDiagnostic?{sourceDiagnostic}:{})};
+   // R5's fixed source group and failure code survive the existing local reason field.
+   // Never forward arbitrary provider strings or private source payloads.
+   const r5Reasons=new Set(['R5_PROVIDER_HTTP','R5_FRED_SCHEMA','R5_BEA_SCHEMA','R5_BEA_DATE','R5_BEA_VALUE_OR_RELEASE','R5_FRED_RELEASE_MISSING','R5_FRED_VALUE','R5_STAGE_INPUT_INVALID','R5_READBACK','R5_INPUT_INCOMPLETE','R5_PROVIDER_CONFIGURATION_MISSING','R5_COLLECTION_FAILED']);
+   const r5Groups=new Set(['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency']);
+   const first=Array.isArray(collected?.failedGroups)?collected.failedGroups[0]:null;
+   const reason=selected==='consumption'&&r5Reasons.has(collected?.reason)
+    ?(r5Groups.has(first?.id)&&first.reason===collected.reason?'R5_GROUP_'+first.id.toUpperCase()+'_'+collected.reason.slice(3):collected.reason):null;
+   return {status:'SOURCE_FAILED',job:selected,sourceStatus:collectedStatus,...(reason?{reason}:{}),...(sourceDiagnostic?{sourceDiagnostic}:{})};
   }
   const disposition=collectionDisposition(selected,collectedStatus);
   if(disposition!=='COMPLETE'){
