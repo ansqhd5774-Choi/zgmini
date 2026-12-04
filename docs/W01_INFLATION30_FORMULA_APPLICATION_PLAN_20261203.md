@@ -8,7 +8,7 @@
 기존 저장 원자료 30개를 V2로 계산하여 현재·가용 과거 점수 및 기존 기간 비교·차트를 로컬 저장 → D1 → API → [기존 페이지](https://zgmini.kr/economic-indicators/inflation/)에 반영한다. 일별 2/주별 1/월별 25/분기별 2, 가중치 100%, backward as-of/PIT 및 실제 발표·가용 시각, 일간 전년 동일일 이전 최대 7일, 주간 정확 52주, 기존 월/분기·보정·직접 비교 계약을 유지한다. 이전 정상값과 V1 이력의 날짜·버전 보존. UI/문구/레이아웃/차트 표현, 공급자/수집기/예약/DB 구조/Controller/Runner/Watchdog/다른 영역/R2/DNS 변경 금지. 종합 물가 비중 8% 유지.
 
 ## 현행 체크리스트 (유일한 진행률 기준)
-**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #5924 병합, #5930 B 설치 결과부터 재개.
+**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #5930 BASE_HEAD_DRIFT, #5932 갱신 기준 A 결과부터 재개.
 - [x] 1. V2 산식 개발 및 기존 Writer·표시 연결, 관련 회귀·정규 CI·Main 병합 완료. 기존 유효 증거 재사용.
 - [x] 2. 운영 PC 7개 파일 선택 설치 — #5544 실제 설치 성공 및 원격 영수증 일치.
 - [x] 3. 실제 기존 Writer 계산 및 로컬 V2 저장 — #5861 PASS. 가용 증거 없는 과거 점수는 null 유지.
@@ -87,6 +87,12 @@
 - #5924 CI 3/3 PASS, Main merged c59bc315522952a58fc51802f8fcb413b38ca0f8. 실제 효과 원문 SHA256 8693fd2cd0cdc6ece0f0a94dc771fce65fec834ac983d2d76384d3da138d972d. #5922 보호 원장과 5파일 M 후보 AFTER 연결.
 - [#5930](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5930) 기존 독립 B `pc-writer-source-install` 요청 단회 제출, requestId 18320000-5922-4db6-9c31-202612050001, preimage #5922, exact effect digest, 세 라벨 동시 등록. 중복 제출 금지. 후보 6abd92b5e5639cec7dafdbba134c5ebe9c98bc8d. 제출 자체는 설치 성공이 아님.
 - 다음 #5930 실제 설치 결과/rollback/실행 source SHA 회수 → 정규 Writer 실제 계산/저장·게시, 별도 inflationBackcast 및 기존 PIT/current 일치 확인 → 기존 CF Git Integration의 실제 PC/mobile 차트 검증 → 종결. 기존 #5839/#5861 성공 경로 재사용. 현재 전체 3/5(60%), 운영 설치·게시·차트 미검증.
+
+### 2026-12-05 #5930 BASE_HEAD_DRIFT / #5932 갱신 기준 A 조회 — 최신 실행점
+- [#5930 실제 BLOCKED](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5930#issuecomment-7427083072), JSON/TXT 일치. LAST_PASS REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED, FIRST_FAIL BASE_HEAD_DRIFT, code WRITER_B_PREIMAGE_BASE_STOP, automaticRetryAllowed=false. 설치 source/manifest/fileCount 미검증, 이전 정상 결과 보존. `writer-b/contract.mjs::assertWriterBPreimageBase`는 실제 운영 HEAD와 A 원장의 sourceHead 일치 또는 입증된 동일-tree/source-only 동등성 요구. 일반 changed-tree 자동 허용 아님.
+- #5922 이후 [#5923 실제 IONQ Writer 설치 성공](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5923#issuecomment-7426852811), operating source 0be9cff201f6ec60abde7ace36d528ca1f684764. 해당 5파일과 W01 5파일 교집합 없음. 이 시간대의 별도 설치는 HEAD 변경의 확인된 유력 원인이며 #5930 차단 시 정확 HEAD 쌍은 공개 영수증에 미반환. #5871의 동일-tree 합리화 적용 범위를 changed-tree까지 임의 확대하지 않는다.
+- [#5932](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5932) 새 실제 기준 A 조회 단회 요청, requestId pc-w01-1832-backcast-preimage-20261205-02. 기존 승인 5파일 scope/SHA 및 불변 candidate 6abd92b5e5639cec7dafdbba134c5ebe9c98bc8d 재사용. scope 신규 PR/코드/해시 산출 반복 없음. #5930 동일 B 요청 재실행 금지.
+- 다음 #5932 결과 회수 및 실제 기준 확인 → 기존 #5924 효과 명세 AFTER 값 재사용, 새 A receipt만 연결한 후속 effect → 기존 독립 B 신규 ID → 실제 설치·계산·D1·API/UI. 추가 drift 발생 시 무조건 반복하지 않고 실제 다른 설치와 공통 안전한 기준 갱신 경로 확인. 전체 3/5(60%).
 
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
