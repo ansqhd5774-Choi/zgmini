@@ -191,7 +191,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
      <Tooltip active={heldRow||touchTooltip===false?false:undefined} offset={12} allowEscapeViewBox={{x:false,y:false}} wrapperStyle={{zIndex:20,pointerEvents:'none'}} isAnimationActive={false} cursor={{stroke:'#cbd5e1',strokeWidth:1,strokeDasharray:'3 3'}} content={({active,payload,label})=>{
        const date=active&&payload?.length?String(label):null;
        return <>{onInspectPoint&&!heldRow&&<ChartInspectionObserver date={date} onInspectPoint={onInspectPoint}/>}
-        {date!==null&&payload?.length?<SectorTooltipCard date={date} entries={uniqueChartTooltipEntries(payload).flatMap(entry=>{const score=Number(entry.value);return Number.isFinite(score)&&score>=0&&score<=100?[{id:String(entry.dataKey),name:String(entry.name),color:String(entry.color??'#94a3b8'),score}]:[]})}/>:null}</>;
+        {date!==null&&payload?.length?<SectorTooltipCard date={String(label)} entries={uniqueChartTooltipEntries(payload).flatMap(entry=>{const score=Number(entry.value);return Number.isFinite(score)&&score>=0&&score<=100?[{id:String(entry.dataKey),name:String(entry.name),color:String(entry.color??'#94a3b8'),score}]:[]})}/>:null}</>;
       }}/>
      {series.map(sector=>hasProvisional?[
       <Line key={sector.id+'-solid'} dataKey={sector.id+'__solid'} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>,

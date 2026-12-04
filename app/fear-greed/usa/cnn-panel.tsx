@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { DEFAULT_MARKET_PERIOD, getMarketPeriodConfig, type MarketPeriod } from "../../market-card-shared";
 import { MarketPeriodControls } from "../../market-period-controls";
@@ -10,7 +10,7 @@ import { FearGreedCardShell } from "../../fear-greed-card-shell";
 import { PaidUsBreadthR2Panel } from "../../market-breadth-paid-r2-panel";
 import { MarketCardInsight } from "../../market-card-insight";
 import { MarketFearGreedChart } from "../../market-fear-greed-chart";
-import type {ChartInspectionHandler,ChartInspectionPoint} from "../../../components/chart-inspection-observer";
+import {createChartInspectionStore,type ChartInspectionHandler,type ChartInspectionPoint} from "../../../components/chart-inspection-observer";
 import {marketInspectionDateIndex,inspectedMarketScores} from "../../../lib/us-market-inspection-r1.mjs";
 import {fearGreedStateColor} from '../../../lib/fear-greed-state-color.mjs';
 import {CNN_OBSERVED_HISTORY_VERSION} from '../../../lib/cnn-observed-history-r1.mjs';
@@ -537,8 +537,8 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
       {selector}
       <div style={{flex:1,minHeight:0,width:"100%"}}>
         {comparisonChart??<MarketFearGreedChart
-          onInspectPoint={onInspectPoint}
           showExtrema
+          onInspectPoint={onInspectPoint}
           showIsolatedPoints
           showLatestPointTouchTooltip
           color={fearGreedStateColor(stage)}
@@ -572,12 +572,10 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const comparison=activeMarkets.length!==1;
   const [selectedPeriod, setSelectedPeriod] = useState<UsaPeriod>(DEFAULT_MARKET_PERIOD);
   const inspectionScope=activeMarkets.join(",")+":"+selectedPeriod;
-  const [inspection,setInspection]=useState<(ChartInspectionPoint&{scope:string})|null>(null);
-  const onInspectPoint=useCallback<ChartInspectionHandler>(point=>{
-    setInspection(previous=>point===null?null:previous?.scope===inspectionScope&&previous.date===point.date&&previous.score===point.score?previous:{...point,scope:inspectionScope});
-  },[inspectionScope]);
-  const activeInspection=inspection?.scope===inspectionScope?inspection:null;
-  const changePeriod=(period:UsaPeriod)=>{setInspection(null);setSelectedPeriod(period);};
+  // Each chart scope owns an isolated stream. Only the selector subscribes.
+  const inspectionStore=useMemo(()=>createChartInspectionStore(),[inspectionScope]);
+  const onInspectPoint=inspectionStore.publish;
+  const changePeriod=(period:UsaPeriod)=>{onInspectPoint(null);setSelectedPeriod(period);};
   // In 1D the chart always uses actual CNN source observations in 1-minute buckets.
   // Verified PC checks remain stored separately; they are not 1-minute candles.
   // A selected period is displayed only with its verified detailed archive.
@@ -841,7 +839,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
 
   const chartStatus=archiveDelayedPeriod===selectedPeriod?"이력 갱신 지연":minuteMode?"CNN 원본 기준 최근 24시간":null;
   const toggleMarket=(market:SelectedUsMarket)=>{
-    setInspection(null);
+    onInspectPoint(null);
     setSelectedMarkets(previous=>{
       const next=new Set(previous.filter(id=>id==="usa"||(id==="nasdaq"&&nasdaqReady)||(id==="dow"&&dowReady)||(id==="russell"&&russellReady)));
       if(next.size===0)next.add("usa");
@@ -866,9 +864,8 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
     }
   }
   const latestScores={usa:loading?null:score,nasdaq:nasdaqReady?nasdaqPayload.score:null,dow:dowReady?dowPayload.score:null,russell:russellReady?russellPayload.score:null};
-  const inspectionDate=activeInspection?cnnUsMultiDayTooltipDate(activeInspection.date):null;
-  const inspectionScores=activeInspection?inspectedMarketScores(inspectionIndexes,activeInspection,comparison?null:activeMarket,comparison?comparisonRows.get(activeInspection.date):undefined):latestScores;
-  const selector=!showEducation?<UsMarketSelector active={activeMarkets} nasdaqReady={nasdaqReady} dowReady={dowReady} russellReady={russellReady} scores={inspectionScores} inspectionDate={inspectionDate} onChange={toggleMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
+  const scoresAtPoint=(point:ChartInspectionPoint)=>inspectedMarketScores(inspectionIndexes,point,comparison?null:activeMarket,comparison?comparisonRows.get(point.date):undefined);
+  const selector=!showEducation?<UsMarketSelector active={activeMarkets} nasdaqReady={nasdaqReady} dowReady={dowReady} russellReady={russellReady} scores={latestScores} inspectionStore={inspectionStore} scoresAtPoint={scoresAtPoint} onChange={toggleMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
   const dailyPeriod=selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod;
   const overlay=comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={[...comparisonRows.values()]} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(dailyPeriod).days} onInspectPoint={onInspectPoint}/></Suspense>:null;
   const etfPayload=activeMarket==="nasdaq"&&nasdaqReady?nasdaqPayload:activeMarket==="dow"&&dowReady?dowPayload:activeMarket==="russell"&&russellReady?russellPayload:null;
@@ -941,8 +938,8 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
           data-cnn-archive-state={archiveDelayedPeriod===selectedPeriod?'delayed':'loading'}>
           {archiveDelayedPeriod===selectedPeriod?'상세 이력 확인 지연':'상세 이력 불러오는 중'}
         </div>:<MarketFearGreedChart
-        onInspectPoint={showEducation?undefined:onInspectPoint}
         showExtrema={showEducation?!minuteMode:true}
+        onInspectPoint={showEducation?undefined:onInspectPoint}
         showIsolatedPoints={realChartPoints.length===1}
         hideLatestPointMarker={minuteMode&&realChartPoints.length>1}
         showLatestPointTouchTooltip

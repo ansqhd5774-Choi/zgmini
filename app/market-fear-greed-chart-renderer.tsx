@@ -92,6 +92,16 @@ export function MarketFearGreedChart({
   const [touchReleased, setTouchReleased] = useState(false);
   const [latestTouched, setLatestTouched] = useState(false);
   const touchOrigin=useRef<{x:number;y:number;dragged:boolean}|null>(null);
+  useEffect(()=>{
+    if(!onInspectPoint)return;
+    const release=()=>{
+      if(!touchOrigin.current)return;
+      touchOrigin.current=null;setTouchReleased(true);setLatestTouched(false);onInspectPoint(null);
+    };
+    window.addEventListener("touchend",release);
+    window.addEventListener("touchcancel",release);
+    return ()=>{window.removeEventListener("touchend",release);window.removeEventListener("touchcancel",release);};
+  },[onInspectPoint]);
   const extrema=compact||!showExtrema?[]:chartExtrema(data.map(p=>({date:/^\d{8}$/.test(p.date)?`${p.date.slice(0,4)}-${p.date.slice(4,6)}-${p.date.slice(6,8)}`:p.date.slice(0,10),value:p.score})));
   const rangeByDate=new Map(observedRanges.map(row=>[row.date,row]));
   const chartX=(date:string)=>timeAxis?Date.parse(date):date;
