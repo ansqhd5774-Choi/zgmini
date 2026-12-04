@@ -98,25 +98,49 @@ try{
    }
   }
   console.log('PASS rollback original rows '+width+'px signedIn='+signedIn+': '+JSON.stringify(marketLayout));
-  if(width===390&&!signedIn){
-   await page.locator('.usa-target-card path.recharts-area-curve').waitFor({state:'visible',timeout:15000});
-   const chart=page.locator('.usa-target-card .recharts-surface').first();
+  if(!signedIn){
+   const card=page.locator('.usa-target-card').first();
+   await card.locator('path.recharts-area-curve').waitFor({state:'visible',timeout:15000});
+   const chart=card.locator('.recharts-surface').first();
    await chart.waitFor({state:'visible',timeout:15000});
    const box=await chart.boundingBox();
-   assert.ok(box&&box.width>100,'USA mobile chart is rendered');
-   const x=box.x+box.width*0.5,y=box.y+box.height*0.5;
-   const cdp=await page.context().newCDPSession(page);
-   const tip=page.locator('.usa-target-card .cnn-history-tooltip');
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
-   await page.waitForTimeout(120);
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+12,y,id:1}]});
-   await page.waitForTimeout(120);
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+24,y,id:1}]});
-   await page.waitForTimeout(120);
-   await tip.waitFor({state:'visible',timeout:5000});
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-   await tip.waitFor({state:'hidden',timeout:3000});
-   console.log('PASS mobile chart tooltip disappears on touch release');
+   assert.ok(box&&box.width>100,'USA chart is rendered');
+   const row=card.locator('[aria-label="시장 선택"]');
+   const tip=chart.getByTestId('market-hover-axis-date');
+   const ticks=()=>chart.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').evaluateAll(nodes=>nodes.map(t=>({text:t.textContent,visibility:getComputedStyle(t).visibility})));
+   const before=await ticks();
+   assert.ok(before.length>0,'original date ticks rendered');
+   const x=box.x+box.width*0.5,y=box.y+box.height*0.42;
+   const cdp=width===390?await page.context().newCDPSession(page):null;
+   try{
+    if(cdp){
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+12,y,id:1}]});
+    }else await page.mouse.move(x,y);
+    await tip.waitFor({state:'visible',timeout:5000});
+    const date=await tip.textContent();
+    assert.match(date??'',/^\d{4}-\d{2}-\d{2}$/,'only full calendar date is visible');
+    assert.equal(await tip.getAttribute('data-hover-date'),date);
+    assert.equal(await card.locator('.cnn-history-tooltip').count(),0,'no duplicated score tooltip');
+    assert.ok(await row.getAttribute('data-inspection-date'),'top scores continue to inspect the same chart');
+    const geometry=await tip.evaluate(el=>{
+     const r=el.getBoundingClientRect(),svg=el.closest('svg'),s=svg.getBoundingClientRect();
+     const clip=svg.querySelector('defs clipPath rect');
+     const plotBottom=clip?s.top+Number(clip.getAttribute('y'))+Number(clip.getAttribute('height')):null;
+     const ticks=[...svg.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick-value')].filter(t=>getComputedStyle(t).visibility!=='hidden');
+     const overlaps=ticks.filter(t=>{const b=t.getBoundingClientRect();return b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top}).length;
+     return {inside:r.left>=s.left-1&&r.right<=s.right+1&&r.bottom<=s.bottom+1,plotBottom,top:r.top,overlaps};
+    });
+    assert.equal(geometry.inside,true,'hover date fits existing chart');
+    if(geometry.plotBottom!==null)assert.ok(geometry.top>=geometry.plotBottom-1,'date is below plot at x-axis');
+    assert.equal(geometry.overlaps,0,'visible ordinary ticks do not overlap hover date');
+    if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    else await page.mouse.move(Math.max(0,box.x-5),Math.max(0,box.y-5));
+    await tip.waitFor({state:'hidden',timeout:3000});
+    await page.waitForFunction(()=>document.querySelector('.usa-target-card [aria-label="시장 선택"]')?.getAttribute('data-inspection-date')==='',null,{timeout:3000});
+    assert.deepEqual(await ticks(),before,'original ticks restored after pointer release/leave');
+    console.log('PASS W06 axis-only date, no duplicate scores, original ticks restored '+width+'px');
+   }finally{if(cdp)await cdp.detach();}
   }
   {
    assert.equal(await page.locator('.usa-target-card .fg-breadth-slot, .korea-target-card .fg-breadth-slot').count(),2,
