@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {cachedSectorSource,sectorInputFingerprint} from './sector-fear-greed-r3-input-cache.mjs';
 import {
   SECTOR_FEAR_GREED_R3_BENCHMARKS,
   SECTOR_FEAR_GREED_R3_ETFS,
@@ -97,7 +98,8 @@ export function loadSectorFearGreedR3RollingInputs(base=DEFAULT_BASE,{cutoffDate
     incrementalPresent:Boolean(incremental),
   }};
 }
-export function buildSectorFearGreedR3RollingLocalSource(base=DEFAULT_BASE,{now=new Date(),cutoffDate=null,write=true}={}){
+export function buildSectorFearGreedR3RollingLocalSource(base=DEFAULT_BASE,{now=new Date(),cutoffDate=null,write=true,onCache=()=>{}}={}){
+  if(write)return cachedSectorSource({base,outputFile:path.join(base,SECTOR_FEAR_GREED_R3_ROLLING_FILE),fingerprint:()=>sectorInputFingerprint(base,{cutoffDate}),build:()=>buildSectorFearGreedR3RollingLocalSource(base,{now,cutoffDate,write:false}),onCache});
   const generatedAt=(now instanceof Date?now:new Date(now)).toISOString();
   const inputs=loadSectorFearGreedR3RollingInputs(base,{cutoffDate});
   const source=buildSectorFearGreedR3RollingSource({...inputs,generatedAt,cutoffDate});
