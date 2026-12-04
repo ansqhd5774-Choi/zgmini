@@ -1,15 +1,15 @@
 'use client';
 
 import {useState,type CSSProperties} from 'react';
+import Link from 'next/link';
 import {companyTone,rankCompanies,validCompanyScore,type CompanyEntry} from './company-model';
 
 export function CompanyCard({company}:{company:CompanyEntry}){
  const [imageFailed,setImageFailed]=useState(false);
  const score=validCompanyScore(company.score);
  const style={'--company-hue':companyTone(score)} as CSSProperties;
- return <article className="zg-company-card" style={style}
-  data-score-state={score===null?'missing':'available'}
-  aria-label={company.nameKo+' '+company.ticker+' '+(score===null?'점수 미제공':score.toFixed(1)+'점')}>
+ const attributes={className:"zg-company-card",style,"data-score-state":score===null?"missing":"available","aria-label":company.nameKo+' '+company.ticker+' '+(score===null?'점수 미제공':score.toFixed(1)+'점')};
+ const content=<>
   <span className="zg-company-logo" aria-hidden="true">
    {/* eslint-disable-next-line @next/next/no-img-element */}
    {company.logoPath&&!imageFailed?<img src={company.logoPath} alt="" width={28} height={28} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setImageFailed(true)}/>:<span className="zg-company-logo-fallback">{company.ticker.slice(0,2)}</span>}
@@ -19,7 +19,8 @@ export function CompanyCard({company}:{company:CompanyEntry}){
    <span className="zg-company-ticker">{company.ticker}</span>
   </span>
   <span className="zg-company-score">{score===null?'—':score.toFixed(1)}</span>
- </article>;
+ </>;
+ return company.id==='IONQ'&&company.ticker==='IONQ'?<Link href="/companies/ionq/" {...attributes}>{content}</Link>:<article {...attributes}>{content}</article>;
 }
 
 export default function CompanyDirectory({entries}:{entries:readonly CompanyEntry[]}){
