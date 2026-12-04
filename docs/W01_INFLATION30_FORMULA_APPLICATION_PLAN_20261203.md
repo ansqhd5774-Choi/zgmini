@@ -18,6 +18,11 @@
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
 
+## 2026-12-04 #5711 병합 및 #5714 실제 3파일 설치 요청 — 현행 실행점
+- #5711 정확 HEAD fca053e60baa32605a7260efb83c0d5eda443b12: CI 47259807413/47259807361/47259807339 3/3 SUCCESS, Main squash dac358f1bd21914841ed2dcb428f4dad9cb586f3 merged=true. 준비 효과 blob b86763013c4de5b27d81e755c2db36a7287d4b65 시험/병합 일치.
+- [#5714](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5714) 실제 독립 B 단회 요청, requestId 18320000-5673-4db6-9c31-202612040001, 원본 A #5673, effectSha256 0aeb1761312d515d832010f0602c8941c962d3ed6c878f29382795a648402f3c, candidate 2c46ac8fe8dd99c78502b795e3d7954d55482c3e. #5654 실제 성공 계약의 7필드/3라벨 재사용. 원본 요청 OPEN, 댓글 0, 설치 결과 아직 미확인. 같은 효과 재요청 금지.
+- 다음 #5714 실제 JSON/TXT·설치 source/3파일 확인→기존 Writer 실행 체크포인트 회수→실제 30 READY/로컬 저장/D1/API/UI→종료. 기존 A 및 #5708 연구 반복 금지. 신규 발표 대기 없음. 전체 2/5(40%).
+
 ## 2026-12-04 #5673 원본 조회 PASS 및 #5711 설치 효과 — 현행 실행점
 - [#5673 실제 A PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5673#issuecomment-7397356632), Run 47239773531, JSON/TXT 2/2 일치, actualExecutionSha f26d3c07ee4db79270659e4b048592904bbf6537. SUMMARY_ONLY, 보호 원본 해시는 로컬 원장 재사용, 공개 요약을 전체 파일 검증으로 확대하지 않음. A 재실행 금지.
 - [#5711](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5711) 기존 준비 효과 명세 approvals/writer-effects/w01-inventory-reference-20261204.json, HEAD fca053e60baa32605a7260efb83c0d5eda443b12, effectSha256 0aeb1761312d515d832010f0602c8941c962d3ed6c878f29382795a648402f3c, 정확 후보 2c46ac8fe8dd99c78502b795e3d7954d55482c3e 및 A #5673 바인딩. 3개 실행 파일만 M, 기존 CAS/backup 보호 유지. CI 47259807413 SUCCESS, 47259807339/47259807361 in_progress. 미병합/미설치.
