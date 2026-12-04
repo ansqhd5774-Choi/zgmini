@@ -5,7 +5,7 @@ import {filing as fallback,formatFact,type Fact} from './filing-snapshot';
 import {env} from 'cloudflare:workers';
 import {readIonqPublic} from '../../../lib/ionq-filing-public.mjs';
 import {readIonqHistory} from '../../../lib/ionq-financial-history-public.mjs';
-import IonqHistory from './financial-history';
+import IonqHistory,{type HistoryData} from './financial-history';
 import '../companies.css';
 import './ionq.css';
 
@@ -34,6 +34,6 @@ export default async function IonqPage(){
    <dl>{section.facts.map(fact=><div key={fact.label} className="zg-ionq-fact"><dt>{fact.label}<small>{fact.period}</small></dt><dd>{formatFact(fact)}</dd></div>)}</dl>
   </section>)}</div>
   <footer className="zg-ionq-source">출처: <a href={filing.source}>SEC {form} 원문</a></footer>
-  {history&&<IonqHistory history={history}/> }
+  {history&&<IonqHistory history={history as unknown as HistoryData}/> }
  </section></main></>;
 }
