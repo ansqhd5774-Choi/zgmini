@@ -82,7 +82,7 @@ async function observeMarketSelection(page,context,viewport){
    const chart=el.closest('.fg-chart-slot');
    const hover=chart?.querySelector('[data-testid="market-hover-axis-date"]');
    const dateRect=hover?.getBoundingClientRect();
-   const ticks=[...(chart?.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick-value')??[])].filter(t=>getComputedStyle(t).visibility!=='hidden');
+   const ticks=[...(chart?.querySelectorAll('.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value')??[])].filter(t=>getComputedStyle(t).visibility!=='hidden');
    const overlaps=dateRect?ticks.filter(t=>{const r=t.getBoundingClientRect();return r.left<dateRect.right&&r.right>dateRect.left&&r.top<dateRect.bottom&&r.bottom>dateRect.top;}).length:0;
    return {date:el.getAttribute('data-inspection-date'),
     hoverAxis:{date:hover?.getAttribute('data-hover-date')??null,text:hover?.textContent??null,overlaps,scoreTooltips:chart?.querySelectorAll('.cnn-history-tooltip').length??null},

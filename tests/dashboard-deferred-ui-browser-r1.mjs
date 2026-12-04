@@ -107,7 +107,7 @@ try{
    assert.ok(box&&box.width>100,'USA chart is rendered');
    const row=card.locator('[aria-label="시장 선택"]');
    const tip=chart.getByTestId('market-hover-axis-date');
-   const ticks=()=>chart.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').evaluateAll(nodes=>nodes.map(t=>({text:t.textContent,visibility:getComputedStyle(t).visibility})));
+   const ticks=()=>chart.locator('.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value').evaluateAll(nodes=>nodes.map(t=>({text:t.textContent,visibility:getComputedStyle(t).visibility})));
    const before=await ticks();
    assert.ok(before.length>0,'original date ticks rendered');
    const x=box.x+box.width*0.5,y=box.y+box.height*0.42;
@@ -127,7 +127,7 @@ try{
      const r=el.getBoundingClientRect(),svg=el.closest('svg'),s=svg.getBoundingClientRect();
      const clip=svg.querySelector('defs clipPath rect');
      const plotBottom=clip?s.top+Number(clip.getAttribute('y'))+Number(clip.getAttribute('height')):null;
-     const ticks=[...svg.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick-value')].filter(t=>getComputedStyle(t).visibility!=='hidden');
+     const ticks=[...svg.querySelectorAll('.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value')].filter(t=>getComputedStyle(t).visibility!=='hidden');
      const overlaps=ticks.filter(t=>{const b=t.getBoundingClientRect();return b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top}).length;
      return {inside:r.left>=s.left-1&&r.right<=s.right+1&&r.bottom<=s.bottom+1,plotBottom,top:r.top,overlaps};
     });
