@@ -224,3 +224,12 @@ test('W06 short due wait releases shared lease and resumes exact stored-output/r
  assert.equal(before,now+60_500);
  sql.close();
 });
+
+test('feed failure classification preserves known contract errors and redacts arbitrary messages',async()=>{
+ for(const [message,reason] of [['FEED_REQUIRED_INPUT_MISSING','FEED_REQUIRED_INPUT_MISSING'],['private-token-example','UNCLASSIFIED_FEED_FAILURE']]){
+  const {sql,db,store,locks}=fixture();try{
+   const out=await refreshPublicFeeds({env:{DB:db},store,locks,now,maxFeedsPerRun:1,collectors:{'fear-greed':async()=>{throw Error(message)}}});
+   assert.equal(out.status,'PARTIAL');assert.equal(out.feeds.find(x=>x.key==='fear-greed').reason,reason);assert.equal(await store.readOutput('fear-greed'),null);assert(!JSON.stringify(out).includes('private-token-example'));
+  }finally{sql.close()}
+ }
+});
