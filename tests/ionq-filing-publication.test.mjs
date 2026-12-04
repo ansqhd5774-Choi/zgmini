@@ -51,7 +51,9 @@ test('existing writer inserts once, skips unchanged archive and CAS updates a ne
  fs.appendFileSync(archive,'changed');assert.equal((await run()).status,'UNCHANGED');assert.equal(db.writes,1);
  fs.appendFileSync(archive,'new');assert.equal((await run(candidate('0001193125-26-499999','2026-12-01'),now+1000)).status,'VERIFIED');
  assert.equal(db.writes,2);assert.equal(JSON.parse(db.row.body).filed,'2026-12-01');
- fs.appendFileSync(archive,'older');assert.equal((await run()).status,'REMOTE_NEWER_PRESERVED');assert.equal(db.writes,2);
+ fs.appendFileSync(archive,'older');assert.equal((await run(candidate(),now)).status,'REMOTE_INVALID_PRESERVED');assert.equal(db.writes,2);
+ // A later cycle has a monotonic clock; the preceding case deliberately tests clock rollback.
+ assert.equal((await run(candidate(),now+2000)).status,'REMOTE_NEWER_PRESERVED');assert.equal(db.writes,2);
 });
 test('uncertain D1 write is never replayed and later exact readback reconciles',async t=>{
  const {db,run}=setup(t);db.lose=true;db.skipWrite=true;
