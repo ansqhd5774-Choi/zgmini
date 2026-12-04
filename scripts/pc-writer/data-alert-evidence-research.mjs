@@ -57,3 +57,26 @@ export function reviewRetainedAlertEvidence(value){
  const alerts=keys.map(key=>{const a=value.alerts[key];if(!a||typeof a.active!=='boolean'||!Array.isArray(a.exactFirstFailure))throw Error('INVALID_ALERT_RECORD');return {key,...a};});
  return {status:'READY',alerts,files:value.files,writer:value.writer};
 }
+
+ // #5559 targeted follow-up: correlate retained failure times with existing safe provider records.
+export function inspectRemainingAlertEvidence(base,retained){
+ if(!retained?.alerts)throw Error('INVALID_RETAINED_ALERT_EVIDENCE');
+ const providers=read(base,'provider-request-failures.jsonl',64*1024*1024,true);
+ const collection=read(base,'collection-events.jsonl',64*1024*1024,true);
+ const writer=read(base,'local-writer-last-run.json',8*1024*1024);
+ const latest=read(base,'local-collection-last-run.json',8*1024*1024);
+ const correlations={};
+ for(const key of ['market-data','consumption','core-pce']){
+  const a=retained.alerts[key]; if(!a)throw Error('MISSING_ALERT');
+  const times=[...new Set([a.since,time(a.latestFailure?.at)].filter(Number.isFinite))];
+  correlations[key]=times.map(at=>{
+   const candidates=collection.rows.filter(r=>Math.abs(time(r.at)-at)<=60000&&(r.job===key||(r.feeds??[]).some(f=>f.key===key&&f.status==='FAILED')));
+   const hosts=new Set(candidates.flatMap(r=>Object.keys(r.providers??{})));
+   const requests=providers.rows.filter(r=>Math.abs(time(r.at)-at)<=180000&&hosts.has(r.host)).map(r=>({at:r.at,host:r.host,seriesId:r.seriesId??null,httpStatus:r.httpStatus??null,networkCode:r.networkCode??null,phase:r.phase}));
+   return {at:new Date(at).toISOString(),scope:'TIME_AND_HOST_CANDIDATES_NOT_CAUSAL_PROOF',events:candidates.map(r=>({at:r.at,job:r.job,lane:r.lane,status:r.status,reason:r.reason,phase:r.phase,sourceStatus:r.sourceStatus,sourceDiagnostic:r.sourceDiagnostic,failureDiagnostic:r.failureDiagnostic,providers:r.providers,feeds:r.feeds})),requests:requests.slice(-100),requestCount:requests.length};
+  });
+ }
+ const w=writer.value??{},l=latest.value??{};
+ const summary=x=>x&&typeof x==='object'?Object.fromEntries(Object.entries(x).filter(([k,v])=>['status','reason','readyDomains','totalDomains','missingDomains','partialDomains','missingFactors','code','asOfDate'].includes(k)&&(v===null||typeof v==='string'||typeof v==='number'||Array.isArray(v)&&v.every(y=>typeof y==='string')))):null;
+ return {status:'READY',files:{providers:providers.state,collection:collection.state,writer:writer.state,latest:latest.state},correlations,writer:{at:w.at,source:w.source,status:w.status,market:summary(w.market),failures:w.failures,diagnostics:Object.fromEntries(Object.entries(w).filter(([k])=>/^(inflation30|market|consumption|d05InputEvidence|collectionHealth)$/.test(k)).map(([k,v])=>[k,summary(v)]))},latest:{at:l.at,job:l.job,lane:l.lane,status:l.status,reason:l.reason,feeds:l.feeds?.map(f=>({key:f.key,status:f.status}))},checks:[1,1,1]};
+}
