@@ -8,7 +8,7 @@
 기존 저장 원자료 30개를 V2로 계산하여 현재·가용 과거 점수 및 기존 기간 비교·차트를 로컬 저장 → D1 → API → [기존 페이지](https://zgmini.kr/economic-indicators/inflation/)에 반영한다. 일별 2/주별 1/월별 25/분기별 2, 가중치 100%, backward as-of/PIT 및 실제 발표·가용 시각, 일간 전년 동일일 이전 최대 7일, 주간 정확 52주, 기존 월/분기·보정·직접 비교 계약을 유지한다. 이전 정상값과 V1 이력의 날짜·버전 보존. UI/문구/레이아웃/차트 표현, 공급자/수집기/예약/DB 구조/Controller/Runner/Watchdog/다른 영역/R2/DNS 변경 금지. 종합 물가 비중 8% 유지.
 
 ## 현행 체크리스트 (유일한 진행률 기준)
-**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #1975/#5919 병합, #5922 A 결과부터 재개.
+**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #5922 A PASS, #5924 효과 명세 CI부터 재개.
 - [x] 1. V2 산식 개발 및 기존 Writer·표시 연결, 관련 회귀·정규 CI·Main 병합 완료. 기존 유효 증거 재사용.
 - [x] 2. 운영 PC 7개 파일 선택 설치 — #5544 실제 설치 성공 및 원격 영수증 일치.
 - [x] 3. 실제 기존 Writer 계산 및 로컬 V2 저장 — #5861 PASS. 가용 증거 없는 과거 점수는 null 유지.
@@ -77,6 +77,11 @@
 - #5919 CI 3/3 success, Main merged 711e68f4874687f390a62c87e03bda2045e74617. 승인 scope 정확 원문 SHA256 78568442dbc851a81334be4e3f81c955e26d650ebca2fa9dc3db9b06ca132449. 5개 M, allowOtherPaths=false.
 - [#5922](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5922) 기존 A `writer-install-preimage-readonly` 단회 제출, requestId pc-w01-1832-backcast-preimage-20261205-01, candidate 6abd92b5e5639cec7dafdbba134c5ebe9c98bc8d. 중복 접수 금지. App main은 이후 IONQ 관련 변경 1 commit 앞서지만 대상 5파일 변경 없음. 해당 신규 변경은 설치 범위 밖. #1975 PR CI 4/4 PASS 유효, main push의 Node/CodeQL/Secret Scan은 취소, SEO/IndexNow success. 취소를 회귀 실패로 간주하지 않으며 실제 배포 별도 확인.
 - 다음 #5922 실제 결과/보호 원장 및 5개 M PRESENT 판정 확인 → 정확 candidate AFTER SHA256 기반 기존 effect 명세 작성/CI/merge → 기존 독립 B 설치 → 실제 계산/저장/게시/화면 검증. 운영 적용 및 과거 차트 미완료, 3/5(60%).
+
+### 2026-12-05 #5922 실제 A PASS / #5924 효과 명세 제출 — 최신 실행점
+- #5922 동일 단회 요청에 두 Runner 결과 반환: run47444522865 seat2 및 run47444522983 seat1, JSON/TXT 각 일치, requestId pc-w01-1832-backcast-preimage-20261205-01, execution SHA f26d3c07ee4db79270659e4b048592904bbf6537, PASS/SUMMARY_ONLY. 파일별 원본은 보호 PC 원장에만 존재하며 원격에서 5개 PRESENT 또는 SHA 일치 검증했다고 주장하지 않는다. 기존 독립 B가 실제 원장과 CAS를 검증한다. 중복 요청 없음.
+- [control PR #5924](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5924) 정확 5개 M 효과 명세 `approvals/writer-effects/w01-backcast-chart-20261205.json`, HEAD eebdef43c79a05c3b107779ad889ad0ce241ee24. 후보 6abd92b5e5639cec7dafdbba134c5ebe9c98bc8d의 GitHub 원문 base64 bytes SHA256 산출, 기존 A scope 및 execution SHA 연결. PREPARATION_ONLY, 원본 보호·backup·lease 유지.
+- 다음 #5924 CI/merge → Main 효과 원문 SHA256 확보 → 기존 독립 B 7필드 요청 단회 제출 → 실제 설치 영수증 확인 → 새 Writer 결과의 inflationBackcast/PIT/current D1/API 대조 → CF Git Integration PC/mobile 검증. 설치·계산·게시 아직 미완료. 전체 3/5(60%).
 
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
