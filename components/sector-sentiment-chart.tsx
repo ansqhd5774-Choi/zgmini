@@ -1,6 +1,6 @@
 "use client";
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {useStoredIndex} from './use-stored-index';
 import {ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
 import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot} from 'recharts';
@@ -77,8 +77,8 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  const [heldIndex,setHeldIndex]=useState<number|null>(null);
  const [heldPosition,setHeldPosition]=useState({x:4,y:4});
  const heldTooltipRef=useRef<HTMLDivElement>(null);
- const releasePlot=()=>{heldPointer.current=null;setHeldIndex(null);setTouchTooltip(false);onInspectPoint?.(null)};
- useEffect(()=>{window.addEventListener('blur',releasePlot);return()=>window.removeEventListener('blur',releasePlot)},[]);
+ const releasePlot=useCallback(()=>{heldPointer.current=null;setHeldIndex(null);setTouchTooltip(false);onInspectPoint?.(null)},[onInspectPoint]);
+ useEffect(()=>{window.addEventListener('blur',releasePlot);return()=>window.removeEventListener('blur',releasePlot)},[releasePlot]);
  const autoStored=data.length===0&&series===SECTORS&&title==='섹터별 공포·탐욕'&&!draggable;
  const {payload}=useStoredIndex<SectorFearGreedStoredPayload>('/api/sector-fear-greed',null,autoStored);
  const storedData=autoStored&&payload?.status==='READY'&&Array.isArray(payload.history)?payload.history:[];

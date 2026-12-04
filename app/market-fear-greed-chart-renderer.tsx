@@ -1,5 +1,5 @@
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import {fearGreedStateColor} from '../lib/fear-greed-state-color.mjs';
 import {chartExtrema} from '../lib/chart-extrema.mjs';
@@ -91,6 +91,7 @@ export function MarketFearGreedChart({
   const prefersReducedMotion = usePrefersReducedMotion();
   const [touchReleased, setTouchReleased] = useState(false);
   const [latestTouched, setLatestTouched] = useState(false);
+  const touchOrigin=useRef<{x:number;y:number;dragged:boolean}|null>(null);
   const extrema=compact||!showExtrema?[]:chartExtrema(data.map(p=>({date:/^\d{8}$/.test(p.date)?`${p.date.slice(0,4)}-${p.date.slice(4,6)}-${p.date.slice(6,8)}`:p.date.slice(0,10),value:p.score})));
   const rangeByDate=new Map(observedRanges.map(row=>[row.date,row]));
   const chartX=(date:string)=>timeAxis?Date.parse(date):date;
@@ -105,10 +106,21 @@ export function MarketFearGreedChart({
     style={showLatestPointTouchTooltip ? {position:'relative'} : undefined}
     onMouseDown={event=>event.preventDefault()}
     onMouseLeave={onInspectPoint?()=>onInspectPoint(null):undefined}
-    onTouchStart={() => {setTouchReleased(false);if(showLatestPointTouchTooltip)setLatestTouched(false);}}
+    onTouchStart={event => {
+      const touch=event.touches[0];
+      touchOrigin.current=touch?{x:touch.clientX,y:touch.clientY,dragged:false}:null;
+      setTouchReleased(false);if(showLatestPointTouchTooltip)setLatestTouched(false);
+    }}
+    onTouchMove={event=>{
+      const touch=event.touches[0],origin=touchOrigin.current;
+      if(touch&&origin&&Math.hypot(touch.clientX-origin.x,touch.clientY-origin.y)>8)origin.dragged=true;
+    }}
     onTouchEnd={event => {
       setTouchReleased(true);
       onInspectPoint?.(null);
+      const origin=touchOrigin.current;
+      touchOrigin.current=null;
+      if(origin?.dragged){setLatestTouched(false);return;}
       if(!showLatestPointTouchTooltip||!latestPoint)return;
       const touch=event.changedTouches[0];
       const marker=event.currentTarget.querySelector('.cnn-latest-point circle, circle.cnn-latest-point');
@@ -119,7 +131,7 @@ export function MarketFearGreedChart({
       // Other data points and unrelated market charts remain unchanged.
       setLatestTouched(Math.hypot(touch.clientX-centerX,touch.clientY-centerY)<=24);
     }}
-    onTouchCancel={() => {setTouchReleased(true);setLatestTouched(false);onInspectPoint?.(null);}}
+    onTouchCancel={() => {touchOrigin.current=null;setTouchReleased(true);setLatestTouched(false);onInspectPoint?.(null);}}
     onPointerMove={event => { if (event.pointerType === 'mouse') setTouchReleased(false); }}
   >
     <ResponsiveContainer width="100%" height="100%" initialDimension={{width:1,height:1}}>
@@ -200,7 +212,7 @@ export function MarketFearGreedChart({
         isAnimationActive="auto"
         cursor={{ stroke: 'var(--zg-chart-crosshair,#aab2bc)', strokeDasharray: '3 4' }}
         content={({ active, payload: tooltipPayload, label: tooltipLabel }) => {
-          if (!active || !tooltipPayload?.length) return onInspectPoint?<ChartInspectionObserver date={null} onInspectPoint={onInspectPoint}/>:null;
+          if (touchReleased || !active || !tooltipPayload?.length) return onInspectPoint?<ChartInspectionObserver date={null} onInspectPoint={onInspectPoint}/>:null;
           const rawTooltipValue = tooltipPayload[0]?.value;
           const tooltipValue = typeof rawTooltipValue === 'number' && Number.isFinite(rawTooltipValue)
             ? rawTooltipValue

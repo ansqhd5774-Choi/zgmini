@@ -576,7 +576,6 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const onInspectPoint=useCallback<ChartInspectionHandler>(point=>{
     setInspection(previous=>point===null?null:previous?.scope===inspectionScope&&previous.date===point.date&&previous.score===point.score?previous:{...point,scope:inspectionScope});
   },[inspectionScope]);
-  useEffect(()=>setInspection(null),[inspectionScope]);
   const activeInspection=inspection?.scope===inspectionScope?inspection:null;
   const changePeriod=(period:UsaPeriod)=>{setInspection(null);setSelectedPeriod(period);};
   // In 1D the chart always uses actual CNN source observations in 1-minute buckets.
