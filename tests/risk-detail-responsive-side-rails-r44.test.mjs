@@ -61,3 +61,10 @@ test("removing risk chat leaves both risk and dashboard content geometry unchang
  assert.doesNotMatch(css,/\.zg-risk-side-rails-root\.zg-risk-only-nav\+main/);
  assert.match(read("components/dashboard-side-rails.css"),/width:calc\(100% - 670px\)/);
 });
+
+ test("risk navigation waits for media initialization without resetting an initial click",()=>{
+ assert.match(rails,/useState<boolean\|null>\(null\)/);
+ assert.match(rails,/disabled=\{mediaWide===null\}/);
+ assert.match(rails,/const update=\(\)=>\{setWide\(media\.matches\);setLeftOpen\(false\);\};\s*setWide\(media\.matches\);/);
+ assert.match(rails,/media\.addEventListener\("change",update\)/);
+});
