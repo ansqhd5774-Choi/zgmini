@@ -1,0 +1,52 @@
+// #5559: bounded, read-only correlation of existing operational event records.
+// Full evidence remains in the protected research receipt; public checks are aggregate counts only.
+import fs from 'node:fs';
+import path from 'node:path';
+const keys=['market-data','consumption','publication','korea','core-pce'];
+const failed=new Set(['ERROR','FAILED','SOURCE_FAILED','CONFIGURATION_MISSING']);
+const success=new Set(['COMPLETE','WAITING_PUBLICATION']);
+const time=v=>typeof v==='number'?v:Date.parse(v);
+const code=v=>typeof v==='string'&&/^[A-Z][A-Z0-9_]{0,100}$/.test(v)?v:null;
+function read(base,name,limit,jsonl=false){
+ try{const f=path.join(base,name),s=fs.statSync(f);if(!s.isFile()||s.size>limit)return {state:'SIZE_OR_TYPE_LIMIT',rows:[]};
+ const raw=fs.readFileSync(f,'utf8');if(!jsonl)return {state:'READ',value:JSON.parse(raw)};
+ const rows=[];let malformed=0;for(const line of raw.split(/\r?\n/)){if(!line.trim())continue;try{rows.push(JSON.parse(line));}catch{malformed++;}}
+ return {state:malformed?'PARTIAL':'READ',rows,malformed};
+ }catch(e){return {state:e.code==='ENOENT'?'MISSING':'UNREADABLE',rows:[]};}
+}
+export function inspectDataAlertEvidence(base){
+ const state=read(base,'data-alert-state.json',2*1024*1024);
+ const collection=read(base,'collection-events.jsonl',64*1024*1024,true);
+ const publication=read(base,'publication-events.jsonl',64*1024*1024,true);
+ const writer=read(base,'local-writer-last-run.json',2*1024*1024);
+ const out={files:{state:state.state,collection:collection.state,publication:publication.state,writer:writer.state},alerts:{},checks:{}};
+ for(const key of keys){
+ const active=state.value?.active?.[key];const events=(state.value?.events??[]).filter(x=>x.key===key);
+ const last=events.at(-1);const since=time(active?.since??events.filter(x=>x.status==='FAILED_BLOCKED').at(-1)?.at);
+ const rows=(key==='publication'?publication.rows:collection.rows).flatMap(r=>{
+ if(key==='publication')return [{at:r.at,status:r.status,reason:r.error,failures:r.failures,transportFailures:r.transportFailures}];
+ if(r.job===key||(key==='korea'&&r.lane==='korea'))return [{at:r.at,status:r.status,reason:r.reason,sourceDiagnostic:r.sourceDiagnostic,failureDiagnostic:r.failureDiagnostic,providers:r.providers}];
+ return (r.feeds??[]).filter(f=>f.key===key).map(f=>({at:r.at,status:f.status,reason:null,scope:'FEED_STATUS_ONLY'}));
+ }).filter(r=>Number.isFinite(time(r.at))).sort((a,b)=>time(a.at)-time(b.at));
+ const isFailure=r=>key==='publication'?r.status!=='VERIFIED':failed.has(r.status);
+ const isSuccess=r=>key==='publication'?r.status==='VERIFIED':success.has(r.status);
+ const failures=rows.filter(isFailure),recoveries=rows.filter(isSuccess);
+ // Collection alert timestamps are the report time; publication alert is written
+ // after its event. A nearby event is a candidate, not proof of causality.
+ const exact=Number.isFinite(since)?failures.filter(r=>time(r.at)===since):[];
+ const near=Number.isFinite(since)?failures.filter(r=>Math.abs(time(r.at)-since)<=60000):[];
+ out.alerts[key]={active:!!active,lastEvent:last??null,since:Number.isFinite(since)?since:null,exactFirstFailure:exact,nearFirstFailureCandidates:near.slice(-10),latestFailure:failures.at(-1)??null,latestSuccess:recoveries.at(-1)??null};
+ const prefix=key.replaceAll('-','_');
+ out.checks[prefix+'_active']=active?[1]:[];
+ out.checks[prefix+'_exact']=exact;
+ out.checks[prefix+'_failure']=failures;
+ out.checks[prefix+'_success']=recoveries;
+ }
+ out.writer={status:code(writer.value?.status),marketStatus:code(writer.value?.market?.status),readyDomains:writer.value?.market?.readyDomains??null,failures:writer.value?.failures??[]};
+ out.checks.files_read=[state,collection,publication,writer].filter(x=>x.state==='READ');
+ // Return only file state, alert/event evidence and aggregate check arrays.
+ // Do not return the full source records through checks.
+ out.checks.files_read=out.checks.files_read.map(()=>1);
+ for(const k of Object.keys(out.checks))out.checks[k]=out.checks[k].map(()=>1);
+ return out;
+}
