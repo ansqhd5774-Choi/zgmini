@@ -41,7 +41,7 @@ test("economic detail shows all stored indicators, Growth 24/24, and no invented
  assert.ok(panel.includes('marketScoreBands={id!=="inflation"} emptyLabel='),"the chart palette is outside this gauge-only change");
 });
 test("one simple return button matches original inflation detail, no extra development navigation",()=>{
- assert.ok(panel.includes('<a className="cnn-return-cta economic-back-button" href="/">'));
+ assert.ok(panel.includes('<Link className="cnn-return-cta economic-back-button" href="/">'));
  assert.doesNotMatch(panel,/<nav className="economic-links"/);
  assert.doesNotMatch(panel,/인플레이션 상세 디자인 기준/);
  assert.ok(css.includes(".economic-detail-page>.economic-back-button"));
