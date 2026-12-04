@@ -4,8 +4,8 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {DatabaseSync} from 'node:sqlite';
-import {previewInflation19,summarize} from './inflation-causal-public-preview-r1.mjs';
-import {previewInflationCandidates7,projectInflationCandidate7Row} from './inflation-causal-candidates-public-7-preview-r1.mjs';
+import {readPpi,readGasElectric,readSce,readSupply,summarize} from './inflation-causal-public-preview-r1.mjs';
+import {projectInflationCandidate7Row} from './inflation-causal-candidates-public-7-preview-r1.mjs';
 import {loadStoredInflationSeries} from '../../worker/inflation-history-reader.mjs';
 import {INFLATION_CAUSAL_19} from '../../lib/inflation-causal-public-catalog.mjs';
 import {INFLATION_CANDIDATES_7} from '../../lib/inflation-causal-candidates-public-7-catalog.mjs';
@@ -18,6 +18,7 @@ const validTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 export async function replayW01History(root,asOf){
  const now=Date.parse(asOf+'T23:59:59.999Z'),first='2025-12-04';
  const native=new DatabaseSync(path.join(root,'storage','core.sqlite'),{readOnly:true});
+ let stage='BEGIN';
  const histories={},current={},warnings={},remember=row=>{
   if(!row||!validTime(row.sourceStoredAt)||!Array.isArray(row.observations))return;
   const list=histories[row.id]??=[];
@@ -27,9 +28,22 @@ export async function replayW01History(root,asOf){
  const db={prepare:sql=>({bind:(...args)=>({first:async()=>native.prepare(sql).get(...args)??null})})};
  try{
   native.exec('BEGIN');
-  // Exact existing preview contracts, sharing this read transaction.
-  previewInflation19(root,{now,onStoredHistory:capture,openDb:()=>({prepare:sql=>native.prepare(sql),exec:sql=>{if(sql!=='PRAGMA query_only=ON')throw Error('READ_SCOPE');},close(){}})});
-  previewInflationCandidates7(root,{now,onStoredHistory:capture});
+  // The research runner authorizes exact child paths, not the entire pc-writer
+  // root. Reuse the existing validated source parsers without the whole-home
+  // preview wrapper's root realpath/stat, or expanding the permission grant.
+  const attempt=(id,fn)=>{try{fn();}catch(e){warnings[id]=(warnings[id]??0)+1;}};
+  stage='CURRENT_SOURCE_PARSERS';
+  attempt('ppi',()=>readPpi(root,{captureHistory:capture,onSeriesError:id=>{warnings[id]=(warnings[id]??0)+1;}}));
+  for(const id of ['3','4'])attempt(id,()=>readGasElectric(root,id,capture));
+  attempt('31',()=>readSce(root,capture));
+  for(const id of ['21','26'])attempt(id,()=>readSupply(root,id,capture));
+  const files={'2':'eia-us-regular-gasoline-weekly.json','16':'treasury-mts-customs-duties.json','22':'bls-cpi-ppi3.json','23':'bls-cpi-ppi3.json','24':'bls-cpi-ppi3.json','28':'census-m3-manufacturing-inventories.json','29':'fed-g17-manufacturing-ip.json'};
+  for(const meta of INFLATION_CANDIDATES_7)attempt(meta.id,()=>{
+   const file=path.join(root,'inflation-causal-candidates-r1',files[meta.id]),st=fs.lstatSync(file);
+   if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>8000000)throw Error('FILE');
+   projectInflationCandidate7Row(meta,JSON.parse(fs.readFileSync(file,'utf8')),{now,captureHistory:capture});
+  });
+  stage='PIT_SNAPSHOTS';
   for(const [id,dataset] of Object.entries(PIT)){
    const meta=INFLATION_CAUSAL_19.find(m=>m.id===id);
    const snapshots=native.prepare("SELECT snapshot_sha256,retrieved_at,history_mode,row_count,chunk_hashes_json,provenance_json FROM api_history_snapshots_v1 WHERE provider='FRED' AND dataset=? AND history_mode='INITIAL_RELEASE_ONLY' AND retrieved_at<=? ORDER BY retrieved_at LIMIT 100").all(dataset,new Date(now).toISOString());
@@ -45,6 +59,7 @@ export async function replayW01History(root,asOf){
     summarize(meta,rows.filter(r=>validTime(r.availableAt)&&Date.parse(r.availableAt)<=Date.parse(s.retrieved_at)),s.retrieved_at,{captureHistory:remember});
    }catch{warnings[id]=(warnings[id]??0)+1;}
   }
+  stage='MACRO_BATCHES';
   // Existing macro batches retain original stored_at; never use observation date as vintage.
   for(const s of native.prepare("SELECT body,stored_at FROM market_input_batches_v1 WHERE batch_key LIKE 'macro:%' AND stored_at<=? ORDER BY stored_at LIMIT 370").all(now))try{
    const doc=JSON.parse(s.body.startsWith('gzip:')?gunzipSync(Buffer.from(s.body.slice(5),'base64'),{maxOutputLength:30000000}).toString('utf8'):s.body);
@@ -53,6 +68,7 @@ export async function replayW01History(root,asOf){
     summarize(meta,doc.series?.[dataset],Number(s.stored_at),{captureHistory:remember});
    }
   }catch{warnings.macro=(warnings.macro??0)+1;}
+  stage='CANDIDATE_BACKUPS';
   // Candidate parsed backups are content-addressed and retain original stored timestamp.
   const dir=path.join(root,'inflation-causal-candidates-r1','backups');
   for(const name of fs.readdirSync(dir).slice(0,2000)){
@@ -63,6 +79,7 @@ export async function replayW01History(root,asOf){
     for(const meta of INFLATION_CANDIDATES_7.filter(m=>['22','23','24'].includes(m.id)))projectInflationCandidate7Row(meta,doc,{now,captureHistory:remember});
    }catch{warnings.backup=(warnings.backup??0)+1;}
   }
+  stage='AS_OF_CALCULATION';
   const allIds=[...Object.keys(INFLATION30_WEIGHTS),'headlinePce'];
   const nonLegacy=allIds.filter(id=>!Object.hasOwn(LEGACY,id));
   const coverage=Object.fromEntries(nonLegacy.map(id=>[id,{count:histories[id]?.length??0,earliest:histories[id]?.map(r=>r.sourceStoredAt).sort()[0]??null,latest:histories[id]?.map(r=>r.sourceStoredAt).sort().at(-1)??null}]));
@@ -80,5 +97,5 @@ export async function replayW01History(root,asOf){
   }
   const valid=result.filter(x=>x.score!==null);
   return {asOf,coverage,warnings,missingCounts,unavailableByDay,slots:result.length,validCount:valid.length,valid,checks:[1],operationalWrites:0};
- }finally{native.close();}
+ }catch(e){return {status:'REPLAY_INCOMPLETE',failedStage:stage,diagnostic:['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ENOENT'].includes(e?.code)?e.code:e?.name==='TypeError'?'TypeError':'Error',warnings,checks:[],operationalWrites:0};}finally{native.close();}
 }
