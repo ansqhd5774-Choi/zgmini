@@ -13,10 +13,10 @@ const sec=(a:string)=>'https://www.sec.gov/Archives/edgar/data/1824920/'+a.repla
 const period=(p:Point,mode:Mode)=>mode==='annual'?p.end.slice(0,4):mode==='quarterly'||mode==='cumulative'?p.end.slice(0,4)+' Q'+Math.ceil(Number(p.end.slice(5,7))/3):p.end;
 export default function IonqHistory({history}:{history:HistoryData}){
  const [id,setId]=useState('revenue'),[selected,setSelected]=useState<Mode>('quarterly');
+ const [active,setActive]=useState<string|null>(null);
  const series=history.series.find(s=>s.id===id)??history.series[0];
  if(!series)return null;
  const available=modes(series),mode=available.includes(selected)?selected:available[0],points=series[mode];
- const [active,setActive]=useState<string|null>(null);
  const focus=points.find(p=>p.end===active)??points.filter(p=>p.value!==null).at(-1)??points.at(-1);
  const valid=points.flatMap(p=>p.value===null?[]:[p.value]);
  const min=Math.min(0,...valid),max=Math.max(0,...valid),range=max-min||1;
