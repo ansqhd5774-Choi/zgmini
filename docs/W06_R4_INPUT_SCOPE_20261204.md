@@ -23,6 +23,13 @@
 
 진행률은 기존 장기 연구 10%에서 새 1년 구현 45%로 분모 재설정한 값이다. 실제 운영 적용은 아직 0건이며 추가 완료를 주장하지 않는다.
 
+
+## 3단계 — G-F 운영 계산 연결 체크포인트
+- 최신 Main 45a7939b0f4ce5f6fbe6d27ca6086164ef8b1dbe 조사. 기존 4파일(산식/저장 adapter/게시 cycle/공개 reader) blob이 작업 브랜치와 동일함 확인. 다른 Main 변경 미수정. 기존 A의 동일일/과거 점수 보존 및 D1 CAS contract 확인. 기존 공개 revision은 UI도 엄격 검사한다. 따라서 G-F는 새 revision으로 분리하고 A 역사와 혼합하지 않는다. 게시/reader/UI 전환은 다음 구현에서 기존 키/rollback 계약과 대조해 최소 변경으로 결정한다.
+- [G-F 순수 계산 모듈](https://github.com/ansqhd5774-Choi/zgmini/commit/cd6522736c315ec4bc6832194e7ed003aa0ad10c), [기존 저장자료 adapter 연결](https://github.com/ansqhd5774-Choi/zgmini/commit/4f354fe8e330246849f8b2c7041e95a36ad95bd6): 연구 F 구성/반올림과 credit 5/20·252 midrank·10% overlay 정확 이식. 새 revision NASDAQ/DOW/RUSSELL_ETF_FG_GF_R1. 기존 adapter 옵션 formula=GF로만 작동, 기본 A 및 collector/250일 달력 계약 불변. 2파일 exact readback. 신용 raw 522일, 시장 raw 753일; 결측은 null/PARTIAL 처리. 운영 cycle의 formula 선택 및 게시 전환은 아직 미연결.
+- [#5774](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5774) 실제 독립 연구 제출, [검증 코드](https://github.com/ansqhd5774-Choi/zgmini/commit/d05a4a0131f9465eacf8c0363476923d4da46808). #5757 retained G-F 750점과 production adapter만 동일 날짜 재산출 비교. 6 fixture + 시장별 3 boundary checks(결측/부족/1일 rolling parity), 실제 결과 회수 후 delta=0 여부 별도로 확인한다. 공개 체크의 finite count만으로 점수 일치를 판정하지 않는다. 원본 가격 hash의 이전 연구 시점 동일 여부는 아직 확인되지 않았다. 기존 A~E 및 신규 수집/운영 쓰기 없음.
+- **다음:** #5774 실제 parity 회수, 점수 mismatch 0 확인 및 최소 게시 revision 전환 구현. 관련 CI/PR 검증. 기존 운영은 A 유지. 3단계 부분 진행, 공식 45% 유지.
+
 ## 이전 자료 조사 기록 (역사 보존, 실행 지시 아님)
 # W06 R4 1단계 자료 범위 및 확보 결정
 2026-12-04 · #1929 · 저장자료 범위 조사 완료(전체 PC의 파일 부재 확정 아님).
