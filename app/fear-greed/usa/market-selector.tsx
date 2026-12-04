@@ -30,13 +30,13 @@ export function UsMarketSelector({active,nasdaqReady,dowReady,russellReady,score
   <span role="status" className={styles.status}>{statusText}</span>
   {markets.map(({id,label,color})=>{
    const score=displayedScores[id];
-   const rounded=typeof score==='number'&&Number.isFinite(score)&&score>=0&&score<=100?Math.round(score):null;
+   const formatted=typeof score==='number'&&Number.isFinite(score)&&score>=0&&score<=100?score.toFixed(1):null;
    return <button key={id} type="button" className={styles.tab}
    data-us-market={id}
    aria-pressed={active.includes(id)}
    disabled={(id==='russell'&&!russellReady)||(id==='nasdaq'&&!nasdaqReady)||(id==='dow'&&!dowReady)}
    onClick={()=>{if(id==='usa'||(id==='nasdaq'&&nasdaqReady)||(id==='dow'&&dowReady)||(id==='russell'&&russellReady))onChange(id);}}>
-   <span className={styles.dot} aria-hidden="true" style={{'--market-dot':color} as CSSProperties}/><span>{label}<span className={styles.score} data-market-score>{rounded??'—'}</span></span>
+   <span className={styles.dot} aria-hidden="true" style={{'--market-dot':color} as CSSProperties}/><span>{label}<span className={styles.score} data-market-score>{formatted??'—'}</span></span>
   </button>})}
  </div>;
 }
