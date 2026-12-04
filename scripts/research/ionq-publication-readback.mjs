@@ -14,3 +14,8 @@ export function observeIonqPublication(reportPath,ledgerPath,expected,notBefore)
  const reportAt=Date.parse(report?.at??'');
  return {status:verified?'VERIFIED':'NOT_YET_VERIFIED',reportAt:report?.at??null,reportAfterInstall:Number.isFinite(reportAt)&&reportAt>=Date.parse(notBefore),reportSource:report?.source??null,reportMode:report?.mode??null,writerStatus:report?.ionqFiling?.status??null,ledgerStatus:ledger?.status??null,storedAt:validTime?storedAt:null,accession:body?.accession??null,bodySha256:body?createHash('sha256').update(raw).digest('hex'):null,parity,matched:parity.filter(p=>p.match===1).length,providerCalls:0,operationalWrites:0,publicationAllowed:false};
 }
+
+export function observeIonqWriterReport(reportPath,notBefore){
+ const report=read(reportPath),at=Date.parse(report?.at??'');
+ return {status:report?'READY':'UNAVAILABLE',reportAt:report?.at??null,reportAfterInstall:Number.isFinite(at)&&at>=Date.parse(notBefore),reportSource:report?.source??null,reportMode:report?.mode??null,reportStatus:report?.status??null,writerStatus:report?.ionqFiling?.status??null,d1Writes:report?.ionqFiling?.d1Writes??null,providerCalls:0,operationalWrites:0,publicationAllowed:false};
+}
