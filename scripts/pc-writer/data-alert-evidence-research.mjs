@@ -50,3 +50,10 @@ export function inspectDataAlertEvidence(base){
  for(const k of Object.keys(out.checks))out.checks[k]=out.checks[k].map(()=>1);
  return out;
 }
+
+// Retained input smoke: validate shape without exposing protected analysis values.
+export function reviewRetainedAlertEvidence(value){
+ if(!value||typeof value!=='object'||!value.alerts||!value.files)throw Error('INVALID_RETAINED_ALERT_EVIDENCE');
+ const alerts=keys.map(key=>{const a=value.alerts[key];if(!a||typeof a.active!=='boolean'||!Array.isArray(a.exactFirstFailure))throw Error('INVALID_ALERT_RECORD');return {key,...a};});
+ return {status:'READY',alerts,files:value.files,writer:value.writer};
+}
