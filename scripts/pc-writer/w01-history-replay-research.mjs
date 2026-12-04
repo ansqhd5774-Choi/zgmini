@@ -37,6 +37,30 @@ export async function replayW01History(root,asOf){
   for(const id of ['3','4'])attempt(id,()=>readGasElectric(root,id,capture));
   attempt('31',()=>readSce(root,capture));
   for(const id of ['21','26'])attempt(id,()=>readSupply(root,id,capture));
+  // #2576 actual 2026-11-21 original+parsed fingerprint receipt.
+  // Exact byte equality establishes only the earlier verified availability,
+  // not an earlier release timestamp. Never override any observation metadata.
+  const priorSupplyProof={
+   '21':{base:'gscpi',extension:'xlsx',parsed:'d356450a3fe5bcede8250d5fb0f1db4f7620d2cf7a8052cfb2149cc116114aad',raw:'b3f8104551277c1fdbef99187d650cb1739d8d4d6d4dcd8279457e36b9e1e3a1'},
+   '26':{base:'DPCERA3M086SBEA',extension:'csv',parsed:'a28ae8937ab4c8c86d0be64abff0a1a795425695ca9d46ec5068766ae06def44',raw:'815fd56d81e0a1f6bfad3c043754f929821b4302021abbf296e0fc76e46298d9'}
+  };
+  const priorProof={};
+  for(const [id,p] of Object.entries(priorSupplyProof))attempt('prior'+id,()=>{
+   const check=()=>{
+    const read=ext=>{const file=path.join(root,'supply-r10',p.base+'.'+ext),st=fs.lstatSync(file);
+     if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>8000000)throw Error('FILE');
+     return sha(fs.readFileSync(file));
+    };
+    return {parsed:read('json')===p.parsed,raw:read(p.extension)===p.raw};
+   };
+   const first=check(),second=check();
+   priorProof[id]={...first,stable:first.parsed===second.parsed&&first.raw===second.raw};
+   if(first.parsed&&first.raw&&second.parsed&&second.raw&&current[id]){
+    // End of the verified receipt day, deliberately conservative.
+    const verifiedAt='2026-11-21T23:59:59.999Z';
+    if(Date.parse(current[id].sourceStoredAt)>Date.parse(verifiedAt))remember({...current[id],sourceStoredAt:verifiedAt});
+   }
+  });
   const files={'2':'eia-us-regular-gasoline-weekly.json','16':'treasury-mts-customs-duties.json','22':'bls-cpi-ppi3.json','23':'bls-cpi-ppi3.json','24':'bls-cpi-ppi3.json','28':'census-m3-manufacturing-inventories.json','29':'fed-g17-manufacturing-ip.json'};
   for(const meta of INFLATION_CANDIDATES_7)attempt(meta.id,()=>{
    const file=path.join(root,'inflation-causal-candidates-r1',files[meta.id]),st=fs.lstatSync(file);
@@ -96,6 +120,6 @@ export async function replayW01History(root,asOf){
    if(calc.result.status!=='READY')unavailableByDay.push({date:day,missing:calc.result.missingFactors,reasons:calc.reasons});
   }
   const valid=result.filter(x=>x.score!==null);
-  return {asOf,coverage,warnings,missingCounts,unavailableByDay,slots:result.length,validCount:valid.length,valid,checks:[1],operationalWrites:0};
+  return {asOf,priorProof,coverage,warnings,missingCounts,unavailableByDay,slots:result.length,validCount:valid.length,valid,checks:[1],operationalWrites:0};
  }catch(e){return {status:'REPLAY_INCOMPLETE',failedStage:stage,diagnostic:['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ENOENT'].includes(e?.code)?e.code:e?.name==='TypeError'?'TypeError':'Error',warnings,checks:[],operationalWrites:0};}finally{native.close();}
 }
