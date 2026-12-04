@@ -1,5 +1,6 @@
 "use client";
 import {Fragment,useMemo,type CSSProperties} from "react";
+import Link from "next/link";
 import {useStoredIndex} from "../../components/use-stored-index";
 import {economicDetailById,type EconomicDomainId} from "../../lib/economic-detail-catalog";
 import {liquidityStoredScoreComparisons} from "../../worker/projection-builders/liquidity-stored-history.mjs";
@@ -322,6 +323,6 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
    {!loading&&id!=="inflation"&&!displayObservations.length&&<p className="economic-data-notice">구성 지표가 아직 저장되지 않았습니다. 없는 항목을 가상의 지표로 채우지 않습니다.</p>}
   </section>
   {id==="inflation"&&<InflationCandidate7Inputs/>}
-  <a className="cnn-return-cta economic-back-button" href="/">← 메인 대시보드로 돌아가기</a>
+  <Link className="cnn-return-cta economic-back-button" href="/">← 메인 대시보드로 돌아가기</Link>
  </div>;
 }
