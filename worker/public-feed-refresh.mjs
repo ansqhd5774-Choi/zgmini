@@ -2,7 +2,7 @@ import {FEED_POLICY,publicFeedStore} from './public-feed-store.mjs';
 import {marketOperationalStore} from './market-operational-store.mjs';
 import {acceptsStoredUpdate} from '../lib/market-score/live-refresh.mjs';
 import {mergeCnnObservedHistory} from '../lib/cnn-observed-history-r1.mjs';
-import {assertFeedOutput} from './public-feed-input-safety.mjs';
+import {assertFeedOutput,safeFeedFailureTargets,missingFeedOutputTargets} from './public-feed-input-safety.mjs';
 
 // Explicit PC-only candidate tick; ordinary Core and other feeds stay unchanged.
 export const CNN_MINUTE_INTERVAL_MS=60_000;
@@ -129,7 +129,9 @@ export async function refreshPublicFeeds({env,collectors,now=Date.now(),store,lo
      throw Error('PROVIDER_UNAVAILABLE');
     }
     const body=await response.json();
-    if(body.status==='fallback'||body.status==='FAILED'||body.status==='unavailable')throw Error('INVALID_OUTPUT');
+    if(body.status==='fallback'||body.status==='FAILED'||body.status==='unavailable'){
+     const error=Error('INVALID_OUTPUT');error.feedFailureTargets=missingFeedOutputTargets(key,body);throw error;
+    }
     if(!acceptsStoredUpdate(previous?.body,body)){
      // CNN's valid late original observation belongs in the date archive,
      // not in the current headline. Use the existing correction/deduplication
@@ -163,7 +165,8 @@ export async function refreshPublicFeeds({env,collectors,now=Date.now(),store,lo
     await locks.finish(attempt,token,now,'FAILED');
      const known=['PROVIDER_UNAVAILABLE','INVALID_OUTPUT','OBSERVATION_REGRESSION','FEED_REQUIRED_INPUT_MISSING','FEED_REQUIRED_OUTPUT_MISSING','INPUT_READBACK_FAILED','OFFICIAL_API_FAILED','PCE_HISTORY_MISSING','MISSING_SECRET'];
      const reason=known.includes(error?.message)?error.message:'UNCLASSIFIED_FEED_FAILURE';
-     results.push({key,status:'FAILED',reason,...(Array.isArray(error?.providerDiagnostics)?{providers:error.providerDiagnostics}: {})})}
+     const targets=safeFeedFailureTargets(key,error?.feedFailureTargets);
+     results.push({key,status:'FAILED',reason,...(targets.length?{targets}:{}),...(Array.isArray(error?.providerDiagnostics)?{providers:error.providerDiagnostics}: {})})}
   }}
   const workers=cnnMinuteOnly?1:limit===Infinity?Object.keys(FEED_POLICY).length:1;
   await Promise.all(Array.from({length:workers},()=>work()));
