@@ -35,7 +35,7 @@ test('dates, signs and units are explicit',()=>{
 
 test('detail route renders actual filing rows, date, source and return navigation',async()=>{
  const file=new URL('../app/companies/ionq/page.tsx',import.meta.url),pageModule={exports:{}},req=createRequire(file);
- const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./filing-snapshot':m.exports,'cloudflare:workers':{env:{}},'../../../lib/ionq-filing-public.mjs':{readIonqPublic:async()=>null},'../companies.css':{},'./ionq.css':{}};
+ const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./filing-snapshot':m.exports,'cloudflare:workers':{env:{}},'../../../lib/ionq-filing-public.mjs':{readIonqPublic:async()=>null},'../../../lib/ionq-financial-history-public.mjs':{readIonqHistory:async()=>null},'./financial-history':{default:()=>null},'../companies.css':{},'./ionq.css':{}};
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:req(id),pageModule,pageModule.exports);
  const html=renderToStaticMarkup(await pageModule.exports.default());
