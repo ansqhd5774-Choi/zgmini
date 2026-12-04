@@ -66,3 +66,22 @@ test('two verified official directories match stored submissions without SEC dow
   assert.equal(result.providerCalls,0);assert.equal(result.operationalWrites,0);assert.equal(fs.existsSync(path.join(root,'company_tickers_exchange.json')),false);
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
+
+import {matchStoredPriceIdentities} from '../scripts/research/company-stored-submissions-coverage.mjs';
+test('reverse stored price identity join counts missing, ambiguous and duplicate without reading facts archive',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'stored-price-identities-'));
+ try{
+  const put=(name,value)=>{const p=path.join(root,name);fs.writeFileSync(p,JSON.stringify(value));return p};
+  const submissionsDir=path.join(root,'submissions');fs.mkdirSync(submissionsDir);
+  for(const [cik,tickers,exchanges] of [[1,['AAA'],['Nasdaq']],[2,['BBB'],['NYSE']],[3,['BBB'],['NYSE']],[4,['C.C'],['Nasdaq']]])fs.writeFileSync(path.join(submissionsDir,'CIK'+String(cik).padStart(10,'0')+'.json'),JSON.stringify({cik,tickers,exchanges,filings:{}}));
+  const date='2026-12-02',asOf='2026-12-03',rows=['AAA','BBB','DDD','C.C','C-C','EEE',''].map(symbol=>({symbol,date,close:symbol==='EEE'?0:3,volume:0}));
+  const stockFile=put('stock.json',{sha256:'a'.repeat(64),rows});
+  const receiptFile=put('receipt.json',{schema:'ZGMINI_MP_PAID_FILE_V1',plan:'full',assetType:'stock_daily',sha256:'a'.repeat(64),projectionSha256:createHash('sha256').update(fs.readFileSync(stockFile)).digest('hex'),rows:rows.length,date});
+  const prior={scope:'STORED_SUBMISSIONS_REPORTED_NASDAQ_NYSE_NYSE_AMERICAN_NOT_OFFICIAL_LISTED_UNIVERSE',stockObservationDate:date,coverage:{asOf,total:{securities:2,priceAvailable:1,factsAvailable:2,factsMissing:0,factsInvalid:0}},providerCalls:0,operationalWrites:0,publicationAllowed:false};
+  const result=matchStoredPriceIdentities(stockFile,receiptFile,submissionsDir,asOf,prior),t=result.counts[0];
+  assert.equal(t.priceRows,7);assert.equal(t.invalidTickerRows,1);assert.equal(t.distinctNormalizedTickers,5);assert.equal(t.duplicateNormalizedTickers,1);assert.equal(t.duplicateExcessRows,1);assert.equal(t.invalidPriceTickers,1);assert.equal(t.validUniquePriceTickers,3);
+  assert.equal(t.storedIdentityMatched,1);assert.equal(t.storedIdentityAmbiguous,1);assert.equal(t.storedIdentityMissing,1);assert.equal(t.uniqueMatchedIssuers,1);
+  assert.equal(result.priorStoredSubset.overlapCountConsistent,true);assert.equal(result.factsScanPerformed,false);assert.equal(result.providerCalls,0);
+  assert.throws(()=>matchStoredPriceIdentities(stockFile,receiptFile,submissionsDir,asOf,{...prior,stockObservationDate:'2026-12-01'}),/PRIOR_SCOPE_INVALID/);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
