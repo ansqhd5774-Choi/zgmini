@@ -160,7 +160,10 @@ export async function refreshPublicFeeds({env,collectors,now=Date.now(),store,lo
     if(cnnMinuteOnly){
      try{const last=await store.readAttempt(key);if(!(last?.body?.retryAt>now))await store.writeAttempt(key,now,{retryAt:now+CNN_ERROR_DELAY_MS});}catch{/* original failure remains */}
     }
-    await locks.finish(attempt,token,now,'FAILED');results.push({key,status:'FAILED',...(Array.isArray(error?.providerDiagnostics)?{providers:error.providerDiagnostics}: {})})}
+    await locks.finish(attempt,token,now,'FAILED');
+     const known=['PROVIDER_UNAVAILABLE','INVALID_OUTPUT','OBSERVATION_REGRESSION','FEED_REQUIRED_INPUT_MISSING','FEED_REQUIRED_OUTPUT_MISSING','INPUT_READBACK_FAILED','OFFICIAL_API_FAILED','PCE_HISTORY_MISSING','MISSING_SECRET'];
+     const reason=known.includes(error?.message)?error.message:'UNCLASSIFIED_FEED_FAILURE';
+     results.push({key,status:'FAILED',reason,...(Array.isArray(error?.providerDiagnostics)?{providers:error.providerDiagnostics}: {})})}
   }}
   const workers=cnnMinuteOnly?1:limit===Infinity?Object.keys(FEED_POLICY).length:1;
   await Promise.all(Array.from({length:workers},()=>work()));
