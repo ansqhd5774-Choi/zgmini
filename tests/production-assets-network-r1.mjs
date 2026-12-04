@@ -63,6 +63,14 @@ try{
     const chart=verifiedEconomicInflationChart(domain,body.asOfDate,score);
     assert.equal(chart.at(-1)?.score,score);
     const valid=chart.filter(p=>typeof p.score==='number'&&Number.isFinite(p.score));
+    const backcast=domain.inflationBackcast;
+    const validBackcast=(backcast?.points??[]).filter(p=>typeof p.value==='number'&&Number.isFinite(p.value));
+    Object.assign(observed,{backcastMode:backcast?.historyMode??null,backcastValidPoints:validBackcast.length,backcastCalculatedAt:backcast?.calculatedAt??null});
+    assert.equal(backcast?.historyMode,'CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT');
+    assert.equal(backcast.lookAheadSafe,false);
+    assert.equal(backcast.asOfDate,domain.asOfDate);
+    assert.equal(backcast.methodologyVersion,domain.methodologyVersion);
+    assert(validBackcast.some(p=>p.label<domain.asOfDate&&!valid.some(v=>v.date===p.label)),'new finite reconstructed history');
     Object.assign(observed,{asOf:domain.asOfDate,score,factors:domain.indicators.length,chartPoints:chart.length,validPoints:valid.length,nullPoints:chart.length-valid.length,last:chart.at(-1),comparisons:domain.scoreComparisons??null});
     if(route==='/'){
      const card=page.locator('article.zg-r55-card').filter({has:page.locator('a[href="/economic-indicators/inflation/"]')});
@@ -73,6 +81,11 @@ try{
       return card?.getAttribute('data-status')==='ready'&&Array.from(card.querySelectorAll('.zg-r55-card-number span,.zg-r55-card-number strong')).some(e=>e.textContent.trim()===expected);
      },String(Math.round(score)),{timeout:40000});
      observed.visibleScore=(await card.locator('.zg-r55-card-number').innerText()).slice(0,140);
+     const backcastLabel=card.getByTestId('inflation-backcast-label');
+     await backcastLabel.waitFor({state:'visible',timeout:40000});
+     assert((await backcastLabel.innerText()).includes('PIT 아님'));
+     observed.miniChartPathCount=await card.locator('.zg-r55-card-visual svg path[d]').count();
+     assert(observed.miniChartPathCount>0,'reconstructed mini chart rendered');
     }else{
      const hero=page.getByTestId('economic-inflation-hero');
      await hero.waitFor({state:'visible',timeout:40000});
@@ -84,7 +97,9 @@ try{
      observed.header=(await hero.locator('.fg-header-slot').innerText()).slice(0,400);
      const [y,m,d]=domain.asOfDate.split('-');
      assert(observed.header.includes(y)&&observed.header.includes(String(Number(m)))&&observed.header.includes(String(Number(d))));
-     assert(observed.header.includes(domain.methodologyVersion));
+     // The methodology is verified in the API, not displayed in the header.
+     observed.footer=(await hero.locator('.fg-footer-slot').innerText()).slice(0,400);
+     assert(observed.footer.includes('과거 재계산')&&observed.footer.includes('PIT 아님'));
      observed.svgCount=await hero.locator('svg.recharts-surface').count();
      observed.latestMarkerCount=await hero.locator('.cnn-latest-point circle, circle.cnn-latest-point').count();
      assert(observed.latestMarkerCount>0,'latest verified point rendered');
