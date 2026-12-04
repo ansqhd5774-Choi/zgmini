@@ -9,9 +9,9 @@ function fixture(t){const base=fs.mkdtempSync(path.join(os.tmpdir(),'sector-cach
 test('same inputs reuse output without invoking heavy builder; no date refresh',t=>{
  const base=fixture(t),outputFile=path.join(base,'out.json');let count=0,state;
  const run=()=>cachedSectorSource({base,outputFile,build:()=>({score:++count,generatedAt:'2026-12-03'}),onCache:s=>{state=s;}});
- const first=run(),mtime=fs.statSync(outputFile).mtimeNs;
+ const first=run(),mtime=fs.statSync(outputFile,{bigint:true}).mtimeNs;
  assert.deepEqual(run(),first);assert.equal(count,1);assert.equal(state,'REUSED_UNCHANGED_INPUT');
- assert.equal(fs.statSync(outputFile).mtimeNs,mtime);
+ assert.equal(fs.statSync(outputFile,{bigint:true}).mtimeNs,mtime);
 });
 test('same-size input edit with restored mtime invalidates via ctime',t=>{
  const base=fixture(t),file=path.join(base,'local-sector-fear-greed-r1-pit-gics.csv');fs.writeFileSync(file,'AAA');
@@ -52,3 +52,4 @@ test('junction/symlink alias reuses the same canonical input identity',t=>{
  fs.symlinkSync(base,alias,process.platform==='win32'?'junction':'dir');t.after(()=>fs.unlinkSync(alias));
  assert.equal(sectorInputFingerprint(base),sectorInputFingerprint(alias));
 });
+
