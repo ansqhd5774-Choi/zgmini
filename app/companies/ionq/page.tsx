@@ -4,6 +4,8 @@ import SiteHeader from '@/components/site-header';
 import {filing as fallback,formatFact,type Fact} from './filing-snapshot';
 import {env} from 'cloudflare:workers';
 import {readIonqPublic} from '../../../lib/ionq-filing-public.mjs';
+import {readIonqHistory} from '../../../lib/ionq-financial-history-public.mjs';
+import IonqHistory from './financial-history';
 import '../companies.css';
 import './ionq.css';
 
@@ -19,7 +21,7 @@ export const dynamic='force-dynamic';
 type StoredField={id:string;value:number;unit:string;start:string|null;end:string};
 const labels:Record<string,string>={revenue:'매출',operatingIncome:'영업손익',parentIncome:'지배기업 귀속 순이익',consolidatedIncome:'연결 순이익',basicEps:'기본 주당순이익',assets:'총자산',liabilities:'총부채',parentEquity:'지배기업 주주자본',totalEquity:'연결 총자본',cash:'현금 및 현금성 자산',shares:'발행주식 수(공시 표지 기준)'};
 export default async function IonqPage(){
- const stored=await readIonqPublic(env?.DB);
+ const [stored,history]=await Promise.all([readIonqPublic(env?.DB),readIonqHistory(env?.DB)]);
  const form=stored?.form??'10-Q';
  const facts=(stored?.fields??[]).map((f:StoredField):Fact=>({label:f.id==='operatingCashFlow'?form.startsWith('10-K')?'영업현금흐름(연간)':'영업현금흐름(누적)':labels[f.id],value:f.value,unit:f.unit==='USD/shares'?'USD/share':f.unit==='shares'?'shares':'USD',period:f.start?f.start+' ~ '+f.end:f.end}));
  const filing=stored?{name:fallback.name,ticker:fallback.ticker,periodEnd:stored.periodEnd,filed:stored.filed,source:stored.source,sections:[{id:'earnings',title:'실적',facts:facts.slice(0,5)},{id:'financials',title:'재무',facts:facts.slice(5,11)},{id:'ownership',title:'발행주식',facts:facts.slice(11)}]}:fallback;
@@ -32,5 +34,6 @@ export default async function IonqPage(){
    <dl>{section.facts.map(fact=><div key={fact.label} className="zg-ionq-fact"><dt>{fact.label}<small>{fact.period}</small></dt><dd>{formatFact(fact)}</dd></div>)}</dl>
   </section>)}</div>
   <footer className="zg-ionq-source">출처: <a href={filing.source}>SEC {form} 원문</a></footer>
+  {history&&<IonqHistory history={history}/> }
  </section></main></>;
 }
