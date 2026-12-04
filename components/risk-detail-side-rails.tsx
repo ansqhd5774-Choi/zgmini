@@ -21,13 +21,14 @@ const RISK_ICON={
 const WIDE_QUERY="(min-width: 1650px)";
 
 export default function RiskDetailSideRails({pathname}:{pathname:string}){
- const [wide,setWide]=useState(false);
+ const [mediaWide,setWide]=useState<boolean|null>(null);
+ const wide=mediaWide===true;
  const [leftOpen,setLeftOpen]=useState(false);
  const leftButton=useRef<HTMLButtonElement>(null);
  useEffect(()=>{
   const media=window.matchMedia(WIDE_QUERY);
   const update=()=>{setWide(media.matches);setLeftOpen(false);};
-  update();
+  setWide(media.matches);
   media.addEventListener("change",update);
   return()=>media.removeEventListener("change",update);
  },[]);
@@ -56,7 +57,7 @@ export default function RiskDetailSideRails({pathname}:{pathname:string}){
    </nav>
   </aside>
   <div className="zg-risk-side-actions" aria-label="상세페이지 도구">
-   <button ref={leftButton} type="button" className="zg-risk-side-action is-left" aria-label={leftOpen?"위험지표 목록 닫기":"위험지표 목록 열기"} aria-controls="zg-risk-side-nav-panel" aria-expanded={leftOpen} onClick={()=>setLeftOpen(v=>!v)}><Menu size={22}/></button>
+   <button ref={leftButton} type="button" disabled={mediaWide===null} className="zg-risk-side-action is-left" aria-label={leftOpen?"위험지표 목록 닫기":"위험지표 목록 열기"} aria-controls="zg-risk-side-nav-panel" aria-expanded={leftOpen} onClick={()=>setLeftOpen(v=>!v)}><Menu size={22}/></button>
   </div>
  </div>;
 }
