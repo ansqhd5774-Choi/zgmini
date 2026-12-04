@@ -24,6 +24,12 @@
 
 다음: 상세 10대 메뉴 중 확보된 자료와 연결 가능한 항목부터 설계, 미확보 메뉴는 필요한 IONQ 데이터만 추가 확인. 사용자가 확정하지 않은 세부 산식·점수·공개 경로를 임의 확정하지 않는다. 소스/운영 데이터 변경 없음.
 
+## D052 — IONQ 자동 추출 실자료 검증 및 게시 연결 경계 (2026-12-05 KST)
+
+[PR #1968](https://github.com/ansqhd5774-Choi/zgmini/pull/1968) exact HEAD 038e2856eb4a414b7251f56d0cfe8c240ca989ce CI 3/3 PASS; squash Main 46e5a2f30f388f7c4ed68a3c3d0abc3fb7e5d883, 두 변경 파일 blob 일치. [#5852 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5852#issuecomment-7423364329), resultSha256 875f12d8c67030f04d70d6697a6e7665fe2d439169c941b30336b45fb504f5be, private blob bc6338bb19a9208f517ba86ad754d6717411fe7b 일치. 12/12 available, 기존 공개 10-Q 스냅샷 수치 12/12 정확 일치, 동일 accession 0001193125-26-449829, 결산일 2026-09-30, 공시일 2026-11-05. #5852 completed 종료. 공급자 호출/운영 쓰기/게시 0. 재연구 불필요.
+
+기존 운영 페이지 /companies/ionq/의 날짜 고정 스냅샷은 보존한다. 기존 PC Writer run.mjs와 D1 client 및 market_public_snapshots_v1 테이블 재사용 방향으로, 기업 전용 단일 키/정확한 schema/실제 공시일 비교를 적용하는 최소 연결을 준비한다. 기존 market score key/만료/lease 및 E1-R5 산식·수집 주기를 수정하지 않는다. 신규 공시가 없으면 쓰기 0, 결측/충돌/이전 공시/출처 불일치 시 기존 공개본 유지. 공개 GET은 저장 결과만 조회하고 공급자 호출·계산·쓰기 없음. 공개 payload는 독립 확인된 SEC 공개 사실로 한정하며 보호 연구 wrapper/유료 원가격은 포함 금지. 현재까지 자동 게시/Writer 설치/실제 D1 쓰기 미실행. 새 예약·Controller 등록·전체 종목 매칭 금지.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
