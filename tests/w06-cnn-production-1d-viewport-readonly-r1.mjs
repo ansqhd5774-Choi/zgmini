@@ -82,6 +82,7 @@ async function observeMarketSelection(page,context,viewport){
    return {date:el.getAttribute('data-inspection-date'),
     scores:Object.fromEntries(buttons.map(b=>[b.getAttribute('data-us-market'),b.querySelector('[data-market-score]')?.textContent??null])),
     layout:{width:root.width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,
+     dividers:[...el.querySelectorAll('[data-market-divider]')].map((d,i)=>{const rect=d.getBoundingClientRect(),left=buttons[i].getBoundingClientRect(),right=buttons[i+1].getBoundingClientRect();return {width:rect.width,height:rect.height,leftGap:rect.left-left.right,rightGap:right.left-rect.right,centerError:Math.abs((rect.left+rect.right-left.right-right.left)/2)};}),
      buttons:buttons.map(b=>{const r=b.getBoundingClientRect(),score=b.querySelector('[data-market-score]')?.getBoundingClientRect(),dot=b.querySelector('span[aria-hidden="true"]')?.getBoundingClientRect();
       return {id:b.getAttribute('data-us-market'),left:r.left-root.left,width:r.width,dotLeft:dot?dot.left-root.left:null,scoreWidth:score?.width??null,scoreRight:score?root.right-score.right:null};})}};
   });
