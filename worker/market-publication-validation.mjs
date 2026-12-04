@@ -45,20 +45,31 @@ export function isRetiredBreadthPartialMarket(body){
  return maskRetiredMarketPublicSnapshot(body)===body;
 }
 
+// Diagnostic metadata is derived only from fixed contract identifiers, never score values.
+function marketValidationFailure(code,branch,body){
+ const domains=Array.isArray(body?.domains)?body.domains:[];
+ const issues=DOMAIN_WEIGHTS.flatMap(spec=>{
+  const matches=domains.filter(x=>x?.id===spec.id);
+  if(matches.length!==1)return [{id:spec.id,reason:matches.length?'DUPLICATE_DOMAIN':'DOMAIN_MISSING'}];
+  const domain=matches[0];
+  return domain.status!=='READY'?[{id:spec.id,reason:'NOT_READY'}]:!score(domain.score)?[{id:spec.id,reason:'INVALID_SCORE'}]:[];
+ });
+ const error=Error(code);
+ error.marketValidation={branch,domainCount:domains.length,overallReady:body?.overall?.status==='READY'&&score(body.overall.score),issues};
+ throw error;
+}
 export function assertCompleteMarket(body){
  if(body?.status!=='SUCCESS'||!Array.isArray(body.domains)||
-  body.domains.length!==DOMAIN_WEIGHTS.length)throw Error('MARKET_REQUIRED_SCORE_MISSING');
+  body.domains.length!==DOMAIN_WEIGHTS.length)marketValidationFailure('MARKET_REQUIRED_SCORE_MISSING','ENVELOPE',body);
  const full=body.overall?.status==='READY'&&score(body.overall.score)&&
   DOMAIN_WEIGHTS.every(spec=>body.domains.filter(x=>
    x?.id===spec.id&&x.status==='READY'&&score(x.score)).length===1);
  if(full){
   if(!Array.isArray(body.overall.trend)||
-   !body.overall.trend.some(p=>score(p?.value??p?.score)))throw Error('MARKET_REQUIRED_TREND_MISSING');
-  // The full-READY path must also refuse previously stored retired-provider
-  // rows rather than relying solely on the visitor GET redaction.
-  if(maskRetiredMarketPublicSnapshot(body)!==body)throw Error('MARKET_REQUIRED_SCORE_MISSING');
+   !body.overall.trend.some(p=>score(p?.value??p?.score)))marketValidationFailure('MARKET_REQUIRED_TREND_MISSING','TREND',body);
+  if(maskRetiredMarketPublicSnapshot(body)!==body)marketValidationFailure('MARKET_REQUIRED_SCORE_MISSING','RIGHTS_MASK',body);
   return;
  }
  if(isRetiredBreadthPartialMarket(body))return;
- throw Error('MARKET_REQUIRED_SCORE_MISSING');
+ marketValidationFailure('MARKET_REQUIRED_SCORE_MISSING','FULL_AND_RETIRED_PARTIAL_REJECTED',body);
 }

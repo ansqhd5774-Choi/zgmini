@@ -52,3 +52,27 @@ test('warning deduplicates failures, persists Korean status and only clears the 
   alertCollectionReport(dir,{feeds:[{key:'fear-greed',status:'FAILED'}]},notify);assert.equal(windows,3);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('feed validators preserve fixed target IDs without raw inputs',()=>{
+ const now=Date.now();
+ assert.throws(()=>assertFeedInput('market-data',{blsStatus:'FAILED',blsRows:[['CUUR0000SA0',[{date:'2026-10-01',value:0}]]],fredResults:[]},now),e=>{
+  assert.equal(e.message,'FEED_REQUIRED_INPUT_MISSING');
+  assert(e.feedFailureTargets.includes('BLS_STATUS'));assert(!e.feedFailureTargets.includes('CUUR0000SA0'));assert(e.feedFailureTargets.includes('corePce'));return true;
+ });
+ assert.throws(()=>assertFeedOutput('market-data',{indicators:{cpi:{currentValue:0,chart:[{}]}},summary:[]}),e=>{
+  assert.equal(e.message,'FEED_REQUIRED_OUTPUT_MISSING');assert(!e.feedFailureTargets.includes('cpi'));assert(e.feedFailureTargets.includes('SUMMARY'));return true;
+ });
+ assert.throws(()=>assertFeedInput('core-pce',{f:{rows:[{date:'2026-10-01',value:0}]}},now),e=>e.message==='FEED_REQUIRED_INPUT_MISSING'&&JSON.stringify(e.feedFailureTargets)==='["BEA_CORE_PCE"]');
+});
+test('market validation diagnostics retain domain IDs and branch, never raw scores',()=>{
+ const body={status:'SUCCESS',overall:{status:'READY',score:0,trend:[{value:0}]},domains:DOMAIN_WEIGHTS.map(d=>({id:d.id,status:'READY',score:0}))};
+ assert.doesNotThrow(()=>assertCompleteMarket(body));
+ body.domains.find(d=>d.id==='inflation').score=null;
+ body.domains.find(d=>d.id==='consumption').status='private-token-example';
+ assert.throws(()=>assertCompleteMarket(body),e=>{
+  assert.equal(e.message,'MARKET_REQUIRED_SCORE_MISSING');
+  assert.equal(e.marketValidation.branch,'FULL_AND_RETIRED_PARTIAL_REJECTED');
+  assert.deepEqual(e.marketValidation.issues,[{id:'inflation',reason:'INVALID_SCORE'},{id:'consumption',reason:'NOT_READY'}].sort((a,b)=>DOMAIN_WEIGHTS.findIndex(d=>d.id===a.id)-DOMAIN_WEIGHTS.findIndex(d=>d.id===b.id)));
+  assert(!JSON.stringify(e.marketValidation).includes('private-token-example'));return true;
+ });
+});
