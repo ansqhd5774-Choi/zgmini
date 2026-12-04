@@ -1,5 +1,5 @@
 "use client";
-import {useSyncExternalStore,type CSSProperties} from 'react';
+import {Fragment,useSyncExternalStore,type CSSProperties} from 'react';
 import type {ChartInspectionStore,ChartInspectionPoint} from '../../../components/chart-inspection-observer';
 import {cnnUsMultiDayTooltipDate} from '../../../lib/cnn-tooltip-calendar-date-r1.mjs';
 import styles from './market-selector.module.css';
@@ -28,15 +28,17 @@ export function UsMarketSelector({active,nasdaqReady,dowReady,russellReady,score
  const displayedScores=point?scoresAtPoint(point):scores;
  return <div className={styles.row} role="group" aria-label="시장 선택" data-inspection-date={inspectionDate??""}>
   <span role="status" className={styles.status}>{statusText}</span>
-  {markets.map(({id,label,color})=>{
+  {markets.map(({id,label,color},index)=>{
    const score=displayedScores[id];
    const formatted=typeof score==='number'&&Number.isFinite(score)&&score>=0&&score<=100?score.toFixed(1):null;
-   return <button key={id} type="button" className={styles.tab}
+   return <Fragment key={id}>
+   {index>0&&<span className={styles.separator} aria-hidden="true"><span data-market-divider/></span>}
+   <button type="button" className={styles.tab}
    data-us-market={id}
    aria-pressed={active.includes(id)}
    disabled={(id==='russell'&&!russellReady)||(id==='nasdaq'&&!nasdaqReady)||(id==='dow'&&!dowReady)}
    onClick={()=>{if(id==='usa'||(id==='nasdaq'&&nasdaqReady)||(id==='dow'&&dowReady)||(id==='russell'&&russellReady))onChange(id);}}>
    <span className={styles.dot} aria-hidden="true" style={{'--market-dot':color} as CSSProperties}/><span>{label}<span className={styles.score} data-market-score>{formatted??'—'}</span></span>
-  </button>})}
+  </button></Fragment>})}
  </div>;
 }
