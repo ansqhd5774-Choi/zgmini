@@ -8,7 +8,7 @@
 기존 저장 원자료 30개를 V2로 계산하여 현재·가용 과거 점수 및 기존 기간 비교·차트를 로컬 저장 → D1 → API → [기존 페이지](https://zgmini.kr/economic-indicators/inflation/)에 반영한다. 일별 2/주별 1/월별 25/분기별 2, 가중치 100%, backward as-of/PIT 및 실제 발표·가용 시각, 일간 전년 동일일 이전 최대 7일, 주간 정확 52주, 기존 월/분기·보정·직접 비교 계약을 유지한다. 이전 정상값과 V1 이력의 날짜·버전 보존. UI/문구/레이아웃/차트 표현, 공급자/수집기/예약/DB 구조/Controller/Runner/Watchdog/다른 영역/R2/DNS 변경 금지. 종합 물가 비중 8% 유지.
 
 ## 현행 체크리스트 (유일한 진행률 기준)
-**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #5930 BASE_HEAD_DRIFT, #5932 갱신 기준 A 결과부터 재개.
+**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #5932 A PASS, #5934 효과 재연결 CI부터 재개.
 - [x] 1. V2 산식 개발 및 기존 Writer·표시 연결, 관련 회귀·정규 CI·Main 병합 완료. 기존 유효 증거 재사용.
 - [x] 2. 운영 PC 7개 파일 선택 설치 — #5544 실제 설치 성공 및 원격 영수증 일치.
 - [x] 3. 실제 기존 Writer 계산 및 로컬 V2 저장 — #5861 PASS. 가용 증거 없는 과거 점수는 null 유지.
@@ -93,6 +93,11 @@
 - #5922 이후 [#5923 실제 IONQ Writer 설치 성공](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5923#issuecomment-7426852811), operating source 0be9cff201f6ec60abde7ace36d528ca1f684764. 해당 5파일과 W01 5파일 교집합 없음. 이 시간대의 별도 설치는 HEAD 변경의 확인된 유력 원인이며 #5930 차단 시 정확 HEAD 쌍은 공개 영수증에 미반환. #5871의 동일-tree 합리화 적용 범위를 changed-tree까지 임의 확대하지 않는다.
 - [#5932](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5932) 새 실제 기준 A 조회 단회 요청, requestId pc-w01-1832-backcast-preimage-20261205-02. 기존 승인 5파일 scope/SHA 및 불변 candidate 6abd92b5e5639cec7dafdbba134c5ebe9c98bc8d 재사용. scope 신규 PR/코드/해시 산출 반복 없음. #5930 동일 B 요청 재실행 금지.
 - 다음 #5932 결과 회수 및 실제 기준 확인 → 기존 #5924 효과 명세 AFTER 값 재사용, 새 A receipt만 연결한 후속 effect → 기존 독립 B 신규 ID → 실제 설치·계산·D1·API/UI. 추가 drift 발생 시 무조건 반복하지 않고 실제 다른 설치와 공통 안전한 기준 갱신 경로 확인. 전체 3/5(60%).
+
+### 2026-12-05 #5932 갱신 기준 A PASS / #5934 효과 재연결 — 최신 실행점
+- #5932 run47447156222 seat2 및 run47447156207 seat3 JSON/TXT 일치, PASS/SUMMARY_ONLY, requestId pc-w01-1832-backcast-preimage-20261205-02, actualExecutionSha f26d3c07ee4db79270659e4b048592904bbf6537. 보호 원장 개별 해시 원격 공개 없음. 이전 #5930 실패 요청 재실행 없음.
+- [control PR #5934](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5934), HEAD f3cdda357841776969a1c47bf684959d1f2f01eb, `approvals/writer-effects/w01-backcast-chart-rebound-20261205.json`. #5924 불변 candidate/5 AFTER digest/기존 scope SHA/실행 SHA 재사용, preimageIssueNumber 및 requestId만 갱신. 신규 범위·해시 조사·수집·설치기 변경 없음.
+- 다음 #5934 CI/merge → 정확 Main 효과 digest → 새로운 독립 B 단회 요청 → 실제 설치/계산·저장·D1/API·UI 검증. 현재 3/5(60%). 또 drift 발생 시 무조건 A/B 반복하지 않고 공통 기준 갱신 경로 확인.
 
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
