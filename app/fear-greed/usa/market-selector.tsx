@@ -10,22 +10,26 @@ export const markets=[
  {id:'russell',label:'러셀',color:'#a855f7'},
 ] as const;
 
-export function UsMarketSelector({active,nasdaqReady,dowReady,russellReady,onChange,statusText}:{
+export function UsMarketSelector({active,nasdaqReady,dowReady,russellReady,scores,onChange,statusText}:{
  active:readonly SelectedUsMarket[];
  nasdaqReady:boolean;
  dowReady:boolean;
  russellReady:boolean;
+ scores:Readonly<Record<SelectedUsMarket,number|null>>;
  statusText?:string|null;
  onChange:(market:SelectedUsMarket)=>void;
 }){
  return <div className={styles.row} role="group" aria-label="시장 선택">
   <span role="status" className={styles.status}>{statusText}</span>
-  {markets.map(({id,label,color})=><button key={id} type="button" className={styles.tab}
+  {markets.map(({id,label,color})=>{
+   const score=scores[id];
+   const rounded=typeof score==='number'&&Number.isFinite(score)&&score>=0&&score<=100?Math.round(score):null;
+   return <button key={id} type="button" className={styles.tab}
    data-us-market={id}
    aria-pressed={active.includes(id)}
    disabled={(id==='russell'&&!russellReady)||(id==='nasdaq'&&!nasdaqReady)||(id==='dow'&&!dowReady)}
    onClick={()=>{if(id==='usa'||(id==='nasdaq'&&nasdaqReady)||(id==='dow'&&dowReady)||(id==='russell'&&russellReady))onChange(id);}}>
-   <span className={styles.dot} aria-hidden="true" style={{'--market-dot':color} as CSSProperties}/>{label}
-  </button>)}
+   <span className={styles.dot} aria-hidden="true" style={{'--market-dot':color} as CSSProperties}/><span>{label}<span className={styles.score} data-market-score>{rounded??'—'}</span></span>
+  </button>})}
  </div>;
 }

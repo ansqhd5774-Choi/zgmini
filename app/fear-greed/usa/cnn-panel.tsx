@@ -835,7 +835,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
     });
     if(market!=="usa"&&!activeMarkets.includes(market)&&selectedPeriod==="1D")setSelectedPeriod(DEFAULT_MARKET_PERIOD);
   };
-  const selector=!showEducation?<UsMarketSelector active={activeMarkets} nasdaqReady={nasdaqReady} dowReady={dowReady} russellReady={russellReady} onChange={toggleMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
+  const selector=!showEducation?<UsMarketSelector active={activeMarkets} nasdaqReady={nasdaqReady} dowReady={dowReady} russellReady={russellReady} scores={{usa:loading?null:score,nasdaq:nasdaqReady?nasdaqPayload.score:null,dow:dowReady?dowPayload.score:null,russell:russellReady?russellPayload.score:null}} onChange={toggleMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
   const comparisonSeries=markets.filter(item=>activeMarkets.some(id=>id===item.id)).map(item=>({id:item.id,name:item.label,color:item.color}));
   const comparisonRows=new Map<string,{date:string;usa?:number|null;nasdaq?:number|null;dow?:number|null;russell?:number|null}>();
   if(comparison){

@@ -62,7 +62,11 @@ async function observeMarketSelection(page,context,viewport){
   };
   const chart=el.querySelector('.fg-chart-slot .recharts-surface');
   const plot=chart?.querySelector('defs clipPath rect');
-  return {card:size(el),gauge:size(el.querySelector('.fg-score-slot')),period:size(el.querySelector('.fg-period-slot')),
+  const row=el.querySelector('[aria-label="시장 선택"]');
+  const rr=row?.getBoundingClientRect(),style=row?getComputedStyle(row):null;
+  const selectorContents=rr&&style?{paddingLeft:parseFloat(style.paddingLeft),paddingRight:parseFloat(style.paddingRight),scrollWidth:row.scrollWidth,clientWidth:row.clientWidth,
+   buttons:[...row.querySelectorAll('[data-us-market]')].map(button=>{const b=button.getBoundingClientRect();return {id:button.getAttribute('data-us-market'),score:button.querySelector('[data-market-score]')?.textContent??null,left:Math.round((b.left-rr.left)*100)/100,right:Math.round((rr.right-b.right)*100)/100,width:Math.round(b.width*100)/100};})}:null;
+  return {selectorContents,card:size(el),gauge:size(el.querySelector('.fg-score-slot')),period:size(el.querySelector('.fg-period-slot')),
    slot:size(el.querySelector('.fg-chart-slot')),selector:size(el.querySelector('[aria-label="시장 선택"]')),
    chart:size(chart),plot:plot?{width:Number(plot.getAttribute('width')),height:Number(plot.getAttribute('height'))}:null,
    scoreLabel:el.querySelector('.cnn-score-orb[role="group"]')?.getAttribute('aria-label')??null,
