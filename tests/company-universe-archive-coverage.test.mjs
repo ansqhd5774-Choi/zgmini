@@ -45,3 +45,24 @@ test('archive rejects duplicate CIK and invalid ZIP instead of treating them as 
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'stock-archive-invalid-'));
  try{const file=path.join(root,'facts.zip'),doc={cik:1,facts:{}};zipFile(file,[{doc},{doc}]);assert.throws(()=>withCompanyFactsArchive(file,()=>null),/ZIP_DUPLICATE_CIK/);fs.writeFileSync(file,'invalid');assert.throws(()=>withCompanyFactsArchive(file,()=>null),/ARCHIVE_UNSAFE/)}finally{fs.rmSync(root,{recursive:true,force:true})}
 });
+
+import {matchDirectoryStoredSubmissionCoverage} from '../scripts/research/company-official-identity-coverage.mjs';
+test('two verified official directories match stored submissions without SEC download or fabricated CIKs',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'directory-stored-match-'));
+ try{
+  const put=(name,value)=>{const p=path.join(root,name);fs.writeFileSync(p,JSON.stringify(value));return p};
+  const dir=(key,name,text)=>{const bytes=Buffer.from(text);fs.writeFileSync(path.join(root,name),bytes);put(name+'.receipt.json',{source:key,sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length,transportCalls:1,observedAt:'2026-12-04T00:00:00Z'})};
+  dir('nasdaq','nasdaqlisted.txt','Symbol|Security Name|Test Issue|ETF\nAAA|Alpha|N|N\nBBB|Beta|N|N\nCCC|Gamma|N|N\nDDD|Delta|N|N\nEEE|Epsilon|N|N\nFile Creation Time: 1203202612:11|||');
+  dir('other','otherlisted.txt','ACT Symbol|Security Name|Exchange|Test Issue|ETF\nXXX|Other|P|N|N\nFile Creation Time: 1203202614:01||||');
+  const factsZip=path.join(root,'companyfacts.zip'),submissionsDir=path.join(root,'submissions');fs.mkdirSync(submissionsDir);
+  zipFile(factsZip,[{doc:{cik:1,facts:{'us-gaap':{Assets:{units:{USD:[{val:1,end:'2026-09-30',filed:'2026-11-01'}]}}}}}}]);
+  for(const [cik,tickers,exchanges] of [[1,['AAA'],['Nasdaq']],[2,['BBB'],['Nasdaq']],[3,['CCC'],['Nasdaq']],[4,['CCC'],['Nasdaq']],[5,['DDD'],['NYSE']]])fs.writeFileSync(path.join(submissionsDir,'CIK'+String(cik).padStart(10,'0')+'.json'),JSON.stringify({cik,tickers,exchanges,filings:{}}));
+  const stockFile=put('stock.json',{sha256:'a'.repeat(64),rows:[{symbol:'AAA',date:'2026-12-02',close:3,volume:0}]});
+  const receiptFile=put('receipt.json',{schema:'ZGMINI_MP_PAID_FILE_V1',plan:'full',assetType:'stock_daily',sha256:'a'.repeat(64),projectionSha256:createHash('sha256').update(fs.readFileSync(stockFile)).digest('hex'),rows:1,date:'2026-12-02'});
+  const result=matchDirectoryStoredSubmissionCoverage({runDirectory:root,stockFile,receiptFile,factsZip,submissionsDir}),t=result.coverage.total;
+  assert.equal(result.mappingScope,'EXISTING_SUBMISSIONS_ONLY_NOT_COMPLETE_SEC_EXCHANGE_MAPPING');
+  assert.equal(result.population.analyzableRows,5);assert.equal(t.cikMatched,2);assert.equal(t.cikAmbiguous,1);assert.equal(t.cikExchangeMismatch,1);assert.equal(t.cikMissing,1);
+  assert.equal(t.factsAvailable,1);assert.equal(t.factsMissing,1);assert.equal(t.factsInvalid,0);assert.equal(t.priceAvailable,1);assert.equal(t.priceMissing,4);
+  assert.equal(result.providerCalls,0);assert.equal(result.operationalWrites,0);assert.equal(fs.existsSync(path.join(root,'company_tickers_exchange.json')),false);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});

@@ -8,7 +8,7 @@ import {withCompanyFactsArchive} from './company-facts-archive-readonly.mjs';
 const norm=t=>typeof t==='string'?t.trim().toUpperCase().replace(/\./g,'-'):'';
 const exchange=e=>({'NASDAQ':'NASDAQ','NYSE':'NYSE','NYSE AMERICAN':'NYSE AMERICAN','AMEX':'NYSE AMERICAN','NYSE MKT':'NYSE AMERICAN'})[String(e??'').trim().toUpperCase()]??null;
 function readJson(file,max){const s=fs.lstatSync(file);if(!s.isFile()||s.isSymbolicLink()||s.size<1||s.size>max)throw Error('INPUT_FILE_INVALID');const bytes=fs.readFileSync(file);return {bytes,doc:JSON.parse(bytes.toString('utf8'))};}
-export function storedSubmissionCoverage(stockFile,receiptFile,factsZip,submissionsDir,asOf){
+export function storedSubmissionCoverage(stockFile,receiptFile,factsZip,submissionsDir,asOf,{directoryUniverse=null}={}){
  const {bytes,doc:projection}=readJson(stockFile,32*1024*1024),{doc:receipt}=readJson(receiptFile,32768);
  if(receipt.schema!=='ZGMINI_MP_PAID_FILE_V1'||receipt.plan!=='full'||receipt.assetType!=='stock_daily'||receipt.projectionSha256!==createHash('sha256').update(bytes).digest('hex')||projection.sha256!==receipt.sha256||!Array.isArray(projection.rows)||projection.rows.length!==receipt.rows||receipt.date>asOf||projection.rows.some(r=>r.date!==receipt.date))throw Error('STOCK_PROJECTION_RECEIPT_MISMATCH');
  const entries=fs.readdirSync(submissionsDir,{withFileTypes:true}).filter(e=>/^CIK\d{10}\.json$/.test(e.name));
@@ -30,10 +30,15 @@ export function storedSubmissionCoverage(stockFile,receiptFile,factsZip,submissi
   documentChecks.push({valid,eligible});
  }
  const pairs=[...byTicker.values()].filter(m=>m.size===1).map(m=>[...m.values()][0]);
- if(!pairs.length)throw Error('NO_UNAMBIGUOUS_SUBMISSION_IDENTITIES');
- const sec={fields:['cik','ticker','exchange'],data:pairs.map(p=>[p.cik,p.ticker,p.exchange])};
- const coverage=withCompanyFactsArchive(factsZip,readFacts=>inspectCoverage({universe:pairs.map(({ticker,exchange})=>({ticker,exchange})),sec,stockRows:projection.rows,readFacts,readSubmission:cik=>docs.get(cik)??null,asOf}));
+ if(!pairs.length&&!directoryUniverse)throw Error('NO_UNAMBIGUOUS_SUBMISSION_IDENTITIES');
+ // For official directory candidates, preserve all observed CIK candidates so
+ // inspectCoverage can distinguish ambiguity, wrong exchange and missing mapping.
+ // For the existing stored-only population keep the original selection.
+ const mapping=directoryUniverse?[...byTicker.values()].flatMap(m=>[...m.values()]):pairs;
+ const universe=directoryUniverse??pairs.map(({ticker,exchange})=>({ticker,exchange}));
+ const sec={fields:['cik','ticker','exchange'],data:mapping.map(p=>[p.cik,p.ticker,p.exchange])};
+ const coverage=withCompanyFactsArchive(factsZip,readFacts=>inspectCoverage({universe,sec,stockRows:projection.rows,readFacts,readSubmission:cik=>docs.get(cik)??null,asOf}));
  const t=coverage.total;
- if(t.securities!==pairs.length||t.cikMatched!==pairs.length||t.factsAvailable+t.factsMissing+t.factsInvalid!==pairs.length||t.priceAvailable+t.priceMissing+t.priceInvalid+t.priceAmbiguous!==pairs.length)throw Error('COVERAGE_ACCOUNTING_MISMATCH');
- return {outcome:'CANDIDATE',scope:'STORED_SUBMISSIONS_REPORTED_NASDAQ_NYSE_NYSE_AMERICAN_NOT_OFFICIAL_LISTED_UNIVERSE',stockObservationDate:receipt.date,documentChecks,ambiguousExchangeDocuments,ambiguousTickers:[...byTicker.values()].filter(m=>m.size!==1).length,coverage,fieldChecks:Object.keys(t.fields).map(k=>({historical:t.fields[k],recent:t.recentFields[k]})),accounting:[{securities:t.securities,priceAvailable:t.priceAvailable,cikMatched:t.cikMatched,factsAvailable:t.factsAvailable,factsMissing:t.factsMissing,factsInvalid:t.factsInvalid}],providerCalls:0,operationalWrites:0,publicationAllowed:false};
+ if(t.securities!==universe.length||(!directoryUniverse&&t.cikMatched!==pairs.length)||t.cikMatched+t.cikMissing+t.cikAmbiguous+t.cikExchangeMismatch!==t.securities||t.factsAvailable+t.factsMissing+t.factsInvalid!==t.cikMatched||t.priceAvailable+t.priceMissing+t.priceInvalid+t.priceAmbiguous!==t.securities)throw Error('COVERAGE_ACCOUNTING_MISMATCH');
+ return {outcome:'CANDIDATE',scope:directoryUniverse?'OFFICIAL_DIRECTORY_CANDIDATES_MATCHED_TO_EXISTING_SUBMISSIONS_ONLY':'STORED_SUBMISSIONS_REPORTED_NASDAQ_NYSE_NYSE_AMERICAN_NOT_OFFICIAL_LISTED_UNIVERSE',stockObservationDate:receipt.date,documentChecks,ambiguousExchangeDocuments,ambiguousTickers:[...byTicker.values()].filter(m=>m.size!==1).length,coverage,fieldChecks:Object.keys(t.fields).map(k=>({historical:t.fields[k],recent:t.recentFields[k]})),accounting:[{securities:t.securities,priceAvailable:t.priceAvailable,cikMatched:t.cikMatched,factsAvailable:t.factsAvailable,factsMissing:t.factsMissing,factsInvalid:t.factsInvalid}],providerCalls:0,operationalWrites:0,publicationAllowed:false};
 }
