@@ -266,18 +266,119 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
   items};
 }
 
+
+ // #1980: consume the existing PC verdicts, never classify raw HTTP or calendar data again.
+ // Fixed GET paths are reviewed against release-calendar.mjs and its official adapters.
+ // Dynamic year/month paths are derived from each actual verdict timestamp (not a new
+ // freshness deadline); adjacent day/month boundaries retain the original identity.
+ const CALENDAR_GETS=Object.freeze({
+  bls:['https://www.bls.gov/schedule/news_release/bls.ics','https://www.bls.gov/news.release/cewbd.htm'],
+  bea:['https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics'],
+  fed:['https://www.federalreserve.gov/releases/g17/'],
+  fed_calendar:[],
+  fed_fomc:['https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm'],
+  census:['https://www.census.gov/economic-indicators/calendar-listview.html'],
+  eia:['https://www.eia.gov/petroleum/supply/weekly/includes/wpsr-calendar.json','https://www.eia.gov/petroleum/supply/weekly/schedule.php','https://ir.eia.gov/ngs/schedule.html','https://www.eia.gov/outlooks/steo/release_schedule.php','https://www.eia.gov/outlooks/steo/'],
+  usda:['https://www.usda.gov/about-usda/general-information/staff-offices/office-chief-economist/commodity-markets/wasde-report'],
+  usda_nass:['https://www.nass.usda.gov/publications/reports-by-release-day'],
+  cftc:['https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm'],
+  treasury:['https://www.treasurydirect.gov/xml/TreasuryCUSIPRelease.xml','https://www.treasurydirect.gov/TA_WS/securities/search','https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/auctions_query'],
+  tic:['https://home.treasury.gov/data/treasury-international-capital-tic-system/release-dates-of-tic-data'],
+  eia_epm:['https://www.eia.gov/electricity/monthly/'],
+  nyfed:[]
+ });
+ const MONTHS=['january','february','march','april','may','june','july','august','september','october','november','december'];
+ const fingerprintKey=url=>{const fp=providerEndpointFingerprint(url);return fp?fp.host+':'+fp.id:null;};
+ const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+ const verdictKey=/^([a-z0-9.-]+):[a-f0-9]{32}$/;
+ function calendarMapping(at){
+  const d=new Date(at),year=d.getUTCFullYear(),month=d.getUTCMonth();
+  const urls=Object.fromEntries(Object.entries(CALENDAR_GETS).map(([id,list])=>[id,[...list]]));
+  // Actual collector requests current/following year; allow a year boundary
+  // between the collection start and its recorded transport completion.
+  for(const y of [year-1,year,year+1]){
+   urls.bls.push('https://www.bls.gov/schedule/'+y+'/home.htm');
+   urls.census.push('https://www.census.gov/economic-indicators/calendar-listview-'+y+'.html');
+  }
+  // Fed: UTC current + next two months; NY Fed: ET current + next month.
+  for(let offset=-1;offset<=2;offset++){
+   const m=new Date(Date.UTC(year,month+offset,1)),name=MONTHS[m.getUTCMonth()],y=m.getUTCFullYear();
+   urls.fed_calendar.push('https://www.federalreserve.gov/newsevents/'+y+'-'+name+'.htm?view=calendar');
+   urls.nyfed.push('https://www.newyorkfed.org/research/calendars/i-'+name.slice(0,3)+String(y%100).padStart(2,'0')+'.html');
+  }
+  const map=new Map();
+  for(const [id,list] of Object.entries({...urls,...Object.fromEntries(Object.entries(MONITORED_URLS).map(([id,url])=>[id,[url]]))})){
+   for(const url of list){
+    const key=fingerprintKey(url);if(!key)continue;
+    if(map.has(key)&&map.get(key)!==id)throw Error('COMMUNICATION_GROUP_MAPPING_COLLISION');
+    map.set(key,id);
+   }
+  }
+  return map;
+ }
+ const groupVerdict=values=>values.includes('FAILED')?'failed':values.includes('OK')?'normal':'unknown';
+ const counts=values=>({normal:values.filter(v=>v==='normal').length,failed:values.filter(v=>v==='failed').length,
+  unknown:values.filter(v=>v==='unknown').length,total:values.length});
+ export function buildCommunicationStateProjection(state,hostSnapshot,now=Date.now()){
+  if(!Number.isSafeInteger(now)||state?.communicationVersion!==1||!object(state.communicationSeen)||!object(state.active))
+   throw Error('COMMUNICATION_STATE_UNAVAILABLE');
+  const groups=new Map([...MONITORED_CALENDAR_SOURCES,...MONITORED_DIRECT_ENDPOINTS].map(id=>[id,[]]));
+  const hosts=new Map(),maps=new Map();let invalid=0,unmappedActive=0;
+  const keys=new Set([...Object.keys(state.communicationSeen),...Object.keys(state.active)]);
+  for(const key of keys){
+   const match=verdictKey.exec(key),v=state.communicationSeen[key],active=Object.hasOwn(state.active,key);
+   if(!match||!PUBLIC_HOST(match[1])){invalid++;if(active)unmappedActive++;continue;}
+   const host=match[1];if(host==='data.alpaca.markets')continue;
+   const a=state.active[key];
+   // A malformed active/seen pair cannot be green; stop the affected identity
+   // from becoming an invented recovery. Do not edit or clear the PC state.
+   const good=object(v)&&Number.isSafeInteger(v.at)&&v.at>0&&v.at<=now&&
+    ['OK','FAILED'].includes(v.outcome)&&((v.outcome==='FAILED')===active)&&
+    (!active||(object(a)&&a.lastSeen===v.at));
+   const outcome=good?v.outcome:active?'FAILED':'UNKNOWN';
+   if(!good)invalid++;
+   if(!hosts.has(host))hosts.set(host,[]);
+   hosts.get(host).push(outcome);
+   const observed=good?v.at:Number.isSafeInteger(a?.lastSeen)&&a.lastSeen>0&&a.lastSeen<=now?a.lastSeen:null;
+   let group;
+   if(observed!==null){
+    const day=new Date(observed).toISOString().slice(0,10);
+    if(!maps.has(day))maps.set(day,calendarMapping(observed));
+    group=maps.get(day).get(key);
+   }
+   if(group)groups.get(group).push(outcome);
+   else if(active)unmappedActive++;
+  }
+  const roster=Array.isArray(hostSnapshot?.items)?[...new Set(hostSnapshot.items
+   .filter(x=>PUBLIC_HOST(x?.host)&&x.host!=='data.alpaca.markets'&&x.observedDays>=2&&x.requests>=2).map(x=>x.host))]:[];
+  const api=counts(MONITORED_CALENDAR_SOURCES.map(id=>groupVerdict(groups.get(id))));
+  const internal=counts([...groups.values()].map(groupVerdict));
+  const http=roster.length?counts(roster.map(host=>groupVerdict(hosts.get(host)??[]))):null;
+  // Preserve the approved historical cohort. Scope differences are diagnostic,
+  // not an excuse to add arbitrary hosts or to silently clear PC failures.
+  const activeOutsideRoster=[...hosts].filter(([host,values])=>values.includes('FAILED')&&!roster.includes(host)).length;
+  const status=api.failed||(http?.failed??0)?'partial':api.unknown||!http||http.unknown?'unknown':'healthy';
+  return {version:1,scope:'monitored-source-endpoints',source:'PC_COMMUNICATION_STATE_V1',
+   coverage:'PARTIAL',inventoryVerified:true,limitedCoverage:false,observedAt:new Date(now).toISOString(),
+   api,http,monitored:internal,status,diagnostics:{invalidStateIdentities:invalid,unmappedActive,activeOutsideRoster}};
+ }
+ export function readCommunicationState(base,{fileSystem=fs}={}){
+  const file=path.join(path.basename(base)==='pc-writer'?base:path.join(base,'pc-writer'),'data-alert-state.json');
+  const before=fileSystem.lstatSync(file);
+  if(!before.isFile()||before.isSymbolicLink()||before.size>8*1024*1024)throw Error('COMMUNICATION_STATE_UNAVAILABLE');
+  const raw=fileSystem.readFileSync(file,'utf8'),after=fileSystem.lstatSync(file);
+  if(before.size!==after.size||before.mtimeMs!==after.mtimeMs)throw Error('COMMUNICATION_STATE_CHANGED');
+  return JSON.parse(raw.replace(/^\ufeff/,''));
+ }
+
 export async function storeLocalApiConnectionHealth(core,base,now=Date.now()){
- const calendar=(await publicFeedStore(core).readOutput('release-calendar'))?.body??null;
- const endpointLog=readProviderEndpointEvents(path.basename(base)==='pc-writer'?base:path.join(base,'pc-writer'));
- const snapshot=buildMonitoredSourceHealth(calendar,endpointLog,now);
- // Preserve HTTP host diagnostics only inside the private D1 snapshot.
- // The public projection releases aggregate counters only, never hostnames.
- snapshot.httpHosts=buildApiConnectionHealthFromLog(base,now);
+ const state=readCommunicationState(base);
+ const snapshot=buildCommunicationStateProjection(state,buildApiConnectionHealthFromLog(base,now),now);
  await publicFeedStore(core).writeOutput(API_CONNECTION_HEALTH_KEY,snapshot,now);
  const check=await publicFeedStore(core).readOutput(API_CONNECTION_HEALTH_KEY);
  if(JSON.stringify(check?.body)!==JSON.stringify(snapshot))throw Error('API_CONNECTION_HEALTH_READBACK_FAILED');
- return {coverage:snapshot.coverage,monitoredSources:snapshot.items.length,
-  normal:snapshot.items.filter(item=>item.state==='normal').length,
-  failed:snapshot.items.filter(item=>item.state==='failed').length,
-  unknown:snapshot.items.filter(item=>item.state==='unknown').length};
+ return {coverage:snapshot.coverage,monitoredSources:snapshot.monitored.total,
+  normal:snapshot.monitored.normal,failed:snapshot.monitored.failed,unknown:snapshot.monitored.unknown,
+  api:snapshot.api,http:snapshot.http,communicationSource:snapshot.source,observedAt:snapshot.observedAt,
+  diagnostics:snapshot.diagnostics};
 }

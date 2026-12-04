@@ -123,7 +123,35 @@ function summarizeMonitoredSourceSnapshot(snapshot,now){
 
 const UNKNOWN={status:'unknown',scope:'external-provider-hosts',coverage:'UNVERIFIED',normal:null,failed:null,unknown:null,total:null,items:[]};
 
+
+ // New snapshots contain only counts derived from the PC's existing verdicts.
+ // Keep legacy parsing for old stored observations/tools; do not apply its
+ // cadence, calendar or status-code exceptions to the new projection.
+ function summarizeCommunicationStateSnapshot(snapshot,now){
+  const unavailable=reason=>({...UNKNOWN,checkedAt:snapshot?.observedAt??null,reason});
+  const observed=Date.parse(snapshot?.observedAt??'');
+  if(snapshot?.version!==1||snapshot?.scope!=='monitored-source-endpoints'||
+    snapshot.coverage!=='PARTIAL'||snapshot.inventoryVerified!==true||snapshot.limitedCoverage!==false||
+    !Number.isFinite(now)||!Number.isFinite(observed)||observed>now+60_000)
+   return unavailable('INVALID_COMMUNICATION_PROJECTION');
+  if(now-observed>API_CONNECTION_SNAPSHOT_MAX_AGE_MS)return unavailable('SOURCE_STALE');
+  const line=(x,total)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===4&&
+   ['normal','failed','unknown','total'].every(k=>nonnegative(x[k])&&x[k]<=128)&&
+   x.total>0&&x.normal+x.failed+x.unknown===x.total&&(total===undefined||x.total===total);
+  const api=snapshot.api,http=snapshot.http,monitored=snapshot.monitored;
+  if(!line(api,MONITORED_CALENDAR_SOURCES.length)||!line(monitored,MONITORED_SOURCE_IDS.length)||
+    (http!==null&&!line(http))||['normal','failed','unknown'].some(k=>monitored[k]<api[k]))
+   return unavailable('INVALID_COMMUNICATION_PROJECTION');
+  const status=api.failed||(http?.failed??0)?'partial':api.unknown||!http||http.unknown?'unknown':'healthy';
+  if(status!==snapshot.status)return unavailable('INVALID_COMMUNICATION_PROJECTION');
+  return {version:1,scope:'monitored-source-endpoints',source:snapshot.source,coverage:'PARTIAL',
+   activeInventoryVerified:true,limitedCoverage:false,checkedAt:snapshot.observedAt,status,
+   normal:monitored.normal,failed:monitored.failed,unknown:monitored.unknown,total:monitored.total,
+   api,http,items:[]};
+ }
+
 export function summarizeApiConnectionHealth(snapshot,now=Date.now()){
+ if(snapshot?.source==='PC_COMMUNICATION_STATE_V1')return summarizeCommunicationStateSnapshot(snapshot,now);
  if(snapshot?.scope==='monitored-source-endpoints')return summarizeMonitoredSourceSnapshot(snapshot,now);
  if(!Number.isFinite(now)||snapshot?.version!==1||snapshot.scope!=='external-provider-hosts'||
    snapshot.source!=='PC_COLLECTION_EVENTS_FETCH_WRAPPER'||snapshot.coverage!=='PARTIAL'||
@@ -217,7 +245,7 @@ export async function readApiConnectionHealth(db,now=Date.now()){
   const row=await db.prepare("SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'")
     .bind(API_CONNECTION_HEALTH_KEY).first();
   const summary=summarizeApiConnectionHealth(row?JSON.parse(row.body):null,now);
-  return Response.json(summary,{status:['SOURCE_UNAVAILABLE','INVALID_OBSERVATION','INVALID_ENDPOINT_EVIDENCE','ENDPOINT_EVIDENCE_MISMATCH','MONITORED_INVENTORY_UNVERIFIED','INVALID_MONITORED_EVIDENCE','MONITORED_INVENTORY_INCOMPLETE'].includes(summary.reason)?503:200,headers});
+  return Response.json(summary,{status:['SOURCE_UNAVAILABLE','INVALID_OBSERVATION','INVALID_ENDPOINT_EVIDENCE','ENDPOINT_EVIDENCE_MISMATCH','MONITORED_INVENTORY_UNVERIFIED','INVALID_MONITORED_EVIDENCE','MONITORED_INVENTORY_INCOMPLETE','INVALID_COMMUNICATION_PROJECTION'].includes(summary.reason)?503:200,headers});
  }catch{return Response.json({...UNKNOWN,reason:'SOURCE_UNAVAILABLE'},{status:503,headers});}
 }
 
