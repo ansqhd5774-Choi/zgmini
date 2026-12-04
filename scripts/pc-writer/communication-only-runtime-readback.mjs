@@ -48,10 +48,10 @@ export function inspectCommunicationRuntime(base,{afterUtc}={}){
   }
   if(any)tagged++;
  }
- let reflected=0,pending=0,mismatch=0;
+ let reflected=0,pending=0,mismatch=0,pendingBeforeStateWrite=0,pendingAfterStateWrite=0,pendingUnknownTime=0;
  for(const [k,v] of latest){
   const a=seen[k];
-  if(!a||a.at<v.at){pending++;continue}
+  if(!a||a.at<v.at){pending++;if(!Number.isFinite(state.mtimeMs))pendingUnknownTime++;else if(v.at<=state.mtimeMs)pendingBeforeStateWrite++;else pendingAfterStateWrite++;continue}
   if(a.at>v.at||a.outcome===v.outcome){reflected++;continue}
   mismatch++;
  }
@@ -61,7 +61,7 @@ export function inspectCommunicationRuntime(base,{afterUtc}={}){
  const transitionCounts={failed:0,recovered:0,nonTransportPopup:0};
  for(const e of events){if(e.at<after)continue;if(e.status==='COMMUNICATION_FAILED')transitionCounts.failed++;if(e.status==='COMMUNICATION_RECOVERED')transitionCounts.recovered++;if(['ACTIVE','FAILED','RECOVERED'].includes(e.status))transitionCounts.nonTransportPopup++;}
  const allowedDelivery=['WINDOW_STARTED','WINDOW_ALREADY_OPEN','WINDOW_FAILED','WINDOW_STATE_UNKNOWN','PLATFORM_UNSUPPORTED'];
- return {stateRead:state.status,logRead:log.status,statusRead:status.status,communicationVersion:s.communicationVersion??null,legacyCount:Object.keys(s.legacyActive??{}).length,activeCount:activeEntries.length,activeTransportOnly,textMatches,logTailTruncated:log.tailTruncated??false,logRowsTruncated:log.rowsTruncated??false,taggedRecords:tagged,actualRequests:requests,firstObservation:first===null?null:new Date(first).toISOString(),lastObservation:last===null?null:new Date(last).toISOString(),counts,knownEndpoints:latest.size,reflected,pending,mismatch,transitionCounts,delivery:delivery.status==='OBSERVED'&&delivery.value?.at>=after&&allowedDelivery.includes(delivery.value.status)?delivery.value.status:null,checks:[{id:'readback',stateObserved:state.status==='OBSERVED',logObserved:log.status==='OBSERVED',newScope:s.communicationVersion===1,actualTransport:tagged>0&&requests>0,activeTransportOnly,textMatches,reflectedAll:latest.size>0&&pending===0&&mismatch===0}]};
+ return {stateRead:state.status,logRead:log.status,statusRead:status.status,communicationVersion:s.communicationVersion??null,legacyCount:Object.keys(s.legacyActive??{}).length,activeCount:activeEntries.length,activeTransportOnly,textMatches,logTailTruncated:log.tailTruncated??false,logRowsTruncated:log.rowsTruncated??false,taggedRecords:tagged,actualRequests:requests,firstObservation:first===null?null:new Date(first).toISOString(),lastObservation:last===null?null:new Date(last).toISOString(),counts,knownEndpoints:latest.size,reflected,pending,mismatch,pendingBeforeStateWrite,pendingAfterStateWrite,pendingUnknownTime,stateWrittenAt:Number.isFinite(state.mtimeMs)?new Date(state.mtimeMs).toISOString():null,transitionCounts,delivery:delivery.status==='OBSERVED'&&delivery.value?.at>=after&&allowedDelivery.includes(delivery.value.status)?delivery.value.status:null,checks:[{id:'readback',stateObserved:state.status==='OBSERVED',logObserved:log.status==='OBSERVED',newScope:s.communicationVersion===1,actualTransport:tagged>0&&requests>0,activeTransportOnly,textMatches,reflectedAll:latest.size>0&&pending===0&&mismatch===0}]};
 }
 
  // Diagnose the exact log reader condition without returning paths or contents.
