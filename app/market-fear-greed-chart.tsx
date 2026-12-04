@@ -2,6 +2,7 @@
 import {lazy,Suspense,useContext} from 'react';
 import {CircleAlert} from 'lucide-react';
 import {useDashboardChartStartup} from '../hooks/use-dashboard-chart-startup';
+import type {ChartInspectionHandler} from "../components/chart-inspection-observer";
 import {MarketChartAnimationContext} from './market-chart-animation-context';
 export {MarketChartAnimationContext} from './market-chart-animation-context';
 export type MarketFearGreedChartPoint = {
@@ -50,6 +51,7 @@ export type MarketFearGreedChartProps = {
   showLatestPointTouchTooltip?: boolean;
   showIsolatedPoints?: boolean;
   hideLatestPointMarker?: boolean;
+  onInspectPoint?: ChartInspectionHandler;
 };
 const Renderer=lazy(()=>import('./market-fear-greed-chart-renderer'));
 export function MarketFearGreedChart(props:MarketFearGreedChartProps){

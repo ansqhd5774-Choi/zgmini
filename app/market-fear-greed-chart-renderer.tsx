@@ -4,6 +4,7 @@ import { CircleAlert } from 'lucide-react';
 import {fearGreedStateColor} from '../lib/fear-greed-state-color.mjs';
 import {chartExtrema} from '../lib/chart-extrema.mjs';
 import ChartExtremumPoint from '../components/chart-extremum-point';
+import ChartInspectionObserver,{type ChartInspectionHandler} from '../components/chart-inspection-observer';
 import {
   Area,
   AreaChart,
@@ -59,6 +60,7 @@ export function MarketFearGreedChart({
   showLatestPointTouchTooltip = false,
   showIsolatedPoints = false,
   hideLatestPointMarker = false,
+  onInspectPoint,
 }: {
   data: MarketFearGreedChartPoint[];
   axisTicks: string[];
@@ -82,6 +84,7 @@ export function MarketFearGreedChart({
   showLatestPointTouchTooltip?: boolean;
   showIsolatedPoints?: boolean;
   hideLatestPointMarker?: boolean;
+  onInspectPoint?: ChartInspectionHandler;
 }) {
   const mobileAxisRight=useDashboardMobileAxis();
   const animate=useContext(MarketChartAnimationContext);
@@ -101,9 +104,11 @@ export function MarketFearGreedChart({
     className="cnn-history-chart-hitbox"
     style={showLatestPointTouchTooltip ? {position:'relative'} : undefined}
     onMouseDown={event=>event.preventDefault()}
+    onMouseLeave={onInspectPoint?()=>onInspectPoint(null):undefined}
     onTouchStart={() => {setTouchReleased(false);if(showLatestPointTouchTooltip)setLatestTouched(false);}}
     onTouchEnd={event => {
       setTouchReleased(true);
+      onInspectPoint?.(null);
       if(!showLatestPointTouchTooltip||!latestPoint)return;
       const touch=event.changedTouches[0];
       const marker=event.currentTarget.querySelector('.cnn-latest-point circle, circle.cnn-latest-point');
@@ -114,7 +119,7 @@ export function MarketFearGreedChart({
       // Other data points and unrelated market charts remain unchanged.
       setLatestTouched(Math.hypot(touch.clientX-centerX,touch.clientY-centerY)<=24);
     }}
-    onTouchCancel={() => {setTouchReleased(true);setLatestTouched(false);}}
+    onTouchCancel={() => {setTouchReleased(true);setLatestTouched(false);onInspectPoint?.(null);}}
     onPointerMove={event => { if (event.pointerType === 'mouse') setTouchReleased(false); }}
   >
     <ResponsiveContainer width="100%" height="100%" initialDimension={{width:1,height:1}}>
@@ -195,7 +200,7 @@ export function MarketFearGreedChart({
         isAnimationActive="auto"
         cursor={{ stroke: 'var(--zg-chart-crosshair,#aab2bc)', strokeDasharray: '3 4' }}
         content={({ active, payload: tooltipPayload, label: tooltipLabel }) => {
-          if (!active || !tooltipPayload?.length) return null;
+          if (!active || !tooltipPayload?.length) return onInspectPoint?<ChartInspectionObserver date={null} onInspectPoint={onInspectPoint}/>:null;
           const rawTooltipValue = tooltipPayload[0]?.value;
           const tooltipValue = typeof rawTooltipValue === 'number' && Number.isFinite(rawTooltipValue)
             ? rawTooltipValue
@@ -203,11 +208,13 @@ export function MarketFearGreedChart({
           const sourceLabel=timeAxis&&typeof tooltipPayload[0]?.payload?.date==='string'
             ? tooltipPayload[0].payload.date : String(tooltipLabel);
           const observedRange=rangeByDate.get(sourceLabel);
-          return <div className="cnn-history-tooltip">
+          return <>
+            {onInspectPoint&&<ChartInspectionObserver date={sourceLabel} score={tooltipValue} onInspectPoint={onInspectPoint}/>}
+            <div className="cnn-history-tooltip">
             <span>{formatTooltipLabel(sourceLabel)}</span>
             <strong style={{color:marketScoreBands?(tooltipValue===null?'#94a3b8':tooltipValue<25?'#ef4444':tooltipValue<40?'#f59e0b':tooltipValue<60?'#94a3b8':tooltipValue<75?'#22c55e':'#10b981'):fearGreedStateColor(tooltipValue===null?'확인 불가':tooltipValue<45?'공포':tooltipValue<=55?'중립':'탐욕')}}>{tooltipValue === null ? '—' : tooltipValue.toFixed(1)}</strong>
             {observedRange&&<small>실제 수집 최저 {observedRange.low.toFixed(1)} · 최고 {observedRange.high.toFixed(1)}</small>}
-          </div>;
+          </div></>;
         }}
       />
       <Area

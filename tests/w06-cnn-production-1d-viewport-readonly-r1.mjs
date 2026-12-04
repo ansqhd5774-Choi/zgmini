@@ -73,6 +73,33 @@ async function observeMarketSelection(page,context,viewport){
    periods:el.querySelectorAll('.fg-period-slot button').length,
    selectorDisabled:el.querySelector('[data-us-market="nasdaq"]')?.disabled??null};
  });
+ const inspectSelector=async(card)=>{
+  const row=card.locator('[aria-label="시장 선택"]');
+  if(await row.getAttribute('data-inspection-date')===null)return {status:'NOT_DEPLOYED'};
+  const read=()=>row.evaluate(el=>({date:el.getAttribute('data-inspection-date'),scores:Object.fromEntries([...el.querySelectorAll('[data-us-market]')].map(b=>[b.getAttribute('data-us-market'),b.querySelector('[data-market-score]')?.textContent??null]))}));
+  const bounds=await card.locator('.fg-chart-slot .recharts-surface').boundingBox();
+  if(!bounds)return {status:'PLOT_UNAVAILABLE'};
+  const before=await read(),x=Math.round(bounds.x+bounds.width*.48),y=Math.round(bounds.y+bounds.height*.42);
+  let cdp=null;
+  try{
+   if(viewport.width===390){
+    cdp=await context.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-8,y}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
+   }else await page.mouse.move(x,y);
+   await page.waitForFunction(()=>!!document.querySelector('[aria-label="시장 선택"][data-inspection-date]:not([data-inspection-date=""])'),null,{timeout:3000});
+   const during=await read();
+   if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+20,y}]});
+   else await page.mouse.move(x+20,y);
+   await page.waitForTimeout(150);
+   const moved=await read();
+   if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   else await page.mouse.move(Math.max(0,bounds.x-5),Math.max(0,bounds.y-5));
+   await page.waitForFunction(()=>document.querySelector('[aria-label="시장 선택"]')?.getAttribute('data-inspection-date')==='',null,{timeout:3000});
+   return {status:'OBSERVED',before,during,moved,after:await read()};
+  }catch(error){return {status:'OBSERVATION_UNAVAILABLE',reason:error?.name==='TimeoutError'?'TIMEOUT':'READ_FAILED',before,actual:await read().catch(()=>null)};}
+  finally{if(cdp){await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]}).catch(()=>{});await cdp.detach().catch(()=>{});}else await page.mouse.move(Math.max(0,bounds.x-5),Math.max(0,bounds.y-5)).catch(()=>{});}
+ };
  const waitChart=id=>page.waitForFunction(testId=>{
   const el=document.querySelector('[data-testid="'+testId+'"]');
   const chart=el?.querySelector('.fg-chart-slot .recharts-surface');
@@ -250,6 +277,10 @@ async function observeMarketSelection(page,context,viewport){
        leadingDelta:paths.length>1?Math.max(...paths.map(p=>p.startX))-Math.min(...paths.map(p=>p.startX)):null};
      });
      result.periods.push({period,...observed});
+     if(period==="3M"&&(ids.length===1||ids.length===4)){
+      result.inspection=await inspectSelector(card);
+      console.log("W06_MARKET_SELECTOR_INSPECTION "+JSON.stringify({viewport:viewport.width,ids,...result.inspection}));
+     }
     }
     if(ids.length===1)result.geometry=await dims(gauge);
     await page.screenshot({path:output+'/home-'+(ids.includes('russell')?'russell':'dow')+'-'+ids.join('-')+'-'+viewport.width+'.png'});

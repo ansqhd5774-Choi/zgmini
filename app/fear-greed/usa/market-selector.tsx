@@ -10,16 +10,17 @@ export const markets=[
  {id:'russell',label:'러셀',color:'#a855f7'},
 ] as const;
 
-export function UsMarketSelector({active,nasdaqReady,dowReady,russellReady,scores,onChange,statusText}:{
+export function UsMarketSelector({active,nasdaqReady,dowReady,russellReady,scores,inspectionDate,onChange,statusText}:{
  active:readonly SelectedUsMarket[];
  nasdaqReady:boolean;
  dowReady:boolean;
  russellReady:boolean;
  scores:Readonly<Record<SelectedUsMarket,number|null>>;
+ inspectionDate?:string|null;
  statusText?:string|null;
  onChange:(market:SelectedUsMarket)=>void;
 }){
- return <div className={styles.row} role="group" aria-label="시장 선택">
+ return <div className={styles.row} role="group" aria-label="시장 선택" data-inspection-date={inspectionDate??""}>
   <span role="status" className={styles.status}>{statusText}</span>
   {markets.map(({id,label,color})=>{
    const score=scores[id];
