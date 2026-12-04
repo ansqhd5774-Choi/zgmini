@@ -6,6 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {parseSymbolDirectory,combineDirectories} from './company-universe-identity.mjs';
 import {inspectCoverage} from './company-universe-coverage.mjs';
+import {storedSubmissionCoverage} from './company-stored-submissions-coverage.mjs';
 import {withCompanyFactsArchive} from './company-facts-archive-readonly.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const sources={nasdaq:'nasdaqlisted.txt',other:'otherlisted.txt',sec:'company_tickers_exchange.json'};
@@ -18,17 +19,26 @@ function read(file,max){
  return bytes;
 }
 const json=(file,max)=>JSON.parse(read(file,max).toString('utf8'));
-export function readOfficialIdentityReceipts(runDirectory){
+function readIdentityReceipts(runDirectory,keys){
  const bytes={},receipts={};
- for(const [key,name] of Object.entries(sources)){
+ for(const key of keys){const name=sources[key];
   const file=path.join(runDirectory,name),raw=read(file,16*1024*1024),receipt=json(file+'.receipt.json',4096);
   if(receipt.source!==key||receipt.bytes!==raw.length||receipt.sha256!==sha(raw)||!Number.isSafeInteger(receipt.transportCalls)||receipt.transportCalls<1||!Number.isFinite(Date.parse(receipt.observedAt)))throw Error('IDENTITY_RECEIPT_MISMATCH');
   bytes[key]=raw;receipts[key]={sha256:receipt.sha256,bytes:receipt.bytes,observedAt:receipt.observedAt};
  }
+ return {bytes,receipts};
+}
+export function readDirectoryReceipts(runDirectory){
+ const {bytes,receipts}=readIdentityReceipts(runDirectory,['nasdaq','other']);
  const directory=combineDirectories(parseSymbolDirectory(bytes.nasdaq.toString('utf8'),'nasdaq'),parseSymbolDirectory(bytes.other.toString('utf8'),'other'));
- const sec=JSON.parse(bytes.sec.toString('utf8'));
+ return {directory,receipts};
+}
+export function readOfficialIdentityReceipts(runDirectory){
+ const {directory,receipts}=readDirectoryReceipts(runDirectory);
+ const secResult=readIdentityReceipts(runDirectory,['sec']);
+ const sec=JSON.parse(secResult.bytes.sec.toString('utf8'));
  if(!Array.isArray(sec?.fields)||!Array.isArray(sec?.data)||!sec.data.length||['cik','name','ticker','exchange'].some(k=>!sec.fields.includes(k))||sec.data.some(x=>!Array.isArray(x)||x.length!==sec.fields.length))throw Error('SEC_MAP_INVALID');
- return {directory,sec,receipts};
+ return {directory,sec,receipts:{...receipts,...secResult.receipts}};
 }
 export function selectDirectoryCandidates(directory){
  const selected=directory.rows.filter(r=>!r.test&&!r.etf&&exchanges.has(r.exchange));
@@ -51,4 +61,14 @@ export function matchOfficialIdentityCoverage({runDirectory,stockFile,receiptFil
  const coverage=withCompanyFactsArchive(factsZip,readFacts=>inspectCoverage({universe,sec,stockRows:projection.rows,readFacts,readSubmission,asOf}));
  if(coverage.total.securities!==population.analyzableRows)throw Error('COVERAGE_ACCOUNTING_MISMATCH');
  return {status:'CANDIDATE',schema:'ZGMINI_OFFICIAL_DIRECTORY_COVERAGE_RESEARCH_V1',asOf,stockObservationDate:receipt.date,sourceReceipts:receipts,population,coverage,publicationAllowed:false,providerCalls:0,operationalWrites:0};
+}
+
+ // Partial match is explicitly against the stored SEC submissions population.
+ // Missing mappings here are not a finding that the security has no SEC CIK.
+export function matchDirectoryStoredSubmissionCoverage({runDirectory,stockFile,receiptFile,factsZip,submissionsDir}){
+ const {directory,receipts}=readDirectoryReceipts(runDirectory);
+ const {universe,...population}=selectDirectoryCandidates(directory);
+ if(!universe.length)throw Error('NO_ANALYZABLE_DIRECTORY_CANDIDATES');
+ const {coverage,stockObservationDate,documentChecks,ambiguousExchangeDocuments,ambiguousTickers}=storedSubmissionCoverage(stockFile,receiptFile,factsZip,submissionsDir,directory.date,{directoryUniverse:universe});
+ return {status:'CANDIDATE',schema:'ZGMINI_DIRECTORY_STORED_SUBMISSION_MATCH_V1',asOf:directory.date,stockObservationDate,sourceReceipts:receipts,population,coverage,storedSubmissionCount:documentChecks.length,validStoredSubmissionCount:documentChecks.filter(x=>x.valid===1).length,ambiguousExchangeDocuments,ambiguousTickers,mappingScope:'EXISTING_SUBMISSIONS_ONLY_NOT_COMPLETE_SEC_EXCHANGE_MAPPING',publicationAllowed:false,providerCalls:0,operationalWrites:0};
 }
