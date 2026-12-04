@@ -31,6 +31,19 @@ test('an existing nested companyfacts file change refreshes G4 without repeating
 test('market SQLite changes refresh G4 independently of SEC validation',t=>{
  const f=fixture(t);f.run();fs.mkdirSync(path.join(f.base,'storage'));fs.writeFileSync(path.join(f.base,'storage/core.sqlite-wal'),'changed');f.run();assert.equal(f.calls.g4,2);assert.equal(f.calls.cross,1);
 });
+test('a market-only update reuses SEC/BEA/CFO components instead of rereading the large companyfacts corpus',t=>{
+ const f=fixture(t);let secReads=0,beaReads=0,cfoReads=0;
+ f.options.runG4Pit=({readers})=>{
+  f.calls.g4++;
+  const sec=readers.sec?readers.sec():(secReads++,{S1:{value:1,sourceHash:'sec'},S2:{value:2,sourceHash:'sec'}});
+  const s6=readers.s6?readers.s6():(beaReads++,{value:6});
+  const cfo=readers.s12b?readers.s12b():(cfoReads++,{value:12});
+  return {status:'STORED',snapshot:{state:{...sec,S6:s6,S12B:cfo}}};
+ };
+ f.run();fs.mkdirSync(path.join(f.base,'storage'));fs.writeFileSync(path.join(f.base,'storage/core.sqlite-wal'),'market update');f.run();
+ assert.deepEqual({secReads,beaReads,cfoReads},{secReads:1,beaReads:1,cfoReads:1});assert.equal(f.calls.g4,2);assert.equal(f.calls.cross,1);
+ fs.appendFileSync(path.join(f.e1,'incoming/companyfacts/a.json'),'changed');f.run();assert.equal(secReads,2);assert.equal(beaReads,1);assert.equal(cfoReads,1);
+});
 test('new UTC day and validator change each cause a fresh validation',t=>{
  const f=fixture(t);f.run();f.options.now='2026-12-05T00:00:00Z';f.run();assert.equal(f.calls.cross,2);f.options.validatorFingerprint='validator-v2';f.run();assert.equal(f.calls.cross,3);
 });
