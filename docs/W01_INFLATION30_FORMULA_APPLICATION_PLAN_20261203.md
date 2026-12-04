@@ -18,6 +18,12 @@
 ## 불필요한 작업 삭제 및 실패 처리
 별도 30개 원자료 사전 검산, 전체 원자료/과거 완전성 사전 조사, 기존 수집기 재검증, 동일 CI·Main 병합·V1 설치·기존 A/Core 진단 반복, 신규 검증기/Runner/Workflow/예약 개발을 완료 조건 또는 선행 Gate로 두지 않는다. 기존 계산 중 실제 missingFactors/reasons 또는 저장·게시 실패가 발생할 때만 해당 지표/단계의 실제 입력·단위·가용일·기준 표본·코드 조건을 확인하고 필요한 최소 수정·관련 회귀·재실행을 수행한다. 정상 발표 지연은 최근 유효값으로 처리한다. 가용 증거 없는 과거 PIT는 null로 유지하고 현재 계산·게시를 차단하지 않는다. 가짜 값·가중치 재분배·현재 빈티지 소급 금지. 원자료·키 비공개. 실제 충돌 자원만 직렬화하며 다른 담당자 업무를 막지 않는다. 현재 원본 변경으로 필요한 CAS는 삭제하지 않는다.
 
+## 2026-12-04 #5716 Core 재활성화 실패 — 현행 실행점
+- [#5716 실제 실패](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5716#issuecomment-7400815428), requestId 18320000-5673-4db6-9c31-202612040002, JSON/TXT 2/2 일치: FAILED / WRITER_B_CORE_REENABLE_NOT_QUIET_STOP / WRITER_B_INSTALL_STOP_RESTORED, manifest ffa96ea9fe99d10c7f09c2c880b083d098d6a4ecea82e1a7beb6aa7709f43497. 자동 재시도 false. 복원은 설치기 보고, 실제 source/config/Task 후속 확인 필요.
+- 소스 조건: writer-b/windows-guards.mjs restoreCoreAfterSourcePair의 PREPARED 경로는 enabled=false, state 1/3, instances/relatedProcesses/unknownProcessLines=0, cycle lock absent를 요구하며 기본 최대 3초/3표본(예약 hold 1표본). 정확한 당시 불충족 항목은 공개 영수증에 없으므로 추측으로 확정하지 않는다. 동일 설치 재요청·잠금 삭제·검사 완화 금지.
+- [#5721](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5721) 기존 공유 Core probe(실제 #5650 PASS 경로) 단회 조회, 현재 task enabled/state/instances/processes/unknown/lock 검증. [#5720](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5720) 기존 W01 저장/게시 readback, 수신 Run 47264298059. 현재 상태 증거는 당시 실패 원인과 구분. 두 조회 실행 결과 미회수.
+- 다음: #5720/#5721 결과 및 기존 설치 원장으로 실제 복원/실패 조건 확인→필요한 공통 원인 수정 또는 현재 환경 변화에 근거한 기존 승인 설치 재개→실제 Writer 30 READY/저장/D1/API/UI. 기존 #5708 실자료 산식 PASS, A/CI 재실행 금지. 전체 2/5(40%).
+
 ## 2026-12-04 #5714 차단 원인 수정 및 #5716 설치 요청 — 현행 실행점
 - [#5714 실제 결과](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5714#issuecomment-7400651569): BLOCKED / WRITER_B_PREPARATION_OWNER_STOP, JSON/TXT 일치, 설치 SHA/manifest/fileCount 미검증, automaticRetryAllowed=false. 접수 경고와 실제 독립 실행 구분. 원인: 담당자가 A #5673 PASS 확인 후 종료 처리를 누락. 기존 writer-b/single-pc-owner-once.mjs validateScopedPreparationIssue는 issue.state==='closed' 필수. #5673 실제 OPEN 확인, 다른 공개 신원/본문 조건 일치. 산식/수집/DB/Runner 문제 아님.
 - #5673 PASS 원장·원본 요청 보존하고 CLOSED/completed 정상 종료, #5714 terminal BLOCKED 보존 후 종료(설치 성공 아님). 기존 설치 보호 조건 변경 없음. A/연구/CI/manifest 재작업 없음.
