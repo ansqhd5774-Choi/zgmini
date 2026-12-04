@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
+import {createRequire} from 'node:module';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
 const source=fs.readFileSync(new URL('../app/companies/ionq/filing-snapshot.ts',import.meta.url),'utf8');
 const m={exports:{}};
 new Function('module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);
@@ -28,4 +31,19 @@ test('dates, signs and units are explicit',()=>{
  assert.equal(formatFact(facts.find(f=>f.label==='영업손익')),'-433,075,000 USD');
  assert.equal(formatFact(facts.find(f=>f.label==='기본 주당순이익')),'1.42 USD/주');
  assert.equal(formatFact(facts.find(f=>f.unit==='shares')),'432,462,651주');
+});
+
+test('detail route renders actual filing rows, date, source and return navigation',()=>{
+ const file=new URL('../app/companies/ionq/page.tsx',import.meta.url),pageModule={exports:{}},req=createRequire(file);
+ const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./filing-snapshot':m.exports,'../companies.css':{},'./ionq.css':{}};
+ const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:req(id),pageModule,pageModule.exports);
+ const html=renderToStaticMarkup(React.createElement(pageModule.exports.default));
+ assert.match(html,/아이온큐/);
+ assert.match(html,/2026-11-05/);
+ assert.match(html,/173,831,000 USD/);
+ assert.match(html,/-433,075,000 USD/);
+ assert.equal((html.match(/<dd>/g)||[]).length,12);
+ assert.match(html,/href="\/companies\/"/);
+ assert.ok(html.includes(filing.source));
 });
