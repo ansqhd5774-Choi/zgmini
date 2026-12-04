@@ -142,10 +142,8 @@ export function alertCollectionReport(base,report,notify){
  const success=['COMPLETE','WAITING_PUBLICATION'].includes(report.status);
  const now=Number.isFinite(Date.parse(report.at))?Date.parse(report.at):Date.now();
  // Keep the pre-existing operational recovery policy, not its popup coupling.
- try{
-  if(MARKET_COLLECTION_JOBS.includes(report.job)){
-   const deferred=failed&&transientCollectionFailure(report)&&queueRecovery(base,report,now);
-   if((failed||success)&&!deferred)updateRecoveryState(base,{key:report.job,failed,now});
-  }
- }finally{refreshCommunicationAlerts(base,{notify});}
+ if(MARKET_COLLECTION_JOBS.includes(report.job)){
+  const deferred=failed&&transientCollectionFailure(report)&&queueRecovery(base,report,now);
+  if((failed||success)&&!deferred)updateRecoveryState(base,{key:report.job,failed,now});
+ }
 }
