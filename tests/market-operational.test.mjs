@@ -164,3 +164,20 @@ test('scheduled score persistence continues the existing liquidity trend history
  await assert.rejects(store.writeScore({status:'SUCCESS',asOfDate:'2026-09-30',domains:[{id:'liquidity',status:'PARTIAL',score:null}]},now+1),/MARKET_REQUIRED_SCORE_MISSING/);
  assert.equal(sqlite.prepare('SELECT score FROM market_liquidity_active_history_v1').get().score,0);sqlite.close();
 });
+
+test('consumption R5 failure retains only a fixed group and reason without calculating',async()=>{
+ for(const [failure,expected] of [
+  [{reason:'R5_PROVIDER_HTTP',failedGroups:[{id:'pce',reason:'R5_PROVIDER_HTTP',raw:'PRIVATE'}]},'R5_GROUP_PCE_PROVIDER_HTTP'],
+  [{reason:'R5_PROVIDER_HTTP',failedGroups:[{id:'PRIVATE',reason:'R5_PROVIDER_HTTP'}]},'R5_PROVIDER_HTTP'],
+  [{reason:'PRIVATE',failedGroups:[]},undefined]
+ ]){
+  const {store,db,sqlite}=fixture();
+  try{
+   await store.writeScore(score,now-1);
+   const result=await runMarketOperationalRefresh({env:{DB:db},store,job:'consumption',now,collectors:{consumption:async()=>({status:'FAILED',...failure})},calculate:()=>{throw Error('MUST_NOT_CALCULATE')}});
+   assert.equal(result.status,'SOURCE_FAILED');assert.equal(result.reason,expected);
+   assert(!JSON.stringify(result).includes('PRIVATE'));
+   assert.equal((await store.readScore()).storedAt,now-1);
+  }finally{sqlite.close()}
+ }
+});
