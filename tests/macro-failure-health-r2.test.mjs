@@ -51,3 +51,18 @@ test('feed event retains fixed reason but not arbitrary text and remains compati
  assert.deepEqual(JSON.parse(raw).feeds,[{key:'market-data',status:'FAILED',reason:'FEED_REQUIRED_INPUT_MISSING',targets:['corePce']},{key:'core-pce',status:'FAILED'},{key:'fear-greed',status:'COMPLETE'}]);
  }finally{fs.rmSync(base,{recursive:true,force:true})}
 });
+
+test('Core feed collection passes original diagnostic fields only to sanitized event writer',()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'feed-handoff-'));try{
+ const source=fs.readFileSync('scripts/pc-writer/collect-local.mjs','utf8');
+ const statement=source.split('\n').find(line=>line.includes('appendCollectionEvent(base,{...report,feeds:result.feeds});'));
+ assert.ok(statement,'Core collection must pass original feed evidence to the event boundary');
+ const result={feeds:[{key:'market-data',status:'FAILED',reason:'FEED_REQUIRED_INPUT_MISSING',targets:['corePce','private-token-example'],raw:'private-token-example'}]};
+ const report={at:new Date(now).toISOString(),feeds:result.feeds.map(({key,status})=>({key,status}))};
+ new Function('base','report','result','appendCollectionEvent',statement)(base,report,result,appendCollectionEvent);
+ const raw=fs.readFileSync(path.join(base,'collection-events.jsonl'),'utf8');
+ assert.deepEqual(JSON.parse(raw).feeds,[{key:'market-data',status:'FAILED',reason:'FEED_REQUIRED_INPUT_MISSING',targets:['corePce']}]);
+ assert(!raw.includes('private-token-example'));
+ assert.deepEqual(report.feeds,[{key:'market-data',status:'FAILED'}]);
+ }finally{fs.rmSync(base,{recursive:true,force:true})}
+});

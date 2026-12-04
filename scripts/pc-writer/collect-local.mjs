@@ -137,7 +137,9 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   report.providerDiagnosticWriteFailures=providerDiagnosticWriteFailures;
   report.endpointPaths=endpointPaths;report.endpointTrackingOmitted=endpointTrackingOmitted;
   try{appendProviderEndpointEvent(base,report);}catch{report.endpointDiagnosticWriteFailures=1;}
-  appendCollectionEvent(base,report);
+  // Preserve diagnostics only in the existing sanitized local event projection.
+  // The public/process report remains status-only; the event writer allowlists details.
+  appendCollectionEvent(base,{...report,feeds:result.feeds});
   save(path.join(base,'local-collection-last-run.json'),report);
   recordCollectionChecks(base,report);
   try{alertCollectionReport(base,report);}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
