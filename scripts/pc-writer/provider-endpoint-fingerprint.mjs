@@ -21,6 +21,58 @@ export function providerEndpointFingerprint(input,init){
  }catch{return null;}
 }
 
+// Observe only the real fetch, inside quota/retirement guards. Unknown local
+// exceptions/cancellation are not promoted to network failures.
+const TRANSPORT_CODES=new Set(['ENOTFOUND','EAI_AGAIN','ECONNRESET','ECONNREFUSED','ECONNABORTED','ETIMEDOUT','EHOSTUNREACH','ENETUNREACH','EPIPE','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT','UND_ERR_SOCKET','CERT_HAS_EXPIRED','CERT_NOT_YET_VALID','DEPTH_ZERO_SELF_SIGNED_CERT','SELF_SIGNED_CERT_IN_CHAIN','UNABLE_TO_VERIFY_LEAF_SIGNATURE','UNABLE_TO_GET_ISSUER_CERT','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','ERR_TLS_CERT_ALTNAME_INVALID']);
+const transportStatus=error=>{
+ const c=error?.cause?.code??error?.code;
+ return error?.name==='TimeoutError'?'TIMEOUT':TRANSPORT_CODES.has(c)?'NETWORK_ERROR':'UNKNOWN';
+};
+export function observeCommunicationFetch(originalFetch,{now=Date.now}={}){
+ const paths=Object.create(null);
+ const fetch=async(input,init)=>{
+  const route=providerEndpointFingerprint(input,init);
+  const record=status=>{
+   try{
+    if(!route)return;
+    const routes=paths[route.host]??(Object.keys(paths).length<128?(paths[route.host]=Object.create(null)):null);
+    if(!routes)return;
+    const row=routes[route.id]??(Object.keys(routes).length<PROVIDER_ENDPOINTS_PER_HOST_MAX?
+     (routes[route.id]={requests:0,statuses:{},observedAt:0}):null);
+    if(!row)return;
+    const at=now();
+    if(!Number.isSafeInteger(at)||at<1)return;
+    row.observedAt=Math.max(row.observedAt,at);
+    row.requests++;row.statuses[status]=(row.statuses[status]??0)+1;
+   }catch{/* observation must not alter a request */}
+  };
+  try{
+   const response=await originalFetch(input,init);
+   record(/^[1-5][0-9]{2}$/.test(String(response?.status))?String(response.status):'UNKNOWN');
+   return response;
+  }catch(error){record(transportStatus(error));throw error;}
+ };
+ return {fetch,paths};
+}
+export function safeCommunicationPaths(value){
+ const out={};
+ for(const [host,routes] of Object.entries(value??{}).slice(0,128)){
+  if(!HOST.test(host)||!routes||typeof routes!=='object'||Array.isArray(routes))continue;
+  const safe={};
+  for(const [id,row] of Object.entries(routes).slice(0,PROVIDER_ENDPOINTS_PER_HOST_MAX)){
+   if(!/^[a-f0-9]{32}$/.test(id)||!Number.isSafeInteger(row?.requests)||row.requests<1||
+      !Number.isSafeInteger(row.observedAt)||row.observedAt<1||!row.statuses||
+      typeof row.statuses!=='object'||Array.isArray(row.statuses))continue;
+   const entries=Object.entries(row.statuses);
+   if(entries.some(([k,n])=>!(/^[1-5][0-9]{2}$/.test(k)||['NETWORK_ERROR','TIMEOUT','UNKNOWN'].includes(k))||!Number.isSafeInteger(n)||n<0)||
+      entries.reduce((n,[,v])=>n+v,0)!==row.requests)continue;
+   safe[id]={requests:row.requests,statuses:Object.fromEntries(entries),observedAt:row.observedAt};
+  }
+  if(Object.keys(safe).length)out[host]=safe;
+ }
+ return out;
+}
+
 export const PROVIDER_ENDPOINT_LOG='provider-endpoint-events.jsonl';
 export const INDEPENDENT_COLLECTORS=new Set(['ALPACA_INCREMENTAL','SECTOR_PROVISIONAL']);
 const HOST_SAFE=/^(?=.{4,180}$)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
@@ -46,7 +98,8 @@ export function appendProviderEndpointEvent(base,report,{fileSystem=fs}={}){
  }
  const omitted=numeric(report.endpointTrackingOmitted)?report.endpointTrackingOmitted:0;
  const collector=INDEPENDENT_COLLECTORS.has(report.collector)?report.collector:null;
- const record={at,...(collector?{collector}:{}),endpointPaths:endpoints,endpointTrackingOmitted:omitted};
+ const communicationPaths=safeCommunicationPaths(report.communicationPaths);
+ const record={at,...(collector?{collector}:{}),endpointPaths:endpoints,endpointTrackingOmitted:omitted,...(Object.keys(communicationPaths).length?{communicationPaths}:{})};
  fileSystem.appendFileSync(path.join(base,PROVIDER_ENDPOINT_LOG),JSON.stringify(record)+'\n');
  return {observedHosts:Object.keys(endpoints).length,omitted};
 }

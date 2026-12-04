@@ -12,9 +12,11 @@ import {secGuardOptionsFromEnv} from './sec-guard-runtime-config.mjs';
 import {recordCollectionChecks} from './collection-checks.mjs';
 import {appendCollectionEvent,appendProviderFailure} from './collection-events.mjs';
 import {providerEndpointFingerprint,PROVIDER_ENDPOINTS_PER_HOST_MAX,appendProviderEndpointEvent} from './provider-endpoint-fingerprint.mjs';
+import {observeCommunicationFetch} from './provider-endpoint-fingerprint.mjs';
 import {safeMacroDiagnostic} from '../../worker/macro-result-contract-r61.mjs';
 import {safeCollectionFailure} from '../../worker/collection-failure-diagnostic.mjs';
 import {alertCollectionReport,dueCollectionRecovery} from './local-data-alert.mjs';
+import {refreshCommunicationAlerts} from './local-data-alert.mjs';
 import {collectConsumptionR5} from './consumption-r5.mjs';
 import {overdueRateJob} from './rate-refresh-priority.mjs';
 import {collectReleaseCalendar} from './release-calendar.mjs';
@@ -43,7 +45,8 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
  const originalFetch=globalThis.fetch,providers={};
  let providerDiagnosticWriteFailures=0;
  const recordProviderFailure=(input,event)=>{try{appendProviderFailure(base,input,event);}catch{providerDiagnosticWriteFailures++;}};
- const quota=createCompatibleSecQuotaFetch({base,originalFetch,...secGuardOptions});
+ const communication=observeCommunicationFetch(originalFetch);
+ const quota=createCompatibleSecQuotaFetch({base,originalFetch:communication.fetch,...secGuardOptions});
  globalThis.fetch=async(input,init)=>{
   const host=new URL(typeof input==='string'||input instanceof URL?input:input.url).hostname;
   const item=providers[host]??={requests:0,statuses:{}};item.requests++;
@@ -144,7 +147,15 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   recordCollectionChecks(base,report);
   try{alertCollectionReport(base,report);}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
   return report;
- }finally{globalThis.fetch=originalFetch;hooks.deregister();core.close();history?.close();}
+ }finally{
+  globalThis.fetch=originalFetch;
+  // Keep communication observations even when parsing/calculation/storage fails.
+  if(!importOnly){
+   try{if(Object.keys(communication.paths).length)appendProviderEndpointEvent(base,{at:new Date().toISOString(),communicationPaths:communication.paths});}catch{console.warn('LOCAL_COMMUNICATION_RECEIPT_FAILED');}
+   if(!cnnOnly)try{refreshCommunicationAlerts(base);}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
+  }
+  hooks.deregister();core.close();history?.close();
+ }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{
