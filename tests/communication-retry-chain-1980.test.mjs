@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {requestGrowthCensusJson} from '../lib/market-score/growth-r2-census-request.mjs';
 import {requestGrowthBls} from '../lib/market-score/growth-r2-bls-request.mjs';
-import {observeCommunicationFetch,providerEndpointFingerprint,appendProviderEndpointEvent,safeCommunicationPaths,effectiveCommunicationCounts} from '../scripts/pc-writer/provider-endpoint-fingerprint.mjs';
+import {observeCommunicationFetch,providerEndpointFingerprint,appendProviderEndpointEvent,safeCommunicationPaths,effectiveCommunicationCounts,logicalCommunicationIdentity} from '../scripts/pc-writer/provider-endpoint-fingerprint.mjs';
 import {classifyCommunication,refreshCommunicationAlerts} from '../scripts/pc-writer/local-data-alert.mjs';
 const u='https://api.census.gov/data/timeseries/eits/m3?category_code=MDM&time=2026&key=fixture-private',v=u.replace('MDM','MTM');
 const marker=Symbol.for('zgmini.communication.retry-attempt.v1');
@@ -110,4 +110,51 @@ test('body failure survives a quota-rejected retry with no second transport',asy
 test('incomplete proof cannot make raw normal appear verified, confirmed failure still dominates',()=>{
  assert.equal(classifyCommunication({requests:1,statuses:{'200':1},retryEvidenceIncomplete:true}),'UNKNOWN');
  assert.equal(classifyCommunication({requests:1,statuses:{TIMEOUT:1},retryEvidenceIncomplete:true}),'FAILED');
+});
+
+test('credential-independent logical identity distinguishes exact public selector and period',()=>{
+ const id=logicalCommunicationIdentity(u,{});
+ assert.match(id,/^[a-f0-9]{32}$/);
+ assert.equal(id,logicalCommunicationIdentity(u.replace('fixture-private','different-private'),{}));
+ assert.notEqual(id,logicalCommunicationIdentity(v,{}));
+ assert.notEqual(id,logicalCommunicationIdentity(u.replace('2026','2025'),{}));
+ assert.equal(logicalCommunicationIdentity(u+'&unapproved=private',{}),null);
+ const bls='https://api.bls.gov/publicAPI/v2/timeseries/data/';
+ const opts={method:'POST',body:JSON.stringify({seriesid:['TEST2','TEST1'],startyear:'2025',endyear:'2026',registrationkey:'private'})};
+ const other={...opts,body:JSON.stringify({seriesid:['TEST1','TEST2'],startyear:'2025',endyear:'2026',registrationkey:'changed'})};
+ assert.equal(logicalCommunicationIdentity(bls,opts),logicalCommunicationIdentity(bls,other));
+});
+test('different logical requests across separate real collector runs cannot clear prior fault',async()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'zg-cross-run-'));
+ try{
+  let cursor=1800000000000,warnings=0;
+  const notify=()=>{warnings++;return {status:'TEST_ONLY'}};
+  const run=async(url,seq)=>{
+   let n=0;
+   const obs=observeCommunicationFetch(async()=>{const x=seq[n++];if(x instanceof Error)throw x;return x();},{now:()=>++cursor});
+   try{await requestGrowthCensusJson(obs.fetch,url,{}, {wait});}catch(e){assert.equal(e.code,'GROWTH_CENSUS_TRANSPORT_FAILED');}
+   appendProviderEndpointEvent(base,{at:new Date(cursor).toISOString(),communicationPaths:obs.finalize()});
+   return refreshCommunicationAlerts(base,{now:cursor,notify});
+  };
+  assert.equal((await run(u,[timeout(),timeout()])).active,1);
+  assert.equal((await run(v,[ok])).active,1);
+  assert.equal(warnings,1);
+  assert.equal((await run(u,[ok])).active,0);
+  assert.equal(warnings,1);
+  const state=JSON.parse(fs.readFileSync(path.join(base,'data-alert-state.json'),'utf8'));
+  assert.equal(state.events.filter(e=>e.status==='COMMUNICATION_RECOVERED').length,1);
+  assert.equal(JSON.stringify(state).includes('fixture-private'),false);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
+test('legacy mixed receipt is not retroactively recovered by unrelated scoped success',async()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'zg-legacy-scope-'));
+ try{
+  const fp=providerEndpointFingerprint(u),at=1800000000000;
+  appendProviderEndpointEvent(base,{at:new Date(at).toISOString(),communicationPaths:{[fp.host]:{[fp.id]:{requests:2,statuses:{'200':1,TIMEOUT:1},observedAt:at}}}});
+  const notify=()=>({status:'TEST_ONLY'});
+  assert.equal(refreshCommunicationAlerts(base,{now:at,notify}).active,1);
+  const f=fixture([ok]);await requestGrowthCensusJson(f.fetchImpl,v,{}, {wait});
+  appendProviderEndpointEvent(base,{at:new Date(f.at).toISOString(),communicationPaths:f.observer.finalize()});
+  assert.equal(refreshCommunicationAlerts(base,{now:f.at,notify}).active,1);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
 });
