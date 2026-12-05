@@ -73,6 +73,7 @@ export function observeCommunicationFetch(originalFetch,{now=Date.now}={}){
     if(supported&&marker.chain&&typeof marker.chain==='object'&&Number.isSafeInteger(marker.attempt)&&marker.attempt>=1&&marker.attempt<=2){
      let chain=chains.get(marker.chain);
      if(!chain&&chains.size<16000){chain={url,method,body:init.body,route,rows:[],invalid:false};chains.set(marker.chain,chain);}
+     if(!chain)entry={marker,status:null,omitted:true};
      if(chain){
       if(chain.url!==url||chain.method!==method||chain.body!==init.body||chain.rows.length>=2||chain.rows.some(x=>x.marker.attempt===marker.attempt))chain.invalid=true;
       else{entry={marker,status:null};chain.rows.push(entry);}
@@ -92,7 +93,7 @@ export function observeCommunicationFetch(originalFetch,{now=Date.now}={}){
     if(!Number.isSafeInteger(at)||at<1)return;
     row.observedAt=Math.max(row.observedAt,at);
     row.requests++;row.statuses[status]=(row.statuses[status]??0)+1;
-    if(entry)entry.status=status;
+    if(entry){entry.status=status;if(entry.omitted)row.retryEvidenceIncomplete=true;}
    }catch{/* observation must not alter a request */}
   };
   try{
@@ -104,14 +105,18 @@ export function observeCommunicationFetch(originalFetch,{now=Date.now}={}){
  const finalize=()=>{
   for(const routes of Object.values(paths))for(const row of Object.values(routes))delete row.retryChains;
   for(const [marker,chain] of chains){
-   if(chain.invalid||marker.finished!==true||marker.count!==chain.rows.length||chain.rows.length<1||chain.rows.length>2)continue;
-   const ordered=chain.rows.slice().sort((a,b)=>a.marker.attempt-b.marker.attempt);
-   if(ordered.some((a,i)=>a.marker.attempt!==i+1||!validStatus(a.status)))continue;
-   const proof=ordered.map(a=>({status:a.status,body:a.marker.bodyStatus==='OK'?'OK':a.marker.bodyStatus==='ERROR'?transportStatus(a.marker.bodyError):'NOT_READ'}));
-   // Only a retry or a verified body error changes the prior header verdict.
-   if(proof.length===1&&['OK','NOT_READ'].includes(proof[0].body))continue;
    const row=paths[chain.route.host]?.[chain.route.id];if(!row)continue;
-   const list=row.retryChains??(row.retryChains=[]);if(list.length<128)list.push(proof);
+   const ordered=chain.rows.slice().sort((a,b)=>a.marker.attempt-b.marker.attempt);
+   const proof=ordered.filter(a=>validStatus(a.status)).map(a=>({status:a.status,body:a.marker.bodyStatus==='OK'?'OK':a.marker.bodyStatus==='ERROR'?transportStatus(a.marker.bodyError):'NOT_READ'}));
+   const complete=!chain.invalid&&marker.finished===true&&marker.count===ordered.length&&ordered.length>=1&&ordered.length<=2&&ordered.every((a,i)=>a.marker.attempt===i+1&&validStatus(a.status));
+   const add=p=>{const list=row.retryChains??(row.retryChains=[]);if(list.length<128)list.push(p);else row.retryEvidenceIncomplete=true;};
+   if(complete){if(proof.length>1||!['OK','NOT_READ'].includes(proof[0].body))add(proof);}
+   else{
+    // A quota guard, cancellation, or missing later attempt cannot erase an
+    // already observed body transport failure. No chain recovery is inferred.
+    for(const item of proof)if(okStatus(item.status)&&!['OK','NOT_READ'].includes(item.body))add([item]);
+    if(chain.invalid||ordered.some(a=>!validStatus(a.status)))row.retryEvidenceIncomplete=true;
+   }
   }
   return paths;
  };
@@ -134,6 +139,7 @@ export function safeCommunicationPaths(value){
    if(Array.isArray(row.retryChains)&&row.retryChains.length<=128&&row.retryChains.every(chain=>Array.isArray(chain)&&chain.length>=1&&chain.length<=2&&chain.every(item=>item&&Object.keys(item).length===2&&validStatus(item.status)&&['NOT_READ','OK','TIMEOUT','NETWORK_ERROR','UNKNOWN'].includes(item.body)))){
     clean.retryChains=row.retryChains.map(chain=>chain.map(({status,body})=>({status,body})));
    }
+   if(row.retryEvidenceIncomplete===true)clean.retryEvidenceIncomplete=true;
    safe[id]=clean;
   }
   if(Object.keys(safe).length)out[host]=safe;
