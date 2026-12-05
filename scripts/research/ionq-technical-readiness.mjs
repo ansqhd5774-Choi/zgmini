@@ -18,7 +18,19 @@ export function inspectIonqTechnicalReadiness(dir,from,through){
   try{
    const r=read(path.join(dir,date+'.parquet.json'),32768).doc;
    const p=read(path.join(dir,date+'.parquet.rows.json'),32*1024*1024);
-   if(r.schema!=='ZGMINI_MP_PAID_FILE_V1'||r.plan!=='full'||r.assetType!=='stock_daily'||r.date!==date||r.priceMode!=='SPLIT_ADJUSTED_DAILY_CLOSE'||r.rawPublished!==false||!Number.isSafeInteger(r.rows)||r.rows<1||!Number.isSafeInteger(r.bytes)||r.bytes<1||!/^[a-f0-9]{64}$/.test(r.sha256??'')||r.projectionSha256!==sha(p.bytes)||p.doc.sha256!==r.sha256||!Array.isArray(p.doc.rows)||p.doc.rows.length!==r.rows)status='RECEIPT_PROJECTION_MISMATCH';
+   const failed=[
+    ['SCHEMA',r.schema==='ZGMINI_MP_PAID_FILE_V1'],
+    ['PLAN',r.plan==='full'],['ASSET_TYPE',r.assetType==='stock_daily'],
+    ['DATE',r.date===date],['PRICE_MODE',r.priceMode==='SPLIT_ADJUSTED_DAILY_CLOSE'],
+    ['RAW_PUBLICATION',r.rawPublished===false],
+    ['ROW_COUNT',Number.isSafeInteger(r.rows)&&r.rows>0],
+    ['RAW_BYTE_COUNT',Number.isSafeInteger(r.bytes)&&r.bytes>0],
+    ['RAW_SHA_FORMAT',/^[a-f0-9]{64}$/.test(r.sha256??'')],
+    ['PROJECTION_SHA',r.projectionSha256===sha(p.bytes)],
+    ['RAW_SHA_REFERENCE',p.doc.sha256===r.sha256],
+    ['PROJECTION_ROW_COUNT',Array.isArray(p.doc.rows)&&p.doc.rows.length===r.rows]
+   ].find(([,ok])=>!ok);
+   if(failed)status='MISMATCH_'+failed[0];
    else{
     const match=p.doc.rows.filter(x=>x?.symbol==='IONQ');
     if(match.length===0)status='IONQ_ABSENT';
