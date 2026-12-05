@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFileSync as fixtureReadFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {launchPinnedCore} from './core-release-launcher.mjs';
 function runLauncherTests(launchPinnedCore){
@@ -40,3 +41,11 @@ function runLauncherTests(launchPinnedCore){
  return results;
 }
 for(const r of runLauncherTests(launchPinnedCore))test(r.name,()=>assert.equal(r.pass,true,r.error));
+
+test('all existing synchronous Core child entrypoints use checkout-relative cwd',()=>{
+ const fs=fixtureReadFileSync(new URL('./local-cycle.mjs',import.meta.url),'utf8');
+ assert.match(fs,/const checkoutRoot=path\.resolve\(here,'\.\.\/\.\.'\);/);
+ const calls=[...fs.matchAll(/spawnSync\(process\.execPath,\[path\.join\(here,[^\n]*?\]\s*,\s*\{([^}]+)\}/g)];
+ assert.equal(calls.length,9);
+ for(const call of calls)assert.match(call[1],/\bcwd:checkoutRoot\b/);
+});
