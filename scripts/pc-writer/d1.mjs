@@ -4,7 +4,7 @@ import os from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {transientD1Failure} from './d1-transient.mjs';
-import {readCoreConfig,assertPinnedExecutionLive} from './core-release-native.mjs';
+import {readCoreConfig,assertPinnedExecutionLive,assertPinnedD1Bindings} from './core-release-native.mjs';
 import {rememberCredential,credentialMetadata,safeDiagnostic,errorResponseDiagnostic,codesFromResult} from './d1-diagnostics.mjs';
 
 export const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -67,6 +67,7 @@ export function credential(root,{apiToken=process.env.CLOUDFLARE_API_TOKEN,file=
 }
 
 export function client({account,core,history},token,{fetchImpl=globalThis.fetch,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),now=Date.now,onDiagnostic}={}){
+ assertPinnedD1Bindings({account,core,history});
  if(!/^[a-f0-9]{32}$/.test(account)||![core,history].every(x=>/^[a-f0-9-]{36}$/.test(x)))throw Error('INVALID_DATABASE_CONFIG');
  const stats={queries:0,rowsRead:0,rowsWritten:0,readFailures:0,readRetries:0,authReadRetries:0,diagnosticWriteFailures:0,transportFailures:[]};let sequence=0;
  const resolveToken=()=>typeof token==='function'?token():token;

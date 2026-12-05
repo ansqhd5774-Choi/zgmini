@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {newCoreCycleId} from './core-cycle-id.mjs';
 import {captureCoreOriginAtStart} from './core-origin-runtime.mjs';
-import {acceptPinnedCycleLock} from './core-release-native.mjs';
+import {acceptPinnedCycleLock,pinnedCycleMetadata,markPinnedCycleOrigin,cycleOwnerAlive} from './core-release-native.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -44,7 +44,7 @@ const file=path.join(base,'local-cycle.lock');
 const pinnedCycle=acceptPinnedCycleLock();
 if(!pinnedCycle){
 if(fs.existsSync(file)){
- let alive=true;try{process.kill(read(file).pid,0);}catch(error){if(error.code==='ESRCH')alive=false;}
+ let alive=cycleOwnerAlive(read(file));
  if(alive){console.log('LOCAL_CYCLE_RUNNING');process.exit(0);}
  fs.renameSync(file,file+'.interrupted-'+Date.now());
 }
@@ -73,7 +73,7 @@ const coreProofFileSha256=Object.fromEntries([
  'core-cycle-id.mjs','core-origin-runtime.mjs','core-origin-wmi.mjs'
 ].map(n=>[n,fileHash(n)]));
 try{
- if(pinnedCycle&&coreOrigin.status!=='PASS')throw Error('CORE_RELEASE_REGISTERED_TASK_ORIGIN_REQUIRED');
+ if(pinnedCycle)markPinnedCycleOrigin(coreOrigin);
  const lane=process.argv.includes('--korea')?'korea':'core';
  // Paid sector/theme inputs share one stored archive; no extra Task or publisher.
  let paidCurrentResult=null;
