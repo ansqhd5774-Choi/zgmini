@@ -66,7 +66,10 @@ test('stored-only score selection and raw chart values preserve null and zero',(
  assert.match(source,/verifiedEconomicRateChart\(domain,payload\?\.asOfDate,score\)/);
  assert.match(source,/verifiedEconomicInflationChart\(domain,payload\?\.asOfDate,score\)/);
  assert.match(source,/const history=useMemo\(\(\)=>normalizeTrend\(id==="inflation"\?inflationChart:/);
- assert.match(source,/과거 재계산.*PIT 아님/);
+ assert.doesNotMatch(source,/과거 재계산.*PIT 아님/);
+ assert.match(source,/inflationDisplayComparisons=id==="inflation"&&inflationDisplay\.policy===INFLATION30_BACKCAST_POLICY/);
+ assert.match(source,/const periods=displayPeriods\?\?/);
+ assert.ok(source.includes('관측기간 재계산, 당시 저장 점수 아님'));
  assert.match(source,/<MarketFearGreedChart data=\{chart\}/);
  const chart=economicOneYearChart([
   {date:'2026-10-01',value:27},

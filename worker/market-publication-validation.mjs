@@ -3,6 +3,8 @@ import {MARKETPARQUET_REMOVED_CODE} from '../lib/marketparquet-retirement.mjs';
 import {maskRetiredMarketPublicSnapshot} from './market-retired-public-snapshot-mask.mjs';
 import {verifiedEconomicInflationScore,verifiedEconomicInflationChart} from '../lib/economic-inflation-stored-display-r4.mjs';
 
+import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';
+
 const score=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100;
 const emptyList=value=>Array.isArray(value)&&value.length===0;
 const exactList=(value,wanted)=>Array.isArray(value)&&
@@ -63,7 +65,8 @@ export function isOfficialConsumptionGapPartialMarket(body){
    if(d.status!=='PARTIAL'||d.score!==null||d.state!==null||d.methodologyVersion!=='CONSUMPTION_R5'||
       d.updatedAt!==null||d.freshness!==null||d.asOfDate!==body.asOfDate||
       !emptyList(d.indicators)||!emptyList(d.trend)||
-      !exactList(d.missingFactors,['R5_COLLECTION_STALE','R5_OFFICIAL_2025_10_YOY_GAP']))return false;
+      !exactList(d.missingFactors,['R5_COLLECTION_STALE','R5_OFFICIAL_2025_10_YOY_GAP'])||
+      (Object.hasOwn(d,'consumptionDisplay')&&!verifiedConsumptionGapDisplay(d,body.asOfDate)))return false;
   }else if(d.status!=='READY'||!score(d.score))return false;
  }
  const inflation=body.domains.find(d=>d.id==='inflation');

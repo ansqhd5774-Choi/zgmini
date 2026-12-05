@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {calculateInflation30,INFLATION30_WEIGHTS} from '../lib/market-score/inflation30-v1.mjs';
+import {calculateInflation30,INFLATION30_WEIGHTS,INFLATION30_BACKCAST_POLICY,resolveInflation30BackcastScore} from '../lib/market-score/inflation30-v1.mjs';
 import {normalizeInflation30Inputs} from '../lib/market-score/inflation30-inputs-v1.mjs';
 import {calculateStoredInflation30} from '../scripts/pc-writer/inflation30-stored-domain-v1.mjs';
 import {verifiedEconomicInflationScore,verifiedEconomicInflationChart,verifiedInflationBackcast,inflationChartDisplay} from '../lib/economic-inflation-stored-display-r4.mjs';
@@ -78,6 +78,8 @@ test('PC stored-only bridge: all 30 complete inputs, current result, and honest 
  const backcast=verifiedInflationBackcast(d,asOf);
  assert.ok(backcast);
  assert.equal(backcast.lookAheadSafe,false);
+ assert.equal(backcast.policy,INFLATION30_BACKCAST_POLICY);
+ assert.ok(backcast.points.every(p=>p.value===null?p.coverage===null:p.coverage>=90));
  assert.equal(backcast.calculatedAt,new Date(now).toISOString());
  assert.ok(backcast.points.some(p=>typeof p.value==='number'));
  assert.ok(backcast.points.every(p=>p.label<asOf));
@@ -96,6 +98,12 @@ test('PC stored-only bridge: all 30 complete inputs, current result, and honest 
   {...backcast,points:[{label:actualDate,value:101}]},
   {...backcast,points:[{label:actualDate,value:1},{label:actualDate,value:2}]},
  ])assert.equal(inflationChartDisplay({...d,inflationBackcast:invalid},asOf,d.score).reconstructed,false);
+ const oldPolicy={...backcast,points:backcast.points.map(({label,value})=>({label,value}))};
+ delete oldPolicy.policy;
+ assert.ok(verifiedInflationBackcast({...d,inflationBackcast:oldPolicy},asOf));
+ const upgraded=await calculateStoredInflation30({...args,previous:{...d,inflationBackcast:oldPolicy}});
+ assert.equal(upgraded.domain.inflationBackcast.policy,INFLATION30_BACKCAST_POLICY);
+ assert.equal(upgraded.domain.score,d.score);
  const reused=await calculateStoredInflation30({...args,previous:d});
  assert.deepEqual(reused.domain.inflationBackcast,backcast);
  assert.equal(reused.domain.score,d.score);
@@ -157,4 +165,31 @@ test('existing Writer reconstructs only available daily V2 history, retains V1 o
  assert.ok(calls.includes('2026-11-30')&&calls.includes('2026-12-01')&&calls.includes('2026-12-02'));
  assert.notEqual(actual.get('2026-11-30'),actual.get('2026-12-01'));
  assert.equal(actual.get('2026-12-01'),actual.get('2026-12-02'));
+});
+
+test('backcast-only partial normalization preserves complete scores and rejects malformed results',()=>{
+ const full=Object.entries(INFLATION30_WEIGHTS).map(([id,w],i)=>({id,weight:w/100,score:(i*17+11)%101}));
+ const result=missing=>{
+  const indicators=full.map(r=>missing.includes(r.id)?{...r,score:null}:{...r});
+  return {methodologyVersion:'CM_INFLATION_30_V2',status:missing.length?'PARTIAL':'READY',missingFactors:missing,indicators,score:missing.length?null:indicators.reduce((s,r)=>s+r.score*INFLATION30_WEIGHTS[r.id],0)/100};
+ };
+ for(const [missing,coverage] of [[[],100],[['28'],99],[['22','23','28'],91]]){
+  const r=result(missing),p=resolveInflation30BackcastScore(r);
+  assert.equal(p.coverage,coverage);
+  assert.deepEqual(p.missingFactors,missing);
+  assert.equal(p.value,missing.length?r.indicators.filter(x=>x.score!==null).reduce((s,x)=>s+x.score*INFLATION30_WEIGHTS[x.id],0)/coverage:r.score);
+  assert.equal(r.status,missing.length?'PARTIAL':'READY');
+ }
+ for(const missing of [['cpi'],['4'],['22','23','28','25']])assert.equal(resolveInflation30BackcastScore(result(missing)),null);
+ for(const value of [NaN,101,-1,undefined,'50']){
+  const r=result(['28']);r.indicators.find(p=>p.id==='28').score=value;
+  assert.equal(resolveInflation30BackcastScore(r),null);
+ }
+ for(const change of [
+  r=>{r.missingFactors=[];},r=>{r.status='READY';},r=>{r.indicators[1]=r.indicators[0];},
+  r=>{r.indicators[0].weight=.99;},r=>{r.methodologyVersion='CM_INFLATION_30_V1';},
+ ]){const r=result(['28']);change(r);assert.equal(resolveInflation30BackcastScore(r),null);}
+ const zero=result([]);zero.indicators[0].score=0;zero.score=zero.indicators.reduce((s,r)=>s+r.score*INFLATION30_WEIGHTS[r.id],0)/100;
+ assert.equal(resolveInflation30BackcastScore(zero).value,zero.score);
+ const mismatch=result([]);mismatch.score+=1;assert.equal(resolveInflation30BackcastScore(mismatch),null);
 });

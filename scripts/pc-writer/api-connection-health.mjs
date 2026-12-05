@@ -18,7 +18,7 @@ const kstDay=ms=>new Date(ms+9*3600_000).toISOString().slice(0,10);
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
 const median=values=>{const list=[...values].sort((a,b)=>a-b);return list.length?list[Math.floor(list.length/2)]:null;};
 
-export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=fs}={}){
+export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=fs,transportEvidence=null}={}){
  const empty=reason=>({version:1,scope:'external-provider-hosts',source:'PC_COLLECTION_EVENTS_FETCH_WRAPPER',
   coverage:'PARTIAL',observedAt:new Date(now).toISOString(),windowHours:336,
   diagnostics:{reason,tailTruncated:false,invalidEvents:0,unverifiedCollectors:true},
@@ -47,7 +47,7 @@ export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=
  lines.pop(); // incomplete last append, or final empty element
  const rowsTruncated=lines.length>MAX_ROWS;
  if(rowsTruncated)lines=lines.slice(-MAX_ROWS);
- const hosts=new Map();const seen=new Set(),hostEventRequests=new Map();
+ const hosts=new Map();const seen=new Set(),hostEventRequests=new Map(),hostEventStatuses=new Map();
  let invalidEvents=0,duplicateEvents=0;
  for(const line of lines){
   if(!line)continue;
@@ -74,7 +74,9 @@ export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=
    let h=hosts.get(host);
    if(!h){h={host,requests:0,days:new Set(),events:[],last:null,lastSuccessAt:null,endpointIds:new Set(),endpointDays:new Set()};hosts.set(host,h);}
    h.requests+=request.requests;h.days.add(kstDay(at));h.events.push(at);
-   hostEventRequests.set(obj.at+'|'+host,request.requests);
+   const eventKey=obj.at+'|'+host;
+   if(transportEvidence instanceof Map)hostEventStatuses.set(eventKey,hostEventStatuses.has(eventKey)?null:request.statuses);
+   hostEventRequests.set(eventKey,request.requests);
    if(success)h.lastSuccessAt=Math.max(h.lastSuccessAt??0,at);
    if(!h.last||h.last.at<=at)h.last={at,outcome:success&&!failures?'success':failures&&!success?'failure':'mixed',statuses:Object.fromEntries(codes)};
   }
@@ -156,7 +158,17 @@ export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=
     const h=hosts.get(host);if(!h){invalidEndpointEvents++;continue;}
     for(const id of ids)h.endpointIds.add(id);
     h.endpointDays.add(kstDay(at));matched.add(key);endpointEvidenceEvents++;
-    if(!invalid&&accounted===hostEventRequests.get(key)&&record.endpointTrackingOmitted===0)complete.add(key);
+    if(!invalid&&accounted===hostEventRequests.get(key)&&record.endpointTrackingOmitted===0){
+     complete.add(key);
+     // Use only independently reconciled, complete historical HTTP response receipts.
+     // Old NETWORK_ERROR conflated local exceptions: it cannot create/clear a verdict.
+     const expected=hostEventStatuses.get(key);
+     if(transportEvidence instanceof Map&&expected){
+      const sum={};for(const [,row] of entries)for(const [code,n] of Object.entries(row.statuses))sum[code]=(sum[code]??0)+n;
+      const equal=[...new Set([...Object.keys(sum),...Object.keys(expected)])].every(code=>(sum[code]??0)===(expected[code]??0));
+      if(equal)for(const [id,row] of entries)rememberHistoricalHttpResponse(transportEvidence,host+':'+id,row,at);
+     }
+    }
    }
   }
  }
@@ -316,15 +328,31 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
   }
   return map;
  }
+ // A legacy report timestamp is the recorded collection receipt time, not an invented request timestamp.
+ export function rememberHistoricalHttpResponse(evidence,key,row,at){
+  if(!(evidence instanceof Map)||!verdictKey.test(key)||!Number.isSafeInteger(at)||at<=0||
+   !object(row)||!Number.isSafeInteger(row.requests)||row.requests<1||!object(row.statuses))return;
+  const entries=Object.entries(row.statuses);
+  if(entries.some(([code,n])=>!(/^[1-5][0-9]{2}$/.test(code)||['NETWORK_ERROR','PROVIDER_QUOTA_GUARD'].includes(code))||!integer(n))||
+    entries.reduce((n,[,v])=>n+v,0)!==row.requests)return;
+  const positive=entries.filter(([,n])=>n>0);
+  const outcome=positive.some(([code])=>/^[45][0-9]{2}$/.test(code))?'FAILED':
+   positive.every(([code])=>/^2[0-9]{2}$/.test(code)||code==='304')?'OK':'UNKNOWN';
+  if(outcome==='UNKNOWN')return;
+  const old=evidence.get(key);
+  if(!old||at>old.at||(at===old.at&&outcome==='FAILED'))evidence.set(key,{at,outcome});
+ }
  const groupVerdict=values=>values.includes('FAILED')?'failed':values.includes('OK')?'normal':'unknown';
  const counts=values=>({normal:values.filter(v=>v==='normal').length,failed:values.filter(v=>v==='failed').length,
   unknown:values.filter(v=>v==='unknown').length,total:values.length});
- export function buildCommunicationStateProjection(state,hostSnapshot,now=Date.now()){
+ export function buildCommunicationStateProjection(state,hostSnapshot,now=Date.now(),{transportEvidence=null}={}){
   if(!Number.isSafeInteger(now)||state?.communicationVersion!==1||!object(state.communicationSeen)||!object(state.active))
    throw Error('COMMUNICATION_STATE_UNAVAILABLE');
   const groups=new Map([...MONITORED_CALENDAR_SOURCES,...MONITORED_DIRECT_ENDPOINTS].map(id=>[id,[]]));
   const hosts=new Map(),maps=new Map();let invalid=0,unmappedActive=0;
   const keys=new Set([...Object.keys(state.communicationSeen),...Object.keys(state.active)]);
+   const historical=transportEvidence instanceof Map?transportEvidence:new Map();
+   let historicalUsed=0;
   for(const key of keys){
    const match=verdictKey.exec(key),v=state.communicationSeen[key],active=Object.hasOwn(state.active,key);
    if(!match||!PUBLIC_HOST(match[1])){invalid++;if(active)unmappedActive++;continue;}
@@ -349,6 +377,18 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
    if(group)groups.get(group).push(outcome);
    else if(active)unmappedActive++;
   }
+  // The PC's actual verdict (including malformed active entries) always wins for
+  // the same endpoint. Historical evidence only fills never-observed identities;
+  // no mutation of PC state and no recovery of an active failure by another path.
+  for(const [key,v] of historical){
+   if(keys.has(key)||!object(v)||!Number.isSafeInteger(v.at)||v.at>now||now-v.at>WINDOW_MS||!['OK','FAILED'].includes(v.outcome))continue;
+   const match=verdictKey.exec(key);if(!match||!PUBLIC_HOST(match[1])||match[1]==='data.alpaca.markets')continue;
+   const host=match[1];if(!hosts.has(host))hosts.set(host,[]);hosts.get(host).push(v.outcome);
+   const day=new Date(v.at).toISOString().slice(0,10);
+   if(!maps.has(day))maps.set(day,calendarMapping(v.at));
+   const group=maps.get(day).get(key);if(group)groups.get(group).push(v.outcome);
+   historicalUsed++;
+  }
   const roster=Array.isArray(hostSnapshot?.items)?[...new Set(hostSnapshot.items
    .filter(x=>PUBLIC_HOST(x?.host)&&x.host!=='data.alpaca.markets'&&x.observedDays>=2&&x.requests>=2).map(x=>x.host))]:[];
   const api=counts(MONITORED_CALENDAR_SOURCES.map(id=>groupVerdict(groups.get(id))));
@@ -360,7 +400,7 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
   const status=api.failed||(http?.failed??0)?'partial':api.unknown||!http||http.unknown?'unknown':'healthy';
   return {version:1,scope:'monitored-source-endpoints',source:'PC_COMMUNICATION_STATE_V1',
    coverage:'PARTIAL',inventoryVerified:true,limitedCoverage:false,observedAt:new Date(now).toISOString(),
-   api,http,monitored:internal,status,diagnostics:{invalidStateIdentities:invalid,unmappedActive,activeOutsideRoster}};
+   api,http,monitored:internal,status,diagnostics:{invalidStateIdentities:invalid,unmappedActive,activeOutsideRoster,historicalUsed}};
  }
  export function readCommunicationState(base,{fileSystem=fs}={}){
   const file=path.join(path.basename(base)==='pc-writer'?base:path.join(base,'pc-writer'),'data-alert-state.json');
@@ -373,7 +413,9 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
 
 export async function storeLocalApiConnectionHealth(core,base,now=Date.now()){
  const state=readCommunicationState(base);
- const snapshot=buildCommunicationStateProjection(state,buildApiConnectionHealthFromLog(base,now),now);
+ const transportEvidence=new Map();
+ const hostSnapshot=buildApiConnectionHealthFromLog(base,now,{transportEvidence});
+ const snapshot=buildCommunicationStateProjection(state,hostSnapshot,now,{transportEvidence});
  await publicFeedStore(core).writeOutput(API_CONNECTION_HEALTH_KEY,snapshot,now);
  const check=await publicFeedStore(core).readOutput(API_CONNECTION_HEALTH_KEY);
  if(JSON.stringify(check?.body)!==JSON.stringify(snapshot))throw Error('API_CONNECTION_HEALTH_READBACK_FAILED');

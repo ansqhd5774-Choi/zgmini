@@ -15,7 +15,7 @@ test('economic12 hero uses original CNN gauge bands; charts and unrelated gauges
  assert.ok(orb.includes('marketScoreBands ? MARKET_SCORE_GAUGE_BANDS : CNN_GAUGE_BANDS'));
  assert.ok(orb.includes('[0, 25, 40, 50, 60, 75, 100]'));
  const hero=panel.match(/<MarketScoreOrb\b[^>]*\/>/)?.[0]??"";
- assert.ok(hero.includes('comparisonAriaLabel={config.name+" 시장 우호점수 기간별 변화"}'));
+ assert.ok(hero.includes('comparisonAriaLabel={config.name+" 시장 우호점수 기간별 변화"+(inflationDisplayComparisons?" (관측기간 재계산, 당시 저장 점수 아님)":"")}'));
  assert.doesNotMatch(hero,/marketScoreBands=/,"all twelve hero gauges use the original default CNN bands");
  assert.ok(panel.includes('marketScoreBands={id!=="inflation"} emptyLabel='),"chart appearance is not part of this change");
  for(const color of ['#9f2233','#f2555a','#9aa8b6','#58c88a','#15865e'])assert.ok(orb.includes("color: '"+color+"'"));

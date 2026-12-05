@@ -35,7 +35,9 @@ test("market charts span their actual observations while summary periods retain 
   assert.match(src,/const domainChartDays=periodDays/);
   assert.match(src,/CardTrend data=\{trend\}[^\n]*periodDays=\{domainChartDays\}/);
  assert.match(src,/inflationDisplay\?\.reconstructed\?inflationDisplay\.points:domain\?\.trend/);
- assert.match(src,/inflation-backcast-label/);
+ assert.doesNotMatch(src,/inflation-backcast-label|<small[^>]*>과거 재계산/,'no standalone backcast caption in expanded or collapsed cards');
+ assert.match(src,/className="zg-r55-card-visual" title=\{reconstructed\?/,'retain chart provenance without a layout element');
+ assert.match(src,/label=\{reconstructed\?m\.label\+' · 과거 재계산\(PIT 아님\)'/,'retain accessible chart provenance');
 });
 
 test("domain mini charts keep the fixed 0-100 score scale while time spacing is numeric",()=>{

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildIonqFinancialRatios} from '../lib/ionq-financial-ratios.mjs';
+import {buildIonqFinancialRatios,buildIonqBookValuePerShare} from '../lib/ionq-financial-ratios.mjs';
 const src=(accession='A')=>({accession,filed:'2026-11-05'});
 const p=(value,start='2026-07-01',end='2026-09-30',sources=[src()],method='REPORTED')=>({start,end,value,sources,method});
 const s=(id,points,group='quarterly',unit='USD')=>({id,unit,quarterly:[],annual:[],points:[],[group]:points});
@@ -31,4 +31,22 @@ test('two derived inputs require matching annual and nine-month sources',()=>{
  f.series[1].quarterly[0].method='DERIVED_DIFFERENCE';f.series[1].quarterly[0].sources=[src(),src('C')];
  assert.equal(get(buildIonqFinancialRatios(f),'operatingMargin').reason,'FILING_MISMATCH');
  assert.equal(get(buildIonqFinancialRatios(f),'operatingCashFlowMargin').reason,null);
+});
+
+test('book value uses same filing parent equity and closing common shares only',()=>{
+ const equity={...s('parentEquity',[p(4990373000,null)],'points'),kind:'balance'};
+ const closing={...s('balanceShares',[p(408947279,null)],'points','shares'),kind:'balance'};
+ const cover={...s('coverShares',[p(432462651,null)],'points','shares'),kind:'cover'};
+ const h={series:[equity,closing,cover]};
+ const r=buildIonqBookValuePerShare(h);
+ assert.deepEqual(r.count,{total:1,valid:1,missing:0});
+ assert.ok(Math.abs(get(r,'bookValuePerShare','points').value-12.20297396819212)<1e-9);
+ assert.deepEqual(get(r,'bookValuePerShare','points').inputs.map(x=>x.id),['parentEquity','balanceShares']);
+ closing.points[0].sources=[src('B')];
+ assert.equal(get(buildIonqBookValuePerShare(h),'bookValuePerShare','points').reason,'FILING_MISMATCH');
+ closing.points[0].sources=[src()];closing.points[0].value=0;
+ assert.equal(get(buildIonqBookValuePerShare(h),'bookValuePerShare','points').reason,'INVALID_SHARES');
+ assert.equal(get(buildIonqBookValuePerShare({series:[equity,cover]}),'bookValuePerShare','points').reason,'MISSING_INPUT');
+ closing.points[0].value=2;equity.points[0].value=-100;
+ assert.equal(get(buildIonqBookValuePerShare(h),'bookValuePerShare','points').value,-50);
 });
