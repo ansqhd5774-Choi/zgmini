@@ -10,12 +10,12 @@ function runLauncherTests(launchPinnedCore){
   const sep='\\',root='E:\\ZGmini\\projects\\releases\\v1',node='E:\\ZGmini\\runtime\\node.exe';
   const norm=x=>x.replaceAll('/','\\').replace(/\\+$/,'');
   const path={sep,normalize:norm,isAbsolute:x=>typeof x==='string'&&/^[A-Za-z]:\\/.test(x),join:(...x)=>x.join(sep),relative:(a,b)=>b.toLowerCase().startsWith(a.toLowerCase()+sep)?b.slice(a.length+1):'..\\outside'};
-  let selected=root,verified=true,aliases={},calls=[],receipts=[],claims=0;
+  let selected=root,verified=true,aliases={},calls=[],receipts=[],reconciliations=[],claims=0;
   const runtime={platform:'win32',projectsRoot:'E:\\ZGmini\\projects',nodePath:node,execPath:node};
-  const authority={claimSelectedRelease(lane){claims++;return {lane,runId:'run1',fence:1,source:'a'.repeat(40),closureSha256:'b'.repeat(64),executionConfigSha256:'c'.repeat(64),canonicalRoot:selected}},verifyLaunchClaim:()=>verified,recordLaunchOutcome:(c,o)=>receipts.push({c,o})};
+  const authority={claimSelectedRelease(lane){claims++;return {lane,runId:'run1',owner:'owner1',fence:1,source:'a'.repeat(40),closureSha256:'b'.repeat(64),executionConfigSha256:'c'.repeat(64),canonicalRoot:selected}},verifyLaunchClaim:()=>verified,recordLaunchOutcome:(c,o)=>receipts.push({c,o}),reconcileUnverifiedClaim:x=>reconciliations.push(x)};
   const fs={realpathSync:x=>aliases[x]??x,statSync:()=>({isFile:()=>true})};
   const options={lane:'core',runtime,authority,fs,path,spawn:(node,args,options)=>{calls.push({node,args,options});return {status:0}}};
-  return {options,calls,receipts,root,node,aliases,setSelected:v=>selected=v,setVerified:v=>verified=v,claims:()=>claims};
+  return {options,calls,receipts,reconciliations,root,node,aliases,setSelected:v=>selected=v,setVerified:v=>verified=v,claims:()=>claims};
  }
  test('core command exact and cwd pinned',()=>{const s=setup();const r=launchPinnedCore(s.options);check(r.state==='CHILD_EXIT_OBSERVED'&&s.calls[0].args.join('|')===s.root+'\\scripts\\pc-writer\\local-cycle.mjs|--publish'&&s.calls[0].options.cwd===s.root&&s.calls[0].options.shell===false)});
  test('Korea flags preserved',()=>{const s=setup();launchPinnedCore({...s.options,lane:'korea'});check(s.calls[0].args.slice(1).join(' ')==='--publish --korea')});
@@ -33,6 +33,10 @@ function runLauncherTests(launchPinnedCore){
  test('signal leaves unknown',()=>{const s=setup();check(launchPinnedCore({...s.options,spawn:()=>({signal:'SIGTERM',status:null})}).state==='OUTCOME_UNKNOWN')});
  test('receipt failure never retries child',()=>{const s=setup();s.options.authority.recordLaunchOutcome=()=>{throw Error('receipt')};let failed=false;try{launchPinnedCore(s.options)}catch{failed=true}check(failed&&s.calls.length===1)});
  test('pointer moves after pin, old path preserved',()=>{const s=setup();const orig=s.options.authority.claimSelectedRelease;s.options.authority.claimSelectedRelease=l=>{const c=orig(l);s.setSelected('E:\\ZGmini\\projects\\releases\\v2');return c};launchPinnedCore(s.options);check(s.calls[0].options.cwd===s.root)});
+ test('missing owner never spawns and requests reconciliation',()=>{const s=setup(),orig=s.options.authority.claimSelectedRelease;s.options.authority.claimSelectedRelease=l=>({...orig(l),owner:undefined});const r=launchPinnedCore(s.options);check(r.code==='CORE_LAUNCH_CLAIM_INVALID'&&r.state==='CLAIM_UNVERIFIED'&&s.reconciliations.length===1&&s.calls.length===0&&s.claims()===1)});
+ test('malformed identity never loses reconciliation path',()=>{const s=setup(),orig=s.options.authority.claimSelectedRelease;s.options.authority.claimSelectedRelease=l=>({...orig(l),source:'bad'});check(launchPinnedCore(s.options).code==='CORE_LAUNCH_CLAIM_INVALID'&&s.reconciliations.length===1&&s.calls.length===0)});
+ test('claim response loss reconciles once without retry',()=>{const s=setup();let n=0;s.options.authority.claimSelectedRelease=()=>{n++;throw Error('response lost')};const r=launchPinnedCore(s.options);check(r.code==='CORE_LAUNCH_CLAIM_RESPONSE_UNKNOWN'&&s.reconciliations.length===1&&n===1&&s.calls.length===0)});
+ test('reconciliation failure cannot trigger child or retry',()=>{const s=setup();s.options.authority.claimSelectedRelease=()=>null;s.options.authority.reconcileUnverifiedClaim=()=>{throw Error('ledger unavailable')};let failed=false;try{launchPinnedCore(s.options)}catch{failed=true}check(failed&&!s.calls.length)});
  return results;
 }
 for(const r of runLauncherTests(launchPinnedCore))test(r.name,()=>assert.equal(r.pass,true,r.error));
