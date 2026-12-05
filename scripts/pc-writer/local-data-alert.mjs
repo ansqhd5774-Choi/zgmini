@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {save} from './d1.mjs';
-import {readProviderEndpointEvents,safeCommunicationPaths,effectiveCommunicationCounts} from './provider-endpoint-fingerprint.mjs';
+import {readProviderEndpointEvents,safeCommunicationPaths,effectiveCommunicationCounts,logicalCommunicationReceipts} from './provider-endpoint-fingerprint.mjs';
 import {MARKET_COLLECTION_JOBS} from '../../worker/market-collection-jobs.mjs';
 
 const names={macro:'거시경제',macroCredit:'거시 신용',credit:'채권·신용',rates:'금리',supply:'공급',fundFlows:'자금흐름',bisDsr:'부채상환',bisTc:'부채 규모',earnings:'기업실적',consumption:'소비',breadth:'시장 폭',inflation:'물가',employment:'고용',growth:'경기',korea:'한국 시장','fear-greed':'미국 공포·탐욕','market-data':'경제 지표','core-pce':'근원 PCE',publication:'시장 점수 게시',collection:'자료 수집'};
@@ -31,6 +31,8 @@ function loadState(base,now=Date.now()){
   if(Object.keys(state.legacyActive).length)state.events.push({at:now,status:'LEGACY_SCOPE_RETIRED'});
  }
  state.recoveryActive??={};state.communicationSeen??={};state.active??={};
+ if(state.requestCommunication!==undefined&&!plain(state.requestCommunication))throw Error('COMMUNICATION_REQUEST_STATE_INVALID');
+ state.requestCommunication??={};
  return state;
 }
 function writeState(base,state){
@@ -49,6 +51,41 @@ export function classifyCommunication(row){
  if(effective.some(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))))return 'FAILED';
  return row.retryEvidenceIncomplete!==true&&effective.every(([code,n])=>n===0||/^2[0-9]{2}$/.test(code)||code==='304')?'OK':'UNKNOWN';
 }
+// Preserve endpoint projection keys for existing web consumers. Logical
+// receipts only clear the exact same logical request. Legacy unscoped failures
+// remain separately unresolved; a new unrelated success cannot invent recovery.
+function applyLogicalObservation(state,key,row,host){
+ const proof=logicalCommunicationReceipts(row),previous=state.communicationSeen[key],prior=state.requestCommunication[key];
+ if(!proof&&!prior)return null;
+ const at=row.observedAt;
+ if(previous&&at<=previous.at)return {skip:true};
+ const scope=prior??{seen:{},legacy:state.active[key]?{...state.active[key]}:null};
+ if(!scope.seen||typeof scope.seen!=='object'||Array.isArray(scope.seen)||Object.keys(scope.seen).length>128||
+  Object.entries(scope.seen).some(([id,v])=>!/^[a-f0-9]{32}$/.test(id)||!v||!Number.isSafeInteger(v.at)||v.at<1||v.at>at||!['OK','FAILED'].includes(v.outcome)||v.outcome==='FAILED'&&(!Number.isSafeInteger(v.since)||v.since<1||v.since>v.at)))return {skip:true};
+ const sorted=(proof?.requests??[]).slice().sort((a,b)=>a.at-b.at||Number(a.verdict==='FAILED')-Number(b.verdict==='FAILED'));
+ let uncertain=row.retryEvidenceIncomplete===true||row.logicalRequests!==undefined&&!proof;
+ for(const x of sorted){
+  const old=scope.seen[x.id];
+  if(x.verdict==='UNKNOWN'){uncertain=true;continue;}
+  if(old&&(x.at<old.at||x.at===old.at&&old.outcome==='FAILED'))continue;
+  if(!old&&Object.keys(scope.seen).length>=128){uncertain=true;if(x.verdict==='FAILED')scope.legacy={label:host,since:scope.legacy?.since??x.at,lastSeen:x.at,detail:x.detail};continue;}
+  scope.seen[x.id]={at:x.at,outcome:x.verdict,...(x.verdict==='FAILED'?{since:old?.since??x.at,detail:x.detail}:{})};
+ }
+ const residual=proof?proof.residual:row;
+ const residualOutcome=residual.requests?classifyCommunication(residual):null;
+ if(residualOutcome==='FAILED'){
+  const detail=Object.entries(effectiveCommunicationCounts(residual).statuses).filter(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))).map(([code])=>code).join(', ');
+  scope.legacy={label:host,since:scope.legacy?.since??at,lastSeen:at,detail};
+ }else if(residualOutcome==='UNKNOWN')uncertain=true;
+ state.requestCommunication[key]=scope;
+ const failed=Object.values(scope.seen).filter(v=>v.outcome==='FAILED');
+ if(scope.legacy||failed.length){
+  const faults=[...failed,...(scope.legacy?[scope.legacy]:[])];
+  return {outcome:'FAILED',since:Math.min(...faults.map(v=>v.since)),detail:[...new Set(faults.flatMap(v=>String(v.detail??'TIMEOUT').split(', ')))].sort().join(', '),logical:true};
+ }
+ if(uncertain||!sorted.some(x=>x.verdict==='OK')&&residualOutcome!=='OK')return {skip:true};
+ return {outcome:'OK',logical:true};
+}
 // The existing Core/Korea cycle is the state writer; CNN only appends receipts.
 // Unreadable/incomplete logs or no actual observation never imply recovery.
 export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLocalWarning,readLog=readProviderEndpointEvents}={}){
@@ -60,20 +97,24 @@ export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLoc
    for(const [id,row] of Object.entries(routes)){
     if(row.observedAt>now)continue;
     const outcome=classifyCommunication(row);
-    if(outcome!=='UNKNOWN')observations.push({host,id,row,outcome});
+    if(outcome!=='UNKNOWN'||row.logicalRequests!==undefined)observations.push({host,id,row,outcome});
    }
   }
  }
  observations.sort((a,b)=>a.row.observedAt-b.row.observedAt||Number(a.outcome==='FAILED')-Number(b.outcome==='FAILED'));
  let changed=false;const newlyActive=new Set();
- for(const {host,id,row,outcome} of observations){
+ for(const {host,id,row,outcome:rawOutcome} of observations){
   const key=host+':'+id,at=row.observedAt,previous=state.communicationSeen[key];
+  const logical=applyLogicalObservation(state,key,row,host);
+  if(logical?.skip)continue;
+  const outcome=logical?.outcome??rawOutcome;
+  if(outcome==='UNKNOWN')continue;
   if(previous&&(at<previous.at||at===previous.at&&(previous.outcome==='FAILED'||previous.outcome===outcome)))continue;
   state.communicationSeen[key]={at,outcome};
   if(outcome==='FAILED'){
    const detail=Object.entries(effectiveCommunicationCounts(row).statuses).filter(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))).map(([code])=>code).join(', ');
    const old=state.active[key];
-   state.active[key]={label:host,since:old?.since??at,lastSeen:at,detail};
+   state.active[key]={label:host,since:logical?.since??old?.since??at,lastSeen:at,detail:logical?.detail??detail};
    if(!old){state.events.push({key,at,status:'COMMUNICATION_FAILED'});newlyActive.add(key);changed=true;}
   }else if(state.active[key]){
    delete state.active[key];newlyActive.delete(key);
