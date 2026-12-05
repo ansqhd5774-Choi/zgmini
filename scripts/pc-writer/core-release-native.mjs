@@ -97,6 +97,7 @@ export function markPinnedCycleOrigin(origin){
  if(!pendingPin)return;
  need(origin?.status==='PASS','CORE_RELEASE_REGISTERED_TASK_ORIGIN_REQUIRED');
  const record=json(LOCK);need(record.pid===process.pid&&record.runId===pendingPin.runId,'CORE_RELEASE_CLAIM_DRIFT_STOP');
+ pendingPin.nativeOriginVerified=true;
  fs.writeFileSync(LOCK,JSON.stringify({...record,nativeOriginVerified:true}));
 }
 export function cycleOwnerAlive(record){
@@ -137,3 +138,11 @@ export async function runNativeCoreEntry(){
  process.exitCode=result.state==='CHILD_EXIT_OBSERVED'?result.exitCode:1;
 }
 if(process.argv[1]&&equal(process.argv[1],self)&&equal(self,ENTRY))await runNativeCoreEntry();
+
+// Core-only result provenance; business failure is retained independently of lineage.
+export function coreCompletionLineage(collectionOutput,writerOutput,cycleId,source){
+ const parse=x=>{try{const text=Buffer.isBuffer(x)?x.toString('utf8'):String(x??'');if(Buffer.byteLength(text)>2_000_000)return null;return JSON.parse(text.trim().split(/\r?\n/).at(-1));}catch{return null;}};
+ const collection=parse(collectionOutput),writer=parse(writerOutput);
+ const linked=collection?.coreCycleId===cycleId&&writer?.coreCycleId===cycleId&&writer?.source===source;
+ return {status:linked?'VERIFIED':'UNVERIFIED',coreCycleId:cycleId,collection:{coreCycleId:collection?.coreCycleId??null,at:collection?.at??null,status:collection?.status??null},writer:{coreCycleId:writer?.coreCycleId??null,at:writer?.at??null,source:writer?.source??null,status:writer?.status??null,mode:writer?.mode??null},allBusinessDataVerified:linked&&collection.status==='COMPLETE'&&writer.status==='VERIFIED'};
+}
