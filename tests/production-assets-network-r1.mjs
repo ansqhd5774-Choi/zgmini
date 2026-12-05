@@ -73,7 +73,9 @@ try{
      return {width:box.width,height:box.height,top:box.top,bottom:box.bottom,left:box.left,right:box.right,scales,chartPaths:chart?.querySelectorAll('svg path[d]').length??0,overflow:el.scrollWidth-el.clientWidth};
     });
     assert(metrics.chartPaths>0,'chart still rendered');
-    assert(metrics.scales.length>0,'score scale visible');
+    // Existing responsive contract hides both score scales on narrow cards.
+    if(viewport.width>=960)assert(metrics.scales.length>0,'desktop score scale visible');
+    else assert.equal(metrics.scales.length,0,'mobile score scales intentionally hidden');
     assert(metrics.scales.every(s=>s.top>=metrics.top-2&&s.bottom<=metrics.bottom+2&&s.left>=metrics.left-2&&s.right<=metrics.right+2),'scale within card');
     assert(metrics.overflow<=2,'no horizontal card overflow');
     const record={viewport:viewport.width,expanded,score:domain.score,captionAbsent:true,...metrics};
