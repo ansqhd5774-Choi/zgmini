@@ -126,12 +126,12 @@ function officialGapCalculation(pending,asOf){
 }
 
 export function hasOfficialConsumptionGap(pending,asOf){return Boolean(officialGapCalculation(pending,asOf));}
-export function projectOfficialConsumptionGapDisplay(pending,asOf){
+export function projectOfficialConsumptionGapDisplay(pending,asOf,accepted=null){
  const result=officialGapCalculation(pending,asOf);
- return result?projectGapCalculation(pending,asOf,result):null;
+ return result?projectGapCalculation(pending,asOf,result,accepted):null;
 }
 // Retain acquisition clocks; never promote pending data or renew timestamps.
-function projectGapCalculation(pending,asOf,result){
+function projectGapCalculation(pending,asOf,result,accepted=null){
  try{
   const {sourceVersion,...input}=pending.body;
   const groups=['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency'];
@@ -144,6 +144,35 @@ function projectGapCalculation(pending,asOf,result){
    sourceStoredAt:pending.storedAt,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false,
    factors:result.indicators.slice(0,13).map(f=>({id:f.id,score:f.score,status:f.status,observationDate:f.observationDate,availableAt:actualAvailableAt(input,f,asOf)})),
    trend:result.trend.map(({date,value,status})=>({date,value,status}))};
+  // The prior accepted score is distinct from the current-vintage historical curve.
+  // Reuse its original evaluation date; never turn it into a current aggregate.
+  if(accepted&&Number.isSafeInteger(accepted.storedAt)&&accepted.storedAt<=pending.storedAt){
+   try{
+    const {sourceVersion:acceptedVersion,...acceptedPayload}=accepted.body;
+    const evaluatedAsOf=new Date(accepted.storedAt).toISOString().slice(0,10);
+    const prior=acceptedVersion==='CONSUMPTION_R5:'+createHash('sha256').update(JSON.stringify(acceptedPayload)).digest('hex')
+      ?calculateConsumptionR5(accepted.body,{asOfDate:evaluatedAsOf}):null;
+    if(prior?.status==='READY'&&prior.updatedAt==='2026-09-01'&&validScore(prior.score)&&
+     prior.missingFactors.length===0&&cutoff-Date.parse(prior.updatedAt)<=120*86400000)
+     x.lastAccepted={date:prior.updatedAt,score:prior.score,sourceStoredAt:accepted.storedAt,evaluatedAsOf};
+   }catch{/* optional prior score unavailable; keep the verified gap display */}
+  }
+  // A preceding real observation bounds the missing first month. Calculate
+  // using the same pending vintage and actual previous PCE release cutoff.
+  if(x.lastAccepted){
+   try{
+    const latest=x.trend.findLast(p=>p.status==='READY'&&validScore(p.value));
+    const release=input.series?.realPce?.filter(p=>p.observationDate===latest?.date)??[];
+    if(latest?.date==='2026-09-01'&&release.length===1&&validDay(release[0].availableDate)&&release[0].availableDate<=asOf){
+     const previous=calculateConsumptionR5(pending.body,{asOfDate:release[0].availableDate});
+     const first=previous.trend[0],overlap=previous.trend.slice(1);
+     if(previous.updatedAt===latest.date&&first?.date==='2025-09-01'&&first.status==='READY'&&validScore(first.value)&&
+      overlap.length===12&&x.trend.length===13&&overlap.every((p,i)=>{
+       const q=x.trend[i];return p.date===q.date&&p.status===q.status&&(p.value===null?q.value===null:validScore(p.value)&&validScore(q.value)&&Math.abs(p.value-q.value)<1e-7);
+      }))x.boundary={date:first.date,value:first.value,status:first.status};
+    }
+   }catch{/* no unbounded line extension */}
+  }
   return verifiedConsumptionGapDisplay({id:'consumption',methodologyVersion:CONSUMPTION_R5,status:'PARTIAL',score:null,
    asOfDate:asOf,updatedAt:null,freshness:null,trend:[],indicators:[],missingFactors:['R5_COLLECTION_STALE',R5_OFFICIAL_GAP],
    consumptionDisplay:x},asOf)?x:null;
@@ -164,7 +193,7 @@ export async function loadStoredConsumptionR5(db,{asOf}={}){
    let pending;try{pending=await marketOperationalStore(db).readInput('consumption-r5-pending');}catch{return stale;}
    const gap=officialGapCalculation(pending,asOf);
    if(!gap)return stale;
-   const consumptionDisplay=projectGapCalculation(pending,asOf,gap);
+   const consumptionDisplay=projectGapCalculation(pending,asOf,gap,input);
    return {...stale,missingFactors:['R5_COLLECTION_STALE',R5_OFFICIAL_GAP],...(consumptionDisplay?{consumptionDisplay}:{})};
   }
   const result=calculateConsumptionR5(input.body,{asOfDate:asOf});
