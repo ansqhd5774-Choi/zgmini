@@ -50,6 +50,12 @@ try{
    stylesheetCount=await page.locator('link[rel=stylesheet]').count();
   }catch(e){error=String(e.message).slice(0,240);}
   if(route==='/'&&error===null){
+   // Use the same real first-visit dismissal as the existing W05/W04 production checks.
+   const intro=page.locator('#zg-about-intro-dialog');
+   if(await intro.isVisible()){
+    await intro.getByRole('button',{name:'닫기',exact:true}).click();
+    await intro.waitFor({state:'hidden',timeout:10000});
+   }
    const card=page.locator('article.zg-r55-card').filter({has:page.locator('a[href="/economic-indicators/inflation/"]')});
    const response=await context.request.get(ORIGIN+'/api/market-score',{timeout:35000,headers:{accept:'application/json','cache-control':'no-cache'}});
    assert.equal(response.status(),200);
