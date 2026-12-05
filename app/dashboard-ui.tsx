@@ -378,7 +378,6 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
            :<div className="zg-r55-card-spark-empty" aria-label={`${m.label} 추이 데이터 없음`}>—</div>}
          </div>
         </div>
-        {reconstructed&&<small data-testid="inflation-backcast-label" style={{fontSize:10,color:'var(--zg-text-meta,#a8bcd0)'}}>과거 재계산 · PIT 아님</small>}
         <div className="zg-r55-card-wide-scale"><ScoreScale score={score} label={`${m.label} 점수`} color={score===null?'#64748b':scoreColor(score)}/></div>
         <div className="zg-r55-scale-labels" aria-hidden="true"><span>0</span><span>50</span><span>100</span></div>
 
