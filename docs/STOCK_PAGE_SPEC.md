@@ -151,6 +151,10 @@ D096 — PR #2005 Main 294df0aa38a315682378e3693a1004c3e9095b0b push 5/5 PASS (N
 
 D097 — #5987 actual Cloudflare GET PASS https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5987#issuecomment-7429897204, Run47465344734 seat3, exact result blob dfac9f20862608201ff7f78c759cbc009e4c35d2, request pc-1883-ionq-balance-deployment-readonly-20261205-01, execution f26d3c07ee4db79270659e4b048592904bbf6537, SUMMARY_ONLY. #5987 closed completed. D096 exact Main build official check and real SEO health retained. Active Version IDs and individual IONQ rendered/interactive state not disclosed, no further identical GET replay. Existing W06 fixed scope cannot verify IONQ. No new workflow or paid browser; separate next independently grounded feature can proceed. Balance75%, whole30% verified floor.
 
+## D098 — 기존 SEC 자료 기반 주당순자산 후보 (2026-12-05 KST)
+
+D098 — 기존 공개 SEC 재무자료 기반 주당순자산(BPS) 표시 후보. #5911 retained exact blob 8407b87c41067a468785d315757dbaa085f0d466: 지배기업 주주자본 / 결산일 보통주 발행주식 수, 동일 기준일·동일 공시 accession/filed·REPORTED only, 분모 양의 안전 정수, 음수 자본 보존. 12 기준일 중 9 valid 후보, 3 mismatch (2023-12-31/2024-03-31/2024-06-30) null; 최신 2026-09-30 4990373000/408947279=12.20297396819212 USD/share, 전년 6.988313488234958. 공시 표지 주식 수 제외. 시장 P/B, 주가, 자체 점수, 가격 역산 가능 출력 없음. PR #2010 https://github.com/ansqhd5774-Choi/zgmini/pull/2010 draft branch codex/stock-ionq-book-value-20261205 head f9a416bfaad9b17e9a24832f206ae346228cc7c8, 4파일(기존 ratio helper 및 test, 기존 차트 및 SSR test), 기존 5개 ratio와 레이아웃 유지, BPS USD/share 단위 및 계산값 표시. 새로운 세부 표시 항목은 기존 허용 메뉴의 개발 후보이며 사용자 별도 디자인 확정 아님. #5991 https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5991 request pc-1883-ionq-book-value-20261205-01, retained #5911, check 12 points. actual result pending; Secret47466101632 PASS, Node47466101606 CodeQL47466101752 in_progress. Next actual result 9/12 and reasons/values vs independent calculation, exact CI, then merge. No external calls, new DB writes, Writer/Controller/schedule changes. BPS 2/4(50%), overall30% verified floor; #5974 separate.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
