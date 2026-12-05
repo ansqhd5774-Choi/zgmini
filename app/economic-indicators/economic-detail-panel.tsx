@@ -6,6 +6,7 @@ import {economicDetailById,type EconomicDomainId} from "../../lib/economic-detai
 import {liquidityStoredScoreComparisons} from "../../worker/projection-builders/liquidity-stored-history.mjs";
 import {economicOneYearChart} from "../../lib/economic-trend-chart-r60.mjs";
 import {verifiedEconomicInflationScore,verifiedEconomicInflationChart,inflationChartDisplay} from '../../lib/economic-inflation-stored-display-r4.mjs';
+import {INFLATION30_BACKCAST_POLICY} from '../../lib/market-score/inflation30-v1.mjs';
 import {verifiedEconomicEmploymentScore,verifiedEconomicEmploymentChart,isEconomicEmploymentChartCurrent} from '../../lib/economic-employment-stored-display-r4.mjs';
 import {verifiedEconomicRateScore,verifiedEconomicRateChart,isEconomicRateChartCurrent} from '../../lib/economic-rate-stored-display-r4.mjs';
 import {verifiedEconomicCreditScore,verifiedEconomicCreditChart,isEconomicCreditChartCurrent} from '../../lib/economic-credit-stored-display-r4.mjs';
@@ -196,8 +197,8 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
   const start=new Date(latest+"T00:00:00Z");start.setUTCFullYear(start.getUTCFullYear()-1);
   return history.filter(p=>p.label>=start.toISOString().slice(0,10));
  },[history]);
- // Keep published null dates only in the visual series; saved-value history
- // remains unchanged for approved period-score comparisons.
+ // Keep saved-value history unchanged. Only W01's validated display policy
+ // uses its own historical series for the detail comparisons.
  const chart:MarketFearGreedChartPoint[]=useMemo(()=>id==="inflation"?inflationDisplay.points:id==="employment"?employmentChart:id==="rates"?rateChart:id==="credit"?creditChart:id==="growth"?growthChart:id==="consumption"?consumptionChart:id==="earnings"?earningsChart:id==="liquidity"?liquidityChart:id==="fundFlows"?fundFlowChart:id==="breadth"?breadthChart:id==="dollarFx"?dollarFxChart:id==="commodities"?commodityChart:economicOneYearChart(domain?.trend),[id,inflationDisplay,inflationChart,employmentChart,rateChart,creditChart,growthChart,consumptionChart,earningsChart,liquidityChart,fundFlowChart,breadthChart,dollarFxChart,commodityChart,domain?.trend]);
  const last=chart.findLast(point=>validScore(point.score));
  const latestPoint:MarketFearGreedChartValidPoint|null=last&&validScore(last.score)?{date:last.date,score:last.score}:null;
@@ -205,11 +206,14 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const axisTicks=chart.filter((_,i)=>i===0||i===chart.length-1||i%Math.max(1,Math.floor(chart.length/6))===0).map(p=>p.date);
  const lastSavedHistory=history.at(-1)??null;
  const periodSourceMismatch=Boolean(score!==null&&lastSavedHistory&&Math.abs(lastSavedHistory.value-score)>1e-6);
+ const inflationDisplayComparisons=id==="inflation"&&inflationDisplay.policy===INFLATION30_BACKCAST_POLICY;
  const computed=liquidityStoredScoreComparisons(history,lastSavedHistory?.label??"",score);
+ const displayHistory=inflationDisplayComparisons?normalizeTrend(inflationDisplay.points):[];
+ const displayPeriods=inflationDisplayComparisons?liquidityStoredScoreComparisons(displayHistory,displayHistory.at(-1)?.label??"",score):null;
  // Explicit stored comparisons take priority; derive missing slots ONLY from an
  // actually matching current score and saved historical observations.
  const producer=domain?.scoreComparisons;
- const periods={
+ const periods=displayPeriods??{
   week:producer?.week??computed.week,
   month:producer?.month??computed.month,
   threeMonth:producer?.threeMonth??computed.threeMonth,
@@ -242,15 +246,17 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const observed=dated(domain?.observationDate)?domain.observationDate:null;
  const v9Delta=v9&&finite(domain?.scoreChange)?domain.scoreChange:null;
  const publicNote=v11?"저장 평가 · V11":v9?"저장 평가 · V9":id==="rates"?domain?.modelVersion??"공개 저장 결과":domain?.methodologyVersion??"공개 저장 결과";
+ const lastAccepted=id==='consumption'?verifiedConsumptionGapDisplay(domain,payload?.asOfDate)?.lastAccepted??null:null;
+ const displayScore=score??lastAccepted?.score??null;
  const color=tone(score);
  return <div className="economic-detail-page" data-economic-domain={id} style={{"--econ-accent":color} as CSSProperties}>
   <section className="cnn-reference-panel fg-card fg-shared-shell inflation-target-card economic-target-card" data-testid={"economic-"+id+"-hero"} aria-busy={loading} data-market-state={loading?"loading":score===null?"unavailable":"ready"} data-history-alignment={score===null?"unavailable":!lastSavedHistory?"missing":periodSourceMismatch?"mismatch":"matched"}>
-   <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI ECONOMIC DETAIL" title={"미국 "+config.name} description="저장된 시장 점수 기준" dateLabel="데이터 기준일" date={dateLabel(date)} source={publicNote}/></div>
+   <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI ECONOMIC DETAIL" title={"미국 "+config.name} description="저장된 시장 점수 기준" dateLabel={lastAccepted?"점수 관측일":"데이터 기준일"} date={dateLabel(lastAccepted?.date??date)} source={publicNote}/></div>
    <div className="fg-content-slot">
-    <div className="fg-score-slot"><MarketScoreOrb score={loading||score===null?"—":score.toFixed(1)} state={loading?"확인 중":stage(score)} variant="hero" comparisonItems={comparisons} comparisonAriaLabel={config.name+" 시장 우호점수 기간별 변화"}/>{v9&&score!==null&&<div className="economic-v9-status" data-testid="breadth-v9-update"><span>{v9Pending?"집계 중":"자료 반영"} · 관측 {dateLabel(observed)}</span>{v9Delta!==null&&Math.abs(v9Delta)>0.0000001&&<strong data-move={v9Delta>0?"up":"down"}>{v9Delta>0?"▲":"▽"}{Math.abs(v9Delta).toFixed(1)}</strong>}</div>}</div>
+    <div className="fg-score-slot"><MarketScoreOrb score={loading||displayScore===null?"—":displayScore.toFixed(1)} state={loading?"확인 중":lastAccepted?"직전 정상 유지":stage(score)} variant="hero" comparisonItems={comparisons} comparisonAriaLabel={config.name+" 시장 우호점수 기간별 변화"+(inflationDisplayComparisons?" (관측기간 재계산, 당시 저장 점수 아님)":"")}/>{v9&&score!==null&&<div className="economic-v9-status" data-testid="breadth-v9-update"><span>{v9Pending?"집계 중":"자료 반영"} · 관측 {dateLabel(observed)}</span>{v9Delta!==null&&Math.abs(v9Delta)>0.0000001&&<strong data-move={v9Delta>0?"up":"down"}>{v9Delta>0?"▲":"▽"}{Math.abs(v9Delta).toFixed(1)}</strong>}</div>}</div>
     <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart data={chart} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} gapGuides={id==="consumption"||id==="inflation"?consumptionGapGuides(chart):undefined} showIsolatedPoints={id==="consumption"||id==="inflation"} showLatestPointTouchTooltip={id==="employment"} showExtrema={chart.filter(point=>validScore(point.score)).length>=3} instanceKey={"economic-"+id} gradientId={"economic-"+id+"-fill"} color={color} formatTooltipLabel={dateLabel} marketScoreBands={id!=="inflation"} emptyLabel={loading?"불러오는 중":"저장된 점수 이력 없음"}/></div></div></MarketTrendFrame>
    </div>
-   <div className="fg-footer-slot"><div className="cnn-panel-note"><span>{v9?"관측 기준":"차트 원칙"}</span><strong>{id==="consumption"&&verifiedConsumptionGapDisplay(domain,payload?.asOfDate)?"과거 재계산(PIT 아님) · 최신 종합점수 결측":id==="inflation"&&inflationDisplay.reconstructed?`과거 재계산 · ${dateLabel(inflationDisplay.calculatedAt)} 자료 기준(PIT 아님) · 기간 비교는 실제 저장 점수만`:v9?`${dateLabel(date)} 기준 · ${dateLabel(observed)} 관측 점수${v9Pending?" 유지 · 신규 자료 반영 시 갱신":""}`:periodSourceMismatch&&lastSavedHistory&&score!==null?`현재 ${score.toFixed(1)}점(${dateLabel(date)}) · 이력 마지막 ${lastSavedHistory.value.toFixed(1)}점(${dateLabel(lastSavedHistory.label)}) · ${hasVerifiedPeriodComparisons?"기간 비교는 검증된 별도 저장 점수 기준":"서로 달라 기간별 비교 보류"}`:lastSavedHistory?`저장 이력 마지막 ${dateLabel(lastSavedHistory.label)} · 확인된 비교기간만 표시`:"저장 점수 이력 없음 · 비교 불가 기간은 —"}</strong></div></div>
+   {!(id==="inflation"&&inflationDisplay.reconstructed)&&<div className="fg-footer-slot"><div className="cnn-panel-note"><span>{v9?"관측 기준":"차트 원칙"}</span><strong>{id==="consumption"&&verifiedConsumptionGapDisplay(domain,payload?.asOfDate)?("관측기간 재계산, 당시 저장 점수 아님 · 최신 종합점수 결측"+(lastAccepted?" · 직전 정상 점수 유지":"")):v9?`${dateLabel(date)} 기준 · ${dateLabel(observed)} 관측 점수${v9Pending?" 유지 · 신규 자료 반영 시 갱신":""}`:periodSourceMismatch&&lastSavedHistory&&score!==null?`현재 ${score.toFixed(1)}점(${dateLabel(date)}) · 이력 마지막 ${lastSavedHistory.value.toFixed(1)}점(${dateLabel(lastSavedHistory.label)}) · ${hasVerifiedPeriodComparisons?"기간 비교는 검증된 별도 저장 점수 기준":"서로 달라 기간별 비교 보류"}`:lastSavedHistory?`저장 이력 마지막 ${dateLabel(lastSavedHistory.label)} · 확인된 비교기간만 표시`:"저장 점수 이력 없음 · 비교 불가 기간은 —"}</strong></div></div>}
   </section>
   <section className="economic-beginner" data-testid={"economic-"+id+"-guide"}>
    <p className="cnn-eyebrow">BEGINNER GUIDE</p>
@@ -258,7 +264,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
    <div className="economic-beginner-grid">
     <article><h3>01 · 점수가 높으면 무조건 주가가 오르나요?</h3><p>아니요. {config.reading} 시장 점수는 확률이나 매매 신호가 아닙니다.</p></article>
     <article><h3>02 · 어떤 지표를 함께 확인해야 하나요?</h3><p>{config.description} 서로 다른 지표의 관측 주기와 결측 상태도 확인하세요.</p></article>
-    <article><h3>03 · 과거 점수와 오늘 점수가 다른 이유는?</h3><p>{id==="inflation"&&inflationDisplay.reconstructed?"과거 재계산은 최신 저장 원자료의 관측기간 기준으로 산출합니다. 당시 발표값만 사용한 PIT 점수가 아니며, 실제 저장 점수는 우선 보존합니다.":"과거 차트는 실제로 저장된 관측 점수만 표시합니다. 관측일·저장일·현재 평가일은 서로 다르며, 과거 자료가 개정될 수 있습니다."}</p></article>
+    <article><h3>03 · 과거 점수와 오늘 점수가 다른 이유는?</h3><p>{id==="inflation"&&inflationDisplay.reconstructed?"관측일·저장일·현재 평가일은 서로 다르며, 과거 자료가 개정될 수 있습니다.":"과거 차트는 실제로 저장된 관측 점수만 표시합니다. 관측일·저장일·현재 평가일은 서로 다르며, 과거 자료가 개정될 수 있습니다."}</p></article>
     <article><h3>04 · 숫자 대신 ‘—’가 표시되는 이유는?</h3><p>검증된 비교 기간의 점수나 공식 발표일이 확보되지 않았다는 뜻입니다. 0점이나 변동 없음으로 해석하지 마세요.</p></article>
    </div>
   </section>

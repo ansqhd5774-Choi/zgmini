@@ -41,7 +41,8 @@ test('the mini curve joins only verified existing points and cannot invent a lin
 
 test('dashboard cards use the selected composite period and real observations',()=>{
  assert.match(ui,/const domainChartDays=periodDays/);
- assert.match(ui,/const displayTrend=inflationDisplay\?\.reconstructed\?inflationDisplay\.points:domain\?\.trend/);
+ assert.match(ui,/const gap=id==='consumption'\?verifiedConsumptionGapDisplay\(domain,domain\?\.asOfDate\):null/);
+ assert.match(ui,/const displayTrend=gap\?\.trend\?\?\(inflationDisplay\?\.reconstructed\?inflationDisplay\.points:domain\?\.trend\)/);
  assert.match(ui,/displayTrend,market\?\.updatedAt\),domainChartDays,\{includeBoundaryCarry:false\}/);
  assert.match(ui,/CardTrend data=\{trend\}[^\n]*periodDays=\{domainChartDays\}/);
  assert.match(ui,/\[market\?\.domains,market\?\.updatedAt,periodDays\]/,'all 12 trends recompute on period selection');

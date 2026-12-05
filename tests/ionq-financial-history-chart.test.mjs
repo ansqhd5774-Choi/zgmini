@@ -47,3 +47,16 @@ test('existing chart selector gains only available ratio series with exact value
  assert.match(ratioHtml,/공시 자료 기반 계산/);assert.match(ratioHtml,/url\(#ionq-derived-bar\)/);
  assert.doesNotMatch(ratioHtml,/전년 동기 대비/);
 });
+
+test('book value uses USD per share in existing selector and derived chart',()=>{
+ const p=(value)=>({start:null,end:'2026-09-30',value,method:'REPORTED',sources:[{...source,accession:'0001193125-26-449829',filed:'2026-11-05',form:'10-Q',value,start:null,end:'2026-09-30'}]});
+ const s=(id,value,unit)=>({id,unit,kind:'balance',quarterly:[],annual:[],cumulative:[],points:[p(value)]});
+ const history={anchor:{periodEnd:'2026-09-30',filed:'2026-11-05'},series:[s('parentEquity',4990373000,'USD'),s('balanceShares',408947279,'shares')]};
+ const b=mod.exports.historyWithRatios(history).find(x=>x.id==='bookValuePerShare');
+ assert.equal(b.unit,'USD/shares');assert.equal(b.points[0].method,'CALCULATED_RATIO');assert.equal(b.points[0].sources.length,1);
+ const selectedModule={exports:{}},req=createRequire(file);let first=true;
+ new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>id==='react'?{...React,useState:v=>{const init=first?'bookValuePerShare':v;first=false;return React.useState(init);}}:req(id),selectedModule,selectedModule.exports);
+ const html=renderToStaticMarkup(React.createElement(selectedModule.exports.default,{history}));
+ assert.match(html,/주당순자산/);assert.match(html,/12\.2 USD\/주/);assert.match(html,/지배기업 주주자본 ÷ 결산일 발행주식 수/);assert.doesNotMatch(html,/× 100/);
+ assert.match(html,/url\(#ionq-derived-bar\)/);
+});
