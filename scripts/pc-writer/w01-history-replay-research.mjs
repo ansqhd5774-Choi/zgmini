@@ -15,8 +15,39 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const LEGACY={corePce:'PCEPILFE',coreCpi:'CPILFESL',cpi:'CPIAUCSL',inflationExpectations:'EXPINF5YR',headlinePce:'PCEPI'};
 const PIT={'1':'MCOILWTICO','12':'CES0500000003','13':'ECIALLCIV','14':'PRS85006111','19':'IREXFUELS'};
 const validTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+
+const allowedPartial=new Set(['22','23','28']);
+const finiteScore=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=100;
+function partialCandidate(r){
+ if(r?.methodologyVersion!=='CM_INFLATION_30_V2'||!['READY','PARTIAL'].includes(r.status)||!Array.isArray(r.indicators)||r.indicators.length!==30||!Array.isArray(r.missingFactors))return null;
+ let total=0,coverage=0;const seen=new Set(),missing=[];
+ for(const row of r.indicators){
+  if(!row||!Object.hasOwn(INFLATION30_WEIGHTS,row.id)||seen.has(row.id)||row.weight!==INFLATION30_WEIGHTS[row.id]/100)return null;
+  seen.add(row.id);
+  if(row.score===null){missing.push(row.id);continue;}
+  if(!finiteScore(row.score))return null;
+  coverage+=INFLATION30_WEIGHTS[row.id];total+=row.score*INFLATION30_WEIGHTS[row.id];
+ }
+ if(r.missingFactors.length!==missing.length||new Set(r.missingFactors).size!==missing.length||missing.some(id=>!r.missingFactors.includes(id)))return null;
+ if(!missing.length)return r.status==='READY'&&finiteScore(r.score)&&Math.abs(r.score-total/100)<1e-9?{value:r.score,coverage,missing}:null;
+ if(r.status!=='PARTIAL'||r.score!==null||coverage<90||missing.some(id=>!allowedPartial.has(id)))return null;
+ return {value:total/coverage,coverage,missing};
+}
+const band=s=>s<25?0:s<40?1:s<60?2:s<75?3:4;
+function masked(r,ids){
+ const indicators=r.indicators.map(x=>ids.includes(x.id)?{...x,score:null}:x);
+ return {...r,status:'PARTIAL',score:null,missingFactors:ids,indicators};
+}
+function summarizeStress(xs){
+ if(!xs.length)return {count:0};
+ const ds=xs.map(x=>Math.abs(x.delta));
+ return {count:xs.length,meanAbs:ds.reduce((a,b)=>a+b,0)/ds.length,maxAbs:Math.max(...ds),bandChanges:xs.filter(x=>x.bandChanged).length};
+}
+
 export async function replayW01History(root,asOf,{observationPeriodResearch=false}={}){
- const now=Date.parse(asOf+'T23:59:59.999Z'),first='2025-12-04';
+ const now=Math.min(Date.now(),Date.parse(asOf+'T23:59:59.999Z')),start=new Date(asOf+'T00:00:00Z');
+ start.setUTCFullYear(start.getUTCFullYear()-1);
+ const first=start.toISOString().slice(0,10);
  const native=new DatabaseSync(path.join(root,'storage','core.sqlite'),{readOnly:true});
  let stage='BEGIN';
  const histories={},current={},warnings={},remember=row=>{
@@ -132,18 +163,48 @@ export async function replayW01History(root,asOf,{observationPeriodResearch=fals
     });
     return {...row,observations};
    };
-   const days=[],missingCounts={},failedDays=[];
+   const days=[],missingCounts={},failedDays=[],candidateDays=[],reasonCounts={},coverageDays={},stress1=[],stress9=[];
+   let normalizeMs=0,resolverMs=0,completeMismatch=0,exceptions=0,rejected=0;
    const original=normalizeInflation30InputsV2({sources:latest,asOf,now}).result;
+   const startLoop=performance.now();
    for(let t=Date.parse(first+'T00:00:00Z');t<=Date.parse(asOf+'T00:00:00Z');t+=86400000){
     const date=new Date(t).toISOString().slice(0,10);
     const clipped=Object.fromEntries(allIds.filter(id=>latest[id]).map(id=>[id,clip(latest[id],id,date)]));
     try{
-     const c=normalizeInflation30InputsV2({sources:clipped,asOf,now});
-     if(c.result.status==='READY')days.push({date,score:c.result.score});
-     else{failedDays.push({date,missing:c.result.missingFactors});for(const id of c.result.missingFactors)missingCounts[id]=(missingCounts[id]??0)+1;}
-    }catch{failedDays.push({date,missing:['CALCULATION_ERROR']});}
+     const n0=performance.now(),c=normalizeInflation30InputsV2({sources:clipped,asOf,now});
+     normalizeMs+=performance.now()-n0;
+     const r=c.result,r0=performance.now(),p=partialCandidate(r);
+     resolverMs+=performance.now()-r0;
+     if(r.status==='READY'){
+      days.push({date,score:r.score});
+      if(!p||p.value!==r.score)completeMismatch++;
+      for(const [ids,xs] of [[['28'],stress1],[['22','23','28'],stress9]]){
+       const m=partialCandidate(masked(r,ids));
+       if(m)xs.push({delta:m.value-r.score,bandChanged:band(m.value)!==band(r.score)});
+      }
+     }else{
+      failedDays.push({date,missing:r.missingFactors,reasons:c.reasons});
+      for(const id of r.missingFactors){
+       missingCounts[id]=(missingCounts[id]??0)+1;
+       const reason=id+':'+(c.reasons[id]??'UNSPECIFIED');
+       reasonCounts[reason]=(reasonCounts[reason]??0)+1;
+      }
+     }
+     if(p){
+      coverageDays[p.coverage]=(coverageDays[p.coverage]??0)+1;
+      candidateDays.push({date,score:p.value,coverage:p.coverage,missing:p.missing});
+     }else{rejected++;candidateDays.push({date,score:null,coverage:null});}
+    }catch{exceptions++;failedDays.push({date,missing:['CALCULATION_ERROR']});candidateDays.push({date,score:null,coverage:null});}
    }
-   return {contract:'RESEARCH_ONLY_CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT',publicationAllowed:false,asOf,sourceCount:Object.keys(latest).length,originalCurrentStatus:original.status,originalCurrentScore:original.score,slots:366,validCount:days.length,firstValid:days[0]?.date??null,lastValid:days.at(-1)?.date??null,days,missingCounts,failedDays,warnings,checks:[1],operationalWrites:0};
+   const loopMs=performance.now()-startLoop,valid=candidateDays.filter(p=>finiteScore(p.score));
+   const periods={week:[7,7],month:[30,14],threeMonth:[90,21],sixMonth:[180,30],year:[365,45]};
+   const comparisons={};
+   for(const [key,[lag,tolerance]] of Object.entries(periods)){
+    const target=new Date(Date.parse(asOf+'T00:00:00Z')-lag*86400000).toISOString().slice(0,10);
+    const previous=valid.filter(p=>p.date<=target).at(-1);
+    comparisons[key]=previous&&Date.parse(target)-Date.parse(previous.date)<=tolerance*86400000&&finiteScore(original.score)?{date:previous.date,delta:Math.round((original.score-previous.score)*10)/10,coverage:previous.coverage}:null;
+   }
+   return {contract:'RESEARCH_ONLY_PARTIAL_BACKCAST_NOT_PIT',publicationAllowed:false,asOf,sourceCount:Object.keys(latest).length,originalCurrentStatus:original.status,originalCurrentScore:original.score,slots:candidateDays.length,baselineValid:days.length,candidateValid:valid.length,coverageDays,missingCounts,reasonCounts,completeMismatch,exceptions,rejected,first:valid[0]?.date??null,last:valid.at(-1)?.date??null,current:candidateDays.at(-1),comparisons,stress:{missing1:summarizeStress(stress1),missing9:summarizeStress(stress9)},timing:{loopMs,normalizeMs,resolverMs},candidateDays,failedDays,warnings,checks:[1],operationalWrites:0};
   }
 
   const nonLegacy=allIds.filter(id=>!Object.hasOwn(LEGACY,id));
@@ -165,4 +226,4 @@ export async function replayW01History(root,asOf,{observationPeriodResearch=fals
  }catch(e){return {status:'REPLAY_INCOMPLETE',failedStage:stage,diagnostic:['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ENOENT'].includes(e?.code)?e.code:e?.name==='TypeError'?'TypeError':'Error',warnings,checks:[],operationalWrites:0};}finally{native.close();}
 }
 
-export function researchW01ObservationPeriods(root,asOf){return replayW01History(root,asOf,{observationPeriodResearch:true});}
+export function simulateW01PartialBackcast(root){return replayW01History(root,new Date().toISOString().slice(0,10),{observationPeriodResearch:true});}
