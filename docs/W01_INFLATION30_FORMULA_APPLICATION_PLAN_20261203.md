@@ -1,6 +1,6 @@
 <!-- W01-1832-ACTIVE-PLAN-V2-5-STAGES -->
 # W01 #1832 — CM_INFLATION_30_V2 현행 5단계 실행 계획
-2026-12-03 KST · 사용자 확정 · ACTIVE / 단일 현행 실행 계획
+2026-12-03 KST · 사용자 확정 · DONE / 완료 원장
 
 > **구버전 계획 폐기(SUPERSEDED):** #1832의 V1/8단계 및 과거 V2/8단계 체크리스트, 7단계 제안, 11월 기존 5단계/71단계/26종 계획은 이번 신규 산식 업무의 실행 지시가 아니다. 과거 진행률·NEXT·대기·재실행 조건·별도 원자료 검산을 복원하지 않는다. 이전 문서, 이슈 댓글, 과거 commit 및 main에 남은 구버전 사본과 충돌하면 본 담당 브랜치의 현행 계획과 [#1832](https://github.com/ansqhd5774-Choi/zgmini/issues/1832)의 현행 체크리스트만 따른다. 기존 유효한 승인·소스·영수증·완료 증거는 보존한다.
 
@@ -8,14 +8,21 @@
 기존 저장 원자료 30개를 V2로 계산하여 현재·가용 과거 점수 및 기존 기간 비교·차트를 로컬 저장 → D1 → API → [기존 페이지](https://zgmini.kr/economic-indicators/inflation/)에 반영한다. 일별 2/주별 1/월별 25/분기별 2, 가중치 100%, backward as-of/PIT 및 실제 발표·가용 시각, 일간 전년 동일일 이전 최대 7일, 주간 정확 52주, 기존 월/분기·보정·직접 비교 계약을 유지한다. 이전 정상값과 V1 이력의 날짜·버전 보존. UI/문구/레이아웃/차트 표현, 공급자/수집기/예약/DB 구조/Controller/Runner/Watchdog/다른 영역/R2/DNS 변경 금지. 종합 물가 비중 8% 유지.
 
 ## 현행 체크리스트 (유일한 진행률 기준)
-**3/5 완료(60%) — 4단계 과거 V2 시계열 복구 및 실제 차트 검증.** #5937 명세 경로 오류, #5939 정정 CI부터 재개.
+**5/5 완료(100%) — 기술 실행·검증 및 원장 기록 종결.** 2026-12-05 09:10:42 KST 최종 #5953 PASS. 아래 과거 NEXT/진행률은 역사 기록이며 재실행 지시가 아니다.
+
+### 최종 운영 증거 (이전 모든 실행점 대체)
+- [#1975](https://github.com/ansqhd5774-Choi/zgmini/pull/1975) main merge 6abd92b5e5639cec7dafdbba134c5ebe9c98bc8d; [#5941](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5941#issuecomment-7427561483) 5파일 설치 VERIFIED, 운영 source 97744fe394ceeca064d82acd0ee76e34bb2882ff. #5937 실패 및 #5939 수정 증거 보존, 재설치 금지.
+- [#5952](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5952#issuecomment-7427805139) 새 source 실제 PUBLISH 2026-12-04T23:59:43.456Z, inflation READY, market VERIFIED. 30/30, 70.36270522644351, asOf 2026-12-04. 별도 chart backcast 247 finite (2026-04-01..12-03), current 포함 248/366 표시 가능, 118 결측. CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT, lookAheadSafe=false; 엄격 PIT 1 finite/365 null, 5개 비교 null. 이전 역사값/가중치 보존. 전체 Writer VERIFIED_WITH_GAPS는 W01 완료와 별개.
+- [#5953](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5953#issuecomment-7427958048) run 47452354888 JSON/TXT 일치, configuredSourceMatches=true, local current/day, writer linkage, D1 current/day, publication ledger 6/6 PASS. 기존 probe는 모든 backcast 점별 해시 독립 대조를 제공하지 않음; 실제 로컬 및 API count/timestamp/score와 화면은 별도 증거로 대조.
+- [#1972 실제 Production](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/47450847515/job/145451915713) exact HEAD e2c1acfdb768aa757c250d9d29b19a140278e300: CI 4/4, 실제 홈/상세 390/1440 4/4 PASS, API backcast 247, home 70/미니차트 path 1, detail 70.4/최종 marker 1/PIT 구분 표기. 검증 전용 draft는 병합하지 않고 결과 보존.
+- 미입증 과거 PIT는 결측 유지, 관측기간 기준 재계산의 118일 공백은 원자료 부족 범위로 보존. 추가 공급자/예약/재설치/과거 날짜 소급 쓰기 없음. 사용자 육안 확인은 기술 완료 후 별도 최종 확인으로 안내.
 - [x] 1. V2 산식 개발 및 기존 Writer·표시 연결, 관련 회귀·정규 CI·Main 병합 완료. 기존 유효 증거 재사용.
 - [x] 2. 운영 PC 7개 파일 선택 설치 — #5544 실제 설치 성공 및 원격 영수증 일치.
 - [x] 3. 실제 기존 Writer 계산 및 로컬 V2 저장 — #5861 PASS. 가용 증거 없는 과거 점수는 null 유지.
-- [ ] 4. 기존 D1 게시·재조회, 로컬/D1/API/홈페이지 점수·기준일·버전·기간 비교·차트 마지막 값 일치 확인. 기존 UI 유지.
-- [ ] 5. 기존 담당 원장 갱신 및 #1832 종료. 실제 계산·저장·게시·표시 증거와 정확한 미입증 구간 기록.
+- [x] 4. 기존 D1 게시·재조회, 로컬/D1/API/홈페이지 점수·기준일·버전·기간 비교·차트 마지막 값 일치 확인. 기존 UI 유지.
+- [x] 5. 기존 담당 원장 갱신 및 #1832 종료. 실제 계산·저장·게시·표시 증거와 정확한 미입증 구간 기록.
 
-## 현행 4단계 세부 실행 순서 — 2026-12-05 KST (최신)
+## 과거 4단계 실행 이력 — 2026-12-05 KST (SUPERSEDED)
 **현재 3/5(60%).** #5861 실제 현재 V2 70.36270522644351점, 30/30, 2026-12-04 기준, Writer/로컬/D1/API 일치. #1972 실제 PC·모바일 홈 70점, 상세 70.4점 확인. 시계열 366일 중 유효 1일/결측 365일, 기간 비교 5종 null. 차트 누락 원인은 유효점 부족이며 연결 자체 장애는 미입증. 현재 점수·산식·가중치·기존 이력 보존.
 1. **이전 실행점(종료):** [#5870](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5870) 실제 저장자료 V2 재계산 결과 회수. 연구 source `55427c8f146ed0324c36499814fc3bdeb9f1cda8`, entry `scripts/pc-writer/w01-history-replay-research.mjs`, 기존 independent research route. #5866 실자료 inventory PASS 재사용: FRED 스냅샷, macro 65일, SHA 일치 BLS3 백업 1개, 기존 V2 유효 1일. #5870 결과 아직 미회수. 동일 조회/재계산 중복 요청 금지.
 2. #5870 결과로 실제 유효 날짜·점수·가용 시점과 미산출 지표 원인 구분. 과거 자료가 실제로 있을 때만 기존 as-of reader, 검증된 FRED 스냅샷/chunk, 일자별 macro 배치, 기존 백업 parser 활용. raw archive 개수나 관측일을 과거 저장 시점으로 대체하지 않는다. 이전 R2/4요소 점수를 V2로 혼합 금지.
