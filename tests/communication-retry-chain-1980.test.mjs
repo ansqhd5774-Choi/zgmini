@@ -6,7 +6,7 @@ import path from 'node:path';
 import {requestGrowthCensusJson} from '../lib/market-score/growth-r2-census-request.mjs';
 import {requestGrowthBls} from '../lib/market-score/growth-r2-bls-request.mjs';
 import {observeCommunicationFetch,providerEndpointFingerprint,appendProviderEndpointEvent,safeCommunicationPaths,effectiveCommunicationCounts,logicalCommunicationIdentity} from '../scripts/pc-writer/provider-endpoint-fingerprint.mjs';
-import {classifyCommunication,refreshCommunicationAlerts} from '../scripts/pc-writer/local-data-alert.mjs';
+import {classifyCommunication,refreshCommunicationAlerts,warningWindowLaunchSpec} from '../scripts/pc-writer/local-data-alert.mjs';
 const u='https://api.census.gov/data/timeseries/eits/m3?category_code=MDM&time=2026&key=fixture-private',v=u.replace('MDM','MTM');
 const marker=Symbol.for('zgmini.communication.retry-attempt.v1');
 const timeout=()=>new DOMException('fixture-private','TimeoutError');
@@ -175,4 +175,19 @@ test('unrelated successful receipt does not make old fault observation look rece
   append(a,t+1000,'200','OK');refresh(t+1000);
   assert.equal(state().active[key],undefined);assert.equal(state().communicationSeen[key].at,t+1000);assert.equal(warnings,1);
  }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
+
+test('warning view uses fixed installed script, scoped mutex identity and literal arguments',()=>{
+ const a=warningWindowLaunchSpec(path.join(os.tmpdir(),'zg-warning-a'),{systemRoot:'fixture-system'});
+ const same=warningWindowLaunchSpec(path.join(os.tmpdir(),'zg-warning-a'),{systemRoot:'fixture-system'});
+ const other=warningWindowLaunchSpec(path.join(os.tmpdir(),'zg-warning-b'),{systemRoot:'fixture-system'});
+ assert.deepEqual(a,same);assert.notEqual(a.args.at(-1),other.args.at(-1));
+ assert.match(a.args.at(-1),/^[a-f0-9]{64}$/);
+ assert.equal(a.args[4],'-File');assert.equal(path.basename(a.args[5]),'local-data-alert-window.ps1');
+ assert.equal(a.args[6],'-StatePath');assert.equal(path.basename(a.args[7]),'data-alert-state.json');
+ assert(!a.args.some(x=>/Bypass|EncodedCommand/i.test(x)));
+ const source=fs.readFileSync(new URL('../scripts/pc-writer/local-data-alert-window.ps1',import.meta.url),'utf8');
+ assert.match(source,/WaitOne\(0\)/);assert.match(source,/Get-Content -LiteralPath \$StatePath/);
+ assert.match(source,/\$rows.Count -ne \$failed.Count/);assert.match(source,/\$rows.Count -eq 0\)\{\$form.Close\(\);return\}/);
+ assert.doesNotMatch(source,/\b(?:Stop-Process|Invoke-WebRequest|Invoke-Expression|Set-ExecutionPolicy|Set-Content|Remove-Item)\b/);
 });
