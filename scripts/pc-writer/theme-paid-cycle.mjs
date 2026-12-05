@@ -1,5 +1,6 @@
 // One existing-Core lane for all registered themes. No new Task, Controller or arbitrary shell.
 import fs from 'node:fs';
+import {readCoreConfig} from './core-release-native.mjs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -69,7 +70,7 @@ export async function runPaidThemeCycle(base,{publish=false,now=Date.now(),sync=
  const context=await loadPaidRegistry(dataRoot),acquisition=await sync(base,{symbols:context.symbols});
  if(acquisition.status!=='STORED_READBACK_VERIFIED')return {...report,status:acquisition.status};
  const saved=readPaidHourly(base,context.symbols),phases=choosePaidPhaseDates(saved.series.SPY,{now});
- const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),config=JSON.parse(fs.readFileSync(path.join(base,'config.json')));
+ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),config=readCoreConfig(path.join(base,'config.json'));
  if(publish){const head=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();need(config.enabled===true&&config.collectionTarget==='pc'&&config.source===head,'PAID_THEME_INSTALLED_SOURCE_NOT_APPROVED');execFileSync('git',['diff','--quiet','HEAD','--','scripts/pc-writer','worker','lib'],{cwd:root,windowsHide:true,stdio:'pipe'});}
  const remote=client(config,()=>credential(root)),seed=await readPaidThemeSeeds({registry:context.registry,remote,dbId:config.core});
  const sourceVersion=sha(JSON.stringify({registry:context.registrySha256,proofs:saved.proofs,priceMode:PAID_HOURLY_MODE,phases}));

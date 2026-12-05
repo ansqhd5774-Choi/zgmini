@@ -90,7 +90,7 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: PC publication recovery tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node --test scripts/pc-writer/publication-guard.test.mjs scripts/pc-writer/korea-publication.test.mjs scripts/pc-writer/local-db.test.mjs scripts/pc-writer/inflation-causal-candidate-census-m3.test.mjs scripts/pc-writer/EARNINGS_R4_C_READ_MODEL_PREVIEW_READONLY.test.mjs
+        run: node --test scripts/pc-writer/publication-guard.test.mjs scripts/pc-writer/core-release-launcher.test.mjs scripts/pc-writer/core-release-approval.test.mjs scripts/pc-writer/korea-publication.test.mjs scripts/pc-writer/local-db.test.mjs scripts/pc-writer/inflation-causal-candidate-census-m3.test.mjs scripts/pc-writer/EARNINGS_R4_C_READ_MODEL_PREVIEW_READONLY.test.mjs
       # Top-level candidate tests already run in Regression tests (tests/*.test.mjs).
       # Retain the additional scripts outside that glob and their independent outcome.
       - name: Cloudflare candidate read contracts

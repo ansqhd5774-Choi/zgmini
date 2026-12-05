@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {newCoreCycleId} from './core-cycle-id.mjs';
 import {captureCoreOriginAtStart} from './core-origin-runtime.mjs';
+import {acceptPinnedCycleLock,pinnedCycleMetadata,markPinnedCycleOrigin,cycleOwnerAlive} from './core-release-native.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -15,6 +16,8 @@ import {progressivePublication,auxiliaryInputCheckpoint} from './progressive-pub
 import {updateDataAlert} from './local-data-alert.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
+// Every child must resolve relative files from the running checkout, not a launcher cwd.
+const checkoutRoot=path.resolve(here,'../..');
 const base=process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer');
 // Explicit CNN scope uses the existing collection and publication entries.
 // No new scheduler, global Core lock, provider loop or Core checkpoint writes.
@@ -23,7 +26,7 @@ if(process.argv.includes('--cnn-minute')){
   throw Error('CNN_MINUTE_CYCLE_SCOPE_STOP');
  const runChild=(name,args)=>{
   const child=spawnSync(process.execPath,[path.join(here,name),...args],
-   {windowsHide:true,stdio:['ignore','pipe','pipe'],encoding:'utf8',timeout:5*60000});
+   {cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],encoding:'utf8',timeout:5*60000});
   if(child.error||child.signal||!Number.isInteger(child.status))throw Error('CNN_MINUTE_CHILD_OUTCOME_UNKNOWN');
   let receipt;try{receipt=JSON.parse(child.stdout.trim().split(/\r?\n/).at(-1));}catch{throw Error('CNN_MINUTE_CHILD_RECEIPT_UNKNOWN');}
   if(child.status!==0&&receipt?.status!=='FAILED'&&receipt?.status!=='PARTIAL')
@@ -38,12 +41,13 @@ if(process.argv.includes('--cnn-minute')){
  if(!['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS','SKIPPED_ACTIVE_COLLECTION'].includes(report.status))process.exitCode=1;
 }else{
 const file=path.join(base,'local-cycle.lock');
+const pinnedCycle=acceptPinnedCycleLock();
 if(fs.existsSync(file)){
- let alive=true;try{process.kill(read(file).pid,0);}catch(error){if(error.code==='ESRCH')alive=false;}
+ let alive=cycleOwnerAlive(read(file));
  if(alive){console.log('LOCAL_CYCLE_RUNNING');process.exit(0);}
  fs.renameSync(file,file+'.interrupted-'+Date.now());
 }
-fs.writeFileSync(file,JSON.stringify({pid:process.pid,at:Date.now()}),{flag:'wx'});
+fs.writeFileSync(file,JSON.stringify({...pinnedCycleMetadata(),pid:process.pid,at:Date.now()}),{flag:'wx'});
 const cycleStartedAt=Date.now(),coreCycleId=newCoreCycleId();
 process.env.ZGMINI_CORE_CYCLE_ID=coreCycleId;
 const coreOrigin=process.argv.includes('--publish')&&!process.argv.includes('--korea')?
@@ -67,6 +71,7 @@ const coreProofFileSha256=Object.fromEntries([
  'core-cycle-id.mjs','core-origin-runtime.mjs','core-origin-wmi.mjs'
 ].map(n=>[n,fileHash(n)]));
 try{
+ if(pinnedCycle)markPinnedCycleOrigin(coreOrigin);
  const lane=process.argv.includes('--korea')?'korea':'core';
  // Paid sector/theme inputs share one stored archive; no extra Task or publisher.
  let paidCurrentResult=null;
@@ -157,7 +162,7 @@ try{
    }));
   }
  }
- const collection=spawnSync(process.execPath,[path.join(here,'collect-local.mjs'),...(lane==='korea'?['--korea']:[])],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});
+ const collection=spawnSync(process.execPath,[path.join(here,'collect-local.mjs'),...(lane==='korea'?['--korea']:[])],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});
  try{updateDataAlert(base,{key:'collection',failed:collection.status!==0});}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
  // A provider failure retains stored good data; publication still reads local storage.
  const collectionReport=fs.existsSync(path.join(base,'local-collection-last-run.json'))?read(path.join(base,'local-collection-last-run.json')):null;
@@ -198,7 +203,7 @@ try{
  const {publication,progressive}=await progressivePublication({
   enabled:lane==='core'&&publishAllowed,
   publish:async({early})=>{
-   const publication=spawnSync(process.execPath,[path.join(here,'run-local.mjs'),...(publishAllowed?['--publish',...((early||publicationPolicy.collectionDegraded)?['--collection-degraded']:[])]:[])],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});
+   const publication=spawnSync(process.execPath,[path.join(here,'run-local.mjs'),...(publishAllowed?['--publish',...((early||publicationPolicy.collectionDegraded)?['--collection-degraded']:[])]:[])],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});
    return publication;
   },
   checkpoint:()=>auxiliaryInputCheckpoint(base),
@@ -219,7 +224,7 @@ try{
   // Retire the independent Alpaca provisional fetch. The approved paid feed
   // supplies observed dates; a missing intraday paid bar stays unavailable.
   // Retain existing provisional rows and the separate confirmed publication.
-  sectorFearGreedR3=spawnSync(process.execPath,[path.join(here,'sector-fear-greed-r3-local-cycle.mjs'),'--write-local'],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
+  sectorFearGreedR3=spawnSync(process.execPath,[path.join(here,'sector-fear-greed-r3-local-cycle.mjs'),'--write-local'],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
   const sectorFearGreedR3File=path.join(base,'local-sector-fear-greed-r3-last-run.json');
   sectorFearGreedR3Report=fs.existsSync(sectorFearGreedR3File)?read(sectorFearGreedR3File):null;
  }
@@ -229,23 +234,23 @@ try{
  let researchEarningsRiskProvisionalR23={status:'SKIPPED_KOREA_LANE'};
  let prospective=null,prospectiveReport=null,fundFlowProspective=null,fundFlowProspectiveReport=null,breadthProspective=null,breadthProspectiveReport=null,earningsR5OfficialRefresh=null,earningsR5OfficialRefreshReport=null,earningsR5Prospective=null,earningsR5ProspectiveReport=null,earningsR5ProspectiveReportStale=false;
  if(lane==='core'){
-  prospective=spawnSync(process.execPath,[path.join(here,'dollar-prospective-forward-r1.mjs')],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
+  prospective=spawnSync(process.execPath,[path.join(here,'dollar-prospective-forward-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
   const prospectiveFile=path.join(base,'local-dollar-prospective-last-run.json');
   prospectiveReport=fs.existsSync(prospectiveFile)?read(prospectiveFile):null;
-  fundFlowProspective=spawnSync(process.execPath,[path.join(here,'fund-flow-index-prospective-r1.mjs')],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
+  fundFlowProspective=spawnSync(process.execPath,[path.join(here,'fund-flow-index-prospective-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
   const fundFlowProspectiveFile=path.join(base,'local-fund-flow-index-prospective-last-run.json');
   fundFlowProspectiveReport=fs.existsSync(fundFlowProspectiveFile)?read(fundFlowProspectiveFile):null;
-  breadthProspective=spawnSync(process.execPath,[path.join(here,'breadth-r7-prospective-r1.mjs')],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:10*60000});
+  breadthProspective=spawnSync(process.execPath,[path.join(here,'breadth-r7-prospective-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:10*60000});
   const breadthProspectiveFile=path.join(base,'local-breadth-r7-prospective-last-run.json');
   breadthProspectiveReport=fs.existsSync(breadthProspectiveFile)?read(breadthProspectiveFile):null;
-  earningsR5OfficialRefresh=spawnSync(process.execPath,[path.join(here,'earnings-r5-official-refresh-cycle-r1.mjs')],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});
+  earningsR5OfficialRefresh=spawnSync(process.execPath,[path.join(here,'earnings-r5-official-refresh-cycle-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});
   const earningsR5OfficialRefreshFile=path.join(base,'local-earnings-r5-official-refresh-cycle-last-run.json');
   earningsR5OfficialRefreshReport=fs.existsSync(earningsR5OfficialRefreshFile)?read(earningsR5OfficialRefreshFile):null;
   // Research-only sidecar: independently observes changed local SEC inputs.
   // Detached dispatch cannot block the existing Core score/publication lane.
   researchEarningsRiskProvisionalR23=dispatchEarningsRiskProvisionalR23({base,here});
   const earningsR5ProspectiveStartedAt=Date.now();
-  earningsR5Prospective=spawnSync(process.execPath,[path.join(here,'earnings-r5-forward-prospective-cycle-r1.mjs')],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
+  earningsR5Prospective=spawnSync(process.execPath,[path.join(here,'earnings-r5-forward-prospective-cycle-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
   const earningsR5ProspectiveFile=path.join(base,'local-earnings-r5-forward-prospective-last-run.json');
   if(fs.existsSync(earningsR5ProspectiveFile)){
    const candidate=read(earningsR5ProspectiveFile);

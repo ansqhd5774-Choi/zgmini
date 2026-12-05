@@ -4,6 +4,7 @@
  * The Core must explicitly call this module in its already-approved cycle.
  */
 import fs from 'node:fs';
+import {readCoreConfig} from './core-release-native.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
@@ -30,7 +31,7 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 export function checkApprovedPcRuntime(base){
   let config,connection;
   try{
-    config=JSON.parse(fs.readFileSync(path.join(base,'config.json'),'utf8'));
+    config=readCoreConfig(path.join(base,'config.json'));
     connection=JSON.parse(fs.readFileSync(
       path.join(base,'marketparquet-paid','connection.json'),'utf8'));
   }catch{return {ok:false,status:'US_PAID_R2_PC_CONFIG_UNAVAILABLE'};}

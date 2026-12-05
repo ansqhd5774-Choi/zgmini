@@ -57,6 +57,7 @@ function latestSnapshot(ledger){
 // decide whether validation is needed. Include nested file edits, not only
 // directory mtime, and keep independent G4/SQLite changes out of SEC's key.
 export function prospectiveInputFingerprints({base,now,validatorFingerprint}){
+  if(fs.existsSync(base))base=fs.realpathSync.native(base);
   const day=safeIso(now)?.slice(0,10);
   if(!day)throw Error("NOW_INVALID");
   const root=path.join(base,"manual-input","e1-r5");
@@ -80,7 +81,7 @@ function prospectiveValidatorFingerprint(){
   const h=createHash("sha256"),seen=new Set();
   const visit=file=>{
     if(seen.has(file))return;seen.add(file);
-    const bytes=fs.readFileSync(file);h.update(file);h.update(bytes);
+    const bytes=fs.readFileSync(file);h.update(path.relative(path.dirname(fileURLToPath(import.meta.url)),file).replaceAll('\\','/'));h.update(bytes);
     for(const match of bytes.toString("utf8").matchAll(/\b(?:import|export)\s+(?:[^'";]*?\s+from\s*)?["'](\.[^"']+)["']/g)){
       if(match[1].endsWith(".mjs"))visit(path.resolve(path.dirname(file),match[1]));
     }
