@@ -9,7 +9,7 @@ function runLauncherTests(launchPinnedCore){
  const stop=(fn,code)=>{let e;try{fn()}catch(x){e=x.code}check(e===code)};
  function setup(){
   // Windows path fixture: no access to operating PC.
-  const sep='\\',root='E:\\ZGmini\\projects\\releases\\v1',node='E:\\ZGmini\\runtime\\node.exe';
+  const sep='\\',root='E:\\ZGmini\\projects\\core-releases\\'+'a'.repeat(40),node='E:\\ZGmini\\runtime\\node.exe';
   const norm=x=>x.replaceAll('/','\\').replace(/\\+$/,'');
   const path={sep,normalize:norm,isAbsolute:x=>typeof x==='string'&&/^[A-Za-z]:\\/.test(x),join:(...x)=>x.join(sep),relative:(a,b)=>b.toLowerCase().startsWith(a.toLowerCase()+sep)?b.slice(a.length+1):'..\\outside'};
   let selected=root,verified=true,aliases={},calls=[],receipts=[],reconciliations=[],claims=0;
@@ -26,6 +26,10 @@ function runLauncherTests(launchPinnedCore){
  test('missing authority refuses before spawn',()=>{const s=setup();stop(()=>launchPinnedCore({...s.options,authority:{}}),'CORE_LAUNCH_AUTHORITY_REQUIRED');check(!s.calls.length)});
  test('non-Windows refuses',()=>{const s=setup();stop(()=>launchPinnedCore({...s.options,runtime:{...s.options.runtime,platform:'linux'}}),'CORE_LAUNCH_WINDOWS_REQUIRED')});
  test('outside project release refused',()=>{const s=setup();s.setSelected('E:\\other\\v1');check(launchPinnedCore(s.options).code==='CORE_RELEASE_ROOT_INVALID'&&!s.calls.length)});
+ test('wrong release SHA directory refused even under the expected parent',()=>{const s=setup();s.setSelected('E:\\ZGmini\\projects\\core-releases\\'+'b'.repeat(40));check(launchPinnedCore(s.options).code==='CORE_RELEASE_ROOT_INVALID'&&!s.calls.length&&s.receipts.length===1)});
+ test('mutable legacy checkout cannot enter versioned launcher',()=>{const s=setup();s.setSelected('E:\\ZGmini\\projects\\zgmini-earnings-history-pc-release');check(launchPinnedCore(s.options).code==='CORE_RELEASE_ROOT_INVALID'&&!s.calls.length)});
+ test('alternate or aliased projects root refused',()=>{const s=setup();s.options.runtime.projectsRoot='E:\\alternate';s.aliases['E:\\alternate']='E:\\ZGmini\\projects';check(launchPinnedCore(s.options).code==='CORE_RELEASE_ROOT_INVALID'&&!s.calls.length)});
+ test('alternate Node executable refused even when runtime identities agree',()=>{const s=setup();s.options.runtime.nodePath=s.options.runtime.execPath='E:\\other\\node.exe';check(launchPinnedCore(s.options).code==='CORE_NODE_IDENTITY_INVALID'&&!s.calls.length)});
  test('root reparse mismatch refused',()=>{const s=setup();s.aliases[s.root]='E:\\other\\v1';check(launchPinnedCore(s.options).code==='CORE_RELEASE_ROOT_INVALID'&&!s.calls.length)});
  test('entry reparse mismatch refused',()=>{const s=setup();s.aliases[s.root+'\\scripts\\pc-writer\\local-cycle.mjs']='E:\\other\\evil.mjs';check(launchPinnedCore(s.options).code==='CORE_RELEASE_ENTRY_INVALID'&&!s.calls.length)});
  test('Node identity mismatch refused',()=>{const s=setup();s.options.runtime.execPath='E:\\other\\node.exe';check(launchPinnedCore(s.options).code==='CORE_NODE_IDENTITY_INVALID'&&!s.calls.length)});
@@ -34,7 +38,7 @@ function runLauncherTests(launchPinnedCore){
  test('spawn error leaves unknown',()=>{const s=setup();check(launchPinnedCore({...s.options,spawn:()=>({error:Error('spawn')})}).state==='OUTCOME_UNKNOWN')});
  test('signal leaves unknown',()=>{const s=setup();check(launchPinnedCore({...s.options,spawn:()=>({signal:'SIGTERM',status:null})}).state==='OUTCOME_UNKNOWN')});
  test('receipt failure never retries child',()=>{const s=setup();s.options.authority.recordLaunchOutcome=()=>{throw Error('receipt')};let failed=false;try{launchPinnedCore(s.options)}catch{failed=true}check(failed&&s.calls.length===1)});
- test('pointer moves after pin, old path preserved',()=>{const s=setup();const orig=s.options.authority.claimSelectedRelease;s.options.authority.claimSelectedRelease=l=>{const c=orig(l);s.setSelected('E:\\ZGmini\\projects\\releases\\v2');return c};launchPinnedCore(s.options);check(s.calls[0].options.cwd===s.root)});
+ test('pointer moves after pin, old path preserved',()=>{const s=setup();const orig=s.options.authority.claimSelectedRelease;s.options.authority.claimSelectedRelease=l=>{const c=orig(l);s.setSelected('E:\\ZGmini\\projects\\core-releases\\'+'b'.repeat(40));return c};launchPinnedCore(s.options);check(s.calls[0].options.cwd===s.root)});
  test('missing owner never spawns and requests reconciliation',()=>{const s=setup(),orig=s.options.authority.claimSelectedRelease;s.options.authority.claimSelectedRelease=l=>({...orig(l),owner:undefined});const r=launchPinnedCore(s.options);check(r.code==='CORE_LAUNCH_CLAIM_INVALID'&&r.state==='CLAIM_UNVERIFIED'&&s.reconciliations.length===1&&s.calls.length===0&&s.claims()===1)});
  test('malformed identity never loses reconciliation path',()=>{const s=setup(),orig=s.options.authority.claimSelectedRelease;s.options.authority.claimSelectedRelease=l=>({...orig(l),source:'bad'});check(launchPinnedCore(s.options).code==='CORE_LAUNCH_CLAIM_INVALID'&&s.reconciliations.length===1&&s.calls.length===0)});
  test('claim response loss reconciles once without retry',()=>{const s=setup();let n=0;s.options.authority.claimSelectedRelease=()=>{n++;throw Error('response lost')};const r=launchPinnedCore(s.options);check(r.code==='CORE_LAUNCH_CLAIM_RESPONSE_UNKNOWN'&&s.reconciliations.length===1&&n===1&&s.calls.length===0)});

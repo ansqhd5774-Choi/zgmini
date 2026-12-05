@@ -34,11 +34,17 @@ function launchPinnedCore({lane='core',authority,runtime,spawn=spawnSync,fs:io=f
   const entry=paths.join(root,'scripts','pc-writer','local-cycle.mjs');
   const equal=(a,b)=>paths.normalize(a).toLowerCase()===paths.normalize(b).toLowerCase();
   const base=io.realpathSync(runtime.projectsRoot);
-  const relative=paths.relative(base,root);
-  if(!equal(root,claim.canonicalRoot)||!relative||relative==='..'||relative.startsWith('..'+paths.sep)||paths.isAbsolute(relative))stop('CORE_RELEASE_ROOT_INVALID');
+  // Bind the execution identity to the exact directory produced by the
+  // Controller's materializeInitialPinnedWorktree, not any project checkout.
+  const fixedProjects=String.raw`E:\ZGmini\projects`;
+  const expectedRoot=paths.join(fixedProjects,'core-releases',claim.source);
+  if(!equal(base,fixedProjects)||!equal(runtime.projectsRoot,fixedProjects)||
+     !equal(root,claim.canonicalRoot)||!equal(root,expectedRoot))stop('CORE_RELEASE_ROOT_INVALID');
   if(!equal(io.realpathSync(entry),entry)||!io.statSync(entry).isFile())stop('CORE_RELEASE_ENTRY_INVALID');
   const node=io.realpathSync(runtime.nodePath);
-  if(!equal(node,runtime.nodePath)||!equal(node,io.realpathSync(runtime.execPath))||!io.statSync(node).isFile())stop('CORE_NODE_IDENTITY_INVALID');
+  // Match the existing fixed Node binary used by the Windows ancestry probe.
+  if(!equal(node,String.raw`E:\ZGmini\runtime\node.exe`)||
+     !equal(node,runtime.nodePath)||!equal(node,io.realpathSync(runtime.execPath))||!io.statSync(node).isFile())stop('CORE_NODE_IDENTITY_INVALID');
   // Last trusted verification binds pin, launch authority, immutable closure,
   // live policy and actual process identity. Must prevent release/retire races
   // until the child outcome is reconciled. Merely returning true is not proof.
