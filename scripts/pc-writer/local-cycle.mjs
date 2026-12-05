@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {newCoreCycleId} from './core-cycle-id.mjs';
 import {captureCoreOriginAtStart} from './core-origin-runtime.mjs';
-import {acceptPinnedCycleLock,pinnedCycleMetadata,markPinnedCycleOrigin,cycleOwnerAlive} from './core-release-native.mjs';
+import {acceptPinnedCycleLock,pinnedCycleMetadata,markPinnedCycleOrigin,cycleOwnerAlive,coreCompletionLineage} from './core-release-native.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -352,6 +352,12 @@ try{
  report.coreProcessPid=process.pid;report.coreParentPid=process.ppid;
  report.coreOriginEvidence=coreOrigin.status==='PASS'?'TASK_ENGINE_WMI_CAPTURED_AT_START':'START_ONLY_UNVERIFIED';
  report.coreOriginCode=coreOrigin.code;report.coreNodeCreatedAtMs=coreOrigin.ownerCreatedAtMs;
+ if(lane==='core'&&pinnedCycle)try{
+  const pin=pinnedCycleMetadata();
+  report.coreReleaseExecution={schema:'ZGMINI_CORE_RELEASE_EXECUTION_V1',...pin};
+  report.coreResultLineage=coreCompletionLineage(collection.stdout,publication.stdout,coreCycleId,checkoutSourceAtStart);
+  save(path.join(base,'local-core-completed-last-run.json'),report);
+ }catch{console.warn('CORE_COMPLETION_RECEIPT_UNAVAILABLE');}
  save(path.join(base,'local-cycle-last-run.json'),report);console.log(JSON.stringify(report));
  if(publishRequested)try{updateDataAlert(base,{key:'publication',failed:publication.status!==0});}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
  if(publication.status!==0)process.exitCode=1;
