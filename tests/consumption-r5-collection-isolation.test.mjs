@@ -67,6 +67,13 @@ test('tampered checkpoint is fetched again and score PARTIAL cannot replace acce
  await store.writeInput('consumption-r5-stage-income',{...old.body,payloadSha256:'0'.repeat(64)},start);
  const fixture=providerFixture({short:true}),b=await run(db,start+60000,fixture);
  assert.deepEqual(fixture.calls,['U20306','T20600']);
- assert.equal(b.status,'FAILED');assert.equal(await store.readInput('consumption-r5'),null);
+ assert.equal(b.status,'PARTIAL');assert.equal(await store.readInput('consumption-r5'),null);
  assert.equal(b.reason,'R5_INPUT_INCOMPLETE');
+ const before=await store.readInput('consumption-r5-pending');
+ const cached=providerFixture(),again=await run(db,start+120000,cached);
+ assert.equal(again.status,'PARTIAL');assert.equal(again.reason,'R5_INPUT_INCOMPLETE');
+ assert.equal(again.providerRequests,0);assert.equal(again.resumed,true);
+ assert.deepEqual(cached.calls,[]);
+ assert.deepEqual(await store.readInput('consumption-r5-pending'),before);
+ assert.equal(await store.readInput('consumption-r5'),null);
 }));
