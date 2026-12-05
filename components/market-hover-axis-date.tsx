@@ -21,7 +21,7 @@ export function MarketHoverAxisDate(props:HoverProps){
  const hover=useHoverDate(props);
  if(!hover)return null;
  return <g data-testid="market-hover-axis-date" data-hover-date={hover.date} pointerEvents="none">
-  <Text x={hover.placement.x} y={hover.y} textAnchor="middle" verticalAnchor="start" fill="var(--zg-text-primary,#f1f5f9)" fontSize={9} fontWeight={600}>{hover.date}</Text>
+  <Text x={hover.placement.x} y={hover.y} textAnchor="middle" verticalAnchor="start" fill="var(--zg-text,#F4F7FB)" fontSize={9} fontWeight={600}>{hover.date}</Text>
  </g>;
 }
 export function MarketHoverAxisTick({formatTick,x,y,payload,...hoverProps}:HoverProps&{formatTick:(value:string)=>string;x?:number;y?:number;payload?:{value?:string|number}}){
