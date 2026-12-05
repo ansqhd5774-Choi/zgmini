@@ -164,7 +164,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   globalThis.fetch=originalFetch;
   // Keep communication observations even when parsing/calculation/storage fails.
   if(!importOnly){
-   try{if(Object.keys(communication.paths).length)appendProviderEndpointEvent(base,{at:new Date().toISOString(),communicationPaths:communication.paths});}catch{console.warn('LOCAL_COMMUNICATION_RECEIPT_FAILED');}
+   try{communication.finalize();if(Object.keys(communication.paths).length)appendProviderEndpointEvent(base,{at:new Date().toISOString(),communicationPaths:communication.paths});}catch{console.warn('LOCAL_COMMUNICATION_RECEIPT_FAILED');}
    if(!cnnOnly)try{refreshCommunicationAlerts(base);}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
   }
   hooks.deregister();core.close();history?.close();
