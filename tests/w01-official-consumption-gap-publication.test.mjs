@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hasOfficialConsumptionGap,R5_OFFICIAL_GAP} from '../worker/consumption-r5-reader.mjs';
+import {createHash} from 'node:crypto';
+import {verifiedConsumptionGapDisplay,verifiedEconomicConsumptionChart,verifiedEconomicConsumptionScore,consumptionGapDisplayIndicators,consumptionGapGuides} from '../lib/economic-consumption-stored-display-r4.mjs';
+import {projectOfficialConsumptionGapDisplay,hasOfficialConsumptionGap,R5_OFFICIAL_GAP} from '../worker/consumption-r5-reader.mjs';
 import {calculateConsumptionR5} from '../lib/market-score/consumption-r5.mjs';
 import {DOMAIN_WEIGHTS,COMPOSITE_MODEL_VERSION,buildCompositeMarketScore} from '../lib/market-score/composite-model-r1.mjs';
 import {INFLATION30_WEIGHTS} from '../lib/market-score/inflation30-v1.mjs';
@@ -74,4 +76,40 @@ test('reject generic stale, other gaps, stale V2, extra missing domains, invalid
  b=>b.domains.find(d=>d.id==='rates').indicators=[{source:'MarketParquet Free Sample',score:50}],
  ];
  for(const change of changes){const b=partial();change(b);assert.equal(isOfficialConsumptionGapPartialMarket(b),false);assert.throws(()=>assertCompleteMarket(b),/MARKET_REQUIRED_SCORE_MISSING/);}
+});
+
+function stagedPending(){
+ const p=pending();
+ p.body.collectionEvidence={version:'CONSUMPTION_R5_STAGE_V1',acquiredAt:Object.fromEntries(['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency'].map(id=>[id,p.storedAt]))};
+ p.body.sourceVersion='CONSUMPTION_R5:'+createHash('sha256').update(JSON.stringify(p.body)).digest('hex');
+ return p;
+}
+test('verified gap display preserves numeric contract and independent history',()=>{
+ const b=partial(),d=b.domains.find(d=>d.id==='consumption'),p=stagedPending();
+ d.consumptionDisplay=projectOfficialConsumptionGapDisplay(p,asOf);
+ assert.ok(verifiedConsumptionGapDisplay(d,asOf));
+ assert.equal(d.consumptionDisplay.factors.filter(f=>f.status==='READY').length,11);
+ assert.equal(verifiedEconomicConsumptionScore(d,asOf),null);
+ assert.equal(b.overall.score,null);
+ const chart=verifiedEconomicConsumptionChart(d,asOf,null);
+ assert.equal(chart.length,13);assert.equal(chart.at(-1).score,null);
+ assert.ok(chart.some(p=>typeof p.score==='number'));
+ assert.equal(consumptionGapGuides(chart).length,0);
+ assert.equal(consumptionGapDisplayIndicators(d,asOf).length,13);
+ assert.doesNotThrow(()=>assertCompleteMarket(b));
+});
+test('display extension fails closed without changing original partial eligibility',()=>{
+ const p=stagedPending();p.body.series.realIncome.at(-1).value+=1;
+ assert.equal(projectOfficialConsumptionGapDisplay(p,asOf),null);
+ const b=partial(),d=b.domains.find(d=>d.id==='consumption');
+ d.consumptionDisplay=projectOfficialConsumptionGapDisplay(stagedPending(),asOf);
+ for(const mutate of [x=>x.factors[5].score=0,x=>x.trend.at(-1).value=25,x=>x.factors[0].rawSeries=[],x=>x.sourceStoredAt-=8*86400000,x=>x.trend[1].date=x.trend[0].date]){
+  const invalid=structuredClone(d);mutate(invalid.consumptionDisplay);
+  assert.equal(verifiedConsumptionGapDisplay(invalid,asOf),null);
+  assert.deepEqual(verifiedEconomicConsumptionChart(invalid,asOf,null),[]);
+  const bad=structuredClone(b);bad.domains[bad.domains.findIndex(x=>x.id==='consumption')]=invalid;
+  assert.equal(isOfficialConsumptionGapPartialMarket(bad),false);
+ }
+ delete d.consumptionDisplay;
+ assert.equal(isOfficialConsumptionGapPartialMarket(b),true);
 });

@@ -157,7 +157,9 @@ export async function runMarketOperationalRefresh({env,job,store,now=Date.now(),
   const disposition=collectionDisposition(selected,collectedStatus);
   if(disposition!=='COMPLETE'){
    await store.finish(selected,jobLease,now,disposition);
-   return {status:disposition,job:selected,sourceStatus:collectedStatus??'UNKNOWN'};
+   return {status:disposition,job:selected,sourceStatus:collectedStatus??'UNKNOWN',
+    ...(selected==='consumption'&&disposition==='PARTIAL'&&collectedStatus==='PARTIAL'&&collected?.reason==='R5_INPUT_INCOMPLETE'
+      ?{reason:'R5_INPUT_INCOMPLETE',phase:'CALCULATE'}:{})};
   }
   if(['macroCredit','macro','rates','credit','supply','fundFlows','bisDsr','bisTc'].includes(selected)){
    phase='STORE';
