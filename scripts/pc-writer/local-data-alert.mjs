@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
 import {save} from './d1.mjs';
 import {readProviderEndpointEvents,safeCommunicationPaths,effectiveCommunicationCounts,logicalCommunicationReceipts} from './provider-endpoint-fingerprint.mjs';
 import {MARKET_COLLECTION_JOBS} from '../../worker/market-collection-jobs.mjs';
@@ -177,22 +179,26 @@ export function dueCollectionRecovery(base,now=Date.now(),notify=launchLocalWarn
  }
  return null;
 }
-// WScript uses a fixed, UTF-16 script, not interpolated shell commands or raw errors.
+// An event-launched view owns its mutex and reads the existing atomic state.
+// No PID-based process termination, polling collector, or execution-policy bypass.
+export function warningWindowLaunchSpec(base,{systemRoot=process.env.SystemRoot??'C:\\Windows'}={}){
+ const root=path.resolve(base);
+ const key=createHash('sha256').update(root.toLowerCase()).digest('hex');
+ return {executable:path.join(systemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'),
+  args:['-NoLogo','-NoProfile','-NonInteractive','-STA','-File',fileURLToPath(new URL('./local-data-alert-window.ps1',import.meta.url)),'-StatePath',path.join(root,'data-alert-state.json'),'-WindowKey',key]};
+}
 export function launchLocalWarning(base){
  if(process.platform!=='win32')return {status:'PLATFORM_UNSUPPORTED'};
- const pidFile=path.join(base,'data-alert-window.json');
- const prior=read(pidFile,null);
- if(prior?.pid){try{process.kill(prior.pid,0);return {status:'WINDOW_ALREADY_OPEN'};}catch(error){if(error.code!=='ESRCH')return {status:'WINDOW_STATE_UNKNOWN'};}}
- const file=path.join(base,'data-alert-window.vbs');
- const detail=path.join(base,'data-alert-status.txt').replaceAll('"','""');
- const active=Object.values(read(path.join(base,'data-alert-state.json'),{active:{}}).active??{});
- const summary=active.map(x=>`${x.label}: ${x.detail??'실패 감지'}`).join(' / ').replace(/[\r\n]/g,' ').slice(0,600).replaceAll('"','""');
- const script='MsgBox "ZGMINI 공급자 통신 오류가 감지되었습니다." & vbCrLf & "표시 시점의 경고: '+summary+'" & vbCrLf & "현재 상태(복구 포함): '+detail+'", 48, "ZGMINI 통신 경고"\r\n';
- fs.writeFileSync(file,Buffer.concat([Buffer.from([255,254]),Buffer.from(script,'utf16le')]));
- const child=spawn(path.join(process.env.SystemRoot??'C:\\Windows','System32','wscript.exe'),['//nologo',file],{windowsHide:true,detached:true,stdio:'ignore'});
+ const spec=warningWindowLaunchSpec(base);
+ // The script is part of the approved installed source, never generated in
+ // the data directory. Do not change Windows execution policy if it fails.
+ if(!fs.existsSync(spec.executable)||!fs.existsSync(spec.args[5]))return {status:'WINDOW_UNAVAILABLE'};
+ const child=spawn(spec.executable,spec.args,{windowsHide:true,detached:true,stdio:'ignore'});
  child.on('error',()=>{try{save(path.join(base,'data-alert-delivery.json'),{status:'WINDOW_FAILED',at:Date.now()});}catch{}});
  if(!child.pid)return {status:'WINDOW_FAILED'};
- save(pidFile,{pid:child.pid,at:Date.now()});child.unref();
+ save(path.join(base,'data-alert-window.json'),{pid:child.pid,at:Date.now(),mode:'LIVE_STATE_VIEW'});
+ child.unref();
+ // Spawn is not proof of a rendered window; the operating-system test verifies delivery.
  return {status:'WINDOW_STARTED'};
 }
 export function alertCollectionReport(base,report,notify){
