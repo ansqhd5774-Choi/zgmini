@@ -27,7 +27,9 @@ test('writer preserves existing checkpoint and publication guard and only invoke
  const writer=readFileSync('scripts/pc-writer/run-local.mjs','utf8');
  assert.match(writer,/id==='recession'&&requiresRecessionR3DisplayRefresh\(envelope\)/);
  assert.match(writer,/p\.sourceVersion!==checkpoint\.sourceVersion\|\|p\.sourceStoredAt!==checkpoint\.sourceStoredAt\|\|recessionR3Refresh/);
- assert.match(writer,/publicationCompatibility\(root,config\.source,source,main\)/);
+ assert.match(writer,/publicationCompatibility\(root,config\.source,source\)/);
+ assert.match(writer,/LOCAL_PUBLICATION_NOT_APPROVED/);
+ assert.match(writer,/if\(blocked\)throw Error\(blocked\.status\)/);
  assert.match(writer,/execFileSync\('git',\['diff','--quiet','HEAD','--','worker','lib','scripts\/pc-writer'\]/);
  assert.match(writer,/const input=r10\?\.status==='READY'\?null:await loadProjectionSource\(id,scope,\{now:checkpoint\.sourceStoredAt\}\)/);
  assert.match(writer,/await projectionWriter\(core\)\.write\(id,payload,Date\.now\(\),checkpoint\)/);
