@@ -38,3 +38,14 @@ test('concurrent requests perform at most one guarded call',async t=>{
  const r=await Promise.all([collectIonqSubmissionsOnce(args),collectIonqSubmissionsOnce(args)]);
  assert.equal(calls,1);assert.ok(r.some(x=>x.status==='VERIFIED'));assert.ok(r.some(x=>x.status==='PREVIOUS_ATTEMPT_PRESERVED'||x.status==='ALREADY_STORED'));
 });
+
+test('Core hook uses the existing protected fetch after normal collection, outside import and CNN lanes',()=>{
+ const source=fs.readFileSync(new URL('../scripts/pc-writer/collect-local.mjs',import.meta.url),'utf8');
+ const hook=source.indexOf("const {collectIonqSubmissionsOnce}=await import('./ionq-submissions-intake.mjs');");
+ assert.ok(hook>source.indexOf('if(importOnly)return'));
+ assert.ok(hook>source.indexOf("const feed=await runPublicFeeds"));
+ assert.ok(hook<source.indexOf('report.ionqSubmissions=ionqSubmissions'));
+ assert.match(source,/if\(lane==='core'\)\{\s*try\{\s*const \{collectIonqSubmissionsOnce\}/);
+ assert.ok(source.includes('collectIonqSubmissionsOnce({base,fetchImpl:globalThis.fetch,secSharedGuard:secGuardOptions.secSharedGuard})'));
+ assert.ok(source.includes("}catch{ionqSubmissions={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}"));
+});
