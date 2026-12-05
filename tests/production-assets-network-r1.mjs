@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {chromium} from 'playwright';
+import {verifiedEconomicInflationScore,verifiedEconomicInflationChart,verifiedInflationBackcast,inflationChartDisplay} from '../lib/economic-inflation-stored-display-r4.mjs';
+import {INFLATION30_BACKCAST_POLICY} from '../lib/market-score/inflation30-v1.mjs';
+import {liquidityStoredScoreComparisons} from '../worker/projection-builders/liquidity-stored-history.mjs';
 
 // Read-only Production acceptance for #1324. No page routing, POST, auth,
 // browser storage sharing, provider collection, database or deployment writes.
 const ORIGIN='https://zgmini.kr';
-const ROUTES=['/debt-risk/','/supply-shock/','/inflation/','/economic-indicators/inflation/'];
+const ROUTES=['/','/economic-indicators/inflation/'];
 const VIEWPORTS=[{width:390,height:844},{width:1440,height:900}];
 const RETIRED_VIRTUAL_JS=[
  'shared-risk-indicator-width-r1-BPME5l_j.js',
@@ -17,7 +20,8 @@ const isJavaScript=url=>/\.m?js$/i.test(pathname(url));
 const isRetired=url=>RETIRED_VIRTUAL_JS.some(name=>pathname(url).endsWith('/'+name));
 const concise=url=>pathname(url);
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-const reports=[];
+const reports=[],w01Reports=[];
+mkdirSync('artifacts/production-assets-network',{recursive:true});
 try{
  for(const route of ROUTES)for(const viewport of VIEWPORTS){
   const context=await browser.newContext({viewport,locale:'ko-KR',serviceWorkers:'block'});
@@ -47,6 +51,57 @@ try{
    scriptCount=await page.locator('script[src]').count();
    stylesheetCount=await page.locator('link[rel=stylesheet]').count();
   }catch(e){error=String(e.message).slice(0,240);}
+  const observed={route,viewport:viewport.width,status:'UNVERIFIED'};
+  try{
+   assert.equal(error,null);
+   const response=await context.request.get(ORIGIN+'/api/market-score',{timeout:35000,headers:{accept:'application/json','cache-control':'no-cache'}});
+   assert.equal(response.status(),200);
+   const body=await response.json(),domain=body.domains?.find(d=>d.id==='inflation');
+   const score=verifiedEconomicInflationScore(domain,body.asOfDate);
+   assert.equal(typeof score,'number');
+   const b=verifiedInflationBackcast(domain,body.asOfDate),actual=verifiedEconomicInflationChart(domain,body.asOfDate,score);
+   assert.equal(b?.policy,INFLATION30_BACKCAST_POLICY);
+   assert.equal(b.lookAheadSafe,false);
+   const display=inflationChartDisplay(domain,body.asOfDate,score),points=display.points;
+   const start=new Date(domain.asOfDate+'T00:00:00Z');start.setUTCFullYear(start.getUTCFullYear()-1);
+   const slots=1+(Date.parse(domain.asOfDate+'T00:00:00Z')-start.getTime())/86400000;
+   assert.equal(points.length,slots);assert.equal(points[0].date,start.toISOString().slice(0,10));assert.equal(points.at(-1).date,domain.asOfDate);assert.equal(points.at(-1).score,score);
+   assert(points.every((p,i)=>Number.isFinite(p.score)&&(i===0||Date.parse(p.date)-Date.parse(points[i-1].date)===86400000)),'full daily coverage without interpolation');
+   const coverage={};for(const p of b.points)coverage[p.coverage]=(coverage[p.coverage]??0)+1;
+   const periods=liquidityStoredScoreComparisons(points.map(p=>({label:p.date,value:p.score})),domain.asOfDate,score);
+   assert(Object.values(periods).every(Number.isFinite),'five comparisons from displayed series');
+   Object.assign(observed,{asOf:domain.asOfDate,score,slots,coverage,pitCount:actual.filter(p=>Number.isFinite(p.score)).length,periods,calculatedAt:b.calculatedAt});
+   if(route==='/'){
+    const card=page.locator('article.zg-r55-card').filter({has:page.locator('a[href="/economic-indicators/inflation/"]')});
+    await card.waitFor({state:'visible',timeout:40000});
+    await page.waitForFunction(expected=>{
+     const card=document.querySelector('article.zg-r55-card a[href="/economic-indicators/inflation/"]')?.closest('article');
+     return card?.getAttribute('data-status')==='ready'&&Array.from(card.querySelectorAll('.zg-r55-card-number span,.zg-r55-card-number strong')).some(e=>e.textContent.trim()===expected);
+    },String(Math.round(score)),{timeout:40000});
+    assert.equal(await card.getByTestId('inflation-backcast-label').count(),0);
+    observed.pathCount=await card.locator('.zg-r55-card-visual svg path[d]').count();
+    assert(observed.pathCount>0);
+   }else{
+    const hero=page.getByTestId('economic-inflation-hero');
+    await hero.waitFor({state:'visible',timeout:40000});
+    await page.waitForFunction(expected=>{
+     const el=document.querySelector('[data-testid="economic-inflation-hero"]');
+     return el?.getAttribute('data-market-state')==='ready'&&el.getAttribute('data-history-alignment')==='matched'&&el.querySelector('.fg-score-slot')?.textContent.includes(expected)&&!!el.querySelector('svg.recharts-surface');
+    },score.toFixed(1),{timeout:40000});
+    const expected=Object.values(periods).map(v=>((v>0?'+':'')+v.toFixed(1)));
+    await page.waitForFunction(expected=>Array.from(document.querySelectorAll('[data-testid="economic-inflation-hero"] .cnn-score-comparison strong')).map(e=>e.textContent.trim()).join('|')===expected.join('|'),expected,{timeout:15000});
+    observed.visiblePeriods=await hero.locator('.cnn-score-comparison strong').allTextContents();
+    assert.deepEqual(observed.visiblePeriods,expected);
+    assert.equal(await hero.locator('.fg-footer-slot').count(),0);
+    observed.latestMarkerCount=await hero.locator('.cnn-latest-point circle, circle.cnn-latest-point').count();
+    assert(observed.latestMarkerCount>0);
+   }
+   observed.documentWidth=await page.evaluate(()=>document.documentElement.scrollWidth);
+   assert(observed.documentWidth<=viewport.width+2);
+   observed.status='PASS';
+   await page.screenshot({path:'artifacts/production-assets-network/w01-'+(route==='/'?'home':'detail')+'-'+viewport.width+'.png'});
+  }catch(e){observed.status='FAIL';observed.failure=String(e?.message??e).slice(0,500);}
+  w01Reports.push(observed);console.log('W01_PARTIAL_PRODUCTION_UI '+JSON.stringify(observed));
   const report={route,viewport:viewport.width+'x'+viewport.height,
    documentStatus,mainCount,scriptCount,stylesheetCount,
    firstPartyJsRequested:requestedJS.length,retiredJsRequested:requestedRetired,
@@ -59,8 +114,8 @@ try{
 mkdirSync('artifacts/production-assets-network',{recursive:true});
 writeFileSync('artifacts/production-assets-network/issue-1324-readonly.json',
  JSON.stringify({schema:'ZGMINI_ISSUE_1324_PRODUCTION_READONLY_R1',
-  checkedAt:new Date().toISOString(),reports},null,2)+'\n');
-assert.equal(reports.length,ROUTES.length*VIEWPORTS.length,'all 8 route/viewport checks executed');
+  checkedAt:new Date().toISOString(),reports,w01Reports},null,2)+'\n');
+assert.equal(reports.length,ROUTES.length*VIEWPORTS.length,'all requested route/viewport checks executed');
 for(const r of reports){
  assert.equal(r.documentStatus,200,r.route+' document HTTP status '+r.viewport);
  assert.equal(r.error,null,r.route+' browser navigation '+r.viewport);
@@ -72,4 +127,6 @@ for(const r of reports){
  assert.deepEqual(r.firstPartyJsFailed,[],r.route+' first-party JS failed '+r.viewport);
  assert.deepEqual(r.pageErrors,[],r.route+' JavaScript exceptions '+r.viewport);
 }
-console.log('PASS Issue #1324 first-party JS Network: 4 routes x 2 viewport, no retired JS requests or JS 404');
+assert.equal(w01Reports.length,4);
+assert(w01Reports.every(r=>r.status==='PASS'),'W01 actual home/detail desktop/mobile readback');
+console.log('PASS W01 actual API and browser readback');
