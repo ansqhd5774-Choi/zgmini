@@ -7,6 +7,7 @@ import {buildCmR1DomainResults} from "../lib/market-score/domain-adapter-r1.mjs"
 import {buildConsumptionC1} from "../lib/market-score/public-domain-producers-r1.mjs";
 import {buildCommoditiesK1R2} from "../lib/market-score/public-domain-producers-r2.mjs";
 import {loadStoredConsumptionR5} from "./consumption-r5-reader.mjs";
+import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {loadEmploymentR54CandidateFromStored,EMPLOYMENT_R54_METHOD} from "../lib/market-score/employment-r54-candidate.mjs";
 import {
   buildDollarFxR54,
@@ -299,7 +300,9 @@ function composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,sto
       const publicCompositeDomains=projectInflationMethodologyVersion(composite.domains,domains).map(domain=>domain.id==='breadth'&&rightsRetiredBreadth
         ? {...domain,status:'UNAVAILABLE',score:null,state:MARKETPARQUET_REMOVED_CODE,trend:[],indicators:[],missingFactors:[],methodologyVersion:null,observationDate:null,asOfDate:null}
         : domain.id==='consumption'
-          ? {...domain,methodologyVersion:consumptionDomain?.methodologyVersion??'CONSUMPTION_R5',asOfDate:asOf,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false}
+          ? (()=>{const d={...domain,methodologyVersion:consumptionDomain?.methodologyVersion??'CONSUMPTION_R5',asOfDate:asOf,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false};
+             const consumptionDisplay=verifiedConsumptionGapDisplay({...d,consumptionDisplay:consumptionDomain?.consumptionDisplay},asOf);
+             return consumptionDisplay?{...d,consumptionDisplay}:d;})()
           : domain);
 
       const publicResult={
