@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {buildCommunicationStateProjection} from '../scripts/pc-writer/api-connection-health.mjs';
+import {buildCommunicationStateProjection,buildApiConnectionHealthFromLog,rememberHistoricalHttpResponse} from '../scripts/pc-writer/api-connection-health.mjs';
 import {providerEndpointFingerprint} from '../scripts/pc-writer/provider-endpoint-fingerprint.mjs';
 import {summarizeApiConnectionHealth,publicApiConnectionSummary,readPublicApiConnectionHealth} from '../worker/api-connection-health.mjs';
 import {RELEASE_SOURCES} from '../lib/release-calendar.mjs';
@@ -105,4 +105,53 @@ test('unobserved roster is not empty healthy and scope mismatch remains diagnost
  const s=state();observe(s,'https://other.example.org/path','FAILED');
  const p=buildCommunicationStateProjection(s,{items:[]},now);
  assert.equal(p.http,null);assert.equal(p.status,'unknown');assert.equal(p.diagnostics.activeOutsideRoster,1);
+});
+
+test('reconciled historical HTTP responses fill missing identities without changing PC state',()=>{
+ const s=state(),fp=providerEndpointFingerprint(RELEASE_SOURCES.bea.url),key=fp.host+':'+fp.id;
+ const e=new Map();rememberHistoricalHttpResponse(e,key,{requests:1,statuses:{200:1}},now-1000);
+ const before=JSON.stringify(s),h=roster(fp.host);
+ const p=buildCommunicationStateProjection(s,h,now,{transportEvidence:e});
+ assert.equal(p.api.normal,1);assert.equal(p.http.normal,1);assert.equal(p.diagnostics.historicalUsed,1);
+ assert.equal(JSON.stringify(s),before);
+ observe(s,RELEASE_SOURCES.bea.url,'FAILED');
+ assert.equal(buildCommunicationStateProjection(s,h,now,{transportEvidence:e}).api.failed,1);
+ observe(s,RELEASE_SOURCES.bea.url,'OK');
+ rememberHistoricalHttpResponse(e,key,{requests:1,statuses:{503:1}},now-100);
+ assert.equal(buildCommunicationStateProjection(s,h,now,{transportEvidence:e}).api.normal,1);
+});
+test('explicit HTTP evidence only: 304, failure priority, ambiguous legacy errors and quota',()=>{
+ const fp=providerEndpointFingerprint(RELEASE_SOURCES.bea.url),key=fp.host+':'+fp.id,e=new Map();
+ rememberHistoricalHttpResponse(e,key,{requests:1,statuses:{NETWORK_ERROR:1}},now-1000);
+ assert.equal(e.size,0);
+ rememberHistoricalHttpResponse(e,key,{requests:1,statuses:{PROVIDER_QUOTA_GUARD:1}},now-1000);
+ assert.equal(e.size,0);
+ rememberHistoricalHttpResponse(e,key,{requests:1,statuses:{304:1}},now-3000);
+ assert.equal(e.get(key).outcome,'OK');
+ rememberHistoricalHttpResponse(e,key,{requests:2,statuses:{200:1,503:1}},now-2000);
+ assert.equal(e.get(key).outcome,'FAILED');
+ rememberHistoricalHttpResponse(e,key,{requests:1,statuses:{200:1}},now-2000);
+ assert.equal(e.get(key).outcome,'FAILED');
+ rememberHistoricalHttpResponse(e,key,{requests:1,statuses:{200:1}},now-1000);
+ assert.equal(e.get(key).outcome,'OK');
+ const old=new Map([[key,{at:now-15*86400000,outcome:'OK'}]]);
+ assert.equal(buildCommunicationStateProjection(state(),roster(fp.host),now,{transportEvidence:old}).api.unknown,14);
+});
+test('legacy receipts require exact complete independent host status reconciliation',()=>{
+ const fp=providerEndpointFingerprint(RELEASE_SOURCES.bea.url),key=fp.host+':'+fp.id;
+ const at=new Date(now-1000).toISOString();
+ const collection={at,providers:{[fp.host]:{requests:1,statuses:{200:1}}}};
+ const record={at,endpointTrackingOmitted:0,endpointPaths:{[fp.host]:{[fp.id]:{requests:1,statuses:{200:1}}}}};
+ function run(r,collectionRows=[collection]){
+  const data=[Buffer.from(collectionRows.map(x=>JSON.stringify(x)).join('\n')+'\n'),Buffer.from(JSON.stringify(r)+'\n')];
+  const fileSystem={lstatSync(p){const isDir=p.endsWith('pc-writer');return {isDirectory:()=>isDir,isSymbolicLink:()=>false,isFile:()=>!isDir,size:1}},
+   openSync(p){return p.endsWith('collection-events.jsonl')?0:1},fstatSync(fd){return {size:data[fd].length,mtimeMs:1}},
+   readSync(fd,buf,offset,length,pos){return data[fd].copy(buf,offset,pos,pos+length)},closeSync(){}};
+  const evidence=new Map();buildApiConnectionHealthFromLog('pc-writer',now,{fileSystem,transportEvidence:evidence});return evidence;
+ }
+ assert.equal(run(record).get(key).outcome,'OK');
+ assert.equal(run({...record,endpointTrackingOmitted:1}).size,0);
+ assert.equal(run({...record,endpointPaths:{[fp.host]:{[fp.id]:{requests:1,statuses:{503:1}}}}}).size,0);
+ assert.equal(run({...record,at:new Date(now-2000).toISOString()}).size,0);
+ assert.equal(run(record,[collection,{...collection,lane:'different'}]).size,0);
 });
