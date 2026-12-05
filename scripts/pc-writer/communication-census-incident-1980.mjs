@@ -29,5 +29,17 @@ export function auditCensusTimeout(base){
  const result=[...ids].map(key=>{const seen=state.communicationSeen?.[key]??null,active=state.active?.[key]??null,observations=(rows.get(key)??[]).sort((a,b)=>a.observedAt-b.observedAt);const matching=observations.filter(x=>x.observedAt===seen?.at&&x.outcome===seen?.outcome);const failed=observations.filter(x=>x.outcome==='FAILED').at(-1)??null;return {endpoint:paths.get(key)??null,identity:key.slice(prefix.length),seen,active,lastFailure:failed,receiptMatchesState:matching.length,latest:observations.slice(-6),historyCount:observations.length};});
  let failures=[];try{failures=read(base,'provider-request-failures.jsonl').split('\n').filter(Boolean).flatMap(line=>{try{const e=JSON.parse(line);return e.host===host&&Date.parse(e.at)>now-3*3600000?[{at:e.at,dataset:e.dataset,category:e.category,phase:e.phase,httpStatus:e.httpStatus,networkCode:e.networkCode}]:[];}catch{return[];}}).slice(-30);}catch{}
  let delivery=null;try{const d=JSON.parse(read(base,'data-alert-delivery.json'));delivery={status:d.status,at:d.at};}catch{}
- return {observedAt:new Date(now).toISOString(),version:state.communicationVersion,activeCount:result.filter(x=>x.active).length,allActiveCount:Object.keys(state.active??{}).length,delivery,events,results:result,failures,invalid,checks:[{id:'read-census-incident',ok:true}]};
+ const target=Date.parse('2026-12-05T02:21:44.212Z');
+ const selected=[];
+ for(const line of read(base,'collection-events.jsonl').split('\n')){
+  if(!line.trim())continue;
+  try{const e=JSON.parse(line),at=Date.parse(e.at);
+   if(Math.abs(at-target)<=120000)selected.push({at:e.at,lane:e.lane,job:e.job,status:e.status,phase:e.phase,reason:e.reason,sourceStatus:e.sourceStatus,census:e.providers?.[host]??null,fed:e.providers?.['www.federalreserve.gov']??null,bls:e.providers?.['api.bls.gov']??null});
+  }catch{}
+ }
+ const paired=[];
+ for(const line of lines){
+  try{const e=JSON.parse(line),at=Date.parse(e.at);if(Math.abs(at-target)<=120000){const v=e.endpointPaths?.[host];if(v)paired.push({at:e.at,census:Object.fromEntries(Object.entries(v).map(([id,x])=>[id,{requests:x.requests,statuses:x.statuses}]))});}}catch{}
+ }
+ return {collectionEvidence:selected,pairedEndpointReceipts:paired,observedAt:new Date(now).toISOString(),version:state.communicationVersion,activeCount:result.filter(x=>x.active).length,allActiveCount:Object.keys(state.active??{}).length,delivery,events,results:result,failures,invalid,checks:[{id:'read-census-incident',ok:true}]};
 }
