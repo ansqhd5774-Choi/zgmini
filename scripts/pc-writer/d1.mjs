@@ -4,6 +4,7 @@ import os from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {transientD1Failure} from './d1-transient.mjs';
+import {readCoreConfig,assertPinnedExecutionLive} from './core-release-native.mjs';
 import {rememberCredential,credentialMetadata,safeDiagnostic,errorResponseDiagnostic,codesFromResult} from './d1-diagnostics.mjs';
 
 export const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -26,7 +27,7 @@ export function save(file,value){
  fs.writeFileSync(temp,JSON.stringify(value));
  renameWithRetrySync(temp,file);
 }
-export function read(file){return JSON.parse(fs.readFileSync(file,'utf8'));}
+export function read(file){return path.basename(file)==='config.json'?readCoreConfig(file):JSON.parse(fs.readFileSync(file,'utf8'));}
 export function readonly(sql){return /^\s*(SELECT|WITH)\b/i.test(sql)&&/\bSELECT\b/i.test(sql)&&!/[;]|--|\/\*|\b(insert|update|delete|replace|create|drop|alter|attach|detach|pragma|vacuum)\b/i.test(sql);}
 
 // Reuse the user's existing official Wrangler login. Never log credentials.
@@ -80,6 +81,7 @@ export function client({account,core,history},token,{fetchImpl=globalThis.fetch,
   return error;
  };
  async function request(db,batch){
+  assertPinnedExecutionLive();
   if(![core,history].includes(db)||!batch.length||batch.length>40)throw Error('INVALID_D1_BATCH');
   let response,requestToken;const kind=batch.every(x=>readonly(x.sql))?'READ':'WRITE';
   const context={requestStartedAt:new Date(now()).toISOString(),requestSequence:++sequence,databaseRole:db===core?'CORE':'HISTORY',statementId:hash(batch.map(x=>x.sql))};
