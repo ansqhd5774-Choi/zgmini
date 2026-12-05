@@ -155,3 +155,28 @@ test('legacy receipts require exact complete independent host status reconciliat
  assert.equal(run({...record,at:new Date(now-2000).toISOString()}).size,0);
  assert.equal(run(record,[collection,{...collection,lane:'different'}]).size,0);
 });
+
+test('freshly published snapshot cannot renew a 90-day-old successful observation',()=>{
+ const s=state();observe(s,RELEASE_SOURCES.bea.url,'OK',now-90*86400000);
+ const p=buildCommunicationStateProjection(s,roster('www.bea.gov'),now);
+ assert.equal(p.api.normal,0);assert.equal(p.http.unknown,1);
+ assert.equal(p.observedAt,new Date(now).toISOString());
+});
+test('unresolved old active failure is not erased by the existing freshness window',()=>{
+ const s=state();observe(s,RELEASE_SOURCES.bea.url,'FAILED',now-90*86400000);
+ const p=buildCommunicationStateProjection(s,roster('www.bea.gov'),now);
+ assert.equal(p.api.failed,1);assert.equal(p.http.failed,1);
+});
+test('malformed known same-host identity prevents fabricated healthy host without affecting unrelated groups',()=>{
+ const s=state();observe(s,RELEASE_SOURCES.bea.url,'OK');
+ observe(s,'https://www.bea.gov/invalid-observation','OK',-1);
+ observe(s,RELEASE_SOURCES.fed.url,'OK');
+ const p=buildCommunicationStateProjection(s,roster('www.bea.gov','www.federalreserve.gov'),now);
+ assert.equal(p.api.normal,2);assert.deepEqual(p.http,{normal:1,failed:0,unknown:1,total:2});assert.equal(p.diagnostics.invalidStateIdentities,1);
+});
+test('old successful alternative path does not veto fresh exact successful proof',()=>{
+ const s=state();observe(s,RELEASE_SOURCES.bea.url,'OK');
+ observe(s,'https://www.bea.gov/previous-path','OK',now-90*86400000);
+ const p=buildCommunicationStateProjection(s,roster('www.bea.gov'),now);
+ assert.equal(p.api.normal,1);assert.equal(p.http.normal,1);
+});
