@@ -3,10 +3,11 @@
 export function assessScope(receipts, context={}){
  // Input is the existing exact, verified receipt projection for ONE scope and batch.
  // Never replace the PC endpoint ledger or classify old ambiguous NETWORK_ERROR as actual network evidence.
- const rows=Array.isArray(receipts)?receipts:[];
+ const validScope=['fed_calendar','sec_earnings'].includes(context.scope)&&typeof context.batchId==='string'&&context.batchId.length>0;
+ const rows=validScope&&Array.isArray(receipts)?receipts:[];
  let ok=0,failed=0,unknown=0,hard=0,optional=0,unclassified404=0,limited=0;
  const proof=context.proof;
- const proofValid=proof&&proof.batchId===context.batchId&&proof.scope===context.scope&&proof.readbackVerified===true;
+ const proofValid=validScope&&proof&&proof.batchId===context.batchId&&proof.scope===context.scope&&proof.readbackVerified===true;
  const fedReady=proofValid&&context.scope==='fed_calendar'&&typeof proof.currentMonth==='string'&&
   proof.currentMonth===context.currentMonth&&Array.isArray(proof.coveredMonths)&&proof.coveredMonths.includes(context.currentMonth)&&
   Number.isSafeInteger(proof.currentEventCount)&&proof.currentEventCount>0;
@@ -14,7 +15,7 @@ export function assessScope(receipts, context={}){
  const secReady=proofValid&&context.scope==='sec_earnings'&&Number.isSafeInteger(proof.issuerCount)&&proof.issuerCount>=480&&
   ratio(proof.freshEpsCount,proof.issuerCount)&&ratio(proof.freshRevenueCount,proof.issuerCount)&&ratio(proof.freshBreadthCount,proof.issuerCount)&&
   Number.isSafeInteger(proof.freshMarginCount)&&proof.freshMarginCount>0&&proof.freshMarginCount<=proof.issuerCount&&proof.alternativePairsVerified===true;
- let sameFedCurrentOk=false,sameSecAlternativeOk=false;
+ let sameFedCurrentOk=false,sameSecAlternativeOk=false,conflicts=0;
  const unique=new Map();
  for(const r of rows){
   // Caller has validated exact request identities, status totals, timestamps and batch linkage.
@@ -33,7 +34,7 @@ export function assessScope(receipts, context={}){
  }
  for(const r of unique.values()){
   const s=r.status;
-  if(r.conflict){unknown++;hard++;continue;}
+  if(r.conflict){unknown++;conflicts++;continue;}
   if(Number.isInteger(s)&&(s>=200&&s<300||s===304)){ok++;continue;}
   if(s==='NETWORK_ERROR'||s==='TIMEOUT'){
    if(r.actualTransport===true){failed++;hard++;}else unknown++;
@@ -51,9 +52,9 @@ export function assessScope(receipts, context={}){
    Array.isArray(context.frames)&&context.frames.includes(r.period);
   if(fedOptional||secOptional)optional++;else unclassified404++;
  }
- const rawVerdict=failed?'failed':ok?'normal':'unknown';
- const resourceState=hard||unclassified404?'failed':limited?'rate_limited':optional?'optional_unavailable':unknown||!ok?'unknown':'normal';
- const observedConnectivity=hard?'failed':ok?'reachable':failed?'http_response_only':'unknown';
+ const rawVerdict=failed?'failed':conflicts?'unknown':ok?'normal':'unknown';
+ const resourceState=hard||unclassified404?'failed':limited?'rate_limited':unknown||!ok?'unknown':optional?'optional_unavailable':'normal';
+ const observedConnectivity=hard?'failed':conflicts?'unknown':ok?'reachable':failed?'http_response_only':'unknown';
  return {rawVerdict,counts:{ok,failed,unknown,total:ok+failed+unknown},observedConnectivity,resourceState,optional,limited,unclassified404};
 }
 export function simulate(){
@@ -85,14 +86,17 @@ export function simulate(){
  ["SEC generic old network",[{...s404,status:"NETWORK_ERROR"}],sec,"unknown","unknown","unknown",0],
  ["SEC real network",[alt,{...s404,status:"NETWORK_ERROR",actualTransport:true}],sec,"failed","failed","failed",0],
  ["duplicate identical",[curr,jan,jan],fed,"failed","reachable","optional_unavailable",1],
- ["duplicate conflict",[curr,jan,{...jan,status:200}],fed,"normal","failed","failed",0],
+ ["duplicate conflict",[curr,jan,{...jan,status:200}],fed,"unknown","unknown","unknown",0],
  ["cross scope does not clear",[jan,alt],fed,"failed","http_response_only","failed",0],
  ["other batch cannot clear",[jan,{...curr,batchId:"OLD"}],fed,"failed","http_response_only","failed",0],
  ["unverified receipt",[jan,{...curr,verified:false}],fed,"failed","http_response_only","failed",0],
  ["304 receipt",[ {...curr,status:304}],fed,"normal","reachable","normal",0],
  ["missing receipts",[],fed,"unknown","unknown","unknown",0],
  ["unknown quota",[ {...curr,status:"PROVIDER_QUOTA_GUARD"}],fed,"unknown","unknown","unknown",0],
- ["independent valid group",[curr],fed,"normal","reachable","normal",0]
+ ["independent valid group",[curr],fed,"normal","reachable","normal",0],
+ ["optional plus unknown response",[curr,jan,{...feb,status:302}],fed,"failed","reachable","unknown",1],
+ ["missing batch identity",[{...curr,batchId:undefined},{...jan,batchId:undefined}],{...fed,batchId:undefined,proof:{...fed.proof,batchId:undefined}},"unknown","unknown","unknown",0],
+ ["conflicting receipts do not hide confirmed failure",[curr,jan,{...jan,status:200},{...feb,status:503}],fed,"failed","failed","failed",0]
  ];
  const results=cases.map(([name,rows,ctx,raw,connect,resource,opt])=>{const before=JSON.stringify({rows,ctx}),v=assessScope(rows,ctx);return {name,pass:v.rawVerdict===raw&&v.observedConnectivity===connect&&v.resourceState===resource&&v.optional===opt&&v.counts.total===v.counts.ok+v.counts.failed+v.counts.unknown&&before===JSON.stringify({rows,ctx})};});
  return {total:results.length,pass:results.filter(r=>r.pass).length,fail:results.filter(r=>!r.pass),results};
