@@ -1,0 +1,47 @@
+// #5900 launcher integration candidate; NOT registered with a Task or operational entrypoint.
+// Actual Windows authority/claim/receipt adapter is required; injected fixture cannot authorize execution.
+import fs from 'node:fs';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+function launchPinnedCore({lane='core',authority,runtime,spawn=spawnSync,fs:io=fs,path:paths=path.win32}){
+ const stop=code=>{throw Object.assign(Error(code),{code})};
+ const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
+ const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+ const id=v=>typeof v==='string'&&/^[a-zA-Z0-9._:-]{1,128}$/.test(v);
+ const args={core:['--publish'],korea:['--publish','--korea'],'cnn-minute':['--cnn-minute','--publish']};
+ if(!Object.hasOwn(args,lane))stop('CORE_LANE_UNSUPPORTED');
+ if(runtime.platform!=='win32')stop('CORE_LAUNCH_WINDOWS_REQUIRED');
+ if(typeof authority?.claimSelectedRelease!=='function'||typeof authority?.verifyLaunchClaim!=='function'||typeof authority?.recordLaunchOutcome!=='function')stop('CORE_LAUNCH_AUTHORITY_REQUIRED');
+ // The installed authority must atomically select and pin the approved release
+ // against activation/retirement and existing admission, using protected state.
+ // No input path, arguments or approval may come from a request or environment.
+ const claim=authority.claimSelectedRelease(lane);
+ if(!claim||claim.lane!==lane||!id(claim.runId)||!Number.isSafeInteger(claim.fence)||claim.fence<1||!sha(claim.source)||!hash(claim.closureSha256)||!hash(claim.executionConfigSha256)||!paths.isAbsolute(claim.canonicalRoot))stop('CORE_LAUNCH_CLAIM_INVALID');
+ let childAttempted=false,outcome;
+ try{
+  const root=io.realpathSync(claim.canonicalRoot);
+  const entry=paths.join(root,'scripts','pc-writer','local-cycle.mjs');
+  const equal=(a,b)=>paths.normalize(a).toLowerCase()===paths.normalize(b).toLowerCase();
+  const base=io.realpathSync(runtime.projectsRoot);
+  const relative=paths.relative(base,root);
+  if(!equal(root,claim.canonicalRoot)||!relative||relative==='..'||relative.startsWith('..'+paths.sep)||paths.isAbsolute(relative))stop('CORE_RELEASE_ROOT_INVALID');
+  if(!equal(io.realpathSync(entry),entry)||!io.statSync(entry).isFile())stop('CORE_RELEASE_ENTRY_INVALID');
+  const node=io.realpathSync(runtime.nodePath);
+  if(!equal(node,runtime.nodePath)||!equal(node,io.realpathSync(runtime.execPath))||!io.statSync(node).isFile())stop('CORE_NODE_IDENTITY_INVALID');
+  // Last trusted verification binds pin, launch authority, immutable closure,
+  // live policy and actual process identity. Must prevent release/retire races
+  // until the child outcome is reconciled. Merely returning true is not proof.
+  if(authority.verifyLaunchClaim(claim,{root,entry,node})!==true)stop('CORE_LAUNCH_CLAIM_UNVERIFIED');
+  childAttempted=true;
+  const child=spawn(node,[entry,...args[lane]],{cwd:root,windowsHide:true,shell:false,stdio:'inherit'});
+  if(child?.error||child?.signal||!Number.isInteger(child?.status))outcome={state:'OUTCOME_UNKNOWN',code:'CORE_CHILD_OUTCOME_UNKNOWN'};
+  else outcome={state:'CHILD_EXIT_OBSERVED',exitCode:child.status};
+ }catch(error){
+  outcome={state:childAttempted?'OUTCOME_UNKNOWN':'PRESPAWN_STOP',code:childAttempted?'CORE_CHILD_OUTCOME_UNKNOWN':(/^[A-Z0-9_]+$/.test(error?.code??'')?error.code:'CORE_LAUNCH_PRECHECK_FAILED')};
+ }
+ // Receipt is not a completion/effect proof and does not authorize retry.
+ // The authority must preserve the pin if outcome or descendants are unknown.
+ authority.recordLaunchOutcome(claim,outcome);
+ return outcome;
+}
+export {launchPinnedCore};
