@@ -207,12 +207,13 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const lastSavedHistory=history.at(-1)??null;
  const periodSourceMismatch=Boolean(score!==null&&lastSavedHistory&&Math.abs(lastSavedHistory.value-score)>1e-6);
  const inflationDisplayComparisons=id==="inflation"&&inflationDisplay.policy===INFLATION30_BACKCAST_POLICY;
- const comparisonHistory=inflationDisplayComparisons?normalizeTrend(inflationDisplay.points):history;
- const computed=liquidityStoredScoreComparisons(comparisonHistory,comparisonHistory.at(-1)?.label??"",score);
+ const computed=liquidityStoredScoreComparisons(history,lastSavedHistory?.label??"",score);
+ const displayHistory=inflationDisplayComparisons?normalizeTrend(inflationDisplay.points):[];
+ const displayPeriods=inflationDisplayComparisons?liquidityStoredScoreComparisons(displayHistory,displayHistory.at(-1)?.label??"",score):null;
  // Explicit stored comparisons take priority; derive missing slots ONLY from an
  // actually matching current score and saved historical observations.
- const producer=inflationDisplayComparisons?undefined:domain?.scoreComparisons;
- const periods={
+ const producer=domain?.scoreComparisons;
+ const periods=displayPeriods??{
   week:producer?.week??computed.week,
   month:producer?.month??computed.month,
   threeMonth:producer?.threeMonth??computed.threeMonth,
