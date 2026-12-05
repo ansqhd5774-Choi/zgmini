@@ -2,7 +2,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {providerEndpointFingerprint} from './provider-endpoint-fingerprint.mjs';
-import {classifyCommunication} from './local-data-alert.mjs';
+// Exact pure classifier from local-data-alert.mjs; avoid importing its
+// Windows process-launch dependency into the read-only research runtime.
+function classifyCommunication(row){
+ const entries=Object.entries(row?.statuses??{});
+ if(!Number.isSafeInteger(row?.requests)||row.requests<1||
+  entries.some(([code,n])=>!(/^[1-5][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT','UNKNOWN'].includes(code))||!Number.isSafeInteger(n)||n<0)||
+  entries.reduce((n,[,v])=>n+v,0)!==row.requests)return 'UNKNOWN';
+ if(entries.some(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))))return 'FAILED';
+ return entries.every(([code,n])=>n===0||/^2[0-9]{2}$/.test(code)||code==='304')?'OK':'UNKNOWN';
+}
 const host='api.census.gov', prefix=host+':';
 function read(base,name,max=8*1024*1024){
  const file=path.join(base,name),st=fs.lstatSync(file);
