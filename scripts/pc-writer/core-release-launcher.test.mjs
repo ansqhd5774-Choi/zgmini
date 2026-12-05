@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {runInNewContext} from 'node:vm';
 import {readFileSync as fixtureReadFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {launchPinnedCore} from './core-release-launcher.mjs';
@@ -48,4 +49,48 @@ test('all existing synchronous Core child entrypoints use checkout-relative cwd'
  const calls=[...fs.matchAll(/spawnSync\(process\.execPath,\[path\.join\(here,[^\n]*?\]\s*,\s*\{([^}]+)\}/g)];
  assert.equal(calls.length,9);
  for(const call of calls)assert.match(call[1],/\bcwd:checkoutRoot\b/);
+});
+
+
+// Execute the actual WSH JScript against bounded COM/WMI fixtures. This tests
+// exact hidden-task ancestry handling, not a live Windows Task registration.
+const originWmi=fixtureReadFileSync(new URL('./core-origin-wmi.mjs',import.meta.url),'utf8');
+function originFixture({registered=[],hidden=[],parent=100,taskState=4,enabled=true}={}){
+ const expected='E:\\ZGmini\\projects\\releases\\'+'a'.repeat(40)+'\\scripts\\pc-writer\\local-cycle.mjs';
+ const collection=rows=>({Count:rows.length,Item:i=>rows[i-1]});
+ const task={Enabled:enabled,State:taskState,GetInstances:flag=>{assert.equal(flag,0);return collection(registered)}};
+ let hiddenCalls=0,output;
+ const scheduler={Connect(){},GetFolder(p){assert.equal(p,'\\');return {GetTask(name){assert.equal(name,'ZGMINI-PC-Local-Core');return task}}},GetRunningTasks(flag){assert.equal(flag,1);hiddenCalls++;return collection(hidden)}};
+ const rows=[
+  {ProcessId:200,ParentProcessId:parent,Name:'node.exe',CommandLine:'"E:\\ZGmini\\runtime\\node.exe" "'+expected+'" --publish',CreationDate:'20261205130001.000000+540'},
+  {ProcessId:100,ParentProcessId:1,Name:'taskeng.exe',CommandLine:'',CreationDate:'20261205130000.000000+540'}
+ ];
+ function Enumerator(items){let i=0;this.atEnd=()=>i>=items.length;this.moveNext=()=>{i++};this.item=()=>items[i];}
+ const context={WScript:{Arguments:{length:2,Item:i=>['200',expected][i]},Echo:value=>{output=JSON.parse(value)}},ActiveXObject:function(name){assert.equal(name,'Schedule.Service');return scheduler},GetObject:name=>{assert.equal(name,'winmgmts:root\\cimv2');return {ExecQuery:()=>rows}},Enumerator};
+ runInNewContext(originWmi,context);
+ return {output,hiddenCalls};
+}
+const hiddenCore=(over={})=>({Path:'\\ZGMINI-PC-Local-Core',InstanceGuid:'{12345678-1234-1234-1234-123456789abc}',EnginePID:100,State:4,...over});
+test('Core origin retains the registered instance fast path',()=>{
+ const r=originFixture({registered:[{EnginePID:100}]});
+ assert.equal(r.output.code,'TASK_ENGINE_CHAIN_MATCH');assert.equal(r.output.linked,true);assert.equal(r.hiddenCalls,0);
+});
+test('Core origin uses exact hidden task when registered count is zero',()=>{
+ const r=originFixture({hidden:[hiddenCore()]});
+ assert.equal(r.output.code,'TASK_ENGINE_CHAIN_MATCH');assert.equal(r.output.linked,true);assert.equal(r.output.visibleInstances,1);assert.equal(r.hiddenCalls,1);
+});
+test('Core origin never substitutes another Task or invalid hidden instance',()=>{
+ for(const row of [hiddenCore({Path:'\\ZGMINI-PC-Local-Korea'}),hiddenCore({InstanceGuid:'invalid'}),hiddenCore({EnginePID:0}),hiddenCore({EnginePID:100.5}),hiddenCore({State:3})]){
+  const r=originFixture({hidden:[row]});assert.equal(r.output.code,'CORE_TASK_ENGINE_NOT_VISIBLE');assert.equal(r.output.linked,false);
+ }
+});
+test('Core origin hidden Task does not substitute for actual process ancestry',()=>{
+ const r=originFixture({hidden:[hiddenCore()],parent:999});
+ assert.equal(r.output.code,'TASK_ENGINE_CHAIN_UNVERIFIED');assert.equal(r.output.linked,false);
+});
+test('Core origin rejects duplicate hidden instance and never probes disabled task',()=>{
+ const r=originFixture({hidden:[hiddenCore(),hiddenCore()]});
+ assert.equal(r.output.code,'CORE_TASK_ENGINE_NOT_VISIBLE');assert.equal(r.output.linked,false);
+ const off=originFixture({hidden:[hiddenCore()],enabled:false});
+ assert.equal(off.output.code,'CORE_TASK_NOT_RUNNING');assert.equal(off.hiddenCalls,0);
 });
