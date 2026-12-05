@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+import {createRequire} from 'node:module';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+const file=new URL('../app/companies/ionq/financial-history.tsx',import.meta.url),mod={exports:{}};
+new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(createRequire(file),mod,mod.exports);
+const source={accession:'0001193125-26-071562',filed:'2026-02-25',form:'10-K',start:'2025-01-01',end:'2025-12-31',value:130016000};
+test('history chart labels derived and missing points and keeps source navigation',()=>{
+ const series={id:'revenue',unit:'USD',kind:'flow',annual:[],cumulative:[],points:[],quarterly:[
+ {start:'2025-07-01',end:'2025-09-30',value:null,method:'MISSING',sources:[]},
+ {start:'2025-10-01',end:'2025-12-31',value:61890000,method:'DERIVED_DIFFERENCE',sources:[source,{...source,accession:'0001193125-25-266942',form:'10-Q',filed:'2025-11-05',end:'2025-09-30',value:68126000}]}]};
+ const html=renderToStaticMarkup(React.createElement(mod.exports.default,{history:{anchor:{periodEnd:'2025-12-31',filed:'2026-02-25'},series:[series]}}));
+ assert.match(html,/재무·실적 추이/);assert.match(html,/분기/);assert.match(html,/연간/);
+ assert.match(html,/61,890,000 USD/);assert.match(html,/—/);assert.match(html,/url\(#ionq-derived-bar\)/);
+ assert.match(html,/0001193125-26-071562-index.htm/);assert.match(html,/0001193125-25-266942-index.htm/);
+});
+
+test('history panel renders aligned prior period, delta, percent and prior SEC source',()=>{
+ const series={id:'revenue',unit:'USD',kind:'flow',annual:[],cumulative:[],points:[],quarterly:[
+ {start:'2025-07-01',end:'2025-09-30',value:39866000,method:'REPORTED',sources:[{...source,accession:'0001193125-25-266942',filed:'2025-11-05',form:'10-Q',start:'2025-07-01',end:'2025-09-30',value:39866000}]},
+ {start:'2026-07-01',end:'2026-09-30',value:173831000,method:'REPORTED',sources:[{...source,accession:'0001193125-26-449829',filed:'2026-11-05',form:'10-Q',start:'2026-07-01',end:'2026-09-30',value:173831000}]}]};
+ const html=renderToStaticMarkup(React.createElement(mod.exports.default,{history:{anchor:{periodEnd:'2026-09-30',filed:'2026-11-05'},series:[series]}}));
+ assert.match(html,/전년 동기 대비/);assert.match(html,/39,866,000 USD/);assert.match(html,/\+133,965,000 USD/);assert.match(html,/\+336\.04%/);
+ assert.match(html,/0001193125-25-266942-index.htm/);
+});
+
+test('existing chart selector gains only available ratio series with exact values and deduplicated SEC links',()=>{
+ const p=(value,start='2026-07-01',method='REPORTED')=>({start,end:'2026-09-30',value,method,sources:[{...source,accession:'0001193125-26-449829',filed:'2026-11-05',form:'10-Q',value,start,end:'2026-09-30'}]});
+ const s=(id,value,group='quarterly')=>({id,unit:'USD',kind:group==='points'?'balance':'flow',quarterly:[],annual:[],cumulative:[],points:[],[group]:[p(value,group==='points'?null:undefined)]});
+ const history={anchor:{periodEnd:'2026-09-30',filed:'2026-11-05'},series:[s('revenue',173831000),s('operatingIncome',-433075000),s('consolidatedIncome',563114000),s('operatingCashFlow',-315537000),s('assets',7852952000,'points'),s('liabilities',2828513000,'points')]};
+ const series=mod.exports.historyWithRatios(history);
+ assert.equal(series.length,11);
+ const margin=series.find(s=>s.id==='operatingMargin');
+ assert.equal(margin.unit,'percent');assert.equal(margin.quarterly[0].method,'CALCULATED_RATIO');assert.equal(margin.quarterly[0].sources.length,1);
+ assert.ok(Math.abs(margin.quarterly[0].value+249.135654745126)<1e-9);
+ const html=renderToStaticMarkup(React.createElement(mod.exports.default,{history}));
+ for(const label of ['영업이익률','연결 순이익률','영업현금흐름률','부채비율','자기자본비율'])assert.ok(html.includes(label));
+ assert.equal(mod.exports.historyWithRatios({...history,series:[history.series[0]]}).length,1);
+ // Render the selected ratio state with existing React SSR hooks; not a browser interaction test.
+ const selectedModule={exports:{}},req=createRequire(file);let first=true;
+ new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>id==='react'?{...React,useState:v=>{const init=first?'operatingMargin':v;first=false;return React.useState(init);}}:req(id),selectedModule,selectedModule.exports);
+ const ratioHtml=renderToStaticMarkup(React.createElement(selectedModule.exports.default,{history}));
+ assert.match(ratioHtml,/-249\.14%/);assert.match(ratioHtml,/영업손익 ÷ 매출 × 100/);
+ assert.match(ratioHtml,/공시 자료 기반 계산/);assert.match(ratioHtml,/url\(#ionq-derived-bar\)/);
+ assert.doesNotMatch(ratioHtml,/전년 동기 대비/);
+});
+
+test('book value uses USD per share in existing selector and derived chart',()=>{
+ const p=(value)=>({start:null,end:'2026-09-30',value,method:'REPORTED',sources:[{...source,accession:'0001193125-26-449829',filed:'2026-11-05',form:'10-Q',value,start:null,end:'2026-09-30'}]});
+ const s=(id,value,unit)=>({id,unit,kind:'balance',quarterly:[],annual:[],cumulative:[],points:[p(value)]});
+ const history={anchor:{periodEnd:'2026-09-30',filed:'2026-11-05'},series:[s('parentEquity',4990373000,'USD'),s('balanceShares',408947279,'shares')]};
+ const b=mod.exports.historyWithRatios(history).find(x=>x.id==='bookValuePerShare');
+ assert.equal(b.unit,'USD/shares');assert.equal(b.points[0].method,'CALCULATED_RATIO');assert.equal(b.points[0].sources.length,1);
+ const selectedModule={exports:{}},req=createRequire(file);let first=true;
+ new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>id==='react'?{...React,useState:v=>{const init=first?'bookValuePerShare':v;first=false;return React.useState(init);}}:req(id),selectedModule,selectedModule.exports);
+ const html=renderToStaticMarkup(React.createElement(selectedModule.exports.default,{history}));
+ assert.match(html,/주당순자산/);assert.match(html,/12\.2 USD\/주/);assert.match(html,/지배기업 주주자본 ÷ 결산일 발행주식 수/);assert.doesNotMatch(html,/× 100/);
+ assert.match(html,/url\(#ionq-derived-bar\)/);
+});

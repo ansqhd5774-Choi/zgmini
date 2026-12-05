@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {chromium} from 'playwright';
-import {verifiedEconomicConsumptionScore,verifiedEconomicConsumptionChart,consumptionGapGuides} from '../lib/economic-consumption-stored-display-r4.mjs';
+import {verifiedEconomicConsumptionScore,verifiedEconomicConsumptionChart,consumptionGapGuides,verifiedConsumptionGapDisplay,consumptionGapDisplayIndicators} from '../lib/economic-consumption-stored-display-r4.mjs';
 
 // Read-only Production acceptance for #1324. No page routing, POST, auth,
 // browser storage sharing, provider collection, database or deployment writes.
+import {marketDetailRows} from '../lib/market-score/detail-catalog.mjs';
 const ORIGIN='https://zgmini.kr';
 const ROUTES=['/debt-risk/','/supply-shock/','/inflation/','/economic-indicators/inflation/','/economic-indicators/consumption/'];
 const VIEWPORTS=[{width:390,height:844},{width:1440,height:900}];
@@ -62,7 +63,41 @@ try{
     Object.assign(observation,{apiStatus:api.status(),asOfDate:snapshot.asOfDate,domainStatus:domain?.status??null,observationDate:domain?.updatedAt??null,score,chartPoints:chart.length,nullPoints:chart.filter(p=>p.score===null).map(p=>p.date),expectedGuides:guides.map(g=>({from:g.from.date,to:g.to.date}))});
     const hero=page.getByTestId('economic-consumption-hero');
     await hero.waitFor({state:'visible',timeout:30000});
-    if(score===null||chart.length<2){
+    const gap=verifiedConsumptionGapDisplay(domain,snapshot.asOfDate);
+    if(gap){
+     const expected=marketDetailRows('consumption',consumptionGapDisplayIndicators(domain,snapshot.asOfDate),'CONSUMPTION_R5');
+     Object.assign(observation,{displayVerified:true,readyFactors:gap.factors.filter(f=>f.status==='READY').length,otherReady:snapshot.domains.filter(d=>d.id!=='consumption'&&d.status==='READY').length,overallNull:snapshot.overall?.score===null});
+     assert.equal(score,null);assert.equal(domain.score,null);assert.equal(observation.overallNull,true);
+     assert.equal(observation.readyFactors,11);assert.equal(observation.otherReady,11);
+     assert.equal(chart.length,13);assert.equal(chart.filter(p=>Number.isFinite(p.score)).length,11);assert.equal(chart.at(-1).score,null);
+     await hero.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:40000});
+     await page.waitForFunction(()=>document.querySelector('#economic-consumption-indicators')?.textContent?.includes('(13개)'),null,{timeout:30000});
+     const rows=await page.locator('.economic-indicators table tbody tr').count();
+     const scoreCells=await page.locator('.economic-indicators table td[data-value-kind="score"]').count();
+     const missingCells=await page.locator('.economic-indicators table td[data-value-kind="missing"]').count();
+     assert.equal(rows,13);assert.equal(scoreCells,11);assert.equal(missingCells,2);
+     const dashed=hero.locator('.recharts-reference-line line[stroke-dasharray="4 5"][stroke-opacity="0.65"]');
+     assert.equal(await dashed.count(),guides.length);
+     const dash=await context.newPage();
+     try{
+      const response=await dash.goto(ORIGIN+'/',{waitUntil:'domcontentloaded',timeout:60000});
+      assert.equal(response.status(),200);
+      const card=dash.locator('article.zg-r55-card').filter({has:dash.locator('a[href="/economic-indicators/consumption/"]')});
+      await card.waitFor({state:'visible',timeout:30000});
+      await dash.waitForFunction(()=>{
+       const card=[...document.querySelectorAll('article.zg-r55-card')].find(x=>x.querySelector('a[href="/economic-indicators/consumption/"]'));
+       return card?.getAttribute('data-status')==='partial'&&!card.querySelector('.zg-r55-card-spark-empty')&&card.querySelector('.zg-r55-card-visual svg');
+      },null,{timeout:40000});
+      if(await card.getAttribute('data-expanded')!=='true')await card.locator('.zg-r55-card-mid').click();
+      await card.locator('.zg-r55-details').waitFor({state:'visible',timeout:10000});
+      const actual=await card.locator('.zg-r55-detail').evaluateAll(items=>items.map(x=>({label:x.querySelector('span')?.textContent?.trim(),value:x.querySelector('b')?.textContent?.trim()})));
+      assert.deepEqual(actual,expected.map(row=>({label:row.label,value:row.score===null?'—':String(Math.round(row.score))})));
+      await dash.screenshot({path:'artifacts/production-assets-network/consumption-toolbox-'+viewport.width+'.png',fullPage:false});
+      Object.assign(observation,{detailRows:rows,scoreCells,missingCells,toolboxRows:actual,toolboxSpark:true,renderedGuideCount:await dashed.count(),documentWidth:await page.evaluate(()=>document.documentElement.scrollWidth)});
+      assert(observation.documentWidth<=viewport.width+2,'no horizontal overflow');
+      observation.phase='GAP_DISPLAY_VERIFIED';
+     }finally{await dash.close();}
+    }else if(score===null||chart.length<2){
      observation.phase='NO_VERIFIED_PUBLIC_CHART';
     }else{
      await hero.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:40000});
@@ -112,5 +147,5 @@ for(const r of reports){
  assert.deepEqual(r.pageErrors,[],r.route+' JavaScript exceptions '+r.viewport);
 }
 assert.equal(consumptionReports.length,2,'both live consumption viewports attempted');
-assert(consumptionReports.every(r=>r.phase!=='FAIL'),'consumption live DOM mismatch; inspect explicit report');
+assert(consumptionReports.every(r=>['GAP_DISPLAY_VERIFIED','OBSERVED','NO_BOUNDED_GAP'].includes(r.phase)),'consumption live DOM not verified; inspect explicit report');
 console.log('PASS first-party JS Network: '+ROUTES.length+' routes x '+VIEWPORTS.length+' viewport, no retired JS requests or JS 404');

@@ -30,3 +30,50 @@ test("mixed-frequency V2 preserves its actual evaluation date when carried",()=>
  assert.equal(out[0].methodologyVersion,"CM_INFLATION_30_V2");
  assert.equal(out[0].asOfDate,"2026-12-02");
 });
+
+import {INFLATION30_WEIGHTS,INFLATION30_BACKCAST_POLICY} from '../lib/market-score/inflation30-v1.mjs';
+import {buildCmR1DomainResults} from '../lib/market-score/domain-adapter-r1.mjs';
+import {buildCompositeMarketScore} from '../lib/market-score/composite-model-r1.mjs';
+test('separate backcast survives public projection but not composite history',()=>{
+ const asOfDate='2026-12-04';
+ const trend=[{label:'2026-12-03',value:null},{label:asOfDate,value:50}];
+ const indicators=Object.entries(INFLATION30_WEIGHTS).map(([id,w])=>({id,weight:w/100,score:50,status:'READY',observationDate:asOfDate}));
+ const inflationBackcast={historyMode:'CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT',lookAheadSafe:false,methodologyVersion:'CM_INFLATION_30_V2',asOfDate,calculatedAt:asOfDate+'T12:00:00.000Z',points:[{label:'2026-12-03',value:40,privateField:'never publish'}],privateField:'never publish'};
+ const input={id:'inflation',status:'READY',score:50,trend,indicators,missingFactors:[],freshness:'CURRENT_VINTAGE_ONLY',methodologyVersion:'CM_INFLATION_30_V2',asOfDate,inflationBackcast};
+ const domains=buildCmR1DomainResults({publicDomains:{inflation:input}});
+ const composite=buildCompositeMarketScore(domains,{updatedAt:asOfDate+'T12:00:00.000Z'});
+ const out=projectInflationMethodologyVersion(composite.domains,domains).find(d=>d.id==='inflation');
+ assert.deepEqual(out.trend,trend);
+ assert.equal(out.score,50);
+ assert.equal(out.inflationBackcast.lookAheadSafe,false);
+ assert.deepEqual(out.inflationBackcast.points,[{label:'2026-12-03',value:40}]);
+ assert.equal(out.inflationBackcast.privateField,undefined);
+ assert.equal(composite.domains.find(d=>d.id==='inflation').inflationBackcast,undefined);
+});
+
+test('partial historical metadata survives only the inflation display projection',()=>{
+ const asOfDate='2026-12-05',day='2025-12-05';
+ const trend=[{label:day,value:null},{label:asOfDate,value:50}];
+ const indicators=Object.entries(INFLATION30_WEIGHTS).map(([id,w])=>({id,weight:w/100,score:50,status:'READY',observationDate:asOfDate}));
+ const inflationBackcast={historyMode:'CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT',policy:INFLATION30_BACKCAST_POLICY,lookAheadSafe:false,methodologyVersion:'CM_INFLATION_30_V2',asOfDate,calculatedAt:asOfDate+'T12:00:00.000Z',points:[{label:day,value:40,coverage:99,missingFactors:['28'],raw:'private'}]};
+ const input={id:'inflation',status:'READY',score:50,trend,indicators,missingFactors:[],freshness:'CURRENT_VINTAGE_ONLY',methodologyVersion:'CM_INFLATION_30_V2',asOfDate,inflationBackcast};
+ const domains=buildCmR1DomainResults({publicDomains:{inflation:input}});
+ const composite=buildCompositeMarketScore(domains,{updatedAt:asOfDate+'T12:00:00.000Z'});
+ const out=projectInflationMethodologyVersion(composite.domains,domains).find(d=>d.id==='inflation');
+ assert.deepEqual(out.trend,trend);
+ assert.equal(out.score,50);
+ assert.equal(out.inflationBackcast.policy,INFLATION30_BACKCAST_POLICY);
+ assert.deepEqual(out.inflationBackcast.points,[{label:day,value:40,coverage:99,missingFactors:['28']}]);
+ assert.equal(composite.domains.find(d=>d.id==='inflation').inflationBackcast,undefined);
+ for(const invalid of [
+  {...inflationBackcast,policy:'UNKNOWN'},
+  {...inflationBackcast,points:[{label:day,value:40,coverage:98,missingFactors:['28']}]},
+  {...inflationBackcast,points:[{label:day,value:40,coverage:96,missingFactors:['22','22']}]},
+  {...inflationBackcast,points:[{label:day,value:40,coverage:99,missingFactors:['4']}]},
+ ]){
+  const projected=projectInflationMethodologyVersion(composite.domains,[{...input,inflationBackcast:invalid}]).find(d=>d.id==='inflation');
+  assert.equal(projected.inflationBackcast,undefined);
+  assert.equal(projected.score,50);
+  assert.deepEqual(projected.trend,trend);
+ }
+});

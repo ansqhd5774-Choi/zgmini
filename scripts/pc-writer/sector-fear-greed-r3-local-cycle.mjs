@@ -51,7 +51,7 @@ try{
  }
  let source;
  try{
-  source=buildSectorFearGreedR3RollingLocalSource(base,{now:new Date(),write:true});
+  source=buildSectorFearGreedR3RollingLocalSource(base,{now:new Date(),write:true,onCache:state=>{report.calculation=state;}});
  }catch(error){
   report.error=/^[A-Z0-9_:.-]+$/.test(error?.message??'')?error.message:'SECTOR_FEAR_GREED_R3_ROLLING_INPUT_FAILED';
   if(existing){

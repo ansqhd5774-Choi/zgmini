@@ -13,7 +13,7 @@ function load(relative,mocks={}){
  return loadedModule.exports;
 }
 const model=load('../app/companies/company-model.ts');
-const Directory=load('../app/companies/company-directory.tsx',{'./company-model':model}).default;
+const Directory=load('../app/companies/company-directory.tsx',{'./company-model':model,'next/link':{default:({children,...props})=>React.createElement('a',props,children)}}).default;
 const entry=(id,nameKo,score)=>({id,nameKo,ticker:id,logoPath:null,score});
 const input=[entry('LOW','리비안',28.6),entry('HIGH','엔비디아',89.4),entry('MID','버크셔 해서웨이',66.1),entry('MISSING','미제공',null),entry('ZERO','영점',0)];
 test('sorts the whole list before rendering, including zero and missing, without mutating source',()=>{
@@ -39,4 +39,14 @@ test('empty stored data does not fabricate company cards or scores',()=>{
  const html=renderToStaticMarkup(React.createElement(Directory,{entries:[]}));
  assert.match(html,/기업 데이터 준비 중/);
  assert.doesNotMatch(html,/zg-company-card/);
+});
+
+test('only IONQ links to the verified detail route while preserving its card content',()=>{
+ const html=renderToStaticMarkup(React.createElement(Directory,{entries:[entry('IONQ','아이온큐',null),entry('OTHER','기타',null)]}));
+ assert.equal((html.match(/href="\/companies\/ionq\/"/g)||[]).length,1);
+ assert.equal((html.match(/<a\s/g)||[]).length,1);
+ assert.match(html,/<a[^>]*class="zg-company-card"[^>]*>/);
+ assert.match(html,/<strong>아이온큐<\/strong>/);
+ assert.match(html,/<article[^>]*class="zg-company-card"/);
+ assert.doesNotMatch(html,/<button|<svg/);
 });

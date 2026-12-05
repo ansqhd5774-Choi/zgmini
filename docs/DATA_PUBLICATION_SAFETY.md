@@ -7,12 +7,13 @@
 - 기존 D1 batch의 lease 및 이전 세대 검사, 게시 후 readback을 유지한다. 원격 변경·응답 불명확 시 임의 재전송하지 않는다.
 - 산식·비중·최소 산정 자료·TTL·기존 관측일을 변경하지 않는다. 실패 시 정상 자료의 시각을 갱신하지 않는다. 보존된 공개본도 기존 표시 유효기간이 지나면 API의 기존 STALE 처리를 따른다.
 
-## 로컬 한글 경고
-- 기존 collect-local / run-local / local-cycle에서 실행한다. 새 예약 작업·외부 발송·계정은 만들지 않는다.
-- 수집 항목별 실패와 실제 게시 실패를 별도로 기록한다. 같은 항목의 지속 실패에는 새 알림을 만들지 않으며 해당 항목의 성공에만 해제한다. cached/deferred/skipped는 복구 증거가 아니다.
-- `data-alert-state.json`: 현재 경고와 최근 200개 상태 전환. `data-alert-status.txt`: 한글 상태. `data-alert-delivery.json`: 창 실행 결과.
+## 로컬 한글 통신 경고 — #1961
+- 사용자 정정: 공급자 실제 HTTP/네트워크 통신만 경고 대상으로 한다. 기존 collect-local의 quota/retirement admission 이후 실제 fetch를 관측한다. 로컬 quota, 미호출/캐시, 공식 결측, 검증·계산·저장·게시·프로세스 종료는 경고 발생/복구 증거가 아니다. 기존 운영·계산·게시 실패 원장과 복구 실행 정책은 보존한다.
+- 기존 endpoint 원장의 별도 `communicationPaths` 필드에 실제 endpoint fingerprint, 관측시각, 응답 코드/확인된 네트워크 오류·타임아웃/UNKNOWN만 기록한다. 기존 통계 필드에 중복 집계하지 않는다. CNN minute은 append만 하며 기존 Core/Korea 작성자가 회수한다. 이 범위 밖 독립 수집기의 통신 관측은 주장하지 않는다.
+- 4xx/5xx 또는 확인된 네트워크·타임아웃 오류만 활성화. 동일 endpoint의 확인된 2xx/304만 해제한다. 혼합 실패/성공 배치는 보수적으로 실패, 무응답·UNKNOWN·읽기 불명은 상태 유지. 이전·동일 영수증 및 반복 실패는 새 팝업을 생성하지 않는다. 기존 job 기반 경고는 `legacyActive`로 보존하고 RECOVERED로 위조하지 않는다.
+- `data-alert-state.json`: 현재 통신 경고와 최근 200개 상태 전환, 기존 복구 정책 상태. `data-alert-status.txt`: 한글 통신 상태. `data-alert-delivery.json`: 창 실행 결과. 기존 generic 호출 호환 함수는 no-op이며 운영 source overlay를 일괄 교체하지 않는다.
 - Windows WScript 경고창은 확인할 때까지 남는다. 이미 경고창이 열려 있으면 추가 창 대신 상태 기록을 갱신한다. 소리는 Windows 경고음 설정에 따른다. 비대화형 세션 또는 WScript 정책 차단 시 화면 전달은 보장되지 않으며 파일 기록을 사용한다.
-- 메시지에 원자료·키·URL·원문 예외는 포함하지 않는다. 테스트에서는 임시 경고 폴더와 주입된 알림 함수를 사용한다.
+- 원자료·키·URL·원문 예외는 기록하지 않는다. 새 예약·API 요청·DB·외부 발송·계정 없음. 공개 API 상태 화면/통계·수집 주기·산식·TTL·게시 보호는 변경하지 않는다. 테스트는 임시 폴더와 주입된 알림/fetch 함수를 사용한다.
 
 ## 한계
 - 다른 독립 테마·이란 전용 수집기의 스키마 및 권리 계약을 이 공용 feed 계약으로 대체하지 않는다.

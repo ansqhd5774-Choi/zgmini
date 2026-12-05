@@ -62,9 +62,14 @@ test('stored-only score selection and raw chart values preserve null and zero',(
  const source=panel();
  assert.match(source,/useStoredIndex<Snapshot>\("\/api\/market-score"\)/);
  assert.match(source,/domain\?\.status==="READY"&&validScore\(domain\.score\)/);
- assert.match(source,/const chart:MarketFearGreedChartPoint\[\]=useMemo\(\(\)=>id==="inflation"\?inflationChart:id==="employment"\?employmentChart:id==="rates"\?rateChart:id==="credit"\?creditChart:id==="growth"\?growthChart:id==="consumption"\?consumptionChart:id==="earnings"\?earningsChart:id==="liquidity"\?liquidityChart:id==="fundFlows"\?fundFlowChart:id==="breadth"\?breadthChart:id==="dollarFx"\?dollarFxChart:id==="commodities"\?commodityChart:economicOneYearChart\(domain\?\.trend\)/);
+ assert.match(source,/const chart:MarketFearGreedChartPoint\[\]=useMemo\(\(\)=>id==="inflation"\?inflationDisplay\.points:id==="employment"\?employmentChart:id==="rates"\?rateChart:id==="credit"\?creditChart:id==="growth"\?growthChart:id==="consumption"\?consumptionChart:id==="earnings"\?earningsChart:id==="liquidity"\?liquidityChart:id==="fundFlows"\?fundFlowChart:id==="breadth"\?breadthChart:id==="dollarFx"\?dollarFxChart:id==="commodities"\?commodityChart:economicOneYearChart\(domain\?\.trend\)/);
  assert.match(source,/verifiedEconomicRateChart\(domain,payload\?\.asOfDate,score\)/);
  assert.match(source,/verifiedEconomicInflationChart\(domain,payload\?\.asOfDate,score\)/);
+ assert.match(source,/const history=useMemo\(\(\)=>normalizeTrend\(id==="inflation"\?inflationChart:/);
+ assert.doesNotMatch(source,/과거 재계산.*PIT 아님/);
+ assert.match(source,/inflationDisplayComparisons=id==="inflation"&&inflationDisplay\.policy===INFLATION30_BACKCAST_POLICY/);
+ assert.match(source,/const periods=displayPeriods\?\?/);
+ assert.ok(source.includes('관측기간 재계산, 당시 저장 점수 아님'));
  assert.match(source,/<MarketFearGreedChart data=\{chart\}/);
  const chart=economicOneYearChart([
   {date:'2026-10-01',value:27},

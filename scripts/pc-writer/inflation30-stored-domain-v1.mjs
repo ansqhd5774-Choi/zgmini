@@ -2,12 +2,12 @@
 import {previewInflation19} from './inflation-causal-public-preview-r1.mjs';
 import {previewInflationCandidates7} from './inflation-causal-candidates-public-7-preview-r1.mjs';
 import {loadStoredInflationSeries} from '../../worker/inflation-history-reader.mjs';
-import {normalizeInflation30InputsV2,selectInflation30SnapshotsAsOf,INFLATION30_MIXED_METHOD} from '../../lib/market-score/inflation30-inputs-v2.mjs';
-import {INFLATION30_WEIGHTS} from '../../lib/market-score/inflation30-v1.mjs';
+import {calculateInflation30Backcast,normalizeInflation30InputsV2,selectInflation30SnapshotsAsOf,INFLATION30_MIXED_METHOD} from '../../lib/market-score/inflation30-inputs-v2.mjs';
+import {INFLATION30_WEIGHTS,INFLATION30_BACKCAST_POLICY} from '../../lib/market-score/inflation30-v1.mjs';
 import {INFLATION_CAUSAL_19} from '../../lib/inflation-causal-public-catalog.mjs';
 import {INFLATION_CANDIDATES_7} from '../../lib/inflation-causal-candidates-public-7-catalog.mjs';
 import {LEGACY_MARKET_INFLATION_PARTS} from '../../lib/market-score/inflation-legacy-public-domain.mjs';
-import {verifiedEconomicInflationScore,verifiedEconomicInflationChart} from '../../lib/economic-inflation-stored-display-r4.mjs';
+import {verifiedEconomicInflationScore,verifiedEconomicInflationChart,verifiedInflationBackcast} from '../../lib/economic-inflation-stored-display-r4.mjs';
 const METHOD=INFLATION30_MIXED_METHOD;
 const LEGACY=Object.freeze({corePce:'PCEPILFE',coreCpi:'CPILFESL',cpi:'CPIAUCSL',inflationExpectations:'EXPINF5YR',headlinePce:'PCEPI'});
 const metadata=new Map([...LEGACY_MARKET_INFLATION_PARTS,...INFLATION_CAUSAL_19,...INFLATION_CANDIDATES_7].map(x=>[x.id,x]));
@@ -81,5 +81,13 @@ export async function calculateStoredInflation30({base,db,now,previous,readLegac
  dates.set(asOf,result.score);
  const trend=[...dates].filter(([d])=>d>=first&&d<=asOf).sort(([a],[b])=>a.localeCompare(b)).map(([label,value])=>({label,value}));
  const domain={id:'inflation',...result,indicators,trend,asOfDate:asOf,updatedAt:new Date(now).toISOString(),source:'STORED_INFLATION30',freshness:'CURRENT_VINTAGE_ONLY'};
+ // Backcast is optional chart data, never a prerequisite for today's score.
+ // Reuse today's validated backcast rather than repeat the one-year loop in
+ // every Writer cycle. A later actual PIT point always has display precedence.
+ try{
+  const prior=verifiedInflationBackcast(previous,asOf);
+  const backcast=prior?.asOfDate===asOf&&prior.policy===INFLATION30_BACKCAST_POLICY?prior:calculateInflation30Backcast({sources,asOf,now,trend});
+  if(backcast)domain.inflationBackcast=backcast;
+ }catch{}
  return {domain,status:'READY',missingFactors:[],reasons:{}};
 }

@@ -13,6 +13,7 @@ import {TIC_RELEASE_DATES_URL,parseTicReleaseDatesHtml} from '../../lib/tic-cale
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 import {collectEarningsApiLocal,collectEarningsApiForwardLocal} from './earnings-api-local.mjs';
+import {assessFedResource,safeResourceAssessment} from '../../lib/collection-resource-assessment.mjs';
 
 const requestHeaders={'user-agent':'ZGMINI/1.0 (+https://zgmini.kr/about/)'};
 const isoYear=(date,year)=>date.startsWith(String(year)+'-');
@@ -267,11 +268,12 @@ async function collectTicSource({store,key,now,fetchImpl,countRequest,previous})
   coveredYears:[...coveredYears].sort(),eventCount:observed.length}};
 }
 
-async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest}){
+async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest,receipt}){
  const [year,number]=month.split('-').map(Number);
  const url=spec.url.replace('{year}',String(year)).replace('{month}',monthName[number-1]);
  countRequest();
  const response=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:requestHeaders});
+ if(receipt)receipt.status=response.status;
  if(!response.ok)throw Error('CALENDAR_HTTP_'+response.status);
  const text=await response.text();
  if(!text||text.length>1000000)throw Error('CALENDAR_TOO_LARGE_OR_EMPTY');
@@ -283,6 +285,7 @@ async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countReq
  const saved=await store.readInput(inputKey);
  const events=parseReleaseCalendar(saved.body.text,source,options);
  if(!events.length)throw Error('FED_MONTH_STORED_EVENTS_EMPTY');
+ if(receipt){receipt.inputVerified=saved?.storedAt===now&&saved?.body?.text===text&&saved?.body?.sourceUrl===url;receipt.eventCount=events.length;}
  return events;
 }
 
@@ -417,9 +420,10 @@ async function collectBlsSource({store,key,spec,year,now,fetchImpl,countRequest,
   annualCollectorVersion:1,annualEventCount:annual.length,bedEventCount:bed.length}};
 }
 
-export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}={}){
+export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,onResourceAssessment}={}){
  const store=publicFeedStore(db),locks=marketOperationalStore(db),key=RELEASE_CALENDAR_KEY;
  const treasuryDiagnosticKey=key+':treasury:failure-code-r1';
+ let fedResourceAttempts=null;
  const treasuryHistoryDiagnosticKey=key+':treasury:history:failure-code-r1';
  // PC private vendor raw inputs are independent from the R27 public calendar.
  try{
@@ -538,7 +542,8 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
      continue;
     }
     if(source==='fed_calendar'){
-     const available=[],missing=[],captured=[];
+     const available=[],missing=[],captured=[],attempts=[];
+     fedResourceAttempts=attempts;
      // The rolling three-month request horizon must not erase previously
      // published observations when the calendar advances to a new month.
      const firstMonth=`${year}-${String(new Date(now).getUTCMonth()+1).padStart(2,'0')}`;
@@ -546,8 +551,9 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
      for(let offset=0;offset<3;offset++){
       const monthDate=new Date(Date.UTC(year,new Date(now).getUTCMonth()+offset,1));
       const month=`${monthDate.getUTCFullYear()}-${String(monthDate.getUTCMonth()+1).padStart(2,'0')}`;
+      const receipt={month,status:null};attempts.push(receipt);
       try{
-       captured.push(...await fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest:()=>requests++}));
+       captured.push(...await fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest:()=>requests++,receipt}));
        available.push(month);
       }catch{
        missing.push(month);
@@ -672,6 +678,13 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch}
   const body={status:Object.values(sources).every(s=>s.status==='READY')?'READY':'PARTIAL',
    updatedAt:new Date(now).toISOString(),sources,events:events.sort((a,b)=>a.date.localeCompare(b.date))};
   await store.writeOutput(key,body,now);
+  // Only the affected optional 404 path incurs one bounded existing-output read.
+  // Diagnostics never alter a collector result or block another job.
+  if(typeof onResourceAssessment==='function'&&fedResourceAttempts?.slice(1).some(r=>r.status===404))try{
+   const saved=await store.readOutput(key);
+   const assessment=safeResourceAssessment(assessFedResource({currentMonth:fedResourceAttempts[0]?.month,attempts:fedResourceAttempts,outputVerified:saved?.storedAt===now&&JSON.stringify(saved?.body)===JSON.stringify(body),source:sources.fed_calendar}));
+   if(assessment)onResourceAssessment(assessment);
+  }catch{}
   // Only the local SQLite input lane receives this non-sensitive diagnostic.
   // The public output body and normal six-hour attempt time remain untouched.
   if(treasuryFailureCode)try{await store.writeInput(treasuryDiagnosticKey,

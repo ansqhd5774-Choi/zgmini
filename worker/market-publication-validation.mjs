@@ -1,6 +1,9 @@
 import {DOMAIN_WEIGHTS,COMPOSITE_MODEL_VERSION} from '../lib/market-score/composite-model-r1.mjs';
 import {MARKETPARQUET_REMOVED_CODE} from '../lib/marketparquet-retirement.mjs';
 import {maskRetiredMarketPublicSnapshot} from './market-retired-public-snapshot-mask.mjs';
+import {verifiedEconomicInflationScore,verifiedEconomicInflationChart} from '../lib/economic-inflation-stored-display-r4.mjs';
+
+import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';
 
 const score=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100;
 const emptyList=value=>Array.isArray(value)&&value.length===0;
@@ -45,6 +48,39 @@ export function isRetiredBreadthPartialMarket(body){
  return maskRetiredMarketPublicSnapshot(body)===body;
 }
 
+// Reuse the existing 11/12 publication pattern for this independently
+// established structural gap only. All 12 weights and the numeric composite
+// acceptance branch remain unchanged. No new database key or write path.
+export function isOfficialConsumptionGapPartialMarket(body){
+ if(body?.status!=='SUCCESS'||body.modelVersion!==COMPOSITE_MODEL_VERSION||
+   !/^\d{4}-\d{2}-\d{2}$/.test(body.asOfDate??'')||
+   body.overall?.status!=='PARTIAL'||body.overall.score!==null||
+   body.overall.state!==null||!emptyList(body.overall.trend))return false;
+ if(!Array.isArray(body.domains)||body.domains.length!==DOMAIN_WEIGHTS.length)return false;
+ for(const spec of DOMAIN_WEIGHTS){
+  const matches=body.domains.filter(d=>d?.id===spec.id&&d.weight===spec.weight);
+  if(matches.length!==1)return false;
+  const d=matches[0];
+  if(spec.id==='consumption'){
+   if(d.status!=='PARTIAL'||d.score!==null||d.state!==null||d.methodologyVersion!=='CONSUMPTION_R5'||
+      d.updatedAt!==null||d.freshness!==null||d.asOfDate!==body.asOfDate||
+      !emptyList(d.indicators)||!emptyList(d.trend)||
+      !exactList(d.missingFactors,['R5_COLLECTION_STALE','R5_OFFICIAL_2025_10_YOY_GAP'])||
+      (Object.hasOwn(d,'consumptionDisplay')&&!verifiedConsumptionGapDisplay(d,body.asOfDate)))return false;
+  }else if(d.status!=='READY'||!score(d.score))return false;
+ }
+ const inflation=body.domains.find(d=>d.id==='inflation');
+ if(inflation.methodologyVersion!=='CM_INFLATION_30_V2'||inflation.asOfDate!==body.asOfDate||
+   verifiedEconomicInflationScore(inflation,body.asOfDate)!==inflation.score||
+   !verifiedEconomicInflationChart(inflation,body.asOfDate,inflation.score).length)return false;
+ const quality=body.dataQuality;
+ if(quality?.totalDomains!==12||quality.readyDomains!==11||
+    quality.coverageWeight!==DOMAIN_WEIGHTS.filter(d=>d.id!=='consumption').reduce((s,d)=>s+d.weight,0)||
+    quality.overallComputable!==false||quality.reweighted!==false||
+    !emptyList(quality.missingDomains)||!exactList(quality.partialDomains,['consumption']))return false;
+ return maskRetiredMarketPublicSnapshot(body)===body;
+}
+
 // Diagnostic metadata is derived only from fixed contract identifiers, never score values.
 function marketValidationFailure(code,branch,body){
  const domains=Array.isArray(body?.domains)?body.domains:[];
@@ -71,5 +107,6 @@ export function assertCompleteMarket(body){
   return;
  }
  if(isRetiredBreadthPartialMarket(body))return;
+ if(isOfficialConsumptionGapPartialMarket(body))return;
  marketValidationFailure('MARKET_REQUIRED_SCORE_MISSING','FULL_AND_RETIRED_PARTIAL_REJECTED',body);
 }

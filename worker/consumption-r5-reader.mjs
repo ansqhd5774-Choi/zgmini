@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {marketOperationalStore} from './candidate-market-operational-store.mjs';
 import {calculateConsumptionR5,CONSUMPTION_R5} from '../lib/market-score/consumption-r5.mjs';
 
@@ -99,6 +101,55 @@ export function projectConsumptionR5Public(result,input){
  return {...domain,indicators:projected};
 }
 
+
+// The official October 2025 CPS/CPI publication gap is structural, not a
+// provider outage. This classification never supplies a replacement value.
+export const R5_OFFICIAL_GAP='R5_OFFICIAL_2025_10_YOY_GAP';
+function officialGapCalculation(pending,asOf){
+ try{
+  const now=Date.parse(asOf+'T23:59:59Z');
+  if(!validDay(asOf)||!Number.isFinite(pending?.storedAt)||pending.storedAt>now||
+    now-pending.storedAt>7*86400000)return false;
+  const input=pending.body;
+  const result=calculateConsumptionR5(input,{asOfDate:asOf});
+  if(result.status!=='PARTIAL'||result.score!==null||result.updatedAt!=='2026-10-01'||
+    result.missingFactors.length!==2||result.missingFactors[0]!=='employment'||result.missingFactors[1]!=='payroll')return false;
+  const find=(id,date)=>{const rows=input?.series?.[id]?.filter(row=>row.observationDate===date)??[];return rows.length===1&&validDay(rows[0].availableDate)&&rows[0].availableDate<=asOf?rows[0]:null;};
+  const present=(id,date)=>{const row=find(id,date);return !!row&&typeof row.value==='number'&&Number.isFinite(row.value);};
+  const missing=(id,date)=>{const row=find(id,date);return !!row&&row.value===null;};
+  if(!['employmentRatio','realPayroll','privateEmployment','weeklyEarnings','cpi'].every(id=>present(id,'2026-10-01')))return false;
+  if(!['privateEmployment','weeklyEarnings'].every(id=>present(id,'2025-10-01')))return false;
+  if(!['employmentRatio','realPayroll','cpi'].every(id=>missing(id,'2025-10-01')))return false;
+  const factors=result.indicators.filter(row=>['employment','payroll'].includes(row.id));
+  return factors.length===2&&factors.every(row=>row.status==='PARTIAL'&&row.score===null&&row.value===null&&row.referenceExpected===120&&row.referenceCount>=108)?result:null;
+ }catch{return false;}
+}
+
+export function hasOfficialConsumptionGap(pending,asOf){return Boolean(officialGapCalculation(pending,asOf));}
+export function projectOfficialConsumptionGapDisplay(pending,asOf){
+ const result=officialGapCalculation(pending,asOf);
+ return result?projectGapCalculation(pending,asOf,result):null;
+}
+// Retain acquisition clocks; never promote pending data or renew timestamps.
+function projectGapCalculation(pending,asOf,result){
+ try{
+  const {sourceVersion,...input}=pending.body;
+  const groups=['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency'];
+  const evidence=input.collectionEvidence,cutoff=Date.parse(asOf+'T23:59:59Z');
+  if(evidence?.version!=='CONSUMPTION_R5_STAGE_V1'||Object.keys(evidence.acquiredAt??{}).length!==groups.length||
+   !groups.every(id=>Number.isSafeInteger(evidence.acquiredAt[id])&&evidence.acquiredAt[id]<=pending.storedAt&&
+    pending.storedAt-evidence.acquiredAt[id]<86400000&&cutoff-evidence.acquiredAt[id]<=7*86400000)||
+   sourceVersion!=='CONSUMPTION_R5:'+createHash('sha256').update(JSON.stringify(input)).digest('hex'))return null;
+  const x={version:'CONSUMPTION_R5_GAP_DISPLAY_V1',asOfDate:asOf,observationDate:result.updatedAt,
+   sourceStoredAt:pending.storedAt,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false,
+   factors:result.indicators.slice(0,13).map(f=>({id:f.id,score:f.score,status:f.status,observationDate:f.observationDate,availableAt:actualAvailableAt(input,f,asOf)})),
+   trend:result.trend.map(({date,value,status})=>({date,value,status}))};
+  return verifiedConsumptionGapDisplay({id:'consumption',methodologyVersion:CONSUMPTION_R5,status:'PARTIAL',score:null,
+   asOfDate:asOf,updatedAt:null,freshness:null,trend:[],indicators:[],missingFactors:['R5_COLLECTION_STALE',R5_OFFICIAL_GAP],
+   consumptionDisplay:x},asOf)?x:null;
+ }catch{return null;}
+}
+
 export async function loadStoredConsumptionR5(db,{asOf}={}){
  const unavailable=reason=>({status:'PARTIAL',score:null,trend:[],indicators:[],updatedAt:null,methodologyVersion:CONSUMPTION_R5,missingFactors:[reason]});
  if(!db)return unavailable('R5_STORAGE_MISSING');
@@ -106,7 +157,16 @@ export async function loadStoredConsumptionR5(db,{asOf}={}){
   const input=await marketOperationalStore(db).readInput('consumption-r5');
   if(!input)return unavailable('R5_INPUT_PENDING');
   const now=Date.parse(asOf+'T23:59:59Z');
-  if(!Number.isFinite(now)||input.storedAt>now||now-input.storedAt>7*86400000)return unavailable('R5_COLLECTION_STALE');
+  if(!Number.isFinite(now)||input.storedAt>now)return unavailable('R5_COLLECTION_STALE');
+  if(now-input.storedAt>7*86400000){
+   const stale=unavailable('R5_COLLECTION_STALE');
+   // Only inspect pending input on the existing stale branch. Never promote it.
+   let pending;try{pending=await marketOperationalStore(db).readInput('consumption-r5-pending');}catch{return stale;}
+   const gap=officialGapCalculation(pending,asOf);
+   if(!gap)return stale;
+   const consumptionDisplay=projectGapCalculation(pending,asOf,gap);
+   return {...stale,missingFactors:['R5_COLLECTION_STALE',R5_OFFICIAL_GAP],...(consumptionDisplay?{consumptionDisplay}:{})};
+  }
   const result=calculateConsumptionR5(input.body,{asOfDate:asOf});
   if(result.updatedAt&&now-Date.parse(result.updatedAt)>120*86400000)return unavailable('R5_OBSERVATION_STALE');
   const domain=projectConsumptionR5Public(result,input.body);

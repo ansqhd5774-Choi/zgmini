@@ -12,14 +12,17 @@ import {secGuardOptionsFromEnv} from './sec-guard-runtime-config.mjs';
 import {recordCollectionChecks} from './collection-checks.mjs';
 import {appendCollectionEvent,appendProviderFailure} from './collection-events.mjs';
 import {providerEndpointFingerprint,PROVIDER_ENDPOINTS_PER_HOST_MAX,appendProviderEndpointEvent} from './provider-endpoint-fingerprint.mjs';
+import {observeCommunicationFetch} from './provider-endpoint-fingerprint.mjs';
 import {safeMacroDiagnostic} from '../../worker/macro-result-contract-r61.mjs';
 import {safeCollectionFailure} from '../../worker/collection-failure-diagnostic.mjs';
 import {alertCollectionReport,dueCollectionRecovery} from './local-data-alert.mjs';
+import {refreshCommunicationAlerts} from './local-data-alert.mjs';
 import {collectConsumptionR5} from './consumption-r5.mjs';
 import {overdueRateJob} from './rate-refresh-priority.mjs';
 import {collectReleaseCalendar} from './release-calendar.mjs';
 import {collectPinnedDeltaOnce} from './market-calendar-deltascreener-input.mjs';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
+import {safeResourceAssessment} from '../../lib/collection-resource-assessment.mjs';
 
 // Explicit CNN-only entry for the approved PC runner. No schedule is installed here.
 export async function collectLocal(base,{lane='core',importOnly=false,job=null}={}){
@@ -43,7 +46,8 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
  const originalFetch=globalThis.fetch,providers={};
  let providerDiagnosticWriteFailures=0;
  const recordProviderFailure=(input,event)=>{try{appendProviderFailure(base,input,event);}catch{providerDiagnosticWriteFailures++;}};
- const quota=createCompatibleSecQuotaFetch({base,originalFetch,...secGuardOptions});
+ const communication=observeCommunicationFetch(originalFetch);
+ const quota=createCompatibleSecQuotaFetch({base,originalFetch:communication.fetch,...secGuardOptions});
  globalThis.fetch=async(input,init)=>{
   const host=new URL(typeof input==='string'||input instanceof URL?input:input.url).hostname;
   const item=providers[host]??={requests:0,statuses:{}};item.requests++;
@@ -77,9 +81,12 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
    // HTTP checks and quota reservations are already durable; never replace Core checkpoints.
    return {at:new Date().toISOString(),lane,status:result.status,attempted:result.attempted??0,feeds:result.feeds?.map(({key,status})=>({key,status})),providers,providerDiagnosticWriteFailures};
   }
+  const resourceAssessments=Object.create(null);
+  const observeResource=value=>{const v=safeResourceAssessment(value);if(v)resourceAssessments[v.scope]=v;};
   let result,releaseCalendar={status:'SKIPPED_KOREA_LANE',providerRequests:0},sectorFearGreedEtf={status:lane==='core'?'RETIRED_LEGACY_ALPACA':'SKIPPED_KOREA_LANE',providerRequests:0};
   let deltaScreener={status:'SKIPPED_KOREA_LANE',providerRequests:0};
   let employmentR6Collection={status:'DISABLED',providerRequests:0};
+  let ionqSubmissions={status:'SKIPPED_NON_CORE',providerRequests:0};
   if(lane==='korea')result=await refreshKoreaRev7({env:{...env,DB:history},store:new Rev7D1Store(history,{leaseMs:600000}),now:new Date(),maxDates:1,deferCalculation:true});
   else{
    // This side lane is inert unless the installed PC config explicitly opts in
@@ -104,7 +111,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
      code:/^EMPLOYMENT_R6_[A-Z_]+$/.test(code)?code:'EMPLOYMENT_R6_COLLECTION_FAILED'};
    }
    // Independent calendar failures cannot block market collection/publication.
-   try{releaseCalendar=await collectReleaseCalendar(core,{fetchImpl:globalThis.fetch});}catch{releaseCalendar={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}
+   try{releaseCalendar=await collectReleaseCalendar(core,{fetchImpl:globalThis.fetch,onResourceAssessment:observeResource});}catch{releaseCalendar={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}
    // Immutable dated market-cap source: one request ever, private input only.
    // Its absence or invalidity must not stop the existing Core collection.
    try{deltaScreener=await collectPinnedDeltaOnce({store:publicFeedStore(core),fetchImpl:globalThis.fetch,now:Date.now()});}
@@ -112,7 +119,8 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
    // Historical Alpaca ETF bars stay stored. New paid ETF daily rows are
    // collected once by local-cycle and reused by the Sector rolling reader.
    // Never fall back to the retired independent Alpaca fetch.
-   const collectors={consumption:()=>collectConsumptionR5({db:core,fetchImpl:globalThis.fetch})};
+   const collectors={consumption:()=>collectConsumptionR5({db:core,fetchImpl:globalThis.fetch}),
+    earnings:async args=>{const {collectEarningsE1R4ToStore}=await import('../../lib/market-score/sec-earnings-e1-r4-provider.mjs');return collectEarningsE1R4ToStore({...args,db:args.env.DB,onResourceAssessment:observeResource});}};
    const now=Date.now();
    job??=await overdueRateJob(core,now);
    job??=dueCollectionRecovery(base,now);
@@ -122,10 +130,18 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
     result=feed.attempted>0||feed.status!=='COMPLETE'?{...feed,lane:'public-feed'}:await runMarketOperationalRefresh({env,now:Date.now(),fetchImpl:globalThis.fetch,collectors,calculate:async()=>({calculation:'PC_PENDING'})});
    }
   }
+  // IONQ initial intake runs only after the normal Core job; no failure changes its result.
+  if(lane==='core'){
+   try{
+    const {collectIonqSubmissionsOnce}=await import('./ionq-submissions-intake.mjs');
+    ionqSubmissions=await collectIonqSubmissionsOnce({base,fetchImpl:globalThis.fetch,secSharedGuard:secGuardOptions.secSharedGuard});
+   }catch{ionqSubmissions={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}
+  }
   // Reports contain statuses only; provider URLs, credentials, and exception messages are excluded.
   const report={at:new Date().toISOString(),lane,status:result.status,job:result.job??null,attempted:result.attempted??null,feeds:result.feeds?.map(({key,status})=>({key,status})),sectorFearGreedEtf:{status:sectorFearGreedEtf.status,providerRequests:sectorFearGreedEtf.providerRequests??0,commonLatest:sectorFearGreedEtf.commonLatest??null,code:sectorFearGreedEtf.code??sectorFearGreedEtf.error??null},providers,quota:quota.summary()};
   report.coreCycleId=coreCycleIdFromEnv();
   report.employmentR6Collection=employmentR6Collection;
+  report.ionqSubmissions=ionqSubmissions;
   for(const key of ['phase','reason','sourceStatus'])if(typeof result?.[key]==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(result[key]))report[key]=result[key];
   report.releaseCalendar=releaseCalendar;
   report.deltaScreener=deltaScreener;
@@ -139,12 +155,20 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   try{appendProviderEndpointEvent(base,report);}catch{report.endpointDiagnosticWriteFailures=1;}
   // Preserve diagnostics only in the existing sanitized local event projection.
   // The public/process report remains status-only; the event writer allowlists details.
-  appendCollectionEvent(base,{...report,feeds:result.feeds});
+  appendCollectionEvent(base,{...report,feeds:result.feeds,resourceAssessments:Object.values(resourceAssessments)});
   save(path.join(base,'local-collection-last-run.json'),report);
   recordCollectionChecks(base,report);
   try{alertCollectionReport(base,report);}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
   return report;
- }finally{globalThis.fetch=originalFetch;hooks.deregister();core.close();history?.close();}
+ }finally{
+  globalThis.fetch=originalFetch;
+  // Keep communication observations even when parsing/calculation/storage fails.
+  if(!importOnly){
+   try{if(Object.keys(communication.paths).length)appendProviderEndpointEvent(base,{at:new Date().toISOString(),communicationPaths:communication.paths});}catch{console.warn('LOCAL_COMMUNICATION_RECEIPT_FAILED');}
+   if(!cnnOnly)try{refreshCommunicationAlerts(base);}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
+  }
+  hooks.deregister();core.close();history?.close();
+ }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{

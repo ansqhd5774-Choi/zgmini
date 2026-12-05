@@ -65,3 +65,11 @@ test('R5 dashboard selects four ecosystem representatives without changing full 
  assert.ok(rows.every(x=>!x.raw&&!x.area));
  assert.ok(rows.every(x=>typeof x.value==='number'&&x.asOfDate));
 });
+
+test('R5 unavailable card keeps R5 representatives without substituting legacy values',()=>{
+ const rows=marketDetailRows('consumption',[],'CONSUMPTION_R5');
+ assert.deepEqual(rows.map(x=>x.label),['실질 소비','가처분소득','실질 총급여','대출 연체율']);
+ assert.ok(rows.every(x=>x.score===null&&x.value===null));
+ assert.equal(marketDetailRows('consumption',[],'CONSUMPTION_R4').length,3);
+ assert.equal(marketDetailRows('rates',[],'CONSUMPTION_R5').length,4);
+});

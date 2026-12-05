@@ -2,19 +2,88 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {save} from './d1.mjs';
+import {readProviderEndpointEvents,safeCommunicationPaths} from './provider-endpoint-fingerprint.mjs';
 import {MARKET_COLLECTION_JOBS} from '../../worker/market-collection-jobs.mjs';
 
 const names={macro:'거시경제',macroCredit:'거시 신용',credit:'채권·신용',rates:'금리',supply:'공급',fundFlows:'자금흐름',bisDsr:'부채상환',bisTc:'부채 규모',earnings:'기업실적',consumption:'소비',breadth:'시장 폭',inflation:'물가',employment:'고용',growth:'경기',korea:'한국 시장','fear-greed':'미국 공포·탐욕','market-data':'경제 지표','core-pce':'근원 PCE',publication:'시장 점수 게시',collection:'자료 수집'};
 const read=(file,fallback)=>{try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}};
 export const COLLECTION_RECOVERY_POLICY=Object.freeze({intervalMs:5*60000,maxFailures:3,maxAgeMs:15*60000,healthyPublicationAgeMs:10*60000});
+function loadState(base,now=Date.now()){
+ const state=read(path.join(base,'data-alert-state.json'),{version:2,active:{},pending:{},events:[]});
+ state.pending??={};state.events??=[];
+ if(state.communicationVersion!==1){
+  // Retire old job-level warning scope without pretending it recovered.
+  state.legacyActive=state.active??{};
+  state.recoveryActive=Object.fromEntries(Object.entries(state.legacyActive).filter(([key])=>MARKET_COLLECTION_JOBS.includes(key)));
+  state.active={};state.communicationSeen={};state.communicationVersion=1;
+  if(Object.keys(state.legacyActive).length)state.events.push({at:now,status:'LEGACY_SCOPE_RETIRED'});
+ }
+ state.recoveryActive??={};state.communicationSeen??={};state.active??={};
+ return state;
+}
 function writeState(base,state){
  state.version=2;state.events=state.events.slice(-200);save(path.join(base,'data-alert-state.json'),state);
- const active=Object.values(state.active),pending=Object.values(state.pending??{});
- const lines=[active.length?'ZGMINI 데이터 경고':pending.length?'ZGMINI 자동 복구 대기':'ZGMINI: 감지된 수집·게시 경고가 모두 해소되었습니다.'];
- for(const x of active)lines.push(`${x.label}: 수집 또는 게시 실패. ${x.detail??''} 최초 감지 ${new Date(x.since).toLocaleString('ko-KR')}`);
- for(const x of pending)lines.push(`${x.label}: 일시 통신 실패 ${x.failures}/${COLLECTION_RECOVERY_POLICY.maxFailures}회 · 자동 복구 대기 · 다음 확인 ${new Date(x.nextAttemptAt).toLocaleString('ko-KR')}`);
- if(active.length||pending.length)lines.push('빈 응답·불완전 점수의 반영을 차단합니다. 정상 자료의 유효기간은 연장하지 않습니다.');
+ const active=Object.values(state.active);
+ const lines=[active.length?'ZGMINI 통신 경고':'ZGMINI: 확인된 활성 통신 경고 없음'];
+ for(const x of active)lines.push(`${x.label}: ${x.detail} · 최초 감지 ${new Date(x.since).toLocaleString('ko-KR')}`);
  fs.writeFileSync(path.join(base,'data-alert-status.txt'),'\ufeff'+lines.join('\r\n')+'\r\n','utf8');
+}
+export function classifyCommunication(row){
+ const entries=Object.entries(row?.statuses??{});
+ if(!Number.isSafeInteger(row?.requests)||row.requests<1||
+  entries.some(([code,n])=>!(/^[1-5][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT','UNKNOWN'].includes(code))||!Number.isSafeInteger(n)||n<0)||
+  entries.reduce((n,[,v])=>n+v,0)!==row.requests)return 'UNKNOWN';
+ if(entries.some(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))))return 'FAILED';
+ return entries.every(([code,n])=>n===0||/^2[0-9]{2}$/.test(code)||code==='304')?'OK':'UNKNOWN';
+}
+// The existing Core/Korea cycle is the state writer; CNN only appends receipts.
+// Unreadable/incomplete logs or no actual observation never imply recovery.
+export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLocalWarning,readLog=readProviderEndpointEvents}={}){
+ const state=loadState(base,now),log=readLog(base);
+ const observations=[];
+ if(log.status==='OBSERVED')for(const line of log.lines){
+  let event;try{event=JSON.parse(line)}catch{continue;}
+  for(const [host,routes] of Object.entries(safeCommunicationPaths(event?.communicationPaths))){
+   for(const [id,row] of Object.entries(routes)){
+    if(row.observedAt>now)continue;
+    const outcome=classifyCommunication(row);
+    if(outcome!=='UNKNOWN')observations.push({host,id,row,outcome});
+   }
+  }
+ }
+ observations.sort((a,b)=>a.row.observedAt-b.row.observedAt||Number(a.outcome==='FAILED')-Number(b.outcome==='FAILED'));
+ let changed=false;const newlyActive=new Set();
+ for(const {host,id,row,outcome} of observations){
+  const key=host+':'+id,at=row.observedAt,previous=state.communicationSeen[key];
+  if(previous&&(at<previous.at||at===previous.at&&(previous.outcome==='FAILED'||previous.outcome===outcome)))continue;
+  state.communicationSeen[key]={at,outcome};
+  if(outcome==='FAILED'){
+   const detail=Object.entries(row.statuses).filter(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))).map(([code])=>code).join(', ');
+   const old=state.active[key];
+   state.active[key]={label:host,since:old?.since??at,lastSeen:at,detail};
+   if(!old){state.events.push({key,at,status:'COMMUNICATION_FAILED'});newlyActive.add(key);changed=true;}
+  }else if(state.active[key]){
+   delete state.active[key];newlyActive.delete(key);
+   state.events.push({key,at,status:'COMMUNICATION_RECOVERED'});changed=true;
+  }
+ }
+ writeState(base,state);
+ let delivery=null;
+ if(newlyActive.size){try{delivery=notify(base);}catch{delivery={status:'WINDOW_FAILED'};}save(path.join(base,'data-alert-delivery.json'),{...delivery,at:now});}
+ return {active:Object.keys(state.active).length,changed,delivery,observed:log.status==='OBSERVED'};
+}
+// Legacy process/publication callers remain source-compatible but cannot create
+// or clear transport alerts. Their existing operational receipts stay intact.
+export function updateDataAlert(){return {status:'IGNORED_NON_TRANSPORT'};}
+function updateRecoveryState(base,{key,failed,now}){
+ if(!MARKET_COLLECTION_JOBS.includes(key))return;
+ const state=loadState(base,now),old=state.recoveryActive[key],pending=state.pending[key];
+ delete state.pending[key];
+ if(failed)state.recoveryActive[key]={since:old?.since??pending?.since??now,lastSeen:now};
+ else delete state.recoveryActive[key];
+ if(failed&&!old)state.events.push({at:now,key,status:'RECOVERY_EXHAUSTED'});
+ else if(!failed&&(old||pending))state.events.push({at:now,key,status:'RECOVERY_CLEARED'});
+ writeState(base,state);
 }
 function healthyPublication(base,now){
  const report=read(path.join(base,'local-writer-last-run.json'),null),config=read(path.join(base,'config.json'),null),at=Date.parse(report?.at??'');
@@ -34,18 +103,18 @@ export function transientCollectionFailure(report){
  return (transport||fred||bls||wiki)&&statuses.some(([s])=>['NETWORK_ERROR','500','502','503','504'].includes(s));
 }
 function queueRecovery(base,report,now){
- const state=read(path.join(base,'data-alert-state.json'),{version:2,active:{},pending:{},events:[]});state.pending??={};
+ const state=loadState(base,now);
  const key=report.job,previous=state.pending[key],failures=(previous?.failures??0)+1,since=previous?.since??now;
- if(state.active[key]||!healthyPublication(base,now)||failures>=COLLECTION_RECOVERY_POLICY.maxFailures||now-since>=COLLECTION_RECOVERY_POLICY.maxAgeMs)return false;
+ if(state.recoveryActive[key]||!healthyPublication(base,now)||failures>=COLLECTION_RECOVERY_POLICY.maxFailures||now-since>=COLLECTION_RECOVERY_POLICY.maxAgeMs)return false;
  state.pending[key]={label:names[key],since,lastSeen:now,failures,nextAttemptAt:now+COLLECTION_RECOVERY_POLICY.intervalMs};
  state.events.push({at:now,key,status:'RECOVERY_PENDING',failures});writeState(base,state);return true;
 }
 // Called by the existing core lane. No extra daemon, remote write or unbounded retry.
 export function dueCollectionRecovery(base,now=Date.now(),notify=launchLocalWarning){
- const state=read(path.join(base,'data-alert-state.json'),{active:{},pending:{},events:[]});
+ const state=loadState(base,now);
  const list=Object.entries(state.pending??{}).filter(([key])=>MARKET_COLLECTION_JOBS.includes(key)).sort((a,b)=>a[1].nextAttemptAt-b[1].nextAttemptAt);
  for(const [key,item] of list){
-  if(now-item.since>=COLLECTION_RECOVERY_POLICY.maxAgeMs||!healthyPublication(base,now)){updateDataAlert(base,{key,failed:true,now},notify);return dueCollectionRecovery(base,now,notify);}
+  if(now-item.since>=COLLECTION_RECOVERY_POLICY.maxAgeMs||!healthyPublication(base,now)){updateRecoveryState(base,{key,failed:true,now});return dueCollectionRecovery(base,now,notify);}
   if(item.nextAttemptAt<=now){item.nextAttemptAt=now+COLLECTION_RECOVERY_POLICY.intervalMs;writeState(base,state);return key;}
  }
  return null;
@@ -60,7 +129,7 @@ export function launchLocalWarning(base){
  const detail=path.join(base,'data-alert-status.txt').replaceAll('"','""');
  const active=Object.values(read(path.join(base,'data-alert-state.json'),{active:{}}).active??{});
  const summary=active.map(x=>`${x.label}: ${x.detail??'실패 감지'}`).join(' / ').replace(/[\r\n]/g,' ').slice(0,600).replaceAll('"','""');
- const script='MsgBox "ZGMINI 자료 수집 또는 게시 오류가 감지되었습니다." & vbCrLf & "표시 시점의 경고: '+summary+'" & vbCrLf & "기존 정상 자료의 유효기간은 연장하지 않습니다." & vbCrLf & "현재 상태(복구 포함): '+detail+'", 48, "ZGMINI 데이터 경고"\r\n';
+ const script='MsgBox "ZGMINI 공급자 통신 오류가 감지되었습니다." & vbCrLf & "표시 시점의 경고: '+summary+'" & vbCrLf & "현재 상태(복구 포함): '+detail+'", 48, "ZGMINI 통신 경고"\r\n';
  fs.writeFileSync(file,Buffer.concat([Buffer.from([255,254]),Buffer.from(script,'utf16le')]));
  const child=spawn(path.join(process.env.SystemRoot??'C:\\Windows','System32','wscript.exe'),['//nologo',file],{windowsHide:true,detached:true,stdio:'ignore'});
  child.on('error',()=>{try{save(path.join(base,'data-alert-delivery.json'),{status:'WINDOW_FAILED',at:Date.now()});}catch{}});
@@ -68,38 +137,15 @@ export function launchLocalWarning(base){
  save(pidFile,{pid:child.pid,at:Date.now()});child.unref();
  return {status:'WINDOW_STARTED'};
 }
-export function updateDataAlert(base,{key,failed,now=Date.now(),sourceDiagnostic=null},notify=launchLocalWarning){
- if(!Object.hasOwn(names,key))key='collection';
- const file=path.join(base,'data-alert-state.json');
- const state=read(file,{version:1,active:{},events:[]});
- state.pending??={};
- const previous=state.active[key];
- const pending=state.pending[key];delete state.pending[key];
- let changed=false;
- if(failed){
-  const detail=sourceDiagnostic?.provider==='FRED'
-   ?`FRED 필수 자료 ${Number.isSafeInteger(sourceDiagnostic.ready)?sourceDiagnostic.ready:'?'}/${Number.isSafeInteger(sourceDiagnostic.requested)?sourceDiagnostic.requested:'?'} · 누락 ${(sourceDiagnostic.missing??[]).filter(x=>/^[A-Z0-9]{1,32}$/.test(x)).join(', ')||'상세 기록 확인'}`
-   :sourceDiagnostic?.provider==='BLS'&&Number.isInteger(sourceDiagnostic.attempts)
-   ?`BLS 응답 ${Number.isInteger(sourceDiagnostic.httpStatus)?sourceDiagnostic.httpStatus:'통신 실패'} · ${Math.min(2,Math.max(1,sourceDiagnostic.attempts))}회 시도`
-   :sourceDiagnostic?.provider==='WIKIPEDIA'&&sourceDiagnostic.stage==='UNIVERSE_REQUEST'&&Number.isInteger(sourceDiagnostic.httpStatus)
-   ?`Wikipedia 구성종목 조회 HTTP ${sourceDiagnostic.httpStatus}`:null;
-  state.active[key]={since:previous?.since??pending?.since??now,lastSeen:now,label:names[key],...(detail?{detail}:{})};
-  if(!previous){state.events.push({at:now,key,status:'FAILED_BLOCKED'});changed=true;}
- }else if(previous||pending){delete state.active[key];state.events.push({at:now,key,status:'RECOVERED'});changed=true;}
- writeState(base,state);
- const active=Object.values(state.active);
- let delivery=null;
- if(changed&&failed){try{delivery=notify(base);}catch{delivery={status:'WINDOW_FAILED'};}save(path.join(base,'data-alert-delivery.json'),{...delivery,at:now});}
- return {active:active.length,changed,delivery};
-}
 export function alertCollectionReport(base,report,notify){
  const failed=['ERROR','FAILED','SOURCE_FAILED','CONFIGURATION_MISSING'].includes(report.status);
- const success=['COMPLETE','WAITING_PUBLICATION'].includes(report.status);
- if(report.job||report.lane==='korea'){
-  const now=Number.isFinite(Date.parse(report.at))?Date.parse(report.at):Date.now();
+ const success=['COMPLETE','WAITING_PUBLICATION'].includes(report.status)||
+  (report.job==='consumption'&&report.status==='PARTIAL'&&report.sourceStatus==='PARTIAL'&&
+   report.reason==='R5_INPUT_INCOMPLETE'&&report.phase==='CALCULATE');
+ const now=Number.isFinite(Date.parse(report.at))?Date.parse(report.at):Date.now();
+ // Keep the pre-existing operational recovery policy, not its popup coupling.
+ if(MARKET_COLLECTION_JOBS.includes(report.job)){
   const deferred=failed&&transientCollectionFailure(report)&&queueRecovery(base,report,now);
-  if((failed||success)&&!deferred)updateDataAlert(base,{key:report.job??'korea',failed,now,sourceDiagnostic:report.sourceDiagnostic},notify);
+  if((failed||success)&&!deferred)updateRecoveryState(base,{key:report.job,failed,now});
  }
- for(const feed of report.feeds??[])if(['FAILED','COMPLETE'].includes(feed.status))
-  updateDataAlert(base,{key:feed.key,failed:feed.status==='FAILED'},notify);
 }

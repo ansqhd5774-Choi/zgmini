@@ -6,6 +6,7 @@ import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import {placeSectorHeldTooltip} from '../lib/sector-tooltip-position.mjs';
 import ChartExtremumPoint from '../components/chart-extremum-point';
 import ChartInspectionObserver,{type ChartInspectionHandler} from '../components/chart-inspection-observer';
+import {MarketHoverAxisDate,MarketHoverAxisTick} from '../components/market-hover-axis-date';
 import {
   Area,
   AreaChart,
@@ -62,6 +63,7 @@ export function MarketFearGreedChart({
   showIsolatedPoints = false,
   hideLatestPointMarker = false,
   onInspectPoint,
+  axisDateOnly=false,
 }: {
   data: MarketFearGreedChartPoint[];
   axisTicks: string[];
@@ -86,6 +88,7 @@ export function MarketFearGreedChart({
   showIsolatedPoints?: boolean;
   hideLatestPointMarker?: boolean;
   onInspectPoint?: ChartInspectionHandler;
+  axisDateOnly?: boolean;
 }) {
   const mobileAxisRight=useDashboardMobileAxis();
   const animate=useContext(MarketChartAnimationContext);
@@ -96,6 +99,11 @@ export function MarketFearGreedChart({
   const inspectionPointer=useRef<number|null>(null);
   const [heldTouch,setHeldTouch]=useState<{point:MarketFearGreedChartPoint;x:number;y:number}|null>(null);
   const touchInspecting=heldTouch!==null;
+  const dateAxis=axisDateOnly&&!timeAxis&&!compact;
+  // Recharts retains its raw touch tooltip state after touchend. Only a real
+  // mouse movement may re-enable hover after a held touch is released.
+  const [mouseHover,setMouseHover]=useState(false);
+  const hoverAxisProps={heldDate:heldTouch?.point.date??null,suppressHover:touchReleased||!mouseHover};
   // Use the same categorical-slot mapping as the embedded multi-market chart.
   // A rect in SVG defs has no rendered CSS box. Use its SVG coordinates
   // relative to the real surface, with the same margin fallback as sector.
@@ -120,6 +128,7 @@ export function MarketFearGreedChart({
     if(inspectionPointer.current===null)return;
     inspectionPointer.current=null;
     setHeldTouch(null);
+    if(dateAxis){setTouchReleased(true);setMouseHover(false);}
     onInspectPoint?.(null);
   };
   useEffect(()=>{
@@ -127,12 +136,12 @@ export function MarketFearGreedChart({
     const release=()=>{
       if(!touchOrigin.current&&inspectionPointer.current===null)return;
       inspectionPointer.current=null;setHeldTouch(null);
-      touchOrigin.current=null;setTouchReleased(true);setLatestTouched(false);onInspectPoint(null);
+      touchOrigin.current=null;setTouchReleased(true);setLatestTouched(false);if(dateAxis)setMouseHover(false);onInspectPoint(null);
     };
-    window.addEventListener("touchend",release);
-    window.addEventListener("touchcancel",release);
-    return ()=>{window.removeEventListener("touchend",release);window.removeEventListener("touchcancel",release);};
-  },[onInspectPoint]);
+    window.addEventListener("touchend",release,dateAxis);
+    window.addEventListener("touchcancel",release,dateAxis);
+    return ()=>{window.removeEventListener("touchend",release,dateAxis);window.removeEventListener("touchcancel",release,dateAxis);};
+  },[onInspectPoint,dateAxis]);
   const extrema=compact||!showExtrema?[]:chartExtrema(data.map(p=>({date:/^\d{8}$/.test(p.date)?`${p.date.slice(0,4)}-${p.date.slice(4,6)}-${p.date.slice(6,8)}`:p.date.slice(0,10),value:p.score})));
   const rangeByDate=new Map(observedRanges.map(row=>[row.date,row]));
   const chartX=(date:string)=>timeAxis?Date.parse(date):date;
@@ -146,10 +155,11 @@ export function MarketFearGreedChart({
     className="cnn-history-chart-hitbox"
     style={onInspectPoint&&!timeAxis?{position:showLatestPointTouchTooltip?'relative':undefined,touchAction:'pan-y'}:showLatestPointTouchTooltip?{position:'relative'}:undefined}
     onMouseDown={event=>event.preventDefault()}
-    onMouseLeave={onInspectPoint?()=>{if(inspectionPointer.current===null)onInspectPoint(null);}:undefined}
+    onMouseLeave={onInspectPoint?()=>{if(inspectionPointer.current===null){if(dateAxis)setMouseHover(false);onInspectPoint(null);}}:undefined}
     onPointerDownCapture={onInspectPoint&&!timeAxis?event=>{
       if(event.pointerType!=='touch')return;
       inspectionPointer.current=event.pointerId;
+      if(dateAxis)setMouseHover(false);
       setTouchReleased(false);
       setLatestTouched(false);
       inspectTouch(event.clientX,event.clientY,event.currentTarget);
@@ -163,7 +173,7 @@ export function MarketFearGreedChart({
     onTouchStart={event => {
       const touch=event.touches[0];
       touchOrigin.current=touch?{x:touch.clientX,y:touch.clientY,dragged:false}:null;
-      setTouchReleased(false);if(showLatestPointTouchTooltip)setLatestTouched(false);
+      setTouchReleased(false);if(dateAxis)setMouseHover(false);if(showLatestPointTouchTooltip)setLatestTouched(false);
     }}
     onTouchMove={event=>{
       const touch=event.touches[0],origin=touchOrigin.current;
@@ -171,6 +181,7 @@ export function MarketFearGreedChart({
     }}
     onTouchEnd={event => {
       setTouchReleased(true);
+      if(dateAxis)setMouseHover(false);
       releaseInspection();
       onInspectPoint?.(null);
       const origin=touchOrigin.current;
@@ -186,10 +197,18 @@ export function MarketFearGreedChart({
       // Other data points and unrelated market charts remain unchanged.
       setLatestTouched(Math.hypot(touch.clientX-centerX,touch.clientY-centerY)<=24);
     }}
-    onTouchCancel={() => {releaseInspection();touchOrigin.current=null;setTouchReleased(true);setLatestTouched(false);onInspectPoint?.(null);}}
-    onPointerMove={event => { if (event.pointerType === 'mouse') setTouchReleased(false); }}
+    onTouchCancel={() => {releaseInspection();touchOrigin.current=null;setTouchReleased(true);if(dateAxis)setMouseHover(false);setLatestTouched(false);onInspectPoint?.(null);}}
+    onPointerMove={event => {
+      if(event.pointerType!=='mouse')return;
+      if(dateAxis){
+        const source=(event.nativeEvent as PointerEvent&{sourceCapabilities?:{firesTouchEvents?:boolean}}).sourceCapabilities;
+        if(source?.firesTouchEvents||inspectionPointer.current!==null||touchOrigin.current)return;
+        setMouseHover(true);
+      }
+      setTouchReleased(false);
+    }}
   >
-    {heldTouch&&<div className="cnn-history-tooltip" role="status" style={{position:'absolute',left:heldTouch.x,top:heldTouch.y,zIndex:3,pointerEvents:'none'}}>
+    {heldTouch&&!dateAxis&&<div className="cnn-history-tooltip" role="status" style={{position:'absolute',left:heldTouch.x,top:heldTouch.y,zIndex:3,pointerEvents:'none'}}>
       <span>{formatTooltipLabel(heldTouch.point.date)}</span>
       <strong style={{color:fearGreedStateColor(heldTouch.point.score===null?'확인 불가':heldTouch.point.score<45?'공포':heldTouch.point.score<=55?'중립':'탐욕')}}>{heldTouch.point.score===null?'—':heldTouch.point.score.toFixed(1)}</strong>
     </div>}
@@ -214,7 +233,7 @@ export function MarketFearGreedChart({
         tickLine={false}
         tickMargin={5}
         tickFormatter={(value) => timeAxis?timeAxis.labels.get(Number(value))??'':axisLabels.get(String(value))??''}
-        tick={{ fill: 'var(--zg-text-meta,#a8bcd0)', fontSize: 9 }}
+        tick={dateAxis?<MarketHoverAxisTick {...hoverAxisProps} formatTick={value=>axisLabels.get(value)??''}/>: { fill: 'var(--zg-text-meta,#a8bcd0)', fontSize: 9 }}
       />
       {compact ? <YAxis orientation={mobileAxisRight?"right":"left"}
         hide
@@ -269,11 +288,11 @@ export function MarketFearGreedChart({
         ifOverflow="visible"
       /> : null}
       <Tooltip
-        active={touchReleased||touchInspecting ? false : undefined}
+        active={touchReleased||touchInspecting||(dateAxis&&!mouseHover) ? false : undefined}
         isAnimationActive="auto"
         cursor={{ stroke: 'var(--zg-chart-crosshair,#aab2bc)', strokeDasharray: '3 4' }}
         content={({ active, payload: tooltipPayload, label: tooltipLabel }) => {
-          if (touchReleased || touchInspecting || !active || !tooltipPayload?.length) return onInspectPoint&&!touchInspecting?<ChartInspectionObserver date={null} onInspectPoint={onInspectPoint}/>:null;
+          if (touchReleased || touchInspecting || (dateAxis&&!mouseHover) || !active || !tooltipPayload?.length) return onInspectPoint&&!touchInspecting?<ChartInspectionObserver date={null} onInspectPoint={onInspectPoint}/>:null;
           const rawTooltipValue = tooltipPayload[0]?.value;
           const tooltipValue = typeof rawTooltipValue === 'number' && Number.isFinite(rawTooltipValue)
             ? rawTooltipValue
@@ -283,13 +302,14 @@ export function MarketFearGreedChart({
           const observedRange=rangeByDate.get(sourceLabel);
           return <>
             {onInspectPoint&&!touchInspecting&&<ChartInspectionObserver date={sourceLabel} score={tooltipValue} onInspectPoint={onInspectPoint}/>}
-            <div className="cnn-history-tooltip">
+            {!dateAxis&&<div className="cnn-history-tooltip">
             <span>{formatTooltipLabel(sourceLabel)}</span>
             <strong style={{color:marketScoreBands?(tooltipValue===null?'#94a3b8':tooltipValue<25?'#ef4444':tooltipValue<40?'#f59e0b':tooltipValue<60?'#94a3b8':tooltipValue<75?'#22c55e':'#10b981'):fearGreedStateColor(tooltipValue===null?'확인 불가':tooltipValue<45?'공포':tooltipValue<=55?'중립':'탐욕')}}>{tooltipValue === null ? '—' : tooltipValue.toFixed(1)}</strong>
             {observedRange&&<small>실제 수집 최저 {observedRange.low.toFixed(1)} · 최고 {observedRange.high.toFixed(1)}</small>}
-          </div></>;
+          </div>}</>;
         }}
       />
+      {dateAxis&&<MarketHoverAxisDate {...hoverAxisProps}/>}
       <Area
         type="monotone"
         dataKey="score"
@@ -319,7 +339,7 @@ export function MarketFearGreedChart({
       {extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={chartX(data[point.index].date)} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={data.map(p=>({x:chartX(p.date),value:p.score}))} count={data.length} color={color}/>}/>)}
     </AreaChart>
     </ResponsiveContainer>
-    {showLatestPointTouchTooltip&&latestTouched&&latestPoint&&
+    {!dateAxis&&showLatestPointTouchTooltip&&latestTouched&&latestPoint&&
       <div data-testid="w04-r54-latest-touch-tooltip" role="status"
         className="cnn-history-tooltip"
         style={{position:'absolute',right:10,bottom:10,zIndex:3,pointerEvents:'none'}}>
