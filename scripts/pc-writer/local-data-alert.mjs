@@ -2,14 +2,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {save} from './d1.mjs';
-import {readProviderEndpointEvents,safeCommunicationPaths} from './provider-endpoint-fingerprint.mjs';
+import {readProviderEndpointEvents,safeCommunicationPaths,effectiveCommunicationCounts} from './provider-endpoint-fingerprint.mjs';
 import {MARKET_COLLECTION_JOBS} from '../../worker/market-collection-jobs.mjs';
 
 const names={macro:'거시경제',macroCredit:'거시 신용',credit:'채권·신용',rates:'금리',supply:'공급',fundFlows:'자금흐름',bisDsr:'부채상환',bisTc:'부채 규모',earnings:'기업실적',consumption:'소비',breadth:'시장 폭',inflation:'물가',employment:'고용',growth:'경기',korea:'한국 시장','fear-greed':'미국 공포·탐욕','market-data':'경제 지표','core-pce':'근원 PCE',publication:'시장 점수 게시',collection:'자료 수집'};
 const read=(file,fallback)=>{try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}};
 export const COLLECTION_RECOVERY_POLICY=Object.freeze({intervalMs:5*60000,maxFailures:3,maxAgeMs:15*60000,healthyPublicationAgeMs:10*60000});
 function loadState(base,now=Date.now()){
- const state=read(path.join(base,'data-alert-state.json'),{version:2,active:{},pending:{},events:[]});
+ let state;
+ try{state=JSON.parse(fs.readFileSync(path.join(base,'data-alert-state.json'),'utf8').replace(/^\ufeff/,''));}
+ catch(error){
+  if(error?.code!=='ENOENT')throw Error('COMMUNICATION_STATE_READ_FAILED');
+  // A missing established state is not a fresh installation.
+  for(const name of ['data-alert-status.txt','data-alert-delivery.json']){
+   try{fs.lstatSync(path.join(base,name));throw Error('COMMUNICATION_STATE_MISSING');}catch(e){if(e?.code!=='ENOENT')throw e;}
+  }
+  state={version:2,active:{},pending:{},events:[]};
+ }
+ const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
+ if(!plain(state)||!plain(state.active)||state.pending!==undefined&&!plain(state.pending)||state.events!==undefined&&!Array.isArray(state.events)||
+  state.communicationVersion===1&&(!plain(state.communicationSeen)||state.recoveryActive!==undefined&&!plain(state.recoveryActive)))throw Error('COMMUNICATION_STATE_INVALID');
  state.pending??={};state.events??=[];
  if(state.communicationVersion!==1){
   // Retire old job-level warning scope without pretending it recovered.
@@ -33,8 +45,9 @@ export function classifyCommunication(row){
  if(!Number.isSafeInteger(row?.requests)||row.requests<1||
   entries.some(([code,n])=>!(/^[1-5][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT','UNKNOWN'].includes(code))||!Number.isSafeInteger(n)||n<0)||
   entries.reduce((n,[,v])=>n+v,0)!==row.requests)return 'UNKNOWN';
- if(entries.some(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))))return 'FAILED';
- return entries.every(([code,n])=>n===0||/^2[0-9]{2}$/.test(code)||code==='304')?'OK':'UNKNOWN';
+ const effective=Object.entries(effectiveCommunicationCounts(row).statuses);
+ if(effective.some(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))))return 'FAILED';
+ return effective.every(([code,n])=>n===0||/^2[0-9]{2}$/.test(code)||code==='304')?'OK':'UNKNOWN';
 }
 // The existing Core/Korea cycle is the state writer; CNN only appends receipts.
 // Unreadable/incomplete logs or no actual observation never imply recovery.
@@ -58,7 +71,7 @@ export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLoc
   if(previous&&(at<previous.at||at===previous.at&&(previous.outcome==='FAILED'||previous.outcome===outcome)))continue;
   state.communicationSeen[key]={at,outcome};
   if(outcome==='FAILED'){
-   const detail=Object.entries(row.statuses).filter(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))).map(([code])=>code).join(', ');
+   const detail=Object.entries(effectiveCommunicationCounts(row).statuses).filter(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))).map(([code])=>code).join(', ');
    const old=state.active[key];
    state.active[key]={label:host,since:old?.since??at,lastSeen:at,detail};
    if(!old){state.events.push({key,at,status:'COMMUNICATION_FAILED'});newlyActive.add(key);changed=true;}
