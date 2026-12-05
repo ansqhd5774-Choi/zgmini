@@ -47,7 +47,7 @@ export function classifyCommunication(row){
   entries.reduce((n,[,v])=>n+v,0)!==row.requests)return 'UNKNOWN';
  const effective=Object.entries(effectiveCommunicationCounts(row).statuses);
  if(effective.some(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))))return 'FAILED';
- return effective.every(([code,n])=>n===0||/^2[0-9]{2}$/.test(code)||code==='304')?'OK':'UNKNOWN';
+ return row.retryEvidenceIncomplete!==true&&effective.every(([code,n])=>n===0||/^2[0-9]{2}$/.test(code)||code==='304')?'OK':'UNKNOWN';
 }
 // The existing Core/Korea cycle is the state writer; CNN only appends receipts.
 // Unreadable/incomplete logs or no actual observation never imply recovery.
