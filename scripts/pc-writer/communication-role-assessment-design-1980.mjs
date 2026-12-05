@@ -161,3 +161,62 @@ export function simulateInterference(){
  results.push({name:"large input count invariants",pass:load.every(x=>x.pass)});
  return {total:results.length,pass:results.filter(x=>x.pass).length,fail:results.filter(x=>!x.pass),results,permutationsChecked,permutationFailures,load};
 }
+
+/** Existing collector readbacks are accepted only through an explicit trusted,
+ * exact-run adapter. A historical aggregate by itself is not a run proof.
+ * No HTTP/DB I/O, mutations, import into production, or operational authority.
+ */
+export function assessCollectorReadback({scope,batchId,requestRows,readback}={}){
+ const base={scope,batchId};
+ const valid=typeof batchId==='string'&&batchId.length>0&&readback?.batchId===batchId&&
+  readback?.scope===scope&&readback?.linkage==='EXACT_SAME_RUN'&&readback?.verified===true;
+ const rows=Array.isArray(requestRows)?requestRows:[];
+ if(scope==='fed_calendar'){
+  const currentMonth=readback?.currentMonth;
+  const proof=valid&&readback.status==='READY'&&readback.inputReadbackVerified===true&&readback.outputReadbackVerified===true?
+   {scope,batchId,readbackVerified:true,currentMonth,coveredMonths:readback.coveredMonths,currentEventCount:readback.currentEventCount}:null;
+  return assessScope(rows,{...base,currentMonth,proof});
+ }
+ if(scope==='sec_earnings'){
+  const frames=readback?.frames;
+  // Fresh metric counts come from same-run issuer rows verified against
+  // stored readback, not the merged total that can include older observations.
+  const proof=valid&&readback.status==='SUCCESS'&&readback.issuerMembershipVerified===true&&
+   readback.metricReadbackVerified===true&&readback.alternativePairsVerified===true?
+   {scope,batchId,readbackVerified:true,issuerCount:readback.issuerCount,
+    freshEpsCount:readback.freshEpsCount,freshRevenueCount:readback.freshRevenueCount,
+    freshBreadthCount:readback.freshBreadthCount,freshMarginCount:readback.freshMarginCount,
+    alternativePairsVerified:true}:null;
+  return assessScope(rows,{...base,frames,proof});
+ }
+ return assessScope(rows,base);
+}
+export function simulateCollectorAdapter(){
+ const fr={scope:'fed_calendar',batchId:'fed-run',linkage:'EXACT_SAME_RUN',verified:true,status:'READY',
+ currentMonth:'2026-12',coveredMonths:['2026-12'],currentEventCount:64,inputReadbackVerified:true,outputReadbackVerified:true};
+ const sr={scope:'sec_earnings',batchId:'sec-run',linkage:'EXACT_SAME_RUN',verified:true,status:'SUCCESS',frames:['CY2026Q2','CY2025Q2'],
+ issuerMembershipVerified:true,metricReadbackVerified:true,issuerCount:500,freshEpsCount:420,freshRevenueCount:409,freshBreadthCount:420,freshMarginCount:319,alternativePairsVerified:true};
+ const row=(c,id,status,role,period,extra={})=>({scope:c.scope,batchId:c.batchId,id,status,role,period,verified:true,...extra});
+ const frows=[row(fr,'current',200,'fed_current_month','2026-12'),row(fr,'future1',404,'fed_future_month','2027-01'),row(fr,'future2',404,'fed_future_month','2027-02')];
+ const srows=[row(sr,'alternative',200,'sec_alternative_pair','CY2026Q2',{pairVerified:true}),row(sr,'current',404,'sec_revenue_fallback','CY2026Q2',{tag:'SalesRevenueNet'}),row(sr,'prior',404,'sec_revenue_fallback','CY2025Q2',{tag:'SalesRevenueNet'})];
+ const call=(readback,requestRows,batchId=readback.batchId)=>assessCollectorReadback({scope:readback.scope,batchId,requestRows,readback});
+ const checks=[
+ ['FED exact current source and output verified',()=>call(fr,frows).optional===2],
+ ['FED historical summary cannot substitute exact linkage',()=>call({...fr,linkage:'HISTORICAL_SUMMARY'},frows).optional===0],
+ ['FED missing input readback',()=>call({...fr,inputReadbackVerified:false},frows).optional===0],
+ ['FED missing output readback',()=>call({...fr,outputReadbackVerified:false},frows).optional===0],
+ ['FED source partial',()=>call({...fr,status:'PARTIAL'},frows).optional===0],
+ ['SEC exact fresh coverage verified',()=>call(sr,srows).optional===2],
+ ['SEC old merged coverage without fresh proof',()=>call({...sr,freshRevenueCount:undefined,revenueCount:412},srows).optional===0],
+ ['SEC issuer membership unavailable',()=>call({...sr,issuerMembershipVerified:false},srows).optional===0],
+ ['SEC same-run readback unavailable',()=>call({...sr,metricReadbackVerified:false},srows).optional===0],
+ ['SEC alternative pair provenance unavailable',()=>call({...sr,alternativePairsVerified:false},srows).optional===0],
+ ['SEC run mismatch',()=>call(sr,srows,'new-run').optional===0],
+ ['SEC failed collection',()=>call({...sr,status:'FAIL'},srows).optional===0],
+ ['SEC required actual transport failure survives',()=>call(sr,[...srows,row(sr,'eps',503,'sec_required_eps','CY2026Q2')]).resourceState==='failed'],
+ ['raw response failures preserved',()=>call(fr,frows).rawVerdict==='failed'&&call(sr,srows).rawVerdict==='failed'],
+ ['no receipt or readback mutation',()=>{const before=JSON.stringify([fr,sr,frows,srows]);call(fr,frows);call(sr,srows);return before===JSON.stringify([fr,sr,frows,srows]);}]
+ ];
+ const results=checks.map(([name,fn])=>({name,pass:fn()}));
+ return {total:results.length,pass:results.filter(x=>x.pass).length,fail:results.filter(x=>!x.pass),results};
+}
