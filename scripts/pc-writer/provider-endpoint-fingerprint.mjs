@@ -28,10 +28,58 @@ const transportStatus=error=>{
  const c=error?.cause?.code??error?.code;
  return error?.name==='TimeoutError'?'TIMEOUT':TRANSPORT_CODES.has(c)?'NETWORK_ERROR':'UNKNOWN';
 };
+// Only the existing explicit collector retry chain may resolve mixed receipts.
+// Original header/transport counts are retained verbatim. This evidence never
+// includes the request URL, query, body, credentials, or exception object.
+const ATTEMPT=Symbol.for('zgmini.communication.retry-attempt.v1');
+const okStatus=s=>/^2[0-9]{2}$/.test(s)||s==='304';
+const badStatus=s=>/^[45][0-9]{2}$/.test(s)||['NETWORK_ERROR','TIMEOUT'].includes(s);
+const validStatus=s=>typeof s==='string'&&(/^[1-5][0-9]{2}$/.test(s)||['NETWORK_ERROR','TIMEOUT','UNKNOWN'].includes(s));
+export function effectiveCommunicationCounts(row){
+ const original={requests:row.requests,statuses:{...row.statuses}};
+ const proofs=row.retryChains;
+ if(!Array.isArray(proofs)||!proofs.length||proofs.length>128)return original;
+ const statuses={...original.statuses};let requests=original.requests;
+ for(const chain of proofs){
+  if(!Array.isArray(chain)||chain.length<1||chain.length>2)return original;
+  const terminals=[];
+  for(const item of chain){
+   if(!item||Object.keys(item).length!==2||!validStatus(item.status)||!['NOT_READ','OK','TIMEOUT','NETWORK_ERROR','UNKNOWN'].includes(item.body))return original;
+   if((statuses[item.status]??0)<1)return original;
+   statuses[item.status]--;requests--;
+   const terminal=okStatus(item.status)?item.body==='OK'?item.status:item.body==='NOT_READ'?'UNKNOWN':item.body:item.status;
+   terminals.push(terminal);
+  }
+  // Unknown end cannot overwrite a known earlier failure.
+  const last=terminals.at(-1),terminal=last==='UNKNOWN'?terminals.filter(badStatus).at(-1)??last:last;
+  statuses[terminal]=(statuses[terminal]??0)+1;requests++;
+ }
+ if(requests<1||Object.values(statuses).some(n=>!Number.isSafeInteger(n)||n<0)||Object.values(statuses).reduce((a,b)=>a+b,0)!==requests)return original;
+ return {requests,statuses:Object.fromEntries(Object.entries(statuses).filter(([,n])=>n>0))};
+}
 export function observeCommunicationFetch(originalFetch,{now=Date.now}={}){
- const paths=Object.create(null);
+ const paths=Object.create(null),chains=new Map();
  const fetch=async(input,init)=>{
   const route=providerEndpointFingerprint(input,init);
+  const marker=init?.[ATTEMPT];
+  let networkInit=init,entry=null;
+  if(marker){
+   // Copy only when a private marker is present; never pass marker to network.
+   networkInit={...init};delete networkInit[ATTEMPT];
+   try{
+    const url=typeof input==='string'?input:input instanceof URL?input.href:null;
+    const method=String(init?.method??'GET').toUpperCase();
+    const supported=route&&url&&(route.host==='api.census.gov'&&method==='GET'&&/^https:\/\/api\.census\.gov\/data\/timeseries\/eits\/(m3|bfs)\?/.test(url)||route.host==='api.bls.gov'&&method==='POST'&&url==='https://api.bls.gov/publicAPI/v2/timeseries/data/'&&typeof init.body==='string');
+    if(supported&&marker.chain&&typeof marker.chain==='object'&&Number.isSafeInteger(marker.attempt)&&marker.attempt>=1&&marker.attempt<=2){
+     let chain=chains.get(marker.chain);
+     if(!chain&&chains.size<16000){chain={url,method,body:init.body,route,rows:[],invalid:false};chains.set(marker.chain,chain);}
+     if(chain){
+      if(chain.url!==url||chain.method!==method||chain.body!==init.body||chain.rows.length>=2||chain.rows.some(x=>x.marker.attempt===marker.attempt))chain.invalid=true;
+      else{entry={marker,status:null};chain.rows.push(entry);}
+     }
+    }
+   }catch{/* no evidence must not affect transport */}
+  }
   const record=status=>{
    try{
     if(!route)return;
@@ -44,15 +92,30 @@ export function observeCommunicationFetch(originalFetch,{now=Date.now}={}){
     if(!Number.isSafeInteger(at)||at<1)return;
     row.observedAt=Math.max(row.observedAt,at);
     row.requests++;row.statuses[status]=(row.statuses[status]??0)+1;
+    if(entry)entry.status=status;
    }catch{/* observation must not alter a request */}
   };
   try{
-   const response=await originalFetch(input,init);
+   const response=await originalFetch(input,networkInit);
    record(/^[1-5][0-9]{2}$/.test(String(response?.status))?String(response.status):'UNKNOWN');
    return response;
   }catch(error){record(transportStatus(error));throw error;}
  };
- return {fetch,paths};
+ const finalize=()=>{
+  for(const routes of Object.values(paths))for(const row of Object.values(routes))delete row.retryChains;
+  for(const [marker,chain] of chains){
+   if(chain.invalid||marker.finished!==true||marker.count!==chain.rows.length||chain.rows.length<1||chain.rows.length>2)continue;
+   const ordered=chain.rows.slice().sort((a,b)=>a.marker.attempt-b.marker.attempt);
+   if(ordered.some((a,i)=>a.marker.attempt!==i+1||!validStatus(a.status)))continue;
+   const proof=ordered.map(a=>({status:a.status,body:a.marker.bodyStatus==='OK'?'OK':a.marker.bodyStatus==='ERROR'?transportStatus(a.marker.bodyError):'NOT_READ'}));
+   // Only a retry or a verified body error changes the prior header verdict.
+   if(proof.length===1&&['OK','NOT_READ'].includes(proof[0].body))continue;
+   const row=paths[chain.route.host]?.[chain.route.id];if(!row)continue;
+   const list=row.retryChains??(row.retryChains=[]);if(list.length<128)list.push(proof);
+  }
+  return paths;
+ };
+ return {fetch,paths,finalize};
 }
 export function safeCommunicationPaths(value){
  const out={};
@@ -66,7 +129,12 @@ export function safeCommunicationPaths(value){
    const entries=Object.entries(row.statuses);
    if(entries.some(([k,n])=>!(/^[1-5][0-9]{2}$/.test(k)||['NETWORK_ERROR','TIMEOUT','UNKNOWN'].includes(k))||!Number.isSafeInteger(n)||n<0)||
       entries.reduce((n,[,v])=>n+v,0)!==row.requests)continue;
-   safe[id]={requests:row.requests,statuses:Object.fromEntries(entries),observedAt:row.observedAt};
+   const clean={requests:row.requests,statuses:Object.fromEntries(entries),observedAt:row.observedAt};
+   // Exact bounded reconstruction, never accept arbitrary supplied effective counts.
+   if(Array.isArray(row.retryChains)&&row.retryChains.length<=128&&row.retryChains.every(chain=>Array.isArray(chain)&&chain.length>=1&&chain.length<=2&&chain.every(item=>item&&Object.keys(item).length===2&&validStatus(item.status)&&['NOT_READ','OK','TIMEOUT','NETWORK_ERROR','UNKNOWN'].includes(item.body)))){
+    clean.retryChains=row.retryChains.map(chain=>chain.map(({status,body})=>({status,body})));
+   }
+   safe[id]=clean;
   }
   if(Object.keys(safe).length)out[host]=safe;
  }
