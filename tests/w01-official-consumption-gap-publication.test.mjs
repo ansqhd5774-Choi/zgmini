@@ -113,3 +113,29 @@ test('display extension fails closed without changing original partial eligibili
  delete d.consumptionDisplay;
  assert.equal(isOfficialConsumptionGapPartialMarket(b),true);
 });
+
+function acceptedBeforeGap(){
+ const a=stagedPending();
+ for(const rows of Object.values(a.body.series))rows.splice(rows.findIndex(row=>row.observationDate==='2026-10-01'));
+ a.storedAt=Date.parse('2026-11-25T04:45:25Z');
+ delete a.body.sourceVersion;delete a.body.collectionEvidence;
+ a.body.sourceVersion='CONSUMPTION_R5:'+createHash('sha256').update(JSON.stringify(a.body)).digest('hex');
+ return a;
+}
+test('official gap preserves last accepted score and real preceding boundary separately',()=>{
+ const p=stagedPending(),a=acceptedBeforeGap(),b=partial(),d=b.domains.find(x=>x.id==='consumption');
+ const historical=calculateConsumptionR5(a.body,{asOfDate:'2026-11-25'});
+ d.consumptionDisplay=projectOfficialConsumptionGapDisplay(p,asOf,a);
+ const x=verifiedConsumptionGapDisplay(d,asOf);
+ assert.ok(x?.lastAccepted);assert.equal(x.lastAccepted.score,historical.score);assert.equal(x.lastAccepted.date,'2026-09-01');
+ assert.equal(x.boundary.date,'2025-09-01');assert.equal(x.trend.length,13);assert.equal(x.trend[0].value,null);
+ const chart=verifiedEconomicConsumptionChart(d,asOf,null),guides=consumptionGapGuides(chart);
+ assert.equal(chart.length,14);assert.equal(chart[1].score,null);assert.equal(chart.at(-1).score,null);
+ assert.deepEqual(guides.map(g=>[g.from.date,g.to.date]),[['2025-09-01','2025-11-01']]);
+ assert.equal(verifiedEconomicConsumptionScore(d,asOf),null);assert.equal(b.overall.score,null);assert.doesNotThrow(()=>assertCompleteMarket(b));
+ for(const mutate of [y=>y.lastAccepted.score=101,y=>y.lastAccepted.date='2026-10-01',y=>y.lastAccepted.evaluatedAsOf='2026-12-06',y=>y.boundary.date='2025-08-01',y=>y.boundary.value=null]){
+  const bad=structuredClone(d);mutate(bad.consumptionDisplay);assert.equal(verifiedConsumptionGapDisplay(bad,asOf),null);
+ }
+ a.body.series.realIncome[0].value+=1;
+ const rejected=projectOfficialConsumptionGapDisplay(p,asOf,a);assert.ok(rejected);assert.equal(rejected.lastAccepted,undefined);assert.equal(rejected.boundary,undefined);
+});
