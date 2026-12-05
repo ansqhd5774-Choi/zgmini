@@ -55,14 +55,17 @@ test('feed event retains fixed reason but not arbitrary text and remains compati
 test('Core feed collection passes original diagnostic fields only to sanitized event writer',()=>{
  const base=fs.mkdtempSync(path.join(os.tmpdir(),'feed-handoff-'));try{
  const source=fs.readFileSync('scripts/pc-writer/collect-local.mjs','utf8');
- const statement=source.split('\n').find(line=>line.includes('appendCollectionEvent(base,{...report,feeds:result.feeds});'));
+ const statement=source.split('\n').find(line=>line.includes('appendCollectionEvent(base,{...report,feeds:result.feeds,resourceAssessments:Object.values(resourceAssessments)});'));
  assert.ok(statement,'Core collection must pass original feed evidence to the event boundary');
  const result={feeds:[{key:'market-data',status:'FAILED',reason:'FEED_REQUIRED_INPUT_MISSING',targets:['corePce','private-token-example'],raw:'private-token-example'}]};
  const report={at:new Date(now).toISOString(),feeds:result.feeds.map(({key,status})=>({key,status}))};
- new Function('base','report','result','appendCollectionEvent',statement)(base,report,result,appendCollectionEvent);
+ const resourceAssessments={fed_calendar:{version:1,scope:'fed_calendar',raw:{ok:1,failed:2,unknown:0,total:3},resource:'OPTIONAL_UNAVAILABLE',verified:{currentEvents:64,optional404:2,raw:'private-token-example'}}};
+ new Function('base','report','result','appendCollectionEvent','resourceAssessments',statement)(base,report,result,appendCollectionEvent,resourceAssessments);
  const raw=fs.readFileSync(path.join(base,'collection-events.jsonl'),'utf8');
  assert.deepEqual(JSON.parse(raw).feeds,[{key:'market-data',status:'FAILED',reason:'FEED_REQUIRED_INPUT_MISSING',targets:['corePce']}]);
  assert(!raw.includes('private-token-example'));
  assert.deepEqual(report.feeds,[{key:'market-data',status:'FAILED'}]);
+ assert.equal(Object.hasOwn(report,'resourceAssessments'),false,'diagnostics stay outside process report');
+ assert.deepEqual(JSON.parse(raw).resourceAssessments,[{version:1,scope:'fed_calendar',raw:{ok:1,failed:2,unknown:0,total:3},resource:'OPTIONAL_UNAVAILABLE',verified:{currentEvents:64,optional404:2}}]);
  }finally{fs.rmSync(base,{recursive:true,force:true})}
 });
