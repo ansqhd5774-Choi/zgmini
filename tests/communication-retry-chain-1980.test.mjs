@@ -158,3 +158,21 @@ test('legacy mixed receipt is not retroactively recovered by unrelated scoped su
   assert.equal(refreshCommunicationAlerts(base,{now:f.at,notify}).active,1);
  }finally{fs.rmSync(base,{recursive:true,force:true});}
 });
+
+test('unrelated successful receipt does not make old fault observation look recent; replay stays idempotent',async()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'zg-fault-time-'));
+ try{
+  const fp=providerEndpointFingerprint(u),key=fp.host+':'+fp.id,a=logicalCommunicationIdentity(u,{}),b=logicalCommunicationIdentity(v,{}),t=1800000000000;
+  const append=(id,at,status,body)=>appendProviderEndpointEvent(base,{at:new Date(at).toISOString(),communicationPaths:{[fp.host]:{[fp.id]:{requests:1,statuses:{[status]:1},observedAt:at,logicalRequests:[{id,at,complete:true,attempts:[{status,body}]}]}}}});
+  let warnings=0;const notify=()=>{warnings++;return {status:'TEST_ONLY'}};
+  const refresh=at=>refreshCommunicationAlerts(base,{now:at,notify});
+  const state=()=>JSON.parse(fs.readFileSync(path.join(base,'data-alert-state.json'),'utf8'));
+  append(a,t,'TIMEOUT','NOT_READ');refresh(t);
+  append(b,t+500,'200','OK');refresh(t+500);
+  assert.equal(state().active[key].lastSeen,t);
+  assert.equal(state().communicationSeen[key].at,t);
+  const before=state();refresh(t+500);assert.deepEqual(state(),before);
+  append(a,t+1000,'200','OK');refresh(t+1000);
+  assert.equal(state().active[key],undefined);assert.equal(state().communicationSeen[key].at,t+1000);assert.equal(warnings,1);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
