@@ -139,7 +139,9 @@ export function launchLocalWarning(base){
 }
 export function alertCollectionReport(base,report,notify){
  const failed=['ERROR','FAILED','SOURCE_FAILED','CONFIGURATION_MISSING'].includes(report.status);
- const success=['COMPLETE','WAITING_PUBLICATION'].includes(report.status);
+ const success=['COMPLETE','WAITING_PUBLICATION'].includes(report.status)||
+  (report.job==='consumption'&&report.status==='PARTIAL'&&report.sourceStatus==='PARTIAL'&&
+   report.reason==='R5_INPUT_INCOMPLETE'&&report.phase==='CALCULATE');
  const now=Number.isFinite(Date.parse(report.at))?Date.parse(report.at):Date.now();
  // Keep the pre-existing operational recovery policy, not its popup coupling.
  if(MARKET_COLLECTION_JOBS.includes(report.job)){
