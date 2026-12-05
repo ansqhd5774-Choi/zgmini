@@ -339,7 +339,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
        const directionDelta=v9Breadth?v9Movement:(publishedDelta??breadthDelta?.delta??null);
 
        const band=score===null?'unknown':score<25?'danger':score<40?'caution':score<60?'neutral':score<75?'positive':'strong';
-       const detailRows=marketDetailRows(r55DomainIds[index],domain?.indicators) as Array<{label:string;score:number|null;raw:boolean;value:number|null;displayValue?:string|null;unit:string;asOfDate?:string|null;source?:string|null;area?:string;areaHeading?:string|null;weight?:number|null;referenceCount?:number;referenceExpected?:number}>;
+       const detailRows=marketDetailRows(r55DomainIds[index],domain?.indicators,domain?.methodologyVersion??null) as Array<{label:string;score:number|null;raw:boolean;value:number|null;displayValue?:string|null;unit:string;asOfDate?:string|null;source?:string|null;area?:string;areaHeading?:string|null;weight?:number|null;referenceCount?:number;referenceExpected?:number}>;
        const notice=!busy?breadthNotice(domain):null;
        return <article
         key={m.label}
