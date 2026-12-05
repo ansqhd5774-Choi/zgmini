@@ -98,3 +98,16 @@ test('state read failure never overwrites corrupt or missing established state',
   assert.equal(fs.existsSync(state),false);
  }finally{fs.rmSync(base,{recursive:true,force:true});}
 });
+
+test('body failure survives a quota-rejected retry with no second transport',async()=>{
+ const bodyFailure=()=>({status:200,ok:true,text:async()=>{throw timeout();}});
+ const f=fixture([bodyFailure]);let calls=0;
+ const fetchImpl=(input,init)=>++calls===1?f.fetchImpl(input,init):Promise.reject(Object.assign(Error('quota'),{code:'PROVIDER_QUOTA_GUARD'}));
+ await assert.rejects(requestGrowthCensusJson(fetchImpl,u,{}, {wait}),e=>e.code==='PROVIDER_QUOTA_GUARD');
+ assert.equal(f.calls,1);assert.deepEqual(f.row().statuses,{'200':1});
+ assert.equal(classifyCommunication(f.row()),'FAILED');
+});
+test('incomplete proof cannot make raw normal appear verified, confirmed failure still dominates',()=>{
+ assert.equal(classifyCommunication({requests:1,statuses:{'200':1},retryEvidenceIncomplete:true}),'UNKNOWN');
+ assert.equal(classifyCommunication({requests:1,statuses:{TIMEOUT:1},retryEvidenceIncomplete:true}),'FAILED');
+});
