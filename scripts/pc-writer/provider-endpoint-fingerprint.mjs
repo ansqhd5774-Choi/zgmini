@@ -39,14 +39,14 @@ export function effectiveCommunicationCounts(row){
  const original={requests:row.requests,statuses:{...row.statuses}};
  const proofs=row.retryChains;
  if(!Array.isArray(proofs)||!proofs.length||proofs.length>128)return original;
- const statuses={...original.statuses};let requests=original.requests;
+ const statuses={...original.statuses},remaining={...original.statuses};let requests=original.requests;
  for(const chain of proofs){
   if(!Array.isArray(chain)||chain.length<1||chain.length>2)return original;
   const terminals=[];
   for(const item of chain){
    if(!item||Object.keys(item).length!==2||!validStatus(item.status)||!['NOT_READ','OK','TIMEOUT','NETWORK_ERROR','UNKNOWN'].includes(item.body))return original;
-   if((statuses[item.status]??0)<1)return original;
-   statuses[item.status]--;requests--;
+   if((remaining[item.status]??0)<1)return original;
+   remaining[item.status]--;statuses[item.status]--;requests--;
    const terminal=okStatus(item.status)?item.body==='OK'?item.status:item.body==='NOT_READ'?'UNKNOWN':item.body:item.status;
    terminals.push(terminal);
   }
