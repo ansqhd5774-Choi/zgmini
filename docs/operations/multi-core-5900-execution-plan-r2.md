@@ -1,6 +1,15 @@
 # #5900 최소 변경 실행 계획 R2 — 2026-12-05 KST
 
-상태: READY / 설계 기준선 확정 / 실제 운영 0/5. #1929 착수 조건 충족 기록은 [기존 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5900#issuecomment-7426871611) 참조. 본 계획은 이전 세부 실행 계획을 대체하며 [확정 시험 기준선](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/c2fa2de3931bbdf29acf374b17b81333d771deb6/research/multi-core-5900/TEST_BASELINE_20261205.md)과 기존 성공 영수증을 초기화하지 않는다. 46/46은 후보/모델 시험 결과이지 운영 승인 또는 실제 Windows 검증이 아니다.
+상태: DONE / Core 불변 버전 수명주기 실PC 검증 5/5. #1929 착수 조건 충족 기록은 [기존 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5900#issuecomment-7426871611) 참조. 본 계획은 이전 세부 실행 계획을 대체하며 [확정 시험 기준선](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/c2fa2de3931bbdf29acf374b17b81333d771deb6/research/multi-core-5900/TEST_BASELINE_20261205.md)과 기존 성공 영수증을 초기화하지 않는다. 46/46은 후보/모델 시험 결과이지 운영 승인 또는 실제 Windows 검증이 아니다.
+
+## 실제 완료 정본 — 2026-12-05
+
+사용자 직접 구현 지시에 따라 #6033 최초 Native 등록, #6036 진행 중 Core source 유지와 다음 버전 선택, 22:30 새 버전 Task, #6038 기존 독립 B 복원/JSON·TXT 회수, 22:40 복원 버전 Task를 직접 확인했다. SQLite·D1·공개 API projection도 대조했다. 현재 소비 PARTIAL에 따른 종합 기록 미검증은 별도 NON_BLOCKING이며 전체 지표 정상화를 주장하지 않는다.
+
+- [실제 요청·경로·상태 판정 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/immutable-core-release.md)
+- [실PC 증거 JSON](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/core-release-5900-live-20261205.json)
+
+아래 표와 원래 계획 링크는 수행 범위/역사다. 이미 완료된 실제 Task/복원 증거를 모델 시험이나 과거 0/5 보고로 되돌리지 않는다. 일반챗은 기존 독립 Writer B 7필드 Native effect 경로를 사용하며 mutable helper 선설치·Core 종료 대기·Windows 수동 실행을 새 필수조건으로 요구하지 않는다. 실제 source·manifest·Claim·CAS는 유지한다.
 
 ## 범위
 핵심 목표는 기존 Core 실행을 중단하지 않고 호환 릴리스를 준비·검증하고 다음 실행에서 정확한 불변 버전을 선택하는 것이다. 기존 단일 Core 실행 및 정상 독립 lane을 유지한다. 새로운 수집/계산/게시 병렬화는 실제 독립 자원과 승인 계약이 입증된 범위만 적용한다. 동일 효과 이중 실행 금지. Runner 6개, 기존 Task/주기, DB, D1, 공급자 예산, 인증, 원장/lease는 유지한다. 전체 Controller/DB/공급자 조사, 신규 원장/lease/전역 lock, V4·V5 반복 모델, 전 기능 재시험은 제외한다. 새로운 데이터 계약이나 보안 권한 확대는 범위 밖이다.
