@@ -3,20 +3,31 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {validCoreExecutionIdentity} from './core-release-approval.mjs';
 function launchPinnedCore({lane='core',authority,runtime,spawn=spawnSync,fs:io=fs,path:paths=path.win32}){
  const stop=code=>{throw Object.assign(Error(code),{code})};
- const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
- const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
- const id=v=>typeof v==='string'&&/^[a-zA-Z0-9._:-]{1,128}$/.test(v);
  const args={core:['--publish'],korea:['--publish','--korea'],'cnn-minute':['--cnn-minute','--publish']};
  if(!Object.hasOwn(args,lane))stop('CORE_LANE_UNSUPPORTED');
  if(runtime.platform!=='win32')stop('CORE_LAUNCH_WINDOWS_REQUIRED');
- if(typeof authority?.claimSelectedRelease!=='function'||typeof authority?.verifyLaunchClaim!=='function'||typeof authority?.recordLaunchOutcome!=='function')stop('CORE_LAUNCH_AUTHORITY_REQUIRED');
+ if(typeof authority?.claimSelectedRelease!=='function'||typeof authority?.verifyLaunchClaim!=='function'||typeof authority?.recordLaunchOutcome!=='function'||typeof authority?.reconcileUnverifiedClaim!=='function')stop('CORE_LAUNCH_AUTHORITY_REQUIRED');
  // The installed authority must atomically select and pin the approved release
  // against activation/retirement and existing admission, using protected state.
  // No input path, arguments or approval may come from a request or environment.
- const claim=authority.claimSelectedRelease(lane);
- if(!claim||claim.lane!==lane||!id(claim.runId)||!Number.isSafeInteger(claim.fence)||claim.fence<1||!sha(claim.source)||!hash(claim.closureSha256)||!hash(claim.executionConfigSha256)||!paths.isAbsolute(claim.canonicalRoot))stop('CORE_LAUNCH_CLAIM_INVALID');
+ let claim;
+ // A missing/malformed response cannot prove a durable claim did not occur.
+ // Trusted adapter resolves its own protected invocation/ledger, never releases
+ // solely on the returned identity. No second claim or spawn is attempted.
+ try{claim=authority.claimSelectedRelease(lane);}
+ catch{
+  const outcome={state:'CLAIM_UNVERIFIED',code:'CORE_LAUNCH_CLAIM_RESPONSE_UNKNOWN'};
+  authority.reconcileUnverifiedClaim({lane,claim:null,outcome});
+  return outcome;
+ }
+ if(!validCoreExecutionIdentity(claim)||claim.lane!==lane||!paths.isAbsolute(claim.canonicalRoot)){
+  const outcome={state:'CLAIM_UNVERIFIED',code:'CORE_LAUNCH_CLAIM_INVALID'};
+  authority.reconcileUnverifiedClaim({lane,claim,outcome});
+  return outcome;
+ }
  let childAttempted=false,outcome;
  try{
   const root=io.realpathSync(claim.canonicalRoot);
