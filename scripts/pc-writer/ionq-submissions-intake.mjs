@@ -53,8 +53,7 @@ export async function collectIonqSubmissionsOnce({base,fetchImpl,secSharedGuard=
   const part=target+'.part';
   fs.writeFileSync(part,bytes,{flag:'wx'});
   // Do not replace an independently supplied file. The private claim serializes our own lane.
-  if(fs.existsSync(target))return result('EXISTING_PRESERVED',{providerRequests:calls});
-  fs.renameSync(part,target);
+  try{fs.linkSync(part,target);}catch(e){if(e.code==='EEXIST')return result('EXISTING_PRESERVED',{providerRequests:calls});throw e;}finally{fs.unlinkSync(part);}
   const verified=readExisting(target,asOf);
   if(verified.sha256!==digest(bytes))return result('READBACK_UNVERIFIED',{providerRequests:calls});
   return result('VERIFIED',{providerRequests:calls,...verified});
