@@ -26,3 +26,16 @@ test('summarizes only aligned prior periods and keeps missing pairs in denominat
  assert.deepEqual(r.totals,{total:2,valid:1,percent:1,missing:1});
  assert.equal(r.providerCalls,0);assert.equal(r.publicationAllowed,false);
 });
+
+test('balance and closing share counts compare exact prior-year reporting dates only',()=>{
+ const point=(end,value)=>({start:null,end,value,method:'REPORTED',sources:[]});
+ const s={id:'balanceShares',kind:'balance',unit:'shares',points:[point('2025-09-30',325308961),point('2026-09-30',408947279)]};
+ const r=compareIonqHistoryPoint(s,'points',s.points[1]);
+ assert.equal(r.delta,83638318);assert.ok(Math.abs(r.percent-25.71042548071709)<1e-9);
+ assert.equal(compareIonqHistoryPoint({...s,id:'coverShares',kind:'cover'},'points',s.points[1]),null);
+ assert.equal(compareIonqHistoryPoint(s,'points',{...s.points[1],end:'2026-09-29'}),null);
+ assert.equal(compareIonqHistoryPoint(s,'points',{...s.points[1],start:'2026-01-01'}),null);
+ assert.equal(compareIonqHistoryPoint({...s,points:[...s.points,s.points[0]]},'points',s.points[1]),null);
+ assert.equal(compareIonqHistoryPoint(s,'points',{...s.points[1],method:'DERIVED_DIFFERENCE'}).status,'MISSING');
+ assert.deepEqual(summarizeIonqComparisons({series:[s]}).totals,{total:1,valid:1,percent:1,missing:0});
+});
