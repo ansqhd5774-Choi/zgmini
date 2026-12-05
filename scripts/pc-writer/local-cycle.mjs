@@ -42,14 +42,12 @@ if(process.argv.includes('--cnn-minute')){
 }else{
 const file=path.join(base,'local-cycle.lock');
 const pinnedCycle=acceptPinnedCycleLock();
-if(!pinnedCycle){
 if(fs.existsSync(file)){
  let alive=cycleOwnerAlive(read(file));
  if(alive){console.log('LOCAL_CYCLE_RUNNING');process.exit(0);}
  fs.renameSync(file,file+'.interrupted-'+Date.now());
 }
-fs.writeFileSync(file,JSON.stringify({pid:process.pid,at:Date.now()}),{flag:'wx'});
-}
+fs.writeFileSync(file,JSON.stringify({...pinnedCycleMetadata(),pid:process.pid,at:Date.now()}),{flag:'wx'});
 const cycleStartedAt=Date.now(),coreCycleId=newCoreCycleId();
 process.env.ZGMINI_CORE_CYCLE_ID=coreCycleId;
 const coreOrigin=process.argv.includes('--publish')&&!process.argv.includes('--korea')?
