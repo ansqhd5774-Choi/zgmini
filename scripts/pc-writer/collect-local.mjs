@@ -144,7 +144,6 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   report.ionqSubmissions=ionqSubmissions;
   for(const key of ['phase','reason','sourceStatus'])if(typeof result?.[key]==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(result[key]))report[key]=result[key];
   report.releaseCalendar=releaseCalendar;
-  if(Object.keys(resourceAssessments).length)report.resourceAssessments=Object.values(resourceAssessments);
   report.deltaScreener=deltaScreener;
   if(result.failureDiagnostic)report.failureDiagnostic=result.failureDiagnostic;
   if(result?.sourceDiagnostic?.provider==='BLS')report.sourceDiagnostic=result.sourceDiagnostic;
@@ -156,7 +155,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   try{appendProviderEndpointEvent(base,report);}catch{report.endpointDiagnosticWriteFailures=1;}
   // Preserve diagnostics only in the existing sanitized local event projection.
   // The public/process report remains status-only; the event writer allowlists details.
-  appendCollectionEvent(base,{...report,feeds:result.feeds});
+  appendCollectionEvent(base,{...report,feeds:result.feeds,resourceAssessments:Object.values(resourceAssessments)});
   save(path.join(base,'local-collection-last-run.json'),report);
   recordCollectionChecks(base,report);
   try{alertCollectionReport(base,report);}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
