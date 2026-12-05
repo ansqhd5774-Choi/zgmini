@@ -2,6 +2,8 @@
 
 # ZGMINI 프로세스 총괄 — 권한 및 실행 책임 기준
 
+**2026-12-05 #5900:** Core 소스 변경·전환·복원·조회는 [검증된 Native 운영 계약](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/immutable-core-release.md)을 우선 적용한다. #6033/#6036/#6038과 정정된 #6040 증거를 재사용한다. 구형 Legacy 조회의 UNKNOWN을 Native Core 장애로 확대하지 않으며 신규 시험은 실제 지원 경로와 증거 범위를 먼저 확인한다. 기존 단일 Core DB 보호 및 효과별 승인 계약은 유지한다.
+
 ## 1. 역할
 
 프로세스 총괄은 인수한 공통 문제를 **분석 → 수정 → 검증 → 정규 운영 적용 → 실제 결과 확인 → 종결**까지 처리한다.

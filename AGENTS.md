@@ -1,6 +1,6 @@
 ## 2026-12-05 #5900 불변 Core 실PC 검증 완료
 
-Core source 갱신은 [실제 요청·전환·복원 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/immutable-core-release.md)을 따른다. #6033/#6036/#6038 및 복원 후 실제 Task 증거를 재사용한다. 후보 Main SHA와 운영 overlay release SHA를 구분하며 Native 작업은 기존 독립 B 경로를 사용한다. 추가 Owner 승인·mutable helper 선설치·Core 종료 대기를 새 선행조건으로 만들지 않는다. 전체 업무 입력 PARTIAL과 버전 수명주기 성공을 구분한다.
+Core source 갱신은 [실제 요청·전환·복원 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/immutable-core-release.md)을 따른다. #6033/#6036/#6038 및 복원 후 실제 Task 증거를 재사용한다. 후보 Main SHA와 운영 overlay release SHA를 구분하며 Native 작업은 기존 독립 B 경로를 사용한다. 추가 Owner 승인·mutable helper 선설치·Core 종료 대기를 새 선행조건으로 만들지 않는다. 전체 업무 입력 PARTIAL과 버전 수명주기 성공을 구분한다. `config.source`는 Legacy/Korea/CNN용이며 Native는 `coreRelease`(다음 선택), `coreReleaseInstall`(안정 진입점 설치), 실행별 cycle lock의 pin/보호 manifest를 구분한다. 기존 092/`core-runtime-source-readonly` Legacy 승인 SHA 비교를 Native 실행 인증에 사용하지 않는다. #6041 UNKNOWN은 해당 조회 범위만 미검증이다. 공유 last-run의 PID/source/cycle ID/시각 및 publication event를 대조하며 정확한 OS 종료 시각을 소급 생성하지 않는다.
 
 ## 최우선 조회·반환 규칙 — 2026-12-04
 
