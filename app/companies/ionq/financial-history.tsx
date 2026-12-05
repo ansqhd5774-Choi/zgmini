@@ -1,21 +1,21 @@
 'use client';
 import {useMemo,useState} from 'react';
-import {buildIonqFinancialRatios} from '../../../lib/ionq-financial-ratios.mjs';
+import {buildIonqFinancialRatios,buildIonqBookValuePerShare} from '../../../lib/ionq-financial-ratios.mjs';
 import {compareIonqHistoryPoint} from '../../../lib/ionq-history-comparison.mjs';
 type Source={accession:string;filed:string;form:string;start:string|null;end:string;value:number};
 type Point={start:string|null;end:string;value:number|null;method:string;reason?:string;sources:Source[]};
 type RatioPoint={start:string|null;end:string;value:number|null;reason:string|null;inputs:{sources:Source[]}[]};
 const ratioPoint=(p:RatioPoint):Point=>({start:p.start,end:p.end,value:p.value,method:p.value===null?'MISSING':'CALCULATED_RATIO',reason:p.reason??undefined,sources:[...new Map(p.inputs.flatMap(i=>i.sources).map(s=>[s.accession,s] as const)).values()]});
 export function historyWithRatios(history:HistoryData):HistorySeries[]{
- const ratios=buildIonqFinancialRatios(history).series.map((s):HistorySeries=>({id:s.id,unit:'percent',kind:s.points.length?'balance':'flow',quarterly:s.quarterly.map(ratioPoint),annual:s.annual.map(ratioPoint),cumulative:[],points:s.points.map(ratioPoint)})).filter(s=>[...s.quarterly,...s.annual,...s.points].some(p=>p.value!==null));
+ const ratios=[...buildIonqFinancialRatios(history).series,...buildIonqBookValuePerShare(history).series].map((s):HistorySeries=>({id:s.id,unit:s.unit,kind:s.points.length?'balance':'flow',quarterly:s.quarterly.map(ratioPoint),annual:s.annual.map(ratioPoint),cumulative:[],points:s.points.map(ratioPoint)})).filter(s=>[...s.quarterly,...s.annual,...s.points].some(p=>p.value!==null));
  return [...history.series,...ratios];
 }
 type Mode='quarterly'|'annual'|'cumulative'|'points';
 export type HistorySeries={id:string;unit:string;kind:string;quarterly:Point[];annual:Point[];cumulative:Point[];points:Point[]};
 export type HistoryData={anchor:{periodEnd:string;filed:string};series:HistorySeries[]};
-const labels:Record<string,string>={revenue:'매출',operatingIncome:'영업손익',parentIncome:'지배기업 귀속 순이익',consolidatedIncome:'연결 순이익',basicEps:'기본 EPS',assets:'총자산',liabilities:'총부채',parentEquity:'지배기업 주주자본',cash:'현금 및 현금성 자산',operatingCashFlow:'영업현금흐름',coverShares:'발행주식 수(공시 표지)',balanceShares:'발행주식 수(결산일)',operatingMargin:'영업이익률',netMargin:'연결 순이익률',operatingCashFlowMargin:'영업현금흐름률',debtToEquity:'부채비율',equityRatio:'자기자본비율'};
-const ratioFormula:Record<string,string>={operatingMargin:'영업손익 ÷ 매출',netMargin:'연결 순이익 ÷ 매출',operatingCashFlowMargin:'영업현금흐름 ÷ 매출',debtToEquity:'총부채 ÷ 연결 총자본(총자산 − 총부채)',equityRatio:'연결 총자본(총자산 − 총부채) ÷ 총자산'};
-const ratioMissing:Record<string,string>={MISSING_INPUT:'입력 자료 없음',FILING_MISMATCH:'공시 출처 불일치',NONPOSITIVE_REVENUE:'매출이 0 이하',NONPOSITIVE_EQUITY:'연결 총자본이 0 이하',INVALID_BALANCE:'재무상태 자료 검증 불통과',NONFINITE_RATIO:'계산 불가'};
+const labels:Record<string,string>={revenue:'매출',operatingIncome:'영업손익',parentIncome:'지배기업 귀속 순이익',consolidatedIncome:'연결 순이익',basicEps:'기본 EPS',assets:'총자산',liabilities:'총부채',parentEquity:'지배기업 주주자본',cash:'현금 및 현금성 자산',operatingCashFlow:'영업현금흐름',coverShares:'발행주식 수(공시 표지)',balanceShares:'발행주식 수(결산일)',operatingMargin:'영업이익률',netMargin:'연결 순이익률',operatingCashFlowMargin:'영업현금흐름률',debtToEquity:'부채비율',equityRatio:'자기자본비율',bookValuePerShare:'주당순자산(BPS)'};
+const ratioFormula:Record<string,string>={operatingMargin:'영업손익 ÷ 매출',netMargin:'연결 순이익 ÷ 매출',operatingCashFlowMargin:'영업현금흐름 ÷ 매출',debtToEquity:'총부채 ÷ 연결 총자본(총자산 − 총부채)',equityRatio:'연결 총자본(총자산 − 총부채) ÷ 총자산',bookValuePerShare:'지배기업 주주자본 ÷ 결산일 발행주식 수'};
+const ratioMissing:Record<string,string>={MISSING_INPUT:'입력 자료 없음',FILING_MISMATCH:'공시 출처 불일치',NONPOSITIVE_REVENUE:'매출이 0 이하',NONPOSITIVE_EQUITY:'연결 총자본이 0 이하',INVALID_BALANCE:'재무상태 자료 검증 불통과',NONFINITE_RATIO:'계산 불가',INVALID_SHARES:'발행주식 수 검증 불통과'};
 const modeLabel:Record<Mode,string>={quarterly:'분기',annual:'연간',cumulative:'연초 누적',points:'기준일'};
 const modes=(s:HistorySeries):Mode[]=>s.kind==='balance'||s.kind==='cover'?['points']:s.kind==='cashflow'?['quarterly','annual','cumulative']:['quarterly','annual'];
 const display=(v:number|null,unit:string)=>v===null?'—':new Intl.NumberFormat('ko-KR',{maximumFractionDigits:unit==='USD/shares'||unit==='percent'?2:0}).format(v)+(unit==='percent'?'%':unit==='shares'?'주':unit==='USD/shares'?' USD/주':' USD');
@@ -43,7 +43,7 @@ export default function IonqHistory({history}:{history:HistoryData}){
   <div className="zg-ionq-history-controls"><label>항목 <select value={series.id} onChange={e=>{setId(e.target.value);setActive(null);}}>{allSeries.map(s=><option key={s.id} value={s.id}>{labels[s.id]}</option>)}</select></label>
    <div role="group" aria-label="기간">{available.map(m=><button type="button" key={m} aria-pressed={mode===m} onClick={()=>{setSelected(m);setActive(null);}}>{modeLabel[m]}</button>)}</div>
   </div>
-  <p className="zg-ionq-history-unit">{axisUnit} · {series.unit==='percent'?ratioFormula[series.id]+' × 100 · 계산값(사선)':'직접 공시값 / 파생 계산값(사선)'} · 누락(—)</p>
+  <p className="zg-ionq-history-unit">{axisUnit} · {ratioFormula[series.id]?ratioFormula[series.id]+(series.unit==='percent'?' × 100':'')+' · 계산값(사선)':'직접 공시값 / 파생 계산값(사선)'} · 누락(—)</p>
   {valid.length?<svg className="zg-ionq-history-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={labels[series.id]+' '+modeLabel[mode]+' 차트'}>
    <defs><pattern id="ionq-derived-bar" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#476f89"/><line x1="0" y1="0" x2="0" y2="5" stroke="#b9d0de" strokeWidth="2"/></pattern></defs>
    {[...new Set([min,0,max])].map(v=><g key={v}><line x1={left} x2={width-right} y1={y(v)} y2={y(v)} stroke="#345368"/><text x={left-7} y={y(v)+4} textAnchor="end" fill="#a9bfcd" fontSize="11">{tick(v)}</text></g>)}
@@ -54,7 +54,7 @@ export default function IonqHistory({history}:{history:HistoryData}){
     </g>;})}
   </svg>:<p>공시된 자료가 없습니다.</p>}
   <div className="zg-ionq-history-detail"><label>기준 기간 <select value={focus?.end??''} onChange={e=>setActive(e.target.value)}>{points.map(p=><option key={p.end} value={p.end}>{period(p,mode)}</option>)}</select></label>
-   {focus&&<><strong>{display(focus.value,series.unit)}</strong><span>{focus.method==='MISSING'?(series.unit==='percent'?ratioMissing[focus.reason??'']??'계산 자료 없음':'직접 공시 또는 검증 자료 없음'):focus.method==='CALCULATED_RATIO'?'공시 자료 기반 계산':focus.method==='DERIVED_DIFFERENCE'?'누적자료 차분 계산':'직접 공시'}</span><div>{focus.sources.map((s,i)=><a key={i} href={sec(s.accession)}>SEC {s.form} ({s.filed})</a>)}</div></>}
+   {focus&&<><strong>{display(focus.value,series.unit)}</strong><span>{focus.method==='MISSING'?(ratioFormula[series.id]?ratioMissing[focus.reason??'']??'계산 자료 없음':'직접 공시 또는 검증 자료 없음'):focus.method==='CALCULATED_RATIO'?'공시 자료 기반 계산':focus.method==='DERIVED_DIFFERENCE'?'누적자료 차분 계산':'직접 공시'}</span><div>{focus.sources.map((s,i)=><a key={i} href={sec(s.accession)}>SEC {s.form} ({s.filed})</a>)}</div></>}
   </div>
   {comparison&&<div className="zg-ionq-history-comparison">
    <span>{mode==='annual'?'전년 대비':'전년 동기 대비'} ({comparison.previous.end})</span>
