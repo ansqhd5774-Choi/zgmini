@@ -340,7 +340,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
        const domain=market?.domains?.find(d=>d.id===r55DomainIds[index]);
        const score=domain?.status==='READY'&&validPublicScore(domain.score)?domain.score:null;
        const calendar=r55DomainIds[index]==='consumption'?consumptionCalendar:null;
-       const trend=calendar?calendar.points.flatMap(p=>typeof p.score==='number'?[{label:p.date,value:p.score}]:[]):domainChartTrends[index];
+       const trend=calendar?calendar.points.flatMap((p:{date:string;score:number|null})=>typeof p.score==='number'?[{label:p.date,value:p.score}]:[]):domainChartTrends[index];
        const gap=r55DomainIds[index]==='consumption'?verifiedConsumptionGapDisplay(domain,domain?.asOfDate):null;
        const lastAccepted=gap?.lastAccepted??null;
        const displayScore=score??lastAccepted?.score??null;

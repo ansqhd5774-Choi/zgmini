@@ -60,3 +60,33 @@ test('book value uses USD per share in existing selector and derived chart',()=>
  assert.match(html,/주당순자산/);assert.match(html,/12\.2 USD\/주/);assert.match(html,/지배기업 주주자본 ÷ 결산일 발행주식 수/);assert.doesNotMatch(html,/× 100/);
  assert.match(html,/url\(#ionq-derived-bar\)/);
 });
+
+test('TTM adds only a valid trailing period to additive SEC series and preserves original chart modes',()=>{
+ const quarters=[
+ ['2025-10-01','2025-12-31',61890000,'0001193125-26-071562','2026-02-25','10-K'],
+ ['2026-01-01','2026-03-31',64668000,'0001193125-26-211876','2026-05-06','10-Q'],
+ ['2026-04-01','2026-06-30',80050000,'0001193125-26-341001','2026-08-05','10-Q'],
+ ['2026-07-01','2026-09-30',173831000,'0001193125-26-449829','2026-11-05','10-Q']
+ ].map(([start,end,value,accession,filed,form])=>({start,end,value,method:'REPORTED',sources:[{start,end,value,accession,filed,form}]}));
+ const base={id:'revenue',unit:'USD',kind:'flow',annual:[],cumulative:[],points:[],quarterly:quarters};
+ const eps={...base,id:'basicEps',unit:'USD/shares',kind:'eps'};
+ const history={anchor:{periodEnd:'2026-09-30',filed:'2026-11-05'},series:[base,eps]};
+ const before=JSON.stringify(history),series=mod.exports.historyWithRatios(history);
+ const revenue=series.find(s=>s.id==='revenue');
+ assert.equal(revenue.ttm.length,1);assert.equal(revenue.ttm[0].value,380439000);
+ assert.equal(revenue.ttm[0].start,'2025-10-01');assert.equal(revenue.ttm[0].end,'2026-09-30');
+ assert.equal(revenue.ttm[0].sources.length,4);assert.equal(revenue.ttm[0].method,'TTM_QUARTER_SUM');
+ assert.deepEqual(revenue.quarterly,quarters);assert.equal(JSON.stringify(history),before);
+ assert.equal(series.find(s=>s.id==='basicEps').ttm,undefined);
+ const defaultHtml=renderToStaticMarkup(React.createElement(mod.exports.default,{history}));
+ assert.match(defaultHtml,/최근 12개월/);assert.match(defaultHtml,/분기/);assert.match(defaultHtml,/연간/);
+ assert.match(defaultHtml,/173,831,000 USD/);
+ const selectedModule={exports:{}},req=createRequire(file);let index=0;
+ new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>id==='react'?{...React,useState:v=>React.useState(index++===1?'ttm':v)}:req(id),selectedModule,selectedModule.exports);
+ const html=renderToStaticMarkup(React.createElement(selectedModule.exports.default,{history}));
+ assert.match(html,/380,439,000 USD/);assert.match(html,/최근 4개 분기 합계/);assert.match(html,/url\(#ionq-derived-bar\)/);
+ assert.match(html,/0001193125-26-071562-index.htm/);assert.match(html,/0001193125-26-449829-index.htm/);
+ assert.doesNotMatch(html,/전년 동기 대비/);
+ const invalid={...history,series:[{...base,quarterly:quarters.filter((_,i)=>i!==1)}]};
+ assert.equal(mod.exports.historyWithRatios(invalid)[0].ttm,undefined);
+});
