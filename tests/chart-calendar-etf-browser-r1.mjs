@@ -21,36 +21,11 @@ export async function verifyEtfCalendar(browser,base){
    const intro=page.locator('#zg-about-intro-dialog');if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
    const selector=page.getByRole('group',{name:'시장 선택',exact:true});
    await selector.waitFor({state:'visible',timeout:30000});
-   let previous='usa';
-   for(const market of Object.keys(revisions)){
-    await selector.locator('[data-us-market="'+market+'"]').click({timeout:20000});
-    await selector.locator('[data-us-market="'+previous+'"]').click();
-    previous=market;
-    const controls=page.getByRole('group',{name:names[market]+' 지수 기간 선택'});
-    for(const period of ['1W','1M','3M','6M','1Y']){
-     const button=controls.locator('button[data-period-short="'+period+'"]');
-     await button.click();
-     assert.equal(await button.getAttribute('aria-pressed'),'true');
-     const expected=etfMarketCalendarDisplayWindow(payloads[market],'2026-12-06',period);
-     assert.ok(expected);
-     const root=page.getByTestId(market+'-fear-greed-panel').locator('.cnn-history-chart-hitbox');
-     await root.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:20000});
-     const labels=[...expected.timeAxis.labels.values()];
-     try{await page.waitForFunction(({labels,market})=>{const root=document.querySelector('[data-testid="'+market+'-fear-greed-panel"] .cnn-history-chart-hitbox');const ticks=[...root?.querySelectorAll('.recharts-cartesian-axis-tick-value')??[]].map(n=>n.textContent?.trim()).filter(text=>labels.includes(text));return ticks.length>1&&ticks.at(-1)===labels.at(-1)&&!!root?.querySelector('line.recharts-reference-line-line');},{labels,market},{timeout:15000});}catch(error){
-      console.log('ETF_CALENDAR_DIAGNOSTIC '+JSON.stringify({width,market,period,expected:[...expected.timeAxis.labels.values()],actual:await root.evaluate(el=>({text:el.textContent,ticks:[...el.querySelectorAll('.recharts-cartesian-axis-tick-value')].map(n=>({text:n.textContent,x:n.getAttribute('x'),visibility:n.getAttribute('visibility')})),lines:[...el.querySelectorAll('line')].map(n=>({class:n.getAttribute('class'),x1:n.getAttribute('x1'),x2:n.getAttribute('x2'),y1:n.getAttribute('y1'),y2:n.getAttribute('y2')})),html:el.outerHTML.slice(0,2500)})),errors}));
-      await page.screenshot({path:'artifacts/dashboard-history/etf-calendar-failure-'+width+'.png'}).catch(()=>{});
-      throw error;
-     }
-     const geometry=await root.evaluate((el,labels)=>({ticks:[...el.querySelectorAll('.recharts-cartesian-axis-tick-value')].filter(n=>labels.includes(n.textContent?.trim())).map(n=>({x:Number(n.getAttribute('x')),text:n.textContent?.trim()})),lines:[...el.querySelectorAll('line.recharts-reference-line-line')].map(n=>({x1:Number(n.getAttribute('x1')),x2:Number(n.getAttribute('x2')),y1:Number(n.getAttribute('y1')),y2:Number(n.getAttribute('y2'))}))}),labels);
-     const end=geometry.ticks.find(tick=>tick.text===labels.at(-1))?.x;
-     assert.ok(Number.isFinite(end),'final calendar label has finite SVG x coordinate');
-     assert.ok(geometry.lines.some(l=>Math.abs(l.x2-end)<2&&l.x2>l.x1&&Math.abs(l.y1-l.y2)<1),'flat retained line reaches current date');
-     console.log('ETF_CALENDAR_BROWSER '+JSON.stringify({width,market,period,geometry}));
-    }
-   }
-   // Exercise the newly connected ETF-only overlay (not USA/CNN mixed mode).
-   // The final single selection above is Russell; adding Nasdaq selects both.
+   // Exercise ETF-only overlay first, before the longer single-market matrix.
+   // Start at USA, reduce to Nasdaq, then add Russell; mixed CNN is excluded.
    await selector.locator('[data-us-market="nasdaq"]').click({timeout:20000});
+   await selector.locator('[data-us-market="usa"]').click({timeout:20000});
+   await selector.locator('[data-us-market="russell"]').click({timeout:20000});
    assert.equal(await selector.locator('[data-us-market="nasdaq"]').getAttribute('aria-pressed'),'true');
    assert.equal(await selector.locator('[data-us-market="russell"]').getAttribute('aria-pressed'),'true');
    const multiRoot=page.getByTestId('nasdaq-fear-greed-panel').locator('.zg-sector-chart-plot');
@@ -87,6 +62,38 @@ export async function verifyEtfCalendar(browser,base){
    await page.mouse.move(bounds.x+bounds.width*.58,bounds.y+bounds.height*.52);
    await multiRoot.locator('[data-testid="market-hover-axis-date"]').waitFor({state:'visible',timeout:5000});
    console.log('ETF_MULTI_MARKET_CALENDAR_BROWSER '+JSON.stringify({width,markets:overlay.observed.map(item=>item.market),observedPaths:overlay.observed.map(item=>({market:item.market,subpaths:(item.d.match(/M/g)??[]).length})),retentionMarkets:[...new Set(overlay.retained.map(item=>item.market))],hoverDate:true}));
+   // Restore the USA-only selector state for the original single-market loop.
+   await selector.locator('[data-us-market="russell"]').click({timeout:20000});
+   await selector.locator('[data-us-market="usa"]').click({timeout:20000});
+   await selector.locator('[data-us-market="nasdaq"]').click({timeout:20000});
+
+   let previous='usa';
+   for(const market of Object.keys(revisions)){
+    await selector.locator('[data-us-market="'+market+'"]').click({timeout:20000});
+    await selector.locator('[data-us-market="'+previous+'"]').click();
+    previous=market;
+    const controls=page.getByRole('group',{name:names[market]+' 지수 기간 선택'});
+    for(const period of ['1W','1M','3M','6M','1Y']){
+     const button=controls.locator('button[data-period-short="'+period+'"]');
+     await button.click();
+     assert.equal(await button.getAttribute('aria-pressed'),'true');
+     const expected=etfMarketCalendarDisplayWindow(payloads[market],'2026-12-06',period);
+     assert.ok(expected);
+     const root=page.getByTestId(market+'-fear-greed-panel').locator('.cnn-history-chart-hitbox');
+     await root.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:20000});
+     const labels=[...expected.timeAxis.labels.values()];
+     try{await page.waitForFunction(({labels,market})=>{const root=document.querySelector('[data-testid="'+market+'-fear-greed-panel"] .cnn-history-chart-hitbox');const ticks=[...root?.querySelectorAll('.recharts-cartesian-axis-tick-value')??[]].map(n=>n.textContent?.trim()).filter(text=>labels.includes(text));return ticks.length>1&&ticks.at(-1)===labels.at(-1)&&!!root?.querySelector('line.recharts-reference-line-line');},{labels,market},{timeout:15000});}catch(error){
+      console.log('ETF_CALENDAR_DIAGNOSTIC '+JSON.stringify({width,market,period,expected:[...expected.timeAxis.labels.values()],actual:await root.evaluate(el=>({text:el.textContent,ticks:[...el.querySelectorAll('.recharts-cartesian-axis-tick-value')].map(n=>({text:n.textContent,x:n.getAttribute('x'),visibility:n.getAttribute('visibility')})),lines:[...el.querySelectorAll('line')].map(n=>({class:n.getAttribute('class'),x1:n.getAttribute('x1'),x2:n.getAttribute('x2'),y1:n.getAttribute('y1'),y2:n.getAttribute('y2')})),html:el.outerHTML.slice(0,2500)})),errors}));
+      await page.screenshot({path:'artifacts/dashboard-history/etf-calendar-failure-'+width+'.png'}).catch(()=>{});
+      throw error;
+     }
+     const geometry=await root.evaluate((el,labels)=>({ticks:[...el.querySelectorAll('.recharts-cartesian-axis-tick-value')].filter(n=>labels.includes(n.textContent?.trim())).map(n=>({x:Number(n.getAttribute('x')),text:n.textContent?.trim()})),lines:[...el.querySelectorAll('line.recharts-reference-line-line')].map(n=>({x1:Number(n.getAttribute('x1')),x2:Number(n.getAttribute('x2')),y1:Number(n.getAttribute('y1')),y2:Number(n.getAttribute('y2'))}))}),labels);
+     const end=geometry.ticks.find(tick=>tick.text===labels.at(-1))?.x;
+     assert.ok(Number.isFinite(end),'final calendar label has finite SVG x coordinate');
+     assert.ok(geometry.lines.some(l=>Math.abs(l.x2-end)<2&&l.x2>l.x1&&Math.abs(l.y1-l.y2)<1),'flat retained line reaches current date');
+     console.log('ETF_CALENDAR_BROWSER '+JSON.stringify({width,market,period,geometry}));
+    }
+   }
    assert.deepEqual(errors,[]);
   }finally{await context.close();}
  }
