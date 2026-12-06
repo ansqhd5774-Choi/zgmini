@@ -113,7 +113,7 @@ export function MarketFearGreedChart({
   // Recharts retains its raw touch tooltip state after touchend. Only a real
   // mouse movement may re-enable hover after a held touch is released.
   const [mouseHover,setMouseHover]=useState(false);
-  const hoverAxisProps={heldDate:heldTouch?.point.date??(numericInspection?numericMouseDate:null),suppressHover:numericInspection||touchReleased||!mouseHover,numericAxis:numericInspection};
+  const hoverAxisProps=numericInspection?{heldDate:heldTouch?.point.date??(!touchReleased&&mouseHover?numericMouseDate:null),suppressHover:true,numericAxis:true}:{heldDate:heldTouch?.point.date??null,suppressHover:touchReleased||!mouseHover};
   // Use the same categorical-slot mapping as the embedded multi-market chart.
   // A rect in SVG defs has no rendered CSS box. Use its SVG coordinates
   // relative to the real surface, with the same margin fallback as sector.
@@ -189,7 +189,7 @@ export function MarketFearGreedChart({
     onTouchStart={event => {
       const touch=event.touches[0];
       touchOrigin.current=touch?{x:touch.clientX,y:touch.clientY,dragged:false}:null;
-      setTouchReleased(false);if(dateAxis)setMouseHover(false);if(showLatestPointTouchTooltip)setLatestTouched(false);
+      setTouchReleased(false);if(dateAxis)setMouseHover(false);if(numericInspection)setNumericMouseDate(null);if(showLatestPointTouchTooltip)setLatestTouched(false);
     }}
     onTouchMove={event=>{
       const touch=event.touches[0],origin=touchOrigin.current;
@@ -323,7 +323,7 @@ export function MarketFearGreedChart({
           if(numericInspection&&sourceLabel!==numericMouseDate)return null;
           const observedRange=rangeByDate.get(sourceLabel);
           return <>
-            {onInspectPoint&&!numericInspection&&!touchInspecting&&<ChartInspectionObserver date={sourceLabel} score={tooltipValue} onInspectPoint={onInspectPoint}/>}
+            {!numericInspection&&onInspectPoint&&!touchInspecting&&<ChartInspectionObserver date={sourceLabel} score={tooltipValue} onInspectPoint={onInspectPoint}/>}
             {!dateAxis&&<div className="cnn-history-tooltip">
             <span>{formatTooltipLabel(sourceLabel)}</span>
             <strong style={{color:marketScoreBands?(tooltipValue===null?'#94a3b8':tooltipValue<25?'#ef4444':tooltipValue<40?'#f59e0b':tooltipValue<60?'#94a3b8':tooltipValue<75?'#22c55e':'#10b981'):fearGreedStateColor(tooltipValue===null?'확인 불가':tooltipValue<45?'공포':tooltipValue<=55?'중립':'탐욕')}}>{tooltipValue === null ? '—' : tooltipValue.toFixed(1)}</strong>
