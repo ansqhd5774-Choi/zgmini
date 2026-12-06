@@ -1,5 +1,6 @@
 // #2028 candidate-only ETF browser fixture, existing dashboard harness.
 import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync} from 'node:fs';
 import {isMarketSession} from '../lib/market-score/breadth-b1-r3-calendar.mjs';
 import {etfMarketCalendarDisplayWindow} from '../lib/etf-market-calendar-display-r1.mjs';
 export async function verifyEtfCalendar(browser,base){
@@ -39,12 +40,20 @@ export async function verifyEtfCalendar(browser,base){
       return state.get(id)===pressed&&also.every(([key,value])=>state.get(key)===value);
      },{id,pressed,also},{timeout:15000});
     }catch(error){
-     console.log('ETF_MULTI_MARKET_SELECTOR_DIAGNOSTIC '+JSON.stringify(await page.evaluate(()=>({
+     const diagnostic=await page.evaluate(()=>({
+      url:location.href,
       groups:[...document.querySelectorAll('[role="group"][aria-label="시장 선택"]')].map(group=>({
        visible:group.getBoundingClientRect().width>0&&group.getBoundingClientRect().height>0,
+       visibility:getComputedStyle(group).visibility,
        buttons:[...group.querySelectorAll('[data-us-market]')].map(node=>({market:node.getAttribute('data-us-market'),pressed:node.getAttribute('aria-pressed'),disabled:node.disabled}))
-      }))
-     }))));
+      })),
+      panels:[...document.querySelectorAll('[data-testid]')].map(node=>node.getAttribute('data-testid')).filter(value=>value?.includes('fear-greed')),
+      pageText:document.body.innerText.slice(0,500)
+     }));
+     mkdirSync('artifacts/chart-calendar',{recursive:true});
+     await page.screenshot({path:'artifacts/chart-calendar/selector-failure-'+width+'.png',fullPage:true});
+     writeFileSync('artifacts/chart-calendar/selector-failure-'+width+'.json',JSON.stringify({width,phase:id,diagnostic,errors},null,2)+'\n');
+     console.log('ETF_MULTI_MARKET_SELECTOR_DIAGNOSTIC '+JSON.stringify(diagnostic));
      throw error;
     }
    };
