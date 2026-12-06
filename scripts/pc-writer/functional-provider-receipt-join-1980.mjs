@@ -38,8 +38,9 @@ const calMap={
 };
 const timestamp=x=>typeof x==='number'?Math.floor(x):Date.parse(x??'');
 const filed=(bundle,name)=>bundle?.files?.find(f=>f.name===name&&f.status==='READ');
-export function joinProviderReceipts(routes,independent,unresolved,latest){
- const now=Date.now(),roster=definitions.map(([method,host,requiredRoles])=>({method,host,requiredRoles,lifecycle:'ACTIVE'})),evidence=[],links=[];
+export function joinProviderReceipts(routes,independent,unresolved,latest,{asOf=Date.now()}={}){
+ if(!Number.isSafeInteger(asOf)||asOf<=0||asOf>Date.now())throw Error('AUDIT_AS_OF_INVALID');
+ const now=asOf,roster=definitions.map(([method,host,requiredRoles])=>({method,host,requiredRoles,lifecycle:'ACTIVE'})),evidence=[],links=[];
  // Deliberately short audit validity window; not a provider cadence or SLA.
  // These preserved receipts are a read-only replay, never live publication.
  const add=(host,method,role,verdict,at,receipt,verified=false)=>{
@@ -67,5 +68,5 @@ export function joinProviderReceipts(routes,independent,unresolved,latest){
  // or a successful HTTP response as a substitute for an output receipt.
  const unknownHosts=(routes?.hosts??[]).filter(x=>!roster.some(r=>r.host===x.host)).map(x=>x.host);
  const summary=summarizeFunctionalProviders({roster,evidence,now,inventoryComplete:false});
- return {observedAt:new Date(now).toISOString(),scope:'preserved-receipt audit, strict linked proof only, not public projection',unknownHosts,links,summary,checks:[{id:'functional-provider-receipt-join',ok:true}]};
+ return {observedAt:new Date(now).toISOString(),historicalAudit:true,publicationEligible:false,scope:'preserved-receipt audit, strict linked proof only, not public projection',unknownHosts,links,summary,checks:[{id:'functional-provider-receipt-join',ok:true}]};
 }
