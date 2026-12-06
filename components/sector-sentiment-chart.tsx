@@ -3,7 +3,7 @@ import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {useStoredIndex} from './use-stored-index';
 import {ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
-import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot,useXAxisScale,useYAxisScale,usePlotArea} from 'recharts';
+import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot,useXAxisScale,useYAxisScale} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import ChartExtremumPoint from './chart-extremum-point';
 import ChartInspectionObserver,{type ChartInspectionHandler} from './chart-inspection-observer';
@@ -49,20 +49,32 @@ type CalendarRetention=Record<string,Array<{from:{date:string;score:number};to:{
 // Recharts owns the plot scales; one SVG path per market keeps geometry separate
 // from observation rows and preserves explicit null breaks.
 function MultiMarketCalendarGeometry({rows,series,retentionBySeries}:{rows:ChartInputRow[];series:readonly SentimentSeries[];retentionBySeries:CalendarRetention}){
- const xScale=useXAxisScale(),yScale=useYAxisScale(),plotArea=usePlotArea(),rawClipId=useId();
+ const xScale=useXAxisScale(),yScale=useYAxisScale(),rawClipId=useId();
  const clipId=rawClipId.replace(/[^a-zA-Z0-9_-]/g,'');
- if(!xScale||!yScale||!plotArea)return null;
+ if(!xScale||!yScale)return null;
+ const xRange=(xScale as unknown as {range:()=>number[]}).range();
+ const yRange=(yScale as unknown as {range:()=>number[]}).range();
+ if(xRange.length!==2||yRange.length!==2||![...xRange,...yRange].every(Number.isFinite))return null;
+ const clipArea={x:Math.min(...xRange),y:Math.min(...yRange),width:Math.abs(xRange[1]-xRange[0]),height:Math.abs(yRange[1]-yRange[0])};
  const pairPath=(from:{date:string;score:number},to:{date:string;score:number})=>{
   const x1=xScale(Date.parse(from.date)),x2=xScale(Date.parse(to.date));
   const y1=yScale(from.score),y2=yScale(to.score);
   return [x1,x2,y1,y2].every(Number.isFinite)?`M${x1},${y1}L${x2},${y2}`:'';
  };
  return <g pointerEvents="none">
-  <defs><clipPath id={clipId}><rect x={plotArea.x} y={plotArea.y} width={plotArea.width} height={plotArea.height}/></clipPath></defs>
+  <defs><clipPath id={clipId} data-market-calendar-plot-clip="true"><rect x={clipArea.x} y={clipArea.y} width={clipArea.width} height={clipArea.height}/></clipPath></defs>
   <g clipPath={`url(#${clipId})`}>
    {series.map(item=>{
-    const d=marketObservedSegments(rows,item.id).map(segment=>pairPath(segment.from,segment.to)).join('');
-    return d?<path key={item.id+'-observed'} d={d} fill="none" stroke={item.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"/>:null;
+    const segments=marketObservedSegments(rows,item.id),parts:string[]=[];let previousEnd:string|null=null;
+    for(const segment of segments){
+     const from=segment.from,to=segment.to;
+     const x1=xScale(Date.parse(from.date)),y1=yScale(from.score),x2=xScale(Date.parse(to.date)),y2=yScale(to.score);
+     if(![x1,y1,x2,y2].every(Number.isFinite))continue;
+     if(previousEnd!==from.date)parts.push(`M${x1},${y1}`);
+     parts.push(`L${x2},${y2}`);previousEnd=to.date;
+    }
+    const d=parts.join('');
+    return d?<path key={item.id+'-observed'} data-market-calendar-observed={item.id} d={d} fill="none" stroke={item.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"/>:null;
    })}
    {series.map(item=>{
     const segments=retentionBySeries[item.id]??[];
@@ -71,7 +83,7 @@ function MultiMarketCalendarGeometry({rows,series,retentionBySeries}:{rows:Chart
      const d=segments.filter(segment=>segment.kind===kind).map(segment=>pairPath(segment.from,segment.to)).join('');
      if(!d)return null;
      const verified=kind==='VERIFIED_HOLD';
-     return <path key={item.id+'-retained-'+kind} d={d} fill="none" stroke={item.color} strokeWidth={2} strokeOpacity={verified?1:.65} strokeDasharray={verified?undefined:'4 5'} strokeLinecap="round"/>;
+     return <path key={item.id+'-retained-'+kind} data-market-calendar-retention={item.id} d={d} fill="none" stroke={item.color} strokeWidth={2} strokeOpacity={verified?1:.65} strokeDasharray={verified?undefined:'4 5'} strokeLinecap="round"/>;
     });
    })}
   </g>
@@ -156,7 +168,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
  let visibleRows=rows.filter(row=>Date.parse(row.date)>=start&&Date.parse(row.date)<=end);
  // A weekly market comparison can start on a closure where only CNN has
  // a value. Include the preceding genuine observation, with its own date.
- if(embeddedMarket&&embeddedDays===7&&visibleRows.length){
+ if(!calendarMode&&embeddedMarket&&embeddedDays===7&&visibleRows.length){
   let anchorIndex=rows.indexOf(visibleRows[0]);
   for(const {id} of series){
    if(typeof visibleRows[0][id]==='number'||!visibleRows.some(row=>typeof row[id]==='number'))continue;
@@ -216,7 +228,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
   if(calendarMode&&calendarTimeAxis){
    const surface=element.querySelector<SVGSVGElement>('.recharts-surface');
    const bounds=surface?.getBoundingClientRect();
-   const clip=surface?.querySelector('defs clipPath rect');
+   const clip=surface?.querySelector('defs clipPath[data-market-calendar-plot-clip] rect');
    if(surface&&bounds&&bounds.width>0){
     const scale=bounds.width/(surface.viewBox.baseVal.width||bounds.width);
     const left=clip?Number(clip.getAttribute('x'))*scale:plotMargin.left+(mobileAxisRight?0:axisWidth);
@@ -266,10 +278,11 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
       }}/>
      </>}
      {dateAxis&&<MarketHoverAxisDate {...hoverAxisProps}/>}
-     {calendarMode?<MultiMarketCalendarGeometry rows={visibleRows} series={shownSeries} retentionBySeries={calendarRetentionBySeries??{}}/>:series.map(sector=>hasProvisional?[
-      <Line key={sector.id+'-solid'} dataKey={sector.id+'__solid'} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>,
-      <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={sector.name} stroke={sector.color} strokeDasharray="4 5" hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>
-     ]:<Line key={sector.id} dataKey={sector.id} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={embeddedMarket} isAnimationActive={false}/>)}
+     {series.map(sector=>hasProvisional?[
+      <Line key={sector.id+'-solid'} dataKey={sector.id+'__solid'} name={sector.name} stroke={sector.color} hide={calendarMode||hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>,
+      <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={sector.name} stroke={sector.color} strokeDasharray="4 5" hide={calendarMode||hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>
+     ]:<Line key={sector.id} dataKey={sector.id} name={sector.name} stroke={sector.color} hide={calendarMode||hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={embeddedMarket} isAnimationActive={false}/>)} 
+     {calendarMode&&<MultiMarketCalendarGeometry rows={visibleRows} series={shownSeries} retentionBySeries={calendarRetentionBySeries??{}}/>}
      {extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={point.date} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={visibleRows.map(p=>({x:p.date,value:typeof p[shownSeries[0].id]==='number'?Number(p[shownSeries[0].id]):null}))} count={visibleRows.length} color={shownSeries[0].color}/>}/>)}
      {heldRow&&<ReferenceLine x={heldRow.date} stroke="#cbd5e1" strokeDasharray="3 3"/>}
      {heldRow&&shownSeries.map(s=>typeof heldRow[s.id]==='number'?<ReferenceDot key={'held-'+s.id} x={heldRow.date} y={Number(heldRow[s.id])} r={4} fill={s.color} stroke="#fff" ifOverflow="visible"/>:null)}
