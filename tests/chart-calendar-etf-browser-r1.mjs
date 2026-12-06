@@ -55,11 +55,18 @@ export async function verifyEtfCalendar(browser,base){
    assert.equal(await selector.locator('[data-us-market="russell"]').getAttribute('aria-pressed'),'true');
    const multiRoot=page.getByTestId('nasdaq-fear-greed-panel').locator('.zg-sector-chart-plot');
    await multiRoot.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:20000});
-   await page.waitForFunction(()=>{
+   try{await page.waitForFunction(()=>{
     const root=document.querySelector('[data-testid="nasdaq-fear-greed-panel"] .zg-sector-chart-plot');
     return root?.querySelectorAll('path[data-market-calendar-observed]').length===2
       &&root?.querySelectorAll('path[data-market-calendar-retention]').length>=2;
-   },undefined,{timeout:20000});
+   },undefined,{timeout:20000});}catch(error){
+    console.log('ETF_MULTI_MARKET_DIAGNOSTIC '+JSON.stringify(await page.evaluate(()=>{
+     const panel=document.querySelector('[data-testid="nasdaq-fear-greed-panel"]');
+     const root=panel?.querySelector('.zg-sector-chart-plot');
+     return {selected:[...document.querySelectorAll('[data-us-market]')].map(n=>({market:n.getAttribute('data-us-market'),pressed:n.getAttribute('aria-pressed')})),panel:!!panel,plot:!!root,text:root?.textContent?.slice(0,500),svg:!!root?.querySelector('svg.recharts-surface'),observed:root?.querySelectorAll('path[data-market-calendar-observed]').length??-1,retained:root?.querySelectorAll('path[data-market-calendar-retention]').length??-1,paths:root?[...root.querySelectorAll('path')].map(p=>({cls:p.getAttribute('class'),observed:p.getAttribute('data-market-calendar-observed'),retained:p.getAttribute('data-market-calendar-retention')})).slice(-15):[]};
+    })));
+    throw error;
+   }
    const overlay=await multiRoot.evaluate(root=>({
     observed:[...root.querySelectorAll('path[data-market-calendar-observed]')].map(path=>({market:path.getAttribute('data-market-calendar-observed'),d:path.getAttribute('d')??''})),
     retained:[...root.querySelectorAll('path[data-market-calendar-retention]')].map(path=>({market:path.getAttribute('data-market-calendar-retention'),d:path.getAttribute('d')??''})),
