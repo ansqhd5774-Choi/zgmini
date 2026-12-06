@@ -54,8 +54,8 @@ function MultiMarketCalendarGeometry({rows,series,retentionBySeries,timeAxis}:{r
  if(!xScale||!yScale)return <g data-market-calendar-geometry="true" data-x-scale={Boolean(xScale)} data-y-scale={Boolean(yScale)} data-observed-series="0" data-retention-series="0"/>;
  // Recharts exposes mapped scale functions rather than the underlying d3 scale.
  // Map the configured domain endpoints and score bounds to recover the plot rect.
- const xRange=[xScale(timeAxis.domain[0]),xScale(timeAxis.domain[1])];
- const yRange=[yScale(0),yScale(100)];
+ const xRange=[Number(xScale(timeAxis.domain[0])),Number(xScale(timeAxis.domain[1]))];
+ const yRange=[Number(yScale(0)),Number(yScale(100))];
  if(![...xRange,...yRange].every(Number.isFinite))
   return <g data-market-calendar-geometry="true" data-x-scale="true" data-y-scale="true" data-scale-range="invalid"/>;
  const clipArea={x:Math.min(...xRange),y:Math.min(...yRange),width:Math.abs(xRange[1]-xRange[0]),height:Math.abs(yRange[1]-yRange[0])};
