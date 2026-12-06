@@ -227,8 +227,13 @@ test('B1-R5 stored domain exposes real observation day, 3-day EMA no fake evalua
 });
 
 test('calendar display holds verified Friday score through Sunday without fabricating observations',async()=>{
- const f=await fixture({record:base('2026-10-02',100),asOf:'2026-10-02',time:'2026-10-02T21:00:00.000Z'});
+ const record=base('2026-10-02',100);
+ record.runtime.asOfDate='2026-10-02';
+ const f=await fixture({record,asOf:'2026-10-02',time:'2026-10-02T21:00:00.000Z'});
+ assert.equal(economicBreadthSourceDate(f.domain,'2026-10-02'),'2026-10-02');
+ assert.equal(score(f.domain,'2026-10-02'),75);
  const before=structuredClone(f.domain),w=breadthCalendarDisplayWindow(f.domain,'2026-10-02','2026-10-04','1Y');
+ assert.ok(w);
  assert.deepEqual(w.timeAxis.domain,[Date.parse('2025-10-04'),Date.parse('2026-10-04')]);
  assert.deepEqual(w.points,chart(f.domain,'2026-10-02'));
  assert.equal(w.latestPoint.date,'2026-10-02');assert.equal(w.retentionSegments[0].to.date,'2026-10-04');

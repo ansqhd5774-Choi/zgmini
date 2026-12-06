@@ -90,5 +90,7 @@ test('economic12 UI applies guard only to inflation and preserves all other doma
  assert.match(source,/id==="inflation"\?verifiedEconomicInflationScore\(domain,payload\?\.asOfDate\):/);
  assert.match(source,/verifiedEconomicInflationChart\(domain,payload\?\.asOfDate,score\)/);
  assert.match(source,/id==="inflation"\?inflationChart:/);
- assert.match(source,/MarketFearGreedChart data=\{chart\}/);
+ assert.match(source,/const chart:MarketFearGreedChartPoint\[\]=useMemo\(\(\)=>id==="inflation"\?inflationDisplay\.points:/);
+ assert.match(source,/const displayChart:MarketFearGreedChartPoint\[\]=calendarWindow\?\.points\?\?chart/);
+ assert.match(source,/MarketFearGreedChart data=\{displayChart\}/);
 });
