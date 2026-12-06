@@ -10,7 +10,8 @@ export async function verifyEtfCalendar(browser,base){
  for(const width of [390,1440]){
   const context=await browser.newContext({viewport:{width,height:900},locale:'ko-KR',hasTouch:width===390,isMobile:width===390,serviceWorkers:'block',reducedMotion:'reduce'});
   const page=await context.newPage(),errors=[];
-  page.on('pageerror',e=>errors.push(e.message));
+  page.on('pageerror',e=>errors.push('pageerror: '+e.message));
+  page.on('console',message=>{if(message.type()==='error')errors.push('console: '+message.text());});
   try{
    await page.clock.setFixedTime(new Date('2026-12-06T07:00:00Z'));
    await page.addInitScript(()=>sessionStorage.setItem('zgmini-about-intro-dismissed-r1','1'));
@@ -51,10 +52,11 @@ export async function verifyEtfCalendar(browser,base){
       panels:[...document.querySelectorAll('[data-testid]')].map(node=>node.getAttribute('data-testid')).filter(value=>value?.includes('fear-greed')),
       pageText:document.body.innerText.slice(0,500)
      }));
-     mkdirSync('artifacts/chart-calendar',{recursive:true});
-     await page.screenshot({path:'artifacts/chart-calendar/selector-failure-'+width+'.png',fullPage:true});
-     writeFileSync('artifacts/chart-calendar/selector-failure-'+width+'.json',JSON.stringify({width,phase:id,diagnostic,errors},null,2)+'\n');
-     console.log('ETF_MULTI_MARKET_SELECTOR_DIAGNOSTIC '+JSON.stringify(diagnostic));
+     mkdirSync('artifacts/dashboard-history',{recursive:true});
+     await page.screenshot({path:'artifacts/dashboard-history/etf-multimarket-selector-failure-'+width+'.png',fullPage:true});
+     const failure={width,phase:id,diagnostic,errors};
+     writeFileSync('artifacts/dashboard-history/etf-multimarket-selector-failure-'+width+'.json',JSON.stringify(failure,null,2)+'\n');
+     console.log('ETF_MULTI_MARKET_SELECTOR_DIAGNOSTIC '+JSON.stringify(failure));
      throw error;
     }
    };
