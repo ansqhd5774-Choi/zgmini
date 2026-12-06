@@ -269,6 +269,10 @@ D118 완료 TTM/기술적 연구 재실행 금지. 추가 후보 5종: 연구개
 
 [#6086](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6086) request pc-1883-ionq-fundamentals-20261206-01, same source SHA, only readPaths pc-writer/manual-input/e1-r5/incoming/companyfacts.zip (기존 #5840 verified), timeout120, fields length5 finite markers available/historicalPeriods. 실행 검사가 PASS여도 available=0 가능, 상세 원본 회수 전 실제 자료 확보 주장 금지. 기존 #5974 SEC 신규 호출 차단과 독립 저장자료 읽기만, 공급자 호출/운영 쓰기/Writer/예약/배포 0. 추가 자료 연구 25%(정의 및 코드/fixture, 실자료 미확인), 전체30% 확인 하한. 다음 #6086 실제 receipt/보호 원본 5종 확보 상태 대조, 유효 항목에 한해서 기존 SEC 출처 및 기간 정합성 확인 후 상세 계약 설계. 미확정 표시/점수 임의 확정 금지.
 
+## D120 — 추가 SEC 실자료 5종 확보 완료 (2026-12-06 KST)
+
+[#6086 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6086#issuecomment-7453764287), request pc-1883-ionq-fundamentals-20261206-01, exact source 813476796252d1caa3f5be8f2d1746f21194c9d5, result SHA256 78de834495cf86e282e2d752017959d887b9dd8b7ebdd5fec0c7bb23072eb12d, private blob 91375c7a667a35636251fbcd29ed6f45c91be868 exact. CANDIDATE, all5 available=1, latest anchor 2026-09-30 / 2026-11-05 / 0001193125-26-449829 / 10-Q. R&D Q3 141670000 USD, PPE acquisition YTD 34924000, current assets 1538137000, current liabilities 362989000, SBC YTD 417268000; exact same filing, period and unit, no conflict. Historical distinct periods 23/15/15/15/15=83 (availability only; not yet validated continuous chart observations). providerCalls0, operationalWrites0, publicationAllowed=false. #6086 execution scope completed, no replay. Additional data research50%, overall30% verified floor. Next validate actual historical facts and period/source alignment; FCF uses same-period CFO minus PPE cash acquisitions, liquidity ratio current assets/current liabilities, R&D intensity same-period R&D/revenue, each as candidate with missing/zero guards, no new score or arbitrary publication. No deployment/Writer/D1 change. Existing TTM and technical research remain75%, SEC guard #5974 independent.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
