@@ -155,7 +155,6 @@ function ScoreComparisonCell({item}:{item:ScoreComparisonItem}){
 export function MarketScoreOrb({
   score,
   state,
-  scoreColor,
   caption,
   variant = 'compact',
   dayDelta,
@@ -173,7 +172,6 @@ export function MarketScoreOrb({
 }: {
   score: string;
   state: string;
-  scoreColor?: string;
   caption?: string;
   variant?: ScoreVariant;
   dayDelta?: number | null;
@@ -297,11 +295,11 @@ export function MarketScoreOrb({
           </svg>
 
           <div className="cnn-spectrum-center">
-            <LiveScoreValue value={targetScore} className="cnn-score-value" style={{color:scoreColor??fearGreedStateColor(state)}}>
+            <LiveScoreValue value={targetScore} className="cnn-score-value" style={{color:fearGreedStateColor(state)}}>
               <span className="cnn-score-whole">{wholeScore}</span>
               {decimalScore ? <span className="cnn-score-fraction">.{decimalScore}</span> : null}
             </LiveScoreValue>
-            <span style={{color:scoreColor??fearGreedStateColor(state)}}>{state}</span>
+            <span style={{color:fearGreedStateColor(state)}}>{state}</span>
             {(inlineDayDelta || mobileInlineDayDelta) ? <span className={`cnn-score-inline-day${mobileInlineDayDelta && !inlineDayDelta ? ' cnn-score-inline-day-mobile' : ''}`} aria-label={`${dayLabel} ${formatDelta(animatedDayDelta)}점`}>
               <span>{dayLabel}</span>
               <strong className={`is-${deltaDirection(animatedDayDelta)}`}>
@@ -340,8 +338,8 @@ export function MarketScoreOrb({
   return (
     <div className={`cnn-score-orb ${tone}`} role="group" aria-live="polite" aria-label={ariaLabel}>
       <Gauge size={22} aria-hidden="true"/>
-      <strong style={{color:scoreColor??fearGreedStateColor(state)}}>{score}</strong>
-      <span style={{color:scoreColor??fearGreedStateColor(state)}}>{state}</span>
+      <strong style={{color:fearGreedStateColor(state)}}>{score}</strong>
+      <span style={{color:fearGreedStateColor(state)}}>{state}</span>
       {caption ? <small>{caption}</small> : null}
     </div>
   );
