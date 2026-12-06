@@ -22,6 +22,8 @@ test("history mismatch explicitly shows last score and date, not a guessed chang
 });
 test("API missing period fields and UI computed periods remain distinct concepts",()=>{
  assert.ok(s.includes("const producer=domain?.scoreComparisons"));
+ for(const key of ["week","month","threeMonth","sixMonth","year"])
+  assert.ok(s.includes("calendarWindow.periods."+key+"??(score!==null?periods."+key+":null)"),"UNKNOWN carry keeps verified saved "+key+" comparison only when the score exists");
  for(const key of ["week","month","threeMonth","sixMonth","year"])assert.ok(s.includes(key+":producer?."+key+"??computed."+key),"published override / verified stored history fallback for "+key);
  assert.ok(s.includes("const computed=liquidityStoredScoreComparisons"));
  assert.ok(s.includes('history=useMemo(()=>normalizeTrend(id==="inflation"?inflationChart:id==="employment"?employmentChart:id==="rates"?rateChart:id==="credit"?creditChart:id==="growth"?growthChart:id==="consumption"?consumptionChart:id==="earnings"?earningsChart:id==="liquidity"?liquidityChart:id==="fundFlows"?fundFlowChart:id==="breadth"?breadthChart:id==="dollarFx"?dollarFxChart:id==="commodities"?commodityChart:domain?.trend)'));

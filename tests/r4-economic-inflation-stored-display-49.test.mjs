@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {LEGACY_MARKET_INFLATION_METHOD,LEGACY_MARKET_INFLATION_PARTS} from '../lib/market-score/inflation-legacy-public-domain.mjs';
 import {verifiedEconomicInflationScore,verifiedEconomicInflationChart} from '../lib/economic-inflation-stored-display-r4.mjs';
+import {readyEconomicCalendarDisplayWindow,economicCalendarReadyIds} from '../lib/economic-ready-calendar-display-r1.mjs';
 
 const source=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
 const asOf='2026-11-17';
@@ -90,5 +91,40 @@ test('economic12 UI applies guard only to inflation and preserves all other doma
  assert.match(source,/id==="inflation"\?verifiedEconomicInflationScore\(domain,payload\?\.asOfDate\):/);
  assert.match(source,/verifiedEconomicInflationChart\(domain,payload\?\.asOfDate,score\)/);
  assert.match(source,/id==="inflation"\?inflationChart:/);
- assert.match(source,/MarketFearGreedChart data=\{chart\}/);
+ assert.match(source,/const chart:MarketFearGreedChartPoint\[\]=useMemo\(\(\)=>id==="inflation"\?inflationDisplay\.points:/);
+ assert.match(source,/const displayChart:MarketFearGreedChartPoint\[\]=calendarWindow\?\.points\?\?chart/);
+ assert.match(source,/MarketFearGreedChart data=\{displayChart\}/);
+});
+
+test('inflation READY adapter uses its verified stored points and retains only a display tail',()=>{
+ const p=base();
+ const before=structuredClone(p);
+ const w=readyEconomicCalendarDisplayWindow(p,asOf,'2026-11-20','1W');
+ assert.ok(w);
+ assert.deepEqual(w.latestPoint,{date:asOf,score:p.score});
+ assert.equal(w.retentionSegments.length,1);
+ assert.equal(w.retentionSegments[0].kind,'UNVERIFIED_RETAINED');
+ assert.equal(w.retentionSegments[0].to.date,'2026-11-20');
+ assert.equal(w.periods.week,null,'a recent stored snapshot does not certify no new inflation release');
+ assert.deepEqual(w.points,verifiedEconomicInflationChart(p,asOf,p.score).filter(point=>point.date>='2026-11-13'));
+ assert.deepEqual(p,before,'projection never mutates the stored domain');
+ const failed=readyEconomicCalendarDisplayWindow(p,asOf,'2026-11-20','1W',true);
+ assert.equal(failed.retentionSegments[0].kind,'UNVERIFIED_RETAINED');
+ assert.equal(failed.periods.week,null);
+});
+
+test('all eleven READY economic domain adapters are registered explicitly and fail closed for non-READY inputs',()=>{
+ assert.deepEqual(economicCalendarReadyIds,[
+  'inflation','employment','rates','credit','growth','consumption',
+  'earnings','liquidity','fundFlows','dollarFx','commodities'
+ ]);
+ for(const id of economicCalendarReadyIds){
+  for(const status of ['PARTIAL','STALE','UNAVAILABLE',undefined]){
+   assert.equal(readyEconomicCalendarDisplayWindow({id,status},asOf,'2026-11-20','1W'),null,`${id} ${status}`);
+  }
+  assert.equal(readyEconomicCalendarDisplayWindow({id,status:'READY'},'2026-02-30','2026-11-20'),null,`${id} invalid asOf`);
+  assert.equal(readyEconomicCalendarDisplayWindow({id,status:'READY'},asOf,'2026-11-16'),null,`${id} display day before asOf`);
+ }
+ assert.equal(readyEconomicCalendarDisplayWindow({id:'breadth',status:'READY'},asOf,'2026-11-20'),null,
+  'breadth uses its separate trading-session adapter');
 });

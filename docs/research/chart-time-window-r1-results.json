@@ -1,0 +1,242 @@
+{
+  "results": [
+    {
+      "group": "boundary",
+      "id": "today-1Y",
+      "pass": true
+    },
+    {
+      "group": "boundary",
+      "id": "1W",
+      "pass": true
+    },
+    {
+      "group": "boundary",
+      "id": "1M",
+      "pass": true
+    },
+    {
+      "group": "boundary",
+      "id": "3M",
+      "pass": true
+    },
+    {
+      "group": "boundary",
+      "id": "6M",
+      "pass": true
+    },
+    {
+      "group": "boundary",
+      "id": "month-overflow",
+      "pass": true
+    },
+    {
+      "group": "boundary",
+      "id": "leap-year",
+      "pass": true
+    },
+    {
+      "group": "boundary",
+      "id": "invalid-date",
+      "pass": true
+    },
+    {
+      "group": "boundary",
+      "id": "timezone-KST-NY",
+      "pass": true
+    },
+    {
+      "group": "boundary",
+      "id": "rolling-24h",
+      "pass": true
+    },
+    {
+      "group": "boundary",
+      "id": "intraday-calendar-month-rejected",
+      "pass": true
+    },
+    {
+      "group": "interference",
+      "id": "no-release-hold-96d",
+      "pass": true
+    },
+    {
+      "group": "interference",
+      "id": "keep-observed-array",
+      "pass": true
+    },
+    {
+      "group": "interference",
+      "id": "prior-window-boundary",
+      "pass": true
+    },
+    {
+      "group": "interference",
+      "id": "hold-only-short-window",
+      "pass": true
+    },
+    {
+      "group": "interference",
+      "id": "same-date-multi-series",
+      "pass": true
+    },
+    {
+      "group": "interference",
+      "id": "no-shared-mutation",
+      "pass": true
+    },
+    {
+      "group": "interference",
+      "id": "known-hold-zero-change",
+      "pass": true
+    },
+    {
+      "group": "interference",
+      "id": "year-asof-baseline",
+      "pass": true
+    },
+    {
+      "group": "interference",
+      "id": "new-release-changes-tail",
+      "pass": true
+    },
+    {
+      "group": "interference",
+      "id": "zero-score-valid",
+      "pass": true
+    },
+    {
+      "group": "collision",
+      "id": "different-vintage-rejected",
+      "pass": true
+    },
+    {
+      "group": "collision",
+      "id": "conflicting-date-local-only",
+      "pass": true
+    },
+    {
+      "group": "collision",
+      "id": "exact-duplicate-idempotent",
+      "pass": true
+    },
+    {
+      "group": "collision",
+      "id": "same-score-different-hold-contract",
+      "pass": true
+    },
+    {
+      "group": "collision",
+      "id": "explicit-null-not-zero",
+      "pass": true
+    },
+    {
+      "group": "collision",
+      "id": "historical-gap-stops-baseline",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "provider-outage-not-normal",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "unknown-not-normal",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "official-gap-cannot-be-classified-normal",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "no-data-no-line",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "null-only-no-line",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "future-point-excluded",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "invalid-score-local",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "invalid-coverage-local",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "insufficient-old-history",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "invalid-window-isolated",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "mode-mismatch-isolated",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "real-intraday-no-fake-observation",
+      "pass": true
+    },
+    {
+      "group": "bottleneck",
+      "id": "30-series-6-periods-one-prepare-each",
+      "pass": true
+    },
+    {
+      "group": "bottleneck",
+      "id": "bounded-output-no-daily-expansion",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "outage-overrides-old-coverage",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "mismatched-mode-delta-safe",
+      "pass": true
+    },
+    {
+      "group": "boundary",
+      "id": "exact-start-not-overlaid",
+      "pass": true
+    },
+    {
+      "group": "bottleneck",
+      "id": "long-trailing-null-indexed",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "outage-hold-only-no-certified-boundary",
+      "pass": true
+    }
+  ],
+  "counts": {
+    "inputRows": 109500,
+    "preparedSeries": 30,
+    "projections": 180,
+    "failures": 0
+  },
+  "pass": 46,
+  "total": 46
+}

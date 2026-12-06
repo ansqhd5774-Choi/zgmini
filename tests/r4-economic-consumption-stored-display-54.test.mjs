@@ -6,6 +6,8 @@ import {buildCmR1DomainResults} from '../lib/market-score/domain-adapter-r1.mjs'
 import {buildCompositeMarketScore} from '../lib/market-score/composite-model-r1.mjs';
 import {verifiedEconomicConsumptionScore,verifiedEconomicConsumptionChart,isEconomicConsumptionChartCurrent,consumptionGapGuides} from '../lib/economic-consumption-stored-display-r4.mjs';
 
+import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
+
 const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
 const asOf='2023-04-30';
 const input=()=>{
@@ -164,5 +166,17 @@ test('omitted internal calendar month becomes null only and gets the existing do
  assert.deepEqual(chart[5],{date:missing,score:null});
  assert.deepEqual(consumptionGapGuides(chart),[{from:chart[4],to:chart[6]}]);
  assert.equal(isEconomicConsumptionChartCurrent(chart,domain,asOf,original.score),true);
- assert.match(panel,/gapGuides=\{id==="consumption"\|\|id==="inflation"\?consumptionGapGuides\(chart\):undefined\}/);
+ // Exercise the actual READY projection, not only the legacy chart array.
+ const before=structuredClone(domain);
+ const window=readyEconomicCalendarDisplayWindow(domain,asOf,asOf,'1Y');
+ assert.ok(window);
+ assert.deepEqual(window.points.find(point=>point.date===missing),{date:missing,score:null});
+ assert.deepEqual(consumptionGapGuides(window.points),[{from:chart[4],to:chart[6]}]);
+ assert.ok(window.mini.gapPath);
+ assert.deepEqual(window.points,chart.filter(point=>point.date>='2022-04-30'&&point.date<=asOf));
+ assert.deepEqual(window.latestPoint,chart.at(-1));
+ assert.deepEqual(window.retentionSegments.map(segment=>({from:segment.from,to:segment.to,kind:segment.kind})),[{from:chart.at(-1),to:{date:asOf,score:original.score},kind:'UNVERIFIED_RETAINED'}]);
+ assert.deepEqual(domain,before);
+ assert.match(panel,/const displayChart:MarketFearGreedChartPoint\[\]=calendarWindow\?\.points\?\?chart;/);
+ assert.match(panel,/gapGuides=\{id==="consumption"\|\|id==="inflation"\?consumptionGapGuides\(displayChart\):undefined\}/);
 });

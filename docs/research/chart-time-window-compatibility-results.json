@@ -1,0 +1,78 @@
+{
+  "pass": 18,
+  "total": 18,
+  "tests": [
+    {
+      "id": "current-date-axis-not-observation-end",
+      "pass": true
+    },
+    {
+      "id": "retention-separate-from-observation",
+      "pass": true
+    },
+    {
+      "id": "accepted-headline-not-current-vintage",
+      "pass": true
+    },
+    {
+      "id": "official-gap-not-solid-certified",
+      "pass": true
+    },
+    {
+      "id": "no-synthetic-inspection-in-tail",
+      "pass": true
+    },
+    {
+      "id": "actual-inspection-geometry",
+      "pass": true
+    },
+    {
+      "id": "outside-plot-no-hit",
+      "pass": true
+    },
+    {
+      "id": "zero-width-no-hit",
+      "pass": true
+    },
+    {
+      "id": "mobile-desktop-same-date",
+      "pass": true
+    },
+    {
+      "id": "hold-only-without-fake-array",
+      "pass": true
+    },
+    {
+      "id": "hold-only-not-inspectable-as-new-data",
+      "pass": true
+    },
+    {
+      "id": "outage-not-normal-hold",
+      "pass": true
+    },
+    {
+      "id": "same-axis-different-series",
+      "pass": true
+    },
+    {
+      "id": "no-mutation-cross-chart",
+      "pass": true
+    },
+    {
+      "id": "no-data-no-invented-segment",
+      "pass": true
+    },
+    {
+      "id": "one-point-real-observation",
+      "pass": true
+    },
+    {
+      "id": "ticks-on-day-boundaries",
+      "pass": true
+    },
+    {
+      "id": "real-intraday-timestamp-retained",
+      "pass": true
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import {B1_R5_METHOD,B1_R5_FINAL_EMA_PERIOD} from '../lib/market-score/breadth-b
 import {buildCmR1DomainResults} from '../lib/market-score/domain-adapter-r1.mjs';
 import {buildCompositeMarketScore,DOMAIN_WEIGHTS} from '../lib/market-score/composite-model-r1.mjs';
 import {latestCompletedSession} from '../lib/market-score/breadth-b1-r3-calendar.mjs';
+import {breadthCalendarDisplayWindow} from '../lib/economic-breadth-calendar-display-r1.mjs';
 import {V9_METHOD} from '../worker/breadth-v9-public-view.mjs';
 import {V11_METHOD} from '../worker/breadth-v11-public-view.mjs';
 import {economicBreadthSourceDate,verifiedEconomicBreadthScore,
@@ -223,4 +224,34 @@ test('B1-R5 stored domain exposes real observation day, 3-day EMA no fake evalua
  assert.match(worker,/observationDate,/);
  assert.ok(adapter.includes('observationDate:publicDomains.breadth?.observationDate??null'));
  assert.ok(composite.includes('observationDate:src?.observationDate??null'));
+});
+
+test('calendar display holds verified Friday score through Sunday without fabricating observations',async()=>{
+ const record=base('2026-10-02',100);
+ record.runtime.asOfDate='2026-10-02';
+ const f=await fixture({record,asOf:'2026-10-02',time:'2026-10-02T21:00:00.000Z'});
+ assert.equal(economicBreadthSourceDate(f.domain,'2026-10-02'),'2026-10-02');
+ assert.equal(score(f.domain,'2026-10-02'),75);
+ const before=structuredClone(f.domain),w=breadthCalendarDisplayWindow(f.domain,'2026-10-02','2026-10-04','1Y');
+ assert.ok(w);
+ assert.deepEqual(w.timeAxis.domain,[Date.parse('2025-10-04'),Date.parse('2026-10-04')]);
+ assert.deepEqual(w.points,chart(f.domain,'2026-10-02'));
+ assert.equal(w.latestPoint.date,'2026-10-02');assert.equal(w.retentionSegments[0].to.date,'2026-10-04');
+ assert.equal(w.retentionSegments[0].kind,'VERIFIED_HOLD');assert.equal(w.mini.retainedDashed,false);
+ assert.equal(w.retentionSegments[0].from.score,f.domain.score);assert.deepEqual(f.domain,before);
+ const short=breadthCalendarDisplayWindow(f.domain,'2026-10-02','2026-10-04','1D');
+ assert.equal(short.points.length,0);assert.equal(short.periods.week,null);assert.equal(short.retentionSegments[0].from.date,'2026-10-03');
+ assert.equal(short.mini.retainedDashed,false);assert.equal(short.latestPoint,null);
+ const later=breadthCalendarDisplayWindow(f.domain,'2026-10-02','2026-10-06');
+ assert.equal(later.retentionSegments[0].kind,'UNVERIFIED_RETAINED');assert.equal(later.periods.week,null);
+ assert.equal(breadthCalendarDisplayWindow(f.domain,'2026-10-02','2026-10-04','1Y',true).retentionSegments[0].kind,'UNVERIFIED_RETAINED');
+ assert.equal(breadthCalendarDisplayWindow({...f.domain,methodologyVersion:'retired'},'2026-10-02','2026-10-04'),null);
+});
+test('freshly observed score is not a fabricated tail and missing sessions are nonnumeric breaks',async()=>{
+ const f=await fixture(),w=breadthCalendarDisplayWindow(f.domain,snap,snap);
+ assert.equal(w.latestPoint.date,snap);assert.deepEqual(w.retentionSegments,[]);assert.equal(w.status,'OBSERVED');
+ const sparse={...f.domain,trend:f.domain.trend.filter(p=>p.label!=='2026-10-02')};
+ const x=breadthCalendarDisplayWindow(sparse,snap,'2026-10-06');
+ assert.ok(x.points.some(p=>p.date==='2026-10-02'&&p.score===null));
+ assert.equal(sparse.trend.some(p=>p.label==='2026-10-02'),false);
 });
