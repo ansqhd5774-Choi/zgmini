@@ -27,12 +27,14 @@ export async function verifyEtfCalendar(browser,base){
     previous=market;
     const controls=page.getByRole('group',{name:names[market]+' 지수 기간 선택'});
     for(const period of ['1W','1M','3M','6M','1Y']){
-     await controls.getByRole('button',{name:period,exact:true}).click();
+     const button=controls.locator('button[data-period-short="'+period+'"]');
+     await button.click();
+     assert.equal(await button.getAttribute('aria-pressed'),'true');
      const expected=etfMarketCalendarDisplayWindow(payloads[market],'2026-12-06',period);
      assert.ok(expected);
-     const root=page.locator('.zg-country-panel-grid').locator('.cnn-history-chart-hitbox').first();
+     const root=page.getByTestId(market+'-fear-greed-panel').locator('.cnn-history-chart-hitbox');
      await root.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:20000});
-     await page.waitForFunction(({labels})=>{const root=document.querySelector('.zg-country-panel-grid .cnn-history-chart-hitbox');const ticks=[...root?.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick-value')??[]].map(n=>n.textContent);return ticks.length>1&&ticks.at(-1)===labels.at(-1)&&!!root?.querySelector('line.recharts-reference-line-line');},{labels:[...expected.timeAxis.labels.values()]},{timeout:15000});
+     await page.waitForFunction(({labels,market})=>{const root=document.querySelector('[data-testid="'+market+'-fear-greed-panel"] .cnn-history-chart-hitbox');const ticks=[...root?.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick-value')??[]].map(n=>n.textContent);return ticks.length>1&&ticks.at(-1)===labels.at(-1)&&!!root?.querySelector('line.recharts-reference-line-line');},{labels:[...expected.timeAxis.labels.values()],market},{timeout:15000});
      const geometry=await root.evaluate(el=>({ticks:[...el.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick-value')].map(n=>({x:Number(n.getAttribute('x')),text:n.textContent})),lines:[...el.querySelectorAll('line.recharts-reference-line-line')].map(n=>({x1:Number(n.getAttribute('x1')),x2:Number(n.getAttribute('x2')),y1:Number(n.getAttribute('y1')),y2:Number(n.getAttribute('y2'))}))}));
      const end=geometry.ticks.at(-1).x;
      assert.ok(geometry.lines.some(l=>Math.abs(l.x2-end)<2&&l.x2>l.x1&&Math.abs(l.y1-l.y2)<1),'flat retained line reaches current date');
