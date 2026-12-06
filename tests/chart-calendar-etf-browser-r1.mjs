@@ -26,12 +26,27 @@ export async function verifyEtfCalendar(browser,base){
    const marketButton=(id)=>page.locator('[data-us-market="'+id+'"]');
    const selectAndWait=async(id,pressed,also=[])=>{
     await marketButton(id).click({timeout:20000});
-    await page.waitForFunction(({id,pressed,also})=>{
-     const nodes=[...document.querySelectorAll('[data-us-market]')];
-     if(nodes.length!==4)return false;
-     const state=new Map(nodes.map(node=>[node.getAttribute('data-us-market'),node.getAttribute('aria-pressed')]));
-     return state.get(id)===pressed&&also.every(([key,value])=>state.get(key)===value);
-    },{id,pressed,also},{timeout:15000});
+    try{
+     await page.waitForFunction(({id,pressed,also})=>{
+      const groups=[...document.querySelectorAll('[role="group"][aria-label="시장 선택"]')].filter(group=>{
+       const rect=group.getBoundingClientRect();
+       return rect.width>0&&rect.height>0&&getComputedStyle(group).visibility!=='hidden';
+      });
+      if(groups.length!==1)return false;
+      const nodes=[...groups[0].querySelectorAll('[data-us-market]')];
+      if(nodes.length!==4)return false;
+      const state=new Map(nodes.map(node=>[node.getAttribute('data-us-market'),node.getAttribute('aria-pressed')]));
+      return state.get(id)===pressed&&also.every(([key,value])=>state.get(key)===value);
+     },{id,pressed,also},{timeout:15000});
+    }catch(error){
+     console.log('ETF_MULTI_MARKET_SELECTOR_DIAGNOSTIC '+JSON.stringify(await page.evaluate(()=>({
+      groups:[...document.querySelectorAll('[role="group"][aria-label="시장 선택"]')].map(group=>({
+       visible:group.getBoundingClientRect().width>0&&group.getBoundingClientRect().height>0,
+       buttons:[...group.querySelectorAll('[data-us-market]')].map(node=>({market:node.getAttribute('data-us-market'),pressed:node.getAttribute('aria-pressed'),disabled:node.disabled}))
+      }))
+     }))));
+     throw error;
+    }
    };
    // Wait for the selector to remount after each card switch. A successful click
    // can trigger the USA/ETF card replacement; reading the transient empty DOM
@@ -39,7 +54,7 @@ export async function verifyEtfCalendar(browser,base){
    await selectAndWait('nasdaq','true',[['usa','true']]);
    await selectAndWait('usa','false',[['nasdaq','true']]);
    await selectAndWait('russell','true',[['nasdaq','true']]);
-   const selected=await page.locator('[data-us-market]').evaluateAll(nodes=>nodes.map(node=>({market:node.getAttribute('data-us-market'),pressed:node.getAttribute('aria-pressed')})));
+   const selected=await page.locator('[role="group"][aria-label="시장 선택"]:visible [data-us-market]').evaluateAll(nodes=>nodes.map(node=>({market:node.getAttribute('data-us-market'),pressed:node.getAttribute('aria-pressed')})));
    console.log('ETF_MULTI_MARKET_SELECTION '+JSON.stringify(selected));
    assert.ok(selected.some(item=>item.market==='nasdaq'&&item.pressed==='true'),'NASDAQ remains selected in ETF-only overlay');
    assert.ok(selected.some(item=>item.market==='russell'&&item.pressed==='true'),'Russell remains selected in ETF-only overlay');
