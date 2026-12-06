@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
 import {chromium} from 'playwright';
 import {verifyConsumptionCalendar} from './chart-calendar-consumption-browser-r1.mjs';
+import {verifyEtfCalendar} from './chart-calendar-etf-browser-r1.mjs';
 const base=process.env.CHAT_PREVIEW_URL??'http://127.0.0.1:5173';
 const ids=['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','breadth','dollarFx','commodities'];
 function snapshot(revision){
@@ -193,4 +194,5 @@ try{
   await page.close();
  }
  await verifyConsumptionCalendar(browser,base);
+ await verifyEtfCalendar(browser,base);
 }finally{await browser.close();}
