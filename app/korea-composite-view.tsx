@@ -270,7 +270,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
    if(point.score<=lowest.score)lowest=point;
   }
   return {highest,lowest};
- },[allHistory,c?.observationDate,detail,observedTime,score]);
+ },[allHistory,c,detail,observedTime,score]);
  const fixedPeriodChanges=useMemo(
   ()=>!detail?[]:(["1W","1M","3M","6M","1Y"] as const).map((period,index)=>{
    const labels=["1주","1개월","3개월","6개월","1년"];
