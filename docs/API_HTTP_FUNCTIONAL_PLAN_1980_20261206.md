@@ -256,3 +256,12 @@ Therefore:
 - do not submit the PC operating probe until exact-HEAD Windows tests, privacy/negative tests and all required source CI pass;
 - after CI passes, use one new, unique read-only operating request and require terminal PASS + exact JSON/TXT pair readback + zero operational/provider/SQLite/D1/task writes;
 - even a complete action fingerprint is inventory evidence only. It is not proof that the provider completed its role or produced current website output.
+
+## 8. Revised execution priority (2026-12-07; supersedes conflicting earlier gates)
+- Run A/B in parallel. Reuse 35-host candidate inventory (15 API, 22 HTTP, 2 mixed) and #6074/#6077/#6078/#6080/#6084/#6104 receipts. Accept existing role-specific functional output proof where sufficient; investigate only unresolved roles. No universal intermediate-artifact requirement.
+- #6263 merged; #6269 recovered eight task action fingerprints with PARTIAL launcher coverage. #6276 is separate and must not block unrelated provider verification. Do not repeat successful probes. Task metadata is not provider health.
+- Market closure, holidays and scheduled release gaps are expected. Use source-specific due windows. Separate transport, functional output and scheduler outcomes.
+- Repair only proven defects; distinguish replacement, policy exclusion and irrecoverable deletion. Protect paid MarketParquet.
+- Report NORMAL/TOTAL even with PARTIAL or UNKNOWN once denominator is attested. Preserve separate statuses and legacy public transport semantics. Do not suppress the entire internal count because of one partial source.
+- Reuse Writer B and approved browser verification; no unnecessary reinstall, new probe or forced collection.
+- Next deliverable: provider-by-provider evidence table (source, method, intended output, last verified observation, status, missing evidence only), then reconcile active denominator, repair proven failures and wire actual aggregation. Provisional counts must be labeled.
