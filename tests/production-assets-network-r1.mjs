@@ -122,6 +122,18 @@ writeFileSync('artifacts/production-assets-network/issue-1324-readonly.json',
  JSON.stringify({schema:'ZGMINI_ISSUE_1324_PRODUCTION_READONLY_R1',
   checkedAt:new Date().toISOString(),reports},null,2)+'\n');
 assert.equal(reports.length,ROUTES.length*VIEWPORTS.length,'all 8 route/viewport checks executed');
+assert.equal(healthReports.length,VIEWPORTS.length,'both mobile and desktop health results must be captured');
+for(const h of healthReports){
+ assert.equal(h.httpStatus,200,'public health API must return HTTP 200');
+ assert.equal(h.status,'MATCH','button and opened popup must match the same public API aggregate');
+ assert.equal(h.buttonVisible,true,'existing health indicator must be visible');
+ assert.equal(h.popupVisible,true,'existing detail popup must be visible');
+ assert.equal(h.expanded,'true','existing indicator must report expanded while popup is visible');
+ assert.ok(h.checkedAt&&Number.isFinite(Date.parse(h.checkedAt)),'public aggregate checkedAt must be a parseable timestamp');
+ assert.ok(h.api&&h.http,'both API and HTTP aggregates must be present');
+ assert.ok(h.popup.includes('API : '+healthLabel(h.api)),'popup API count must equal the public API aggregate');
+ assert.ok(h.popup.includes('HTTP : '+healthLabel(h.http)),'popup HTTP count must equal the public HTTP aggregate');
+}
 for(const r of reports){
  assert.equal(r.documentStatus,200,r.route+' document HTTP status '+r.viewport);
  assert.equal(r.error,null,r.route+' browser navigation '+r.viewport);
