@@ -4,9 +4,10 @@ import SiteHeader from '@/components/site-header';
 import {filing as fallback,formatFact,type Fact} from './filing-snapshot';
 import {env} from 'cloudflare:workers';
 import {readIonqPublic} from '../../../lib/ionq-filing-public.mjs';
+import {readIonqSupplemental} from '../../../lib/ionq-supplemental-public.mjs';
 import {readIonqHistory} from '../../../lib/ionq-financial-history-public.mjs';
 import {collectIonqFilingReferences} from '../../../lib/ionq-filing-references.mjs';
-import IonqHistory,{type HistoryData} from './financial-history';
+import IonqHistory,{type HistoryData,type SupplementalData} from './financial-history';
 import '../companies.css';
 import './ionq.css';
 
@@ -22,7 +23,7 @@ export const dynamic='force-dynamic';
 type StoredField={id:string;value:number;unit:string;start:string|null;end:string};
 const labels:Record<string,string>={revenue:'매출',operatingIncome:'영업손익',parentIncome:'지배기업 귀속 순이익',consolidatedIncome:'연결 순이익',basicEps:'기본 주당순이익',assets:'총자산',liabilities:'총부채',parentEquity:'지배기업 주주자본',totalEquity:'연결 총자본',cash:'현금 및 현금성 자산',shares:'발행주식 수(공시 표지 기준)'};
 export default async function IonqPage(){
- const [stored,history]=await Promise.all([readIonqPublic(env?.DB),readIonqHistory(env?.DB)]);
+ const [stored,history,supplemental]=await Promise.all([readIonqPublic(env?.DB),readIonqHistory(env?.DB),readIonqSupplemental(env?.DB)]);
  const references=collectIonqFilingReferences(history);
  const form=stored?.form??'10-Q';
  const facts=(stored?.fields??[]).map((f:StoredField):Fact=>({label:f.id==='operatingCashFlow'?form.startsWith('10-K')?'영업현금흐름(연간)':'영업현금흐름(누적)':labels[f.id],value:f.value,unit:f.unit==='USD/shares'?'USD/share':f.unit==='shares'?'shares':'USD',period:f.start?f.start+' ~ '+f.end:f.end}));
@@ -36,7 +37,7 @@ export default async function IonqPage(){
    <dl>{section.facts.map(fact=><div key={fact.label} className="zg-ionq-fact"><dt>{fact.label}<small>{fact.period}</small></dt><dd>{formatFact(fact)}</dd></div>)}</dl>
   </section>)}</div>
   <footer className="zg-ionq-source">출처: <a href={filing.source}>SEC {form} 원문</a></footer>
-  {history&&<IonqHistory history={history as unknown as HistoryData}/> }
+  {history&&<IonqHistory history={history as unknown as HistoryData} supplemental={supplemental as unknown as SupplementalData|null}/> }
   {references.length>0&&<details className="zg-ionq-references">
    <summary>재무자료 출처 공시 ({references.length}건)</summary>
    <p>현재 재무자료에 사용된 공시입니다. 전체 공시 목록은 아닙니다.</p>
