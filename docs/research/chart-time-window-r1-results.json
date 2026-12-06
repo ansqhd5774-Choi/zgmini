@@ -224,6 +224,11 @@
       "group": "bottleneck",
       "id": "long-trailing-null-indexed",
       "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "outage-hold-only-no-certified-boundary",
+      "pass": true
     }
   ],
   "counts": {
@@ -232,6 +237,6 @@
     "projections": 180,
     "failures": 0
   },
-  "pass": 45,
-  "total": 45
+  "pass": 46,
+  "total": 46
 }
