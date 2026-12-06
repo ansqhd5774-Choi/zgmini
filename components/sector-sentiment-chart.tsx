@@ -3,7 +3,7 @@ import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {useStoredIndex} from './use-stored-index';
 import {ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
-import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot,Customized,useXAxisScale,useYAxisScale} from 'recharts';
+import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot,useXAxisScale,useYAxisScale} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import ChartExtremumPoint from './chart-extremum-point';
 import ChartInspectionObserver,{type ChartInspectionHandler} from './chart-inspection-observer';
@@ -51,41 +51,43 @@ type CalendarRetention=Record<string,Array<{from:{date:string;score:number};to:{
 function MultiMarketCalendarGeometry({rows,series,retentionBySeries}:{rows:ChartInputRow[];series:readonly SentimentSeries[];retentionBySeries:CalendarRetention}){
  const xScale=useXAxisScale(),yScale=useYAxisScale(),rawClipId=useId();
  const clipId=rawClipId.replace(/[^a-zA-Z0-9_-]/g,'');
- if(!xScale||!yScale)return null;
+ if(!xScale||!yScale)return <g data-market-calendar-geometry="true" data-x-scale={Boolean(xScale)} data-y-scale={Boolean(yScale)} data-observed-series="0" data-retention-series="0"/>;
  const xRange=(xScale as unknown as {range:()=>number[]}).range();
  const yRange=(yScale as unknown as {range:()=>number[]}).range();
- if(xRange.length!==2||yRange.length!==2||![...xRange,...yRange].every(Number.isFinite))return null;
+ if(xRange.length!==2||yRange.length!==2||![...xRange,...yRange].every(Number.isFinite))
+  return <g data-market-calendar-geometry="true" data-x-scale="true" data-y-scale="true" data-scale-range="invalid"/>;
  const clipArea={x:Math.min(...xRange),y:Math.min(...yRange),width:Math.abs(xRange[1]-xRange[0]),height:Math.abs(yRange[1]-yRange[0])};
- const pairPath=(from:{date:string;score:number},to:{date:string;score:number})=>{
-  const x1=xScale(Date.parse(from.date)),x2=xScale(Date.parse(to.date));
-  const y1=yScale(from.score),y2=yScale(to.score);
-  return [x1,x2,y1,y2].every(Number.isFinite)?`M${x1},${y1}L${x2},${y2}`:'';
- };
- return <g pointerEvents="none">
-  <defs><clipPath id={clipId} data-market-calendar-plot-clip="true"><rect x={clipArea.x} y={clipArea.y} width={clipArea.width} height={clipArea.height}/></clipPath></defs>
+ const observed=series.map(item=>{
+  const segments=marketObservedSegments(rows,item.id),parts:string[]=[];let previousEnd:string|null=null;
+  for(const segment of segments){
+   const {from,to}=segment;
+   const x1=xScale(Date.parse(from.date)),y1=yScale(from.score),x2=xScale(Date.parse(to.date)),y2=yScale(to.score);
+   if(![x1,y1,x2,y2].every(Number.isFinite))continue;
+   if(previousEnd!==from.date)parts.push(`M${x1},${y1}`);
+   parts.push(`L${x2},${y2}`);previousEnd=to.date;
+  }
+  return {id:item.id,color:item.color,d:parts.join(''),segments};
+ });
+ const retained=series.map(item=>{
+  const segments=retentionBySeries[item.id]??[];
+  const kinds=[...new Set(segments.map(segment=>segment.kind))];
+  return {id:item.id,color:item.color,paths:kinds.map(kind=>({kind,d:segments.filter(segment=>segment.kind===kind).map(segment=>{
+   const x1=xScale(Date.parse(segment.from.date)),x2=xScale(Date.parse(segment.to.date));
+   const y1=yScale(segment.from.score),y2=yScale(segment.to.score);
+   return [x1,x2,y1,y2].every(Number.isFinite)?`M${x1},${y1}L${x2},${y2}`:'';
+  }).join('')}))};
+ });
+ return <g data-market-calendar-geometry="true" data-x-scale="true" data-y-scale="true"
+  data-observed-series={observed.filter(item=>item.d).length}
+  data-retention-series={retained.filter(item=>item.paths.some(path=>path.d)).length}>
+  <defs><clipPath id={clipId}><rect x={clipArea.x} y={clipArea.y} width={clipArea.width} height={clipArea.height}/></clipPath></defs>
   <g clipPath={`url(#${clipId})`}>
-   {series.map(item=>{
-    const segments=marketObservedSegments(rows,item.id),parts:string[]=[];let previousEnd:string|null=null;
-    for(const segment of segments){
-     const from=segment.from,to=segment.to;
-     const x1=xScale(Date.parse(from.date)),y1=yScale(from.score),x2=xScale(Date.parse(to.date)),y2=yScale(to.score);
-     if(![x1,y1,x2,y2].every(Number.isFinite))continue;
-     if(previousEnd!==from.date)parts.push(`M${x1},${y1}`);
-     parts.push(`L${x2},${y2}`);previousEnd=to.date;
-    }
-    const d=parts.join('');
-    return d?<path key={item.id+'-observed'} data-market-calendar-observed={item.id} d={d} fill="none" stroke={item.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"/>:null;
-   })}
-   {series.map(item=>{
-    const segments=retentionBySeries[item.id]??[];
-    const kinds=[...new Set(segments.map(segment=>segment.kind))];
-    return kinds.map(kind=>{
-     const d=segments.filter(segment=>segment.kind===kind).map(segment=>pairPath(segment.from,segment.to)).join('');
-     if(!d)return null;
-     const verified=kind==='VERIFIED_HOLD';
-     return <path key={item.id+'-retained-'+kind} data-market-calendar-retention={item.id} d={d} fill="none" stroke={item.color} strokeWidth={2} strokeOpacity={verified?1:.65} strokeDasharray={verified?undefined:'4 5'} strokeLinecap="round"/>;
-    });
-   })}
+   {observed.map(item=>item.d?<path key={item.id+'-observed'} data-market-calendar-observed={item.id} d={item.d} fill="none" stroke={item.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"/>:null)}
+   {retained.map(item=>item.paths.map(path=>{
+    if(!path.d)return null;
+    const verified=path.kind==='VERIFIED_HOLD';
+    return <path key={item.id+'-retained-'+path.kind} data-market-calendar-retention={item.id} d={path.d} fill="none" stroke={item.color} strokeWidth={2} strokeOpacity={verified?1:.65} strokeDasharray={verified?undefined:'4 5'} strokeLinecap="round"/>;
+   }))}
   </g>
  </g>;
 }
@@ -264,7 +266,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   setHeldPosition(placeSectorHeldTooltip({pointerX:clientX-rect.left,pointerY:clientY-rect.top,
    plotWidth:rect.width,plotHeight:rect.height,tooltipWidth:width,tooltipHeight:height}));
  };
- const plot=<div className="zg-sector-chart-plot" style={embeddedDays===undefined?undefined:{height:"100%",width:"100%"}} onPointerDownCapture={event=>{if(event.pointerType==='mouse'&&event.button!==0)return;heldPointer.current=event.pointerId;if(dateAxis)setMouseHover(false);if(event.pointerType==='mouse')event.currentTarget.setPointerCapture(event.pointerId);moveHeld(event.clientX,event.clientY,event.currentTarget);setTouchTooltip(event.pointerType!=='mouse');if(event.pointerType==='mouse')event.preventDefault()}} onPointerUpCapture={releasePlot} onPointerCancelCapture={releasePlot} onLostPointerCapture={releasePlot} onPointerLeave={onInspectPoint?()=>{if(heldPointer.current===null){if(dateAxis)setMouseHover(false);if(calendarMode){setHeldIndex(null);setHeldCalendarRow(null)}onInspectPoint(null)}}:undefined} onPointerMoveCapture={event=>{if(heldPointer.current===event.pointerId){moveHeld(event.clientX,event.clientY,event.currentTarget)}else if(event.pointerType==='mouse'){if(dateAxis){const source=(event.nativeEvent as PointerEvent&{sourceCapabilities?:{firesTouchEvents?:boolean}}).sourceCapabilities;if(source?.firesTouchEvents)return;setMouseHover(true)}if(calendarMode)moveHeld(event.clientX,event.clientY,event.currentTarget);setTouchTooltip(null)}}}>
+ const plot=<div className="zg-sector-chart-plot" data-market-calendar-mode={calendarMode?"true":"false"} style={embeddedDays===undefined?undefined:{height:"100%",width:"100%"}} onPointerDownCapture={event=>{if(event.pointerType==='mouse'&&event.button!==0)return;heldPointer.current=event.pointerId;if(dateAxis)setMouseHover(false);if(event.pointerType==='mouse')event.currentTarget.setPointerCapture(event.pointerId);moveHeld(event.clientX,event.clientY,event.currentTarget);setTouchTooltip(event.pointerType!=='mouse');if(event.pointerType==='mouse')event.preventDefault()}} onPointerUpCapture={releasePlot} onPointerCancelCapture={releasePlot} onLostPointerCapture={releasePlot} onPointerLeave={onInspectPoint?()=>{if(heldPointer.current===null){if(dateAxis)setMouseHover(false);if(calendarMode){setHeldIndex(null);setHeldCalendarRow(null)}onInspectPoint(null)}}:undefined} onPointerMoveCapture={event=>{if(heldPointer.current===event.pointerId){moveHeld(event.clientX,event.clientY,event.currentTarget)}else if(event.pointerType==='mouse'){if(dateAxis){const source=(event.nativeEvent as PointerEvent&{sourceCapabilities?:{firesTouchEvents?:boolean}}).sourceCapabilities;if(source?.firesTouchEvents)return;setMouseHover(true)}if(calendarMode)moveHeld(event.clientX,event.clientY,event.currentTarget);setTouchTooltip(null)}}}>
    {heldRow&&!dateAxis&&<div ref={heldTooltipRef} className="zg-sector-held-tooltip" style={{left:heldPosition.x,top:heldPosition.y}}><SectorTooltipCard date={heldRow.date} entries={shownSeries.flatMap(item=>typeof heldRow[item.id]==='number'&&Number.isFinite(heldRow[item.id])?[{id:item.id,name:item.name,color:item.color,score:Number(heldRow[item.id])}]:[])}/></div>}
    {!rows.length&&<ChartAxisLabels ticks={[0,25,50,75,100]} top={2.15} bottom={97.85} left={4.67}/>}
    {!rows.length?<svg className="zg-chart-empty-svg" width="100%" height="100%" viewBox="0 0 600 280" preserveAspectRatio="none" role="img" aria-label={`${title} 차트, 0부터 100점 축`}><rect x="36" y="6" width="552" height="268" fill="#071a27"/>{[0,25,50,75,100].map(value=>{const y=274-value*2.68;return <g key={value}><line x1="36" x2="588" y1={y} y2={y} stroke={value===50?'#64748b':'#25465a'} strokeDasharray="3 5"/><text x="28" y={y+4} textAnchor="end" fontSize="11" fill="#9db0c2">{value}</text></g>})}</svg>:<ResponsiveContainer width="100%" height="100%">
@@ -284,7 +286,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
       <Line key={sector.id+'-solid'} dataKey={sector.id+'__solid'} name={sector.name} stroke={sector.color} hide={calendarMode||hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>,
       <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={sector.name} stroke={sector.color} strokeDasharray="4 5" hide={calendarMode||hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>
      ]:<Line key={sector.id} dataKey={sector.id} name={sector.name} stroke={sector.color} hide={calendarMode||hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={embeddedMarket} isAnimationActive={false}/>)} 
-     {calendarMode&&<Customized component={MultiMarketCalendarGeometry} rows={visibleRows} series={shownSeries} retentionBySeries={calendarRetentionBySeries??{}}/>}
+     {calendarMode&&<MultiMarketCalendarGeometry rows={visibleRows} series={shownSeries} retentionBySeries={calendarRetentionBySeries??{}}/>}
      {extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={point.date} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={visibleRows.map(p=>({x:p.date,value:typeof p[shownSeries[0].id]==='number'?Number(p[shownSeries[0].id]):null}))} count={visibleRows.length} color={shownSeries[0].color}/>}/>)}
      {heldRow&&<ReferenceLine x={heldRow.date} stroke="#cbd5e1" strokeDasharray="3 3"/>}
      {heldRow&&shownSeries.map(s=>typeof heldRow[s.id]==='number'?<ReferenceDot key={'held-'+s.id} x={heldRow.date} y={Number(heldRow[s.id])} r={4} fill={s.color} stroke="#fff" ifOverflow="visible"/>:null)}
