@@ -14,7 +14,8 @@ export async function verifyEtfCalendar(browser,base){
    await page.clock.setFixedTime(new Date('2026-12-06T07:00:00Z'));
    await page.addInitScript(()=>sessionStorage.setItem('zgmini-about-intro-dismissed-r1','1'));
    await page.route('https://**',route=>route.abort());
-   const payloads=Object.fromEntries(Object.entries(revisions).map(([market,rev])=>[market,{status:'READY',market,revision:rev[width===390?0:1],observationDate:'2026-12-04',updatedAt:'2026-12-05T00:00:00Z',score:history.at(-1).score,history}]));
+   const histories={nasdaq:history,dow:history,russell:history.map((point,index)=>index===Math.floor(history.length/2)?{...point,score:null}:point)};
+   const payloads=Object.fromEntries(Object.entries(revisions).map(([market,rev])=>[market,{status:'READY',market,revision:rev[width===390?0:1],observationDate:'2026-12-04',updatedAt:'2026-12-05T00:00:00Z',score:histories[market].at(-1).score,history:histories[market]}]));
    await page.route('**/api/**',route=>{const path=new URL(route.request().url()).pathname;const market=path.split('/').at(-1);const body=path.startsWith('/api/fear-greed/')&&payloads[market]?payloads[market]:path==='/api/fear-greed'?{status:'verified',score:40,rating:'공포',observedAt:'2026-12-04T20:00:00Z',history}:path==='/api/session'?{user:null}:{status:'UNAVAILABLE'};return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body)});});
    await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:60000});
    const intro=page.locator('#zg-about-intro-dialog');if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
@@ -47,6 +48,38 @@ export async function verifyEtfCalendar(browser,base){
      console.log('ETF_CALENDAR_BROWSER '+JSON.stringify({width,market,period,geometry}));
     }
    }
+   // Exercise the newly connected ETF-only overlay (not USA/CNN mixed mode).
+   // The final single selection above is Russell; adding Nasdaq selects both.
+   await selector.locator('[data-us-market="nasdaq"]').click({timeout:20000});
+   assert.equal(await selector.locator('[data-us-market="nasdaq"]').getAttribute('aria-pressed'),'true');
+   assert.equal(await selector.locator('[data-us-market="russell"]').getAttribute('aria-pressed'),'true');
+   const multiRoot=page.getByTestId('nasdaq-fear-greed-panel').locator('.cnn-history-chart-hitbox');
+   await multiRoot.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:20000});
+   await page.waitForFunction(()=>{
+    const root=document.querySelector('[data-testid="nasdaq-fear-greed-panel"] .cnn-history-chart-hitbox');
+    return root?.querySelectorAll('path[data-market-calendar-observed]').length===2
+      &&root?.querySelectorAll('path[data-market-calendar-retention]').length>=2;
+   },undefined,{timeout:20000});
+   const overlay=await multiRoot.evaluate(root=>({
+    observed:[...root.querySelectorAll('path[data-market-calendar-observed]')].map(path=>({market:path.getAttribute('data-market-calendar-observed'),d:path.getAttribute('d')??''})),
+    retained:[...root.querySelectorAll('path[data-market-calendar-retention]')].map(path=>({market:path.getAttribute('data-market-calendar-retention'),d:path.getAttribute('d')??''})),
+   }));
+   assert.deepEqual(overlay.observed.map(item=>item.market).sort(),['nasdaq','russell']);
+   for(const item of overlay.observed){
+    assert.ok(item.d.startsWith('M')&&item.d.includes('L')&&!/NaN|Infinity/.test(item.d),item.market+' observed SVG path has finite line geometry');
+   }
+   const russell=overlay.observed.find(item=>item.market==='russell');
+   const nasdaq=overlay.observed.find(item=>item.market==='nasdaq');
+   assert.equal((nasdaq.d.match(/M/g)??[]).length,1,'Nasdaq continuous observations remain one path segment');
+   assert.equal((russell.d.match(/M/g)??[]).length,2,'explicit Russell null breaks its line instead of bridging');
+   assert.deepEqual([...new Set(overlay.retained.map(item=>item.market))].sort(),['nasdaq','russell']);
+   for(const item of overlay.retained)assert.ok(item.d.startsWith('M')&&item.d.includes('L')&&!/NaN|Infinity/.test(item.d),item.market+' retained SVG path has finite geometry');
+   const plot=multiRoot.locator('.zg-sector-chart-plot');
+   const bounds=await plot.boundingBox();
+   assert.ok(bounds&&bounds.width>0&&bounds.height>0,'multi-market plot has pointer surface');
+   await page.mouse.move(bounds.x+bounds.width*.72,bounds.y+bounds.height*.52);
+   await multiRoot.locator('[data-testid="market-hover-axis-date"]').waitFor({state:'visible',timeout:5000});
+   console.log('ETF_MULTI_MARKET_CALENDAR_BROWSER '+JSON.stringify({width,markets:overlay.observed.map(item=>item.market),observedPaths:overlay.observed.map(item=>({market:item.market,subpaths:(item.d.match(/M/g)??[]).length})),retentionMarkets:[...new Set(overlay.retained.map(item=>item.market))],hoverDate:true}));
    assert.deepEqual(errors,[]);
   }finally{await context.close();}
  }
