@@ -81,9 +81,10 @@ try{
       // This component deliberately opens on hover and closes on mouseleave.
       // Reproduce that contract directly; only click when hover did not open
       // it, avoiding the prior focus+Enter double-toggle race.
-      const indicator=page.locator('.zg-collection-health').first();
-      await indicator.hover({timeout:5000});
-      if(!await popup.isVisible())await button.click({timeout:5000});
+      await button.scrollIntoViewIfNeeded({timeout:5000});
+      const box=await button.boundingBox();
+      if(!box||box.width<1||box.height<1)throw Error('HEALTH_BUTTON_NO_VISIBLE_BOUNDS');
+      await page.mouse.move(box.x+box.width/2,box.y+box.height/2,{steps:2});
       await popup.waitFor({state:'visible',timeout:5000});
       result.popup=await popup.locator('span,time').allTextContents();
       result.expanded=await button.getAttribute('aria-expanded');
