@@ -18,6 +18,9 @@ const isRetired=url=>RETIRED_VIRTUAL_JS.some(name=>pathname(url).endsWith('/'+na
 const concise=url=>pathname(url);
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const reports=[];
+const healthReports=[];
+const safeLine=x=>x&&['normal','failed','unknown','total'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)&&x.normal+x.failed+x.unknown===x.total?{normal:x.normal,failed:x.failed,unknown:x.unknown,total:x.total}:null;
+function healthLabel(x){return x?x.normal+'/'+x.total:'–/–';}
 try{
  for(const route of ROUTES)for(const viewport of VIEWPORTS){
   const context=await browser.newContext({viewport,locale:'ko-KR',serviceWorkers:'block'});
@@ -37,6 +40,14 @@ try{
     jsFailed.push({path:concise(request.url()),error:request.failure()?.errorText??'UNKNOWN'});
   });
   page.on('pageerror',error=>pageErrors.push(String(error.message).slice(0,200)));
+  // #1980: reuse the existing page load, observing only its existing public
+  // aggregate request. No new provider calls, extra navigation or retry loop.
+  const observeHealth=route===ROUTES[0];
+  let healthResponse=null,healthRead=null;
+  if(observeHealth)page.on('response',response=>{
+   if(!isFirstParty(response.url())||pathname(response.url())!=='/api/api-connection-health')return;
+   healthRead=(async()=>{try{const v=await response.json();healthResponse={httpStatus:response.status(),api:safeLine(v.api),http:safeLine(v.http),checkedAt:typeof v.checkedAt==='string'&&Number.isFinite(Date.parse(v.checkedAt))?v.checkedAt:null};}catch{healthResponse={httpStatus:response.status(),api:null,http:null,checkedAt:null};}})();
+  });
   let documentStatus=null,mainCount=0,scriptCount=0,stylesheetCount=0,error=null;
   try{
    const response=await page.goto(ORIGIN+route,{waitUntil:'domcontentloaded',timeout:60000});
@@ -46,6 +57,24 @@ try{
    mainCount=await page.locator('main').count();
    scriptCount=await page.locator('script[src]').count();
    stylesheetCount=await page.locator('link[rel=stylesheet]').count();
+   if(observeHealth){
+    // The observation is not a new cross-feature gate; unavailable stays
+    // unverified and never becomes zero or an invented successful count.
+    const result={viewport:viewport.width+'x'+viewport.height,api:null,http:null,checkedAt:null,popup:[],status:'UNVERIFIED'};
+    try{
+     if(healthRead)await healthRead;
+     const button=page.locator('.zg-collection-health>button');
+     await button.click({timeout:5000});
+     const popup=page.locator('#zg-collection-health-popup');
+     await popup.waitFor({state:'visible',timeout:5000});
+     result.popup=await popup.locator('span,time').allTextContents();
+     if(healthRead)await healthRead;
+     if(healthResponse)Object.assign(result,healthResponse);
+     if(result.httpStatus===200&&result.api&&result.http&&result.popup.includes('API : '+healthLabel(result.api))&&result.popup.includes('HTTP : '+healthLabel(result.http)))result.status='MATCH';
+    }catch(e){result.error=String(e.message).slice(0,180);}
+    healthReports.push(result);
+    console.log('PRODUCTION_CONNECTION_HEALTH_1980 '+JSON.stringify(result));
+   }
   }catch(e){error=String(e.message).slice(0,240);}
   const report={route,viewport:viewport.width+'x'+viewport.height,
    documentStatus,mainCount,scriptCount,stylesheetCount,
@@ -56,6 +85,8 @@ try{
   await context.close();
  }
 }finally{await browser.close();}
+mkdirSync('artifacts/production-assets-network',{recursive:true});
+writeFileSync('artifacts/production-assets-network/issue-1980-connection-health-readonly.json',JSON.stringify({schema:'ZGMINI_1980_PUBLIC_CONNECTION_READBACK_V1',observedAt:new Date().toISOString(),reports:healthReports},null,2)+'\n');
 mkdirSync('artifacts/production-assets-network',{recursive:true});
 writeFileSync('artifacts/production-assets-network/issue-1324-readonly.json',
  JSON.stringify({schema:'ZGMINI_ISSUE_1324_PRODUCTION_READONLY_R1',
