@@ -235,6 +235,12 @@ D111 기술적 연구를 반복하지 않고 기존 SEC #5911 보호 결과 blob
 
 보호 결과를 직접 읽어 동일 순수 함수 V8 실행 40/40 valid, 최신 2025-10-01~2026-09-30 매출 380439000, 영업손익 -1270456000, 귀속순이익 255242000, 연결순이익 252397000, 영업현금흐름 -644828000 USD. 9/9 fixture/assertion PASS(실자료 수/기간, 누락, gap, annual mismatch, EPS 제외, no writes). 연간 종료 2024/2025 각 5종 총 10/10 합계 일치. 기존 원자료/공시 재수집 및 운영 쓰기 0. [#6082](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6082) request pc-1883-ionq-ttm-20261206-01, exact source 688abb50e959002ff926a0ed5f18ac04b42ac411, retained #5911 $researchResult, readPaths=[], 5 series×8 values check. 실제 PC export receipt 미확인 시 PASS 주장 금지. SEC guard #5974 OPEN 별도 유지. TTM 후보 2/4(50%, 기존 자료/구현·순수 검증, actual PC/화면 미완료), 전체30% 확인 하한. 다음 #6082 결과 회수 후 기존 재무 차트와 최소 연결 설계·해당 테스트, 사용자 미확정 표시 및 운영 변경 금지. 기존 기술적 연구75%, BPS75% 유지.
 
+## D113 — TTM 요청 검증 오류 교정 (2026-12-06 KST)
+
+#6082 RESEARCH_REQUEST_INVALID: 제어 Main 1517dff0a0745ce57a84c674ec9db7153d72090b, tools/independent-cas-operation-handlers.mjs blob d37d7c794d489ffe3080fb9e5c0734aa2280e7b7의 validateIndependentResearchRequest에서 checks[].id는 /^[a-z0-9-]{1,60}$/ 만 허용. 실제 원본 5개 중 revenue만 적합, operatingIncome/parentIncome/consolidatedIncome/operatingCashFlow 4개 대문자 불합격. pointer 5/5 및 prior result SHA 형식 적합. 공개 BLOCKED 코드가 세부 검사 이름을 노출하지 않으므로 이 정적 요청 오류를 교정하고 실제 후속 실행으로 확인. 공용 Controller나 검증 기준 수정 금지.
+
+[#6083](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6083) request pc-1883-ionq-ttm-20261206-02, 동일 exact source 688abb50e959002ff926a0ed5f18ac04b42ac411, 동일 retained #5911 및 5개 pointer/length/finiteFields, requestId와 검사 ID 4개만 소문자 kebab-case 교정. 원본과 역변환 JSON 정확 동일 확인; 신규 id 5/5 형식 통과. 기존 #6082는 실행 전 요청 검증 차단 증거 보존 후 종결, 중복 제출 금지. 실제 실행 영수증 확인 전 PC 산출 PASS 주장 금지. 신규 API/DB/Controller/예약/원자료 재수집/코드 산식 변경 0. TTM50%, 전체30% 확인 하한. 다음 #6083 terminal receipt 및 보호 원본 40개 대조 후 기존 UI 최소 연결 검토.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
