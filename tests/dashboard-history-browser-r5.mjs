@@ -13,6 +13,9 @@ function snapshot(revision){
 mkdirSync('artifacts/dashboard-history',{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 try{
+ // Run the issue-specific ETF calendar/overlay fixture before the broader
+ // dashboard viewport matrix so its independent evidence is captured first.
+ await verifyEtfCalendar(browser,base);
  for(const width of [390,768,1440,1920]){
   const page=await browser.newPage({viewport:{width,height:900}});
   let revision=1;
@@ -194,5 +197,4 @@ try{
   await page.close();
  }
  await verifyConsumptionCalendar(browser,base);
- await verifyEtfCalendar(browser,base);
 }finally{await browser.close();}
