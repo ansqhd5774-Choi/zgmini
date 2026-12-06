@@ -342,7 +342,9 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
   const old=evidence.get(key);
   if(!old||at>old.at||(at===old.at&&outcome==='FAILED'))evidence.set(key,{at,outcome});
  }
- const groupVerdict=values=>values.includes('FAILED')?'failed':values.includes('OK')?'normal':'unknown';
+ // Current verified fault dominates. Corrupt known evidence is not a normal
+ // observation; stale/absent alternative paths alone do not negate fresh proof.
+ const groupVerdict=values=>values.includes('FAILED')?'failed':values.includes('UNVERIFIED')?'unknown':values.includes('OK')?'normal':'unknown';
  const counts=values=>({normal:values.filter(v=>v==='normal').length,failed:values.filter(v=>v==='failed').length,
   unknown:values.filter(v=>v==='unknown').length,total:values.length});
  export function buildCommunicationStateProjection(state,hostSnapshot,now=Date.now(),{transportEvidence=null}={}){
@@ -363,7 +365,7 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
    const good=object(v)&&Number.isSafeInteger(v.at)&&v.at>0&&v.at<=now&&
     ['OK','FAILED'].includes(v.outcome)&&((v.outcome==='FAILED')===active)&&
     (!active||(object(a)&&a.lastSeen===v.at));
-   const outcome=good?v.outcome:active?'FAILED':'UNKNOWN';
+   const outcome=good?(v.outcome==='OK'&&now-v.at>WINDOW_MS?'UNKNOWN':v.outcome):active?'FAILED':'UNVERIFIED';
    if(!good)invalid++;
    if(!hosts.has(host))hosts.set(host,[]);
    hosts.get(host).push(outcome);
