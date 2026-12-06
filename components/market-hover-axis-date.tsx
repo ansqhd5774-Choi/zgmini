@@ -10,7 +10,7 @@ function useHoverDate({heldDate,suppressHover,numericAxis}:HoverProps){
  const coordinate=useActiveTooltipCoordinate();
  const plot=usePlotArea();
  const width=useChartWidth();
- const scale=useXAxisScale();
+ const scale=useXAxisScale(0);
  const raw=heldDate??(!suppressHover&&active&&typeof label==='string'?label:null);
  const date=cnnUsMultiDayTooltipDate(raw);
  const x=heldDate?scale?.(numericAxis?Date.parse(heldDate):heldDate):coordinate?.x;
