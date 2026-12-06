@@ -32,13 +32,13 @@ export async function verifyEtfCalendar(browser,base){
    await multiRoot.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:20000});
    try{await page.waitForFunction(()=>{
     const root=document.querySelector('[data-testid="nasdaq-fear-greed-panel"] .zg-sector-chart-plot');
-    return root?.querySelectorAll('path[data-market-calendar-observed]').length===2
-      &&root?.querySelectorAll('path[data-market-calendar-retention]').length>=2;
+    return root?.querySelector('g[data-market-calendar-geometry="true"]')!==null;
    },undefined,{timeout:20000});}catch(error){
     console.log('ETF_MULTI_MARKET_DIAGNOSTIC '+JSON.stringify(await page.evaluate(()=>{
      const panel=document.querySelector('[data-testid="nasdaq-fear-greed-panel"]');
      const root=panel?.querySelector('.zg-sector-chart-plot');
-     return {selected:[...document.querySelectorAll('[data-us-market]')].map(n=>({market:n.getAttribute('data-us-market'),pressed:n.getAttribute('aria-pressed')})),panel:!!panel,plot:!!root,text:root?.textContent?.slice(0,500),svg:!!root?.querySelector('svg.recharts-surface'),observed:root?.querySelectorAll('path[data-market-calendar-observed]').length??-1,retained:root?.querySelectorAll('path[data-market-calendar-retention]').length??-1,paths:root?[...root.querySelectorAll('path')].map(p=>({cls:p.getAttribute('class'),observed:p.getAttribute('data-market-calendar-observed'),retained:p.getAttribute('data-market-calendar-retention')})).slice(-15):[]};
+     const geometry=root?.querySelector('g[data-market-calendar-geometry="true"]');
+     return {selected:[...document.querySelectorAll('[data-us-market]')].map(n=>({market:n.getAttribute('data-us-market'),pressed:n.getAttribute('aria-pressed')})),panel:!!panel,plot:!!root,calendarMode:root?.getAttribute('data-market-calendar-mode'),text:root?.textContent?.slice(0,500),svg:!!root?.querySelector('svg.recharts-surface'),geometry:geometry?{xScale:geometry.getAttribute('data-x-scale'),yScale:geometry.getAttribute('data-y-scale'),observedSeries:geometry.getAttribute('data-observed-series'),retentionSeries:geometry.getAttribute('data-retention-series'),scaleRange:geometry.getAttribute('data-scale-range')}:null,observed:root?.querySelectorAll('path[data-market-calendar-observed]').length??-1,retained:root?.querySelectorAll('path[data-market-calendar-retention]').length??-1};
     })));
     throw error;
    }
@@ -46,6 +46,11 @@ export async function verifyEtfCalendar(browser,base){
     observed:[...root.querySelectorAll('path[data-market-calendar-observed]')].map(path=>({market:path.getAttribute('data-market-calendar-observed'),d:path.getAttribute('d')??''})),
     retained:[...root.querySelectorAll('path[data-market-calendar-retention]')].map(path=>({market:path.getAttribute('data-market-calendar-retention'),d:path.getAttribute('d')??''})),
    }));
+   const geometry=await multiRoot.locator('g[data-market-calendar-geometry="true"]').evaluate(node=>({xScale:node.getAttribute('data-x-scale'),yScale:node.getAttribute('data-y-scale'),observedSeries:Number(node.getAttribute('data-observed-series')),retentionSeries:Number(node.getAttribute('data-retention-series')),scaleRange:node.getAttribute('data-scale-range')}));
+   assert.equal(geometry.xScale,'true','numeric X scale is available');
+   assert.equal(geometry.yScale,'true','Y scale is available');
+   assert.equal(geometry.observedSeries,2,'each selected ETF has observed geometry');
+   assert.equal(geometry.retentionSeries,2,'each selected ETF has retained geometry');
    assert.deepEqual(overlay.observed.map(item=>item.market).sort(),['nasdaq','russell']);
    for(const item of overlay.observed){
     assert.ok(item.d.startsWith('M')&&item.d.includes('L')&&!/NaN|Infinity/.test(item.d),item.market+' observed SVG path has finite line geometry');
