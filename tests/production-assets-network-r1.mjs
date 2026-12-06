@@ -63,15 +63,29 @@ try{
     const result={viewport:viewport.width+'x'+viewport.height,api:null,http:null,checkedAt:null,popup:[],status:'UNVERIFIED'};
     try{
      if(healthRead)await healthRead;
-     const button=page.locator('.zg-collection-health>button');
-     await button.click({timeout:5000});
-     const popup=page.locator('#zg-collection-health-popup');
-     await popup.waitFor({state:'visible',timeout:5000});
-     result.popup=await popup.locator('span,time').allTextContents();
-     if(healthRead)await healthRead;
      if(healthResponse)Object.assign(result,healthResponse);
+     const button=page.locator('.zg-collection-health>button').first();
+     // Capture the API even if interaction is blocked on a detail route.
+     // A fixed same-origin read is a public aggregate only, not a provider call.
+     if(!healthResponse){
+      const response=await context.request.get(ORIGIN+'/api/api-connection-health',{timeout:10000,maxRetries:0});
+      const v=await response.json();
+      Object.assign(result,{httpStatus:response.status(),api:safeLine(v.api),http:safeLine(v.http),checkedAt:typeof v.checkedAt==='string'?v.checkedAt:null});
+     }
+     result.buttonLabel=await button.getAttribute('aria-label',{timeout:5000});
+     result.buttonVisible=await button.isVisible();
+     const popup=page.locator('#zg-collection-health-popup');
+     // Desktop pointer-enter already opens the popup; clicking immediately
+     // afterwards may close it. Keyboard focus is the supported alternative.
+     if(result.buttonVisible){
+      await button.focus({timeout:5000});
+      if(!await popup.isVisible())await button.press('Enter',{timeout:5000});
+      await popup.waitFor({state:'visible',timeout:5000});
+      result.popup=await popup.locator('span,time').allTextContents();
+     }
      if(result.httpStatus===200&&result.api&&result.http&&result.popup.includes('API : '+healthLabel(result.api))&&result.popup.includes('HTTP : '+healthLabel(result.http)))result.status='MATCH';
-    }catch(e){result.error=String(e.message).slice(0,180);}
+     else if(result.httpStatus===200&&result.api&&result.http)result.status='API_ONLY';
+    }catch(e){result.error=String(e.message).slice(0,180);if(result.httpStatus===200&&result.api&&result.http)result.status='API_ONLY';}
     healthReports.push(result);
     console.log('PRODUCTION_CONNECTION_HEALTH_1980 '+JSON.stringify(result));
    }
