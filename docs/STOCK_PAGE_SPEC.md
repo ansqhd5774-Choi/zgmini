@@ -295,6 +295,10 @@ Main 최신 cf0684585bab3c1b4ef84605234c36accb2be631, 연구 branch codex/stock-
 
 [#6093](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6093) request pc-1883-ionq-supplemental-integration-20261206-01, exact source above, hash-bound retained three inputs, readPaths=[], timeout60, each metric length15 finite value check. 실제 PC receipt 미확인 전 PASS 주장 금지. 통합 후보만 구현, canonical remote parser, dynamic current archive extraction, exact CAS Writer/Reader, key occupancy and actual operation still pending. No provider/DB/Writer/schedule/UI writes. Additional75%, overall30% verified floor. Next #6093 result exact recovery, then actual production parser + isolated Writer implementation with shared current archive source and strict preimage CAS/readback; do not reuse fixed retained input as ongoing source. Existing main divergence verify before PR; no unrelated changes. 
 
+## D125 — 통합 SEC 자료 실제 Node 검증 완료 (2026-12-06 KST)
+
+[#6093 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6093#issuecomment-7454099231), request pc-1883-ionq-supplemental-integration-20261206-01, source e0502bf81c808d1273463973f3ba83c35e795291, result SHA256 215a328fc912e24ef4c9d44440633efa1ea00c668d7a01e9472bda82b39fcb40, private blob 983ffcb2d06f0bf92aa176a83bcf82418fa0ca08 exact. Four checks15/15 each; 83 direct +30 supporting =113 input observations, 7 series, 25392 serialized chars, 60/60 derived exact value/reason/source tuple comparison against #6088/#6089 actual receipts. providerCalls0 operationalWrites0 publicationAllowed=false. #6093 execution scope complete, no replay. Additional75%, overall30% verified floor. Next production canonical parser and dynamic source preparation (not fixed-date retained receipts), integrate isolated Writer/Reader with actual CAS/readback and fixture tests; no publication before contract and integration checks. Existing 12-series key remains unchanged; Main moved independently, compare before branch promotion. Production key occupancy and UI/actual DB effects still unverified. Existing SEC guard #5974 separate.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
