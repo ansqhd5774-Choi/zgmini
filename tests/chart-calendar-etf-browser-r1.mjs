@@ -77,7 +77,7 @@ export async function verifyEtfCalendar(browser,base){
    const plot=multiRoot;
    const bounds=await plot.boundingBox();
    assert.ok(bounds&&bounds.width>0&&bounds.height>0,'multi-market plot has pointer surface');
-   await page.mouse.move(bounds.x+bounds.width*.72,bounds.y+bounds.height*.52);
+   await page.mouse.move(bounds.x+bounds.width*.58,bounds.y+bounds.height*.52);
    await multiRoot.locator('[data-testid="market-hover-axis-date"]').waitFor({state:'visible',timeout:5000});
    console.log('ETF_MULTI_MARKET_CALENDAR_BROWSER '+JSON.stringify({width,markets:overlay.observed.map(item=>item.market),observedPaths:overlay.observed.map(item=>({market:item.market,subpaths:(item.d.match(/M/g)??[]).length})),retentionMarkets:[...new Set(overlay.retained.map(item=>item.market))],hoverDate:true}));
    assert.deepEqual(errors,[]);
