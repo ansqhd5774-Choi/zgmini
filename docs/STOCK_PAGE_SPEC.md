@@ -263,6 +263,12 @@ Main 51f27d954c1a8dd8aba0794c6be4271ebc653ec1 유지. Production SEO Health run4
 
 D117 기록 직후 동일 exact Main 51f27d954c1a8dd8aba0794c6be4271ebc653ec1 push workflow 재관측: Node47622237007, CodeQL47622236958, Secret47622236923, IndexNow47622236950, Production SEO Health47622236955 모두 completed/success 5/5. D117 실제 Cloudflare/SEO 검사 증거 유지. 실패0, 실행중0. PR/CI/공식 배포검사 완료; 실제 IONQ 화면 검증과 active Version ID 미확인으로 TTM75%, 전체30% 확인 하한 유지. 이미 확인한 CI·동일 SUMMARY_ONLY·실자료 재계산 반복 금지. 다음 독립 미개발 메뉴 진행 및 기존 유효 화면 검증 경로 이용. 공급자 호출/운영 쓰기/새 배포 없음.
 
+## D119 — SEC 추가 재무·경쟁력 자료 확보 연구 (2026-12-06 KST)
+
+D118 완료 TTM/기술적 연구 재실행 금지. 추가 후보 5종: 연구개발비 ResearchAndDevelopmentExpense(분기/연간), 유형자산 취득 지출 PaymentsToAcquirePropertyPlantAndEquipment(연초누적/연간), 유동자산 AssetsCurrent 및 유동부채 LiabilitiesCurrent(결산일), 주식기준보상 ShareBasedCompensation(연초누적/연간). 기존 현금흐름/매출과 연결 가능한 FCF·유동비율·R&D 집약도 등의 자료 후보이며 산식/평가 점수/UI 최종 확정 아님. Main 51f27d954c1a8dd8aba0794c6be4271ebc653ec1 기반 별도 branch codex/stock-ionq-fundamentals-20261206, scripts/research/ionq-fundamental-fields.mjs commit 813476796252d1caa3f5be8f2d1746f21194c9d5 blob 82d092bb493c63a0af448b6795b20989c100905f. 기존 archive index/CRC/CIK reader 및 최신 filing anchor 재사용, IONQ 하나만 decode, 기존 다른 종목 수집 없음. 정확 태그/USD/공시 accession/date/form/기간/양수 또는 0 안전 정수, 충돌·미보고 null. 역사 distinct start/end 기간 개수는 availability 진단이며 유효 연속 차트 건수 아님. V8 fixture11/11 PASS(기간·출처·충돌·음수·미래공시·no writes).
+
+[#6086](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6086) request pc-1883-ionq-fundamentals-20261206-01, same source SHA, only readPaths pc-writer/manual-input/e1-r5/incoming/companyfacts.zip (기존 #5840 verified), timeout120, fields length5 finite markers available/historicalPeriods. 실행 검사가 PASS여도 available=0 가능, 상세 원본 회수 전 실제 자료 확보 주장 금지. 기존 #5974 SEC 신규 호출 차단과 독립 저장자료 읽기만, 공급자 호출/운영 쓰기/Writer/예약/배포 0. 추가 자료 연구 25%(정의 및 코드/fixture, 실자료 미확인), 전체30% 확인 하한. 다음 #6086 실제 receipt/보호 원본 5종 확보 상태 대조, 유효 항목에 한해서 기존 SEC 출처 및 기간 정합성 확인 후 상세 계약 설계. 미확정 표시/점수 임의 확정 금지.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
