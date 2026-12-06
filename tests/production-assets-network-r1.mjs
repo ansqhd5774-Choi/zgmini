@@ -103,11 +103,11 @@ try{
      assert.equal(state.text,expectedState);assert.equal(state.lines,1,'gauge state must occupy a single line');
      observation.restoredGaugeState=state;
      const scoreNode=hero.locator('.cnn-spectrum-center .cnn-score-value');
-     const mainLine=hero.locator('.fg-chart-slot path.recharts-line-curve');
+     const mainLine=hero.locator('.fg-chart-slot path.recharts-area-curve');
      await mainLine.first().waitFor({state:'visible',timeout:30000});
      await page.waitForFunction(expected=>{
       const root=document.querySelector('[data-testid="economic-consumption-hero"]');
-      const score=root?.querySelector('.cnn-spectrum-center .cnn-score-value'),line=root?.querySelector('.fg-chart-slot path.recharts-line-curve');
+      const score=root?.querySelector('.cnn-spectrum-center .cnn-score-value'),line=root?.querySelector('.fg-chart-slot path.recharts-area-curve');
       return score&&line&&getComputedStyle(score).color===expected&&getComputedStyle(line).stroke===expected;
      },expectedColor,{timeout:30000});
      const scoreColor=await scoreNode.evaluate(el=>getComputedStyle(el).color);
