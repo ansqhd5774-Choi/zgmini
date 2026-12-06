@@ -3,7 +3,7 @@ import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {useStoredIndex} from './use-stored-index';
 import {ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
-import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot,useXAxisScale,useYAxisScale,usePlotArea} from 'recharts';
+import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot,useXAxisScale,useYAxisScale} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import ChartExtremumPoint from './chart-extremum-point';
 import ChartInspectionObserver,{type ChartInspectionHandler} from './chart-inspection-observer';
@@ -48,14 +48,17 @@ type CalendarRetention=Record<string,Array<{from:{date:string;score:number};to:{
 
 // Recharts owns the plot scales; one SVG path per market keeps geometry separate
 // from observation rows and preserves explicit null breaks.
-function MultiMarketCalendarGeometry({rows,series,retentionBySeries}:{rows:ChartInputRow[];series:readonly SentimentSeries[];retentionBySeries:CalendarRetention}){
- const xScale=useXAxisScale(0),yScale=useYAxisScale(0),plotArea=usePlotArea(),rawClipId=useId();
+function MultiMarketCalendarGeometry({rows,series,retentionBySeries,timeAxis}:{rows:ChartInputRow[];series:readonly SentimentSeries[];retentionBySeries:CalendarRetention;timeAxis:CalendarAxis}){
+ const xScale=useXAxisScale(0),yScale=useYAxisScale(0),rawClipId=useId();
  const clipId=rawClipId.replace(/[^a-zA-Z0-9_-]/g,'');
- if(!xScale||!yScale||!plotArea)return <g data-market-calendar-geometry="true" data-x-scale={Boolean(xScale)} data-y-scale={Boolean(yScale)} data-observed-series="0" data-retention-series="0"/>;
- const {x,y,width,height}=plotArea;
- if(![x,y,width,height].every(Number.isFinite)||width<=0||height<=0)
+ if(!xScale||!yScale)return <g data-market-calendar-geometry="true" data-x-scale={Boolean(xScale)} data-y-scale={Boolean(yScale)} data-observed-series="0" data-retention-series="0"/>;
+ // Recharts exposes mapped scale functions rather than the underlying d3 scale.
+ // Map the configured domain endpoints and score bounds to recover the plot rect.
+ const xRange=[xScale(timeAxis.domain[0]),xScale(timeAxis.domain[1])];
+ const yRange=[yScale(0),yScale(100)];
+ if(![...xRange,...yRange].every(Number.isFinite))
   return <g data-market-calendar-geometry="true" data-x-scale="true" data-y-scale="true" data-scale-range="invalid"/>;
- const clipArea={x,y,width,height};
+ const clipArea={x:Math.min(...xRange),y:Math.min(...yRange),width:Math.abs(xRange[1]-xRange[0]),height:Math.abs(yRange[1]-yRange[0])};
  const observed=series.map(item=>{
   const segments=marketObservedSegments(rows,item.id),parts:string[]=[];let previousEnd:string|null=null;
   for(const segment of segments){
@@ -285,7 +288,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
       <Line key={sector.id+'-solid'} dataKey={sector.id+'__solid'} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeOpacity={calendarMode?0:1} strokeWidth={2} dot={false} activeDot={calendarMode?false:{r:4}} connectNulls={false} isAnimationActive={false}/>,
       <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={sector.name} stroke={sector.color} strokeDasharray="4 5" hide={hidden.has(sector.id)} strokeOpacity={calendarMode?0:1} strokeWidth={2} dot={false} activeDot={calendarMode?false:{r:4}} connectNulls={false} isAnimationActive={false}/>
      ]:<Line key={sector.id} dataKey={sector.id} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeOpacity={calendarMode?0:1} strokeWidth={2} dot={false} activeDot={calendarMode?false:{r:4}} connectNulls={embeddedMarket} isAnimationActive={false}/>)} 
-     {calendarMode&&<MultiMarketCalendarGeometry rows={visibleRows} series={shownSeries} retentionBySeries={calendarRetentionBySeries??{}}/>}
+     {calendarMode&&<MultiMarketCalendarGeometry rows={visibleRows} series={shownSeries} retentionBySeries={calendarRetentionBySeries??{}} timeAxis={calendarTimeAxis!}/>}
      {extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={point.date} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={visibleRows.map(p=>({x:p.date,value:typeof p[shownSeries[0].id]==='number'?Number(p[shownSeries[0].id]):null}))} count={visibleRows.length} color={shownSeries[0].color}/>}/>)}
      {heldRow&&<ReferenceLine x={calendarMode?Date.parse(heldRow.date):heldRow.date} stroke="#cbd5e1" strokeDasharray="3 3"/>}
      {heldRow&&shownSeries.map(s=>typeof heldRow[s.id]==='number'?<ReferenceDot key={'held-'+s.id} x={heldRow.date} y={Number(heldRow[s.id])} r={4} fill={s.color} stroke="#fff" ifOverflow="visible"/>:null)}
