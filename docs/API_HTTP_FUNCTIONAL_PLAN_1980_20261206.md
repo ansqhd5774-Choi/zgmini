@@ -189,3 +189,55 @@ Reclassify:
 The current source path (`local-cycle.mjs --cnn-minute` → `collect-local.mjs --cnn-minute` → `run-local.mjs --cnn-minute --publish`) still needs the next valid market-window run receipt to demonstrate an end-to-end fresh observation and publication. This is a positive validation checkpoint, not a weekend incident.
 
 This correction supersedes any inference in 6-D or the initial 2026-12-07 progress note that recentTenMinutesCount=0 is itself evidence of a current CNN collection defect.
+
+
+## 7. Corrected runtime classification and count safety (2026-12-07 review)
+
+### 7-A. Actual CNN Task observation — separate market freshness from task execution
+
+Read-only operating evidence: [#6201](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6201), run `47665347863`, observed at `2026-12-06T15:12:03.330Z` (Sunday U.S. market date / 2026-12-07 00:12 KST).
+- CNN-Minute: enabled=true, Ready, 60-second repetition, lastRunUtc `2026-12-06T15:12:01Z`, lastTaskResult=1, actionKind=SCRIPT_HOST, cnnMinuteLiteral=false, infoAvailable=true.
+- CNN HTTP-check history: 526/526 VERIFIED with HTTP 200, 0 HTTP 429, 0 HTTP 5xx, 0 fetch failures; most recent persisted check `2026-12-05T08:57:15.400Z`. This is historical HTTP-check evidence, not the result of the final 12/6 task execution.
+- Task Scheduler operational event channel 322 is disabled; ignored-launch count is null (unknown), not zero. The result does not expose the exact installed action arguments or launcher path.
+- The actual market data observation window was closed on Sunday. No new market score point over the weekend is EXPECTED and must not be counted as a provider outage, missed market publication, or stale-feed incident. Preserve the last valid value.
+
+**Separate unresolved fact:** `lastTaskResult=1` is a non-zero Task Scheduler result for the most recent task execution. It is not itself proof of an HTTP/API failure, but it is also not a successful task completion. The actual child receipt and exact installed action are missing. Thus record:
+- market freshness during closed market: EXPECTED / NOT AN INCIDENT;
+- historical HTTP sample: 526/526 VERIFIED/200 for the recorded sample;
+- most recent task execution outcome: NONZERO / ROOT CAUSE UNKNOWN;
+- current provider transport state after the last recorded check: UNKNOWN until an exact run receipt is obtained.
+
+The CNN source path in current code is `local-cycle.mjs --cnn-minute --publish` → `collect-local.mjs --cnn-minute` → `refreshPublicFeeds` / `observeCnnCollector` → `run-local.mjs --cnn-minute --publish` → local saved archive/current publication → D1 CAS/readback. The minute collector attempts the existing CNN graph source when due; it records the actual HTTP outcome separately from whether the source has published a new observation. An unchanged weekend source observation may leave the prior verified point in place. This is not an HTTP failure. A source regression or collection gap is a separate application-level outcome; a valid stored output can still be published.
+
+In the current code, the final child may still exit 1 when its final cycle/publication receipt is not exactly VERIFIED. The code offers multiple possible causes (collection outcome unknown/not verified, publication outcome unknown/not verified, archive backlog/conflict, etc.). Without the child receipt, no one cause may be declared. The Task action is only known as SCRIPT_HOST and the fixed event log is disabled.
+
+Read-only source checks are now submitted:
+- [#6206 CNN sidecar Git predicates](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6206), run `47667985457`;
+- [#6207 CNN sidecar static guard](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6207), run `47667990084`.
+At the time of this update, both operating snapshots are still in progress; no result has been claimed. These are source/guard checks, not task reruns or provider calls.
+
+A source-level publication classification issue was also found: `publishCnnCurrent` can return `REMOTE_NEWER_PRESERVED` after validating and preserving a newer D1 row, while `publishCnnMinute` only accepts exact `VERIFIED` statuses and maps the preserved-newer outcome to `PARTIAL`; `run-local.mjs` then sets exit code 1 for any non-VERIFIED publication receipt. This is a reproducible source-level mismatch, **not yet proven to be the cause of the observed 12/6 Task result**. It is tracked separately in [#2060](https://github.com/ansqhd5774-Choi/zgmini/issues/2060), with tests/readback required before any operational deployment.
+
+### 7-B. #2039 aggregation correction — never call PARTIAL FAILED
+
+The existing candidate model used to merge `PARTIAL` into public `failed` because the current public schema has no partial field. This is ambiguous and could make a partial input appear to users as a transport outage.
+
+Corrected in the #2039 work branch:
+- `PARTIAL` stays separate from `FAILED` in internal API and HTTP counts.
+- When any active source is PARTIAL, the current public `normal/failed/unknown/total` schema cannot represent the state unambiguously; `publicCounts=null` and `publicCountsSuppressedReason=PARTIAL_NOT_REPRESENTABLE_IN_CURRENT_PUBLIC_SCHEMA`.
+- No partial source is silently counted as a transport failure or unknown.
+- Once the public schema/UI explicitly supports PARTIAL, a separate field can be added with backward-compatible rendering. Until then do not publish misleading counts.
+
+Regression test now asserts that a PARTIAL HTTP source leaves FAILED at 0 and suppresses the public count rather than appearing as FAILED. Exact-HEAD CI remains the acceptance gate.
+
+### 7-C. Counting and fault rules from now on
+
+1. Market closure/holiday: no new market point is expected; retain last valid point and suspend source-data freshness failure until the next scheduled market/source publication window.
+2. HTTP health-check history: count only the observed attempts and their actual HTTP outcome. Never treat historical HTTP 200 as proof of a later run.
+3. Task last result: scheduler/process outcome only; 0, non-zero, or running sentinel must be interpreted separately from provider transport and data publication.
+4. Provider transport: only exact HTTP/network/timeout/quota evidence for the mapped host/path.
+5. Functional output: require exact run receipt through parse/store/calculation/D1/public API as applicable.
+6. Unknown: absent receipt, disabled event logging, unlinked host/role, or expired evidence stays UNKNOWN; never zero-fill or classify as failed without proof.
+7. Cross-method totals: count mixed providers once in each API/HTTP view and once in unique-host union.
+
+No Task, schedule, provider, SQLite, D1, source archive or production UI was changed by this review. No provider calls or data backfills were made.
