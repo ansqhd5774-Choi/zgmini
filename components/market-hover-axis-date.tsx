@@ -3,8 +3,8 @@ import {Text,useActiveTooltipCoordinate,useActiveTooltipLabel,useIsTooltipActive
 import {cnnUsMultiDayTooltipDate} from '../lib/cnn-tooltip-calendar-date-r1.mjs';
 import {hoverAxisDatePlacement,overlapsHoverAxisDate} from '../lib/market-hover-axis-layout.mjs';
 
-type HoverProps={heldDate?:string|null;suppressHover?:boolean};
-function useHoverDate({heldDate,suppressHover}:HoverProps){
+type HoverProps={heldDate?:string|null;suppressHover?:boolean;numericAxis?:boolean};
+function useHoverDate({heldDate,suppressHover,numericAxis}:HoverProps){
  const active=useIsTooltipActive();
  const label=useActiveTooltipLabel();
  const coordinate=useActiveTooltipCoordinate();
@@ -13,7 +13,7 @@ function useHoverDate({heldDate,suppressHover}:HoverProps){
  const scale=useXAxisScale();
  const raw=heldDate??(!suppressHover&&active&&typeof label==='string'?label:null);
  const date=cnnUsMultiDayTooltipDate(raw);
- const x=heldDate?scale?.(heldDate):coordinate?.x;
+ const x=heldDate?scale?.(numericAxis?Date.parse(heldDate):heldDate):coordinate?.x;
  const placement=raw&&plot?hoverAxisDatePlacement(x,width,date):null;
  return placement&&plot?{date,placement,y:plot.y+plot.height+5}:null;
 }

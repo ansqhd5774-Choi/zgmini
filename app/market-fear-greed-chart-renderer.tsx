@@ -1,8 +1,9 @@
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import {fearGreedStateColor} from '../lib/fear-greed-state-color.mjs';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
+import {validChartRetention, inspectTimeAxisPoint, timeAxisInspectionRows} from '../lib/chart-time-axis-retention-r1.mjs';
 import {placeSectorHeldTooltip} from '../lib/sector-tooltip-position.mjs';
 import ChartExtremumPoint from '../components/chart-extremum-point';
 import ChartInspectionObserver,{type ChartInspectionHandler} from '../components/chart-inspection-observer';
@@ -20,7 +21,7 @@ import {
 } from 'recharts';
 
 import {MarketChartAnimationContext} from './market-chart-animation-context';
-import type {MarketFearGreedChartPoint,MarketFearGreedChartValidPoint,MarketObservedRange,MarketChartTimeAxis} from './market-fear-greed-chart';
+import type {MarketFearGreedChartPoint,MarketFearGreedChartValidPoint,MarketObservedRange,MarketChartTimeAxis,MarketRetentionSegment} from './market-fear-greed-chart';
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(false);
@@ -59,6 +60,8 @@ export function MarketFearGreedChart({
   marketScoreBands = false,
   observedRanges = [],
   timeAxis,
+  retentionSegments,
+  calendarAxisInspection=false,
   showLatestPointTouchTooltip = false,
   showIsolatedPoints = false,
   hideLatestPointMarker = false,
@@ -84,6 +87,8 @@ export function MarketFearGreedChart({
   marketScoreBands?: boolean;
   observedRanges?: MarketObservedRange[];
   timeAxis?: MarketChartTimeAxis;
+  retentionSegments?: MarketRetentionSegment[];
+  calendarAxisInspection?: boolean;
   showLatestPointTouchTooltip?: boolean;
   showIsolatedPoints?: boolean;
   hideLatestPointMarker?: boolean;
@@ -99,25 +104,35 @@ export function MarketFearGreedChart({
   const inspectionPointer=useRef<number|null>(null);
   const [heldTouch,setHeldTouch]=useState<{point:MarketFearGreedChartPoint;x:number;y:number}|null>(null);
   const touchInspecting=heldTouch!==null;
-  const dateAxis=axisDateOnly&&!timeAxis&&!compact;
+  const numericInspection=Boolean(timeAxis&&calendarAxisInspection);
+  const canInspect=!timeAxis||numericInspection;
+  const dateAxis=axisDateOnly&&canInspect&&!compact;
+  const [numericMouseDate,setNumericMouseDate]=useState<string|null>(null);
+  const acceptedRetention=useMemo(()=>validChartRetention(timeAxis?.domain,retentionSegments),[timeAxis,retentionSegments]);
+  const inspectionRows=useMemo(()=>numericInspection?timeAxisInspectionRows(data):[],[numericInspection,data]);
   // Recharts retains its raw touch tooltip state after touchend. Only a real
   // mouse movement may re-enable hover after a held touch is released.
   const [mouseHover,setMouseHover]=useState(false);
-  const hoverAxisProps={heldDate:heldTouch?.point.date??null,suppressHover:touchReleased||!mouseHover};
+  const hoverAxisProps={heldDate:heldTouch?.point.date??(numericInspection?numericMouseDate:null),suppressHover:numericInspection||touchReleased||!mouseHover,numericAxis:numericInspection};
   // Use the same categorical-slot mapping as the embedded multi-market chart.
   // A rect in SVG defs has no rendered CSS box. Use its SVG coordinates
   // relative to the real surface, with the same margin fallback as sector.
-  const inspectTouch=(clientX:number,clientY:number,element:HTMLDivElement)=>{
-    if(!onInspectPoint||timeAxis)return;
+  const inspectPoint=(clientX:number,element:HTMLDivElement)=>{
+    if(!canInspect)return null;
     const surface=element.querySelector<SVGSVGElement>('.recharts-surface');
     const bounds=surface?.getBoundingClientRect();
-    if(!surface||!bounds||bounds.width<=0)return;
+    if(!surface||!bounds||bounds.width<=0)return null;
     const clip=surface.querySelector('defs clipPath rect');
     const scale=bounds.width/(surface.viewBox.baseVal.width||bounds.width);
     const left=clip?Number(clip.getAttribute('x'))*scale:(mobileAxisRight?8:28);
     const width=clip?Number(clip.getAttribute('width'))*scale:bounds.width-left-(mobileAxisRight?34:14);
+    if(numericInspection&&timeAxis)return inspectTimeAxisPoint(inspectionRows,timeAxis.domain,acceptedRetention,clientX,bounds.left+left,width) as MarketFearGreedChartPoint|null;
     const index=clampedChartIndex(clientX,bounds.left+left,width,data.length);
-    const point=index===null?null:data[index];
+    return index===null?null:data[index];
+  };
+  const inspectTouch=(clientX:number,clientY:number,element:HTMLDivElement)=>{
+    if(!onInspectPoint||!canInspect)return;
+    const point=inspectPoint(clientX,element);
     if(!point){setHeldTouch(null);onInspectPoint(null);return;}
     const box=element.getBoundingClientRect();
     const position=placeSectorHeldTooltip({pointerX:clientX-box.left,pointerY:clientY-box.top,plotWidth:box.width,plotHeight:box.height,tooltipWidth:112,tooltipHeight:56});
@@ -147,24 +162,25 @@ export function MarketFearGreedChart({
   const chartX=(date:string)=>timeAxis?Date.parse(date):date;
   const chartData=timeAxis?data.map(point=>({...point,chartTime:Date.parse(point.date)})):data;
 
-  if (data.length === 0 || (!compact && !showIsolatedPoints && data.length === 1)) {
+  if (!acceptedRetention.length&&(data.length === 0 || (!compact && !showIsolatedPoints && data.length === 1))) {
     return <div className="cnn-chart-empty"><CircleAlert size={18}/><span>{emptyLabel}</span></div>;
   }
 
   return <div
     className="cnn-history-chart-hitbox"
-    style={onInspectPoint&&!timeAxis?{position:showLatestPointTouchTooltip?'relative':undefined,touchAction:'pan-y'}:showLatestPointTouchTooltip?{position:'relative'}:undefined}
+    style={onInspectPoint&&canInspect?{position:showLatestPointTouchTooltip?'relative':undefined,touchAction:'pan-y'}:showLatestPointTouchTooltip?{position:'relative'}:undefined}
     onMouseDown={event=>event.preventDefault()}
-    onMouseLeave={onInspectPoint?()=>{if(inspectionPointer.current===null){if(dateAxis)setMouseHover(false);onInspectPoint(null);}}:undefined}
-    onPointerDownCapture={onInspectPoint&&!timeAxis?event=>{
+    onMouseLeave={onInspectPoint||numericInspection?()=>{if(inspectionPointer.current===null){if(dateAxis)setMouseHover(false);if(numericInspection)setNumericMouseDate(null);onInspectPoint?.(null);}}:undefined}
+    onPointerDownCapture={onInspectPoint&&canInspect?event=>{
       if(event.pointerType!=='touch')return;
       inspectionPointer.current=event.pointerId;
       if(dateAxis)setMouseHover(false);
       setTouchReleased(false);
+      if(numericInspection)setNumericMouseDate(null);
       setLatestTouched(false);
       inspectTouch(event.clientX,event.clientY,event.currentTarget);
     }:undefined}
-    onPointerMoveCapture={onInspectPoint&&!timeAxis?event=>{
+    onPointerMoveCapture={onInspectPoint&&canInspect?event=>{
       if(inspectionPointer.current===event.pointerId)inspectTouch(event.clientX,event.clientY,event.currentTarget);
     }:undefined}
     onPointerUpCapture={onInspectPoint?event=>{if(inspectionPointer.current===event.pointerId)releaseInspection();}:undefined}
@@ -200,10 +216,15 @@ export function MarketFearGreedChart({
     onTouchCancel={() => {releaseInspection();touchOrigin.current=null;setTouchReleased(true);if(dateAxis)setMouseHover(false);setLatestTouched(false);onInspectPoint?.(null);}}
     onPointerMove={event => {
       if(event.pointerType!=='mouse')return;
-      if(dateAxis){
+      if(dateAxis||numericInspection){
         const source=(event.nativeEvent as PointerEvent&{sourceCapabilities?:{firesTouchEvents?:boolean}}).sourceCapabilities;
         if(source?.firesTouchEvents||inspectionPointer.current!==null||touchOrigin.current)return;
         setMouseHover(true);
+      }
+      if(numericInspection){
+        const point=inspectPoint(event.clientX,event.currentTarget);
+        setNumericMouseDate(point?.date??null);
+        onInspectPoint?.(point?{date:point.date,score:point.score}:null);
       }
       setTouchReleased(false);
     }}
@@ -233,7 +254,7 @@ export function MarketFearGreedChart({
         tickLine={false}
         tickMargin={5}
         tickFormatter={(value) => timeAxis?timeAxis.labels.get(Number(value))??'':axisLabels.get(String(value))??''}
-        tick={dateAxis?<MarketHoverAxisTick {...hoverAxisProps} formatTick={value=>axisLabels.get(value)??''}/>: { fill: 'var(--zg-text-meta,#a8bcd0)', fontSize: 9 }}
+        tick={dateAxis?<MarketHoverAxisTick {...hoverAxisProps} formatTick={value=>timeAxis?timeAxis.labels.get(Number(value))??'':axisLabels.get(value)??''}/>: { fill: 'var(--zg-text-meta,#a8bcd0)', fontSize: 9 }}
       />
       {compact ? <YAxis orientation={mobileAxisRight?"right":"left"}
         hide
@@ -292,16 +313,17 @@ export function MarketFearGreedChart({
         isAnimationActive="auto"
         cursor={{ stroke: 'var(--zg-chart-crosshair,#aab2bc)', strokeDasharray: '3 4' }}
         content={({ active, payload: tooltipPayload, label: tooltipLabel }) => {
-          if (touchReleased || touchInspecting || (dateAxis&&!mouseHover) || !active || !tooltipPayload?.length) return onInspectPoint&&!touchInspecting?<ChartInspectionObserver date={null} onInspectPoint={onInspectPoint}/>:null;
+          if (touchReleased || touchInspecting || (dateAxis&&!mouseHover) || (numericInspection&&!numericMouseDate) || !active || !tooltipPayload?.length) return onInspectPoint&&!numericInspection&&!touchInspecting?<ChartInspectionObserver date={null} onInspectPoint={onInspectPoint}/>:null;
           const rawTooltipValue = tooltipPayload[0]?.value;
           const tooltipValue = typeof rawTooltipValue === 'number' && Number.isFinite(rawTooltipValue)
             ? rawTooltipValue
             : null;
           const sourceLabel=timeAxis&&typeof tooltipPayload[0]?.payload?.date==='string'
             ? tooltipPayload[0].payload.date : String(tooltipLabel);
+          if(numericInspection&&sourceLabel!==numericMouseDate)return null;
           const observedRange=rangeByDate.get(sourceLabel);
           return <>
-            {onInspectPoint&&!touchInspecting&&<ChartInspectionObserver date={sourceLabel} score={tooltipValue} onInspectPoint={onInspectPoint}/>}
+            {onInspectPoint&&!numericInspection&&!touchInspecting&&<ChartInspectionObserver date={sourceLabel} score={tooltipValue} onInspectPoint={onInspectPoint}/>}
             {!dateAxis&&<div className="cnn-history-tooltip">
             <span>{formatTooltipLabel(sourceLabel)}</span>
             <strong style={{color:marketScoreBands?(tooltipValue===null?'#94a3b8':tooltipValue<25?'#ef4444':tooltipValue<40?'#f59e0b':tooltipValue<60?'#94a3b8':tooltipValue<75?'#22c55e':'#10b981'):fearGreedStateColor(tooltipValue===null?'확인 불가':tooltipValue<45?'공포':tooltipValue<=55?'중립':'탐욕')}}>{tooltipValue === null ? '—' : tooltipValue.toFixed(1)}</strong>
@@ -335,6 +357,10 @@ export function MarketFearGreedChart({
         segment={[{x:chartX(segment.from.date),y:segment.from.score},{x:chartX(segment.to.date),y:segment.to.score}]}
         stroke={color} strokeWidth={2.2} strokeDasharray={segment.dashed ? '5 5' : undefined}
         ifOverflow="hidden"/>)}
+      {acceptedRetention.map((segment,i)=><ReferenceLine key={`retention-${instanceKey}-${i}-${segment.to.date}`}
+        segment={[{x:chartX(segment.from.date),y:segment.from.score},{x:chartX(segment.to.date),y:segment.to.score}]}
+        stroke={color} strokeWidth={2.2} strokeDasharray={segment.kind==='VERIFIED_HOLD'?undefined:'4 5'}
+        strokeOpacity={segment.kind==='VERIFIED_HOLD'?1:0.65} ifOverflow="hidden"/>)}
       {gapGuides.map(guide=><ReferenceLine key={`missing-guide-${guide.from.date}-${guide.to.date}`} segment={[{x:chartX(guide.from.date),y:guide.from.score},{x:chartX(guide.to.date),y:guide.to.score}]} stroke={color} strokeWidth={1.6} strokeDasharray="4 5" strokeOpacity={0.65} ifOverflow="hidden"/>)}
       {extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={chartX(data[point.index].date)} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={data.map(p=>({x:chartX(p.date),value:p.score}))} count={data.length} color={color}/>}/>)}
     </AreaChart>
