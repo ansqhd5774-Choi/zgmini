@@ -100,3 +100,56 @@ API and HTTP are method classes. A mixed host can appear once in each class, but
 Report these independently for API and HTTP: discovered and attested complete inventory count; ACTIVE count; irrecoverable removal count; owner-policy exclusions; replacements; NORMAL; PARTIAL; FAILED; UNKNOWN; and Production UI NORMAL/TOTAL with timestamp. Also report mixed-provider intersection and unique-host union so totals cannot be accidentally added twice.
 
 No final totals are valid until Gate A and Gate B are satisfied. Until then the known 15 API / 22 HTTP-used scope and 13/14 API / 28/31 historical UI reading remain explicitly provisional/historical, not current final values.
+
+
+## 6. Phase A preliminary result — active scheduled-task reconciliation (2026-12-07 review)
+
+Protected source receipt: [#6085 operating inventory](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6085), result `pc-process-inventory-47621601964-1-operating.json`, observed 2026-12-06 07:12:08 UTC (16:12:08 KST). `PROCESS_INVENTORY_COLLECTED`, taskStatus=OK, serviceStatus=OK, operationalWrites=0, providerCalls=0, d1Writes=0, automaticRetries=0. The snapshot recorded 415 total processes, 72 selected processes and 16 scheduled tasks. Process list was truncated; importantly `commandLinesCaptured=false`. Therefore task names and states are confirmed for that observation, but their actual registered actions/arguments are NOT confirmed by this artifact. This is a historical 2026-12-06 snapshot, not a fresh 2026-12-07 runtime read.
+
+### 6-A. All 16 tasks in the recovered snapshot
+
+| Task | Recorded state | Reconciliation result |
+|---|---|---|
+| ZGMINI-Migrate-Resume-20261015 | Disabled | Not active; retain as disabled record |
+| ZGMINI-Migrate-To-E-20261015 | Disabled | Not active; retain as disabled record |
+| ZGMINI-PC-Breadth-R10V9-Publication | Ready | Active task; registered action not recovered |
+| ZGMINI-PC-Breadth-R10V9-Shadow | Ready | Active task; registered action not recovered |
+| ZGMINI-PC-CNN-Minute | Ready | Active task; repository W06 minute candidate is explicitly `SOURCE_CANDIDATE_NOT_APPROVED`; cannot assume it is this task's installed action |
+| ZGMINI-PC-Configured-Themes | Ready | Active task; exact installed action and overlap with Local-Core configured-theme lane not recovered |
+| ZGMINI-PC-GetMarketHistory-ETF | Ready | Active legacy GMH task; last recorded R181 STOP/HTTP400, rawStored=0, publicWrites=0 in #6099; exact disable remains pending under #6105 |
+| ZGMINI-PC-Local-Core | Running | Source path mapped statically to existing `install-local.mjs` launcher → `local-cycle.mjs --publish`; actual installed task XML/action was not captured in #6085 |
+| ZGMINI-PC-Local-Korea | Ready | Source path mapped statically to existing `install-local.mjs` launcher → `local-cycle.mjs --publish --korea`; actual installed task XML/action was not captured in #6085 |
+| ZGMINI-PC-MarketParquet-ETF | Disabled | Do not infer MarketParquet is inactive: Local-Core calls the approved paid collector directly |
+| ZGMINI-PC-Theme-Biotech | Disabled | Retain disabled record; do not count as active |
+| ZGMINI-PC-Theme-Data-Center-Power | Disabled | Retain disabled record; do not count as active |
+| ZGMINI-PC-Theme-Nine-R47-Private | Disabled | Retain disabled record; do not count as active |
+| ZGMINI-PC-Theme-Nine-R54-Public | Disabled | Retain disabled record; do not count as active |
+| ZGMINI-PC-US-Breadth-R1 | Ready | Active task; no exact installed action or current consumer/output role is yet matched |
+| ZGMINI-PC-Writer | Disabled | Retain disabled; do not reactivate as a recovery shortcut |
+
+Snapshot arithmetic: 8 Ready/Running and 8 Disabled. These are task states only, not API/HTTP source counts.
+
+### 6-B. Source-code paths established without changing runtime
+
+The repository's `scripts/pc-writer/install-local.mjs` constructs the two Local task launchers: Core invokes `local-cycle.mjs --publish` every five minutes; Korea invokes the same entrypoint with `--publish --korea` on its existing separate schedule. The recovered task names agree with those source-defined names. The actual task XML/action was not included in the process-inventory receipt, so this is source-defined mapping, not installed-action attestation.
+
+For Core, `local-cycle.mjs` invokes or dispatches several source families from the parent process before and around the child `collect-local.mjs`:
+- paid MarketParquet daily current collection, paid theme cycle, and paid breadth cycle;
+- the existing local collection child and release-calendar collection;
+- Supply R10 auxiliary collection and its shadow benchmark refresh;
+- further existing local publication/research hooks governed by their own enabled/quota gates.
+
+This proves a critical coverage gap in the old collection-event wrapper: not all Core-origin provider calls are necessarily observed by the child `collect-local.mjs` fetch wrapper. In particular, parent-process MarketParquet acquisition must be sourced from its own existing receipts and source code, not inferred from the 14-day child wrapper host roster.
+
+`ZGMINI-PC-MarketParquet-ETF` is Disabled as a Task Scheduler task, while paid MarketParquet is still called by Local-Core. Do not mistake the disabled standalone task for the paid data source being disabled.
+
+### 6-C. Active-task gaps that remain open
+
+1. Obtain an approved read-only task XML/action readback for the active R10V9 Publication, R10V9 Shadow, CNN-Minute, Configured-Themes and US-Breadth-R1 tasks, or an existing protected receipt that records exact action, arguments, launcher and entry-file SHA. The current #6085 JSON cannot supply this because command lines were not captured.
+2. For each recovered action, trace launcher → script entry → provider call sites → role/consumer → durable artifact/output. Do not map by task title alone.
+3. Compare the standalone R10V9/US-Breadth-R1 tasks with current Local-Core R2 paid breadth path to identify active overlap, shadow-only purpose, or obsolete residue. Do not disable any task on inference.
+4. Compare Configured-Themes task action with the current Local-Core registered theme cycle. Distinguish a genuinely independent schedule from a duplicate/legacy task.
+5. Compare CNN-Minute task action with the repository candidate builder. Since the builder explicitly labels itself not approved, do not treat it as installed-action proof.
+6. Refresh the task-state snapshot only through an already approved read-only inventory operation when the next required PC evidence step is available. Do not manufacture a new operation name or use an install/disable route for a read.
+
+**Phase A status:** partial. Recorded task inventory is complete for its 16-row snapshot (8 Ready/Running, 8 Disabled), but the execution boundary is not closed because command lines/actions were omitted and independent/parent collectors still need exact role matching. `inventoryComplete=false` remains mandatory. No source removal, provider request, schedule change, task mutation, DB write, D1 write or production update was performed by this reconciliation.
