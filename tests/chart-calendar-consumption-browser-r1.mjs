@@ -85,7 +85,19 @@ export async function verifyConsumptionCalendar(browser,base){
    await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:60000});await dismiss();
    const card=page.locator('.zg-r55-card-grid article').filter({has:page.locator('a[href="/economic-indicators/consumption/"]')});
    const spark=card.locator('.zg-r55-mini-chart');
-   await spark.locator('svg > path[stroke-dasharray="4 5"]').waitFor({state:'visible',timeout:20000});
+   // A perfectly horizontal SVG path has a zero-height geometric bounding box.
+   // Playwright visibility of the path itself is not a paint test.
+   await spark.locator('svg').waitFor({state:'visible',timeout:20000});
+   await spark.locator('svg > path[stroke-dasharray="4 5"]').waitFor({state:'attached',timeout:20000});
+   const readPaint=()=>spark.evaluate(el=>{
+    const svg=el.querySelector('svg'),path=svg?.querySelector('path[stroke-dasharray="4 5"]');
+    if(!svg||!path)return null;
+    const bounds=svg.getBoundingClientRect(),style=getComputedStyle(path);
+    const chain=[];for(let n=path;n&&n!==el.parentElement;n=n.parentElement){const c=getComputedStyle(n);chain.push({display:c.display,visibility:c.visibility,opacity:Number(c.opacity)});}
+    return {width:bounds.width,height:bounds.height,length:path.getTotalLength(),stroke:style.stroke,strokeWidth:parseFloat(style.strokeWidth),strokeOpacity:Number(style.strokeOpacity),visible:chain.every(c=>c.display!=='none'&&c.visibility==='visible'&&c.opacity>0)};
+   });
+   const assertPaint=paint=>{assert.ok(paint&&paint.width>0&&paint.height>0&&paint.length>0&&paint.visible,'nonempty visible SVG and nonzero horizontal path length');assert.ok(paint.stroke!=='none'&&paint.stroke!=='transparent'&&paint.strokeWidth>0&&paint.strokeOpacity>0,'painted retention stroke');};
+   const yearPaint=await readPaint();assertPaint(yearPaint);
    const initial=await spark.evaluate(el=>({date:el.getAttribute('data-last-chart-point-at'),paths:[...el.querySelectorAll('svg > path')].map(p=>({d:p.getAttribute('d'),dash:p.getAttribute('stroke-dasharray')}))}));
    assert.equal(initial.date,last.date);assert.equal(initial.paths.length,2);
    const yearTail=initial.paths.find(p=>p.dash==='4 5').d;
@@ -95,7 +107,8 @@ export async function verifyConsumptionCalendar(browser,base){
    await page.waitForFunction(()=>{const card=[...document.querySelectorAll('.zg-r55-card-grid article')].find(el=>el.querySelector('a[href="/economic-indicators/consumption/"]'));return card?.querySelector('.zg-r55-mini-chart svg > path[stroke-dasharray="4 5"]')?.getAttribute('d')?.startsWith('M6.000,')},null,{timeout:15000});
    const week=await spark.evaluate(el=>({date:el.getAttribute('data-last-chart-point-at'),paths:[...el.querySelectorAll('svg > path')].map(p=>({d:p.getAttribute('d'),dash:p.getAttribute('stroke-dasharray')})),empty:el.textContent.includes('이력 부족')}));
    assert.equal(week.date,null);assert.equal(week.paths.length,1);assert.equal(week.empty,false);assert.match(week.paths[0].d,/^M6\.000,[\d.]+L214\.000,[\d.]+$/);assert.equal(week.paths[0].dash,'4 5');
-   console.log('CHART_CALENDAR_PILOT_TOOLBOX '+JSON.stringify({width,initial,week,errors}));
+   const weekPaint=await readPaint();assertPaint(weekPaint);
+   console.log('CHART_CALENDAR_PILOT_TOOLBOX '+JSON.stringify({width,initial,week,yearPaint,weekPaint,errors}));
    assert.deepEqual(errors,[]);
    await page.screenshot({path:'artifacts/dashboard-history/calendar-pilot-toolbox-'+width+'.png'});
   }catch(error){console.log('CHART_CALENDAR_PILOT_FAIL '+JSON.stringify({width,error:String(error),errors}));await page.screenshot({path:'artifacts/dashboard-history/calendar-pilot-failure-'+width+'.png'}).catch(()=>{});throw error;}
