@@ -80,7 +80,7 @@ function MultiMarketCalendarGeometry({rows,series,retentionBySeries}:{rows:Chart
  return <g data-market-calendar-geometry="true" data-x-scale="true" data-y-scale="true"
   data-observed-series={observed.filter(item=>item.d).length}
   data-retention-series={retained.filter(item=>item.paths.some(path=>path.d)).length}>
-  <defs><clipPath id={clipId}><rect x={clipArea.x} y={clipArea.y} width={clipArea.width} height={clipArea.height}/></clipPath></defs>
+  <defs><clipPath id={clipId} data-market-calendar-plot-clip="true"><rect x={clipArea.x} y={clipArea.y} width={clipArea.width} height={clipArea.height}/></clipPath></defs>
   <g clipPath={`url(#${clipId})`}>
    {observed.map(item=>item.d?<path key={item.id+'-observed'} data-market-calendar-observed={item.id} d={item.d} fill="none" stroke={item.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"/>:null)}
    {retained.map(item=>item.paths.map(path=>{
@@ -288,7 +288,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
      ]:<Line key={sector.id} dataKey={sector.id} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeOpacity={calendarMode?0:1} strokeWidth={2} dot={false} activeDot={calendarMode?false:{r:4}} connectNulls={embeddedMarket} isAnimationActive={false}/>)} 
      {calendarMode&&<MultiMarketCalendarGeometry rows={visibleRows} series={shownSeries} retentionBySeries={calendarRetentionBySeries??{}}/>}
      {extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={point.date} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={visibleRows.map(p=>({x:p.date,value:typeof p[shownSeries[0].id]==='number'?Number(p[shownSeries[0].id]):null}))} count={visibleRows.length} color={shownSeries[0].color}/>}/>)}
-     {heldRow&&<ReferenceLine x={heldRow.date} stroke="#cbd5e1" strokeDasharray="3 3"/>}
+     {heldRow&&<ReferenceLine x={calendarMode?Date.parse(heldRow.date):heldRow.date} stroke="#cbd5e1" strokeDasharray="3 3"/>}
      {heldRow&&shownSeries.map(s=>typeof heldRow[s.id]==='number'?<ReferenceDot key={'held-'+s.id} x={heldRow.date} y={Number(heldRow[s.id])} r={4} fill={s.color} stroke="#fff" ifOverflow="visible"/>:null)}
     </LineChart>
    </ResponsiveContainer>}
