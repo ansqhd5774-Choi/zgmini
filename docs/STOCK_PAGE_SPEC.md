@@ -197,6 +197,12 @@ D104 NYSE 휴장일 원문 재확인, 고정 254 연속 거래일 후보 범위 
 
 출력 위험 검토: 정확한 가격 SMA·거래량·수익률은 공개 후보에서 제외 유지. 최신 단일 RSI 정성 구간은 연구 후보만 가능(시계열과 원가격 결합에 따른 복원 위험 및 개별 종목 계약 적용 범위 별도 검증); 확정 산식/점수/게시 없음. 다음 #6076 실제 결과 회수 및 9/9 비교, 기존 권리 근거에 맞춘 최소 출력 계약 검토, BPS 운영 화면 별도. 기술적 분석 자료 및 계산 3/4(75%, 독립 검산 및 출력 계약 미완료), 전체30% 확인 하한. Node test suite 별도 미실행. Main 미병합, D044 IONQ-only.
 
+## D107 — 독립 산술 검산 실자료 완료 (2026-12-06 KST)
+
+[#6076 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6076#issuecomment-7452702044), request pc-1883-ionq-technical-audit-20261206-01, exact source abd2c290b2cba7c3d8aa5e70b2ba3e84615f966f, result SHA256 b17fd39f4274e4b1410ecbd4d6ac1dbaff7dbebbfc312238333f7721ab46c027, private blob 44592a47edf0023bd6b169cac05d50f84d3d4671 일치. countsOk=true, provenanceOk=true, 254/254, through 2026-12-02, RSI14/SMA20/50/200/VOLUME20/RETURN20/60/120/250 9/9 matched, finite verification markers 9/9. 독립 산술식 허용오차 1e-10 내 일치. 실제 수치 검산 완료, 원본 보호 결과 유지. 공급자 호출/운영 쓰기/게시 0. #6075/#6076 실행 및 결과 범위 종결 가능, 중복 실행 금지.
+
+개별 종목 상업 공개 계약은 별개 미완료. 정확한 SMA/거래량/수익률 공개 배제, RSI 단일 정성 구간도 공급자 계약 및 역복원 위험 검토 전 공개하지 않는다. 기존 승인된 메뉴/재무 표시 경로 유지. 신규 산식 승인·공개 점수·Main 병합·배포 없음. 기술적 연구 75% 유지(출력 계약 및 연결 미완료), 전체30% 확인 하한. 다음: 권리 정본 및 기존 허용 범위에서 실제 공개 가능한 항목/표현 확정, BPS 운영 화면 독립 검증. Node test suite 미실행, 실PC export 산술 검증과 구분.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
