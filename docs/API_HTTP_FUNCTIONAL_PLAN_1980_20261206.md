@@ -241,3 +241,18 @@ Regression test now asserts that a PARTIAL HTTP source leaves FAILED at 0 and su
 7. Cross-method totals: count mixed providers once in each API/HTTP view and once in unique-host union.
 
 No Task, schedule, provider, SQLite, D1, source archive or production UI was changed by this review. No provider calls or data backfills were made.
+
+
+### 6-G. Fixed active Task action fingerprint implementation — CI gate pending
+
+Dedicated PC-control implementation is now in [PR #6263](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6263), branch `feat/6200-fixed-task-action-fingerprints-20261207`, latest observed HEAD `301bd20b785643c342ab6d554397564758111864` (Draft / open / unmerged). It extends the existing operating read-only request with one exact probe value, `active-task-action-fingerprints-readonly`, and a built-in eight-task allowlist. The caller cannot choose a task, path, command or file.
+
+The result projection includes only task name/state/enabled, trigger/repetition summary, last/next run and LastTaskResult, safe action kind, Task XML/action tuple SHA-256, and an approved-root class / extension / basename / file SHA fingerprint. It suppresses file hashes for OUTSIDE/unreadable cases. Task/file contents, XML, command line, raw arguments, full path, working directory, principal, credentials and environment are not serialized. Files have a 1MiB cap, ancestor reparse-point checks, and double-read length/time/hash consistency. Missing or ambiguous source paths remain non-PASS.
+
+Tests cover fixed eight names, caller injection rejection, secret/raw-field non-disclosure, outside-root source handling, partial multi-action result, and zero side effects. Workflow path filters include the helper and test. **The first Windows CI run on pre-correction commit `222fe197...` failed two tests** (outside-root SHA projection and invalid test SystemRoot fixture). Both have been corrected in later branch commits, and the PowerShell query was rewritten as a raw fixed script to remove double-escaping/quoting risk. The latest PR HEAD is `301bd20b785643c342ab6d554397564758111864`; no CI runs for that latest SHA were returned at the time of this plan update.
+
+Therefore:
+- source implementation exists, but is NOT accepted/operational yet;
+- do not submit the PC operating probe until exact-HEAD Windows tests, privacy/negative tests and all required source CI pass;
+- after CI passes, use one new, unique read-only operating request and require terminal PASS + exact JSON/TXT pair readback + zero operational/provider/SQLite/D1/task writes;
+- even a complete action fingerprint is inventory evidence only. It is not proof that the provider completed its role or produced current website output.
