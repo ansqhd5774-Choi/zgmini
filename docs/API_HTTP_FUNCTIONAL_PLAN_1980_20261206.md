@@ -1,0 +1,102 @@
+# #1980 API/HTTP functional inventory — execution plan and verified paths
+
+Date: 2026-12-06 KST  
+Work branch: `fix/1980-functional-provider-counts-20261206`  
+Pull request: [#2039](https://github.com/ansqhd5774-Choi/zgmini/pull/2039)  
+Parent issue: [#1980](https://github.com/ansqhd5774-Choi/zgmini/issues/1980)
+
+## 1. Final objective
+
+Establish the complete active operating inventory of API and HTTP/file sources, then determine whether each source delivers its required website function. A source is NORMAL only when current evidence connects its required role to the intended data, successful parsing/storage, calculation where applicable, and the persisted/public output. HTTP 2xx alone, a calendar READY flag, host co-occurrence in a collection run, an old stored file, or a prior successful cycle is insufficient by itself.
+
+The final report must independently state for API and HTTP:
+- all sources found and the completeness attestation for the inventory;
+- active operating total;
+- irrecoverable removals (only after verified retirement evidence);
+- owner-policy exclusions and replacements, separately from irrecoverable removals;
+- NORMAL, PARTIAL, FAILED, UNKNOWN counts;
+- final website display normal/total and the observation time.
+
+API and HTTP are method classes. A mixed host can appear once in each class, but must be deduplicated in any cross-method union. A candidate is not active; a user-policy exclusion is not an irrecoverable deletion.
+
+## 2. Reuse these verified paths; do not repeat completed work
+
+| Path / evidence | What was actually proved | Reuse rule / boundary |
+|---|---|---|
+| PC collection-event inventory, [#6074](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6074) | 8,799 collection rows and 4,657 endpoint rows were parsed; no truncation/parse errors; 31 observed hosts and 101 fingerprints in the 14-day evidence window | Reuse the protected receipt as historical observation evidence. It is not the complete active roster and does not include every parent-process/independent collector. |
+| Exact route/fingerprint join, [#6077](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6077) | 31 hosts / 101 fingerprints; exact method/path candidate match 20/101; TreasuryDirect XML and API path distinction confirmed | Reuse exact matches only. Do not treat a host-family match or fingerprint count as an independent provider count. Keep the remaining paths unresolved until source code and role evidence match. |
+| Paid MarketParquet source and integrity, [#6078](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6078) | Stock/ETF raw and projection receipts with hashes verified for the recorded latest data; paid theme and breadth are the approved route | Preserve paid MarketParquet. Do not retire or downgrade it while removing the obsolete GMH residue. |
+| Functional evidence bundle, [#6080](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6080) | 11/11 requested evidence files read; 34 evidenced hosts after adding three independent collectors; representative results recorded | Reuse per-source receipts and their stated limits. Do not promote job-level co-occurrence to exact source-to-output lineage. |
+| Breadth constituent provenance, [#6084](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6084) | Exact GitHub fingerprint matched; a 503-member universe and 501-member SUCCESS run at 99.60% were verified | Reuse only for the breadth-universe role and its recorded run/date, not every use of raw.githubusercontent.com. |
+| Scheduled-task inventory, [#6085](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6085) | 16 scheduled tasks, 8 enabled and 8 disabled; active legacy GetMarketHistory task identified | Use as the baseline task list, then reconcile parent-process launches and independent collectors. It is not the complete provider inventory. |
+| Strict evidence reconciliation, [#6104](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6104) | Candidate scope 15 API-used / 22 HTTP-used (two mixed); strict linked proof remained API 1 NORMAL / 1 FAILED / 13 UNKNOWN and HTTP 9 NORMAL / 2 FAILED / 11 UNKNOWN | Reuse the strict classifications as a conservative evidence baseline, not as final denominator or public counts. |
+| GMH retirement boundary, [#6105](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6105) | Dedicated narrow one-shot TaskScheduler retirement route required; existing MarketParquet retirement helper explicitly protects a different task | Never retarget or weaken the protected helper. GMH remains an active failed runtime item until exact task disable and readback proof; then classify it REPLACED, never UNRECOVERABLE. No source/archive/database deletion is authorized. |
+| Web UI baseline, [PR #2037](https://github.com/ansqhd5774-Choi/zgmini/pull/2037) | Merged production browser readback CI: Node, CodeQL, browser UI, Secret Scan all SUCCESS; the last recorded Production result at 17:20 KST showed API 13/14 and HTTP 28/31 button labels with public API HTTP 200 on PC/mobile | Reuse as historical UI baseline only. It is not a current live reading; popup contents were not verified in that baseline. |
+| Existing PC verdict and web projection, [#1961](https://github.com/ansqhd5774-Choi/zgmini/issues/1961), [#1983](https://github.com/ansqhd5774-Choi/zgmini/pull/1983) | Existing `communicationVersion=1` PC state and `PC_COMMUNICATION_STATE_V1` projection path implemented; existing snapshot writer reads back what it wrote | Do not recalculate transport status in the functional inventory. Keep the existing PC warning path separate from the role/output functional score. Do not reinstall the PC warning module. |
+| Core registration, [#6091](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6091) | `WRITER_NATIVE_CORE_REGISTERED` only | This is not an end-to-end Writer B installation proof: result says `runtimeVerified=false`, `protectedStateUnchanged=UNVERIFIED`, and `workflowEnabled=UNVERIFIED`. Require the complete Writer B receipt and post-install readback before claiming installation. |
+
+## 3. Execution phases and acceptance gates
+
+### Phase A — close the active inventory (no provider calls)
+
+1. Reuse #6074/#6077/#6085/#6104 protected results and exact source-code mappings.
+2. Enumerate every active scheduled task and independent collector. Include parent-process work that bypasses the child collection wrapper (the paid MarketParquet path is a known example).
+3. Match each active source by method + host + exact path/fingerprint where available, and by owning collector/role. Keep source families, file downloads, API calls, MCP calls, and local-only inputs distinct.
+4. Mark each registry row ACTIVE, CANDIDATE, RETIRED/REPLACED, RETIRED/OWNER_POLICY, or RETIRED/UNRECOVERABLE. Require explicit source-owner and runtime proof for retirements.
+5. Produce separate API, HTTP, mixed-host, and unique-host counts. Add an inventory completeness attestation listing the reconciled registries and any uncovered execution boundary.
+
+**Gate A:** no unclassified active task or independent collector; every discovered route is either mapped, explicitly optional/non-provider, or listed as unresolved. Do not set `inventoryComplete=true` while any known execution boundary is unexamined.
+
+### Phase B — link functional roles to evidence
+
+1. Define each source's required roles from the real consumer code, not from observed host traffic.
+2. For every role, join a current receipt to the expected input artifact, parser/validation result, durable storage identity/hash, calculation result, and output key/readback where applicable.
+3. Preserve publication date, observation time, source vintage, valid-through policy and output generation separately. Do not use file modification time as a substitute for source date.
+4. Separate required and optional roles. A successful optional role cannot mask a failed required role; a failed optional role cannot mark an unrelated required output as failed.
+5. Keep PARTIAL distinct internally from transport FAILED. An absent/stale/unlinked receipt is UNKNOWN, not FAILED or NORMAL.
+
+**Gate B:** every required role for every active source has a current evidence chain or a specific unresolved reason. Reuse old receipts when their data vintage and validity are still current; otherwise wait for the normal scheduled cycle or use an existing read-only receipt path, never force a provider refresh just to improve counts.
+
+### Phase C — correct defects and retire only proven obsolete dependencies
+
+1. Reconcile each FAILED/PARTIAL item against current source code, raw evidence and consumer output.
+2. Repair only the owning parser, adapter, mapping or storage edge. Keep communication failures separate from parsing, calculation, quota, storage and publication failures.
+3. For GMH, complete [#6105](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6105) exact-target preflight, backup, one-shot disable and unchanged-definition readback. Verify paid MarketParquet output continuity before and after. Do not delete archives, SQLite/D1 history, source files or unrelated tasks.
+4. Record recoverable, replaced, owner-policy excluded and irrecoverable outcomes separately; an item can only be counted as irrecoverably removed after exact verified retirement and proof that it cannot be recovered/used.
+
+**Gate C:** each failure has an owner, root cause, action, and post-fix evidence; no protected task/provider was changed; no unverified deletion is counted.
+
+### Phase D — validate the aggregator and its caller
+
+1. Feed the reconciled registry and role receipts into `summarizeFunctionalProviders`; never hand-maintain denominators in the production caller.
+2. Extend tests for registry completeness, parent-process collectors, method overlap, duplicate host/role, source vintage expiry, valid publication freshness, required vs optional role, PARTIAL vs FAILED, conflicting receipts, missing receipts and retirement proof.
+3. Add a deterministic read-only integration fixture from the real protected receipt shapes. Ensure private URLs, tokens, endpoint details and raw rows cannot enter the public response.
+4. Verify the public count schema preserves existing API keys and `normal/failed/unknown/total` fields. Do not map PARTIAL into transport failure internally; keep the distinction in diagnostics and map only at the approved public boundary.
+5. Keep PR #2039 Draft until A–D pass and the evidence adapter/caller is actually connected. A passing unit test or a static inventory constant is not a production implementation.
+
+**Gate D:** all tests pass on the exact PR HEAD; complete active inventory is independently attested; all aggregates reconcile arithmetically; no unknown is silently changed to normal.
+
+### Phase E — existing writer, deployment and end-to-end readback
+
+1. Reuse the established Writer B preimage/effect/installation receipt contract. Start with exact current preimage and effect hashes; if BASE_HEAD_DRIFT occurs, make a new read-only preimage request and rebind the same intended effect. Do not retry an old failed claim or duplicate an installation request.
+2. Wait for the approved Core idle/preflight window. A deferred/blocked install is not a failure of the functional code and must not be bypassed with a forced start or weaker lock.
+3. After installation, verify terminal result JSON/TXT, actual installed source SHA, protected state unchanged and workflow enabled. Then verify the local functional snapshot and D1 write/readback identity.
+4. Use the existing Git Integration/Production browser verification route. Read the public endpoint, inspect the existing button label and open the popup on desktop and mobile, and compare displayed API/HTTP normal/total and timestamp to the exact same stored aggregate.
+5. If any stage is unavailable, retain the prior public value and report UNVERIFIED; do not publish guessed counts.
+
+**Gate E:** exact local → D1 → public API → desktop UI → mobile UI values and timestamps match. Production change is complete only after this readback.
+
+## 4. Safety and non-goals
+
+- No new provider, provider call, schedule, collector, Controller, database schema, public endpoint, public host/path disclosure, or forced refresh just to complete inventory.
+- No bulk source/task/archive/history deletion.
+- No change to the approved paid MarketParquet route or the existing PC warning behavior.
+- No synthetic successful history, fabricated recovery, or fixed denominator such as 14/31.
+- Do not interpret Core collection COMPLETE, HTTP 200, Writer registration, CI PASS, or browser page HTTP 200 as proof that every provider role or public count is correct.
+- Preserve the existing aggregate-only privacy boundary and UI design.
+
+## 5. Final report contract
+
+Report these independently for API and HTTP: discovered and attested complete inventory count; ACTIVE count; irrecoverable removal count; owner-policy exclusions; replacements; NORMAL; PARTIAL; FAILED; UNKNOWN; and Production UI NORMAL/TOTAL with timestamp. Also report mixed-provider intersection and unique-host union so totals cannot be accidentally added twice.
+
+No final totals are valid until Gate A and Gate B are satisfied. Until then the known 15 API / 22 HTTP-used scope and 13/14 API / 28/31 historical UI reading remain explicitly provisional/historical, not current final values.
