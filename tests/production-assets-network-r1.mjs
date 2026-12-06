@@ -120,9 +120,11 @@ try{
      },expectedPeriods,{timeout:30000});
      const periodValues=await hero.locator('.cnn-score-comparison strong').allTextContents();
      assert.deepEqual(periodValues,expectedPeriods);
-     const ticks=await hero.locator('.fg-chart-slot .recharts-xAxis .recharts-cartesian-axis-tick-value').allTextContents();
+     Object.assign(observation,{scoreColor,lineColors,periodValues});
+     await hero.locator('.fg-chart-slot .recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value, .fg-chart-slot .recharts-xAxis .recharts-cartesian-axis-tick-value').first().waitFor({state:'visible',timeout:10000});
+     const ticks=await hero.locator('.fg-chart-slot .recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value, .fg-chart-slot .recharts-xAxis .recharts-cartesian-axis-tick-value').allTextContents();
      assert.deepEqual(ticks,expectedTicks,'one-year actual axis ticks exclude trailing unscored October');
-     const tickRects=await hero.locator('.fg-chart-slot .recharts-xAxis .recharts-cartesian-axis-tick-value').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right}}));
+     const tickRects=await hero.locator('.fg-chart-slot .recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value, .fg-chart-slot .recharts-xAxis .recharts-cartesian-axis-tick-value').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right}}));
      assert(tickRects.slice(1).every((r,i)=>r.left>=tickRects[i].right-1),'axis labels overlap');
      Object.assign(observation,{scoreColor,lineColors,periodValues,ticks,tickRects});
      const dash=await context.newPage();
