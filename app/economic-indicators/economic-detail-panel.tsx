@@ -5,6 +5,7 @@ import {useStoredIndex} from "../../components/use-stored-index";
 import {economicDetailById,type EconomicDomainId} from "../../lib/economic-detail-catalog";
 import {liquidityStoredScoreComparisons} from "../../worker/projection-builders/liquidity-stored-history.mjs";
 import {economicOneYearChart} from "../../lib/economic-trend-chart-r60.mjs";
+import {consumptionAcceptedDisplayWindow} from "../../lib/consumption-accepted-display-window.mjs";
 import {verifiedEconomicInflationScore,verifiedEconomicInflationChart,inflationChartDisplay} from '../../lib/economic-inflation-stored-display-r4.mjs';
 import {INFLATION30_BACKCAST_POLICY} from '../../lib/market-score/inflation30-v1.mjs';
 import {verifiedEconomicEmploymentScore,verifiedEconomicEmploymentChart,isEconomicEmploymentChartCurrent} from '../../lib/economic-employment-stored-display-r4.mjs';
@@ -174,7 +175,8 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const creditChartCurrent=isEconomicCreditChartCurrent(creditChart,payload?.asOfDate,score);
  const growthChart=useMemo(()=>verifiedEconomicGrowthChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const growthChartCurrent=isEconomicGrowthChartCurrent(growthChart,payload?.asOfDate,score);
- const consumptionChart=useMemo(()=>verifiedEconomicConsumptionChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
+ const consumptionWindow=useMemo(()=>id==="consumption"&&score===null?consumptionAcceptedDisplayWindow(domain,payload?.asOfDate):null,[id,domain,payload?.asOfDate,score]);
+ const consumptionChart=useMemo(()=>consumptionWindow?.points??verifiedEconomicConsumptionChart(domain,payload?.asOfDate,score),[consumptionWindow,domain,payload?.asOfDate,score]);
  const consumptionChartCurrent=isEconomicConsumptionChartCurrent(consumptionChart,domain,payload?.asOfDate,score);
  const earningsChart=useMemo(()=>verifiedEconomicEarningsChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const earningsChartCurrent=isEconomicEarningsChartCurrent(earningsChart,domain,payload?.asOfDate,score);
@@ -221,8 +223,9 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
   year:producer?.year??computed.year,
  };
  const hasVerifiedPeriodComparisons=(id!=="inflation"||(score!==null&&inflationChart.length>0))&&(id!=="rates"||(score!==null&&rateChartCurrent))&&(id!=="credit"||(score!==null&&creditChartCurrent))&&(id!=="growth"||(score!==null&&growthChartCurrent))&&(id!=="consumption"||(score!==null&&consumptionChartCurrent))&&(id!=="earnings"||(score!==null&&earningsChartCurrent))&&(id!=="liquidity"||(score!==null&&liquidityChartCurrent))&&(id!=="fundFlows"||(score!==null&&fundFlowChartCurrent))&&(id!=="breadth"||(score!==null&&breadthChartCurrent))&&(id!=="dollarFx"||(score!==null&&dollarFxChartCurrent))&&(id!=="commodities"||(score!==null&&commodityChartCurrent))&&Object.values(periods).some(value=>typeof value==="number"&&Number.isFinite(value));
- const comparisons=[{label:"1주",value:periods.week??null},{label:"1개월",value:periods.month??null},{label:"3개월",value:periods.threeMonth??null},{label:"6개월",value:periods.sixMonth??null},{label:"1년",value:periods.year??null}]
-  .map(item=>(id==="inflation"&&(score===null||inflationChart.length===0))||(id==="employment"&&(score===null||!employmentChartCurrent))||(id==="rates"&&(score===null||!rateChartCurrent))||(id==="credit"&&(score===null||!creditChartCurrent))||(id==="growth"&&(score===null||!growthChartCurrent))||(id==="consumption"&&(score===null||!consumptionChartCurrent))||(id==="earnings"&&(score===null||!earningsChartCurrent))||(id==="liquidity"&&(score===null||!liquidityChartCurrent))||(id==="fundFlows"&&(score===null||!fundFlowChartCurrent))||(id==="breadth"&&(score===null||!breadthChartCurrent))||(id==="dollarFx"&&(score===null||!dollarFxChartCurrent))||(id==="commodities"&&(score===null||!commodityChartCurrent))?{...item,value:null}:item);
+ const comparisonPeriods=consumptionWindow?.periods??periods;
+ const comparisons=[{label:"1주",value:comparisonPeriods.week??null},{label:"1개월",value:comparisonPeriods.month??null},{label:"3개월",value:comparisonPeriods.threeMonth??null},{label:"6개월",value:comparisonPeriods.sixMonth??null},{label:"1년",value:comparisonPeriods.year??null}]
+  .map(item=>(id==="inflation"&&(score===null||inflationChart.length===0))||(id==="employment"&&(score===null||!employmentChartCurrent))||(id==="rates"&&(score===null||!rateChartCurrent))||(id==="credit"&&(score===null||!creditChartCurrent))||(id==="growth"&&(score===null||!growthChartCurrent))||(id==="consumption"&&!consumptionWindow&&(score===null||!consumptionChartCurrent))||(id==="earnings"&&(score===null||!earningsChartCurrent))||(id==="liquidity"&&(score===null||!liquidityChartCurrent))||(id==="fundFlows"&&(score===null||!fundFlowChartCurrent))||(id==="breadth"&&(score===null||!breadthChartCurrent))||(id==="dollarFx"&&(score===null||!dollarFxChartCurrent))||(id==="commodities"&&(score===null||!commodityChartCurrent))?{...item,value:null}:item);
  const gapIndicators=id==='consumption'?consumptionGapDisplayIndicators(domain,payload?.asOfDate):null;
  const storedObservations:Indicator[]=gapIndicators??((id==="inflation"||id==="employment"||id==="rates"||id==="credit"||id==="growth"||id==="consumption"||id==="earnings"||id==="liquidity"||id==="fundFlows"||id==="breadth"||id==="dollarFx"||id==="commodities")&&score===null?[]:(domain?.indicators??[])).filter((row):row is Indicator=>Boolean(row&&typeof row==="object"));
  const observations=storedObservations;
@@ -248,7 +251,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const publicNote=v11?"저장 평가 · V11":v9?"저장 평가 · V9":id==="rates"?domain?.modelVersion??"공개 저장 결과":domain?.methodologyVersion??"공개 저장 결과";
  const lastAccepted=id==='consumption'?verifiedConsumptionGapDisplay(domain,payload?.asOfDate)?.lastAccepted??null:null;
  const displayScore=score??lastAccepted?.score??null;
- const color=tone(score);
+ const color=tone(displayScore);
  return <div className="economic-detail-page" data-economic-domain={id} style={{"--econ-accent":color} as CSSProperties}>
   <section className="cnn-reference-panel fg-card fg-shared-shell inflation-target-card economic-target-card" data-testid={"economic-"+id+"-hero"} aria-busy={loading} data-market-state={loading?"loading":score===null?"unavailable":"ready"} data-history-alignment={score===null?"unavailable":!lastSavedHistory?"missing":periodSourceMismatch?"mismatch":"matched"}>
    <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI ECONOMIC DETAIL" title={"미국 "+config.name} description="저장된 시장 점수 기준" dateLabel="데이터 기준일" date={dateLabel(lastAccepted?.date??date)} source={publicNote}/></div>

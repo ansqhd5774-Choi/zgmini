@@ -381,7 +381,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
          </div>
          <div className="zg-r55-card-visual" title={reconstructed?'과거 재계산 · 당시 발표값 기준(PIT) 아님':undefined}>
           {trend.length>0
-           ?<CardTrend data={trend} label={reconstructed?m.label+' · 과거 재계산(PIT 아님)':m.label} color={score===null?'#94a3b8':scoreColor(score)} periodDays={domainChartDays} missingDates={r55DomainIds[index]==='consumption'?(gap?.trend??domain?.trend??[]).filter((point:MarketTrendPoint)=>point.value==null&&point.score==null).map((point:MarketTrendPoint)=>point.date??point.label??''):undefined}/>
+           ?<CardTrend data={trend} label={reconstructed?m.label+' · 과거 재계산(PIT 아님)':m.label} color={displayScore===null?'#94a3b8':scoreColor(displayScore)} periodDays={domainChartDays} missingDates={r55DomainIds[index]==='consumption'?(gap?.trend??domain?.trend??[]).filter((point:MarketTrendPoint)=>point.value==null&&point.score==null).map((point:MarketTrendPoint)=>point.date??point.label??''):undefined}/>
            :<div className="zg-r55-card-spark-empty" aria-label={`${m.label} 추이 데이터 없음`}>—</div>}
          </div>
         </div>

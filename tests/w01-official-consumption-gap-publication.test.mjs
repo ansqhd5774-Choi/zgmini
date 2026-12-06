@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {consumptionAcceptedDisplayWindow} from '../lib/consumption-accepted-display-window.mjs';
 import {verifiedConsumptionGapDisplay,verifiedEconomicConsumptionChart,verifiedEconomicConsumptionScore,consumptionGapDisplayIndicators,consumptionGapGuides} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {projectOfficialConsumptionGapDisplay,hasOfficialConsumptionGap,R5_OFFICIAL_GAP} from '../worker/consumption-r5-reader.mjs';
 import {calculateConsumptionR5} from '../lib/market-score/consumption-r5.mjs';
@@ -138,4 +139,21 @@ test('official gap preserves last accepted score and real preceding boundary sep
  }
  a.body.series.realIncome[0].value+=1;
  const rejected=projectOfficialConsumptionGapDisplay(p,asOf,a);assert.ok(rejected);assert.equal(rejected.lastAccepted,undefined);assert.equal(rejected.boundary,undefined);
+});
+
+test('consumption displayed year ends at accepted observation; deltas use only same-vintage exact monthly endpoints',()=>{
+ const b=partial(),d=b.domains.find(x=>x.id==='consumption');
+ d.consumptionDisplay=projectOfficialConsumptionGapDisplay(stagedPending(),asOf,acceptedBeforeGap());
+ const x=verifiedConsumptionGapDisplay(d,asOf);assert.ok(x?.lastAccepted&&x.boundary);
+ const before=structuredClone(d),window=consumptionAcceptedDisplayWindow(d,asOf);
+ assert.equal(window.points.length,13);assert.equal(window.points[0].date,'2025-09-01');assert.equal(window.points.at(-1).date,'2026-09-01');
+ assert.equal(window.points[1].score,null);assert.equal(consumptionGapGuides(window.points).length,1);
+ assert.equal(window.periods.week,null);
+ for(const [key,day] of [['month','2026-08-01'],['threeMonth','2026-06-01'],['sixMonth','2026-03-01'],['year','2025-09-01']]){
+  const p=window.points.find(p=>p.date===day);assert.ok(Number.isFinite(p.score));assert.equal(window.periods[key],Math.round((window.points.at(-1).score-p.score)*10)/10);
+ }
+ assert.deepEqual(d,before);assert.equal(d.score,null);assert.equal(b.overall.score,null);
+ const revised=structuredClone(d);revised.consumptionDisplay.lastAccepted.score=0;assert.deepEqual(consumptionAcceptedDisplayWindow(revised,asOf),window);
+ const missing=structuredClone(d);const p=missing.consumptionDisplay.trend.find(p=>p.date==='2026-06-01');p.value=null;p.status='PARTIAL';assert.equal(consumptionAcceptedDisplayWindow(missing,asOf).periods.threeMonth,null);
+ const invalid=structuredClone(d);invalid.consumptionDisplay.lastAccepted.score=101;assert.equal(consumptionAcceptedDisplayWindow(invalid,asOf),null);
 });
