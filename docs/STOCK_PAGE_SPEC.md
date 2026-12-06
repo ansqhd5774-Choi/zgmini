@@ -219,6 +219,12 @@ BPS Main lib/ionq-financial-ratios.mjs blob 8889fb087d38048a8fe6c764b9463ed0c979
 
 실제 연결안: Core 기존 유료 저장/검증 이후 별도 계산 결과 생성 시 1회 bounded preview 저장(원본 결과와 실제 provenance 결속, 동시 파일 변경 검증); Writer 기존 cycle 안에서 별도 예외 처리, 전용 ledger에서 unchanged/unknown 회수 먼저, 신규 날짜만 기존 D1 client로 exact CAS+readback, page Reader는 확정된 계약만 SELECT, 실패/부재시 기존 화면 그대로. GET 시 provider/계산/쓰기 금지. 새 per-request 파일 스캔·별도 예약·글로벌 대기 조건 추가 금지. 현행 모듈은 모의 계약이며 실제 자연 실행, 비용/시간/경합, 운영 파일 provenance/ledger/Reader/Writer 효과는 미검증. 개별 종목 표현 및 누적 역복원 위험 미확정으로 공개 게시/코드 hookup/배포 없음. 기술적 분석75%, 전체30% 확인 하한 유지. 다음: 실제 공개 항목과 계약 범위 확정 후 최신 자료 연결·무효과/실패 격리/운영 readback 검증; 해당 권리와 무관한 다른 확정 메뉴 및 BPS 화면 검증 독립 진행. D044 IONQ-only, 기존 운영 데이터/코드 변경 0.
 
+## D110 — 실제 보존 결과 기반 연결 검증 요청 (2026-12-06 KST)
+
+D108/D109 연구 모듈을 재사용한 단일 후속 export verifyIonqTechnicalIntegration. 연구 브랜치 codex/stock-ionq-technical-readiness-20261205, commit b036b28d5e3bbbf5536c0fff5306723dc7d3e410, blob 8e73175fbe9164378b4874afbcf7916519fc7ac8. 기존 #6075/#6076의 정확한 $researchResult 두 개만 입력으로 결속, readPaths=[], 신규 저장자료 스캔/공급자 호출/산출 재실행 없음. [#6081](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6081) request pc-1883-ionq-technical-integration-20261206-01, timeout30, D109 fixture 25개 및 실제 보존 결과 연계 8개 finite verification checks. 초기 요청 접수 확인. Node 실제 결과 회수 전 PASS로 간주하지 않는다. In-memory CAS only, publicationAllowed=false/operationalWrites=0. 기존 D1 키 점유/운영 실제 부하 검증 아님.
+
+공개 후보는 최신 한 날짜의 RSI 구간·SMA 배열·4개 기간 등락 방향(기존 D108 후보)만 유지하고 수치/원본/시계열을 제외한다. 후보 표현은 승인된 최종 화면/산식이 아니며 장기 누적 위험과 개별 계약 적용, 동적 최신일 운영 provenance, 실제 ledger/CAS/readback은 아직 확정되지 않았다. D109와 동일한 연구/운영 구분 유지. SEC 자료 기반 독립 메뉴는 기존 완료 BPS/재무비율/성장성/참조 공시 재개발 금지, 현재 전체 공시 수집은 #5974 별도 장애; 다른 메뉴의 추가 실제 데이터는 아직 검증되지 않았다. 기술적 분석75%, 전체30% 확인 하한. 다음 #6081 실제 원본 회수 및 정확한 33검사 대조, 통과 후 신규 데이터/운영 연결 없이 검증 실행 범위 종결. 실제 공개 계약/동적 최신 자료 연결은 별도 작업, 기존 UI 문구/코드/DB/예약 변경 0.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
