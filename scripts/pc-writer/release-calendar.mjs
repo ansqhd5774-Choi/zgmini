@@ -562,9 +562,8 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
       try{
        captured.push(...await fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest:()=>requests++,receipt}));
        available.push(month);
-      }catch(error){
+      }catch{
        missing.push(month);
-       monthFailures.push({month,code:safeNyFedCalendarFailure(error)});
        // A transient failure of a single future month cannot erase earlier
        // approved observations for that same month.
        captured.push(...(previous?.body?.events??[]).filter(e=>e.source===source&&e.date.startsWith(month+'-')));
@@ -630,8 +629,9 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
        const saved=await store.readInput(inputKey);
        captured.push(...parseReleaseCalendar(saved.body.text,source,page));
        available.push(month);
-      }catch{
+      }catch(error){
        missing.push(month);
+       monthFailures.push({month,code:safeNyFedCalendarFailure(error)});
        // Only restore dates sourced from the failed official month.
        captured.push(...previousEvents.filter(e=>e.sourceUrl===page.url&&e.date.startsWith(month+'-')));
       }
