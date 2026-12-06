@@ -84,7 +84,14 @@ try{
      const rendered=await dashed.evaluateAll(lines=>lines.map(line=>({x1:Number(line.getAttribute('x1')),x2:Number(line.getAttribute('x2')),y1:Number(line.getAttribute('y1')),y2:Number(line.getAttribute('y2'))})));
      assert(rendered.every(l=>[l.x1,l.x2,l.y1,l.y2].every(Number.isFinite)&&l.x2>l.x1),'bounded guide geometry');
      await page.waitForFunction(expected=>document.querySelector('[data-testid="economic-consumption-hero"] .fg-score-slot')?.textContent?.includes(expected),gap.lastAccepted.score.toFixed(1),{timeout:20000});
-     assert((await hero.locator('.fg-header-slot').innerText()).includes('점수 관측일'));
+     const expectedState=gap.lastAccepted.score<25?'위험':gap.lastAccepted.score<40?'주의':gap.lastAccepted.score<60?'중립':gap.lastAccepted.score<75?'양호':'안정';
+     await page.waitForFunction(expected=>document.querySelector('[data-testid="economic-consumption-hero"] .cnn-spectrum-center > span')?.textContent?.trim()===expected,expectedState,{timeout:30000});
+     const header=await hero.locator('.fg-header-slot').innerText();
+     assert(header.includes('데이터 기준일')&&!header.includes('점수 관측일'));
+     assert.equal(await hero.locator('.fg-footer-slot .cnn-panel-note strong').innerText(),'관측기간 재계산, 당시 저장 점수 아님 · 최신 종합점수 결측');
+     const state=await hero.locator('.cnn-spectrum-center > span').first().evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return {text:el.textContent.trim(),lines:new Set([...range.getClientRects()].map(x=>Math.round(x.top))).size}});
+     assert.equal(state.text,expectedState);assert.equal(state.lines,1,'gauge state must occupy a single line');
+     observation.restoredGaugeState=state;
      const dash=await context.newPage();
      try{
       const response=await dash.goto(ORIGIN+'/',{waitUntil:'domcontentloaded',timeout:60000});
@@ -104,6 +111,15 @@ try{
        const card=[...document.querySelectorAll('article.zg-r55-card')].find(x=>x.querySelector('a[href="/economic-indicators/consumption/"]'));
        return [...(card?.querySelectorAll('[role="meter"]')??[])].some(m=>m.getAttribute('aria-label')==='소비 마지막 정상 저장 점수'&&Number(m.getAttribute('aria-valuenow'))===expected);
       },gap.lastAccepted.score,{timeout:20000});
+      await dash.waitForFunction(expected=>{const card=[...document.querySelectorAll('article.zg-r55-card')].find(x=>x.querySelector('a[href="/economic-indicators/consumption/"]'));return card?.querySelector('.zg-r55-badge')?.textContent?.trim()===expected},expectedState,{timeout:30000});
+      const badge=await card.locator('.zg-r55-card-number').evaluate(el=>{
+       const badge=el.querySelector('.zg-r55-badge'),score=el.querySelector(':scope > strong');
+       if(!badge||!score)throw Error('missing score or badge');
+       const a=badge.getBoundingClientRect(),b=score.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(badge);const text=range.getBoundingClientRect();
+       return {state:badge.textContent.trim(),score:score.textContent.trim(),badgeRight:a.right,textRight:text.right,scoreLeft:b.left,overlap:Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top),textFits:text.right<=a.right+1&&text.left>=a.left-1};
+      });
+      assert.equal(badge.state,expectedState);assert.equal(badge.score,String(Math.round(gap.lastAccepted.score)));assert(!badge.overlap&&badge.textFits&&badge.textRight<=badge.scoreLeft+1,'badge text must fit without score overlap');
+      observation.restoredBadge=badge;
       if(await card.getAttribute('data-expanded')!=='true')await card.locator('.zg-r55-card-mid').click();
       await card.locator('.zg-r55-details').waitFor({state:'visible',timeout:10000});
       const actual=await card.locator('.zg-r55-detail').evaluateAll(items=>items.map(x=>({label:x.querySelector('span')?.textContent?.trim(),value:x.querySelector('b')?.textContent?.trim()})));
