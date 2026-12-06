@@ -147,7 +147,7 @@ const UNKNOWN={status:'unknown',scope:'external-provider-hosts',coverage:'UNVERI
   return {version:1,scope:'monitored-source-endpoints',source:snapshot.source,coverage:'PARTIAL',
    activeInventoryVerified:true,limitedCoverage:false,checkedAt:snapshot.observedAt,status,
    normal:monitored.normal,failed:monitored.failed,unknown:monitored.unknown,total:monitored.total,
-   api,http,items:[]};
+   api,http,items:[],...(summarizeFunctionalConnectionCounts(snapshot.functional,now)?{functional:summarizeFunctionalConnectionCounts(snapshot.functional,now)}:{})};
  }
 
 // Functional counts are a separate contract; never reinterpret transport failures.
@@ -290,6 +290,7 @@ export function publicApiConnectionSummary(internal){
   unknown:trusted?integerOrNull(internal?.unknown):null,
   total:trusted?integerOrNull(internal?.total):null,
   api,http,
+  ...(trusted&&internal.functional?{functional:summarizeFunctionalConnectionCounts(internal.functional,Date.parse(internal.checkedAt))}:{}),
   checkedAt:Number.isFinite(checked)?new Date(checked).toISOString():null,
  };
 }
