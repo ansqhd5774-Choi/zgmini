@@ -183,6 +183,12 @@ D103 — #6002 actual execution PASS but diagnostic INVALID: https://github.com/
 
 현행 main 권리 정본 docs/API_SOURCE_RIGHTS_REGISTRY.md blob c9054fcbcd20ea446027da29476f2fb89cd5a783 및 docs/MARKETPARQUET_REMOVAL.md blob 92b1f9406372dbcf05695502c4ca940498a2945f 재사용. 기존 구매·섹터/테마 공개 승인과 신규 개별 종목 출력 권리를 구분. 원가격·거래량·정확한 이동평균 가격 및 역복원 가능한 수익률 시계열 공개 금지; 종가 기반 비복원성 정성 구간 후보는 비공개 연구 대상으로만 검토. OHLC/ATR/candle 산출 불가. 신규 점수/공개 산식 확정 없음. 다음: 기존 read-only 연구 경로로 IONQ 연속 구간 후보 산식/결측·경계 시험과 실제값 비공개 검증, 권리·출력 계약 검토; 기존 BPS 화면 및 #5974는 독립 검증. 전체 종목 확장 금지(D044). 기술적 준비 2/4(50%, 자료·달력 검증 완료, 산식/출력 검증 미완료), 전체30% 확인 하한 유지. 신규 공급자 요청/예약/Controller/운영 DB/Writer/공개 UI 변경 0.
 
+## D105 — 기술적 후보 산식 구현 및 실자료 실행 접수 (2026-12-06 KST)
+
+D104 NYSE 휴장일 원문 재확인, 고정 254 연속 거래일 후보 범위 2025-11-28~2026-12-02. 연구 브랜치 codex/stock-ionq-technical-readiness-20261205 source 608146607f6ae92861fbacb7e91e967159d4d65d, blob 130d6fe41e55adad96d41725ab39a54488432776 exact. 기존 receipt/projection scan을 내부 공통 함수로 재사용, 기존 readiness export의 반환 계약 유지. 신규 calculateIonqTechnicalCandidates는 같은 검증된 IONQ row만 읽고 전체 고정 달력과 정확히 대응할 때 최신 기준 후보 9개만 비공개 반환. RSI14 Wilder 최초 14개 평균 gain/loss 이후 smoothing, flat=50/all up=100/all down=0; SMA20/50/200 단순 평균, VOLUME20 20일 평균(후보 정의), RETURN20/60/120/250 단순 종가 수익률 %. 결측/중복/비유한/비양수 가격/음수 거래량은 INVALID/null. 새 공개 score 및 산식 승인 아님. 정확한 원가격·거래량·SMA 및 수익률 공개 금지; 실제 수치 검산 및 이용권/비복원성 검토 별도.
+
+순수 함수 동일 JS 구현 V8 fixture 15/15 PASS(달력254, RSI 상승/하락/보합, 3 SMA, 평균 거래량, 4 수익률, 누락/중복/가격0/음수 거래량/비유한/null). Node 회귀 test source 추가 commit 1193eb0b87470befa9d5d73370c3e4570737de8a blob 87063c87a33f9336733988e3c56c797fccc766ee; 실제 Node test suite 미실행(별도). 실제 [#6075](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6075) request pc-1883-ionq-technical-candidates-20261206-01 exact calculation SHA 608146607f6ae92861fbacb7e91e967159d4d65d, readPaths 기존 stock_daily만, 120초, metrics 9 유한값 check. 접수 댓글 RESEARCH_RESOURCE_WAIT (7452653905); 중복 제출 금지. 실제 계산 결과 미확인. 다음 #6075 기존 영수증/보호 파일 회수, 정확한 값 독립 검산, 공개 후보별 권리/복원 위험 검토. 연구 준비 2/4=50% 유지(실자료 및 출력 검증 미완료), 전체30% 확인 하한. 운영 변경/신규 다운로드/예약/게시 0. Main 미병합, D044 단일 IONQ 범위 유지.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
