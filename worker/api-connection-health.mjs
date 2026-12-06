@@ -150,6 +150,19 @@ const UNKNOWN={status:'unknown',scope:'external-provider-hosts',coverage:'UNVERI
    api,http,items:[]};
  }
 
+// Functional counts are a separate contract; never reinterpret transport failures.
+export function summarizeFunctionalConnectionCounts(snapshot,now=Date.now()){
+ const observed=Date.parse(snapshot?.observedAt??'');
+ if(snapshot?.version!==1||snapshot?.source!=='PC_FUNCTIONAL_PROVIDER_V1'||snapshot.inventoryComplete!==true||
+  !Number.isFinite(now)||!Number.isFinite(observed)||observed>now||now-observed>API_CONNECTION_SNAPSHOT_MAX_AGE_MS)return null;
+ const line=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===5&&
+  ['normal','failed','partial','unknown','total'].every(k=>nonnegative(x[k])&&x[k]<=128)&&
+  x.total>0&&x.normal+x.failed+x.partial+x.unknown===x.total;
+ if(!line(snapshot.api)||!line(snapshot.http))return null;
+ const pick=x=>({normal:x.normal,failed:x.failed,partial:x.partial,unknown:x.unknown,total:x.total});
+ return {version:1,source:snapshot.source,observedAt:snapshot.observedAt,api:pick(snapshot.api),http:pick(snapshot.http)};
+}
+
 export function summarizeApiConnectionHealth(snapshot,now=Date.now()){
  if(snapshot?.source==='PC_COMMUNICATION_STATE_V1')return summarizeCommunicationStateSnapshot(snapshot,now);
  if(snapshot?.scope==='monitored-source-endpoints')return summarizeMonitoredSourceSnapshot(snapshot,now);
