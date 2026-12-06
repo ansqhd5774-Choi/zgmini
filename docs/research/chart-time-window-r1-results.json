@@ -204,6 +204,26 @@
       "group": "bottleneck",
       "id": "bounded-output-no-daily-expansion",
       "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "outage-overrides-old-coverage",
+      "pass": true
+    },
+    {
+      "group": "failure",
+      "id": "mismatched-mode-delta-safe",
+      "pass": true
+    },
+    {
+      "group": "boundary",
+      "id": "exact-start-not-overlaid",
+      "pass": true
+    },
+    {
+      "group": "bottleneck",
+      "id": "long-trailing-null-indexed",
+      "pass": true
     }
   ],
   "counts": {
@@ -212,6 +232,6 @@
     "projections": 180,
     "failures": 0
   },
-  "pass": 41,
-  "total": 41
+  "pass": 45,
+  "total": 45
 }
