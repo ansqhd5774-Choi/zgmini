@@ -22,7 +22,10 @@ test('USA CNN uses existing categorical observation slots across six periods; sh
  assert.match(usa,/data=\{chartData\}/);
  assert.match(usa,/axisTicks=\{chartAxis\.ticks\}/);
  assert.match(usa,/axisLabels=\{chartAxis\.labels\}/);
- assert.doesNotMatch(korea,/timeAxis=/);
+ assert.match(korea,/timeAxis=\\{calendarWindow\\?\\.timeAxis\\}/);
+ assert.match(korea,/retentionSegments=\\{calendarWindow\\?\\.retentionSegments/);
+ assert.match(korea,/calendarAxisInspection=\\{Boolean\\(calendarWindow\\)\\}/);
+ assert.match(korea,/data=\\{displayChart\\}/);
  assert.match(shared,/type=\{timeAxis\?"number":"category"\}/);
  assert.match(shared,/dataKey=\{timeAxis\?"chartTime":"date"\}/);
  assert.match(shared,/const chartX=\(date:string\)=>timeAxis\?Date\.parse\(date\):date/);
