@@ -141,19 +141,21 @@ test('official gap preserves last accepted score and real preceding boundary sep
  const rejected=projectOfficialConsumptionGapDisplay(p,asOf,a);assert.ok(rejected);assert.equal(rejected.lastAccepted,undefined);assert.equal(rejected.boundary,undefined);
 });
 
-test('consumption displayed year ends at accepted observation; deltas use only same-vintage exact monthly endpoints',()=>{
+test('consumption current calendar window preserves official gap and separate retained geometry',()=>{
  const b=partial(),d=b.domains.find(x=>x.id==='consumption');
  d.consumptionDisplay=projectOfficialConsumptionGapDisplay(stagedPending(),asOf,acceptedBeforeGap());
  const x=verifiedConsumptionGapDisplay(d,asOf);assert.ok(x?.lastAccepted&&x.boundary);
  const before=structuredClone(d),window=consumptionAcceptedDisplayWindow(d,asOf);
- assert.equal(window.points.length,13);assert.equal(window.points[0].date,'2025-09-01');assert.equal(window.points.at(-1).date,'2026-09-01');
- assert.equal(window.points[1].score,null);assert.equal(consumptionGapGuides(window.points).length,1);
- assert.equal(window.periods.week,null);
- for(const [key,day] of [['month','2026-08-01'],['threeMonth','2026-06-01'],['sixMonth','2026-03-01'],['year','2025-09-01']]){
-  const p=window.points.find(p=>p.date===day);assert.ok(Number.isFinite(p.score));assert.equal(window.periods[key],Math.round((window.points.at(-1).score-p.score)*10)/10);
- }
+ assert.deepEqual(window.timeAxis.domain,[Date.parse('2025-12-04'),Date.parse(asOf)]);
+ assert.equal(window.points[0].date,'2026-01-01');assert.equal(window.points.at(-1).date,'2026-10-01');assert.equal(window.points.at(-1).score,null);
+ assert.equal(window.timeAxis.ticks.at(-1),Date.parse(asOf));
+ const last=window.latestPoint,tail=window.retentionSegments[0];assert.equal(last.date,'2026-09-01');assert.equal(tail.from.score,last.score);assert.equal(tail.to.score,last.score);assert.equal(tail.to.date,asOf);assert.equal(tail.kind,'OFFICIAL_GAP_RETAINED');
+ assert.ok(window.mini.retainedPath.endsWith('214.000,'+(57-last.score*.54).toFixed(3)));
+ assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
  assert.deepEqual(d,before);assert.equal(d.score,null);assert.equal(b.overall.score,null);
  const revised=structuredClone(d);revised.consumptionDisplay.lastAccepted.score=0;assert.deepEqual(consumptionAcceptedDisplayWindow(revised,asOf),window);
- const missing=structuredClone(d);const p=missing.consumptionDisplay.trend.find(p=>p.date==='2026-06-01');p.value=null;p.status='PARTIAL';assert.equal(consumptionAcceptedDisplayWindow(missing,asOf).periods.threeMonth,null);
+ const missing=structuredClone(d);const p=missing.consumptionDisplay.trend.find(p=>p.date==='2026-06-01');p.value=null;p.status='PARTIAL';assert.equal(consumptionAcceptedDisplayWindow(missing,asOf).points.find(p=>p.date==='2026-06-01').score,null);
  const invalid=structuredClone(d);invalid.consumptionDisplay.lastAccepted.score=101;assert.equal(consumptionAcceptedDisplayWindow(invalid,asOf),null);
+ const later=consumptionAcceptedDisplayWindow(d,asOf,'2026-12-06','1W');assert.deepEqual(later.timeAxis.domain,[Date.parse('2026-11-29'),Date.parse('2026-12-06')]);assert.equal(later.points.length,0);assert.equal(later.latestPoint,null);assert.equal(later.retentionSegments[0].kind,'UNVERIFIED_RETAINED');assert.equal(later.retentionSegments[0].from.date,'2026-11-29');
+ assert.equal(consumptionAcceptedDisplayWindow(d,asOf,'2026-12-03'),null);assert.equal(consumptionAcceptedDisplayWindow(d,asOf,asOf,'1Y',true).retentionSegments[0].kind,'UNVERIFIED_RETAINED');
 });
