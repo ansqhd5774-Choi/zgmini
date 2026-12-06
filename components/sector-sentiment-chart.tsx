@@ -49,7 +49,7 @@ type CalendarRetention=Record<string,Array<{from:{date:string;score:number};to:{
 // Recharts owns the plot scales; one SVG path per market keeps geometry separate
 // from observation rows and preserves explicit null breaks.
 function MultiMarketCalendarGeometry({rows,series,retentionBySeries}:{rows:ChartInputRow[];series:readonly SentimentSeries[];retentionBySeries:CalendarRetention}){
- const xScale=useXAxisScale(),yScale=useYAxisScale(),rawClipId=useId();
+ const xScale=useXAxisScale(0),yScale=useYAxisScale(0),rawClipId=useId();
  const clipId=rawClipId.replace(/[^a-zA-Z0-9_-]/g,'');
  if(!xScale||!yScale)return <g data-market-calendar-geometry="true" data-x-scale={Boolean(xScale)} data-y-scale={Boolean(yScale)} data-observed-series="0" data-retention-series="0"/>;
  const xRange=(xScale as unknown as {range:()=>number[]}).range();
