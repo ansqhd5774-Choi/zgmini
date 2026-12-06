@@ -43,3 +43,14 @@ test('verified predecessor coverage is separate left-edge geometry, not an obser
  const unverified=calendarScoreDisplayWindow({key:'edge',rows:rows.map(({date,score})=>({date,score})),displayDay:'2026-12-05',period:'1W'});
  assert.equal(unverified.retentionSegments.some(s=>s.from.date==='2026-11-28'),false);
 });
+
+test('retention exclusion does not suppress actual points before rendered segment start',()=>{
+ const domain=[day('2026-12-01'),day('2026-12-11')];
+ const data=[{date:'2026-12-02',score:30},{date:'2026-12-04',score:40},{date:'2026-12-10',score:60}];
+ const segment={from:{date:'2026-12-06',score:40},to:{date:'2026-12-08',score:40},sourceAt:day('2026-12-04'),kind:'VERIFIED_HOLD'};
+ const rows=timeAxisInspectionRows(data);
+ const x=d=>(day(d)-domain[0])/(domain[1]-domain[0])*390;
+ assert.equal(inspectTimeAxisPoint(rows,domain,[segment],x('2026-12-05'),0,390)?.date,'2026-12-04');
+ assert.equal(inspectTimeAxisPoint(rows,domain,[segment],x('2026-12-07'),0,390),null);
+ assert.equal(inspectTimeAxisPoint(rows,domain,[segment],x('2026-12-10'),0,390)?.date,'2026-12-10');
+});
