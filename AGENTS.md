@@ -1,3 +1,7 @@
+## 2026-12-05 #5900 불변 Core 실PC 검증 완료
+
+Core source 갱신은 [실제 요청·전환·복원 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/immutable-core-release.md)을 따른다. #6033/#6036/#6038 및 복원 후 실제 Task 증거를 재사용한다. 후보 Main SHA와 운영 overlay release SHA를 구분하며 Native 작업은 기존 독립 B 경로를 사용한다. 추가 Owner 승인·mutable helper 선설치·Core 종료 대기를 새 선행조건으로 만들지 않는다. 전체 업무 입력 PARTIAL과 버전 수명주기 성공을 구분한다. `config.source`는 Legacy/Korea/CNN용이며 Native는 `coreRelease`(다음 선택), `coreReleaseInstall`(안정 진입점 설치), 실행별 cycle lock의 pin/보호 manifest를 구분한다. 기존 092/`core-runtime-source-readonly` Legacy 승인 SHA 비교를 Native 실행 인증에 사용하지 않는다. #6041 UNKNOWN은 해당 조회 범위만 미검증이다. 공유 last-run의 PID/source/cycle ID/시각 및 publication event를 대조하며 정확한 OS 종료 시각을 소급 생성하지 않는다.
+
 ## 최우선 조회·반환 규칙 — 2026-12-04
 
 **모든 담당자·신규 대화는 첫 Issue/원장 조회 전에 이 규칙부터 적용한다.** `#issuecomment-<ID>`는 인증 REST `GET /repos/{owner}/{repo}/issues/comments/{ID}`로 해당 댓글만 읽는다. 일반 업무에서 공용 #68 전체 댓글/전체 스레드 조회(`fetch_issue_comments` 포함)를 금지한다. ID 미상은 자기 Issue/requestId·직접 링크부터 찾고 필요한 페이지를 제한 조회한 뒤 대화에 반환하기 전에 관련 필드만 선별한다. 지침/코드/로그도 필요한 구간만 조회한다. 전수조사가 실제 필요한 경우 페이지별 확인·중복 제거·누락 검증을 유지하되 전체 원문을 대화에 넣지 않는다. 마지막 유효 증거를 재사용하고 새 요청/회신에 정확한 직접 링크를 남긴다. 기존 인증·권한·안전·증거 보존은 유지하며 새 실행 Gate를 만들지 않는다. [상세 공통 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md#조회출력대화-인계의-범위-관리) · [#5688](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5688).
