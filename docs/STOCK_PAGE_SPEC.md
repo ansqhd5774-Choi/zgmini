@@ -245,6 +245,12 @@ D111 기술적 연구를 반복하지 않고 기존 SEC #5911 보호 결과 blob
 
 [#6083 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6083#issuecomment-7453409366), request pc-1883-ionq-ttm-20261206-02, source 688abb50e959002ff926a0ed5f18ac04b42ac411, result SHA256 07a10305c1e7a08c4967c686d96fc5b79934364dcb891ae2e4dd388ab156ebbd, private blob 23ffd3f0e6ba1ccc65ceefb76d69030e527d2034 exact. 5/5 checks 각 8 finite, 40/40 정상, 누락0. 보호 #5911 exact blob 8407b87c41067a468785d315757dbaa085f0d466에서 실제 4개 분기 원소를 직접 찾아 end/start/value/reason 전체 40/40 일치 독립 대조. D112 수치 및 D113 요청 오류 교정 확인. #6082 closed not_planned 원본 보존, #6083 실행 범위 종결, 재실행 금지. providerCalls=0, operationalWrites=0, publicationAllowed=false. TTM75%(자료/산식/실제 검증 완료, UI 연결/운영 미완료), 전체30% 확인 하한. 다음 기존 재무 차트의 기간 구분과 출처 계약을 재사용한 TTM 표시 후보 연결, 기존 분기/연간/비율 UI 비퇴행 테스트, 정확 CI/운영 증거. 별도 새 수집/Writer/D1 쓰기/예약 불필요. EPS 합산 제외, 신규 점수 없음. 기술적 연구75%, BPS75% 및 SEC guard #5974 별도 유지.
 
+## D115 — 기존 재무 차트 TTM 연결 PR (2026-12-06 KST)
+
+D114 40/40 실제 산출 및 검산 완료 기반. 개발 브랜치 codex/stock-ionq-ttm-20261206 exact HEAD fa0ad285b309be55680be6617b1348d6d7708c9c, Main 38621e12ca62afe7e35c2e62469bc6c549b9959a 대비 ahead5 behind0, 변경 4파일만: lib/ionq-ttm.mjs shared 산식, 기존 app/companies/ionq/financial-history.tsx, scripts/research/ionq-ttm-candidates.mjs wrapper(기존 결과 shape 유지), tests/ionq-financial-history-chart.test.mjs. 기존 서버 검증 history만 소비, 5개 USD additive series의 유효 TTM에만 기존 기간 버튼 '최근 12개월' 추가, 최근4분기 합계 사선·공시 링크 dedup. 기존 기본 분기/연간/연초누적/기준일/비율/BPS 및 CSS 유지, EPS 합산과 TTM 전년 비교는 제외(미확정), 원자료/공급자/Writer/D1/예약/다른 화면 변경 없음. 추가 표시 이름과 비교 제외는 최소 구현 결정, 최종 운영 화면 확인 별도. 기존 자료는 이미 #6083에서 40/40 검증됐지만 refactor 및 UI는 새 exact HEAD CI 검증 전 완료로 취급하지 않는다. 새 SSR test covers additive only, 380439000, 4 SEC references, source preservation, missing quarter, default/TTM selection.
+
+Draft [PR #2031](https://github.com/ansqhd5774-Choi/zgmini/pull/2031) 생성. exact head CI Node47621715248 CodeQL47621715258 Secret47621715294 모두 in_progress. Main 미병합, 실제 화면 미검증. TTM75%, 기술적 분석75%, 전체30% 확인 하한. 다음 exact CI 결과 및 변경 범위/behind 확인, 통과 시 기존 병합/공식 배포 검증 경로, 실제 화면 검증. #6083 재실행 금지, #5974 독립 유지.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
