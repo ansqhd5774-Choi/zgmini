@@ -21,13 +21,18 @@ export async function verifyEtfCalendar(browser,base){
    const intro=page.locator('#zg-about-intro-dialog');if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
    const selector=page.getByRole('group',{name:'시장 선택',exact:true});
    await selector.waitFor({state:'visible',timeout:30000});
+   // Re-resolve each market button from the document after every state transition:
+   // selecting the first ETF swaps USA's card for the ETF card and remounts the selector.
+   const marketButton=(id)=>page.locator('[data-us-market="'+id+'"]');
    // Exercise ETF-only overlay first, before the longer single-market matrix.
    // Start at USA, reduce to Nasdaq, then add Russell; mixed CNN is excluded.
-   await selector.locator('[data-us-market="nasdaq"]').click({timeout:20000});
-   await selector.locator('[data-us-market="usa"]').click({timeout:20000});
-   await selector.locator('[data-us-market="russell"]').click({timeout:20000});
-   assert.equal(await selector.locator('[data-us-market="nasdaq"]').getAttribute('aria-pressed'),'true');
-   assert.equal(await selector.locator('[data-us-market="russell"]').getAttribute('aria-pressed'),'true');
+   await marketButton('nasdaq').click({timeout:20000});
+   await marketButton('usa').click({timeout:20000});
+   await marketButton('russell').click({timeout:20000});
+   const selected=await page.locator('[data-us-market]').evaluateAll(nodes=>nodes.map(node=>({market:node.getAttribute('data-us-market'),pressed:node.getAttribute('aria-pressed')})));
+   console.log('ETF_MULTI_MARKET_SELECTION '+JSON.stringify(selected));
+   assert.ok(selected.some(item=>item.market==='nasdaq'&&item.pressed==='true'),'NASDAQ remains selected in ETF-only overlay');
+   assert.ok(selected.some(item=>item.market==='russell'&&item.pressed==='true'),'Russell remains selected in ETF-only overlay');
    const multiRoot=page.getByTestId('nasdaq-fear-greed-panel').locator('.zg-sector-chart-plot');
    await multiRoot.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:20000});
    try{await page.waitForFunction(()=>{
