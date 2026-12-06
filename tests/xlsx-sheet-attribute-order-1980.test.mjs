@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readXlsxWorkbook} from '../lib/diagnostic-layer/xlsx-lite.mjs';
+// Minimal stored ZIP with correct CRC32 and central-directory offsets.
+function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
+function zip(parts){const local=[],central=[];let off=0,cs=0;for(const [name,xml] of Object.entries(parts)){const n=Buffer.from(name),d=Buffer.from(xml),crc=crc32(d),l=Buffer.alloc(30),c=Buffer.alloc(46);l.writeUInt32LE(0x04034b50);l.writeUInt16LE(20,4);l.writeUInt32LE(crc,14);l.writeUInt32LE(d.length,18);l.writeUInt32LE(d.length,22);l.writeUInt16LE(n.length,26);c.writeUInt32LE(0x02014b50);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt32LE(crc,16);c.writeUInt32LE(d.length,20);c.writeUInt32LE(d.length,24);c.writeUInt16LE(n.length,28);c.writeUInt32LE(off,42);local.push(l,n,d);central.push(c,n);off+=l.length+n.length+d.length;cs+=c.length+n.length;}const end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50);end.writeUInt16LE(Object.keys(parts).length,8);end.writeUInt16LE(Object.keys(parts).length,10);end.writeUInt32LE(cs,12);end.writeUInt32LE(off,16);return Buffer.concat([...local,...central,end]);}
+function fixture(attrs,rels='Id="rId1" Target="worksheets/sheet1.xml"'){
+ return zip({'xl/workbook.xml':'<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet '+attrs+'/></sheets></workbook>','xl/_rels/workbook.xml.rels':'<Relationships><Relationship '+rels+'/></Relationships>','xl/worksheets/sheet1.xml':'<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Supply-driven Inflation (core, m/m)</t></is></c><c r="B1"><v>0.23</v></c></row></sheetData></worksheet>'});}
+for(const attrs of ['name="Data" sheetId="1" r:id="rId1"','r:id="rId1" sheetId="1" name="Data"','sheetId="1" r:id="rId1" name="Data"']){
+ test('valid sheet '+attrs,async()=>{for(const rels of ['Id="rId1" Target="worksheets/sheet1.xml"','Target="/xl/worksheets/sheet1.xml" Id="rId1"']){const w=await readXlsxWorkbook(fixture(attrs,rels));assert.equal(w.sheets.size,1);assert.equal(w.sheets.get('Data')[0].cells.A1.value,'Supply-driven Inflation (core, m/m)');assert.equal(w.sheets.get('Data')[0].cells.B1.value,'0.23');}});
+}
+test('missing relationship remains a hard failure',async()=>{await assert.rejects(readXlsxWorkbook(fixture('name="Data" r:id="missing"')), {message:'XLSX_NO_SHEETS'});});
+test('missing name remains a hard failure',async()=>{await assert.rejects(readXlsxWorkbook(fixture('sheetId="1" r:id="rId1"')), {message:'XLSX_NO_SHEETS'});});
