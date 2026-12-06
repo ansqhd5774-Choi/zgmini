@@ -427,6 +427,14 @@ export async function storeLocalApiConnectionHealth(core,base,now=Date.now()){
  const transportEvidence=new Map();
  const hostSnapshot=buildApiConnectionHealthFromLog(base,now,{transportEvidence});
  const snapshot=buildCommunicationStateProjection(state,hostSnapshot,now,{transportEvidence});
+ // Read only the dedicated local evidence input, never a historical audit.
+ try{
+  const input=await publicFeedStore(core).readInput('functional-provider-evidence-v1');
+  if(input?.body?.publicationEligible===true&&input.body.inventoryComplete===true){
+   const functional=buildFunctionalConnectionProjection(input.body,now);
+   if(functional)snapshot.functional=functional;
+  }
+ }catch{/* Preserve existing transport publication on unavailable evidence. */}
  await publicFeedStore(core).writeOutput(API_CONNECTION_HEALTH_KEY,snapshot,now);
  const check=await publicFeedStore(core).readOutput(API_CONNECTION_HEALTH_KEY);
  if(JSON.stringify(check?.body)!==JSON.stringify(snapshot))throw Error('API_CONNECTION_HEALTH_READBACK_FAILED');
