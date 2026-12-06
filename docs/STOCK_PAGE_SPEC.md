@@ -203,6 +203,14 @@ D104 NYSE 휴장일 원문 재확인, 고정 254 연속 거래일 후보 범위 
 
 개별 종목 상업 공개 계약은 별개 미완료. 정확한 SMA/거래량/수익률 공개 배제, RSI 단일 정성 구간도 공급자 계약 및 역복원 위험 검토 전 공개하지 않는다. 기존 승인된 메뉴/재무 표시 경로 유지. 신규 산식 승인·공개 점수·Main 병합·배포 없음. 기술적 연구 75% 유지(출력 계약 및 연결 미완료), 전체30% 확인 하한. 다음: 권리 정본 및 기존 허용 범위에서 실제 공개 가능한 항목/표현 확정, BPS 운영 화면 독립 검증. Node test suite 미실행, 실PC export 산술 검증과 구분.
 
+## D108 — 상업적 이용권·정성 출력 후보 검증 (2026-12-06 KST)
+
+MarketParquet [공식 라이선스](https://marketparquet.com/license) 원문 확인: 유료 archive 계정/조직 및 실제 구매·전달 날짜 범위에서 underlying bars 복원 불가 파생 통계/차트 공개 가능, 원자료 재배포 및 trivial transform dataset/API 금지. 기존 권리 정본 blob c9054fcbcd20ea446027da29476f2fb89cd5a783, 유료 유지 결정 blob 92b1f9406372dbcf05695502c4ca940498a2945f, 기존 11/05 담당자 회신 재확인(광고 사이트의 비복원성 독자 점수/차트 허용, 구매 날짜 범위, 추가 attribution 조건 없음; 11/08 무료 예외 거절 유지). 회신의 기존 문의 범위와 신규 IONQ 개별 종목 표현의 구체 권리 검토는 구분. 신규 문의/구매/공급자 데이터 호출 없음.
+
+연구 브랜치 codex/stock-ionq-technical-readiness-20261205, scripts/research/ionq-technical-disclosure.mjs commit 19b8d3b1d198d134ad22a4e9faaa7cd1502c1dc1, blob ca164565456cc3427faec8334a48c7467fdef37f. 보호된 #6075/#6076 원본 값 및 blob 검증 재사용, 원자료/계산 재실행 없음. 순수 후보 함수는 9개 유효 산출값 및 9개 검산 일치, provenance/count/date/source contract를 검사하고, 최신 한 날짜 ticker/asOf + RSI 3구간(30/70 후보), SMA20/50/200 배열 3구간, 4개 기간 등락 방향만 허용 목록으로 반환. 숫자·원가격·평균 거래량·정확한 수익률·시계열·raw rows·source wrapper 출력 없음, publicationAllowed=false 고정. 호출자는 보호 원본 #6075/#6076을 인증된 경로로 결속해야 하며 함수 단독은 원본 무결성 증명 아님. 동일 JS V8 실제 보호 결과 및 fixture 18/18 PASS(출력 필드/문자열, 양수 배율 변환에서 동일 결과, RSI30/70 경계, 상승/보합, invalid/missing/duplicate/date/audit/publication). 동일 결과를 갖는 서로 다른 입력 존재는 확인했지만 장기간 누적 및 외부 데이터 결합의 모든 역추정 위험을 증명한 것은 아님. 공개 API/차트/점수/새 문구 확정 없음. Node suite 별도 미실행.
+
+BPS Main lib/ionq-financial-ratios.mjs blob 8889fb087d38048a8fe6c764b9463ed0c9791382 일치, 현행 financial-history.tsx blob 371dfc5415fa4a8a68bf1338c9bcbb72bb3fdb23 소스 확인. 공개 URL https://zgmini.kr/companies/ionq/ 직접 Web 접근 실패, 연결 Browser는 originating browser context 없음. D097/D101 성공한 build 및 실제 PC 결과 증거 보존; 실제 화면/활성 Version 검증 미완료. 동일 SUMMARY_ONLY 재실행 없음. 기술적 연구75%, 전체30% 확인 하한 유지. 다음: 공개 후보 항목 및 표현 계약 최종 확정/기존 Writer·D1 연결 설계, 실제 무료 운영 화면 경로 확보 시 BPS 검증; 병렬로 권리와 실제 자료가 확정된 다른 메뉴 진행 가능. D044 단일 IONQ 유지. 운영 변경·배포·Main 병합 0.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
