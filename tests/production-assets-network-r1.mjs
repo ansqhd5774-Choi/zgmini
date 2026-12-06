@@ -73,6 +73,16 @@ try{
      Object.assign(observation,{lastAccepted:gap.lastAccepted,boundary:gap.boundary});
      assert.equal(chart.length,14);assert.equal(chart.filter(p=>Number.isFinite(p.score)).length,12);assert.equal(chart[1].score,null);assert.equal(chart.at(-1).score,null);
      assert.deepEqual(guides.map(g=>[g.from.date,g.to.date]),[['2025-09-01','2025-11-01']]);
+     const end=gap.lastAccepted.date;
+     const month=m=>{const d=new Date(end+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-m);return d.toISOString().slice(0,10)};
+     const expectedWindow=chart.filter(p=>p.date>=month(12)&&p.date<=end);
+     assert.equal(expectedWindow.length,13);assert.equal(expectedWindow.at(-1).date,end);assert.equal(expectedWindow[1].score,null);
+     const actualEnd=expectedWindow.at(-1).score;
+     const delta=m=>{const v=expectedWindow.find(p=>p.date===month(m))?.score;return Number.isFinite(v)?Math.round((actualEnd-v)*10)/10:null};
+     const expectedPeriods=[null,delta(1),delta(3),delta(6),delta(12)].map(v=>v===null?'—':(v>0?'+':'')+v.toFixed(1));
+     const expectedColor=gap.lastAccepted.score<25?'rgb(239, 68, 68)':gap.lastAccepted.score<40?'rgb(245, 158, 11)':gap.lastAccepted.score<60?'rgb(148, 163, 184)':gap.lastAccepted.score<75?'rgb(34, 197, 94)':'rgb(16, 185, 129)';
+     const expectedTicks=expectedWindow.filter((p,i)=>i===0||i===expectedWindow.length-1||i%Math.max(1,Math.floor(expectedWindow.length/6))===0).map(p=>p.date.slice(5,7));
+     Object.assign(observation,{expectedWindow:{start:expectedWindow[0].date,end,slots:expectedWindow.length},expectedPeriods,expectedColor,expectedTicks});
      await hero.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:40000});
      await page.waitForFunction(()=>document.querySelector('#economic-consumption-indicators')?.textContent?.includes('(13개)'),null,{timeout:30000});
      const rows=await page.locator('.economic-indicators table tbody tr').count();
@@ -92,6 +102,29 @@ try{
      const state=await hero.locator('.cnn-spectrum-center > span').first().evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return {text:el.textContent.trim(),lines:new Set([...range.getClientRects()].map(x=>Math.round(x.top))).size}});
      assert.equal(state.text,expectedState);assert.equal(state.lines,1,'gauge state must occupy a single line');
      observation.restoredGaugeState=state;
+     const scoreNode=hero.locator('.cnn-spectrum-center .cnn-score-value');
+     const mainLine=hero.locator('.fg-chart-slot path.recharts-line-curve');
+     await mainLine.first().waitFor({state:'visible',timeout:30000});
+     await page.waitForFunction(expected=>{
+      const root=document.querySelector('[data-testid="economic-consumption-hero"]');
+      const score=root?.querySelector('.cnn-spectrum-center .cnn-score-value'),line=root?.querySelector('.fg-chart-slot path.recharts-line-curve');
+      return score&&line&&getComputedStyle(score).color===expected&&getComputedStyle(line).stroke===expected;
+     },expectedColor,{timeout:30000});
+     const scoreColor=await scoreNode.evaluate(el=>getComputedStyle(el).color);
+     const lineColors=await mainLine.evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke));
+     assert.equal(scoreColor,expectedColor);assert(lineColors.length&&lineColors.every(c=>c===expectedColor));
+     await page.waitForFunction(expected=>{
+      const root=document.querySelector('[data-testid="economic-consumption-hero"]');
+      const values=[...(root?.querySelectorAll('.cnn-score-comparison strong')??[])].map(el=>el.textContent.trim());
+      return JSON.stringify(values)===JSON.stringify(expected);
+     },expectedPeriods,{timeout:30000});
+     const periodValues=await hero.locator('.cnn-score-comparison strong').allTextContents();
+     assert.deepEqual(periodValues,expectedPeriods);
+     const ticks=await hero.locator('.fg-chart-slot .recharts-xAxis .recharts-cartesian-axis-tick-value').allTextContents();
+     assert.deepEqual(ticks,expectedTicks,'one-year actual axis ticks exclude trailing unscored October');
+     const tickRects=await hero.locator('.fg-chart-slot .recharts-xAxis .recharts-cartesian-axis-tick-value').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right}}));
+     assert(tickRects.slice(1).every((r,i)=>r.left>=tickRects[i].right-1),'axis labels overlap');
+     Object.assign(observation,{scoreColor,lineColors,periodValues,ticks,tickRects});
      const dash=await context.newPage();
      try{
       const response=await dash.goto(ORIGIN+'/',{waitUntil:'domcontentloaded',timeout:60000});
@@ -120,6 +153,11 @@ try{
       });
       assert.equal(badge.state,expectedState);assert.equal(badge.score,String(Math.round(gap.lastAccepted.score)));assert(!badge.overlap&&badge.textFits&&badge.textRight<=badge.scoreLeft+1,'badge text must fit without score overlap');
       observation.restoredBadge=badge;
+      const spark=card.locator('.zg-r55-card-visual svg path[fill="none"]');
+      await spark.first().waitFor({state:'visible',timeout:30000});
+      const sparkColors=await spark.evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke));
+      assert(sparkColors.length&&sparkColors.every(c=>c===expectedColor),'toolbox sparkline color');
+      observation.sparkColors=sparkColors;
       if(await card.getAttribute('data-expanded')!=='true')await card.locator('.zg-r55-card-mid').click();
       await card.locator('.zg-r55-details').waitFor({state:'visible',timeout:10000});
       const actual=await card.locator('.zg-r55-detail').evaluateAll(items=>items.map(x=>({label:x.querySelector('span')?.textContent?.trim(),value:x.querySelector('b')?.textContent?.trim()})));
