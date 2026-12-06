@@ -512,7 +512,7 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
   const calendarDay=useChartCalendarDay();
   const calendarWindow=useMemo(()=>etfMarketCalendarDisplayWindow(payload,calendarDay??payload.observationDate,period),[payload,calendarDay,period]);
   const legacyData=useMemo(()=>payload.history.filter(point=>Date.parse(point.date)>=start&&Date.parse(point.date)<=end),[payload.history,start,end]);
-  const data=calendarWindow?.points??legacyData;
+  const data:EtfPublicPayload['history']=calendarWindow?.points??legacyData;
   const valid=data.flatMap(point=>typeof point.score==="number"?[{date:point.date,time:Date.parse(point.date),score:point.score}]:[]);
   const axis=buildChartAxisTicks(valid,period);
   const stage=payload.score<25?"극단적 공포":payload.score<45?"공포":payload.score<=55?"중립":payload.score<=75?"탐욕":"극단적 탐욕";
