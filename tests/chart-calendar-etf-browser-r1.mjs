@@ -24,11 +24,21 @@ export async function verifyEtfCalendar(browser,base){
    // Re-resolve each market button from the document after every state transition:
    // selecting the first ETF swaps USA's card for the ETF card and remounts the selector.
    const marketButton=(id)=>page.locator('[data-us-market="'+id+'"]');
-   // Exercise ETF-only overlay first, before the longer single-market matrix.
-   // Start at USA, reduce to Nasdaq, then add Russell; mixed CNN is excluded.
-   await marketButton('nasdaq').click({timeout:20000});
-   await marketButton('usa').click({timeout:20000});
-   await marketButton('russell').click({timeout:20000});
+   const selectAndWait=async(id,pressed,also=[])=>{
+    await marketButton(id).click({timeout:20000});
+    await page.waitForFunction(({id,pressed,also})=>{
+     const nodes=[...document.querySelectorAll('[data-us-market]')];
+     if(nodes.length!==4)return false;
+     const state=new Map(nodes.map(node=>[node.getAttribute('data-us-market'),node.getAttribute('aria-pressed')]));
+     return state.get(id)===pressed&&also.every(([key,value])=>state.get(key)===value);
+    },{id,pressed,also},{timeout:15000});
+   };
+   // Wait for the selector to remount after each card switch. A successful click
+   // can trigger the USA/ETF card replacement; reading the transient empty DOM
+   // immediately after the final click would otherwise report an empty selection.
+   await selectAndWait('nasdaq','true',[['usa','true']]);
+   await selectAndWait('usa','false',[['nasdaq','true']]);
+   await selectAndWait('russell','true',[['nasdaq','true']]);
    const selected=await page.locator('[data-us-market]').evaluateAll(nodes=>nodes.map(node=>({market:node.getAttribute('data-us-market'),pressed:node.getAttribute('aria-pressed')})));
    console.log('ETF_MULTI_MARKET_SELECTION '+JSON.stringify(selected));
    assert.ok(selected.some(item=>item.market==='nasdaq'&&item.pressed==='true'),'NASDAQ remains selected in ETF-only overlay');
