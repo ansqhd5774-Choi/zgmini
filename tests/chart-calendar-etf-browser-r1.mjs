@@ -41,7 +41,8 @@ export async function verifyEtfCalendar(browser,base){
      },{id,pressed,also},{timeout:15000});
     }catch(error){
      const diagnostic=await page.evaluate(()=>({
-      url:location.href,
+      url:location.href,title:document.title,bodyText:document.body.innerText.slice(0,1600),
+      panels:[...document.querySelectorAll('[data-testid]')].map(node=>node.getAttribute('data-testid')).filter(value=>value?.includes('fear-greed')),
       groups:[...document.querySelectorAll('[role="group"][aria-label="시장 선택"]')].map(group=>({
        visible:group.getBoundingClientRect().width>0&&group.getBoundingClientRect().height>0,
        visibility:getComputedStyle(group).visibility,
@@ -60,9 +61,20 @@ export async function verifyEtfCalendar(browser,base){
    // Wait for the selector to remount after each card switch. A successful click
    // can trigger the USA/ETF card replacement; reading the transient empty DOM
    // immediately after the final click would otherwise report an empty selection.
+   const selectorState=async()=>page.evaluate(()=>({
+    url:location.href,title:document.title,bodyText:document.body.innerText.slice(0,1200),
+    panels:[...document.querySelectorAll('[data-testid]')].map(node=>node.getAttribute('data-testid')).filter(value=>value?.includes('fear-greed')),
+    groups:[...document.querySelectorAll('[role="group"][aria-label="시장 선택"]')].map(group=>({
+     visible:group.getBoundingClientRect().width>0&&group.getBoundingClientRect().height>0,
+     buttons:[...group.querySelectorAll('[data-us-market]')].map(node=>({market:node.getAttribute('data-us-market'),pressed:node.getAttribute('aria-pressed'),disabled:node.disabled}))
+    }))
+   }));
    await selectAndWait('nasdaq','true',[['usa','true']]);
+   console.log('ETF_SELECTOR_AFTER_NASDAQ '+JSON.stringify(await selectorState()));
    await selectAndWait('usa','false',[['nasdaq','true']]);
+   console.log('ETF_SELECTOR_AFTER_USA_OFF '+JSON.stringify(await selectorState()));
    await selectAndWait('russell','true',[['nasdaq','true']]);
+   console.log('ETF_SELECTOR_AFTER_RUSSELL '+JSON.stringify(await selectorState()));
    const selected=await page.locator('[role="group"][aria-label="시장 선택"]:visible [data-us-market]').evaluateAll(nodes=>nodes.map(node=>({market:node.getAttribute('data-us-market'),pressed:node.getAttribute('aria-pressed')})));
    console.log('ETF_MULTI_MARKET_SELECTION '+JSON.stringify(selected));
    assert.ok(selected.some(item=>item.market==='nasdaq'&&item.pressed==='true'),'NASDAQ remains selected in ETF-only overlay');
