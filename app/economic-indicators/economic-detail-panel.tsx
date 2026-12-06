@@ -231,7 +231,15 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
   year:producer?.year??computed.year,
  };
  const hasVerifiedPeriodComparisons=(id!=="inflation"||(score!==null&&inflationChart.length>0))&&(id!=="rates"||(score!==null&&rateChartCurrent))&&(id!=="credit"||(score!==null&&creditChartCurrent))&&(id!=="growth"||(score!==null&&growthChartCurrent))&&(id!=="consumption"||(score!==null&&consumptionChartCurrent))&&(id!=="earnings"||(score!==null&&earningsChartCurrent))&&(id!=="liquidity"||(score!==null&&liquidityChartCurrent))&&(id!=="fundFlows"||(score!==null&&fundFlowChartCurrent))&&(id!=="breadth"||(score!==null&&breadthChartCurrent))&&(id!=="dollarFx"||(score!==null&&dollarFxChartCurrent))&&(id!=="commodities"||(score!==null&&commodityChartCurrent))&&Object.values(periods).some(value=>typeof value==="number"&&Number.isFinite(value));
- const comparisonPeriods=calendarWindow?.periods??periods;
+ // UNKNOWN carry windows cannot certify a new current-day delta. Preserve already verified
+ // same-vintage stored comparisons when the score exists; a missing score stays incomparable.
+ const comparisonPeriods=calendarWindow?{
+  week:calendarWindow.periods.week??(score!==null?periods.week:null),
+  month:calendarWindow.periods.month??(score!==null?periods.month:null),
+  threeMonth:calendarWindow.periods.threeMonth??(score!==null?periods.threeMonth:null),
+  sixMonth:calendarWindow.periods.sixMonth??(score!==null?periods.sixMonth:null),
+  year:calendarWindow.periods.year??(score!==null?periods.year:null),
+ }:periods;
  const comparisons=[{label:"1주",value:comparisonPeriods.week??null},{label:"1개월",value:comparisonPeriods.month??null},{label:"3개월",value:comparisonPeriods.threeMonth??null},{label:"6개월",value:comparisonPeriods.sixMonth??null},{label:"1년",value:comparisonPeriods.year??null}]
   .map(item=>(id==="inflation"&&(score===null||inflationChart.length===0))||(id==="employment"&&(score===null||!employmentChartCurrent))||(id==="rates"&&(score===null||!rateChartCurrent))||(id==="credit"&&(score===null||!creditChartCurrent))||(id==="growth"&&(score===null||!growthChartCurrent))||(id==="consumption"&&!consumptionWindow&&(score===null||!consumptionChartCurrent))||(id==="earnings"&&(score===null||!earningsChartCurrent))||(id==="liquidity"&&(score===null||!liquidityChartCurrent))||(id==="fundFlows"&&(score===null||!fundFlowChartCurrent))||(id==="breadth"&&(score===null||!breadthChartCurrent))||(id==="dollarFx"&&(score===null||!dollarFxChartCurrent))||(id==="commodities"&&(score===null||!commodityChartCurrent))?{...item,value:null}:item);
  const gapIndicators=id==='consumption'?consumptionGapDisplayIndicators(domain,payload?.asOfDate):null;
