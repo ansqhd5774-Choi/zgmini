@@ -11,3 +11,22 @@ test('calendar contract and observed-only history',()=>{const window=buildWindow
 test('retention validates fixed domain, constant score and provenance',()=>{assert.equal(hasChartRetention(domain,[segment]),true);for(const bad of [{...segment,to:{...segment.to,score:50}},{...segment,sourceAt:domain[1]},{...segment,kind:'unknown'},{...segment,to:{...segment.to,date:'2026-12-07'}},{...segment,from:{...segment.from,score:NaN}}])assert.deepEqual(validChartRetention(domain,[bad]),[]);assert.equal(hasChartRetention(undefined,[segment]),false);});
 test('numeric inspection never reports retention or null as actual observation',()=>{assert.equal(inspectTimeAxisPoint(rows,domain,[segment],x('2026-06-01'),0,390)?.date,'2026-06-01');assert.equal(inspectTimeAxisPoint(rows,domain,[segment],x('2026-09-01'),0,390)?.date,'2026-09-01');assert.equal(inspectTimeAxisPoint(rows,domain,[segment],x('2026-10-01'),0,390),null);assert.equal(inspectTimeAxisPoint(rows,domain,[segment],390,0,390),null);assert.equal(inspectTimeAxisPoint(rows,domain,[segment],0,0,390),null);assert.equal(inspectTimeAxisPoint(rows,domain,[segment],-1,0,390),null);assert.equal(inspectTimeAxisPoint(rows,domain,[segment],0,0,0),null);assert.equal(inspectTimeAxisPoint([],domain,[segment],200,0,390),null);});
 test('old renderer contract remains default and retention does not suppress main stroke',()=>{const source=readFileSync(new URL('../app/market-fear-greed-chart-renderer.tsx',import.meta.url),'utf8');assert.match(source,/calendarAxisInspection=false/);assert.match(source,/stroke=\{lineSegments \? 'none' : color\}/);assert.match(source,/acceptedRetention\.map/);assert.match(source,/connectNulls=\{false\}/);assert.match(source,/gapGuides\.map/);assert.match(source,/numericInspection\?timeAxisInspectionRows\(data\):\[\]/);});
+
+import {economicCalendarReadyIds,readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
+import {calendarScoreDisplayWindow} from '../lib/calendar-score-display-window-r1.mjs';
+test('READY adapter registers every non-breadth economic domain without generic approval bypass',()=>{
+ assert.deepEqual(economicCalendarReadyIds,['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','dollarFx','commodities']);
+ for(const id of economicCalendarReadyIds){
+  assert.equal(readyEconomicCalendarDisplayWindow({id,status:'READY',score:50,trend:[{label:'2026-12-04',value:50}]},'2026-12-04','2026-12-06'),null,id);
+  assert.equal(readyEconomicCalendarDisplayWindow({id,status:'PARTIAL',score:50},'2026-12-04','2026-12-06'),null,id);
+ }
+ assert.equal(readyEconomicCalendarDisplayWindow({id:'__proto__',status:'READY',score:50},'2026-12-04','2026-12-06'),null);
+});
+test('verified saved history still uses fixed current calendar axis, no inferred release coverage',()=>{
+ const rows=[{date:'2026-01-01',score:20},{date:'2026-06-01',score:null},{date:'2026-09-01',score:50}],before=structuredClone(rows);
+ const x=calendarScoreDisplayWindow({key:'verified-source',rows,displayDay:'2026-12-06'});
+ assert.deepEqual(x.timeAxis.domain,[Date.parse('2025-12-06'),Date.parse('2026-12-06')]);
+ assert.deepEqual(x.points,rows);assert.deepEqual(rows,before);
+ assert.equal(x.latestPoint.date,'2026-09-01');assert.equal(x.retentionSegments[0].kind,'UNVERIFIED_RETAINED');assert.equal(x.mini.retainedDashed,true);
+ assert.deepEqual(x.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+});

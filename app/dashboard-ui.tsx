@@ -23,6 +23,7 @@ import {inflationChartDisplay} from '../lib/economic-inflation-stored-display-r4
 import {verifiedConsumptionGapDisplay,consumptionGapDisplayIndicators} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {consumptionAcceptedDisplayWindow} from '../lib/consumption-accepted-display-window.mjs';
 import {breadthCalendarDisplayWindow} from '../lib/economic-breadth-calendar-display-r1.mjs';
+import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
 import {useChartCalendarDay} from '../hooks/use-chart-calendar-day';
 import {miniTrendGeometry,miniTrendLastPointMetadata} from '../lib/market-score/mini-trend-geometry.mjs';
 import {amplifyCompositeDisplayScore,amplifyCompositeDisplayTrend} from '../lib/market-score/composite-display-sensitivity-r1.mjs';
@@ -251,8 +252,12 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const consumptionCalendar=useMemo(()=>consumptionAcceptedDisplayWindow(consumptionDomain,consumptionDomain?.asOfDate,calendarDay??consumptionDomain?.asOfDate,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError)),[consumptionDomain,calendarDay,periodDays,marketError]);
  const breadthDomain=market?.domains?.find(d=>d.id==='breadth');
  const breadthCalendar=useMemo(()=>breadthCalendarDisplayWindow(breadthDomain,breadthDomain?.asOfDate,calendarDay??breadthDomain?.asOfDate,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError)),[breadthDomain,calendarDay,periodDays,marketError]);
+ const readyCalendarWindows=useMemo(()=>r55DomainIds.map(id=>{
+  const domain=market?.domains?.find(d=>d.id===id);
+  return readyEconomicCalendarDisplayWindow(domain,domain?.asOfDate,calendarDay??domain?.asOfDate,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError),market?.diagnostics8?.liquidityCrisisDefense);
+ }),[market?.domains,market?.diagnostics8,calendarDay,periodDays,marketError]);
  const hasDatedHistory=overallTrend.length>1||
-  [verifiedOverallHistory,...(market?.domains??[]).map(d=>d.trend)].some(data=>marketTrendWindow(normalizeMarketTrendPointsR4(data,market?.updatedAt),365).length>1)||Boolean(consumptionCalendar?.mini.retainedPath||breadthCalendar?.mini.retainedPath);
+  [verifiedOverallHistory,...(market?.domains??[]).map(d=>d.trend)].some(data=>marketTrendWindow(normalizeMarketTrendPointsR4(data,market?.updatedAt),365).length>1)||Boolean(consumptionCalendar?.mini.retainedPath||breadthCalendar?.mini.retainedPath||readyCalendarWindows.some(w=>w?.mini.retainedPath));
  const domainChartTrends=useMemo(()=>r55DomainIds.map(id=>{
   const domain=market?.domains?.find(d=>d.id===id);
   const inflationDisplay=id==='inflation'&&domain?inflationChartDisplay(domain,domain.asOfDate,domain.score):null;
@@ -343,7 +348,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
        const Icon=m.Icon;
        const domain=market?.domains?.find(d=>d.id===r55DomainIds[index]);
        const score=domain?.status==='READY'&&validPublicScore(domain.score)?domain.score:null;
-       const calendar=r55DomainIds[index]==='consumption'?consumptionCalendar:r55DomainIds[index]==='breadth'?breadthCalendar:null;
+       const calendar=(r55DomainIds[index]==='consumption'?consumptionCalendar:r55DomainIds[index]==='breadth'?breadthCalendar:null)??readyCalendarWindows[index];
        const trend=calendar?calendar.points.flatMap((p:{date:string;score:number|null})=>typeof p.score==='number'?[{label:p.date,value:p.score}]:[]):domainChartTrends[index];
        const gap=r55DomainIds[index]==='consumption'?verifiedConsumptionGapDisplay(domain,domain?.asOfDate):null;
        const lastAccepted=gap?.lastAccepted??null;
