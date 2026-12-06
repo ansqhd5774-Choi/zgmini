@@ -30,3 +30,16 @@ test('verified saved history still uses fixed current calendar axis, no inferred
  assert.equal(x.latestPoint.date,'2026-09-01');assert.equal(x.retentionSegments[0].kind,'UNVERIFIED_RETAINED');assert.equal(x.mini.retainedDashed,true);
  assert.deepEqual(x.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
 });
+
+test('verified predecessor coverage is separate left-edge geometry, not an observation',()=>{
+ const rows=[{date:'2026-11-27',score:40,holdUntil:'2026-11-29'},{date:'2026-12-01',score:50}];
+ const before=structuredClone(rows);
+ const x=calendarScoreDisplayWindow({key:'edge',rows,displayDay:'2026-12-05',period:'1W'});
+ const edge=x.retentionSegments.find(s=>s.from.date==='2026-11-28');
+ assert.deepEqual(edge,{from:{date:'2026-11-28',score:40},to:{date:'2026-11-29',score:40},sourceAt:Date.parse('2026-11-27'),kind:'VERIFIED_HOLD'});
+ assert.deepEqual(x.points,[{date:'2026-12-01',score:50}]);
+ assert.equal(inspectTimeAxisPoint(timeAxisInspectionRows(x.points),x.timeAxis.domain,x.retentionSegments,0,0,390),null);
+ assert.deepEqual(rows,before);
+ const unverified=calendarScoreDisplayWindow({key:'edge',rows:rows.map(({date,score})=>({date,score})),displayDay:'2026-12-05',period:'1W'});
+ assert.equal(unverified.retentionSegments.some(s=>s.from.date==='2026-11-28'),false);
+});
