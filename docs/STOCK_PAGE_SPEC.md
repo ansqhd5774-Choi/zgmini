@@ -251,6 +251,10 @@ D114 40/40 실제 산출 및 검산 완료 기반. 개발 브랜치 codex/stock-
 
 Draft [PR #2031](https://github.com/ansqhd5774-Choi/zgmini/pull/2031) 생성. exact head CI Node47621715248 CodeQL47621715258 Secret47621715294 모두 in_progress. Main 미병합, 실제 화면 미검증. TTM75%, 기술적 분석75%, 전체30% 확인 하한. 다음 exact CI 결과 및 변경 범위/behind 확인, 통과 시 기존 병합/공식 배포 검증 경로, 실제 화면 검증. #6083 재실행 금지, #5974 독립 유지.
 
+## D116 — TTM Main 병합 및 정확 CI 검증 (2026-12-06 KST)
+
+PR #2031 exact head fa0ad285b309be55680be6617b1348d6d7708c9c CI 3/3 PASS (Node47621715248 CodeQL47621715258 Secret47621715294), base38621e12ca62afe7e35c2e62469bc6c549b9959a, behind0, 4파일 scope. ready/mergeable 확인 후 expected HEAD squash Main 51f27d954c1a8dd8aba0794c6be4271ebc653ec1 성공. Main 및 PR 4/4 blob exact: chart 6e9e89f851b203c09d20e3aaff3578fe346bd570, helper c5a34cbad11d3769282b36aa9e27db47b049b65b, research wrapper 9d18aa7b66d9bc9ac7336902ee966ed126d50e61, test 4b73fd71a4b002e64e270cce7299278b02b1ce3d. 실제 PR Node job145994054414 로그 2026-12-06T07:16:08.6769314Z TTM SSR PASS, 기존 derived/missing/ratio/BPS SSR도 PASS. Main push 최신 관측 CodeQL JavaScript TypeScript 47622236958 in_progress; IndexNow notify 47622236950 success; Source Secret Scan 47622236923 success; Node.js CI 47622237007 in_progress; Production SEO Health 47622236955 in_progress. 실제 production active Version 및 IONQ 화면 미확인; Main 반영과 운영 배포 검증 구분. TTM75%, 전체30% 확인 하한 유지. 신규 공급자 호출·DB·Writer·예약 변경 없음. 다음 정확 Main push CI 및 SEO Cloudflare 실제 증거 확인, 기존 공개 화면 검증 경로에서 IONQ 가능할 때만 확인. 동일 SUMMARY_ONLY 재실행 금지, #6083 재계산 금지. 기존 기술 연구75% 및 SEC guard #5974 별도 유지.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
