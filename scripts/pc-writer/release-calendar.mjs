@@ -15,6 +15,13 @@ import {marketOperationalStore} from '../../worker/market-operational-store.mjs'
 import {collectEarningsApiLocal,collectEarningsApiForwardLocal} from './earnings-api-local.mjs';
 import {assessFedResource,safeResourceAssessment} from '../../lib/collection-resource-assessment.mjs';
 
+export function safeNyFedCalendarFailure(error){
+ const code=error?.message;
+ if(typeof code==='string'&&/^(?:CALENDAR_HTTP_[1-5]\d{2}|NYFED_REDIRECT_NOT_ALLOWED|CALENDAR_TOO_LARGE_OR_EMPTY|NYFED_[A-Z_]{1,60})$/.test(code))return code;
+ if(error?.name==='TimeoutError'||error?.name==='AbortError')return 'NYFED_TIMEOUT';
+ return 'NYFED_COLLECTION_FAILED';
+}
+
 const requestHeaders={'user-agent':'ZGMINI/1.0 (+https://zgmini.kr/about/)'};
 const isoYear=(date,year)=>date.startsWith(String(year)+'-');
 const monthName=['january','february','march','april','may','june','july','august','september','october','november','december'];
@@ -555,8 +562,9 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
       try{
        captured.push(...await fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest:()=>requests++,receipt}));
        available.push(month);
-      }catch{
+      }catch(error){
        missing.push(month);
+       monthFailures.push({month,code:safeNyFedCalendarFailure(error)});
        // A transient failure of a single future month cannot erase earlier
        // approved observations for that same month.
        captured.push(...(previous?.body?.events??[]).filter(e=>e.source===source&&e.date.startsWith(month+'-')));
@@ -600,7 +608,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
      continue;
     }
     if(source==='nyfed'){
-     const pages=nyFedCalendarPages(now),available=[],missing=[],captured=[];
+     const pages=nyFedCalendarPages(now),available=[],missing=[],captured=[],monthFailures=[];
      const previousEvents=(previous?.body?.events??[]).filter(e=>e.source===source);
      const firstMonth=`${pages[0].year}-${String(pages[0].month).padStart(2,'0')}`;
      // Keep historic observations outside the two-month rolling horizon.
@@ -628,6 +636,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
        captured.push(...previousEvents.filter(e=>e.sourceUrl===page.url&&e.date.startsWith(month+'-')));
       }
      }
+     if(monthFailures.length)try{await store.writeInput(key+':nyfed:diagnostic',{version:1,monthFailures},now);}catch{}
      if(!available.length)throw Error('NYFED_MONTHS_UNAVAILABLE');
      events.push(...new Map(captured.map(e=>[e.id+':'+e.date,e])).values());
      const complete=!missing.length;
