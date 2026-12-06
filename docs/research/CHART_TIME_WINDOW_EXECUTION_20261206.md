@@ -1,0 +1,17 @@
+# #2028 remaining execution order — 2026-12-06
+Baseline 9c2ec282597966c17faf9967557d6403f54981dd; draft PR #2029. 67% is an estimate, not measured production coverage.
+## Reuse verified paths
+- GitHub branch -> exact head CI Node / CodeQL / Secret / Browser; prior a7bcd5b all four passed. Current head pending. No new workflow/gate.
+- package.json: npm run typecheck; npm test (verified build then node --test tests/*.test.mjs). Focused node --test existing relevant files first when runner available.
+- Existing browser harness tests/dashboard-history-browser-r5.mjs imports verifyConsumptionCalendar from tests/chart-calendar-consumption-browser-r1.mjs, Playwright chromium, CHAT_PREVIEW_URL default http://127.0.0.1:5173. Existing consumption fixture passed 390/1440; extend harness, not a new workflow. Mocked results are not production evidence.
+- Existing compatibility ledger docs/research/CHART_TIME_WINDOW_COMPATIBILITY_20261206.md maps consumers and producers; unresolved lineage is explicitly pending.
+## Ordered work
+1. Recover exact current CI; fix only demonstrated failures. Check main/head overlap before each integration group.
+2. Single ETF browser fixtures: Nasdaq/Dow/Russell both approved revisions, 1W/1M/3M/6M/1Y, weekend/missing session, old actual marker, hover/touch, no fake observations. Reuse existing browser harness and domain adapters. Verify economic READY fixtures all 12 in same harness; preserve consumption official-gap and inflation backcast.
+3. Multi-market: opt-in SectorSentimentChart numeric axis, marketObservedSegments and independent retention geometry, actual-only inspection, selection/hide/extrema, 2–4 series. Keep existing categorical and provisional paths default. Wire ETF-only combinations first; CNN mixed selection only after daily CNN source precedence verified. CNN 1D remains observed 24h. Avoid one SVG component per point if performance degrades; group paths and measure.
+4. CNN long periods, Korea, composite/dashboard: verify source identity and date semantics, reuse existing cnn-period-chart-r1, korea-rev7-display-day-r4, market-trend-window-r1/mini-trend-geometry. No cross-vintage comparisons.
+5. Sector/theme: verify active API lineage and per-series provisional boundaries before opt-in. Then nine risk panels including stagflation, raw-unit charts, active Iran route only if still published; check favorites and active home surfaces. Fiscal bars and event calendars exempt with evidence.
+6. Per group run focused regression, exact-head CI, browser 390/1440 with current clock, missing/unknown/official gap, no data/one point, period switching, hover/touch, no overflow/errors, source immutability. Measure actual route counts and list unresolved. No blanket PASS from general CI.
+7. Final candidate/main diff, source readback and existing authorized operational deployment route only after verification. Actual deployment route not yet revalidated for this PR; do not merge/deploy or write DB based on this plan alone. Production read-only PC/mobile check and issue closure only after evidence.
+## Stop conditions
+No new source requests, DB writes, paid tools, new gates, or unrelated UI changes. Unknown coverage never promoted to verified. No repeating already passed exact-head tests unless relevant code changes. Record actual links and per-surface status; progress denominator derived from active route inventory, not guessed.
