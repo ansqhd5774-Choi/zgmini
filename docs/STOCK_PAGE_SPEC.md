@@ -241,6 +241,10 @@ D111 기술적 연구를 반복하지 않고 기존 SEC #5911 보호 결과 blob
 
 [#6083](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6083) request pc-1883-ionq-ttm-20261206-02, 동일 exact source 688abb50e959002ff926a0ed5f18ac04b42ac411, 동일 retained #5911 및 5개 pointer/length/finiteFields, requestId와 검사 ID 4개만 소문자 kebab-case 교정. 원본과 역변환 JSON 정확 동일 확인; 신규 id 5/5 형식 통과. 기존 #6082는 실행 전 요청 검증 차단 증거 보존 후 종결, 중복 제출 금지. 실제 실행 영수증 확인 전 PC 산출 PASS 주장 금지. 신규 API/DB/Controller/예약/원자료 재수집/코드 산식 변경 0. TTM50%, 전체30% 확인 하한. 다음 #6083 terminal receipt 및 보호 원본 40개 대조 후 기존 UI 최소 연결 검토.
 
+## D114 — TTM 실제 PC 산출 및 전수 대조 완료 (2026-12-06 KST)
+
+[#6083 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6083#issuecomment-7453409366), request pc-1883-ionq-ttm-20261206-02, source 688abb50e959002ff926a0ed5f18ac04b42ac411, result SHA256 07a10305c1e7a08c4967c686d96fc5b79934364dcb891ae2e4dd388ab156ebbd, private blob 23ffd3f0e6ba1ccc65ceefb76d69030e527d2034 exact. 5/5 checks 각 8 finite, 40/40 정상, 누락0. 보호 #5911 exact blob 8407b87c41067a468785d315757dbaa085f0d466에서 실제 4개 분기 원소를 직접 찾아 end/start/value/reason 전체 40/40 일치 독립 대조. D112 수치 및 D113 요청 오류 교정 확인. #6082 closed not_planned 원본 보존, #6083 실행 범위 종결, 재실행 금지. providerCalls=0, operationalWrites=0, publicationAllowed=false. TTM75%(자료/산식/실제 검증 완료, UI 연결/운영 미완료), 전체30% 확인 하한. 다음 기존 재무 차트의 기간 구분과 출처 계약을 재사용한 TTM 표시 후보 연결, 기존 분기/연간/비율 UI 비퇴행 테스트, 정확 CI/운영 증거. 별도 새 수집/Writer/D1 쓰기/예약 불필요. EPS 합산 제외, 신규 점수 없음. 기술적 연구75%, BPS75% 및 SEC guard #5974 별도 유지.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
