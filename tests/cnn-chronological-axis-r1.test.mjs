@@ -12,7 +12,7 @@ const live=read('tests/w06-cnn-production-1d-viewport-readonly-r1.mjs');
 
 test('USA CNN uses existing categorical observation slots across six periods; shared and Korea contracts remain',()=>{
  const etfStart=usa.indexOf('function EtfMarketView(');
- const etfEnd=usa.indexOf('\n}',etfStart);
+ const etfEnd=usa.indexOf('\n}\n',etfStart);
  assert.ok(etfStart>=0&&etfEnd>etfStart);
  const etf=usa.slice(etfStart,etfEnd);
  const cnn=usa.slice(0,etfStart)+usa.slice(etfEnd);
