@@ -13,10 +13,10 @@
   },
   "HTTP": {
     "total": 22,
-    "NORMAL": 17,
-    "PARTIAL": 1,
+    "NORMAL": 18,
+    "PARTIAL": 3,
     "FAILED": 1,
-    "UNKNOWN": 3
+    "UNKNOWN": 0
   }
 }
 
@@ -41,7 +41,7 @@
 | home.treasury.gov | HTTP | NORMAL | TIC 달력 READY | 6077 |
 | ir.eia.gov | HTTP | NORMAL | EIA 달력 READY 및 WNGSR 입력 저장; EIA 복수 경로 공동 결과 | 6074/6077 |
 | oui.doleta.gov | HTTP | NORMAL | employment 성공 및 READY 점수 | 6074/6077 |
-| raw.githubusercontent.com | HTTP | UNKNOWN | 관측 및 breadth 성공은 확인, 실제 현재 입력 의존성/원본 결과 연결 미확정 | 6077 |
+| raw.githubusercontent.com | HTTP | NORMAL | exact fingerprint + 12/04 universe 503 provenance verified; SUCCESS run 501/503 (99.60%) | 6077/6084 |
 | thedocs.worldbank.org | HTTP | NORMAL | supply 수집 COMPLETE/COLLECTED 및 정상 commodity 출력; 업무 연결, 개별 파일 동치 미검증 | 6074/6077 |
 | www.bea.gov | HTTP | NORMAL | BEA 달력 READY | 6077 |
 | www.bls.gov | HTTP | NORMAL | BLS 달력 READY | 6077 |
@@ -54,8 +54,8 @@
 | www.sec.gov | HTTP | NORMAL | SEC fundFlows COMPLETE/COLLECTED·READY | 6074/6077 |
 | www.usda.gov | HTTP | NORMAL | USDA 달력 READY | 6077 |
 | www.frbsf.org | HTTP | FAILED | supply R10 sf-pce SOURCE_FAILED / SOURCE_FORMAT_ERROR | 6080 |
-| fred.stlouisfed.org | HTTP | UNKNOWN | PCEC96 238행 및 DPCERA3M086SBEA 814행 STORED, supplyR10 최종 산출은 별도 실패 | 6080 |
-| press.spglobal.com | HTTP | UNKNOWN | PIT universe READY/36 calls; 최신 researchBreadthProspective FAILED/0 providerCalls | 6080 |
+| fred.stlouisfed.org | HTTP | PARTIAL | 1,052 rows stored through 2026-10; combined input has 814 consumption rows, previous bundle retained; sf-pce failure prevents latest bundle | 6080/6084 |
+| press.spglobal.com | HTTP | PARTIAL | PIT current 12/04 READY; research prospective FAILED with 0 provider calls, not provider outage | 6080/6084 |
 
 ## Source evidence
 - [#6074](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6074) inventory; [#6077](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6077) route/output; [#6078](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6078) paid bytes; [#6080](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6080) PASS at 15:39:33 KST, 11/11 files read, result SHA256 b8320e74155665b29a7175331d350c654680b92f518fcd1a30dec7964bd555d4, protected blob fbada9f2bc9e1d12328f55349fc890fb219318fc. #6079 request exceeded 12-path limit and did not run; corrected in #6080.
@@ -64,4 +64,7 @@
 - Existing confirmed market score counts 11/12 canonical as of #6078; no global D1/UI equivalence claimed. Latest approved supply/SEC/BEA/other independent collectors need current active registry/receipt reconciliation; source code and available evidence are not a complete global denominator.
 
 ## Next
-Resolve UNKNOWN three HTTP roles and verify exact source-to-output lineage for job-level links, check whether any additional independent scheduled tasks/collectors are active using existing authenticated registry and receipts, and reconcile latest publication failures with exact cycle. Do not add new provider calls, change operating code, UI, DB, schedule, or re-run completed requests solely for a count.
+Verify exact source-to-output lineage for remaining job-level links, distinguish provider collection from dependent calculation and web publication, and reconcile active independent scheduled tasks/collectors with existing authenticated inventory. The three formerly UNKNOWN roles now have actual stored evidence; two remain partial at the downstream boundary. Do not add new provider calls, change operating code, UI, DB, schedule, or re-run completed requests solely for a count.
+
+## #6084 update — 16:05:34 KST
+PASS/DELIVERED, source 60690b1d3321533af39d83cd4e4907337b7bb068, protected blob e99342938b8abe50737a5388e0961cef11b81787, SHA256 2a0b3dfcde3cf2cc515b22f042bc169ab3714b73a768240cf33ecdc445926aed. GitHub exact fingerprint db1c4a737f4dbf2614ba6a257a109cf8 matches #6077; 5 stored universe dates, latest 503 and 501/503 breadth success. FRED two datasets through Oct 2026 stored, older combined supply bundle retained. SPGlobal PIT latest READY, prospective FAILED without provider call. Both classified PARTIAL for dependent outcomes, not source communication failure. 34 evidenced hosts: representative outcomes NORMAL29/PARTIAL4/FAILED1/UNKNOWN0 (mixed two normal hosts deduplicated); API 13/14 normal and HTTP 18/22 normal. This is not an independently verified end-to-end public website count. Latest Core 16:02:36 publicationExit1 with collection COMPLETE; Writer 16:01:54 market VERIFIED, composite-archive-local COMPOSITE_OBSERVATION_UNVERIFIED, ledger PARTIAL. Distinguish market verification from composite gap and do not assign failure to providers.
