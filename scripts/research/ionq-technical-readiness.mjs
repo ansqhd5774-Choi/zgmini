@@ -79,3 +79,29 @@ export function calculateIonqTechnicalCandidates(dir){
  const result=buildTechnicalCandidates(rows,expected);
  return {...result,ticker:'IONQ',through:expected.at(-1),expectedSessions:expected.length,validSessions:audit.valid,observedSessions:audit.dates,priceMode:audit.priceMode,formulaCandidate:'WILDER_RSI14_SMA_VOLUME_MEAN_SIMPLE_RETURN_V1',providerCalls:0,operationalWrites:0,publicationAllowed:false};
 }
+
+// D106 independent arithmetic audit: closed-form Wilder weights and direct sums.
+function referenceTechnicalValues(rows){
+ const p=rows.map(r=>r.close),last=p[p.length-1],n=p.length-1,q=13/14;
+ let g=0,l=0;
+ for(let i=1;i<=n;i++){const d=p[i]-p[i-1];const weight=i<=14?q**(n-14)/14:q**(n-i)/14;if(d>0)g+=weight*d;else l-=weight*d;}
+ const mean=(key,k)=>{let sum=0;for(let i=rows.length-k;i<rows.length;i++)sum+=rows[i][key];return sum/k;};
+ const result={RSI14:g+l===0?50:100*g/(g+l),SMA20:mean('close',20),SMA50:mean('close',50),SMA200:mean('close',200),VOLUME20:mean('volume',20)};
+ for(const k of [20,60,120,250]){const prev=p[p.length-1-k];result['RETURN'+k]=100*(last-prev)/prev;}
+ return result;
+}
+export function auditIonqTechnicalCandidates(dir,prior){
+ const expected=expectedTechnicalDates(),rows=[];
+ const scan=scanIonqTechnicalReadiness(dir,expected[0],expected.at(-1),r=>rows.push(r));
+ const ids=['RSI14','SMA20','SMA50','SMA200','VOLUME20','RETURN20','RETURN60','RETURN120','RETURN250'];
+ const countsOk=scan.valid===expected.length&&scan.dates===expected.length&&rows.length===expected.length&&rows.every((r,i)=>r.date===expected[i]);
+ const provenanceOk=prior?.status==='CANDIDATE'&&prior.ticker==='IONQ'&&prior.through===expected.at(-1)&&prior.validSessions===expected.length&&prior.expectedSessions===expected.length&&prior.observedSessions===expected.length&&prior.priceMode===scan.priceMode&&prior.formulaCandidate==='WILDER_RSI14_SMA_VOLUME_MEAN_SIMPLE_RETURN_V1'&&prior.publicationAllowed===false&&Array.isArray(prior.metrics)&&prior.metrics.length===ids.length&&new Set(prior.metrics.map(m=>m.id)).size===ids.length;
+ const ref=countsOk&&provenanceOk?referenceTechnicalValues(rows):{};
+ const comparisons=ids.map(id=>{
+  const a=ref[id],b=provenanceOk?prior.metrics.find(m=>m.id===id)?.value:undefined;
+  const ok=Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-10*Math.max(1,Math.abs(a),Math.abs(b));
+  return {id,matched:ok,verified:ok?1:null};
+ });
+ const matched=comparisons.filter(c=>c.matched).length;
+ return {status:matched===9?'CANDIDATE':'INVALID',matched,comparisons,countsOk,provenanceOk,expectedSessions:expected.length,validSessions:scan.valid,through:expected.at(-1),providerCalls:0,operationalWrites:0,publicationAllowed:false};
+}
