@@ -368,7 +368,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
         {notice&&<p data-testid="breadth-unavailable-reason" style={{margin:'6px 0',fontSize:12,lineHeight:1.5,color:'#cbd5e1'}}>{notice.message}</p>}
         <div className="zg-r55-card-mid">
          <div className="zg-r55-card-number">
-          <span className="zg-r55-badge" title={lastAccepted?`${lastAccepted.date} 마지막 정상 저장 점수 · 최신 결측`:undefined}>{busy&&score===null?'로딩':lastAccepted?'9월 유지':score===null?(notice?.badge??'미완료'):domain?.state??(score<25?'위험':score<40?'주의':score<60?'중립':score<75?'양호':'안정')}</span>
+          <span className="zg-r55-badge" title={lastAccepted?`${lastAccepted.date} 마지막 정상 저장 점수 · 최신 결측`:undefined}>{busy&&score===null?'로딩':displayScore===null?(notice?.badge??'미완료'):(lastAccepted?undefined:domain?.state)??(displayScore<25?'위험':displayScore<40?'주의':displayScore<60?'중립':displayScore<75?'양호':'안정')}</span>
           <LiveScoreValue value={displayScore===null?null:Math.round(displayScore)} style={{color:displayScore===null?'#94a3b8':scoreColor(displayScore)}}>{displayScore===null?'—':Math.round(displayScore)}</LiveScoreValue>
           <span
             className="zg-r55-day-change"
