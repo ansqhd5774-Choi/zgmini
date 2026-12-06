@@ -78,8 +78,12 @@ try{
      // Desktop pointer-enter already opens the popup; clicking immediately
      // afterwards may close it. Keyboard focus is the supported alternative.
      if(result.buttonVisible){
+      // Move the pointer off the component first: its mouse-leave handler
+      // closes the popup. Then keyboard activation provides the user-real
+      // click path without the pointer hover/click double-toggle race.
+      await page.mouse.move(viewport.width-2,viewport.height-2);
       await button.focus({timeout:5000});
-      if(!await popup.isVisible())await button.press('Enter',{timeout:5000});
+      await button.press('Enter',{timeout:5000});
       await popup.waitFor({state:'visible',timeout:5000});
       result.popup=await popup.locator('span,time').allTextContents();
      }
