@@ -69,7 +69,10 @@ try{
      Object.assign(observation,{displayVerified:true,readyFactors:gap.factors.filter(f=>f.status==='READY').length,otherReady:snapshot.domains.filter(d=>d.id!=='consumption'&&d.status==='READY').length,overallNull:snapshot.overall?.score===null});
      assert.equal(score,null);assert.equal(domain.score,null);assert.equal(observation.overallNull,true);
      assert.equal(observation.readyFactors,11);assert.equal(observation.otherReady,11);
-     assert.equal(chart.length,13);assert.equal(chart.filter(p=>Number.isFinite(p.score)).length,11);assert.equal(chart.at(-1).score,null);
+     assert.ok(gap.lastAccepted&&gap.boundary,'new consumption display not yet published');
+     Object.assign(observation,{lastAccepted:gap.lastAccepted,boundary:gap.boundary});
+     assert.equal(chart.length,14);assert.equal(chart.filter(p=>Number.isFinite(p.score)).length,12);assert.equal(chart[1].score,null);assert.equal(chart.at(-1).score,null);
+     assert.deepEqual(guides.map(g=>[g.from.date,g.to.date]),[['2025-09-01','2025-11-01']]);
      await hero.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:40000});
      await page.waitForFunction(()=>document.querySelector('#economic-consumption-indicators')?.textContent?.includes('(13개)'),null,{timeout:30000});
      const rows=await page.locator('.economic-indicators table tbody tr').count();
@@ -77,7 +80,11 @@ try{
      const missingCells=await page.locator('.economic-indicators table td[data-value-kind="missing"]').count();
      assert.equal(rows,13);assert.equal(scoreCells,11);assert.equal(missingCells,2);
      const dashed=hero.locator('.recharts-reference-line line[stroke-dasharray="4 5"][stroke-opacity="0.65"]');
-     assert.equal(await dashed.count(),guides.length);
+     await page.waitForFunction(n=>document.querySelector('[data-testid="economic-consumption-hero"]')?.querySelectorAll('.recharts-reference-line line[stroke-dasharray="4 5"][stroke-opacity="0.65"]').length===n,guides.length,{timeout:20000});
+     const rendered=await dashed.evaluateAll(lines=>lines.map(line=>({x1:Number(line.getAttribute('x1')),x2:Number(line.getAttribute('x2')),y1:Number(line.getAttribute('y1')),y2:Number(line.getAttribute('y2'))})));
+     assert(rendered.every(l=>[l.x1,l.x2,l.y1,l.y2].every(Number.isFinite)&&l.x2>l.x1),'bounded guide geometry');
+     await page.waitForFunction(expected=>document.querySelector('[data-testid="economic-consumption-hero"] .fg-score-slot')?.textContent?.includes(expected),gap.lastAccepted.score.toFixed(1),{timeout:20000});
+     assert((await hero.locator('.fg-header-slot').innerText()).includes('점수 관측일'));
      const dash=await context.newPage();
      try{
       const response=await dash.goto(ORIGIN+'/',{waitUntil:'domcontentloaded',timeout:60000});
@@ -88,6 +95,15 @@ try{
        const card=[...document.querySelectorAll('article.zg-r55-card')].find(x=>x.querySelector('a[href="/economic-indicators/consumption/"]'));
        return card?.getAttribute('data-status')==='partial'&&!card.querySelector('.zg-r55-card-spark-empty')&&card.querySelector('.zg-r55-card-visual svg');
       },null,{timeout:40000});
+      const intro=dash.locator('dialog[aria-labelledby="zg-about-popup-title"][open]');
+      if(await intro.count()){
+       await intro.getByRole('button',{name:'닫기',exact:true}).click();
+       await intro.waitFor({state:'hidden',timeout:10000});
+      }
+      await dash.waitForFunction(expected=>{
+       const card=[...document.querySelectorAll('article.zg-r55-card')].find(x=>x.querySelector('a[href="/economic-indicators/consumption/"]'));
+       return [...(card?.querySelectorAll('[role="meter"]')??[])].some(m=>m.getAttribute('aria-label')==='소비 마지막 정상 저장 점수'&&Number(m.getAttribute('aria-valuenow'))===expected);
+      },gap.lastAccepted.score,{timeout:20000});
       if(await card.getAttribute('data-expanded')!=='true')await card.locator('.zg-r55-card-mid').click();
       await card.locator('.zg-r55-details').waitFor({state:'visible',timeout:10000});
       const actual=await card.locator('.zg-r55-detail').evaluateAll(items=>items.map(x=>({label:x.querySelector('span')?.textContent?.trim(),value:x.querySelector('b')?.textContent?.trim()})));
@@ -95,7 +111,7 @@ try{
       await dash.screenshot({path:'artifacts/production-assets-network/consumption-toolbox-'+viewport.width+'.png',fullPage:false});
       Object.assign(observation,{detailRows:rows,scoreCells,missingCells,toolboxRows:actual,toolboxSpark:true,renderedGuideCount:await dashed.count(),documentWidth:await page.evaluate(()=>document.documentElement.scrollWidth)});
       assert(observation.documentWidth<=viewport.width+2,'no horizontal overflow');
-      observation.phase='GAP_DISPLAY_VERIFIED';
+      observation.phase='BOUNDARY_AND_ACCEPTED_VERIFIED';
      }finally{await dash.close();}
     }else if(score===null||chart.length<2){
      observation.phase='NO_VERIFIED_PUBLIC_CHART';
@@ -147,5 +163,5 @@ for(const r of reports){
  assert.deepEqual(r.pageErrors,[],r.route+' JavaScript exceptions '+r.viewport);
 }
 assert.equal(consumptionReports.length,2,'both live consumption viewports attempted');
-assert(consumptionReports.every(r=>['GAP_DISPLAY_VERIFIED','OBSERVED','NO_BOUNDED_GAP'].includes(r.phase)),'consumption live DOM not verified; inspect explicit report');
+assert(consumptionReports.every(r=>['BOUNDARY_AND_ACCEPTED_VERIFIED','OBSERVED','NO_BOUNDED_GAP'].includes(r.phase)),'consumption live DOM not verified; inspect explicit report');
 console.log('PASS first-party JS Network: '+ROUTES.length+' routes x '+VIEWPORTS.length+' viewport, no retired JS requests or JS 404');

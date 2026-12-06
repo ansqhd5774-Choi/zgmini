@@ -334,6 +334,8 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
        const score=domain?.status==='READY'&&validPublicScore(domain.score)?domain.score:null;
        const trend=domainChartTrends[index];
        const gap=r55DomainIds[index]==='consumption'?verifiedConsumptionGapDisplay(domain,domain?.asOfDate):null;
+       const lastAccepted=gap?.lastAccepted??null;
+       const displayScore=score??lastAccepted?.score??null;
        const reconstructed=Boolean(gap)||(r55DomainIds[index]==='inflation'&&inflationChartDisplay(domain,domain?.asOfDate,score).reconstructed);
        const v9Breadth=r55DomainIds[index]==='breadth'&&domain?.methodologyVersion==='BREADTH_R10_V9_FIXED_5F_VALID_OBSERVATION_SHADOW';
        const v9Movement=v9Breadth&&typeof domain?.scoreChange==='number'&&Number.isFinite(domain.scoreChange)?domain.scoreChange:null;
@@ -342,14 +344,14 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
        const publishedDelta=arrowDelta('domain:'+r55DomainIds[index],score);
        const directionDelta=v9Breadth?v9Movement:(publishedDelta??breadthDelta?.delta??null);
 
-       const band=score===null?'unknown':score<25?'danger':score<40?'caution':score<60?'neutral':score<75?'positive':'strong';
+       const band=displayScore===null?'unknown':displayScore<25?'danger':displayScore<40?'caution':displayScore<60?'neutral':displayScore<75?'positive':'strong';
        const gapIndicators=gap?consumptionGapDisplayIndicators(domain,domain?.asOfDate):null;
        const detailRows=marketDetailRows(r55DomainIds[index],gapIndicators??domain?.indicators,domain?.methodologyVersion??null) as Array<{label:string;score:number|null;raw:boolean;value:number|null;displayValue?:string|null;unit:string;asOfDate?:string|null;source?:string|null;area?:string;areaHeading?:string|null;weight?:number|null;referenceCount?:number;referenceExpected?:number}>;
        const notice=!busy?breadthNotice(domain):null;
        return <article
         key={m.label}
         className={`zg-r55-card band-${band}`}
-        style={{'--r55-card-accent':score===null?'#94a3b8':scoreColor(score)} as CSSProperties}
+        style={{'--r55-card-accent':displayScore===null?'#94a3b8':scoreColor(displayScore)} as CSSProperties}
         data-status={(domain?.status??'unavailable').toLowerCase()}
         data-expanded={expanded?"true":"false"}
         onClick={event=>{
@@ -366,8 +368,8 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
         {notice&&<p data-testid="breadth-unavailable-reason" style={{margin:'6px 0',fontSize:12,lineHeight:1.5,color:'#cbd5e1'}}>{notice.message}</p>}
         <div className="zg-r55-card-mid">
          <div className="zg-r55-card-number">
-          <span className="zg-r55-badge">{busy&&score===null?'로딩':score===null?(notice?.badge??'미완료'):domain?.state??(score<25?'위험':score<40?'주의':score<60?'중립':score<75?'양호':'안정')}</span>
-          <LiveScoreValue value={score===null?null:Math.round(score)} style={{color:score===null?'#94a3b8':scoreColor(score)}}>{score===null?'—':Math.round(score)}</LiveScoreValue>
+          <span className="zg-r55-badge" title={lastAccepted?`${lastAccepted.date} 마지막 정상 저장 점수 · 최신 결측`:undefined}>{busy&&score===null?'로딩':lastAccepted?'9월 유지':score===null?(notice?.badge??'미완료'):domain?.state??(score<25?'위험':score<40?'주의':score<60?'중립':score<75?'양호':'안정')}</span>
+          <LiveScoreValue value={displayScore===null?null:Math.round(displayScore)} style={{color:displayScore===null?'#94a3b8':scoreColor(displayScore)}}>{displayScore===null?'—':Math.round(displayScore)}</LiveScoreValue>
           <span
             className="zg-r55-day-change"
             data-arrow-active={v9Breadth?false:arrows('domain:'+r55DomainIds[index],score)}
@@ -375,7 +377,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
             aria-label={v9Breadth?(v9Movement===null?'직전 유효 V9 관측 비교 불가':`직전 유효 V9 관측 대비 ${v9Movement>=0?'+':''}${v9Movement.toFixed(1)}점 · 관측 ${domain?.observationDate??'미확인'}`):publishedDelta!==null?`직전 공개 점수 대비 ${publishedDelta>0?'+':''}${publishedDelta.toFixed(1)}점`:breadthDelta?`${comparison} ${breadthDelta.previousDate} 대비 ${breadthDelta.delta>=0?'+':''}${breadthDelta.delta.toFixed(1)}점`:'직전 관측 대비 확인 불가'}
             title={v9Breadth?'직전 유효 V9 관측 점수 대비':publishedDelta!==null?'직전 공개 점수 대비 · 변동 후 24시간 표시':breadthDelta?`${breadthDelta.previousDate} 대비`:'검증된 직전 관측 비교 점수 없음'}
            >{directionDelta===null?'—':directionDelta>0?'▲':directionDelta<0?'▼':'-'}</span>
-          <div className="zg-r55-card-compact-scale"><ScoreScale score={score} label={`${m.label} 점수`} color={score===null?'#64748b':scoreColor(score)}/></div>
+          <div className="zg-r55-card-compact-scale"><ScoreScale score={displayScore} label={`${m.label} ${lastAccepted?'마지막 정상 저장 ':''}점수`} color={displayScore===null?'#64748b':scoreColor(displayScore)}/></div>
          </div>
          <div className="zg-r55-card-visual" title={reconstructed?'과거 재계산 · 당시 발표값 기준(PIT) 아님':undefined}>
           {trend.length>0
@@ -383,7 +385,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
            :<div className="zg-r55-card-spark-empty" aria-label={`${m.label} 추이 데이터 없음`}>—</div>}
          </div>
         </div>
-        <div className="zg-r55-card-wide-scale"><ScoreScale score={score} label={`${m.label} 점수`} color={score===null?'#64748b':scoreColor(score)}/></div>
+        <div className="zg-r55-card-wide-scale"><ScoreScale score={displayScore} label={`${m.label} ${lastAccepted?'마지막 정상 저장 ':''}점수`} color={displayScore===null?'#64748b':scoreColor(displayScore)}/></div>
         <div className="zg-r55-scale-labels" aria-hidden="true"><span>0</span><span>50</span><span>100</span></div>
 
         <div className="zg-r55-details" aria-hidden={!expanded}>

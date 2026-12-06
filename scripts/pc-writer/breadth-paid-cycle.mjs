@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {readCoreConfig} from './core-release-native.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
@@ -20,7 +21,7 @@ export async function publishPaidBreadth({remote,dbId,record,preimage,now=Date.n
 }
 export async function runPaidBreadthCycle(base,{publish=false,now=Date.now(),load=loadPaidBreadthInputs}={}){
  const connection=path.join(base,'marketparquet-paid','connection.json');if(!fs.existsSync(connection)||JSON.parse(fs.readFileSync(connection)).plan!=='full')return {status:'NOT_CONNECTED'};
- const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),config=JSON.parse(fs.readFileSync(path.join(base,'config.json')));
+ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),config=readCoreConfig(path.join(base,'config.json'));
  if(publish){const head=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();need(config.enabled===true&&config.collectionTarget==='pc'&&config.source===head,'BREADTH_PAID_INSTALLED_SOURCE_NOT_APPROVED');execFileSync('git',['diff','--quiet','HEAD','--','scripts/pc-writer','worker','lib'],{cwd:root,windowsHide:true,stdio:'pipe'});}
  const remote=client(config,()=>credential(root)),preimage=(await remote.query(config.core,sql,[PAID_BREADTH_KEY])).results?.[0]??null,previous=preimage?JSON.parse(preimage.body):null;
  const input=await load(base),record=await calculatePaidBreadth(input,{now,previous});

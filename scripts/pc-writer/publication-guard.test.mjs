@@ -46,3 +46,22 @@ for(const scenario of ['applied','missing','running','network','conflict'])test(
   }
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('approved detached writer does not need origin/main to pass compatibility',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'publication-detached-'));
+ const git=(...a)=>execFileSync('git',a,{cwd:dir,encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','pipe']}).trim();
+ try{
+  git('init','-q');git('config','user.name','Test');git('config','user.email','test@example.invalid');
+  fs.mkdirSync(path.join(dir,'worker'));fs.writeFileSync(path.join(dir,'worker','score.mjs'),'export const score=1;');
+  git('add','worker/score.mjs');git('commit','-qm','approved');const approved=git('rev-parse','HEAD');
+  git('checkout','--detach',approved);
+  assert.throws(()=>git('rev-parse','--verify','origin/main'));
+  assert.equal(publicationCompatibility(dir,approved,git('rev-parse','HEAD')),null);
+  const entry=fs.readFileSync(new URL('./run-local.mjs',import.meta.url),'utf8');
+  const guard=entry.slice(entry.indexOf('if(publish){'),entry.indexOf('// Explicit saved-only W06 lane'));
+  assert.match(guard,/publicationCompatibility\(root,config\.source,source\)/);
+  assert.doesNotMatch(guard,/['"]origin\/main['"]/);
+  assert.match(guard,/LOCAL_PUBLICATION_NOT_APPROVED/);
+  assert.match(guard,/diff','--quiet','HEAD'/);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
