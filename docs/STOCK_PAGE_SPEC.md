@@ -211,6 +211,14 @@ MarketParquet [공식 라이선스](https://marketparquet.com/license) 원문 �
 
 BPS Main lib/ionq-financial-ratios.mjs blob 8889fb087d38048a8fe6c764b9463ed0c9791382 일치, 현행 financial-history.tsx blob 371dfc5415fa4a8a68bf1338c9bcbb72bb3fdb23 소스 확인. 공개 URL https://zgmini.kr/companies/ionq/ 직접 Web 접근 실패, 연결 Browser는 originating browser context 없음. D097/D101 성공한 build 및 실제 PC 결과 증거 보존; 실제 화면/활성 Version 검증 미완료. 동일 SUMMARY_ONLY 재실행 없음. 기술적 연구75%, 전체30% 확인 하한 유지. 다음: 공개 후보 항목 및 표현 계약 최종 확정/기존 Writer·D1 연결 설계, 실제 무료 운영 화면 경로 확보 시 BPS 검증; 병렬로 권리와 실제 자료가 확정된 다른 메뉴 진행 가능. D044 단일 IONQ 유지. 운영 변경·배포·Main 병합 0.
 
+## D109 — 기술적 분석 Writer/D1 연결 계약 모의 검증 (2026-12-06 KST)
+
+현행 Main 38621e12ca62afe7e35c2e62469bc6c549b9959a의 기존 filing public blob ae303a2890ef821648cb760e844dd8d665a21837, Writer publication blob 230f7949421a6d39b3e357a4f3fe822153e2e6e0, run-local blob dc3bf58e55048f8ea19d0c91ac43542713e54df8, history public blob f527b8e31b637d02867d13017c7c586aec47f6e6, page blob f16a27f5acc92f9e1436b49fde556c2ac05b2892 확인. 기존 market_public_snapshots_v1 및 filing/history의 isolated try/catch, 정확 preimage CAS/readback 재사용 방향. 신규 기술적 분석 후보 키 public:company:ionq:technical:v1은 확인된 filing/history 두 키와 다름; 운영 D1 전체 키 점유는 미조회. 신규 DB/테이블/Controller/예약 없음.
+
+연구 브랜치 codex/stock-ionq-technical-readiness-20261205, scripts/research/ionq-technical-publication-plan.mjs commit 8a18552f8cdd36e0b8565ec5bc0004f179dbaf83, blob 2d6c7505cb118cb4168d3a10238f03766b7e2bbe 정확 조회. 최신 한 날짜의 D108 categorical candidate만 검증하는 명시적 8-field allowlist(추가 필드 거부), 날짜/enum/identity 검증, same-date 동일 본문 무효과/충돌 보존, 미래/이전 데이터 차단, exact body+storedAt CAS 업데이트와 insert-if-absent 모의 계획. publicationAllowed=false, d1Writes=0 고정; 네트워크/파일/DB import 0. simulateTechnicalCas는 in-memory fixture 전용이고 실제 실행기나 권한 경로가 아니다. V8 동일 함수 및 보존된 runFixtures 25/25 PASS: 타 키 보존, 중복 삽입, stale CAS, 기존 오류 보존, 날짜/enum/원가격/권리 플래그 오류, 무효과/원본 불변, no numeric output. 최초 fixture 실행의 structuredClone 미지원은 테스트 환경 호환성으로 수정 후 25/25 통과; 운영 장애 아님.
+
+실제 연결안: Core 기존 유료 저장/검증 이후 별도 계산 결과 생성 시 1회 bounded preview 저장(원본 결과와 실제 provenance 결속, 동시 파일 변경 검증); Writer 기존 cycle 안에서 별도 예외 처리, 전용 ledger에서 unchanged/unknown 회수 먼저, 신규 날짜만 기존 D1 client로 exact CAS+readback, page Reader는 확정된 계약만 SELECT, 실패/부재시 기존 화면 그대로. GET 시 provider/계산/쓰기 금지. 새 per-request 파일 스캔·별도 예약·글로벌 대기 조건 추가 금지. 현행 모듈은 모의 계약이며 실제 자연 실행, 비용/시간/경합, 운영 파일 provenance/ledger/Reader/Writer 효과는 미검증. 개별 종목 표현 및 누적 역복원 위험 미확정으로 공개 게시/코드 hookup/배포 없음. 기술적 분석75%, 전체30% 확인 하한 유지. 다음: 실제 공개 항목과 계약 범위 확정 후 최신 자료 연결·무효과/실패 격리/운영 readback 검증; 해당 권리와 무관한 다른 확정 메뉴 및 BPS 화면 검증 독립 진행. D044 IONQ-only, 기존 운영 데이터/코드 변경 0.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
