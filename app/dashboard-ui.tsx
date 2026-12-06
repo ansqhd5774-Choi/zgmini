@@ -240,8 +240,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
   const current=overallScore===null||!market?.updatedAt?null:{label:market.updatedAt,value:overallScore,boundToPublishedCard:true};
   return mergeCompositeObservedDisplay(daily,archived,periodDays,current);
  })();
- const hasDatedHistory=overallTrend.length>1||
-  [verifiedOverallHistory,...(market?.domains??[]).map(d=>d.trend)].some(data=>marketTrendWindow(normalizeMarketTrendPointsR4(data,market?.updatedAt),365).length>1);
+
  // Independent diagnostic responses and arrow expiry do not change these histories.
  // All 12 domain charts use the same selected period as the composite chart.
  // Sparse monthly history remains sparse; never invent points to fill the window.
@@ -249,6 +248,8 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const calendarDay=useChartCalendarDay();
  const consumptionDomain=market?.domains?.find(d=>d.id==='consumption');
  const consumptionCalendar=useMemo(()=>consumptionAcceptedDisplayWindow(consumptionDomain,consumptionDomain?.asOfDate,calendarDay??consumptionDomain?.asOfDate,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError)),[consumptionDomain,calendarDay,periodDays,marketError]);
+ const hasDatedHistory=overallTrend.length>1||
+  [verifiedOverallHistory,...(market?.domains??[]).map(d=>d.trend)].some(data=>marketTrendWindow(normalizeMarketTrendPointsR4(data,market?.updatedAt),365).length>1)||Boolean(consumptionCalendar?.mini.retainedPath);
  const domainChartTrends=useMemo(()=>r55DomainIds.map(id=>{
   const domain=market?.domains?.find(d=>d.id===id);
   const inflationDisplay=id==='inflation'&&domain?inflationChartDisplay(domain,domain.asOfDate,domain.score):null;
