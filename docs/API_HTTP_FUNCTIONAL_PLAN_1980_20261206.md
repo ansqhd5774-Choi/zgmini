@@ -265,3 +265,24 @@ Therefore:
 - Report NORMAL/TOTAL even with PARTIAL or UNKNOWN once denominator is attested. Preserve separate statuses and legacy public transport semantics. Do not suppress the entire internal count because of one partial source.
 - Reuse Writer B and approved browser verification; no unnecessary reinstall, new probe or forced collection.
 - Next deliverable: provider-by-provider evidence table (source, method, intended output, last verified observation, status, missing evidence only), then reconcile active denominator, repair proven failures and wire actual aggregation. Provisional counts must be labeled.
+
+## 9. Existing receipt reconciliation (historical observations 2026-12-06, not live public counts)
+Reused private receipts #6077, #6080, #6084, #6099, #6104. No provider calls. Role-specific stored output is sufficient for provisional functional evidence, not proof of public deployment.
+
+| Method | Host | Provisional state | Evidence / remaining gap |
+|---|---|---|---|
+| API | api.census.gov | NORMAL | #6077 exact growth routes 200, growth job COMPLETE, matching checkedAt, growth score READY |
+| API | data.financialresearch.gov | NORMAL | #6077 exact credit route 200, same check timestamp, 66 stored rows and credit READY |
+| API | markets.newyorkfed.org | NORMAL | #6077 exact rates route 200, same check timestamp, 67 stored rows and rates READY |
+| API | production.dataviz.cnn.io | NORMAL | #6077 exact route 200, matching successful fear-greed feed stored; weekend not failure |
+| API | data-dbg.krx.co.kr | NORMAL | #6077 exact Korea routes 200 and matching successful Korea stored receipt |
+| API | api.stlouisfed.org | PARTIAL | macro success, 67 stored rows; consumption PARTIAL, inflation role attribution outstanding |
+| API | apps.bea.gov | PARTIAL | exact core-PCE feed success, consumption PARTIAL |
+| HTTP | data.bis.org | NORMAL | #6077 exact bisDsr/bisTc 200, matching COMPLETE jobs and 66 rows each |
+| HTTP | fred.stlouisfed.org | NORMAL | #6084 PCEC96 238 and DPCERA3M086SBEA 814 rows; consumption input stored; downstream domain failure separate |
+| HTTP | www.treasurydirect.gov | NORMAL | #6077 exact file route and treasury calendar READY |
+| HTTP | www.eia.gov | NORMAL | #6077 EPM calendar READY; #6080 EIA stocks and four petroleum series STORED |
+| HTTP | www.federalreserve.gov | PARTIAL | #6077 three calendar roles READY, macro job success but host-specific macro attribution outstanding |
+| HTTP | www.newyorkfed.org | PARTIAL | #6080 GSCPI STORED; #6077 calendar SOURCE_FAILED; retain failed role explicitly |
+
+Provisional reconciliation against #6104: API 15 = 6 NORMAL, 2 PARTIAL, 1 FAILED, 6 UNKNOWN; HTTP 22 = 13 NORMAL, 2 PARTIAL, 1 FAILED, 6 UNKNOWN. These are historical functional-evidence classifications, not current public counts or confirmed active denominator. No irrecoverable deletion confirmed. Remaining API unknown: BLS, EarningsAPI, OFR already resolved (exclude), SEC, ECOS, Wikipedia, Treasury API; actual six are BLS, EarningsAPI, SEC, ECOS, Wikipedia, Treasury API. Remaining HTTP unknown: MarketParquet raw, Census CDN, DOL, World Bank, SEC, S&P Global. NYFed calendar failure and SF Fed format failure remain actionable; GMH retirement candidate remains active until verified disable. Do not classify partial as transport failure.
