@@ -224,3 +224,19 @@ test('B1-R5 stored domain exposes real observation day, 3-day EMA no fake evalua
  assert.ok(adapter.includes('observationDate:publicDomains.breadth?.observationDate??null'));
  assert.ok(composite.includes('observationDate:src?.observationDate??null'));
 });
+
+test('root snapshot can advance over a verified Friday domain without losing its score or chart',async()=>{
+ const record=base('2026-10-02',100);
+ record.runtime.asOfDate='2026-10-02';
+ const f=await fixture({record,asOf:'2026-10-02',time:'2026-10-02T21:00:00.000Z'});
+ for(const root of ['2026-10-03','2026-10-04']){
+  assert.equal(economicBreadthSourceDate(f.domain,root),'2026-10-02');
+  assert.equal(score(f.domain,root),75);
+  assert.deepEqual(chart(f.domain,root),chart(f.domain,'2026-10-02'));
+  assert.equal(isEconomicBreadthChartCurrent(chart(f.domain,root),f.domain,root,75),true);
+ }
+ assert.equal(score({...f.domain,asOfDate:'2026-10-05'},'2026-10-04'),null);
+ assert.equal(score({...f.domain,asOfDate:'2026-10-01'},'2026-10-04'),null);
+ assert.equal(score({...f.domain,freshness:'UNKNOWN'},'2026-10-04'),null);
+ assert.equal(score({...f.domain,status:'PARTIAL'},'2026-10-04'),null);
+});
