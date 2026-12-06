@@ -53,10 +53,10 @@ export async function verifyEtfCalendar(browser,base){
    await selector.locator('[data-us-market="nasdaq"]').click({timeout:20000});
    assert.equal(await selector.locator('[data-us-market="nasdaq"]').getAttribute('aria-pressed'),'true');
    assert.equal(await selector.locator('[data-us-market="russell"]').getAttribute('aria-pressed'),'true');
-   const multiRoot=page.getByTestId('nasdaq-fear-greed-panel').locator('.cnn-history-chart-hitbox');
+   const multiRoot=page.getByTestId('nasdaq-fear-greed-panel').locator('.zg-sector-chart-plot');
    await multiRoot.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:20000});
    await page.waitForFunction(()=>{
-    const root=document.querySelector('[data-testid="nasdaq-fear-greed-panel"] .cnn-history-chart-hitbox');
+    const root=document.querySelector('[data-testid="nasdaq-fear-greed-panel"] .zg-sector-chart-plot');
     return root?.querySelectorAll('path[data-market-calendar-observed]').length===2
       &&root?.querySelectorAll('path[data-market-calendar-retention]').length>=2;
    },undefined,{timeout:20000});
@@ -74,7 +74,7 @@ export async function verifyEtfCalendar(browser,base){
    assert.equal((russell.d.match(/M/g)??[]).length,2,'explicit Russell null breaks its line instead of bridging');
    assert.deepEqual([...new Set(overlay.retained.map(item=>item.market))].sort(),['nasdaq','russell']);
    for(const item of overlay.retained)assert.ok(item.d.startsWith('M')&&item.d.includes('L')&&!/NaN|Infinity/.test(item.d),item.market+' retained SVG path has finite geometry');
-   const plot=multiRoot.locator('.zg-sector-chart-plot');
+   const plot=multiRoot;
    const bounds=await plot.boundingBox();
    assert.ok(bounds&&bounds.width>0&&bounds.height>0,'multi-market plot has pointer surface');
    await page.mouse.move(bounds.x+bounds.width*.72,bounds.y+bounds.height*.52);
