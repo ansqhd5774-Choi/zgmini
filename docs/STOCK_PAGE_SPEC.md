@@ -225,6 +225,10 @@ D108/D109 연구 모듈을 재사용한 단일 후속 export verifyIonqTechnical
 
 공개 후보는 최신 한 날짜의 RSI 구간·SMA 배열·4개 기간 등락 방향(기존 D108 후보)만 유지하고 수치/원본/시계열을 제외한다. 후보 표현은 승인된 최종 화면/산식이 아니며 장기 누적 위험과 개별 계약 적용, 동적 최신일 운영 provenance, 실제 ledger/CAS/readback은 아직 확정되지 않았다. D109와 동일한 연구/운영 구분 유지. SEC 자료 기반 독립 메뉴는 기존 완료 BPS/재무비율/성장성/참조 공시 재개발 금지, 현재 전체 공시 수집은 #5974 별도 장애; 다른 메뉴의 추가 실제 데이터는 아직 검증되지 않았다. 기술적 분석75%, 전체30% 확인 하한. 다음 #6081 실제 원본 회수 및 정확한 33검사 대조, 통과 후 신규 데이터/운영 연결 없이 검증 실행 범위 종결. 실제 공개 계약/동적 최신 자료 연결은 별도 작업, 기존 UI 문구/코드/DB/예약 변경 0.
 
+## D111 — 보존 실자료 연결 Node 검증 완료 (2026-12-06 KST)
+
+[#6081 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6081#issuecomment-7453136478), request pc-1883-ionq-technical-integration-20261206-01, exact source b036b28d5e3bbbf5536c0fff5306723dc7d3e410, result SHA256 4f46e55dc4f05b783327abe9d4dd74a22262fa52eb3054994f9e4db026f755aa, private blob 2583fe7976966d74a3713bc06162e52ebf7ca4ee exact. CANDIDATE, CAS fixtures25/25, retained-result integration8/8, total33/33 verified markers=1, asOf 2026-12-02, bounded body 239 ASCII bytes. Existing #6075/#6076 exact retained input reused, readPaths=[], providerCalls=0, operationalWrites=0, publicationAllowed=false. Actual PC Node pure export tests passed; this does not mean existing separate Node test suite or live D1/Writer/UI tests ran. No production connection, deployment or new provider/scheduler. #6081 execution scope complete, no replay. Technical75%, overall30% verified floor; public field contract and dynamic latest source connection remain open. Next separate remaining actual-data menu work without repeating completed technical research; production key occupancy and real runtime checks only when connecting an authorized output. D044 IONQ-only. Existing SEC guard #5974 remains independent, do not relax.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
