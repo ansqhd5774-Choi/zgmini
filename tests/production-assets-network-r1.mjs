@@ -86,7 +86,13 @@ try{
       if(!box||box.width<1||box.height<1)throw Error('HEALTH_BUTTON_NO_VISIBLE_BOUNDS');
       await page.mouse.move(box.x+box.width/2,box.y+box.height/2,{steps:2});
       if(await button.getAttribute('aria-expanded')!=='true'){
-       await button.click({timeout:5000});
+       result.hitTarget=await page.evaluate(({x,y})=>{
+        const node=document.elementFromPoint(x,y);
+        const owner=node?.closest('.zg-collection-health>button');
+        return {tag:node?.tagName??null,className:typeof node?.className==='string'?node.className.slice(0,100):'',
+         buttonTarget:!!owner};
+       },{x:box.x+box.width/2,y:box.y+box.height/2});
+       await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
       }
       await popup.waitFor({state:'visible',timeout:5000});
       result.popup=await popup.locator('span,time').allTextContents();
