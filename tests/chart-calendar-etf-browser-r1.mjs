@@ -98,6 +98,8 @@ export async function verifyEtfCalendar(browser,base){
     retained:[...root.querySelectorAll('path[data-market-calendar-retention]')].map(path=>({market:path.getAttribute('data-market-calendar-retention'),d:path.getAttribute('d')??''})),
    }));
    const geometry=await multiRoot.locator('g[data-market-calendar-geometry="true"]').evaluate(node=>({xScale:node.getAttribute('data-x-scale'),yScale:node.getAttribute('data-y-scale'),observedSeries:Number(node.getAttribute('data-observed-series')),retentionSeries:Number(node.getAttribute('data-retention-series')),scaleRange:node.getAttribute('data-scale-range')}));
+   const plotClip=await multiRoot.locator('[data-market-calendar-plot-clip] rect').evaluate(node=>({x:Number(node.getAttribute('x')),y:Number(node.getAttribute('y')),width:Number(node.getAttribute('width')),height:Number(node.getAttribute('height'))}));
+   assert.ok([plotClip.x,plotClip.y,plotClip.width,plotClip.height].every(Number.isFinite)&&plotClip.width>0&&plotClip.height>0,'custom market paths use finite Recharts plot-area clipping bounds');
    assert.equal(geometry.xScale,'true','numeric X scale is available');
    assert.equal(geometry.yScale,'true','Y scale is available');
    assert.equal(geometry.observedSeries,2,'each selected ETF has observed geometry');

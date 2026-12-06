@@ -3,7 +3,7 @@ import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {useStoredIndex} from './use-stored-index';
 import {ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
-import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot,useXAxisScale,useYAxisScale} from 'recharts';
+import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot,useXAxisScale,useYAxisScale,usePlotArea} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import ChartExtremumPoint from './chart-extremum-point';
 import ChartInspectionObserver,{type ChartInspectionHandler} from './chart-inspection-observer';
@@ -49,14 +49,13 @@ type CalendarRetention=Record<string,Array<{from:{date:string;score:number};to:{
 // Recharts owns the plot scales; one SVG path per market keeps geometry separate
 // from observation rows and preserves explicit null breaks.
 function MultiMarketCalendarGeometry({rows,series,retentionBySeries}:{rows:ChartInputRow[];series:readonly SentimentSeries[];retentionBySeries:CalendarRetention}){
- const xScale=useXAxisScale(0),yScale=useYAxisScale(0),rawClipId=useId();
+ const xScale=useXAxisScale(0),yScale=useYAxisScale(0),plotArea=usePlotArea(),rawClipId=useId();
  const clipId=rawClipId.replace(/[^a-zA-Z0-9_-]/g,'');
- if(!xScale||!yScale)return <g data-market-calendar-geometry="true" data-x-scale={Boolean(xScale)} data-y-scale={Boolean(yScale)} data-observed-series="0" data-retention-series="0"/>;
- const xRange=(xScale as unknown as {range:()=>number[]}).range();
- const yRange=(yScale as unknown as {range:()=>number[]}).range();
- if(xRange.length!==2||yRange.length!==2||![...xRange,...yRange].every(Number.isFinite))
+ if(!xScale||!yScale||!plotArea)return <g data-market-calendar-geometry="true" data-x-scale={Boolean(xScale)} data-y-scale={Boolean(yScale)} data-observed-series="0" data-retention-series="0"/>;
+ const {x,y,width,height}=plotArea;
+ if(![x,y,width,height].every(Number.isFinite)||width<=0||height<=0)
   return <g data-market-calendar-geometry="true" data-x-scale="true" data-y-scale="true" data-scale-range="invalid"/>;
- const clipArea={x:Math.min(...xRange),y:Math.min(...yRange),width:Math.abs(xRange[1]-xRange[0]),height:Math.abs(yRange[1]-yRange[0])};
+ const clipArea={x,y,width,height};
  const observed=series.map(item=>{
   const segments=marketObservedSegments(rows,item.id),parts:string[]=[];let previousEnd:string|null=null;
   for(const segment of segments){
