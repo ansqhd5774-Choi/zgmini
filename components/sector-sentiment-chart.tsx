@@ -221,20 +221,22 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
  const extrema=shownSeries.length===1?chartExtrema(visibleRows.map(row=>({date:row.date,value:row[shownSeries[0].id]}))):[];
  const heldRow=heldCalendarRow??(heldIndex===null?null:visibleRows[heldIndex]);
  const chartRows=calendarMode?visibleRows.map(row=>({...row,calendarTimestamp:Date.parse(row.date)})):visibleRows;
- const hoverAxisProps={heldDate:heldRow?.date??null,suppressHover:touchTooltip===false||!mouseHover};
+ const hoverAxisProps={heldDate:heldRow?.date??null,suppressHover:touchTooltip===false||!mouseHover,numericAxis:calendarMode};
  const moveHeld=(clientX:number,clientY:number,element:HTMLDivElement)=>{
   const rect=element.getBoundingClientRect();
   let index:number|null=null;
   if(calendarMode&&calendarTimeAxis){
+   setHeldCalendarRow(null);
    const surface=element.querySelector<SVGSVGElement>('.recharts-surface');
    const bounds=surface?.getBoundingClientRect();
    const clip=surface?.querySelector('defs clipPath[data-market-calendar-plot-clip] rect');
+   let pointerValid=false;
    if(surface&&bounds&&bounds.width>0){
     const scale=bounds.width/(surface.viewBox.baseVal.width||bounds.width);
     const left=clip?Number(clip.getAttribute('x'))*scale:plotMargin.left+(mobileAxisRight?0:axisWidth);
     const width=clip?Number(clip.getAttribute('width'))*scale:rect.width-left-plotMargin.right;
     const fraction=width>0?(clientX-bounds.left-left)/width:-1;
-    if(fraction>=0&&fraction<=1){
+    if(Number.isFinite(fraction)&&fraction>=0&&fraction<=1){
      const target=calendarTimeAxis.domain[0]+fraction*(calendarTimeAxis.domain[1]-calendarTimeAxis.domain[0]);
      let distance=Infinity;
      visibleRows.forEach((row,i)=>{const delta=Math.abs(Date.parse(row.date)-target);if(delta<distance){distance=delta;index=i;}});
@@ -245,11 +247,11 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
        if(retained)delete candidate[item.id];
       }
       const hasActual=series.some(item=>typeof candidate[item.id]==='number'&&Number.isFinite(candidate[item.id]));
-      if(hasActual){setHeldCalendarRow(candidate);onInspectPoint?.({date:candidate.date});}
-      else{index=null;setHeldCalendarRow(null);onInspectPoint?.(null);}
+      if(hasActual){pointerValid=true;setHeldCalendarRow(candidate);onInspectPoint?.({date:candidate.date});}
      }
     }
    }
+   if(!pointerValid){index=null;setHeldCalendarRow(null);onInspectPoint?.(null);}
   }else{
    index=clampedChartIndex(clientX,rect.left+plotMargin.left+(mobileAxisRight?0:axisWidth),rect.width-plotMargin.left-plotMargin.right-axisWidth,visibleRows.length);
    setHeldCalendarRow(null);
