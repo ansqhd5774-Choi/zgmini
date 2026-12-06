@@ -172,3 +172,20 @@ The existing `marketparquet-task-source-readonly` probe is fixed to the existing
 [PC-control #6200](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6200) tracks a narrowly scoped fixed-allowlist read-only fingerprint for all eight active tasks. It must return only hashes, safe action kind, approved-root class, extension/basename, launcher SHA and file SHA; never raw command lines, XML, arguments, full paths or account data. It must perform no task launch/change, provider request or DB/D1 operation.
 
 Until #6200 supplies exact action/launcher fingerprints, the five unverified active task actions remain UNKNOWN. The corrected #6201/#6202 requests are probe-admission evidence only until their terminal JSON/TXT and readback are recovered.
+
+
+### 6-F. Correction — weekend freshness is not a collection fault
+
+The prior wording that called out `recentTenMinutesCount=0` as a CNN freshness concern was too strong. The cadence probe ran at 2026-12-06 15:12 UTC = 2026-12-07 00:12 KST, while the U.S. market was closed (Sunday, 2026-12-06 local market date). The last stored CNN observation at 2026-12-05 08:57 UTC is a Saturday observation. No new market observation during the weekend is not, by itself, late data or an incident.
+
+Reclassify:
+- 526/526 retained HTTP checks are VERIFIED, status 200, with no 429, 5xx or fetch failures in that stored sample.
+- `recentTenMinutesCount=0` and no Saturday-to-Sunday fresh market point: **EXPECTED / MARKET CLOSED**, excluded from provider/API failure counts and excluded from stale-feed alerts during the closed market window.
+- Do not expect a new market sentiment point on a closed day unless the source's published update policy explicitly promises weekend refresh.
+- Resume freshness SLA evaluation at the next valid market/source update window, not during the weekend.
+- `lastTaskResult=1` is a separate scheduler outcome requiring its own run/receipt semantics. Do not equate it with a failed HTTP request, and do not count it as a provider fault without the actual CNN run receipt and source response evidence.
+- The one-minute Task trigger and its recent scheduler timestamp prove task scheduling metadata, not that every tick must produce a new market observation.
+
+The current source path (`local-cycle.mjs --cnn-minute` → `collect-local.mjs --cnn-minute` → `run-local.mjs --cnn-minute --publish`) still needs the next valid market-window run receipt to demonstrate an end-to-end fresh observation and publication. This is a positive validation checkpoint, not a weekend incident.
+
+This correction supersedes any inference in 6-D or the initial 2026-12-07 progress note that recentTenMinutesCount=0 is itself evidence of a current CNN collection defect.
