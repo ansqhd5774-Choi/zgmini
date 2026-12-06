@@ -153,3 +153,22 @@ This proves a critical coverage gap in the old collection-event wrapper: not all
 6. Refresh the task-state snapshot only through an already approved read-only inventory operation when the next required PC evidence step is available. Do not manufacture a new operation name or use an install/disable route for a read.
 
 **Phase A status:** partial. Recorded task inventory is complete for its 16-row snapshot (8 Ready/Running, 8 Disabled), but the execution boundary is not closed because command lines/actions were omitted and independent/parent collectors still need exact role matching. `inventoryComplete=false` remains mandatory. No source removal, provider request, schedule change, task mutation, DB write, D1 write or production update was performed by this reconciliation.
+
+
+### 6-D. Read-only task probes submitted; admission correction
+
+The first two probe submissions (#6195/#6196) were malformed because their requestId values included a non-UUID prefix. Both failed at the request validator with `REQUEST_SCOPE_INVALID` before the operating-PC read-only collector ran. This was a request-format error, not a Task Scheduler or source failure. No operating task was read or changed by those failed attempts.
+
+Corrected requests now use the canonical UUID requestId format and existing allowlisted probe names:
+- [#6201 CNN minute cadence read-only](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6201), requestId `8b7e2d91-6c34-4e8d-9a1f-202612070001`, run `47665347863`; acknowledged RECEIVED. Operating process snapshot was still in progress at the last poll; no result has been recovered.
+- [#6202 GMH/MarketParquet fixed source fingerprint read-only](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6202), requestId `a4c15f80-2e76-4b3f-8d92-202612070002`, run `47665351106`; acknowledged RECEIVED. Operating process snapshot was still in progress at the last poll; no result has been recovered.
+
+The W06 probe is already an explicit allowlisted `w06-cnn-task-cadence-readonly` probe. Its output is fixed-shape and redacted: it can report intervals, enabled/state, action kind, CNN literal presence and recent/next run evidence, but does not expose XML, action arguments, paths, principal or environment. A 60-second trigger/literal is not proof of natural execution or successful output.
+
+The existing `marketparquet-task-source-readonly` probe is fixed to the existing MarketParquet Task fingerprint contract. It does NOT directly fingerprint GMH (the source reader exports a fixed MarketParquet task constant). Do not claim it proves GMH action identity or treat it as sufficient for #6105; a dedicated exact-GMH fingerprint probe is still required. It is useful only to confirm the protected MarketParquet Task remains distinct and must not be retargeted.
+
+### 6-E. Exact action inventory gap and dedicated probe request
+
+[PC-control #6200](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6200) tracks a narrowly scoped fixed-allowlist read-only fingerprint for all eight active tasks. It must return only hashes, safe action kind, approved-root class, extension/basename, launcher SHA and file SHA; never raw command lines, XML, arguments, full paths or account data. It must perform no task launch/change, provider request or DB/D1 operation.
+
+Until #6200 supplies exact action/launcher fingerprints, the five unverified active task actions remain UNKNOWN. The corrected #6201/#6202 requests are probe-admission evidence only until their terminal JSON/TXT and readback are recovered.
