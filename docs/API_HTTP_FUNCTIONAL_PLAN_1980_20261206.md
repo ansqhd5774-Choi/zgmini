@@ -286,3 +286,22 @@ Reused private receipts #6077, #6080, #6084, #6099, #6104. No provider calls. Ro
 | HTTP | www.newyorkfed.org | PARTIAL | #6080 GSCPI STORED; #6077 calendar SOURCE_FAILED; retain failed role explicitly |
 
 Provisional reconciliation against #6104: API 15 = 6 NORMAL, 2 PARTIAL, 1 FAILED, 6 UNKNOWN; HTTP 22 = 13 NORMAL, 2 PARTIAL, 1 FAILED, 6 UNKNOWN. These are historical functional-evidence classifications, not current public counts or confirmed active denominator. No irrecoverable deletion confirmed. Remaining API unknown: BLS, EarningsAPI, OFR already resolved (exclude), SEC, ECOS, Wikipedia, Treasury API; actual six are BLS, EarningsAPI, SEC, ECOS, Wikipedia, Treasury API. Remaining HTTP unknown: MarketParquet raw, Census CDN, DOL, World Bank, SEC, S&P Global. NYFed calendar failure and SF Fed format failure remain actionable; GMH retirement candidate remains active until verified disable. Do not classify partial as transport failure.
+
+## 10. Remaining twelve representative workflow assessments
+Reused inventory document at 7b17da72efc09e0c6ca90a3cb8b26ccc88e7ae00 and #6077/#6078/#6084 receipts. Representative evidence is not all-role or live public verification.
+| Method | Host | Assessment | Evidence |
+|---|---|---|---|
+| API | api.bls.gov | NORMAL | growth/employment READY, BLS linked workflow; job-level |
+| API | api.earningsapi.com | NORMAL | exact 15 successful requests, earnings-display HTML stored |
+| API | data.sec.gov | NORMAL | earnings COMPLETE and READY, optional frame 404 not whole provider failure; job-level |
+| API | ecos.bok.or.kr | NORMAL | Korea successful collection and koreaFearGreed LOCAL_READY; job-level |
+| API | en.wikipedia.org | NORMAL | exact earnings universe route and earnings COMPLETE/READY; job-level |
+| API | www.treasurydirect.gov | NORMAL | exact API route and treasury calendar READY; joint workflow |
+| HTTP | marketparquet.com | NORMAL | #6078 verified stock/ETF raw 6423/4102 rows latest Dec 4; representative raw workflow |
+| HTTP | cdn.www.census.gov | NORMAL | exact historical CSV route and growth COMPLETE/READY; job-level |
+| HTTP | oui.doleta.gov | NORMAL | employment READY, prior successful collection; job-level |
+| HTTP | thedocs.worldbank.org | NORMAL | supply COMPLETE and commodities READY; job-level |
+| HTTP | www.sec.gov | NORMAL | fundFlows COMPLETE, 66 rows and READY; job-level |
+| HTTP | press.spglobal.com | PARTIAL | PIT READY Dec 4, prospective FAILED with zero calls; downstream not transport |
+
+Combined with section 9: API 12 NORMAL / 2 PARTIAL / 1 FAILED / 0 UNKNOWN (15); HTTP 18 NORMAL / 3 PARTIAL / 1 FAILED / 0 UNKNOWN (22). All 37 candidate method-host pairs have representative assessments; not complete active inventory, not all-role proof, not current UI. Section 9 classifications retained, including FRED CSV NORMAL for stored input and Fed HTTP PARTIAL for unverified macro role. Do not conflate representative job-level evidence with exact source lineage. Next: reconcile active scope and repair/retire proven failures, then adapter and public verification. No provider calls or operating writes.
