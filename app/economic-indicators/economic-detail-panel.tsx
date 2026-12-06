@@ -7,6 +7,7 @@ import {liquidityStoredScoreComparisons} from "../../worker/projection-builders/
 import {economicOneYearChart} from "../../lib/economic-trend-chart-r60.mjs";
 import {consumptionAcceptedDisplayWindow} from "../../lib/consumption-accepted-display-window.mjs";
 import {useChartCalendarDay} from "../../hooks/use-chart-calendar-day";
+import {breadthCalendarDisplayWindow} from "../../lib/economic-breadth-calendar-display-r1.mjs";
 import {verifiedEconomicInflationScore,verifiedEconomicInflationChart,inflationChartDisplay} from '../../lib/economic-inflation-stored-display-r4.mjs';
 import {INFLATION30_BACKCAST_POLICY} from '../../lib/market-score/inflation30-v1.mjs';
 import {verifiedEconomicEmploymentScore,verifiedEconomicEmploymentChart,isEconomicEmploymentChartCurrent} from '../../lib/economic-employment-stored-display-r4.mjs';
@@ -176,7 +177,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const creditChartCurrent=isEconomicCreditChartCurrent(creditChart,payload?.asOfDate,score);
  const growthChart=useMemo(()=>verifiedEconomicGrowthChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const growthChartCurrent=isEconomicGrowthChartCurrent(growthChart,payload?.asOfDate,score);
- const calendarDay=useChartCalendarDay(id==="consumption");
+ const calendarDay=useChartCalendarDay(id==="consumption"||id==="breadth");
  const consumptionWindow=useMemo(()=>id==="consumption"&&score===null?consumptionAcceptedDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate,"1Y",Boolean(error)):null,[id,domain,payload?.asOfDate,score,calendarDay,error]);
  const consumptionChart=useMemo(()=>consumptionWindow?.points??verifiedEconomicConsumptionChart(domain,payload?.asOfDate,score),[consumptionWindow,domain,payload?.asOfDate,score]);
  const consumptionChartCurrent=isEconomicConsumptionChartCurrent(consumptionChart,domain,payload?.asOfDate,score);
@@ -188,6 +189,8 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const fundFlowChartCurrent=isEconomicFundFlowChartCurrent(fundFlowChart,domain,payload?.asOfDate,score);
  const breadthChart=useMemo(()=>verifiedEconomicBreadthChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const breadthChartCurrent=isEconomicBreadthChartCurrent(breadthChart,domain,payload?.asOfDate,score);
+ const breadthWindow=useMemo(()=>id==="breadth"&&breadthChartCurrent?breadthCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate,"1Y",Boolean(error)):null,[id,domain,payload?.asOfDate,breadthChartCurrent,calendarDay,error]);
+ const calendarWindow=consumptionWindow??breadthWindow;
  const dollarFxChart=useMemo(()=>verifiedEconomicDollarFxChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const dollarFxChartCurrent=isEconomicDollarFxChartCurrent(dollarFxChart,domain,payload?.asOfDate,score);
  const commodityChart=useMemo(()=>verifiedEconomicCommodityChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
@@ -204,7 +207,8 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  // Keep saved-value history unchanged. Only W01's validated display policy
  // uses its own historical series for the detail comparisons.
  const chart:MarketFearGreedChartPoint[]=useMemo(()=>id==="inflation"?inflationDisplay.points:id==="employment"?employmentChart:id==="rates"?rateChart:id==="credit"?creditChart:id==="growth"?growthChart:id==="consumption"?consumptionChart:id==="earnings"?earningsChart:id==="liquidity"?liquidityChart:id==="fundFlows"?fundFlowChart:id==="breadth"?breadthChart:id==="dollarFx"?dollarFxChart:id==="commodities"?commodityChart:economicOneYearChart(domain?.trend),[id,inflationDisplay,inflationChart,employmentChart,rateChart,creditChart,growthChart,consumptionChart,earningsChart,liquidityChart,fundFlowChart,breadthChart,dollarFxChart,commodityChart,domain?.trend]);
- const last=chart.findLast(point=>validScore(point.score));
+ const displayChart:MarketFearGreedChartPoint[]=calendarWindow?.points??chart;
+ const last=displayChart.findLast(point=>validScore(point.score));
  const latestPoint:MarketFearGreedChartValidPoint|null=last&&validScore(last.score)?{date:last.date,score:last.score}:null;
  const axisLabels=new Map(chart.map(p=>[p.date,p.date.slice(5,7)]));
  const axisTicks=chart.filter((_,i)=>i===0||i===chart.length-1||i%Math.max(1,Math.floor(chart.length/6))===0).map(p=>p.date);
@@ -225,7 +229,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
   year:producer?.year??computed.year,
  };
  const hasVerifiedPeriodComparisons=(id!=="inflation"||(score!==null&&inflationChart.length>0))&&(id!=="rates"||(score!==null&&rateChartCurrent))&&(id!=="credit"||(score!==null&&creditChartCurrent))&&(id!=="growth"||(score!==null&&growthChartCurrent))&&(id!=="consumption"||(score!==null&&consumptionChartCurrent))&&(id!=="earnings"||(score!==null&&earningsChartCurrent))&&(id!=="liquidity"||(score!==null&&liquidityChartCurrent))&&(id!=="fundFlows"||(score!==null&&fundFlowChartCurrent))&&(id!=="breadth"||(score!==null&&breadthChartCurrent))&&(id!=="dollarFx"||(score!==null&&dollarFxChartCurrent))&&(id!=="commodities"||(score!==null&&commodityChartCurrent))&&Object.values(periods).some(value=>typeof value==="number"&&Number.isFinite(value));
- const comparisonPeriods=consumptionWindow?.periods??periods;
+ const comparisonPeriods=calendarWindow?.periods??periods;
  const comparisons=[{label:"1주",value:comparisonPeriods.week??null},{label:"1개월",value:comparisonPeriods.month??null},{label:"3개월",value:comparisonPeriods.threeMonth??null},{label:"6개월",value:comparisonPeriods.sixMonth??null},{label:"1년",value:comparisonPeriods.year??null}]
   .map(item=>(id==="inflation"&&(score===null||inflationChart.length===0))||(id==="employment"&&(score===null||!employmentChartCurrent))||(id==="rates"&&(score===null||!rateChartCurrent))||(id==="credit"&&(score===null||!creditChartCurrent))||(id==="growth"&&(score===null||!growthChartCurrent))||(id==="consumption"&&!consumptionWindow&&(score===null||!consumptionChartCurrent))||(id==="earnings"&&(score===null||!earningsChartCurrent))||(id==="liquidity"&&(score===null||!liquidityChartCurrent))||(id==="fundFlows"&&(score===null||!fundFlowChartCurrent))||(id==="breadth"&&(score===null||!breadthChartCurrent))||(id==="dollarFx"&&(score===null||!dollarFxChartCurrent))||(id==="commodities"&&(score===null||!commodityChartCurrent))?{...item,value:null}:item);
  const gapIndicators=id==='consumption'?consumptionGapDisplayIndicators(domain,payload?.asOfDate):null;
@@ -259,7 +263,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
    <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI ECONOMIC DETAIL" title={"미국 "+config.name} description="저장된 시장 점수 기준" dateLabel="데이터 기준일" date={dateLabel(lastAccepted?.date??date)} source={publicNote}/></div>
    <div className="fg-content-slot">
     <div className="fg-score-slot"><MarketScoreOrb score={loading||displayScore===null?"—":displayScore.toFixed(1)} state={loading?"확인 중":stage(displayScore)} variant="hero" comparisonItems={comparisons} comparisonAriaLabel={config.name+" 시장 우호점수 기간별 변화"+(inflationDisplayComparisons?" (관측기간 재계산, 당시 저장 점수 아님)":"")}/>{v9&&score!==null&&<div className="economic-v9-status" data-testid="breadth-v9-update"><span>{v9Pending?"집계 중":"자료 반영"} · 관측 {dateLabel(observed)}</span>{v9Delta!==null&&Math.abs(v9Delta)>0.0000001&&<strong data-move={v9Delta>0?"up":"down"}>{v9Delta>0?"▲":"▽"}{Math.abs(v9Delta).toFixed(1)}</strong>}</div>}</div>
-    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart data={chart} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} timeAxis={consumptionWindow?.timeAxis} retentionSegments={consumptionWindow?.retentionSegments as import("../market-fear-greed-chart").MarketRetentionSegment[]|undefined} calendarAxisInspection={Boolean(consumptionWindow)} gapGuides={id==="consumption"||id==="inflation"?consumptionGapGuides(chart):undefined} showIsolatedPoints={id==="consumption"||id==="inflation"} showLatestPointTouchTooltip={id==="employment"} showExtrema={chart.filter(point=>validScore(point.score)).length>=3} instanceKey={"economic-"+id} gradientId={"economic-"+id+"-fill"} color={color} formatTooltipLabel={dateLabel} marketScoreBands={id!=="inflation"} emptyLabel={loading?"불러오는 중":"저장된 점수 이력 없음"}/></div></div></MarketTrendFrame>
+    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart data={displayChart} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} timeAxis={calendarWindow?.timeAxis} retentionSegments={calendarWindow?.retentionSegments as import("../market-fear-greed-chart").MarketRetentionSegment[]|undefined} calendarAxisInspection={Boolean(calendarWindow)} gapGuides={id==="consumption"||id==="inflation"?consumptionGapGuides(chart):undefined} showIsolatedPoints={id==="consumption"||id==="inflation"} showLatestPointTouchTooltip={id==="employment"} showExtrema={displayChart.filter(point=>validScore(point.score)).length>=3} instanceKey={"economic-"+id} gradientId={"economic-"+id+"-fill"} color={color} formatTooltipLabel={dateLabel} marketScoreBands={id!=="inflation"} emptyLabel={loading?"불러오는 중":"저장된 점수 이력 없음"}/></div></div></MarketTrendFrame>
    </div>
    {!(id==="inflation"&&inflationDisplay.reconstructed)&&<div className="fg-footer-slot"><div className="cnn-panel-note"><span>{v9?"관측 기준":"차트 원칙"}</span><strong>{id==="consumption"&&verifiedConsumptionGapDisplay(domain,payload?.asOfDate)?"관측기간 재계산, 당시 저장 점수 아님 · 최신 종합점수 결측":v9?`${dateLabel(date)} 기준 · ${dateLabel(observed)} 관측 점수${v9Pending?" 유지 · 신규 자료 반영 시 갱신":""}`:periodSourceMismatch&&lastSavedHistory&&score!==null?`현재 ${score.toFixed(1)}점(${dateLabel(date)}) · 이력 마지막 ${lastSavedHistory.value.toFixed(1)}점(${dateLabel(lastSavedHistory.label)}) · ${hasVerifiedPeriodComparisons?"기간 비교는 검증된 별도 저장 점수 기준":"서로 달라 기간별 비교 보류"}`:lastSavedHistory?`저장 이력 마지막 ${dateLabel(lastSavedHistory.label)} · 확인된 비교기간만 표시`:"저장 점수 이력 없음 · 비교 불가 기간은 —"}</strong></div></div>}
   </section>

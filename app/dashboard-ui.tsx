@@ -22,6 +22,7 @@ import {appendPublishedDomainCurrent,verifiedPublishedDomainCurrentR4} from '../
 import {inflationChartDisplay} from '../lib/economic-inflation-stored-display-r4.mjs';
 import {verifiedConsumptionGapDisplay,consumptionGapDisplayIndicators} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {consumptionAcceptedDisplayWindow} from '../lib/consumption-accepted-display-window.mjs';
+import {breadthCalendarDisplayWindow} from '../lib/economic-breadth-calendar-display-r1.mjs';
 import {useChartCalendarDay} from '../hooks/use-chart-calendar-day';
 import {miniTrendGeometry,miniTrendLastPointMetadata} from '../lib/market-score/mini-trend-geometry.mjs';
 import {amplifyCompositeDisplayScore,amplifyCompositeDisplayTrend} from '../lib/market-score/composite-display-sensitivity-r1.mjs';
@@ -34,7 +35,7 @@ export type Summary={label:string;score:number;value:string;note:string;data:Das
 export function DashboardTip({label,children,trigger}:{label:string;children:ReactNode;trigger?:ReactNode}){return <ContentHelp label={label} trigger={trigger}>{children}</ContentHelp>;}
 export function ScoreScale({score,label,color}:{score:number|null;label:string;color:string}){const band=score===null?'unknown':score<25?'danger':score<40?'caution':score<60?'neutral':score<75?'positive':'strong';const style={'--zg-score':`${score??0}%`,'--zg-score-color':color} as CSSProperties;return <div className={`zg-scale zg-scale-${band}`} data-score-band={band} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={score??undefined} style={style}/>} 
 const scoreColor=(score:number)=>score<25?'#ef4444':score<40?'#f59e0b':score<60?'#94a3b8':score<75?'#22c55e':'#10b981';
-const CardTrend=memo(function CardTrend({data,label,color,periodDays,missingDates=[],calendarGeometry}:{data:DashboardPoint[];label:string;color:string;periodDays:number;missingDates?:string[];calendarGeometry?:{path:string;gapPath:string;retainedPath:string}}){
+const CardTrend=memo(function CardTrend({data,label,color,periodDays,missingDates=[],calendarGeometry}:{data:DashboardPoint[];label:string;color:string;periodDays:number;missingDates?:string[];calendarGeometry?:{path:string;gapPath:string;retainedPath:string;retainedDashed:boolean}}){
  const geometry=calendarGeometry??miniTrendGeometry(data,periodDays,missingDates);
  // Use the actual final plotted label, not the global refresh timestamp.
  // Some monthly domain charts intentionally end months before today's card.
@@ -51,7 +52,7 @@ const CardTrend=memo(function CardTrend({data,label,color,periodDays,missingDate
     {[0,50,100].map(value=><line key={value} x1={6} x2={214} y1={57-value*.54} y2={57-value*.54} stroke={value===0||value===100?'rgba(168,188,208,.4)':value===50?'rgba(170,197,220,.9)':'rgba(157,184,208,.8)'} strokeDasharray={value===0||value===100?undefined:'4 4'} strokeWidth={value===0||value===100?1:1.2} vectorEffect="non-scaling-stroke"/>)}
     {geometry.path?<path d={geometry.path} fill="none" stroke={color} strokeWidth={1.8} vectorEffect="non-scaling-stroke"/>:!calendarGeometry?.retainedPath?<text x={115} y={32} textAnchor="middle" fill="var(--zg-text-meta,#a8bcd0)" fontSize={10}>이력 부족</text>:null}
     {calendarGeometry?.gapPath&&<path d={calendarGeometry.gapPath} fill="none" stroke={color} strokeWidth={1.6} strokeDasharray="4 5" strokeOpacity={.65} vectorEffect="non-scaling-stroke"/>}
-    {calendarGeometry?.retainedPath&&<path d={calendarGeometry.retainedPath} fill="none" stroke={color} strokeWidth={1.8} strokeDasharray="4 5" strokeOpacity={.65} vectorEffect="non-scaling-stroke"/>}
+    {calendarGeometry?.retainedPath&&<path d={calendarGeometry.retainedPath} fill="none" stroke={color} strokeWidth={1.8} strokeDasharray={calendarGeometry.retainedDashed?"4 5":undefined} strokeOpacity={calendarGeometry.retainedDashed?.65:1} vectorEffect="non-scaling-stroke"/>}
    </svg>
  </div>;
 });
@@ -248,8 +249,10 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const calendarDay=useChartCalendarDay();
  const consumptionDomain=market?.domains?.find(d=>d.id==='consumption');
  const consumptionCalendar=useMemo(()=>consumptionAcceptedDisplayWindow(consumptionDomain,consumptionDomain?.asOfDate,calendarDay??consumptionDomain?.asOfDate,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError)),[consumptionDomain,calendarDay,periodDays,marketError]);
+ const breadthDomain=market?.domains?.find(d=>d.id==='breadth');
+ const breadthCalendar=useMemo(()=>breadthCalendarDisplayWindow(breadthDomain,breadthDomain?.asOfDate,calendarDay??breadthDomain?.asOfDate,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError)),[breadthDomain,calendarDay,periodDays,marketError]);
  const hasDatedHistory=overallTrend.length>1||
-  [verifiedOverallHistory,...(market?.domains??[]).map(d=>d.trend)].some(data=>marketTrendWindow(normalizeMarketTrendPointsR4(data,market?.updatedAt),365).length>1)||Boolean(consumptionCalendar?.mini.retainedPath);
+  [verifiedOverallHistory,...(market?.domains??[]).map(d=>d.trend)].some(data=>marketTrendWindow(normalizeMarketTrendPointsR4(data,market?.updatedAt),365).length>1)||Boolean(consumptionCalendar?.mini.retainedPath||breadthCalendar?.mini.retainedPath);
  const domainChartTrends=useMemo(()=>r55DomainIds.map(id=>{
   const domain=market?.domains?.find(d=>d.id===id);
   const inflationDisplay=id==='inflation'&&domain?inflationChartDisplay(domain,domain.asOfDate,domain.score):null;
@@ -340,7 +343,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
        const Icon=m.Icon;
        const domain=market?.domains?.find(d=>d.id===r55DomainIds[index]);
        const score=domain?.status==='READY'&&validPublicScore(domain.score)?domain.score:null;
-       const calendar=r55DomainIds[index]==='consumption'?consumptionCalendar:null;
+       const calendar=r55DomainIds[index]==='consumption'?consumptionCalendar:r55DomainIds[index]==='breadth'?breadthCalendar:null;
        const trend=calendar?calendar.points.flatMap((p:{date:string;score:number|null})=>typeof p.score==='number'?[{label:p.date,value:p.score}]:[]):domainChartTrends[index];
        const gap=r55DomainIds[index]==='consumption'?verifiedConsumptionGapDisplay(domain,domain?.asOfDate):null;
        const lastAccepted=gap?.lastAccepted??null;
