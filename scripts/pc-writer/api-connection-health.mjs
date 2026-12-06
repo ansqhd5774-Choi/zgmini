@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
-import {API_CONNECTION_HEALTH_KEY,MONITORED_CALENDAR_SOURCES,MONITORED_DIRECT_ENDPOINTS} from '../../worker/api-connection-health.mjs';
+import {API_CONNECTION_HEALTH_KEY,MONITORED_CALENDAR_SOURCES,MONITORED_DIRECT_ENDPOINTS,summarizeFunctionalConnectionCounts} from '../../worker/api-connection-health.mjs';
+import {summarizeFunctionalProviders} from '../../lib/diagnostic-layer/functional-provider-counts.mjs';
 import {readProviderEndpointEvents,providerEndpointFingerprint} from './provider-endpoint-fingerprint.mjs';
 
 const WINDOW_MS=14*24*3600_000;
@@ -410,6 +411,16 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
   if(before.size!==after.size||before.mtimeMs!==after.mtimeMs)throw Error('COMMUNICATION_STATE_CHANGED');
   return JSON.parse(raw.replace(/^\ufeff/,''));
  }
+
+// Only a caller with an attested active roster and current role evidence can
+// produce this candidate. Historical audit receipts are not publication inputs.
+export function buildFunctionalConnectionProjection(input,now=Date.now()){
+ if(input?.historicalAudit===true||input?.publicationEligible===false)return null;
+ const result=summarizeFunctionalProviders({...input,now});
+ if(!result.inventoryComplete)return null;
+ return summarizeFunctionalConnectionCounts({version:1,source:'PC_FUNCTIONAL_PROVIDER_V1',
+  inventoryComplete:true,observedAt:new Date(now).toISOString(),...result.functionalCounts},now);
+}
 
 export async function storeLocalApiConnectionHealth(core,base,now=Date.now()){
  const state=readCommunicationState(base);
