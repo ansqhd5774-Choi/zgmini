@@ -16,7 +16,9 @@ export async function verifyEtfCalendar(browser,base){
    await page.clock.setFixedTime(new Date('2026-12-06T07:00:00Z'));
    await page.addInitScript(()=>sessionStorage.setItem('zgmini-about-intro-dismissed-r1','1'));
    await page.route('https://**',route=>route.abort());
-   const histories={nasdaq:history,dow:history,russell:history.map((point,index)=>index===Math.floor(history.length/2)?{...point,score:null}:point)};
+   // Place the explicit gap inside the default 3M visible window; an older gap outside the viewport cannot split the rendered path.
+   const gapIndex=Math.max(0,history.length-8);
+   const histories={nasdaq:history,dow:history,russell:history.map((point,index)=>index===gapIndex?{...point,score:null}:point)};
    const payloads=Object.fromEntries(Object.entries(revisions).map(([market,rev])=>[market,{status:'READY',market,revision:rev[width===390?0:1],observationDate:'2026-12-04',updatedAt:'2026-12-05T00:00:00Z',score:histories[market].at(-1).score,history:histories[market]}]));
    await page.route('**/api/**',route=>{const path=new URL(route.request().url()).pathname;const market=path.split('/').at(-1);const body=path.startsWith('/api/fear-greed/')&&payloads[market]?payloads[market]:path==='/api/fear-greed'?{status:'verified',score:40,rating:'공포',observedAt:'2026-12-04T20:00:00Z',history}:path==='/api/session'?{user:null}:{status:'UNAVAILABLE'};return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body)});});
    await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:60000});
