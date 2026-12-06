@@ -85,9 +85,13 @@ try{
       const box=await button.boundingBox();
       if(!box||box.width<1||box.height<1)throw Error('HEALTH_BUTTON_NO_VISIBLE_BOUNDS');
       await page.mouse.move(box.x+box.width/2,box.y+box.height/2,{steps:2});
+      if(await button.getAttribute('aria-expanded')!=='true'){
+       await button.click({timeout:5000});
+      }
       await popup.waitFor({state:'visible',timeout:5000});
       result.popup=await popup.locator('span,time').allTextContents();
       result.expanded=await button.getAttribute('aria-expanded');
+      result.popupVisible=await popup.isVisible();
      }
      if(result.httpStatus===200&&result.api&&result.http&&result.popup.includes('API : '+healthLabel(result.api))&&result.popup.includes('HTTP : '+healthLabel(result.http)))result.status='MATCH';
      else if(result.httpStatus===200&&result.api&&result.http)result.status='API_ONLY';
