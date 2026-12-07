@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from 'react';
 import {Wifi} from 'lucide-react';
+import {functionalConnectionDisplay} from '../lib/diagnostic-layer/functional-connection-display.mjs';
 import './collection-health.css';
 
 // This is the ONLY schema permitted to cross the public UI boundary.
@@ -11,6 +12,7 @@ type PublicHealth={
  coverage:'PARTIAL'|'UNVERIFIED';normal:number|null;failed:number|null;
  unknown:number|null;total:number|null;checkedAt:string|null;
  api:CountLine|null;http:CountLine|null;
+ functional?:unknown;
 };
 const VALID=new Set(['version','status','coverage','normal','failed','unknown','total','checkedAt','api','http']);
 const goodCount=(x:unknown)=>x===null||(Number.isSafeInteger(x)&&Number(x)>=0&&Number(x)<=128);
@@ -25,7 +27,8 @@ const goodLine=(value:unknown)=>{
 const valid=(x:unknown):x is PublicHealth=>{
  if(!x||typeof x!=='object'||Array.isArray(x))return false;
  const v=x as Record<string,unknown>;
- return Object.keys(v).length===VALID.size&&Object.keys(v).every(k=>VALID.has(k))&&
+ return (Object.keys(v).length===VALID.size||Object.keys(v).length===VALID.size+1)&&
+  [...VALID].every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>VALID.has(k)||k==='functional')&&
   v.version===1&&['healthy','partial','stale','unknown'].includes(String(v.status))&&
   ['PARTIAL','UNVERIFIED'].includes(String(v.coverage))&&
   ['normal','failed','unknown','total'].every(k=>goodCount(v[k]))&&goodLine(v.api)&&goodLine(v.http)&&
@@ -67,14 +70,17 @@ export default function CollectionHealthIndicator(){
   document.addEventListener('pointerdown',onOutside);
   return()=>document.removeEventListener('pointerdown',onOutside);
  },[open]);
- const known=!!health&&(health.api!==null||health.http!==null);
+ const functional=functionalConnectionDisplay(health?.functional);
+ const display=functional??health;
+ const known=!!display&&(display.api!==null||display.http!==null);
  const countLine=(value:CountLine|null|undefined)=>value?value.normal+'/'+value.total:'–/–';
  const headline=known
-  ?'API 연결 상태 · API : '+countLine(health!.api)+' · HTTP : '+countLine(health!.http)
+  ?'API 연결 상태 · API : '+countLine(display!.api)+' · HTTP : '+countLine(display!.http)
   :'API 연결 상태 확인 필요';
- const status=health?.status??'unknown';
+ const status=display?.status??'unknown';
  return <div ref={ref} className={'zg-collection-health '+status}
-  onMouseEnter={()=>setOpen(true)} onMouseLeave={()=>setOpen(false)}
+  onPointerEnter={e=>{if(e.pointerType==='mouse')setOpen(true);}}
+  onPointerLeave={e=>{if(e.pointerType==='mouse')setOpen(false);}}
   onKeyDown={e=>{if(e.key==='Escape')setOpen(false);}}
   onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false);}}>
   <button type="button" aria-label={headline} aria-expanded={open}
@@ -86,10 +92,11 @@ export default function CollectionHealthIndicator(){
   {open&&<div id="zg-collection-health-popup" role="status">
    <strong>API 연결 상태</strong>
    {known?<>
-    <span>API : {countLine(health!.api)}</span>
-    <span>HTTP : {countLine(health!.http)}</span>
+    <span>API : {countLine(display!.api)}</span>
+    <span>HTTP : {countLine(display!.http)}</span>
+    {functional&&<span>부분 정상 {functional.api.partial+functional.http.partial} · 장애 {functional.api.failed+functional.http.failed} · 미확인 {functional.api.unknown+functional.http.unknown}</span>}
    </>:<span>상태 확인 중</span>}
-   <time dateTime={health?.checkedAt??undefined}>{stamp(health?.checkedAt)}</time>
+   <time dateTime={display?.checkedAt??undefined}>{stamp(display?.checkedAt)}</time>
   </div>}
  </div>;
 }

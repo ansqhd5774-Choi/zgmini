@@ -92,3 +92,14 @@ test('existing collection event append preserves original transport fields and a
   const {resourceAssessments,...original}=rows[1];assert.deepEqual(original,rows[0]);assert.equal(resourceAssessments.length,1);assert.ok(!JSON.stringify(resourceAssessments).includes('PRIVATE'));
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('NY Fed monthly diagnostic records actual failures without additional requests or public fields',async()=>{
+ const db=localDatabase(':memory:');try{
+ const store=publicFeedStore(db);await store.initialize();const requests=[];
+ await collectReleaseCalendar(db,{now,fetchImpl:async input=>{const url=String(input);requests.push(url);return new Response('',{status:url.includes('i-dec26.html')?429:503});}});
+ const saved=await store.readOutput('release-calendar');const diagnostic=await store.readInput('release-calendar:nyfed:diagnostic');
+ assert.equal(saved.body.sources.nyfed.status,'SOURCE_FAILED');assert.equal(saved.body.sources.nyfed.monthFailures,undefined);
+ assert.deepEqual(diagnostic.body.monthFailures,[{month:'2026-12',code:'CALENDAR_HTTP_429'},{month:'2027-01',code:'CALENDAR_HTTP_503'}]);
+ assert.equal(requests.filter(url=>url.includes('newyorkfed.org/research/calendars/i-')).length,2);
+ }finally{db.close();}
+});

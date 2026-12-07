@@ -1,6 +1,7 @@
 // Public, stored-only representation of observed external-provider requests.
 // Unlike /api/collection-health this is NOT a collection-job inventory.
 export const API_CONNECTION_HEALTH_KEY='api-connection-health';
+export const FUNCTIONAL_CONNECTION_HEALTH_KEY='functional-connection-health-v1';
 export const API_CONNECTION_SNAPSHOT_MAX_AGE_MS=2*60*60*1000;
 const WINDOW_MS=14*24*60*60*1000;
 const HOST=/^(?=.{4,180}$)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
@@ -147,8 +148,21 @@ const UNKNOWN={status:'unknown',scope:'external-provider-hosts',coverage:'UNVERI
   return {version:1,scope:'monitored-source-endpoints',source:snapshot.source,coverage:'PARTIAL',
    activeInventoryVerified:true,limitedCoverage:false,checkedAt:snapshot.observedAt,status,
    normal:monitored.normal,failed:monitored.failed,unknown:monitored.unknown,total:monitored.total,
-   api,http,items:[]};
+   api,http,items:[],...(summarizeFunctionalConnectionCounts(snapshot.functional,now)?{functional:summarizeFunctionalConnectionCounts(snapshot.functional,now)}:{})};
  }
+
+// Functional counts are a separate contract; never reinterpret transport failures.
+export function summarizeFunctionalConnectionCounts(snapshot,now=Date.now()){
+ const observed=Date.parse(snapshot?.observedAt??'');
+ if(snapshot?.version!==1||snapshot?.source!=='PC_FUNCTIONAL_PROVIDER_V1'||snapshot.inventoryComplete!==true||
+  !Number.isFinite(now)||!Number.isFinite(observed)||observed>now||now-observed>API_CONNECTION_SNAPSHOT_MAX_AGE_MS)return null;
+ const line=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===5&&
+  ['normal','failed','partial','unknown','total'].every(k=>nonnegative(x[k])&&x[k]<=128)&&
+  x.total>0&&x.normal+x.failed+x.partial+x.unknown===x.total;
+ if(!line(snapshot.api)||!line(snapshot.http))return null;
+ const pick=x=>({normal:x.normal,failed:x.failed,partial:x.partial,unknown:x.unknown,total:x.total});
+ return {version:1,source:snapshot.source,inventoryComplete:true,observedAt:snapshot.observedAt,api:pick(snapshot.api),http:pick(snapshot.http)};
+}
 
 export function summarizeApiConnectionHealth(snapshot,now=Date.now()){
  if(snapshot?.source==='PC_COMMUNICATION_STATE_V1')return summarizeCommunicationStateSnapshot(snapshot,now);
@@ -238,13 +252,22 @@ export function summarizeApiConnectionHealth(snapshot,now=Date.now()){
   items:items.slice(0,128)};
 }
 
-export async function readApiConnectionHealth(db,now=Date.now()){
+export async function readApiConnectionHealth(db,now=Date.now(),{includeFunctional=false}={}){
  const headers={'cache-control':'no-store','x-data-source':'STORED','x-content-type-options':'nosniff'};
  try{
   if(!db?.prepare)throw Error('NO_DB');
-  const row=await db.prepare("SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'")
-    .bind(API_CONNECTION_HEALTH_KEY).first();
+  const sql=includeFunctional
+   ? `SELECT transport.body,(SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key='${FUNCTIONAL_CONNECTION_HEALTH_KEY}' AND snapshot_key='current') AS functional_body FROM public_feed_snapshots_v1 AS transport WHERE transport.kind='output' AND transport.feed_key=? AND transport.snapshot_key='current'`
+   : "SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'";
+  const statement=db.prepare(sql);
+  const row=await statement.bind(API_CONNECTION_HEALTH_KEY).first();
   const summary=summarizeApiConnectionHealth(row?JSON.parse(row.body):null,now);
+  // A single stored read preserves independent Native observation freshness
+  // even when Legacy Korea replaces the transport row. No raw input is read.
+  if(includeFunctional)try{
+   const functional=summarizeFunctionalConnectionCounts(row?.functional_body?JSON.parse(row.functional_body):null,now);
+   if(functional)summary.functional=functional;
+  }catch{/* Malformed functional data must not hide the transport response. */}
   return Response.json(summary,{status:['SOURCE_UNAVAILABLE','INVALID_OBSERVATION','INVALID_ENDPOINT_EVIDENCE','ENDPOINT_EVIDENCE_MISMATCH','MONITORED_INVENTORY_UNVERIFIED','INVALID_MONITORED_EVIDENCE','MONITORED_INVENTORY_INCOMPLETE','INVALID_COMMUNICATION_PROJECTION'].includes(summary.reason)?503:200,headers});
  }catch{return Response.json({...UNKNOWN,reason:'SOURCE_UNAVAILABLE'},{status:503,headers});}
 }
@@ -252,7 +275,7 @@ export async function readApiConnectionHealth(db,now=Date.now()){
 
 // Public projection: explicit allowlist ONLY. Never serialize raw collector items,
 // provider names, endpoint fingerprints, schedules, errors or request-level times.
-export function publicApiConnectionSummary(internal){
+export function publicApiConnectionSummary(internal,now=Date.parse(internal?.checkedAt)){
  const integerOrNull=value=>Number.isSafeInteger(value)&&value>=0&&value<=128?value:null;
  // Historical HTTP host observations are not a verified roster of active API connections.
  // Do not show their warning/unknown counts as current API connection failures.
@@ -277,6 +300,7 @@ export function publicApiConnectionSummary(internal){
   unknown:trusted?integerOrNull(internal?.unknown):null,
   total:trusted?integerOrNull(internal?.total):null,
   api,http,
+  ...(trusted&&internal.functional?{functional:summarizeFunctionalConnectionCounts(internal.functional,now)}:{}),
   checkedAt:Number.isFinite(checked)?new Date(checked).toISOString():null,
  };
 }
@@ -284,9 +308,9 @@ export function publicApiConnectionSummary(internal){
 export async function readPublicApiConnectionHealth(db,now=Date.now()){
  const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','x-robots-tag':'noindex'};
  try{
-  const internal=await readApiConnectionHealth(db,now);
+  const internal=await readApiConnectionHealth(db,now,{includeFunctional:true});
   const value=await internal.json();
-  return Response.json(publicApiConnectionSummary(value),{status:internal.status,headers});
+  return Response.json(publicApiConnectionSummary(value,now),{status:internal.status,headers});
  }catch{
   return Response.json(publicApiConnectionSummary(null),{status:503,headers});
  }

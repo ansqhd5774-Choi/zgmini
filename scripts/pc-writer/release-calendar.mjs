@@ -15,6 +15,27 @@ import {marketOperationalStore} from '../../worker/market-operational-store.mjs'
 import {collectEarningsApiLocal,collectEarningsApiForwardLocal} from './earnings-api-local.mjs';
 import {assessFedResource,safeResourceAssessment} from '../../lib/collection-resource-assessment.mjs';
 
+export function safeNyFedCalendarFailure(error){
+ const code=error?.message;
+ if(typeof code==='string'&&/^(?:CALENDAR_HTTP_[1-5]\d{2}|NYFED_REDIRECT_NOT_ALLOWED|CALENDAR_TOO_LARGE_OR_EMPTY|NYFED_[A-Z_]{1,60})$/.test(code))return code;
+ if(error?.name==='TimeoutError'||error?.name==='AbortError')return 'NYFED_TIMEOUT';
+ return 'NYFED_COLLECTION_FAILED';
+}
+export function optionalNyFedMonthUnpublished(page,current,code){
+ return Number.isInteger(page?.year)&&Number.isInteger(page?.month)&&
+  page.year*12+page.month===current?.year*12+current?.month+1&&
+  ['CALENDAR_HTTP_404','CALENDAR_HTTP_410'].includes(code);
+}
+export function nyFedCalendarRedirectFailure(response,page){
+ try{
+  const target=new URL(response.headers.get('location'),page.url);
+  if([301,302,303,307,308].includes(response.status)&&
+   target.origin==='https://www.newyorkfed.org'&&target.pathname==='/errors/404'&&
+   !target.search&&!target.hash&&!target.username&&!target.password)return 'CALENDAR_HTTP_404';
+ }catch{/* Unknown redirects remain blocked and are never followed. */}
+ return 'NYFED_REDIRECT_NOT_ALLOWED';
+}
+
 const requestHeaders={'user-agent':'ZGMINI/1.0 (+https://zgmini.kr/about/)'};
 const isoYear=(date,year)=>date.startsWith(String(year)+'-');
 const monthName=['january','february','march','april','may','june','july','august','september','october','november','december'];
@@ -457,7 +478,9 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
  const sourceSetComplete=Object.keys(RELEASE_SOURCES)
   .every(source=>Object.hasOwn(previous?.body?.sources??{},source))&&
   nassUrlCurrent&&previous?.body?.sources?.bls?.annualCollectorVersion===1&&annualTreasuryAttempted;
- if(attempt&&sourceSetComplete&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000){
+ const recoverNyFedPublicationPolicy=sourceSetComplete&&attempt&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000&&previous?.body?.sources?.nyfed?.status==='SOURCE_FAILED'&&
+  previous.body.sources.nyfed.monthPublicationPolicyVersion!==2;
+ if(attempt&&sourceSetComplete&&!recoverNyFedPublicationPolicy&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000){
   // The next Core cycle overwrites the PC-local last-run report. Preserve only
   // a bounded failure code for the same private six-hour collection attempt.
   let treasuryFailureCode=null,treasuryHistoryFailureCode=null;
@@ -490,11 +513,16 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
  if(!lease)return {status:'RUNNING',providerRequests:0};
  let requests=0;
  try{
-  await store.writeAttempt(key,now);
+  if(!recoverNyFedPublicationPolicy)await store.writeAttempt(key,now);
   const sources={},events=[];
   let treasuryFailureCode=null,treasuryHistoryFailureCode=null;
   const year=new Date(now).getUTCFullYear();
   for(const [source,spec] of Object.entries(RELEASE_SOURCES)){
+   if(recoverNyFedPublicationPolicy&&source!=='nyfed'){
+    sources[source]=previous.body.sources[source];
+    events.push(...previous.body.events.filter(e=>e.source===source));
+    continue;
+   }
    try{
     if(source==='bls'){
      const bls=await collectBlsSource({store,key,spec,year,now,fetchImpl,countRequest:()=>requests++,previous});
@@ -600,7 +628,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
      continue;
     }
     if(source==='nyfed'){
-     const pages=nyFedCalendarPages(now),available=[],missing=[],captured=[];
+     const pages=nyFedCalendarPages(now),available=[],missing=[],captured=[],monthFailures=[];
      const previousEvents=(previous?.body?.events??[]).filter(e=>e.source===source);
      const firstMonth=`${pages[0].year}-${String(pages[0].month).padStart(2,'0')}`;
      // Keep historic observations outside the two-month rolling horizon.
@@ -609,7 +637,8 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
       const month=`${page.year}-${String(page.month).padStart(2,'0')}`;
       try{
        requests++;
-       const response=await fetchImpl(page.url,{signal:AbortSignal.timeout(15000),headers:requestHeaders});
+       const response=await fetchImpl(page.url,{signal:AbortSignal.timeout(15000),headers:requestHeaders,redirect:'manual'});
+       if(response.status>=300&&response.status<400)throw Error(nyFedCalendarRedirectFailure(response,page));
        if(!response.ok)throw Error('CALENDAR_HTTP_'+response.status);
        if(response.url&&response.url!==page.url)throw Error('NYFED_REDIRECT_NOT_ALLOWED');
        const html=await response.text();
@@ -622,16 +651,21 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
        const saved=await store.readInput(inputKey);
        captured.push(...parseReleaseCalendar(saved.body.text,source,page));
        available.push(month);
-      }catch{
-       missing.push(month);
+      }catch(error){
+       const code=safeNyFedCalendarFailure(error);
+       const optional=optionalNyFedMonthUnpublished(page,pages[0],code);
+       if(!optional)missing.push(month);
+       monthFailures.push({month,code,...(optional?{required:false}: {})});
        // Only restore dates sourced from the failed official month.
        captured.push(...previousEvents.filter(e=>e.sourceUrl===page.url&&e.date.startsWith(month+'-')));
       }
      }
+     if(monthFailures.length)try{await store.writeInput(key+':nyfed:diagnostic',{version:1,monthFailures},now);}catch{}
      if(!available.length)throw Error('NYFED_MONTHS_UNAVAILABLE');
      events.push(...new Map(captured.map(e=>[e.id+':'+e.date,e])).values());
      const complete=!missing.length;
      sources[source]={status:complete?'READY':'SOURCE_FAILED',
+      monthPublicationPolicyVersion:2,
       checkedAt:complete?new Date(now).toISOString():previous?.body?.sources?.[source]?.checkedAt??null,
       attemptedAt:new Date(now).toISOString(),sourceUrl:spec.page,
       ...(complete?{}:{partial:true})};
@@ -671,6 +705,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
     if(source==='treasury')treasuryFailureCode=safeTreasuryFailureCode(error);
     sources[source]={status:'SOURCE_FAILED',checkedAt:previous?.body?.sources?.[source]?.checkedAt??null,
      attemptedAt:new Date(now).toISOString(),sourceUrl:spec.page,
+     ...(source==='nyfed'?{monthPublicationPolicyVersion:2}:{}),
      ...(source==='bls'?{annualCollectorVersion:1,coveredYears:[],missingYears:[year,year+1]}:{})};
     events.push(...(previous?.body?.events??[]).filter(e=>e.source===source));
    }

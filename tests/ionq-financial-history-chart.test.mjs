@@ -90,3 +90,31 @@ test('TTM adds only a valid trailing period to additive SEC series and preserves
  const invalid={...history,series:[{...base,quarterly:quarters.filter((_,i)=>i!==1)}]};
  assert.equal(mod.exports.historyWithRatios(invalid)[0].ttm,undefined);
 });
+
+test('supplemental chart preserves reported quarter/annual/YTD/balance periods and hides mismatched anchors',()=>{
+ const anchor={periodEnd:'2026-09-30',filed:'2026-11-05',accession:'0001193125-26-449829'};
+ const p=(value,start='2026-07-01',end=anchor.periodEnd)=>({start,end,value,method:'REPORTED',sources:[{...anchor,form:'10-Q',start,end,value}]});
+ const s=(id,kind,points)=>({id,kind,unit:'USD',points});
+ const history={anchor,series:[{id:'revenue',kind:'flow',unit:'USD',quarterly:[p(100)],annual:[],cumulative:[],points:[]}]};
+ const supplemental={anchor,series:[s('researchDevelopment','expense',[p(40),p(100,'2026-01-01')]),s('capitalExpenditure','ytd',[p(15,'2026-01-01')]),s('currentAssets','balance',[p(423.74*100,null)]),s('currentLiabilities','balance',[p(10000,null)]),s('stockCompensation','ytd',[p(25,'2026-01-01')])],inputs:[s('revenue','flow',[p(100)]),s('operatingCashFlow','ytd',[p(-10,'2026-01-01')])]};
+ // Keep all raw values safe integers, as required by the production parser.
+ supplemental.series[2].points=[p(42374,null)];
+ const before=JSON.stringify(supplemental),series=mod.exports.supplementalChartSeries(history,supplemental),find=id=>series.find(s=>s.id===id);
+ assert.equal(series.length,9);
+ assert.equal(find('researchDevelopment').quarterly[0].value,40);assert.equal(find('researchDevelopment').cumulative[0].value,100);
+ assert.equal(find('researchIntensity').quarterly[0].value,40);assert.equal(find('researchIntensity').cumulative.length,0);
+ assert.equal(find('freeCashFlow').cumulative[0].value,-25);assert.equal(find('freeCashFlow').quarterly.length,0);
+ assert.equal(find('currentRatio').points[0].value,4.2374);assert.equal(find('currentRatio').points[0].sources.length,1);
+ assert.equal(find('netWorkingCapital').points[0].value,32374);
+ assert.equal(JSON.stringify(supplemental),before);
+ assert.deepEqual(mod.exports.supplementalChartSeries(history,{...supplemental,anchor:{...anchor,filed:'2026-11-06'}}),[]);
+ const render=(id,data=supplemental)=>{
+  const selectedModule={exports:{}},req=createRequire(file);let first=true;
+  new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>name==='react'?{...React,useState:v=>{const init=first?id:v;first=false;return React.useState(init);}}:req(name),selectedModule,selectedModule.exports);
+  return renderToStaticMarkup(React.createElement(selectedModule.exports.default,{history,supplemental:data}));
+ };
+ const html=render('currentRatio');assert.match(html,/4\.24배/);assert.match(html,/유동자산 ÷ 유동부채/);assert.match(html,/url\(#ionq-derived-bar\)/);assert.doesNotMatch(html,/× 100/);
+ const fcf=render('freeCashFlow');assert.match(fcf,/연초 누적/);assert.match(fcf,/-25 USD/);assert.doesNotMatch(fcf,/aria-pressed="true">분기/);
+ assert.doesNotMatch(render('revenue',null),/연구개발비/);
+ assert.doesNotMatch(render('revenue',{...supplemental,anchor:{...anchor,accession:'0001193125-26-000001'}}),/연구개발비/);
+});
