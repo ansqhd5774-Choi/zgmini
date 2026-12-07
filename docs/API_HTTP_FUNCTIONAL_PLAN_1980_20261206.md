@@ -1,5 +1,21 @@
 # #1980 API/HTTP functional inventory — execution plan and verified paths
 
+## 2026-12-07 implementation update (supersedes conflicting historical gates below)
+
+Issue #1980 section 11 is the current policy. Missing required evidence remains UNKNOWN; a verified active inventory permits showing partial/unknown counts and does not require every source to become NORMAL first. Existing Native ACTIVATE does not require stopping a running Core. Do not introduce a universal data-vintage or Owner approval gate.
+
+The live producer is `scripts/pc-writer/functional-provider-runtime.mjs`, called by the existing `storeLocalApiConnectionHealth` snapshot cycle. It reuses the reviewed role roster, exact active Task action fingerprints, existing source-specific input validators, persisted output/readback receipts and collection events. Transport success alone never proves intended data. Task metadata attests scope, not provider health. Unexpected task actions/hosts invalidate only functional inventory publication; transport and other jobs continue.
+
+Private input `functional-provider-evidence-v1` stays PC input-only. Aggregate-only output `functional-connection-health-v1` uses the existing output table, publisher and D1 readback. The public API validates this independent row using its own observation time. This prevents unchanged Legacy Korea publication from erasing Native aggregates. The UI validates aggregates and falls back to the existing transport contract if unavailable. No new database schema, scheduler or provider fetch is introduced by the observer.
+
+NYFed's immediately next-month 404/410 is optional; current-month failures and 403/429/5xx remain failures. One-time recovery of old SOURCE_FAILED receipts rechecks NYFed only under the existing lease and preserves the global collection clock and other sources. SF Fed's stored XLSX recovery is already verified and reused.
+
+Control #6292 disabled only the obsolete GMH ETF Task. The executor recorded PASS, but its original public receipt is STATE_UNKNOWN because terminal JSON used a literal newline escape. Preserve that receipt and attach a separate current read-only observation. Control #6293 fixes future terminal encoding and durable result retention without replaying #6292. Do not remove the GMH host: the independent configured-theme hourly collector still uses it and is blocked by its own earlier HTTP_404 state. Paid MarketParquet is preserved; daily prices are not silently substituted for hourly input.
+
+Installation uses existing control preimage scope `approvals/writer-preimage/functional-provider-runtime-1980-20261207.json` (7 MJS files), then the same-name Native ACTIVATE effect and independent Receiver. Reuse Writer A's exact source, scope hash and execution SHA. Actual selected release, journal finalization, next Task run, SQLite output, D1 readback, public API and desktop/mobile rendering remain distinct evidence stages. Source/CI success alone does not finish #1980.
+
+At 2026-12-07T01:56:27.467Z, candidate read-only execution on real PC SQLite attested 37 method pairs (35 unique hosts), API 6 NORMAL/1 FAILED/0 PARTIAL/8 UNKNOWN and HTTP 16 NORMAL/0 FAILED/1 PARTIAL/5 UNKNOWN. This is candidate evidence, not installed/public counts. The old representative assessments below must not be presented as current functional health.
+
 Date: 2026-12-06 KST  
 Work branch: `fix/1980-functional-provider-counts-20261206`  
 Pull request: [#2039](https://github.com/ansqhd5774-Choi/zgmini/pull/2039)  
