@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {supplyR10VerifiedDisplayScore,supplyR10VerifiedDisplayTrend} from '../lib/supply-r10-stored-display-r4.mjs';
+import {supplyR10VerifiedDisplayScore,supplyR10VerifiedDisplayTrend,supplyShockCalendarDisplayWindow} from '../lib/supply-r10-stored-display-r4.mjs';
 
 const source=readFileSync(new URL('../app/supply-shock/supply-shock-panel.tsx',import.meta.url),'utf8');
 const weights=[.35,.25,.15,.15,.10],ids=['G','E','O','P','I'];
@@ -90,6 +90,46 @@ test('actual R10 panel uses verified score/chart and keeps five existing areas',
  assert.match(source,/supplyR10VerifiedDisplayScore\(payload\)/);
  assert.match(source,/supplyR10VerifiedDisplayTrend\(payload,score\)/);
  assert.match(source,/const order=\['G','E','O','P','I'\] as const/);
- assert.match(source,/MarketFearGreedChart showExtrema data=\{trend\}/);
+ assert.match(source,/MarketFearGreedChart showExtrema data=\{displayTrend\}/);
+ assert.match(source,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
+ assert.match(source,/retentionSegments=\{calendarWindow\?\.retentionSegments as import\("\.\.\/market-fear-greed-chart"\)\.MarketRetentionSegment\[\]\|undefined\}/);
+ assert.match(source,/points=\{row\?\.trend\}/);
+ assert.match(source,/data-chart-tail-state=\{calendarWindow\?\.tailState\?\?"NOT_PROJECTED"\}/);
  assert.match(source,/score===null\|\|trend.length===0/);
+});
+
+
+test('R10 calendar display preserves the final common-month score and adds only an UNKNOWN retained tail',()=>{
+ const p=base(),before=structuredClone(p);
+ const window=supplyShockCalendarDisplayWindow(p,'2026-12-07','1Y');
+ assert.ok(window);
+ assert.deepEqual(window.points,p.trend.map(row=>({date:row.label,score:row.value})).slice(-13));
+ assert.deepEqual(window.latestPoint,{date:'2026-08-01',score:65});
+ assert.deepEqual(window.retentionSegments,[{
+  from:{date:'2026-08-01',score:65},
+  to:{date:'2026-12-07',score:65},
+  sourceAt:Date.parse('2026-08-01T00:00:00Z'),
+  kind:'UNVERIFIED_RETAINED',
+ }]);
+ assert.equal(window.tailState,'UNKNOWN');
+ assert.equal(window.status,'UNVERIFIED_RETAINED');
+ assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+ assert.equal(window.timeAxis.domain[1],Date.parse('2026-12-07T00:00:00Z'));
+ assert.equal(window.mini.retainedDashed,true);
+ assert.deepEqual(p,before,'the R10 saved payload, five factor scores and 13 real months remain unchanged');
+});
+
+test('R10 calendar display distinguishes source failure and refuses R9, mismatched as-of or incomplete common months',()=>{
+ const failed=supplyShockCalendarDisplayWindow(base(),'2026-12-07','1Y',true);
+ assert.ok(failed);
+ assert.equal(failed.tailState,'SOURCE_FAILED');
+ assert.equal(failed.status,'UNVERIFIED_RETAINED');
+ assert.equal(failed.retentionSegments[0].kind,'UNVERIFIED_RETAINED');
+ for(const bad of [
+  {...base(),methodologyVersion:'SUPPLY_SHOCK_R9'},
+  {...base(),trend:base().trend.slice(0,12)},
+  {...base(),scoreObservationMonth:'2026-07'},
+  {...base(),asOfDate:'2026-12-08'},
+  {...base(),trend:[...base().trend.slice(0,-1),{label:'2026-08-01',value:64}]},
+ ])assert.equal(supplyShockCalendarDisplayWindow(bad,'2026-12-07','1Y'),null);
 });
