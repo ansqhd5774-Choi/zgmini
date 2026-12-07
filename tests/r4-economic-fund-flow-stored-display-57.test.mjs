@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
 import {buildFundFlowR54,FUND_FLOW_R54_WEIGHTS} from '../lib/diagnostic-layer/open-resolution-r53-components.mjs';
 import {buildCmR1DomainResults} from '../lib/market-score/domain-adapter-r1.mjs';
 import {buildCompositeMarketScore,DOMAIN_WEIGHTS} from '../lib/market-score/composite-model-r1.mjs';
@@ -209,4 +210,27 @@ test('economic detail page gates R54 headline, chart, comparisons, 4 factors and
  const composite=readFileSync(new URL('../lib/market-score/composite-model-r1.mjs',import.meta.url),'utf8');
  assert.ok(adapter.includes('observationDate:fundFlows?.observationDate??null'), 'observation metadata in adapter');
  assert.ok(composite.includes('spec.id==="fundFlows"?{'), 'monthly observation metadata in composite');
+});
+
+
+test('SEC R54 calendar axis keeps the last actual monthly report and never converts retrieval day into observation',()=>{
+ const {domain}=build(),before=structuredClone(domain);
+ const window=readyEconomicCalendarDisplayWindow(domain,snapshotDate,'2026-12-07','1Y');
+ assert.ok(window);
+  const oneYearStart=Date.parse('2025-12-07T00:00:00Z');
+  assert.deepEqual(window.points,chart(domain).filter(row=>Date.parse(row.date+'T00:00:00Z')>=oneYearStart).map(row=>({date:row.date,score:row.score})));
+ assert.deepEqual(window.latestPoint,{date:'2026-08-01',score:domain.score});
+ assert.deepEqual(window.retentionSegments,[{
+  from:{date:'2026-08-01',score:domain.score},
+  to:{date:'2026-12-07',score:domain.score},
+  sourceAt:Date.parse('2026-08-01T00:00:00Z'),
+  kind:'UNVERIFIED_RETAINED',
+ }]);
+ assert.equal(window.status,'UNVERIFIED_RETAINED');
+ assert.equal(window.periods.week,null);
+ assert.equal(window.points.some(row=>row.date==='2026-11-17'||row.date==='2026-12-07'),false);
+ assert.deepEqual(domain,before,'the four weighted SEC monthly factors, source month and real saved trend are immutable');
+ const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
+ assert.match(panel,/const readyCalendarWindow=useMemo\(\(\)=>readyEconomicCalendarDisplayWindow\(domain,payload\?\.asOfDate,calendarDay\?\?payload\?\.asOfDate,["']1Y["'],Boolean\(error\),liquidityDiagnostic\)/);
+ assert.match(panel,/id==="fundFlows"\?fundFlowChart/);
 });

@@ -6,6 +6,7 @@ import {buildStoredGrowthR2Domain} from '../lib/market-score/growth-r2-worker-do
 import {buildCmR1DomainResults} from '../lib/market-score/domain-adapter-r1.mjs';
 import {buildCompositeMarketScore} from '../lib/market-score/composite-model-r1.mjs';
 import {verifiedEconomicGrowthScore,verifiedEconomicGrowthChart,isEconomicGrowthChartCurrent} from '../lib/economic-growth-stored-display-r4.mjs';
+import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
 const source=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
 const asOf='2026-06-01';
 const interpretation='Growth R2: 24/24 stored feature history -> expanding percentile -> approved W2 weights; no missing reweight';
@@ -132,4 +133,25 @@ test('page uses strict growth gate while preserving credit, rate, employment and
  assert.match(source,/id==="credit"\?creditChart:id==="growth"\?growthChart/);
  assert.match(source,/id==="growth"\?observations.length\+"\/24"/);
  assert.match(source,/useStoredIndex<EmploymentR6Display>\("\/api\/employment-r6\/observations"/);
+});
+
+
+test('G16 24/24 growth uses the existing READY calendar adapter and preserves its exact current score/history',()=>{
+ const p=base(),before=structuredClone(base());
+ const window=readyEconomicCalendarDisplayWindow(p,asOf,'2026-12-07','1Y');
+ assert.ok(window);
+ assert.deepEqual(window.points,p.trend.map(row=>({date:row.label,score:row.value})));
+ assert.deepEqual(window.latestPoint,{date:asOf,score:60});
+ assert.deepEqual(window.retentionSegments,[{
+  from:{date:asOf,score:60},
+  to:{date:'2026-12-07',score:60},
+  sourceAt:Date.parse(asOf+'T00:00:00Z'),
+  kind:'UNVERIFIED_RETAINED',
+ }]);
+ assert.equal(window.status,'UNVERIFIED_RETAINED');
+ assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+ assert.deepEqual(p,before,'24 approved factor scores, history, W2 weights and vintage remain unchanged');
+ assert.match(source,/const readyCalendarWindow=useMemo\(\(\)=>readyEconomicCalendarDisplayWindow\(domain,payload\?\.asOfDate,calendarDay\?\?payload\?\.asOfDate,["']1Y["'],Boolean\(error\),liquidityDiagnostic\)/);
+ assert.match(source,/const calendarWindow=consumptionWindow\?\?breadthWindow\?\?readyCalendarWindow/);
+ assert.match(source,/id==="growth"\?growthChart/);
 });
