@@ -114,3 +114,13 @@ The 30 analytical-group inventory and the 12 bounded execution units are differe
 3. Use the result to determine whether source freshness/current candidate is still the same. Then continue approved source→stored projection→API→chart proof using existing routes.
 4. If a required exact D1 key readback has no registered operation, record that exact boundary as LIMITED and do not fabricate SQL/DB access. Continue independent units.
 5. Continue in the approved 12-unit order; preserve the 30-group row-level scope and update both ledgers from exact evidence only.
+
+## 7. Unit 5 recession — implementation candidate in CI (2026-12-07)
+
+- Confirmed source lineage: /api/recession-detail is stored-projection GET-only; R13 producer calculates monthly current-vintage series from the saved source inputs, with Sahm Gap derived from monthly UNRATE. The display must not refresh source data on GET.
+- Candidate code: recessionCalendarDisplayWindow() in lib/recession-stored-display-r4.mjs, wired from app/recession/recession-panel.tsx to the existing numeric time axis and retention geometry.
+- Contract: require READY R13 and an actual same-asOf stored trend point that matches headline score. Preserve the real monthly points. Extend only the calendar domain to the KST display day with UNKNOWN/UNVERIFIED_RETAINED metadata; no verified release/holiday is inferred, and all five period comparisons remain the existing saved values (no tail-based delta).
+- Targeted regression: tests/r4-recession-stored-display-42.test.mjs verifies latest genuine point/score unchanged, unknown dashed tail to displayDay, null comparisons, source array immutability and fail-closed for invalid/nonmatching data. Existing recession UI source tests were updated rather than removed; original extrema and stored comparison contracts remain asserted.
+- Initial exact-head #47796185538 Lint revealed two touched-panel errors (no-explicit-any on release calendar and raw <a href="/>"). Fixed by an explicit ReleaseCalendarPayload type and Next.js Link; did not suppress lint rules.
+- Latest exact source HEAD: 9c8dfe478a5e721a722dd8297ea76120b4ac40d4. Node #47796463898, CodeQL #47796463914, Browser #47796463959 and Secret #47796463894 are RUNNING. Production-readonly job is skipped in the existing Browser workflow.
+- Unit 5 remains SOURCE_CANDIDATE / CI_RUNNING, not merged or Production-complete. Main and Production are unchanged; no provider calls, DB/D1 writes, Writer install, formula/weight change or schedule change.
