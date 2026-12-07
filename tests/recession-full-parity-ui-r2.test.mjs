@@ -23,7 +23,7 @@ test("recession five periods use published stored R13 history and do not invent 
  assert.match(panel,/comparisonItems=\{scoreComparisonItems\}/);
  assert.doesNotMatch(panel,/<MarketScoreOrb[^\n]*metaDate=/,"recession score widget must not render a duplicate observation date");
  assert.doesNotMatch(panel,/dayDelta=\{/);
- assert.match(panel,/MarketFearGreedChart showExtrema=\{displayTrend\.filter\(point=>typeof point\.score==='number'&&Number\.isFinite\(point\.score\)\)\.length>=3\} data=\{displayTrend\}/);
+ assert.match(panel,/MarketFearGreedChart showExtrema data=\{displayTrend\}/);
  assert.match(panel,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
  assert.match(panel,/retentionSegments=\{calendarWindow\?\.retentionSegments\}/);
  assert.match(hero,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
