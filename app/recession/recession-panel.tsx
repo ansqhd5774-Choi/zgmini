@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {useStoredIndex} from '../../components/use-stored-index';
 import {ContentHelp} from '../content-help';
 import {HelpText} from '../help-copy';
@@ -33,6 +34,8 @@ const componentMeta:Record<string,{label:string;content:string;unit:string;crite
  retailSales:{label:"실질 소매판매",content:"물가를 제거한 가계 상품소비",unit:"%",criterion:"실질 판매 증가",cadence:"월간",help:"최근 실질 소매판매 성장률이 장기 분포에서 높을수록 경기 방어에 긍정적입니다."},
  disposableIncome:{label:"실질 가처분소득",content:"가계가 실제로 쓸 수 있는 소득",unit:"%",criterion:"실질 소득 증가",cadence:"월간",help:"세후·물가조정 소득이 증가하면 소비 지속력이 높아집니다. 둔화나 감소는 경기 방어력을 약화시킵니다."},
 };
+
+type ReleaseCalendarPayload={sources?:Record<string,{status?:string;checkedAt?:string|null}>;events?:Array<{id:string;source:string;date:string;sourceUrl?:string|null}>};
 
 const supplementalMeta:Record<string,{label:string;content:string;criterion:string;help:string;cadence:string}>={
  initialClaims:{label:"신규 실업수당 4W",content:"해고 증가를 빠르게 포착하는 고용 선행지표",criterion:"청구 감소·안정",cadence:"주간",help:"청구건수가 낮고 안정적일수록 긍정적입니다. 시장 판단은 저장된 평가 점수를 사용합니다."},
@@ -91,7 +94,7 @@ function HelpTip({label,text}:{label:string;text:string}){return <ContentHelp la
 
 export default function RecessionPanel(){
  const {payload,loading,error}=useStoredIndex<Payload>('/api/recession-detail');
- const {payload:calendar}=useStoredIndex<any>('/api/release-calendar');
+ const {payload:calendar}=useStoredIndex<ReleaseCalendarPayload>('/api/release-calendar');
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const score=recessionVerifiedDisplayScore(payload);
  const trend=useMemo(()=>recessionVerifiedDisplayTrend(payload,score).slice(-13).map(p=>({date:p.label,score:p.value} satisfies MarketFearGreedChartPoint)),[payload,score]);
@@ -209,6 +212,6 @@ export default function RecessionPanel(){
     </article>)}
    </div>
   </section>
-  <a className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</a>
+  <Link className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</Link>
  </>;
 }
