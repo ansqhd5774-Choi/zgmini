@@ -33,7 +33,8 @@ test('matched diagnostic history keeps evaluation dates and adds only an UNKNOWN
  const p=matched(),before=structuredClone(p);
  const window=earningsRiskCalendarDisplayWindow(p,displayDay,p.riskTrend,'1Y');
  assert.ok(window);
- assert.deepEqual(window.points,p.riskTrend.map(row=>({date:row.date,score:row.score})));
+  const oneYearStart=Date.parse('2025-12-07T00:00:00Z');
+  assert.deepEqual(window.points,p.riskTrend.filter(row=>Date.parse(row.date+'T00:00:00Z')>=oneYearStart).map(row=>({date:row.date,score:row.score})));
  assert.deepEqual(window.latestPoint,{date:asOf,score:p.score});
  assert.deepEqual(window.retentionSegments,[{
   from:{date:asOf,score:p.score},to:{date:displayDay,score:p.score},
