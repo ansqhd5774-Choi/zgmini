@@ -56,3 +56,17 @@ test('RATE_R3 verified same-day point must still match the published headline',(
  domain.trend.push({label:'2026-12-06',value:54});
  assert.equal(readyEconomicCalendarDisplayWindow(domain,'2026-12-06','2026-12-07','1W'),null);
 });
+
+test('economic detail connects RATE_R3 calendar projection to numeric date axis and display-only retention renderer props',()=>{
+ const detail=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
+ const renderer=readFileSync(new URL('../app/market-fear-greed-chart-renderer.tsx',import.meta.url),'utf8');
+ assert.match(detail,/readyEconomicCalendarDisplayWindow\(domain,payload\?\.asOfDate,calendarDay\?\?payload\?\.asOfDate,"1Y",Boolean\(error\),liquidityDiagnostic\)/);
+ assert.match(detail,/const calendarWindow=consumptionWindow\?\?breadthWindow\?\?readyCalendarWindow/);
+ assert.match(detail,/const displayChart:MarketFearGreedChartPoint\[\]=calendarWindow\?\.points\?\?chart/);
+ assert.match(detail,/timeAxis=\{calendarWindow\?\.timeAxis\} retentionSegments=\{calendarWindow\?\.retentionSegments/);
+ assert.match(detail,/calendarAxisInspection=\{Boolean\(calendarWindow\)\}/);
+ assert.match(detail,/id==="rates"\|\|\(score!==null&&rateChartCurrent\)/);
+ assert.match(renderer,/ticks=\{timeAxis\?\.ticks\?\?axisTicks\}/);
+ assert.match(renderer,/validChartRetention\(timeAxis\?\.domain,retentionSegments\)/);
+ assert.match(renderer,/timeAxisInspectionRows\(data\)/);
+});
