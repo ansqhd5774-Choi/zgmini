@@ -16,3 +16,7 @@ test('stale, future, unbalanced and private-bearing payloads cannot become funct
  const nested=fixture();nested.api.token='secret';assert.equal(display(nested,now),null);
  assert.equal(display(null,now),null);
 });
+test('unknown evidence is neutral rather than an invented provider failure',()=>{
+ const value=fixture();value.api={normal:2,failed:0,partial:0,unknown:2,total:4};value.http={normal:2,failed:0,partial:0,unknown:0,total:2};
+ assert.equal(display(value,now).status,'unknown');value.api={normal:4,failed:0,partial:0,unknown:0,total:4};assert.equal(display(value,now).status,'healthy');
+});
