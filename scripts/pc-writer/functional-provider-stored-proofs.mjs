@@ -8,7 +8,8 @@ import {latestCompletedBreadthSession as latestCompletedSession} from '../../lib
 import {releasePlanForGroup} from '../../lib/market-score/employment-r6-scheduler.mjs';
 import {EMPLOYMENT_R6_GROUPS} from '../../lib/market-score/employment-r6-contract.mjs';
 import {calculateConsumptionR5} from '../../lib/market-score/consumption-r5.mjs';
-import {readGrowthR2ChartHistory,readGrowthR2VerifiedBfsForwardMonth,normalizeGrowthR2StoreRow} from '../../lib/market-score/growth-r2-d1-store-r1.mjs';
+import {readGrowthR2ChartHistory,normalizeGrowthR2StoreRow} from '../../lib/market-score/growth-r2-d1-store-r1.mjs';
+import {readGrowthR2VerifiedBfsForwardMonth} from '../../lib/market-score/growth-r2-bfs-forward-proof.mjs';
 import {normalizeBls8WithLastGood,BLS8_IDS} from './inflation-causal-bls8.mjs';
 import {reconstructPitUniverses} from '../../lib/market-score/sp500-pit-universe-r1.mjs';
 import {latestMatureFrame} from '../../lib/market-score/sec-earnings-e1-r2-provider.mjs';
