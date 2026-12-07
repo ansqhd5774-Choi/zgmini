@@ -177,3 +177,10 @@ This section supersedes earlier 12-unit statuses marked NOT STARTED / CI_RUNNING
 3. Use approved existing read-only Production routes to verify unit-specific stored projection, API and 390/1440 rendering.
 4. Split the broad PR into bounded units before any Main merge; do not merge/rebase/force-push the whole PR.
 5. Keep #2028 open until deployment and actual Production evidence exist for required rows; do not turn CI/local fixture passes into Production DONE.
+
+## 9. Asset Bubble D1 readback boundary clarification — 2026-12-07
+
+- Main contains scripts/pc-writer/read-publication-readback.mjs, a generic helper that queries PUBLIC_PROJECTION_KEYS in remote D1 and emits storedAt/sourceVersion/sourceStoredAt. It is not listed in pc-control config/operations.json and has no controller/operations.mjs dispatch. It performs remote network/credential access at module execution and is not callable as a bounded networkless pc-independent-research export.
+- Existing registered asset-r10-publication-status is local Writer checkpoint only; it does not open SQLite or D1 and explicitly does not verify Production D1. Therefore unit 2 remains EVIDENCE_LIMITED. Do not treat the generic helper's existence as an approved runnable path.
+- Other registered D1 operations are scoped (sector R3, Employment R6, market R54, W05 five-key, Inflation); none found for Asset Bubble or other chart units in this queue. No arbitrary network D1 script, Browser Use, SQL or credential forwarding.
+- Relevant public API URLs could not be retrieved through the connected web reader. This is tool access unavailability, not evidence that the API returned an HTTP failure.
