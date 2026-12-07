@@ -63,7 +63,7 @@ test('no chart points if current score is not independently verified',()=>{
 test('real RecessionPanel uses the verified score/curve gates and does not compute or fetch provider data',()=>{
   assert.match(source,/recessionVerifiedDisplayScore\(payload\)/);
   assert.match(source,/recessionVerifiedDisplayTrend\(payload,score\)/);
-  assert.match(source,/MarketFearGreedChart showExtrema data=\{trend\}/);
+  assert.match(source,/MarketFearGreedChart showExtrema data=\{displayTrend\}/);
   assert.doesNotMatch(source,/calculateRecession|providerFetch/);
 });
 
@@ -111,7 +111,7 @@ test('RecessionPanel wires calendar display metadata without changing stored com
   assert.match(source,/useChartCalendarDay\(\)/);
   assert.match(source,/recessionCalendarDisplayWindow\(payload,calendarDay\?\?payload\?\.asOfDate\?\?null,'1Y',Boolean\(error\)\)/);
   assert.match(source,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
-  assert.match(source,/retentionSegments=\{calendarWindow\?\.retentionSegments\}/);
+  assert.match(source,/retentionSegments=\{calendarWindow\?\.retentionSegments as import\("\.\.\/market-fear-greed-chart"\)\.MarketRetentionSegment\[\]\|undefined\}/);
  assert.match(source,/data-chart-tail-state=\{calendarWindow\?\.tailState\?\?"NOT_PROJECTED"\}/);
   assert.match(source,/calendarAxisInspection=\{Boolean\(calendarWindow\)\}/);
   assert.match(source,/value:payload\?\.scoreComparisons\?\.week\?\?null/);
