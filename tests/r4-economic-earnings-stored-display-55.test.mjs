@@ -196,3 +196,25 @@ test('E1-R5 thirteen-factor earnings calendar axis retains the valid KST assessm
  assert.match(panel,/const readyCalendarWindow=useMemo\(\(\)=>readyEconomicCalendarDisplayWindow\(domain,payload\?\.asOfDate,calendarDay\?\?payload\?\.asOfDate,'1Y',Boolean\(error\),liquidityDiagnostic\)/);
  assert.match(panel,/id==="earnings"\?earningsChart/);
 });
+
+
+test('E1-R5 thirteen-factor earnings headline uses the existing READY calendar axis without inventing a new evaluation',()=>{
+ const d=makeR5(),before=structuredClone(makeR5());
+ const window=readyEconomicCalendarDisplayWindow(d,asOf,'2026-12-07','1Y');
+ assert.ok(window);
+ assert.deepEqual(window.points,d.trend.map(row=>({date:row.label,score:row.value})));
+ assert.deepEqual(window.latestPoint,{date:current,score:d.score});
+ assert.deepEqual(window.retentionSegments,[{
+  from:{date:current,score:d.score},
+  to:{date:'2026-12-07',score:d.score},
+  sourceAt:Date.parse(current+'T00:00:00Z'),
+  kind:'UNVERIFIED_RETAINED',
+ }]);
+ assert.equal(window.status,'UNVERIFIED_RETAINED');
+ assert.equal(window.periods.week,null);
+ assert.deepEqual(d,before,'the 13-factor current-vintage calculation and real trend remain unchanged');
+ const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
+ assert.match(panel,/const readyCalendarWindow=useMemo\(\(\)=>readyEconomicCalendarDisplayWindow\(domain,payload\?\.asOfDate,calendarDay\?\?payload\?\.asOfDate,'1Y',Boolean\(error\),liquidityDiagnostic\)/);
+ assert.match(panel,/id==="earnings"\?earningsChart/);
+ assert.match(panel,/id==="earnings"\?\(score!==null&&earningsChartCurrent\)/);
+});
