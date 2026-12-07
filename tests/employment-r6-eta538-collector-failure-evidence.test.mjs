@@ -7,6 +7,7 @@ import {createHash} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {createEmploymentR6Store} from "../lib/market-score/employment-r6-store.mjs";
 import {createEmploymentR6DolEta538Provider} from "../lib/market-score/employment-r6-dol-eta538-provider.mjs";
+import {inspectDolAdvancePdf} from "../lib/market-score/employment-r6-dol-advance-pdf-candidate.mjs";
 import {verifyDolAdvanceStoredRowLineage} from "../lib/market-score/employment-r6-dol-advance-row-readback.mjs";
 import {DOL_ETA539_URL} from "../lib/market-score/employment-r4-shadow-provider.mjs";
 import {EMPLOYMENT_R4_CORE_STATES,EMPLOYMENT_R4_SHADOW_TABLES} from "../lib/market-score/employment-r4-shadow-contract.mjs";
@@ -156,9 +157,9 @@ test("W04 concurrent ETA538 and ETA539 failures retain both independent error id
 });
 
 
-function syntheticallyPublishedPdf(){
+function syntheticallyPublishedPdf(heading="Thursday, November 19, 2026"){
   const texts=[
-    "Thursday, November 19, 2026","UNEMPLOYMENT INSURANCE WEEKLY CLAIMS",
+    heading,"UNEMPLOYMENT INSURANCE WEEKLY CLAIMS",
     "SEASONALLY ADJUSTED DATA",
     "In the week ending November 14, the advance figure for seasonally adjusted ",
     "initial claims was 203,000, an increase of 1,000.",
@@ -173,6 +174,15 @@ function syntheticallyPublishedPdf(){
     encoded,Buffer.from("\nendstream\nendobj\n%%EOF\n"),
   ]);
 }
+test("ETA538 permits PDF comma spacing but rejects a different release identity",()=>{
+  const options={releaseDate:"2026-11-19",expectedInitialWeekEnd:"2026-11-14"};
+  for(const heading of ["Thursday, November 19, 2026","Thursday , November 19, 2026","Thursday , November 19 , 2026"]){
+    const r=inspectDolAdvancePdf(syntheticallyPublishedPdf(heading),options);
+    assert.equal(r.status,"CANDIDATE_ONLY");assert.equal(r.rows.length,4);
+  }
+  for(const heading of ["Wednesday, November 19, 2026","Thursday, November 12, 2026","Thursday, November 19, 2025"])
+    assert.equal(inspectDolAdvancePdf(syntheticallyPublishedPdf(heading),options).reason,"PDF_RELEASE_DATE_MISMATCH");
+});
 test("W04 full ETA538 PDF to R6 SQLite to four-row readback uses two calls and preserves ETA539",async()=>{
   const pdf=syntheticallyPublishedPdf();
   const pdfSha=createHash("sha256").update(pdf).digest("hex");
