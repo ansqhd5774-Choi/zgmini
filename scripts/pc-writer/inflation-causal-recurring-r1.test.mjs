@@ -12,6 +12,15 @@ const releases=[event('bls','ppi','2026-11-07'),
  event('eia_epm','eia-epm','2026-11-07'),
  event('nyfed','nyfed-sce','2026-11-07')];
 
+test('unrelated calendar expansion cannot suppress verified source releases',()=>{
+ const unrelated=Array.from({length:2474},()=>event('other','other','2026-11-07'));
+ const expected=planInflation19Due({enabled:true,now,events:releases});
+ const actual=planInflation19Due({enabled:true,now,events:[...unrelated,...releases]});
+ assert.deepEqual(actual,expected);
+ const future=planInflation19Due({enabled:true,now,events:[...unrelated,event('bls','ppi','2026-11-08')]});
+ assert.equal(future.due.length,0);
+});
+
 test('default is inert even if all collectors and quota providers are injected',async()=>{
  let calls=0;
  const result=await collectInflation19IfDue({approved:false,
