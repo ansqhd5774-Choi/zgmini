@@ -184,3 +184,51 @@ Important prior acceptance boundary:
 - Latest exact HEAD: `9c8dfe478a5e721a722dd8297ea76120b4ac40d4`.
 - Node #47796463898, CodeQL #47796463914, Browser #47796463959 and Secret #47796463894 are RUNNING at this ledger update. The earlier lint failure is not treated as PASS; only this latest exact HEAD result can establish validation.
 - This remains branch-only. No Main merge, D1/SQLite write, provider call, Writer install or deployment. Actual recession API readback and 390/1440 Production UI are still unverified.
+
+
+## 11. 2026-12-07 exact source/CI ledger refresh — HEAD fca23d26
+
+This addendum supersedes earlier exact-HEAD, CI-running and denominator snapshots above. It does not promote branch candidates, local fixture success or general Browser UI checks to Production acceptance.
+
+### Current source and exact validation
+- Main: `cfec773df58ecda97bef2e8a316a17c9595e3e96`.
+- Work branch: `codex/controller-ops-chart-time-window-2028`, exact tested source HEAD `fca23d26cce574db27fb490e8612b3414a77db6b`.
+- Node.js CI #47810936228: **PASS**, 6,478 tests / 6,478 pass / 0 fail / 7 skipped / 3 todo. This included the calendar display regression suite and existing economic display tests.
+- CodeQL #47810936243: **PASS**.
+- Secret Scan #47810936287: **FAIL**, one Gitleaks finding. The workflow redacts and does not disclose path/line/commit; origin remains unclassified. No allowlist/exception/disable was added. A direct pattern review of changed source found no proven credential assignment, which is not equivalent to proving the redacted finding is false.
+- Browser UI #47810936217: **FAIL** at `tests/production-assets-network-r1.mjs:128`, shared connection health assertion. 30/32 UI-job steps succeeded; `w06-production-readonly` was SKIPPED. Do not mark this as a chart-specific failure or as Production pass.
+
+### Browser failure — exact observed distinction
+- At 390x844 and 1440x900, the common connection-health surface showed API 13/14 normal, 1 failed; HTTP 29/31 normal, 2 failed. The aggregate popup showed HTTP 22/22 and classified the state `API_ONLY`; the regression expected `MATCH`.
+- For `/debt-risk/`, `/supply-shock/`, `/inflation/`, and `/economic-indicators/inflation/`, document status was 200; first-party JavaScript 404 count 0; failed first-party JS count 0; pageErrors 0 at the checked 390/1440 views.
+- Thus the observed failure is the shared API/HTTP aggregate classifier, not a missing first-party JS asset or a demonstrated chart-renderer failure. It does not provide an actual R13/R1/R10 detail-projection verification.
+- Browser UI exercised a local/isolated test setup; it is not an approved D1/PC production readback. W06 Production readonly job was skipped.
+
+### 30 analytical-group inventory
+- Keep canonical compatibility classification **1 VERIFIED / 19 PARTIAL / 10 PENDING** until a row's exact active producer → stored projection → API → chart route and existing contract test are proven. No rows were promoted by the recent fixture-only display changes.
+- Existing user-accepted Economic Inflation V2 and Employment R54 work remain accepted. Additional #2028 period-window proof is a separate scope. Risk Inflation R2 is its own special current-asOf/PIT contract. Rates remain preserve-existing-contract only; the out-of-plan rate-only delta and self-authored rate test were removed earlier.
+- The 30-group count is not the 12-unit work queue and neither is an end-to-end Production completion count.
+
+### 12 bounded execution units
+| # | Unit | Exact latest state | Remaining acceptance evidence |
+|---:|---|---|---|
+| 1 | Market breadth | PR #2061 source merged to Main | Approved deployment plus real API/PC/mobile readback |
+| 2 | Asset bubble | EVIDENCE_LIMITED; #6323 Cloudflare probe returned SUMMARY_ONLY | Active Deployment/Version and exact D1 key `detail:asset-bubble:v1` stored_at/sourceVersion; discovered read path cannot supply this |
+| 3 | Economic credit R2 | Branch candidate + Node/CodeQL pass | Actual stored API and 390/1440 Production chart. Common Browser failed at API_ONLY vs MATCH; this does not prove the feature failed |
+| 4 | Consumption R5 | Branch candidate + Node/local fixture pass | PC request #6324 still OPEN/no result; do not resubmit. Then reconcile current accepted/pending/local state and API/UI |
+| 5 | Recession R13 | Branch candidate + Node/CodeQL pass | Actual `detail:recession:v1` readback and 390/1440 Production chart |
+| 6 | Credit risk R1 | Branch candidate + Node/CodeQL pass | Actual R1 public projection/API/UI; preserve seven real mini-series; raw-history absence for aggregate bond volatility and NFCI stays explicit |
+| 7 | Supply shock R10 | Branch candidate + Node/CodeQL pass | Actual R10 publication/API/UI. R10 G/E/O/P/I remains separate from diagnostics8/R9; no READY promotion across model boundary |
+| 8 | Economic growth G16 24 | Existing strict 24/24 Main implementation and saved mini-series reused; Node regression pass | Actual 24-factor public payload and mini-chart UI/readback; no duplicate calculator |
+| 9 | Economic earnings E1-R5 | Existing score/history contract and shared calendar adapter reused; Node regression pass | Actual 13-factor stored payload and Production chart |
+| 10 | Liquidity D3 | Existing six-factor score/four public rows/mixed-frequency date contract reused; Node regression pass | Actual public projection and four source-backed mini charts |
+| 11 | Fund flow SEC R54 | Existing four-factor monthly stored series and shared calendar adapter reused; Node regression pass | Actual latest SEC observation/public projection/API/UI |
+| 12 | Earnings recession E1-R4/R5 | Risk-only fiscal/assessment calendar candidate + Node regression pass | Actual risk-only public payload, fiscal endpoint and 390/1440 Production UI |
+
+### Completion counts and limits
+- Main source-merged units: **1/12** (unit 1 only).
+- Exact-HEAD source/Node/CodeQL candidate work on branch: units 3–12 are source/contract/test candidates or pre-existing implementation reuse; this is not a merge count.
+- Evidence-limited: unit 2; unit 4 PC readback is still pending.
+- Actual #2028 user-visible end-to-end Production completed units: **0/12**.
+- PR #2029 remains OPEN/DRAFT, current branch is 159 commits ahead / 6 behind Main and 62 files differ. No whole-PR merge. No new Main merge, Cloudflare deployment, Writer install, D1/SQLite write, provider call or schedule change in this update.
+- The prior out-of-plan RATE_R3 adapter change remains reverted; do not reintroduce it.
