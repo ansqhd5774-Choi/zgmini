@@ -217,5 +217,5 @@ test('E1-R5 thirteen-factor earnings headline uses the existing READY calendar a
  const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
  assert.match(panel,/const readyCalendarWindow=useMemo\(\(\)=>readyEconomicCalendarDisplayWindow\(domain,payload\?\.asOfDate,calendarDay\?\?payload\?\.asOfDate,["']1Y["'],Boolean\(error\),liquidityDiagnostic\)/);
  assert.match(panel,/id==="earnings"\?earningsChart/);
- assert.match(panel,/id==="earnings"\?\(score!==null&&earningsChartCurrent\)/);
+  assert.match(panel,/id==="earnings"\&\&\(score===null\|\|!earningsChartCurrent\)/);
 });
