@@ -26,6 +26,15 @@ export function optionalNyFedMonthUnpublished(page,current,code){
   page.year*12+page.month===current?.year*12+current?.month+1&&
   ['CALENDAR_HTTP_404','CALENDAR_HTTP_410'].includes(code);
 }
+export function nyFedCalendarRedirectFailure(response,page){
+ try{
+  const target=new URL(response.headers.get('location'),page.url);
+  if([301,302,303,307,308].includes(response.status)&&
+   target.origin==='https://www.newyorkfed.org'&&target.pathname==='/errors/404'&&
+   !target.search&&!target.hash&&!target.username&&!target.password)return 'CALENDAR_HTTP_404';
+ }catch{/* Unknown redirects remain blocked and are never followed. */}
+ return 'NYFED_REDIRECT_NOT_ALLOWED';
+}
 
 const requestHeaders={'user-agent':'ZGMINI/1.0 (+https://zgmini.kr/about/)'};
 const isoYear=(date,year)=>date.startsWith(String(year)+'-');
@@ -470,7 +479,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
   .every(source=>Object.hasOwn(previous?.body?.sources??{},source))&&
   nassUrlCurrent&&previous?.body?.sources?.bls?.annualCollectorVersion===1&&annualTreasuryAttempted;
  const recoverNyFedPublicationPolicy=sourceSetComplete&&attempt&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000&&previous?.body?.sources?.nyfed?.status==='SOURCE_FAILED'&&
-  previous.body.sources.nyfed.monthPublicationPolicyVersion!==1;
+  previous.body.sources.nyfed.monthPublicationPolicyVersion!==2;
  if(attempt&&sourceSetComplete&&!recoverNyFedPublicationPolicy&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000){
   // The next Core cycle overwrites the PC-local last-run report. Preserve only
   // a bounded failure code for the same private six-hour collection attempt.
@@ -628,7 +637,8 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
       const month=`${page.year}-${String(page.month).padStart(2,'0')}`;
       try{
        requests++;
-       const response=await fetchImpl(page.url,{signal:AbortSignal.timeout(15000),headers:requestHeaders});
+       const response=await fetchImpl(page.url,{signal:AbortSignal.timeout(15000),headers:requestHeaders,redirect:'manual'});
+       if(response.status>=300&&response.status<400)throw Error(nyFedCalendarRedirectFailure(response,page));
        if(!response.ok)throw Error('CALENDAR_HTTP_'+response.status);
        if(response.url&&response.url!==page.url)throw Error('NYFED_REDIRECT_NOT_ALLOWED');
        const html=await response.text();
@@ -655,7 +665,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
      events.push(...new Map(captured.map(e=>[e.id+':'+e.date,e])).values());
      const complete=!missing.length;
      sources[source]={status:complete?'READY':'SOURCE_FAILED',
-      monthPublicationPolicyVersion:1,
+      monthPublicationPolicyVersion:2,
       checkedAt:complete?new Date(now).toISOString():previous?.body?.sources?.[source]?.checkedAt??null,
       attemptedAt:new Date(now).toISOString(),sourceUrl:spec.page,
       ...(complete?{}:{partial:true})};
@@ -695,7 +705,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
     if(source==='treasury')treasuryFailureCode=safeTreasuryFailureCode(error);
     sources[source]={status:'SOURCE_FAILED',checkedAt:previous?.body?.sources?.[source]?.checkedAt??null,
      attemptedAt:new Date(now).toISOString(),sourceUrl:spec.page,
-     ...(source==='nyfed'?{monthPublicationPolicyVersion:1}:{}),
+     ...(source==='nyfed'?{monthPublicationPolicyVersion:2}:{}),
      ...(source==='bls'?{annualCollectorVersion:1,coveredYears:[],missingYears:[year,year+1]}:{})};
     events.push(...(previous?.body?.events??[]).filter(e=>e.source===source));
    }
