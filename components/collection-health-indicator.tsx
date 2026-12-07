@@ -79,7 +79,8 @@ export default function CollectionHealthIndicator(){
   :'API 연결 상태 확인 필요';
  const status=display?.status??'unknown';
  return <div ref={ref} className={'zg-collection-health '+status}
-  onMouseEnter={()=>setOpen(true)} onMouseLeave={()=>setOpen(false)}
+  onPointerEnter={e=>{if(e.pointerType==='mouse')setOpen(true);}}
+  onPointerLeave={e=>{if(e.pointerType==='mouse')setOpen(false);}}
   onKeyDown={e=>{if(e.key==='Escape')setOpen(false);}}
   onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false);}}>
   <button type="button" aria-label={headline} aria-expanded={open}

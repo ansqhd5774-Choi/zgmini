@@ -18,6 +18,8 @@ The initial 7-file scope failed preparation in #6299 because Main's calendar mod
 
 The public Worker wraps D1 in `readOnlyDatabase`, which accepts SELECT and rejects WITH. The one-query public reader must start with SELECT; do not weaken the guard. Regression must exercise the actual PC SQLite producer through this existing wrapper, not only an unwrapped DB fixture. Actual selected release, journal finalization, next Task run, SQLite output, D1 readback, public API and desktop/mobile rendering remain distinct evidence stages. Source/CI success alone does not finish #1980.
 
+Actual browser acceptance is `node tests/functional-provider-production-ui-readonly.mjs` with existing Playwright/browser tools. It reads real Production responses, checks desktop hover and mobile first-touch open/second-touch close, validates the displayed counts/time against that viewport's actual response and saves bounded public screenshots/JSON. No mock, fixed NORMAL total or new Workflow is used. If executed from a temporary browser package directory, copy the exact Git Blob bytes and verify the recorded script SHA256. Real mobile testing exposed synthetic mouse-enter followed by click closing the popup immediately; use mouse-only pointer hover and retain touch click, outside dismissal and keyboard controls. This UI-only fix requires web deployment, not another Native install.
+
 At 2026-12-07T01:56:27.467Z, candidate read-only execution on real PC SQLite attested 37 method pairs (35 unique hosts), API 6 NORMAL/1 FAILED/0 PARTIAL/8 UNKNOWN and HTTP 16 NORMAL/0 FAILED/1 PARTIAL/5 UNKNOWN. This is candidate evidence, not installed/public counts. The old representative assessments below must not be presented as current functional health.
 
 Date: 2026-12-06 KST  
