@@ -232,3 +232,11 @@ This addendum supersedes earlier exact-HEAD, CI-running and denominator snapshot
 - Actual #2028 user-visible end-to-end Production completed units: **0/12**.
 - PR #2029 remains OPEN/DRAFT, current branch is 159 commits ahead / 6 behind Main and 62 files differ. No whole-PR merge. No new Main merge, Cloudflare deployment, Writer install, D1/SQLite write, provider call or schedule change in this update.
 - The prior out-of-plan RATE_R3 adapter change remains reverted; do not reintroduce it.
+
+## 12. Clarification — generic D1 helper is not an approved Asset Bubble read operation (2026-12-07)
+
+- A generic script exists in Main at scripts/pc-writer/read-publication-readback.mjs. It enumerates PUBLIC_PROJECTION_KEYS and issues a remote D1 query for each key, returning storedAt/sourceVersion/sourceStoredAt summaries.
+- This script is not registered as an operation in zgmini-pc-control config/operations.json or dispatched by controller/operations.mjs. It performs remote network D1 access and credential lookup inside the script; it is not eligible for the networkless pc-independent-research contract and its module has top-level execution rather than a bounded exported inspection function.
+- The registered asset-r10-publication-status operation remains a local Writer checkpoint/status inspector; its implementation does not query SQLite or D1 and reports productionD1Verified:false. Therefore there is still no approved exact-key D1 readback operation for detail:asset-bubble:v1. The earlier EVIDENCE_LIMITED classification is correct, but the reason is now precise: an unregistered network-capable helper exists, not an approved operation.
+- Registered domain D1 readbacks do exist for selected scopes (for example sector R3, Employment R6, market R54, W05 five-key and Inflation); do not infer that their scope covers Asset Bubble, CREDIT_RISK_DIAGNOSTIC_R1, R13 recession, SUPPLY_SHOCK_R10 or G16 growth.
+- Direct public URL reads for the relevant API JSON routes were attempted through the connected web read tool but were not accessible there. No Browser Use session, arbitrary SQL, credential forwarding or unregistered network script was used.
