@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {creditVerifiedDisplayScore,creditVerifiedDisplayTrend} from '../lib/credit-risk-stored-display-r4.mjs';
+import {creditVerifiedDisplayScore,creditVerifiedDisplayTrend,creditRiskCalendarDisplayWindow} from '../lib/credit-risk-stored-display-r4.mjs';
 const src=readFileSync(new URL('../app/credit-risk/credit-risk-panel.tsx',import.meta.url),'utf8');
 const base={status:'READY',methodologyVersion:'CREDIT_RISK_DIAGNOSTIC_R1',
  historyMode:'CURRENT_VINTAGE_DERIVED_1Y',lookAheadSafe:false,scoreMatch:true,
@@ -67,4 +67,54 @@ test('source CreditRiskPanel wires verified source score, trend and comparisons;
  assert.match(src,/score===null\?\{\.\.\.item,value:null\}:item/);
  assert.match(src,/const order=\["hyCmdi","igCmdi","totalCmdi","bondVolatility"/);
  assert.doesNotMatch(src,/fetch\([^\n]*\/api\/collect/);
+});
+
+
+test('credit R1 calendar window keeps the independently matched as-of score and adds only an UNKNOWN dashed tail',()=>{
+ const payload=structuredClone(base),before=structuredClone(base);
+ const window=creditRiskCalendarDisplayWindow(payload,'2026-12-07','1Y');
+ assert.ok(window);
+ assert.deepEqual(window.points,[
+  {date:'2026-09-30',score:45},
+  {date:'2026-10-30',score:51},
+  {date:'2026-11-17',score:54},
+ ]);
+ assert.deepEqual(window.latestPoint,{date:'2026-11-17',score:54});
+ assert.deepEqual(window.retentionSegments,[{
+  from:{date:'2026-11-17',score:54},
+  to:{date:'2026-12-07',score:54},
+  sourceAt:Date.parse('2026-11-17T00:00:00Z'),
+  kind:'UNVERIFIED_RETAINED',
+ }]);
+ assert.equal(window.status,'UNVERIFIED_RETAINED');
+ assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+ assert.equal(window.timeAxis.domain[1],Date.parse('2026-12-07T00:00:00Z'));
+ assert.equal(window.mini.retainedDashed,true);
+ assert.deepEqual(payload,before,'the published R1 snapshot and observed history are immutable');
+});
+
+test('credit R1 never promotes UNKNOWN/SOURCE_FAILED retention or creates a current point',()=>{
+ const failed=creditRiskCalendarDisplayWindow(base,'2026-12-07','1Y',true);
+ assert.ok(failed);
+ assert.equal(failed.status,'UNVERIFIED_RETAINED');
+ assert.equal(failed.retentionSegments[0].kind,'UNVERIFIED_RETAINED');
+ assert.deepEqual(failed.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+ for(const bad of [
+  {...base,trend:base.trend.slice(0,3)},
+  {...base,trend:[...base.trend.slice(0,3),{label:base.asOfDate,value:56}]},
+  {...base,scoreMatch:false},
+  {...base,status:'PARTIAL'},
+  {...base,asOfDate:'2026-02-30'},
+ ])assert.equal(creditRiskCalendarDisplayWindow(bad,'2026-12-07','1Y'),null);
+});
+
+test('CreditRiskPanel wires calendar axis as additive metadata and retains saved comparison values',()=>{
+ assert.match(src,/useChartCalendarDay\(\)/);
+ assert.match(src,/creditRiskCalendarDisplayWindow\(payload,calendarDay\?\?payload\?\.asOfDate\?\?null,'1Y',Boolean\(error\)\)/);
+ assert.match(src,/MarketFearGreedChart showExtrema data=\{displayTrend\}/);
+ assert.match(src,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
+ assert.match(src,/retentionSegments=\{calendarWindow\?\.retentionSegments as import\("\.\.\/market-fear-greed-chart"\)\.MarketRetentionSegment\[\]\|undefined\}/);
+ assert.match(src,/value:payload\?\.scoreComparisons\?\.week\?\?null/);
+ assert.match(src,/creditVerifiedDisplayTrend\(payload,score\)/);
+ assert.match(src,/points=\{row\?\.trend\}/);
 });
