@@ -1,7 +1,7 @@
 import {summarizeFunctionalProviders} from '../../lib/diagnostic-layer/functional-provider-counts.mjs';
 // Explicit current audit roster. Roles are required functional outputs,
 // not URL fingerprints. Historical audit inputs never authorize a live count.
-const definitions=[
+export const providerRoleDefinitions=[
  ['API','api.bls.gov',['growth','employment','inflation']],
  ['API','api.census.gov',['growth']],['API','api.earningsapi.com',['earnings-calendar']],
  ['API','api.stlouisfed.org',['macro','inflation','consumption']],
@@ -27,7 +27,7 @@ const definitions=[
  ['HTTP','www.frbsf.org',['supply-r10']],['HTTP','fred.stlouisfed.org',['supply-consumption']],
  ['HTTP','press.spglobal.com',['pit-universe']]
 ];
-const calMap={
+export const calendarRoleBindings={
  bls:['www.bls.gov','bls-calendar'],bea:['www.bea.gov','bea-calendar'],
  fed:['www.federalreserve.gov','fed-calendar'],fed_calendar:['www.federalreserve.gov','fed-monthly-calendar'],
  fed_fomc:['www.federalreserve.gov','fed-fomc-calendar'],census:['www.census.gov','census-calendar'],
@@ -40,7 +40,7 @@ const timestamp=x=>typeof x==='number'?Math.floor(x):Date.parse(x??'');
 const filed=(bundle,name)=>bundle?.files?.find(f=>f.name===name&&f.status==='READ');
 export function joinProviderReceipts(routes,independent,unresolved,latest,{asOf=Date.now()}={}){
  if(!Number.isSafeInteger(asOf)||asOf<=0||asOf>Date.now())throw Error('AUDIT_AS_OF_INVALID');
- const now=asOf,roster=definitions.map(([method,host,requiredRoles])=>({method,host,requiredRoles,lifecycle:'ACTIVE'})),evidence=[],links=[];
+ const now=asOf,roster=providerRoleDefinitions.map(([method,host,requiredRoles])=>({method,host,requiredRoles,lifecycle:'ACTIVE'})),evidence=[],links=[];
  // Deliberately short audit validity window; not a provider cadence or SLA.
  // These preserved receipts are a read-only replay, never live publication.
  const add=(host,method,role,verdict,at,receipt,verified=false)=>{
@@ -49,7 +49,7 @@ export function joinProviderReceipts(routes,independent,unresolved,latest,{asOf=
   links.push({host,method,role,receipt,verdict,observedAt:t});
  };
  for(const c of routes?.calendar?.sources??[]){
-  const def=calMap[c.id];if(!def)continue;
+  const def=calendarRoleBindings[c.id];if(!def)continue;
   if(c.id==='nyfed'&&latest?.calendar?.status==='SOURCE_FAILED')add(def[0],'HTTP',def[1],'FAILED',latest.calendar.attemptedAt,6099);
   else if(c.status==='READY')add(def[0],'HTTP',def[1],'NORMAL',c.checkedAt,6077,true);
  }

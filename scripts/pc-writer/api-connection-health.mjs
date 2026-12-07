@@ -5,6 +5,7 @@ import path from 'node:path';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {API_CONNECTION_HEALTH_KEY,MONITORED_CALENDAR_SOURCES,MONITORED_DIRECT_ENDPOINTS,summarizeFunctionalConnectionCounts} from '../../worker/api-connection-health.mjs';
 import {summarizeFunctionalProviders} from '../../lib/diagnostic-layer/functional-provider-counts.mjs';
+import {buildRuntimeProviderEvidence} from './functional-provider-runtime.mjs';
 import {readProviderEndpointEvents,providerEndpointFingerprint} from './provider-endpoint-fingerprint.mjs';
 
 const WINDOW_MS=14*24*3600_000;
@@ -422,19 +423,26 @@ export function buildFunctionalConnectionProjection(input,now=Date.now()){
   inventoryComplete:true,observedAt:new Date(now).toISOString(),...result.functionalCounts},now);
 }
 
-export async function storeLocalApiConnectionHealth(core,base,now=Date.now()){
+export async function storeLocalApiConnectionHealth(core,base,now=Date.now(),{runtimeEvidence=buildRuntimeProviderEvidence}={}){
  const state=readCommunicationState(base);
  const transportEvidence=new Map();
  const hostSnapshot=buildApiConnectionHealthFromLog(base,now,{transportEvidence});
  const snapshot=buildCommunicationStateProjection(state,hostSnapshot,now,{transportEvidence});
- // Read only the dedicated local evidence input, never a historical audit.
+ // Produce the input in this existing snapshot cycle. No independent writer,
+ // provider fetch, scheduler, database schema or manually populated feed needed.
  try{
+  const body=await runtimeEvidence(core,base,now,{observedHosts:hostSnapshot.items.map(x=>x.host)});
+  await publicFeedStore(core).writeInput('functional-provider-evidence-v1',body,now);
   const input=await publicFeedStore(core).readInput('functional-provider-evidence-v1');
+  if(JSON.stringify(input?.body)!==JSON.stringify(body))throw Error('FUNCTIONAL_INPUT_READBACK_FAILED');
   if(input?.body?.publicationEligible===true&&input.body.inventoryComplete===true){
    const functional=buildFunctionalConnectionProjection(input.body,now);
    if(functional)snapshot.functional=functional;
   }
- }catch{/* Preserve existing transport publication on unavailable evidence. */}
+  snapshot.diagnostics.functional={status:snapshot.functional?'VERIFIED':'INVENTORY_UNVERIFIED',
+   taskScopeVerified:body.scope?.taskScopeVerified===true,unmappedHosts:body.scope?.unknownHosts?.length??null,
+   evidenceRows:body.evidence?.length??0};
+ }catch(error){snapshot.diagnostics.functional={status:'UNAVAILABLE',code:error?.message==='FUNCTIONAL_INPUT_READBACK_FAILED'?'FUNCTIONAL_INPUT_READBACK_FAILED':'FUNCTIONAL_EVIDENCE_UNAVAILABLE'};}
  await publicFeedStore(core).writeOutput(API_CONNECTION_HEALTH_KEY,snapshot,now);
  const check=await publicFeedStore(core).readOutput(API_CONNECTION_HEALTH_KEY);
  if(JSON.stringify(check?.body)!==JSON.stringify(snapshot))throw Error('API_CONNECTION_HEALTH_READBACK_FAILED');
