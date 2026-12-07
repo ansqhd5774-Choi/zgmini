@@ -115,7 +115,7 @@ export default function RecessionPanel(){
  const supplementals=payload?.supplementals??[];
 
  return <>
-  <section className="cnn-reference-panel fg-card fg-shared-shell recession-target-card" data-testid="recession-detail-hero" data-market-state={loading?"loading":score===null?"unavailable":"ready"} aria-busy={loading}>
+  <section className="cnn-reference-panel fg-card fg-shared-shell recession-target-card" data-chart-tail-state={calendarWindow?.tailState??"NOT_PROJECTED"} data-testid="recession-detail-hero" data-market-state={loading?"loading":score===null?"unavailable":"ready"} aria-busy={loading}>
    <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI RECESSION R13" title="미국 경기침체" description="현재 개정 통계 기반 · 초기발표 자료 아님" dateLabel="데이터 기준일" date={dateLabel(payload?.asOfDate)} source=""/></div>
    <div className="fg-content-slot">
     <div className="fg-score-slot"><MarketScoreOrb score={loading||score===null?"—":score.toFixed(1)} state={loading?"확인 중":stage(score)} variant="hero" comparisonItems={scoreComparisonItems} comparisonAriaLabel="경기침체 방어점수 변화"/></div>
