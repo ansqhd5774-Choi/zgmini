@@ -53,6 +53,7 @@ test('fiscal E1-R4 replay keeps quarter-end null slots and never moves the finan
  const p=fiscal(),before=structuredClone(p);
  const window=earningsRiskCalendarDisplayWindow(p,displayDay,
   p.riskTrend.map(row=>({date:row.date,score:row.score})),'1Y');
+ const oneYearStart=Date.parse('2025-12-07T00:00:00Z');
  assert.ok(window);
  assert.deepEqual(window.points,p.riskTrend.filter(row=>Date.parse(row.date+'T00:00:00Z')>=oneYearStart).map(row=>({date:row.date,score:row.score})));
  assert.deepEqual(window.latestPoint,{date:'2026-06-30',score:p.score});
