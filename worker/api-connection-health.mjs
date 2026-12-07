@@ -1,6 +1,7 @@
 // Public, stored-only representation of observed external-provider requests.
 // Unlike /api/collection-health this is NOT a collection-job inventory.
 export const API_CONNECTION_HEALTH_KEY='api-connection-health';
+export const FUNCTIONAL_CONNECTION_HEALTH_KEY='functional-connection-health-v1';
 export const API_CONNECTION_SNAPSHOT_MAX_AGE_MS=2*60*60*1000;
 const WINDOW_MS=14*24*60*60*1000;
 const HOST=/^(?=.{4,180}$)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
@@ -300,7 +301,17 @@ export async function readPublicApiConnectionHealth(db,now=Date.now()){
  try{
   const internal=await readApiConnectionHealth(db,now);
   const value=await internal.json();
-  return Response.json(publicApiConnectionSummary(value),{status:internal.status,headers});
+  const summary=publicApiConnectionSummary(value);
+  // Legacy Korea still writes the transport row. Read the Native producer's
+  // aggregate-only row independently so that legitimate Legacy publication
+  // cannot erase or extend the lifetime of the functional observation.
+  try{
+   const row=await db.prepare("SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'")
+    .bind(FUNCTIONAL_CONNECTION_HEALTH_KEY).first();
+   const functional=summarizeFunctionalConnectionCounts(row?JSON.parse(row.body):null,now);
+   if(functional)summary.functional=functional;
+  }catch{/* Transport remains available when the independent aggregate is unavailable. */}
+  return Response.json(summary,{status:internal.status,headers});
  }catch{
   return Response.json(publicApiConnectionSummary(null),{status:503,headers});
  }
