@@ -136,3 +136,8 @@ test('R10 calendar display distinguishes source failure and refuses R9, mismatch
   {...base(),trend:[...base().trend.slice(0,-1),{label:'2026-08-01',value:64}]},
  ])assert.equal(supplyShockCalendarDisplayWindow(bad,'2026-12-07','1Y'),null);
 });
+
+
+test('R10 calendar window refuses a display day earlier than the verified projection as-of',()=>{
+ assert.equal(supplyShockCalendarDisplayWindow(base(),'2026-11-16','1Y'),null);
+});
