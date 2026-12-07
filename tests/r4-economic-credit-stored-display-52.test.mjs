@@ -5,6 +5,7 @@ import {CREDIT_R2_CONTRACT,buildCreditR2} from '../lib/market-score/credit-r2.mj
 import {buildCmR1DomainResults} from '../lib/market-score/domain-adapter-r1.mjs';
 import {buildCompositeMarketScore} from '../lib/market-score/composite-model-r1.mjs';
 import {verifiedEconomicCreditScore,verifiedEconomicCreditChart,isEconomicCreditChartCurrent} from '../lib/economic-credit-stored-display-r4.mjs';
+import {economicCreditCalendarDisplayWindow} from '../lib/economic-credit-calendar-display-r1.mjs';
 
 const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
 const asOfDate='2026-11-17';
@@ -116,4 +117,50 @@ test('UI wires strict credit guard while preserving inflation, employment and ra
  assert.match(panel,/isEconomicCreditChartCurrent\(creditChart,payload\?\.asOfDate,score\)/);
  assert.match(panel,/id==="inflation"\?inflationChart:id==="employment"\?employmentChart:id==="rates"\?rateChart:id==="credit"\?creditChart/);
  assert.match(panel,/useStoredIndex<EmploymentR6Display>\("\/api\/employment-r6\/observations"/);
+});
+
+
+test('CREDIT_R2 current four-factor score stays distinct from its latest genuine weekly CMDI chart point',()=>{
+ const p=make();
+ p.score=63.47;
+ p.freshness='SOFT_STALE';
+ p.updatedAt='2026-12-03';
+ p.indicators=p.indicators.map((row,i)=>({...row,score:63.47,
+  observationDate:['2026-11-20','2026-11-20','2026-11-27','2026-12-03'][i]}));
+ p.trend=[{label:'2026-11-13',value:65.2},{label:'2026-11-20',value:64.84}];
+ const before=structuredClone(p);
+ const window=economicCreditCalendarDisplayWindow(p,'2026-12-06','2026-12-07','1Y');
+ assert.ok(window);
+ assert.deepEqual(window.points,[{date:'2026-11-13',score:65.2},{date:'2026-11-20',score:64.84}]);
+ assert.deepEqual(window.latestPoint,{date:'2026-11-20',score:64.84});
+ assert.deepEqual(window.retentionSegments,[{
+  from:{date:'2026-11-20',score:64.84},to:{date:'2026-12-07',score:64.84},
+  sourceAt:Date.parse('2026-11-20T00:00:00Z'),kind:'UNVERIFIED_RETAINED',
+ }]);
+ assert.equal(window.status,'UNVERIFIED_RETAINED');
+ assert.equal(window.tailState,'UNKNOWN');
+ assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+ assert.equal(window.points.some(point=>point.date==='2026-12-06'||point.date==='2026-12-07'),false);
+ assert.deepEqual(p,before,'the daily four-factor headline and genuine weekly chart history remain unchanged');
+});
+
+test('CREDIT_R2 calendar display fails closed on absent history, invalid dates or earlier display day',()=>{
+ const p=make();p.score=63.47;p.freshness='SOFT_STALE';p.updatedAt='2026-12-03';
+ p.indicators=p.indicators.map((row,i)=>({...row,score:63.47,
+  observationDate:['2026-11-20','2026-11-20','2026-11-27','2026-12-03'][i]}));
+ for(const trend of [[],[{label:'2026-02-30',value:64.84}]]){
+  const candidate={...structuredClone(p),trend};
+  assert.equal(economicCreditCalendarDisplayWindow(candidate,'2026-12-06','2026-12-07'),null);
+ }
+ assert.equal(economicCreditCalendarDisplayWindow(p,'2026-12-06','2026-12-05'),null);
+ const failed=economicCreditCalendarDisplayWindow({...p,trend:[{label:'2026-11-20',value:64.84}]},'2026-12-06','2026-12-07','1Y',true);
+ assert.equal(failed?.tailState,'SOURCE_FAILED');
+});
+
+test('economic detail renders CREDIT_R2 through its separate calendar adapter without changing comparison gates',()=>{
+ assert.match(panel,/economicCreditCalendarDisplayWindow\(domain,payload\?\.asOfDate,calendarDay\?\?payload\?\.asOfDate\?\?null,"1Y",Boolean\(error\)\)/);
+ assert.match(panel,/const calendarWindow=creditCalendarWindow\?\?readyCalendarWindow/);
+ assert.match(panel,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
+ assert.match(panel,/retentionSegments=\{calendarWindow\?\.retentionSegments/);
+ assert.match(panel,/id==="credit"\&\&\(score===null\|\|!creditChartCurrent\)/);
 });
