@@ -122,3 +122,9 @@ test('CreditRiskPanel wires calendar axis as additive metadata and retains saved
  assert.match(src,/creditVerifiedDisplayTrend\(payload,score\)/);
  assert.match(src,/points=\{row\?\.trend\}/);
 });
+
+
+test('credit R1 refuses a calendar display day earlier than its verified stored as-of date',()=>{
+ const payload=structuredClone(base);
+ assert.equal(creditRiskCalendarDisplayWindow(payload,'2026-11-16','1Y'),null);
+});
