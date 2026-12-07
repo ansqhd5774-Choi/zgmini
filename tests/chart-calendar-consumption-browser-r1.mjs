@@ -42,13 +42,19 @@ function acceptedBeforeGap(){
 export async function verifyConsumptionCalendar(browser,base){
  const market=partial(),domain=market.domains.find(d=>d.id==='consumption');
  domain.consumptionDisplay=projectOfficialConsumptionGapDisplay(stagedPending(),asOf,acceptedBeforeGap());
+ // Reproduce the observed production shape: accepted headline is September,
+ // but the current-vintage curve has no valid September score and ends in August.
+ const september=domain.consumptionDisplay.trend.find(point=>point.date==='2026-09-01');
+ if(!september)throw Error('Expected current-vintage September point');
+ september.value=null;september.status='PARTIAL';
  const gap=verifiedConsumptionGapDisplay(domain,asOf);
  assert.ok(gap?.lastAccepted,'valid official-gap fixture');
  // The browser clock differs from the saved snapshot day on purpose.
  const displayDay='2026-12-06';
  const expectedStart=Date.parse('2025-12-06'),expectedEnd=Date.parse(displayDay);
  const last=gap.trend.findLast(p=>typeof p.value==='number');
- assert.equal(last.date,'2026-09-01');
+ assert.equal(gap.lastAccepted.date,'2026-09-01');
+ assert.equal(last.date,'2026-08-01');
  const expectedFraction=(Date.parse(last.date)-expectedStart)/(expectedEnd-expectedStart);
  const ticks=Array.from({length:7},(_,i)=>i===6?expectedEnd:Math.floor((expectedStart+(expectedEnd-expectedStart)*i/6)/86400000)*86400000).map(t=>new Date(t).toISOString().slice(5,7));
  for(const width of [390,1440]){
