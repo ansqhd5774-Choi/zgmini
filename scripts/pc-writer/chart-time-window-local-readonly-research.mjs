@@ -114,3 +114,62 @@ export function inspectChartLocalStoredProjections(dataRoot){
   return {state:'LOCAL_STORED_READ_COMPLETE',dbBytes:stat.size,rows};
  }finally{db?.close();}
 }
+
+
+const DATE_FIELD_NAMES=new Set(['date','label','observationDate','asOfDate','updatedAt','availableAt','retrievedAt','publishedAt','publicationDate','period','month','quarter','periodEnd','financialPeriodEnd','scoreObservationMonth']);
+function dateFieldShape(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return null;
+ const fields={};
+ for(const [key,item] of Object.entries(value)){
+  if(DATE_FIELD_NAMES.has(key)&&typeof item==='string')fields[key]=item.slice(0,40);
+ }
+ return {keys:Object.keys(value).sort(),dateFields:fields};
+}
+function trendShape(value){
+ const rows=Array.isArray(value)?value:[];
+ return {count:rows.length,first:dateFieldShape(rows[0]),last:dateFieldShape(rows.at(-1))};
+}
+function domainShape(domain){
+ return {
+  id:typeof domain?.id==='string'?domain.id:null,
+  dateFields:dateFieldShape(domain),
+  trend:trendShape(domain?.trend),
+  indicatorShapes:Array.isArray(domain?.indicators)?domain.indicators.map(row=>({
+   id:typeof row?.id==='string'?row.id:null,dateFields:dateFieldShape(row),trend:trendShape(row?.trend)
+  })):[],
+ };
+}
+function detailShape(payload){
+ return {
+  dateFields:dateFieldShape(payload),
+  trend:trendShape(payload?.trend??payload?.history),
+  factorShapes:Array.isArray(payload?.factors)?payload.factors.map(row=>({
+   id:typeof row?.id==='string'?row.id:null,dateFields:dateFieldShape(row),trend:trendShape(row?.trend)
+  })):[],
+  indicatorShapes:Array.isArray(payload?.indicators)?payload.indicators.map(row=>({
+   id:typeof row?.id==='string'?row.id:null,dateFields:dateFieldShape(row),trend:trendShape(row?.trend)
+  })):[],
+ };
+}
+
+export function inspectChartStoredTrendShapes(dataRoot){
+ if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))throw Error('CHART_READBACK_DATA_ROOT_INVALID');
+ const dbPath=path.join(dataRoot,'storage','core.sqlite');
+ if(!fs.existsSync(dbPath))return {state:'DB_MISSING'};
+ let db;
+ try{
+  db=new DatabaseSync(dbPath,{readOnly:true});
+  const read=db.prepare('SELECT body FROM market_public_snapshots_v1 WHERE snapshot_key=?');
+  const rows=SNAPSHOT_KEYS.map(snapshotKey=>{
+   const row=read.get(snapshotKey);if(!row||typeof row.body!=='string')return {snapshotKey,state:'SNAPSHOT_MISSING'};
+   const body=JSON.parse(row.body);
+   if(snapshotKey==='current'){
+    const domains=Array.isArray(body?.domains)?body.domains:[];
+    return {snapshotKey,state:'LOCAL_STORED_SHAPE_READ',domains:DOMAIN_IDS.map(id=>domainShape(domains.find(d=>d?.id===id)??null))};
+   }
+   const payload=body?.payload;
+   return {snapshotKey,state:'LOCAL_STORED_SHAPE_READ',payload:payload&&typeof payload==='object'?detailShape(payload):{state:'PAYLOAD_MISSING'}};
+  });
+  return {state:'LOCAL_STORED_SHAPE_READ_COMPLETE',rows};
+ }finally{db?.close();}
+}
