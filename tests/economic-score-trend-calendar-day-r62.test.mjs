@@ -35,7 +35,7 @@ test('economic detail score trend validates real days, gaps, and latest valid ma
  assert.match(source,/const dated=\(s:unknown\):s is string=>isRealEconomicScoreDay\(s\);/);
  assert.match(source,/if\(dated\(d\)&&validScore\(v\)\)byDay\.set\(d,v\)/);
  assert.match(source,/\(dated\(date\)\|\|\(typeof date===/);
- assert.match(source,/const last=chart\.findLast\(point=>validScore\(point\.score\)\)/);
+ assert.match(source,/const last=displayChart\.findLast\(point=>validScore\(point\.score\)\)/);
  const timeline=economicOneYearChart([
   {date:'2026-02-30',score:99},
   {date:'2026-02-27',score:51},
@@ -70,7 +70,7 @@ test('stored-only score selection and raw chart values preserve null and zero',(
  assert.match(source,/inflationDisplayComparisons=id==="inflation"&&inflationDisplay\.policy===INFLATION30_BACKCAST_POLICY/);
  assert.match(source,/const periods=displayPeriods\?\?/);
  assert.ok(source.includes('관측기간 재계산, 당시 저장 점수 아님'));
- assert.match(source,/<MarketFearGreedChart data=\{chart\}/);
+ assert.match(source,/<MarketFearGreedChart data=\{displayChart\}/);
  const chart=economicOneYearChart([
   {date:'2026-10-01',value:27},
   {date:'2026-10-02',score:null,value:83},
