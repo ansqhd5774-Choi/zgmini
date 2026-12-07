@@ -111,7 +111,7 @@ test('RecessionPanel wires calendar display metadata without changing stored com
   assert.match(source,/useChartCalendarDay\(\)/);
   assert.match(source,/recessionCalendarDisplayWindow\(payload,calendarDay\?\?payload\?\.asOfDate\?\?null,'1Y',Boolean\(error\)\)/);
   assert.match(source,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
-  assert.match(source,/retentionSegments=\{calendarWindow\?\.retentionSegments as import\("\.\.\/market-fear-greed-chart"\)\.MarketRetentionSegment\[\]\|undefined\}/);
+  assert.match(source,/retentionSegments=\{calendarWindow\?\.retentionSegments as import\(['"]\.\.\/market-fear-greed-chart['"]\)\.MarketRetentionSegment\[\]\|undefined\}/);
  assert.match(source,/data-chart-tail-state=\{calendarWindow\?\.tailState\?\?"NOT_PROJECTED"\}/);
   assert.match(source,/calendarAxisInspection=\{Boolean\(calendarWindow\)\}/);
   assert.match(source,/value:payload\?\.scoreComparisons\?\.week\?\?null/);
