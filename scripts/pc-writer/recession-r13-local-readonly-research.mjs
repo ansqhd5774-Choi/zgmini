@@ -5,7 +5,7 @@ import {DatabaseSync} from 'node:sqlite';
 
 const SNAPSHOT_KEY='detail:recession:v1';
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
-const validDate=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)
  &&Number.isFinite(Date.parse(value+'T00:00:00Z'))
  &&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 
@@ -39,10 +39,6 @@ function summarizePayload(payload){
  };
 }
 
-/**
- * Read only the already-saved local R13 publication envelope.
- * This does not read providers, call D1, write SQLite, or invoke a projection builder.
- */
 export function inspectRecessionStoredProjection(dataRoot,snapshotKey=SNAPSHOT_KEY){
  if(snapshotKey!==SNAPSHOT_KEY)throw Error('R13_SNAPSHOT_KEY_OUT_OF_SCOPE');
  if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))throw Error('R13_DATA_ROOT_INVALID');
