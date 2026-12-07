@@ -5,6 +5,7 @@ import {CREDIT_R2_CONTRACT,buildCreditR2} from '../lib/market-score/credit-r2.mj
 import {buildCmR1DomainResults} from '../lib/market-score/domain-adapter-r1.mjs';
 import {buildCompositeMarketScore} from '../lib/market-score/composite-model-r1.mjs';
 import {verifiedEconomicCreditScore,verifiedEconomicCreditChart,isEconomicCreditChartCurrent} from '../lib/economic-credit-stored-display-r4.mjs';
+import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
 
 const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
 const asOfDate='2026-11-17';
@@ -116,4 +117,43 @@ test('UI wires strict credit guard while preserving inflation, employment and ra
  assert.match(panel,/isEconomicCreditChartCurrent\(creditChart,payload\?\.asOfDate,score\)/);
  assert.match(panel,/id==="inflation"\?inflationChart:id==="employment"\?employmentChart:id==="rates"\?rateChart:id==="credit"\?creditChart/);
  assert.match(panel,/useStoredIndex<EmploymentR6Display>\("\/api\/employment-r6\/observations"/);
+});
+
+
+test('CREDIT_R2 weekly CMDI history keeps actual endpoint and adds only an unverified calendar tail',()=>{
+ const p=make();
+ p.score=63.47;
+ p.freshness='SOFT_STALE';
+ p.updatedAt='2026-12-03';
+ p.indicators=p.indicators.map((row,i)=>({...row,score:63.47,
+  observationDate:['2026-11-20','2026-11-20','2026-11-27','2026-12-03'][i]}));
+ p.trend=[{label:'2026-11-13',value:65.2},{label:'2026-11-20',value:64.84}];
+ const before=structuredClone(p);
+ const window=readyEconomicCalendarDisplayWindow(p,'2026-12-06','2026-12-07','1M');
+ assert.ok(window);
+ assert.deepEqual(window.points,[
+  {date:'2026-11-13',score:65.2},
+  {date:'2026-11-20',score:64.84},
+ ]);
+ assert.deepEqual(window.latestPoint,{date:'2026-11-20',score:64.84});
+ assert.deepEqual(window.retentionSegments,[{
+  from:{date:'2026-11-20',score:64.84},
+  to:{date:'2026-12-07',score:64.84},
+  sourceAt:Date.parse('2026-11-20T00:00:00Z'),
+  kind:'UNVERIFIED_RETAINED',
+ }]);
+ assert.equal(window.status,'UNVERIFIED_RETAINED');
+ assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+ assert.deepEqual(p,before,'the approved current score and saved weekly trend stay unchanged');
+});
+
+test('CREDIT_R2 refuses an empty or invalid weekly trend instead of creating a current point',()=>{
+ for(const trend of [[],[{label:'2026-02-30',value:64.84}]]){
+  const p=make();
+  p.score=63.47;p.freshness='SOFT_STALE';p.updatedAt='2026-12-03';
+  p.indicators=p.indicators.map((row,i)=>({...row,score:63.47,
+   observationDate:['2026-11-20','2026-11-20','2026-11-27','2026-12-03'][i]}));
+  p.trend=trend;
+  assert.equal(readyEconomicCalendarDisplayWindow(p,'2026-12-06','2026-12-07','1M'),null);
+ }
 });

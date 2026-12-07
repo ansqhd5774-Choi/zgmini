@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {economicCalendarReadyIds,isEconomicCalendarReadyId,readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
 
 test('calendar window adapter is limited to the four approved READY economic groups',()=>{
- assert.deepEqual(economicCalendarReadyIds,['growth','earnings','liquidity','fundFlows']);
- for(const id of ['growth','earnings','liquidity','fundFlows'])assert.equal(isEconomicCalendarReadyId(id),true,id);
+ assert.deepEqual(economicCalendarReadyIds,['growth','earnings','liquidity','fundFlows','credit']);
+ for(const id of ['growth','earnings','liquidity','fundFlows','credit'])assert.equal(isEconomicCalendarReadyId(id),true,id);
  for(const id of ['inflation','employment','rates','credit','consumption','breadth','dollarFx','commodities'])assert.equal(isEconomicCalendarReadyId(id),false,id);
 });
 
