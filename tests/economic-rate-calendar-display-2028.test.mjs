@@ -26,7 +26,7 @@ test('RATE_R3 with verified asynchronous source dates extends only display geome
  assert.deepEqual(window.retentionSegments,[{
   from:{date:'2026-12-03',score:54},
   to:{date:'2026-12-07',score:54},
-  sourceAt:'2026-12-03',kind:'UNVERIFIED_RETAINED',
+  sourceAt:Date.parse('2026-12-03T00:00:00Z'),kind:'UNVERIFIED_RETAINED',
  }]);
  assert.equal(window.status,'UNVERIFIED_RETAINED');
  assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
