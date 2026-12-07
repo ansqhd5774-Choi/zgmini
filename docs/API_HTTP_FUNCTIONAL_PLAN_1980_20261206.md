@@ -327,3 +327,26 @@ Reused inventory document at 7b17da72efc09e0c6ca90a3cb8b26ccc88e7ae00 and #6077/
 | HTTP | press.spglobal.com | PARTIAL | PIT READY Dec 4, prospective FAILED with zero calls; downstream not transport |
 
 Combined with section 9: API 12 NORMAL / 2 PARTIAL / 1 FAILED / 0 UNKNOWN (15); HTTP 18 NORMAL / 3 PARTIAL / 1 FAILED / 0 UNKNOWN (22). All 37 candidate method-host pairs have representative assessments; not complete active inventory, not all-role proof, not current UI. Section 9 classifications retained, including FRED CSV NORMAL for stored input and Fed HTTP PARTIAL for unverified macro role. Do not conflate representative job-level evidence with exact source lineage. Next: reconcile active scope and repair/retire proven failures, then adapter and public verification. No provider calls or operating writes.
+
+## 11. 2026-12-07 재개: 미확인 11개 실제 판정과 수정
+
+API 8/14·HTTP 17/22는 집계 전달 구현의 결과이며 정상 종결 기준이 아니다. #1980을 재개했다. 정상 작업은 출처별 저장 검증에 연결하고, 미사용 여부가 확인되지 않은 공급자는 경고를 없애려고 삭제하지 않는다.
+
+| 대상 | 실제 판정 및 조치 |
+|---|---|
+| BLS API | R6 고용 5개 그룹은 기존 발표 일정과 동일 RELEASE 성공 원장으로 검증한다. 물가 PPI는 전체 일정 2,474개를 1,000개 제한 때문에 무시하던 결함을 수정한다. 출처·발표일·쿼터·checkpoint 검사는 유지한다. |
+| EarningsAPI | 기존 R30 검증기로 NY 날짜별 원본·14일 범위·실제 건수 일치를 확인한다. 비공개 목적을 유지한다. |
+| FRED API | 소비 원본 저장은 성공했지만 2026년 10월 계산에 필요한 2025년 10월 CPS/CPI 공식 결측 때문에 PARTIAL이다. 통신 실패나 정상으로 바꾸지 않는다. |
+| BEA API | 소비 수집이 PARTIAL이어도 해시와 22개 이상 BEA 입력 계열이 정상인지를 별도 검증한다. |
+| KRX·BOK API | History DB 일자·실제 행 수·daily series·동일 일자 READY 계산 결과를 대조한다. 미국 Core job 시각을 대신 사용하지 않는다. |
+| MarketParquet HTTP | 최신 미국 거래일 stock/ETF 원본 SHA·projection SHA·6,423/4,102개 행과 기존 소비 영수증을 재사용한다. 유료 연결은 유지한다. |
+| Census CDN | 기존 CSV 차트 3개 계열과 저장된 공식 forward 발표 월·record hash를 대조한다. 과거 CSV를 매일 재다운로드하지 않는다. |
+| DOL HTTP | 공식 2026-12-03 PDF의 `Thursday ,` 공백 때문에 발표일 검사가 실패했다. PR #2072에서 쉼표 앞 공백만 정규화했다. 다른 날짜·요일·연도는 계속 거부한다. |
+| GitHub HTTP | 최신 거래일 503개 구성 목록과 동일 거래일 SUCCESS·99.6% coverage 원장을 대조한다. |
+| S&P HTTP | 최신 PIT 결과의 원본 발표 출처·event digest·현재 member hash·전체 역산 결과를 재검증한다. 별도 prospective benchmark 결측은 S&P 통신 실패로 판정하지 않는다. |
+
+미사용 GMH 등록은 기존 실제 삭제·보관 결과를 재사용한다. 나머지 11개는 실제 소비 경로가 있어 삭제하지 않는다. 과거 원자료·계보는 보존한다.
+
+공식 결측 근거: [BLS CPS 2025 shutdown 영향](https://www.bls.gov/cps/methods/2025-federal-government-shutdown-impact-cps.htm), [BLS CPI 2025 shutdown FAQ](https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm). 해당 월을 0·보간·전월 값으로 채우거나 산식을 바꾸지 않는다.
+
+검증: 관련 회귀 48/48 PASS. Native 실제 파일을 fallback으로 한 6파일 overlay의 named import 및 읽기 전용 출처 검증 성공. 기존 Native에 없는 BLS 정상화 함수와 BFS 발표 증명 함수를 각각 기존 Main 모듈로 함께 제공한다. 운영 설치·새 수집·최종 D1/API 판정은 아직 미완료이며 소스 시험을 운영 완료로 보고하지 않는다. 설치 완료 뒤 본 절에 실제 요청과 결과를 추가한다.

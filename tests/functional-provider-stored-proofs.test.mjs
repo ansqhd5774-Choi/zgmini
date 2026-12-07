@@ -1,0 +1,55 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';
+import {readStoredProviderProofs} from '../scripts/pc-writer/functional-provider-stored-proofs.mjs';
+import {BLS8_IDS} from '../scripts/pc-writer/inflation-causal-bls8.mjs';
+const now=Date.parse('2026-12-07T03:00:00Z'),at=now-3600000;
+const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+function fixture(resolve=()=>null){
+ const home=fs.mkdtempSync(path.join(os.tmpdir(),'provider-proof-'));
+ const core={prepare(sql){assert.match(sql.trim(),/^SELECT /);return {bind(...args){return {async first(){return resolve(sql,args)??null},async all(){return {results:resolve(sql,args)??[]}}}}}}};
+ const put=(name,b)=>{const f=path.join(home,name);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,JSON.stringify(b));};
+ return {core,home,put,done(){assert.ok(home.startsWith(os.tmpdir()));fs.rmSync(home,{recursive:true,force:true});}};
+}
+test('source-specific durable success survives an unrelated collector failure without any network or writes',async()=>{
+ const f=fixture(sql=>sql.includes('b1_r3_universe')?{trade_date:'2026-12-04',members_json:JSON.stringify(['A','B']),member_count:2,provenance_json:JSON.stringify({sourceUrl:'https://raw.githubusercontent.com/example/list.csv'})}:
+  sql.includes('b1_r3_runs')?{status:'SUCCESS',coverage:1,completed_at:new Date(at).toISOString()}:
+  sql.includes("provider='EMPLOYMENT_R6_DOL")?{status:'PARTIAL',completed_at:new Date(at).toISOString(),failure_code:'DOL_ETA538_PDF_INVALID',detail_json:'{}'}:null);
+ try{const r=await readStoredProviderProofs(f.core,f.home,now);assert.equal(r.roles.find(x=>x.host==='raw.githubusercontent.com').verdict,'NORMAL');assert.equal(r.roles.find(x=>x.host==='oui.doleta.gov').verdict,'PARTIAL');assert.equal(fs.existsSync(path.join(f.home,'storage')),false);}finally{f.done();}
+});
+test('a matching count with duplicate members cannot authenticate a universe',async()=>{
+ const f=fixture(sql=>sql.includes('b1_r3_universe')?{trade_date:'2026-12-04',members_json:'["A","A"]',member_count:2,provenance_json:'{"sourceUrl":"https://raw.githubusercontent.com/example/list.csv"}'}:sql.includes('b1_r3_runs')?{coverage:1,completed_at:new Date(at).toISOString()}:null);
+ try{assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.some(x=>x.host==='raw.githubusercontent.com'),false);}finally{f.done();}
+});
+test('a skipped refresh preserves a valid stored financial quarter within existing display retention',async()=>{
+ const members=Array.from({length:500},(_,i)=>({cik:String(i+1).padStart(10,'0'),ticker:'T'+i}));
+ const facts=members.flatMap(m=>['epsGrowth','revenueGrowth','operatingMargin'].map(metric=>({cik:m.cik,metric,value:.1})));
+ let completedAt=new Date(now-7*3600000).toISOString();
+ const f=fixture(sql=>sql.includes('earnings_e1_r3_universe')?{body_json:JSON.stringify({members}),security_count:503,wikipedia_revision_id:'12345'}:
+  sql.includes('earnings_e1_r3_current')?facts:sql.includes('earnings_e1_r3_runs')?{status:'SUCCESS',completed_at:completedAt}:null);
+ try{let r=await readStoredProviderProofs(f.core,f.home,now);assert.equal(r.roles.find(x=>x.host==='data.sec.gov').verdict,'NORMAL');assert.equal(r.roles.find(x=>x.host==='en.wikipedia.org').verdict,'NORMAL');
+  completedAt=new Date(now-9*86400000).toISOString();r=await readStoredProviderProofs(f.core,f.home,now);assert.equal(r.roles.some(x=>x.host==='data.sec.gov'),false);
+ }finally{f.done();}
+});
+test('PPI requires the exact completed release and raw-to-stored values, not merely an old input file',async()=>{
+ const calendar={events:[{source:'bls',id:'ppi',date:'2026-11-13'}]},f=fixture(sql=>sql.includes("feed_key='release-calendar'")?{body:JSON.stringify(calendar)}:null);
+ const raw=BLS8_IDS.map(seriesID=>({seriesID,data:[{year:'2026',period:'M10',value:'100'}]}));
+ const doc={schemaVersion:1,provider:'BLS',ids:[...BLS8_IDS],sourceStoredAt:new Date(at).toISOString(),providerRawSeries:raw,series:Object.fromEntries(BLS8_IDS.map(id=>[id,[{date:'2026-10-01',value:100}]]))};
+ f.put('inflation-causal-r1/bls-ppi8.json',doc);
+ try{assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.find(x=>x.role==='inflation').verdict,'PARTIAL');
+  f.put('inflation-causal-r1/recurring-checkpoint-r1.json',{processed:{bls8:'2026-11-13'}});
+  assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.find(x=>x.role==='inflation').verdict,'NORMAL');
+  doc.series[BLS8_IDS[0]][0].value=999;f.put('inflation-causal-r1/bls-ppi8.json',doc);
+  assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.some(x=>x.role==='inflation'),false);
+ }finally{f.done();}
+});
+test('official missing FRED comparison month is PARTIAL while independently valid BEA remains NORMAL',async()=>{
+ const series={},ids=['realPce','realPcePerCapita','realIncome','employmentRatio','realPayroll','savingRate','consumerDebtService','consumerDelinquency','realGoods','realServices','population','cpi',...Array.from({length:16},(_,i)=>'category'+i)];
+ for(const id of ids)series[id]=Array.from({length:166},(_,i)=>{const date=new Date(Date.UTC(2013,i,1)).toISOString().slice(0,10);return {observationDate:date,availableDate:date,value:100*Math.exp(i*.002)};});
+ for(const id of ['employmentRatio','realPayroll','cpi'])series[id].find(x=>x.observationDate==='2025-10-01').value=null;
+ const groups=['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency'];
+ const body={series,categoryIds:Array.from({length:16},(_,i)=>'category'+i),collectionEvidence:{version:'CONSUMPTION_R5_STAGE_V1',acquiredAt:Object.fromEntries(groups.map(k=>[k,at]))}};
+ body.sourceVersion='CONSUMPTION_R5:'+hash(body);
+ const f=fixture(sql=>sql.includes("batch_key LIKE 'consumption-r5-pending")?{body:JSON.stringify(body),stored_at:at}:null);
+ try{const r=await readStoredProviderProofs(f.core,f.home,now);assert.equal(r.roles.find(x=>x.host==='apps.bea.gov').verdict,'NORMAL');assert.equal(r.roles.find(x=>x.host==='api.stlouisfed.org').verdict,'PARTIAL');
+  body.series.realPce[0].value=999;assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.some(x=>x.role==='consumption'),false);
+ }finally{f.done();}
+});

@@ -37,7 +37,9 @@ function safeFailureCode(error){
 
 
 function releaseDate(group,events,today,utcHour){
- if(!Array.isArray(events)||events.length>1000)return null;
+ // The shared official calendar includes many unrelated sources/years.
+ // Its total length is not evidence that this source has no due release.
+ if(!Array.isArray(events))return null;
  // Official release feeds here provide a calendar date, not a release time.
  // Do not mark that day's release handled during a pre-announcement Core tick.
  // 22:00 UTC is a conservative US-day cutoff; the following UTC days qualify.
@@ -109,7 +111,7 @@ function loadCheckpoint(file){
    typeof value.attempted!=='object'||!value.attempted||Array.isArray(value.attempted)||
    Object.entries(value.attempted).some(([k,v])=>!GROUPS.some(g=>g.key===k)||
     !validDay(v?.eventKey)||!validTimestamp(v?.at)||
-    (v?.failureCode!==undefined&&!/^(?:INFL19_[A-Z0-9_]+|(?:BLS|PROVIDER|SCE_PROVIDER)_HTTP_(?:4\d\d|5\d\d))$/.test(v.failureCode)))))
+    (v?.failureCode!==undefined&&!/^(?:INFL19_[A-Z0-9_]+|(?:BLS|PROVIDER|SCE_PROVIDER)_HTTP_(?:4\d\d|5\d\d))$/.test(v.failureCode))))))
   throw err('INFL19_RECURRING_CHECKPOINT_INVALID');
  return value;
 }
