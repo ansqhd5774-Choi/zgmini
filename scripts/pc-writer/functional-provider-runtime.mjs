@@ -7,7 +7,7 @@ import {BIS_INPUT_TTL} from '../../worker/bis-input-policy.mjs';
 import {assertFeedInput,assertFeedOutput} from '../../worker/public-feed-input-safety.mjs';
 import {gunzipSync} from 'node:zlib';
 import {providerRoleDefinitions,calendarRoleBindings} from './functional-provider-receipt-join-1980.mjs';
-const expected=JSON.parse(fs.readFileSync(new URL('./provider-task-scope-1980.json',import.meta.url),'utf8'));
+import expected from './provider-task-scope-1980.mjs';
 const stamp=x=>typeof x==='number'?x:Date.parse(x??'');
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const TASK_SCRIPT=String.raw`$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
