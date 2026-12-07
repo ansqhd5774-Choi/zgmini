@@ -70,3 +70,47 @@ The prior execution sheet's 9c2ec baseline, 67% estimate and "all four current c
 4. Update the row status in the canonical compatibility ledger only from new direct evidence; then implement one bounded group at a time.
 5. Re-run only tests affected by each code change; refresh exact-head CI status after changes.
 
+
+
+## 6. Execution register refresh — 2026-12-07
+
+The 30 analytical-group inventory and the 12 bounded execution units are different denominators. Use the compatibility ledger section 9 for the 30-group statuses and this section for the execution queue. Neither count is a Production completion count.
+
+### Exact source state at refresh
+- Main: `cfec773df58ecda97bef2e8a316a17c9595e3e96`.
+- Work branch HEAD before this documentation-only update: `9c083f1564d1d7c10de1d1e9391a596178f9b1a0`.
+- PR #2029 remains OPEN / DRAFT and is diverged (96 ahead / 6 behind, 43 files at this observation). Do not merge it as a whole; scope separation is still required.
+- Rate-only out-of-plan change was removed from the branch; no force push/reset and no main/Production change.
+
+### 12 execution units
+
+| # | Work unit | State | Next required action |
+|---:|---|---|---|
+| 1 | Market breadth date equality | SOURCE MERGED | Reuse PR #2061 Main merge; verify approved Git Integration deployment and actual API/PC/mobile endpoint. No duplicate code work |
+| 2 | Asset bubble R10 | EVIDENCE LIMITED | Reuse #6287 local status evidence and #6323 deployment probe. Both only provide SUMMARY_ONLY; exact D1 readback for `detail:asset-bubble:v1` not supported by the discovered read-only operation. Keep source/version/stored_at unverified and continue other independent work |
+| 3 | Economic credit R2 | SOURCE + CI PASS, Production pending | Keep the verified historical weekly point separate from current headline. Branch regressions and Node/CodeQL/Secret are PASS; common Browser workflow failed at API_ONLY vs MATCH and production readonly job skipped. Do not claim Production and do not merge broad #2029 |
+| 4 | Economic consumption R5 | SOURCE + FIXTURE/CI PARTIAL | Reuse commits `cde45918c61f8c9fde4f556c17ebdaeec278a1bf` and `fc5e1cdbf96ce4d7445013d6726df1231b8ff00c`, and Node #47775897453. The local consumption Browser fixture passed in #47775897446, but that workflow separately failed the common Production-assets step. Main/Production still run the pre-change code. New read-only PC request #6324 is running to reconcile 9/9 stages, 4,591 stored rows, new post-12/04 collection events, accepted/pending and local current projection; no duplicate request, provider call, DB write or publication. Preserve official Oct-2025 null and overall score null |
+| 5 | Recession | NOT STARTED | Trace active Sahm Gap source, release date, stored history and public reader |
+| 6 | Credit risk | NOT STARTED | Map active CREDIT_RISK_DIAGNOSTIC_R1 factors to stored history and public mini charts |
+| 7 | Supply shock | NOT STARTED | Compare R10 detail and diagnostics8 methods without forcing one model READY |
+| 8 | Economic growth (24 mini series) | NOT STARTED | Verify active factor IDs, latest observation dates, history counts and rendered mini charts |
+| 9 | Earnings (13 mini series) | NOT STARTED | Verify revised/current-vintage lineage and all active factor series |
+| 10 | Liquidity (4 mini series) | NOT STARTED | Verify mixed-frequency input coverage and four active mini series |
+| 11 | Fund flow | NOT STARTED | Compare SEC reporting period, release/available, local collection and publication dates |
+| 12 | Earnings recession | NOT STARTED | Verify latest official fiscal period, stored evaluation and same-period comparisons; preserve fiscal bars |
+
+### Current completion accounting
+- Main source merged: 1/12 (unit 1 only; Production unverified).
+- Branch source + CI progress: units 3 and 4 (neither Main-merged or Production-complete).
+- Evidence-limited: unit 2.
+- Not started: units 5–12.
+- #2028 Production end-to-end completed units: **0/12**.
+- Prior accepted economic Inflation V2 and Employment R54 work remain accepted. Their acceptance is not revoked and is not counted as new #2028 date-window work.
+- Risk Inflation R2 group 22 remains a separate special VERIFIED contract in the 30-group inventory.
+
+### Next actions
+1. Reconcile the existing read-only PC request #6324 result; do not repeat while open.
+2. On consumption, compare only the readback facts that differ from the known 2026-12-04 checkpoint. No new collection, reweight, fallback month, fake score, TTL adjustment or write.
+3. Use the result to determine whether source freshness/current candidate is still the same. Then continue approved source→stored projection→API→chart proof using existing routes.
+4. If a required exact D1 key readback has no registered operation, record that exact boundary as LIMITED and do not fabricate SQL/DB access. Continue independent units.
+5. Continue in the approved 12-unit order; preserve the 30-group row-level scope and update both ledgers from exact evidence only.
