@@ -160,7 +160,7 @@ export function summarizeFunctionalConnectionCounts(snapshot,now=Date.now()){
   x.total>0&&x.normal+x.failed+x.partial+x.unknown===x.total;
  if(!line(snapshot.api)||!line(snapshot.http))return null;
  const pick=x=>({normal:x.normal,failed:x.failed,partial:x.partial,unknown:x.unknown,total:x.total});
- return {version:1,source:snapshot.source,observedAt:snapshot.observedAt,api:pick(snapshot.api),http:pick(snapshot.http)};
+ return {version:1,source:snapshot.source,inventoryComplete:true,observedAt:snapshot.observedAt,api:pick(snapshot.api),http:pick(snapshot.http)};
 }
 
 export function summarizeApiConnectionHealth(snapshot,now=Date.now()){

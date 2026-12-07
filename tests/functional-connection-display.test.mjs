@@ -1,0 +1,18 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {functionalConnectionDisplay as display} from '../lib/diagnostic-layer/functional-connection-display.mjs';
+import {publicApiConnectionSummary,summarizeFunctionalConnectionCounts} from '../worker/api-connection-health.mjs';
+const now=Date.parse('2026-12-07T01:00:00Z');
+const fixture=()=>({version:1,source:'PC_FUNCTIONAL_PROVIDER_V1',inventoryComplete:true,observedAt:new Date(now).toISOString(),api:{normal:2,failed:0,partial:1,unknown:1,total:4},http:{normal:1,failed:1,partial:0,unknown:0,total:2}});
+test('public functional aggregates reach display without relabeling partial as failed',()=>{
+ const raw={version:1,status:'partial',coverage:'PARTIAL',scope:'monitored-source-endpoints',activeInventoryVerified:true,limitedCoverage:false,checkedAt:new Date(now).toISOString(),api:null,http:null,normal:null,failed:null,unknown:null,total:null,functional:summarizeFunctionalConnectionCounts(fixture(),now)};
+ const response=publicApiConnectionSummary(raw);const actual=display(response.functional,now);
+ assert.deepEqual(actual.api,fixture().api);assert.equal(actual.http.total,2);assert.equal(actual.status,'partial');
+ assert.equal(actual.api.failed,0);assert.equal(actual.api.partial,1);
+});
+test('stale, future, unbalanced and private-bearing payloads cannot become functional display',()=>{
+ assert.equal(display(fixture(),now+2*3600000+1),null);assert.equal(display(fixture(),now-1),null);
+ const broken=fixture();broken.api.normal++;assert.equal(display(broken,now),null);
+ assert.equal(display({...fixture(),hosts:['private.example']},now),null);
+ const nested=fixture();nested.api.token='secret';assert.equal(display(nested,now),null);
+ assert.equal(display(null,now),null);
+});

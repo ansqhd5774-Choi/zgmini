@@ -18,8 +18,8 @@ test('public icon and popup are restored without provider roster or diagnostic p
  const ui=source('../components/collection-health-indicator.tsx');
  assert.match(ui,/Wifi size=\{18\}/);
  assert.match(ui,/zg-collection-health-popup/);
- assert.match(ui,/API : \{countLine\(health!\.api\)\}/);
- assert.match(ui,/HTTP : \{countLine\(health!\.http\)\}/);
+ assert.match(ui,/API : \{countLine\(display!\.api\)\}/);
+ assert.match(ui,/HTTP : \{countLine\(display!\.http\)\}/);
  assert.doesNotMatch(ui,/\.host\b|endpointEvidence|lastEventStatuses|requests\b|\.map\(item|<ul/);
 });
 test('public response allowlist cannot accidentally leak nested upstream information',()=>{
