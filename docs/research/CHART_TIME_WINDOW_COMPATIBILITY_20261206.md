@@ -155,3 +155,32 @@ Important prior acceptance boundary:
 - A source merge, Node CI, CodeQL, Secret Scan or mocked browser fixture is not Production completion.
 - #2028 actual user-visible end-to-end Production completions at this refresh: **0**. Unit 1 is Main-merged but not production-proven; units 3–4 have source/CI or fixture progress only.
 - The open read-only PC request #6324 uses the pre-existing `pc-independent-research` operation and the exact historical read-only script from source SHA `8be0d3b3c72814b4567c02d327c1a8df744357cc`; it reads SQLite read-only plus approved local checkpoint/ledger/event files, makes no provider call or write. Request ID: `pc-20281207-consumption-r5-readback-01`. Do not resubmit while open.
+
+
+## 10. 2026-12-07 — Unit 5 recession R13 calendar projection candidate
+
+### Source boundary confirmed
+- Active page: `app/recession/recession-panel.tsx`.
+- API: `app/api/recession-detail/route.ts` is GET-only against stored key `detail:recession:v1`; it does not collect or calculate on visitor GET.
+- Producer: `worker/projection-builders/recession.ts` → `buildRecessionDefenseR13` from existing PAYEMS/GDPC1/INDPRO/DPCERA3M086SBEA/UNRATE/RRSFS/DSPIC96 stored series.
+- Sahm Gap is calculated inside approved R13 from three-month average unemployment minus the minimum three-month average over the preceding 12 months. It is not a separate live API/provider in the recession detail route.
+- R13 trend is current-vintage monthly stored evaluations. GDP remains actual quarterly period anchors. The panel's existing score comparisons remain stored exact-month comparisons; no weekly point is invented.
+
+### Bounded branch candidate
+- Added `recessionCalendarDisplayWindow()` to `lib/recession-stored-display-r4.mjs`.
+- Connected the approved R13 monthly series to the existing shared `calendarScoreDisplayWindow()` in `app/recession/recession-panel.tsx`.
+- Eligibility requires an independently verified READY R13 current score, valid asOf/display dates, and a genuine latest stored point matching that R13 asOf and score. Otherwise the calendar adapter returns null and original rendering remains.
+- When eligible, only the date-axis and a separate `UNKNOWN / UNVERIFIED_RETAINED` dashed segment extend to KST display day. The last real monthly point, score, R13 methodology, source inputs, current-vintage history and score comparisons are unchanged. The unverified tail cannot produce a period delta or become a source observation.
+- Source-failure is kept distinct in the projection's tailState. No announcement/holiday is inferred from the absence of a new point.
+
+### Code/test changes
+- `lib/recession-stored-display-r4.mjs`: display-only calendar projection.
+- `app/recession/recession-panel.tsx`: KST display day, timeAxis and retentionSegments wiring; existing score comparisons preserved.
+- `tests/r4-recession-stored-display-42.test.mjs`: two targeted cases for UNKNOWN tail, immutability, null comparisons and fail-closed behavior.
+- `tests/recession-expanded-visual-r1.test.mjs` and `tests/recession-full-parity-ui-r2.test.mjs`: existing source contracts updated to assert displayTrend plus timeAxis/retention metadata while preserving existing extrema and score comparison contracts.
+
+### Exact-head verification
+- First candidate run #47796185538 exposed two ESLint failures in the touched panel: the existing release calendar `any` type and an existing raw anchor `<a href="/">`. Both were corrected without changing release logic: explicit `ReleaseCalendarPayload` shape and Next `Link`.
+- Latest exact HEAD: `9c8dfe478a5e721a722dd8297ea76120b4ac40d4`.
+- Node #47796463898, CodeQL #47796463914, Browser #47796463959 and Secret #47796463894 are RUNNING at this ledger update. The earlier lint failure is not treated as PASS; only this latest exact HEAD result can establish validation.
+- This remains branch-only. No Main merge, D1/SQLite write, provider call, Writer install or deployment. Actual recession API readback and 390/1440 Production UI are still unverified.
