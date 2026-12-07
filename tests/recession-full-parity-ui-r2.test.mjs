@@ -37,7 +37,8 @@ test("no source contract or missing value is fabricated while rendering parity i
  assert.match(panel,/const supplementalMeta:Record/);
  assert.match(panel,/const developmentCandidates=/);
  assert.match(panel,/return fmt\(row\?\.previousValue,unit\)/);
- assert.match(panel,/useStoredIndex<any>\('\/api\/release-calendar'\)/);
+ assert.match(panel,/type ReleaseCalendarPayload=/);
+ assert.match(panel,/useStoredIndex<ReleaseCalendarPayload>\('\/api\/release-calendar'\)/);
  assert.match(panel,/recessionReleaseInfo\(id,calendar,today\)/);
  assert.match(panel,/recessionReleaseInfo\(row.id,calendar,today\)/);
  assert.match(panel,/points=\{row\?\.trend\}/);
