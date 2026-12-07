@@ -54,7 +54,7 @@ test('fiscal E1-R4 replay keeps quarter-end null slots and never moves the finan
  const window=earningsRiskCalendarDisplayWindow(p,displayDay,
   p.riskTrend.map(row=>({date:row.date,score:row.score})),'1Y');
  assert.ok(window);
- assert.deepEqual(window.points,p.riskTrend.map(row=>({date:row.date,score:row.score})));
+ assert.deepEqual(window.points,p.riskTrend.filter(row=>Date.parse(row.date+'T00:00:00Z')>=oneYearStart).map(row=>({date:row.date,score:row.score})));
  assert.deepEqual(window.latestPoint,{date:'2026-06-30',score:p.score});
  assert.deepEqual(window.retentionSegments,[{
   from:{date:'2026-06-30',score:p.score},to:{date:displayDay,score:p.score},
@@ -112,5 +112,5 @@ test('active risk-only panel wires calendar display additively and preserves fis
  assert.match(panel,/const fiscalReconstruction=payload\?\.riskHistoryKind==="E1_R4_STORED_PERIOD_CURRENT_VINTAGE_NOT_PIT"/);
   assert.match(panel,/trend\.map\(x=>\(\{label:x.date,value:x.score\}\)\)/);
  assert.match(panel,/\?\{week:null,month:null,threeMonth:null,sixMonth:null,year:null\}/);
- assert.match(panel,/const ending=fiscalReconstruction\?payload\.riskFinancialPeriodEnd:payload\?\.asOfDate/);
+ assert.match(panel,/const ending=fiscalReconstruction\?payload\.riskFinancialPeriodEnd:payload\.asOfDate/);
 });
