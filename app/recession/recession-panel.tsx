@@ -14,7 +14,8 @@ import "../shared-risk-indicator-width-r1.css";
 import {RecessionFavoriteButton,RecessionFavoriteHeaderIcon} from "./recession-favorite-button";
 import {InflationMiniChart,type InflationMiniTrendPoint} from "../inflation/inflation-mini-chart";
 import {recessionReleaseInfo} from '../../lib/release-calendar.mjs';
-import {recessionVerifiedDisplayScore,recessionVerifiedDisplayTrend} from '../../lib/recession-stored-display-r4.mjs';
+import {recessionVerifiedDisplayScore,recessionVerifiedDisplayTrend,recessionCalendarDisplayWindow} from '../../lib/recession-stored-display-r4.mjs';
+import {useChartCalendarDay} from '../../hooks/use-chart-calendar-day';
 
 type ComponentRow={id:string;value:number|null;score:number|null;observationDate:string|null;weight:number;previousValue?:number|null;previousObservationDate?:string|null;trend?:InflationMiniTrendPoint[];nextReleaseDate?:string|null};
 type SupplementalRow={id:string;name:string|null;status:string;score:number|null;value:number|null;displayValue:string|null;unit:string|null;observationDate:string|null;source:string|null;previousValue?:number|null;previousObservationDate?:string|null;trend?:InflationMiniTrendPoint[];nextReleaseDate?:string|null;historyStatus?:string};
@@ -89,13 +90,16 @@ function ObservationDate({date,asOf}:{date?:string|null;asOf?:string|null}){
 function HelpTip({label,text}:{label:string;text:string}){return <ContentHelp label={label+' 도움말'}><HelpText copy={{meaning:text,reading:'원자료의 단위와 기준선, 관측일을 함께 확인하세요. 원자료의 상승·하락과 시장 평가 점수의 상승·하락은 서로 다를 수 있습니다.',note:'자료가 없거나 개발 중인 항목은 숫자를 표시하지 않습니다. 「—」는 0이 아닙니다.'}}/></ContentHelp>;}
 
 export default function RecessionPanel(){
- const {payload,loading}=useStoredIndex<Payload>('/api/recession-detail');
+ const {payload,loading,error}=useStoredIndex<Payload>('/api/recession-detail');
  const {payload:calendar}=useStoredIndex<any>('/api/release-calendar');
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const score=recessionVerifiedDisplayScore(payload);
  const trend=useMemo(()=>recessionVerifiedDisplayTrend(payload,score).slice(-13).map(p=>({date:p.label,score:p.value} satisfies MarketFearGreedChartPoint)),[payload,score]);
- const latest=trend.at(-1),latestPoint:MarketFearGreedChartValidPoint|null=latest?{date:latest.date,score:latest.score as number}:null;
- const axisLabels=new Map(trend.map(p=>[p.date,p.date.slice(5,7)])),axisTicks=trend.filter((_,i)=>i===0||i===trend.length-1||i%2===0).map(p=>p.date);
+ const calendarDay=useChartCalendarDay();
+ const calendarWindow=useMemo(()=>recessionCalendarDisplayWindow(payload,calendarDay??payload?.asOfDate??null,'1Y',Boolean(error)),[payload,calendarDay,error]);
+ const displayTrend:MarketFearGreedChartPoint[]=calendarWindow?.points??trend;
+ const latest=displayTrend.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score)),latestPoint:MarketFearGreedChartValidPoint|null=latest?{date:latest.date,score:latest.score as number}:null;
+ const axisLabels=new Map(displayTrend.map(p=>[p.date,p.date.slice(5,7)])),axisTicks=displayTrend.filter((_,i)=>i===0||i===displayTrend.length-1||i%2===0).map(p=>p.date);
  // Server-published, saved R13 comparisons only; no display-time recomputation.
  const scoreComparisonItems=[
   {label:"1주",value:payload?.scoreComparisons?.week??null},
@@ -112,7 +116,7 @@ export default function RecessionPanel(){
    <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI RECESSION R13" title="미국 경기침체" description="현재 개정 통계 기반 · 초기발표 자료 아님" dateLabel="데이터 기준일" date={dateLabel(payload?.asOfDate)} source=""/></div>
    <div className="fg-content-slot">
     <div className="fg-score-slot"><MarketScoreOrb score={loading||score===null?"—":score.toFixed(1)} state={loading?"확인 중":stage(score)} variant="hero" comparisonItems={scoreComparisonItems} comparisonAriaLabel="경기침체 방어점수 변화"/></div>
-    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart showExtrema data={trend} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} instanceKey="1Y" gradientId="recession-fill" formatTooltipLabel={dateLabel} emptyLabel={loading?"확인 중":"이력 없음"}/></div></div></MarketTrendFrame>
+    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart showExtrema={displayTrend.filter(point=>typeof point.score==='number'&&Number.isFinite(point.score)).length>=3} data={displayTrend} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} timeAxis={calendarWindow?.timeAxis} retentionSegments={calendarWindow?.retentionSegments} calendarAxisInspection={Boolean(calendarWindow)} instanceKey="1Y" gradientId="recession-fill" formatTooltipLabel={dateLabel} emptyLabel={loading?"확인 중":"이력 없음"}/></div></div></MarketTrendFrame>
    </div>
    <div className="fg-footer-slot"><div className="cnn-panel-note"><span>데이터 출처</span><strong>현재 개정 통계 · 경기침체 확률 아님</strong></div></div>
   </section>
