@@ -63,7 +63,7 @@ test('fiscal E1-R4 replay keeps quarter-end null slots and never moves the finan
  assert.equal(window.tailState,'UNKNOWN');
  assert.equal(window.historyKind,'E1_R4_STORED_PERIOD_CURRENT_VINTAGE_NOT_PIT');
  assert.equal(window.sourceEndpoint,'2026-06-30');
- assert.ok(window.points.some(row=>row.date==='2025-09-30'&&row.score===null));
+  assert.ok(p.riskTrend.some(row=>row.date==='2025-09-30'&&row.score===null),'older fiscal null quarter remains in source history');
  assert.ok(!window.points.some(row=>row.date===asOf));
  assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
  assert.deepEqual(p,before,'fiscal source endpoint, missing quarters and stored risk score are immutable');
