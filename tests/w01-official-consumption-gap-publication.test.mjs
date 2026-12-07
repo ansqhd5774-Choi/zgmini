@@ -141,6 +141,47 @@ test('official gap preserves last accepted score and real preceding boundary sep
  const rejected=projectOfficialConsumptionGapDisplay(p,asOf,a);assert.ok(rejected);assert.equal(rejected.lastAccepted,undefined);assert.equal(rejected.boundary,undefined);
 });
 
+
+test('current-vintage calendar window remains available when its last valid month precedes the accepted headline',()=>{
+ const b=partial(),d=b.domains.find(x=>x.id==='consumption');
+ d.consumptionDisplay=projectOfficialConsumptionGapDisplay(stagedPending(),asOf,acceptedBeforeGap());
+ const display=d.consumptionDisplay;
+ assert.equal(display.lastAccepted.date,'2026-09-01');
+ // A later current-vintage month can be PARTIAL while the separately accepted
+ // headline remains valid. The current-vintage chart must not require date equality.
+ const september=display.trend.find(point=>point.date==='2026-09-01');
+ assert.ok(september);
+ september.value=null;september.status='PARTIAL';
+ const validated=verifiedConsumptionGapDisplay(d,asOf);
+ assert.ok(validated);
+ assert.equal(validated.lastAccepted.date,'2026-09-01');
+ const sourceBefore=structuredClone(d);
+ const currentVintage=verifiedEconomicConsumptionChart(d,asOf,null);
+ assert.equal(currentVintage.findLast(point=>typeof point.score==='number')?.date,'2026-08-01');
+ assert.equal(currentVintage.at(-1).date,'2026-10-01');
+ assert.equal(currentVintage.at(-1).score,null);
+ const window=consumptionAcceptedDisplayWindow(d,asOf);
+ assert.ok(window,'different accepted and current-vintage dates must not suppress the calendar window');
+ assert.deepEqual(window.timeAxis.domain,[Date.parse('2025-12-04'),Date.parse(asOf)]);
+ assert.equal(window.timeAxis.ticks.at(-1),Date.parse(asOf));
+ assert.equal(window.latestPoint.date,'2026-08-01');
+ assert.equal(window.points.find(point=>point.date==='2026-09-01').score,null);
+ assert.equal(window.points.at(-1).date,'2026-10-01');
+ assert.equal(window.points.at(-1).score,null);
+ const tail=window.retentionSegments.at(-1);
+ assert.equal(tail.from.date,'2026-08-01');
+ assert.equal(tail.to.date,asOf);
+ assert.equal(tail.from.score,window.latestPoint.score);
+ assert.equal(tail.to.score,window.latestPoint.score);
+ assert.equal(tail.kind,'OFFICIAL_GAP_RETAINED');
+ assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+ // Neither the saved headline nor the original PARTIAL/current-vintage input changes.
+ assert.equal(verifiedEconomicConsumptionScore(d,asOf),null);
+ assert.equal(d.score,null);
+ assert.equal(b.overall.score,null);
+ assert.deepEqual(d,sourceBefore);
+});
+
 test('consumption current calendar window preserves official gap and separate retained geometry',()=>{
  const b=partial(),d=b.domains.find(x=>x.id==='consumption');
  d.consumptionDisplay=projectOfficialConsumptionGapDisplay(stagedPending(),asOf,acceptedBeforeGap());
