@@ -75,7 +75,7 @@ export default function CreditRiskPanel(){
  const today=kstTodayKey();
 
  return <>
-  <section className="cnn-reference-panel fg-card fg-shared-shell credit-risk-target-card" data-testid="credit-risk-detail-hero" data-market-state={loading?"loading":score===null?"unavailable":"ready"} aria-busy={loading}>
+  <section className="cnn-reference-panel fg-card fg-shared-shell credit-risk-target-card" data-chart-tail-state={calendarWindow?.tailState??"NOT_PROJECTED"} data-testid="credit-risk-detail-hero" data-market-state={loading?"loading":score===null?"unavailable":"ready"} aria-busy={loading}>
    <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI CREDIT RISK" title="미국 신용 위험" description="현재 개정 자료 기반 · 최초 발표 자료 아님" dateLabel="데이터 기준일" date={dateLabel(payload?.asOfDate)} source=""/></div>
    <div className="fg-content-slot">
     <div className="fg-score-slot"><MarketScoreOrb score={loading||score===null?"—":score.toFixed(1)} state={loading?"확인 중":stage(score)} variant="hero" comparisonItems={scoreComparisonItems} comparisonAriaLabel="신용 위험 방어점수 변화"/></div>
