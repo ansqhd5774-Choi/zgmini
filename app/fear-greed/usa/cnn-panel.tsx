@@ -516,6 +516,10 @@ function EtfMarketView({payload,displayDay,period,onPeriodChange,selector,showBr
   const data:EtfPublicPayload['history']=calendarWindow?.points??legacyData;
   const valid=data.flatMap(point=>typeof point.score==="number"?[{date:point.date,time:Date.parse(point.date),score:point.score}]:[]);
   const axis=buildChartAxisTicks(valid,period);
+  const retainedEnd=calendarWindow?.retentionSegments?.reduce((latest,segment)=>segment.to.date>latest?segment.to.date:latest,'')??'';
+  const axisTicks=retainedEnd&&!axis.ticks.includes(retainedEnd)?[...axis.ticks,retainedEnd]:axis.ticks;
+  const axisLabels=new Map(axis.labels);
+  if(retainedEnd&&!axisLabels.has(retainedEnd))axisLabels.set(retainedEnd,retainedEnd.slice(5).replace('-','.'));
   const stage=payload.score<25?"극단적 공포":payload.score<45?"공포":payload.score<=55?"중립":payload.score<=75?"탐욕":"극단적 탐욕";
   const prior=payload.history.at(-2)?.score;
   const dayDelta=typeof prior==="number"?payload.score-prior:null;
@@ -550,12 +554,10 @@ function EtfMarketView({payload,displayDay,period,onPeriodChange,selector,showBr
           showLatestPointTouchTooltip
           color={fearGreedStateColor(stage)}
           data={data}
-          axisTicks={axis.ticks}
-          axisLabels={axis.labels}
+          axisTicks={axisTicks}
+          axisLabels={axisLabels}
           latestPoint={calendarWindow?calendarWindow.latestPoint:valid.at(-1)??null}
-          timeAxis={calendarWindow?.timeAxis}
           retentionSegments={calendarWindow?.retentionSegments as import('../../market-fear-greed-chart').MarketRetentionSegment[]|undefined}
-          calendarAxisInspection={Boolean(calendarWindow)}
           instanceKey={payload.market+"-"+period}
           gradientId={`${payload.market}-fg-fill`}
           formatTooltipLabel={cnnUsMultiDayTooltipDate}
@@ -893,7 +895,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   // Invalid or mismatched market windows fail closed to an empty chart, never the
   // former union-row/connectNulls comparison that hid missing observations.
   const overlayRows=etfOnlyComparison?(calendarComparison?.rows??[]):[...comparisonRows.values()];
-  const overlay=comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={overlayRows} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(dailyPeriod).days} calendarTimeAxis={calendarComparison?.timeAxis} calendarRetentionBySeries={calendarComparison?.retentionBySeries} onInspectPoint={onInspectPoint}/></Suspense>:null;
+  const overlay=comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={overlayRows} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(dailyPeriod).days} calendarCategoryDisplayDay={calendarComparison?displayDay??undefined:undefined} calendarRetentionBySeries={calendarComparison?.retentionBySeries} onInspectPoint={onInspectPoint}/></Suspense>:null;
   const etfPayload=activeMarket==="nasdaq"&&nasdaqReady?nasdaqPayload:activeMarket==="dow"&&dowReady?dowPayload:activeMarket==="russell"&&russellReady?russellPayload:null;
   // Stable gauge: USA when selected; otherwise Nasdaq, Dow, then Russell.
   if(etfPayload)return <EtfMarketView payload={etfPayload} displayDay={displayDay} period={dailyPeriod} onPeriodChange={changePeriod} selector={selector} showBreadth={showBreadth} comparisonChart={overlay} onInspectPoint={onInspectPoint}/>;

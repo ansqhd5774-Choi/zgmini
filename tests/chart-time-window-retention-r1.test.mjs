@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildWindow,prepareSeries,projectWindow,periodDelta} from '../lib/chart-time-window-r1.mjs';
-import {hasChartRetention,validChartRetention,timeAxisInspectionRows,inspectTimeAxisPoint} from '../lib/chart-time-axis-retention-r1.mjs';
+import {hasChartRetention,validChartRetention,timeAxisInspectionRows,inspectTimeAxisPoint,validCategoricalChartRetention,hasCategoricalChartRetention,categoricalRetentionChartData} from '../lib/chart-time-axis-retention-r1.mjs';
 const day=d=>Date.parse(d),domain=[day('2025-12-06'),day('2026-12-06')];
 const segment={from:{date:'2026-09-01',score:41.5},to:{date:'2026-12-06',score:41.5},sourceAt:day('2026-09-01'),kind:'OFFICIAL_GAP_RETAINED'};
 const data=[{date:'2026-06-01',score:20},{date:'2026-09-01',score:41.5},{date:'2026-10-01',score:null}];
@@ -53,4 +53,20 @@ test('retention exclusion does not suppress actual points before rendered segmen
  assert.equal(inspectTimeAxisPoint(rows,domain,[segment],x('2026-12-05'),0,390)?.date,'2026-12-04');
  assert.equal(inspectTimeAxisPoint(rows,domain,[segment],x('2026-12-07'),0,390),null);
  assert.equal(inspectTimeAxisPoint(rows,domain,[segment],x('2026-12-10'),0,390)?.date,'2026-12-10');
+});
+
+test('categorical retention extends only display slots and never creates a score observation',()=>{
+ const points=[{date:'2026-12-04',score:41.5},{date:'2026-12-01',score:null}],before=structuredClone(points);
+ const held={from:{date:'2026-12-04',score:41.5},to:{date:'2026-12-07',score:41.5},sourceAt:day('2026-12-04'),kind:'UNVERIFIED_RETAINED'};
+ assert.equal(hasCategoricalChartRetention([held]),true);
+ assert.deepEqual(validCategoricalChartRetention([held]),[held]);
+ const rows=categoricalRetentionChartData(points,[held]);
+ assert.deepEqual(rows,[{date:'2026-12-01',score:null},{date:'2026-12-04',score:41.5},{date:'2026-12-07',score:null,displayOnly:true}]);
+ assert.deepEqual(points,before);
+ assert.equal(rows.filter(row=>typeof row.score==='number').length,1);
+ assert.equal(rows.at(-1).displayOnly,true);
+});
+test('categorical retention rejects invalid dates, changing score and unknown kind',()=>{
+ const good={from:{date:'2026-12-04',score:41.5},to:{date:'2026-12-07',score:41.5},sourceAt:day('2026-12-04'),kind:'UNVERIFIED_RETAINED'};
+ for(const bad of [{...good,to:{...good.to,date:'2026-02-30'}},{...good,to:{...good.to,score:42}},{...good,sourceAt:day('2026-12-05')},{...good,kind:'UNKNOWN'},{...good,to:{...good.to,date:'2026-12-03'}}])assert.deepEqual(validCategoricalChartRetention([bad]),[]);
 });
