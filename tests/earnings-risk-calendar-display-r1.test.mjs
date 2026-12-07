@@ -110,7 +110,7 @@ test('active risk-only panel wires calendar display additively and preserves fis
  assert.match(panel,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
  assert.match(panel,/retentionSegments=\{calendarWindow\?\.retentionSegments as import\("\.\.\/market-fear-greed-chart"\)\.MarketRetentionSegment\[\]\|undefined\}/);
  assert.match(panel,/const fiscalReconstruction=payload\?\.riskHistoryKind==="E1_R4_STORED_PERIOD_CURRENT_VINTAGE_NOT_PIT"/);
- assert.match(panel,/riskTrend\.map\(x=>\(\{label:x.date,value:x.score\}\)\)/);
+  assert.match(panel,/trend\.map\(x=>\(\{label:x.date,value:x.score\}\)\)/);
  assert.match(panel,/\?\{week:null,month:null,threeMonth:null,sixMonth:null,year:null\}/);
  assert.match(panel,/const ending=fiscalReconstruction\?payload\.riskFinancialPeriodEnd:payload\?\.asOfDate/);
 });
