@@ -1,4 +1,4 @@
-{
+export default {
   "version": 1,
   "observedAt": "2026-12-07T01:20:05.9969345Z",
   "tasks": [
@@ -32,4 +32,4 @@
     }
   ],
   "evidence": "Owner read-only Task action hash audit; legacy Korea/CNN, Native Core, configured GMH and local-only Breadth entrypoints traced 2026-12-07"
-}
+};

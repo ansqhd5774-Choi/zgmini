@@ -1,7 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import fs from 'node:fs';import {assembleRuntimeProviderEvidence as build,matchProviderTaskScope} from '../scripts/pc-writer/functional-provider-runtime.mjs';
+import {assembleRuntimeProviderEvidence as build,matchProviderTaskScope} from '../scripts/pc-writer/functional-provider-runtime.mjs';
+import scope from '../scripts/pc-writer/provider-task-scope-1980.mjs';
 import {summarizeFunctionalProviders} from '../lib/diagnostic-layer/functional-provider-counts.mjs';
-const tasks=JSON.parse(fs.readFileSync(new URL('../scripts/pc-writer/provider-task-scope-1980.json',import.meta.url))).tasks;
+const tasks=scope.tasks;
 const now=Date.parse('2026-12-07T01:00:00Z');
 test('only linked persisted collector success, not transport alone, becomes role evidence',()=>{
  const event={at:new Date(now-1000).toISOString(),job:'growth',status:'COMPLETE',providers:{'api.census.gov':{requests:1,statuses:{200:1}}}};
