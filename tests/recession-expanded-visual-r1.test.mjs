@@ -43,7 +43,7 @@ test("recession hero keeps stored 7+4 analysis and compact mobile footer without
  assert.match(panel,/const supplementalMeta:Record/);
  assert.match(panel,/const developmentCandidates=/);
  assert.match(panel,/useStoredIndex<Payload>\('\/api\/recession-detail'\)/);
- assert.match(panel,/MarketFearGreedChart showExtrema=\{displayTrend\.filter\(point=>typeof point\.score==='number'&&Number\.isFinite\(point\.score\)\)\.length>=3\} data=\{displayTrend\}/); // source points remain unchanged; calendar retention is separate metadata
+ assert.match(panel,/MarketFearGreedChart showExtrema data=\{displayTrend\}/);
  assert.match(panel,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
  assert.match(panel,/retentionSegments=\{calendarWindow\?\.retentionSegments\}/);
  assert.match(panel,/경기침체 확률 아님/);
