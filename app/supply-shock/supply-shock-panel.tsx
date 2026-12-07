@@ -1,5 +1,6 @@
 "use client";
 import {useStoredIndex} from '../../components/use-stored-index';
+import {useChartCalendarDay} from '../../hooks/use-chart-calendar-day';
 import {ContentHelp} from '../content-help';
 import {HelpText} from '../help-copy';
 
@@ -12,7 +13,7 @@ import {MarketTrendFrame} from "../market-trend-frame";
 import {MarketFearGreedChart,type MarketFearGreedChartPoint,type MarketFearGreedChartValidPoint} from "../market-fear-greed-chart";
 import {InflationMiniChart} from "../inflation/inflation-mini-chart";
 import {SupplyFavoriteButton,SupplyFavoriteHeaderIcon} from "./supply-favorite-button";
-import {supplyR10VerifiedDisplayScore,supplyR10VerifiedDisplayTrend} from '../../lib/supply-r10-stored-display-r4.mjs';
+import {supplyR10VerifiedDisplayScore,supplyR10VerifiedDisplayTrend,supplyShockCalendarDisplayWindow} from '../../lib/supply-r10-stored-display-r4.mjs';
 import "./supply-indicator-r2.css";
 import "../risk-last3-hero-parity-r2.css";
 import "../shared-risk-indicator-width-r1.css";
@@ -50,11 +51,14 @@ function releaseLabel(value?:string|null){return value&&Number.isFinite(Date.par
 function HelpTip({label,text}:{label:string;text:string}){return <ContentHelp label={label+' 도움말'}><HelpText copy={{meaning:text,reading:'원자료의 단위와 기준선, 관측일을 함께 확인하세요. 원자료의 상승·하락과 시장 평가 점수의 상승·하락은 서로 다를 수 있습니다.',note:'자료가 없거나 개발 중인 항목은 숫자를 표시하지 않습니다. 「—」는 0이 아닙니다.'}}/></ContentHelp>;}
 
 export default function SupplyShockPanel(){
- const {payload,loading}=useStoredIndex<Payload>('/api/supply-shock-detail');
+ const {payload,loading,error}=useStoredIndex<Payload>('/api/supply-shock-detail');
  const score=supplyR10VerifiedDisplayScore(payload);
  const trend=useMemo(()=>supplyR10VerifiedDisplayTrend(payload,score).map(p=>({date:p.label,score:p.value} satisfies MarketFearGreedChartPoint)),[payload,score]);
- const latest=trend.at(-1),latestPoint:MarketFearGreedChartValidPoint|null=latest?{date:latest.date,score:latest.score as number}:null;
- const axisTicks=trend.filter((_,i)=>i===0||i===trend.length-1||i%Math.max(1,Math.ceil((trend.length-1)/4))===0).map(p=>p.date),axisLabels=new Map(trend.map(p=>[p.date,p.date.slice(2,7).replace("-","/")]));
+ const calendarDay=useChartCalendarDay();
+ const calendarWindow=useMemo(()=>supplyShockCalendarDisplayWindow(payload,calendarDay??payload?.asOfDate??null,'1Y',Boolean(error)),[payload,calendarDay,error]);
+ const displayTrend:MarketFearGreedChartPoint[]=calendarWindow?.points??trend;
+ const latest=displayTrend.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score)),latestPoint:MarketFearGreedChartValidPoint|null=latest?{date:latest.date,score:latest.score as number}:null;
+ const axisTicks=displayTrend.filter((_,i)=>i===0||i===displayTrend.length-1||i%Math.max(1,Math.ceil((displayTrend.length-1)/4))===0).map(p=>p.date),axisLabels=new Map(displayTrend.map(p=>[p.date,p.date.slice(2,7).replace("-","/")]));
  // The public saved comparison object takes precedence, including intentional nulls.
  // Only if absent, reuse the existing saved-score delta reader; it rejects
  // missing anchors, interpolated weeks, and score/trend lineage mismatch.
@@ -68,11 +72,11 @@ export default function SupplyShockPanel(){
  ].map(item=>score===null||trend.length===0?{...item,value:null}:item);
  const rows=new Map((payload?.indicators??[]).map(x=>[x.id,x]));
  return <>
-  <section className="cnn-reference-panel fg-card fg-shared-shell supply-shock-target-card" data-testid="supply-shock-detail-hero" data-market-state={loading?"loading":score===null?"unavailable":"ready"} aria-busy={loading}>
+  <section className="cnn-reference-panel fg-card fg-shared-shell supply-shock-target-card" data-chart-tail-state={calendarWindow?.tailState??"NOT_PROJECTED"} data-testid="supply-shock-detail-hero" data-market-state={loading?"loading":score===null?"unavailable":"ready"} aria-busy={loading}>
    <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI SUPPLY SHOCK R10" title="미국 공급 충격" description="5개 평가 영역 · 높은 점수는 낮은 공급 충격 위험" dateLabel="공통 기준월" date={payload?.scoreObservationMonth??'—'} source={payload?.methodologyVersion??"SUPPLY_SHOCK_R10"}/></div>
    <div className="fg-content-slot">
     <div className="fg-score-slot"><MarketScoreOrb score={loading||score===null?"—":score.toFixed(1)} state={loading?"확인 중":stage(score)} variant="hero" comparisonItems={scoreComparisonItems} comparisonAriaLabel="공급 충격 안전점수 변화"/></div>
-    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart showExtrema data={trend} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} instanceKey="supply-shock-1y" gradientId="supply-shock-fill" formatTooltipLabel={dateLabel} emptyLabel={loading?"확인 중":"계산 가능한 최근 1년 이력 없음"}/></div></div></MarketTrendFrame>
+    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart showExtrema data={displayTrend} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} timeAxis={calendarWindow?.timeAxis} retentionSegments={calendarWindow?.retentionSegments as import("../market-fear-greed-chart").MarketRetentionSegment[]|undefined} calendarAxisInspection={Boolean(calendarWindow)} instanceKey="supply-shock-1y" gradientId="supply-shock-fill" formatTooltipLabel={dateLabel} emptyLabel={loading?"확인 중":"계산 가능한 최근 1년 이력 없음"}/></div></div></MarketTrendFrame>
    </div>
    <div className="fg-footer-slot"><div className="cnn-panel-note"><span>차트 원칙</span><strong>최근 1년 · 계산 가능한 실제 월간점수만 표시 · 임의 보간 없음</strong></div></div>
   </section>
