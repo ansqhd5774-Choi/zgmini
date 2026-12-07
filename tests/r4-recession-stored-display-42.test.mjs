@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {recessionVerifiedDisplayScore,recessionVerifiedDisplayTrend} from '../lib/recession-stored-display-r4.mjs';
+import {recessionVerifiedDisplayScore,recessionVerifiedDisplayTrend,recessionCalendarDisplayWindow} from '../lib/recession-stored-display-r4.mjs';
 
 const source=readFileSync(new URL('../app/recession/recession-panel.tsx',import.meta.url),'utf8');
 const base={status:'READY',score:53,asOfDate:'2026-11-17',
@@ -65,4 +65,53 @@ test('real RecessionPanel uses the verified score/curve gates and does not compu
   assert.match(source,/recessionVerifiedDisplayTrend\(payload,score\)/);
   assert.match(source,/MarketFearGreedChart showExtrema data=\{trend\}/);
   assert.doesNotMatch(source,/calculateRecession|providerFetch/);
+});
+
+
+test('R13 calendar window keeps the verified monthly observations and only projects an UNKNOWN dashed tail',()=>{
+  const payload=structuredClone(base),before=structuredClone(base);
+  const window=recessionCalendarDisplayWindow(payload,'2026-12-07','1Y');
+  assert.ok(window);
+  assert.deepEqual(window.points,[
+    {date:'2026-09-30',score:50},
+    {date:'2026-10-31',score:51},
+    {date:'2026-11-17',score:53},
+  ]);
+  assert.deepEqual(window.latestPoint,{date:'2026-11-17',score:53});
+  assert.deepEqual(window.retentionSegments,[{
+    from:{date:'2026-11-17',score:53},
+    to:{date:'2026-12-07',score:53},
+    sourceAt:Date.parse('2026-11-17T00:00:00Z'),
+    kind:'UNVERIFIED_RETAINED',
+  }]);
+  assert.equal(window.status,'UNVERIFIED_RETAINED');
+  assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+  assert.equal(window.timeAxis.domain[1],Date.parse('2026-12-07T00:00:00Z'));
+  assert.equal(window.mini.retainedDashed,true);
+  assert.deepEqual(payload,before,'the verified R13 payload and saved monthly history are immutable');
+});
+
+test('R13 calendar tail never verifies source availability and refuses unverified same-day score/history',()=>{
+  const failed=recessionCalendarDisplayWindow(base,'2026-12-07','1Y',true);
+  assert.ok(failed);
+  assert.equal(failed.status,'UNVERIFIED_RETAINED');
+  assert.equal(failed.retentionSegments[0].kind,'UNVERIFIED_RETAINED');
+  assert.deepEqual(failed.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+  for(const bad of [
+    {...base,trend:base.trend.slice(0,2)},
+    {...base,trend:[...base.trend.slice(0,2),{label:base.asOfDate,value:56}]},
+    {...base,status:'PARTIAL'},
+    {...base,methodologyVersion:'RECESSION_R12'},
+    {...base,asOfDate:'2026-02-30'},
+  ])assert.equal(recessionCalendarDisplayWindow(bad,'2026-12-07','1Y'),null);
+});
+
+test('RecessionPanel wires calendar display metadata without changing stored comparison provenance',()=>{
+  assert.match(source,/useChartCalendarDay\(\)/);
+  assert.match(source,/recessionCalendarDisplayWindow\(payload,calendarDay\?\?payload\?\.asOfDate\?\?null,'1Y',Boolean\(error\)\)/);
+  assert.match(source,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
+  assert.match(source,/retentionSegments=\{calendarWindow\?\.retentionSegments\}/);
+  assert.match(source,/calendarAxisInspection=\{Boolean\(calendarWindow\)\}/);
+  assert.match(source,/value:payload\?\.scoreComparisons\?\.week\?\?null/);
+  assert.match(source,/recessionVerifiedDisplayTrend\(payload,score\)/);
 });
