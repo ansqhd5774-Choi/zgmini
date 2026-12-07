@@ -9,24 +9,22 @@ const validDate=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(va
  &&Number.isFinite(Date.parse(value+'T00:00:00Z'))
  &&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 
-function summarizeProjection(projection){
- const trend=Array.isArray(projection?.trend)?projection.trend:[];
+function summarizePayload(payload){
+ const trend=Array.isArray(payload?.trend)?payload.trend:[];
  const last=trend.at(-1)??null;
- const comparisons=projection?.scoreComparisons&&typeof projection.scoreComparisons==='object'
+ const comparisons=payload?.scoreComparisons&&typeof payload.scoreComparisons==='object'
   ?Object.fromEntries(['week','month','threeMonth','sixMonth','year'].map(key=>[
-    key,projection.scoreComparisons[key]===null||finite(projection.scoreComparisons[key])
-     ?projection.scoreComparisons[key]:null
+    key,payload.scoreComparisons[key]===null||finite(payload.scoreComparisons[key])
+     ?payload.scoreComparisons[key]:null
    ])):null;
- const components=Array.isArray(projection?.components)?projection.components:[];
- const supplementals=Array.isArray(projection?.supplementals)?projection.supplementals:[];
+ const components=Array.isArray(payload?.components)?payload.components:[];
+ const supplementals=Array.isArray(payload?.supplementals)?payload.supplementals:[];
  return {
-  status:typeof projection?.status==='string'?projection.status:'UNKNOWN',
-  score:finite(projection?.score)?projection.score:null,
-  asOfDate:validDate(projection?.asOfDate)?projection.asOfDate:null,
-  methodologyVersion:typeof projection?.methodologyVersion==='string'?projection.methodologyVersion:null,
-  historyMode:typeof projection?.historyMode==='string'?projection.historyMode:null,
-  sourceVersion:typeof projection?.sourceVersion==='string'?projection.sourceVersion:null,
-  sourceStoredAt:finite(projection?.sourceStoredAt)?projection.sourceStoredAt:null,
+  status:typeof payload?.status==='string'?payload.status:'UNKNOWN',
+  score:finite(payload?.score)?payload.score:null,
+  asOfDate:validDate(payload?.asOfDate)?payload.asOfDate:null,
+  methodologyVersion:typeof payload?.methodologyVersion==='string'?payload.methodologyVersion:null,
+  historyMode:typeof payload?.historyMode==='string'?payload.historyMode:null,
   trend:{count:trend.length,firstDate:validDate(trend[0]?.label)?trend[0].label:null,
    lastDate:validDate(last?.label)?last.label:null,lastScore:finite(last?.value)?last.value:null},
   scoreComparisons:comparisons,
@@ -62,14 +60,22 @@ export function inspectRecessionStoredProjection(dataRoot,snapshotKey=SNAPSHOT_K
   if(!row)return {state:'SNAPSHOT_MISSING',rows:[{snapshotKey,dbBytes:dbStat.size}]};
   if(typeof row.body!=='string')return {state:'BODY_INVALID',rows:[{snapshotKey,storedAt:finite(row.stored_at)?row.stored_at:null}]};
   const body=JSON.parse(row.body);
-  const projection=body?.projection;
+  const projection=body?.projection,payload=body?.payload;
   if(!projection||typeof projection!=='object'||Array.isArray(projection))
-   return {state:'PROJECTION_MISSING',rows:[{snapshotKey,storedAt:finite(row.stored_at)?row.stored_at:null,
+   return {state:'PROJECTION_METADATA_MISSING',rows:[{snapshotKey,storedAt:finite(row.stored_at)?row.stored_at:null,
     bodySha256:createHash('sha256').update(row.body).digest('hex')}]};
+  const metadata={status:typeof projection.status==='string'?projection.status:'UNKNOWN',
+   sourceVersion:typeof projection.sourceVersion==='string'?projection.sourceVersion:null,
+   sourceStoredAt:finite(projection.sourceStoredAt)?projection.sourceStoredAt:null,
+   expectedSourceVersion:typeof projection.expectedSourceVersion==='string'?projection.expectedSourceVersion:null,
+   expectedSourceStoredAt:finite(projection.expectedSourceStoredAt)?projection.expectedSourceStoredAt:null,
+   builtAt:finite(projection.builtAt)?projection.builtAt:null,asOf:validDate(projection.asOf)?projection.asOf:null,
+   validUntil:finite(projection.validUntil)?projection.validUntil:null};
   return {state:'LOCAL_STORED_SNAPSHOT_READ',rows:[{
    snapshotKey,storedAt:finite(row.stored_at)?row.stored_at:null,dbBytes:dbStat.size,
    bodySha256:createHash('sha256').update(row.body).digest('hex'),
-   projection:summarizeProjection(projection),
+   projectionMetadata:metadata,
+   payload:payload&&typeof payload==='object'&&!Array.isArray(payload)?summarizePayload(payload):{state:'PAYLOAD_MISSING'},
   }]};
  }finally{db?.close();}
 }
