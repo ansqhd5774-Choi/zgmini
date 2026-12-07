@@ -1,5 +1,7 @@
 "use client";
+import Link from "next/link";
 import {useStoredIndex} from '../../components/use-stored-index';
+import {useChartCalendarDay} from '../../hooks/use-chart-calendar-day';
 import {ContentHelp} from '../content-help';
 import {HelpText} from '../help-copy';
 
@@ -12,7 +14,7 @@ import {MarketFearGreedChart,type MarketFearGreedChartPoint,type MarketFearGreed
 import {InflationMiniChart,type InflationMiniTrendPoint} from "../inflation/inflation-mini-chart";
 import {CreditFavoriteButton,CreditFavoriteHeaderIcon} from "./credit-favorite-button";
 import {creditReleaseInfo} from "./credit-release-calendar.mjs";
-import {creditVerifiedDisplayScore,creditVerifiedDisplayTrend} from '../../lib/credit-risk-stored-display-r4.mjs';
+import {creditVerifiedDisplayScore,creditVerifiedDisplayTrend,creditRiskCalendarDisplayWindow} from '../../lib/credit-risk-stored-display-r4.mjs';
 import "./credit-indicator-r2.css";
 import "../risk-liquidity-credit-mobile-parity-r3.css";
 import "./credit-hero-typography-r1.css";
@@ -54,11 +56,14 @@ function fmtValue(value:number|null|undefined,unit?:string|null){if(typeof value
 function HelpTip({label,text}:{label:string;text:string}){return <ContentHelp label={label+' 도움말'}><HelpText copy={{meaning:text,reading:'원자료의 단위와 기준선, 관측일을 함께 확인하세요. 원자료의 상승·하락과 시장 평가 점수의 상승·하락은 서로 다를 수 있습니다.',note:'자료가 없거나 개발 중인 항목은 숫자를 표시하지 않습니다. 「—」는 0이 아닙니다.'}}/></ContentHelp>;}
 
 export default function CreditRiskPanel(){
- const {payload,loading}=useStoredIndex<Payload>('/api/credit-risk-detail');
+ const {payload,loading,error}=useStoredIndex<Payload>('/api/credit-risk-detail');
  const score=creditVerifiedDisplayScore(payload);
  const trend=useMemo(()=>creditVerifiedDisplayTrend(payload,score).slice(-13).map(p=>({date:p.label,score:p.value} satisfies MarketFearGreedChartPoint)),[payload,score]);
- const latest=trend.at(-1),latestPoint:MarketFearGreedChartValidPoint|null=latest?{date:latest.date,score:latest.score as number}:null;
- const axisLabels=new Map(trend.map(p=>[p.date,p.date.slice(5,7)])),axisTicks=trend.filter((_,i)=>i===0||i===trend.length-1||i%2===0).map(p=>p.date);
+ const calendarDay=useChartCalendarDay();
+ const calendarWindow=useMemo(()=>creditRiskCalendarDisplayWindow(payload,calendarDay??payload?.asOfDate??null,'1Y',Boolean(error)),[payload,calendarDay,error]);
+ const displayTrend:MarketFearGreedChartPoint[]=calendarWindow?.points??trend;
+ const latest=displayTrend.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score)),latestPoint:MarketFearGreedChartValidPoint|null=latest?{date:latest.date,score:latest.score as number}:null;
+ const axisLabels=new Map(displayTrend.map(p=>[p.date,p.date.slice(5,7)])),axisTicks=displayTrend.filter((_,i)=>i===0||i===displayTrend.length-1||i%2===0).map(p=>p.date);
  const scoreComparisonItems=[
   {label:"1주",value:payload?.scoreComparisons?.week??null},
   {label:"1개월",value:payload?.scoreComparisons?.month??null},
@@ -70,11 +75,11 @@ export default function CreditRiskPanel(){
  const today=kstTodayKey();
 
  return <>
-  <section className="cnn-reference-panel fg-card fg-shared-shell credit-risk-target-card" data-testid="credit-risk-detail-hero" data-market-state={loading?"loading":score===null?"unavailable":"ready"} aria-busy={loading}>
+  <section className="cnn-reference-panel fg-card fg-shared-shell credit-risk-target-card" data-chart-tail-state={calendarWindow?.tailState??"NOT_PROJECTED"} data-testid="credit-risk-detail-hero" data-market-state={loading?"loading":score===null?"unavailable":"ready"} aria-busy={loading}>
    <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI CREDIT RISK" title="미국 신용 위험" description="현재 개정 자료 기반 · 최초 발표 자료 아님" dateLabel="데이터 기준일" date={dateLabel(payload?.asOfDate)} source=""/></div>
    <div className="fg-content-slot">
     <div className="fg-score-slot"><MarketScoreOrb score={loading||score===null?"—":score.toFixed(1)} state={loading?"확인 중":stage(score)} variant="hero" comparisonItems={scoreComparisonItems} comparisonAriaLabel="신용 위험 방어점수 변화"/></div>
-    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart showExtrema data={trend} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} instanceKey="stored-1y" gradientId="credit-risk-fill" formatTooltipLabel={dateLabel} emptyLabel={loading?"확인 중":"저장이력 없음"}/></div></div></MarketTrendFrame>
+    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart showExtrema data={displayTrend} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} timeAxis={calendarWindow?.timeAxis} retentionSegments={calendarWindow?.retentionSegments as import("../market-fear-greed-chart").MarketRetentionSegment[]|undefined} calendarAxisInspection={Boolean(calendarWindow)} instanceKey="stored-1y" gradientId="credit-risk-fill" formatTooltipLabel={dateLabel} emptyLabel={loading?"확인 중":"저장이력 없음"}/></div></div></MarketTrendFrame>
    </div>
    <div className="fg-footer-slot"><div className="cnn-panel-note"><span>차트 원칙</span><strong>최근 1년 현재 개정 자료 계산 · 당시 예측 성과 아님</strong></div></div>
   </section>
@@ -126,6 +131,6 @@ export default function CreditRiskPanel(){
     </article>)}
    </div>
   </section>
-  <a className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</a>
+  <Link className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</Link>
  </>;
 }
