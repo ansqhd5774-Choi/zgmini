@@ -3,14 +3,12 @@ import {lazy,Suspense,useContext} from 'react';
 import {CircleAlert} from 'lucide-react';
 import {useDashboardChartStartup} from '../hooks/use-dashboard-chart-startup';
 import type {ChartInspectionHandler} from "../components/chart-inspection-observer";
-import {hasChartRetention,hasCategoricalChartRetention} from '../lib/chart-time-axis-retention-r1.mjs';
+import {hasChartRetention} from '../lib/chart-time-axis-retention-r1.mjs';
 import {MarketChartAnimationContext} from './market-chart-animation-context';
 export {MarketChartAnimationContext} from './market-chart-animation-context';
 export type MarketFearGreedChartPoint = {
   date: string;
   score: number | null;
-  /** Internal category slot for display continuity only; never an observation. */
-  displayOnly?: boolean;
 };
 
 export type MarketFearGreedChartValidPoint = {
@@ -70,7 +68,7 @@ const Renderer=lazy(()=>import('./market-fear-greed-chart-renderer'));
 export function MarketFearGreedChart(props:MarketFearGreedChartProps){
  const animate=useContext(MarketChartAnimationContext);
  const ready=useDashboardChartStartup(!animate);
- if(!(hasChartRetention(props.timeAxis?.domain,props.retentionSegments)||(!props.timeAxis&&hasCategoricalChartRetention(props.retentionSegments)))&&(props.data.length===0||(!props.compact&&!props.showIsolatedPoints&&props.data.length===1)))return <div className="cnn-chart-empty"><CircleAlert size={18}/><span>{props.emptyLabel??'이력 없음'}</span></div>;
+ if(!hasChartRetention(props.timeAxis?.domain,props.retentionSegments)&&(props.data.length===0||(!props.compact&&!props.showIsolatedPoints&&props.data.length===1)))return <div className="cnn-chart-empty"><CircleAlert size={18}/><span>{props.emptyLabel??'이력 없음'}</span></div>;
  const placeholder=<div className="cnn-history-chart-hitbox"/>;
  return ready?<Suspense fallback={placeholder}><Renderer {...props}/></Suspense>:placeholder;
 }

@@ -3,7 +3,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import {fearGreedStateColor} from '../lib/fear-greed-state-color.mjs';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
-import {validChartRetention, inspectTimeAxisPoint, timeAxisInspectionRows,validCategoricalChartRetention,categoricalRetentionChartData} from '../lib/chart-time-axis-retention-r1.mjs';
+import {validChartRetention, inspectTimeAxisPoint, timeAxisInspectionRows} from '../lib/chart-time-axis-retention-r1.mjs';
 import {placeSectorHeldTooltip} from '../lib/sector-tooltip-position.mjs';
 import ChartExtremumPoint from '../components/chart-extremum-point';
 import ChartInspectionObserver,{type ChartInspectionHandler} from '../components/chart-inspection-observer';
@@ -109,9 +109,7 @@ export function MarketFearGreedChart({
   const dateAxis=axisDateOnly&&canInspect&&!compact;
   const [numericMouseDate,setNumericMouseDate]=useState<string|null>(null);
   const acceptedRetention=useMemo(()=>validChartRetention(timeAxis?.domain,retentionSegments),[timeAxis,retentionSegments]);
-  const acceptedCategoricalRetention=useMemo(()=>!timeAxis?validCategoricalChartRetention(retentionSegments):[],[timeAxis,retentionSegments]);
   const inspectionRows=useMemo(()=>numericInspection?timeAxisInspectionRows(data):[],[numericInspection,data]);
-  const chartData=timeAxis?data.map(point=>({...point,chartTime:Date.parse(point.date)})):acceptedCategoricalRetention.length?categoricalRetentionChartData(data,acceptedCategoricalRetention):data;
   // Recharts retains its raw touch tooltip state after touchend. Only a real
   // mouse movement may re-enable hover after a held touch is released.
   const [mouseHover,setMouseHover]=useState(false);
@@ -129,9 +127,8 @@ export function MarketFearGreedChart({
     const left=clip?Number(clip.getAttribute('x'))*scale:(mobileAxisRight?8:28);
     const width=clip?Number(clip.getAttribute('width'))*scale:bounds.width-left-(mobileAxisRight?34:14);
     if(numericInspection&&timeAxis)return inspectTimeAxisPoint(inspectionRows,timeAxis.domain,acceptedRetention,clientX,bounds.left+left,width) as MarketFearGreedChartPoint|null;
-    const index=clampedChartIndex(clientX,bounds.left+left,width,chartData.length);
-    const point=index===null?null:chartData[index];
-    return point?.displayOnly?null:point;
+    const index=clampedChartIndex(clientX,bounds.left+left,width,data.length);
+    return index===null?null:data[index];
   };
   const inspectTouch=(clientX:number,clientY:number,element:HTMLDivElement)=>{
     if(!onInspectPoint||!canInspect)return;
@@ -163,8 +160,9 @@ export function MarketFearGreedChart({
   const extrema=compact||!showExtrema?[]:chartExtrema(data.map(p=>({date:/^\d{8}$/.test(p.date)?`${p.date.slice(0,4)}-${p.date.slice(4,6)}-${p.date.slice(6,8)}`:p.date.slice(0,10),value:p.score})));
   const rangeByDate=new Map(observedRanges.map(row=>[row.date,row]));
   const chartX=(date:string)=>timeAxis?Date.parse(date):date;
+  const chartData=timeAxis?data.map(point=>({...point,chartTime:Date.parse(point.date)})):data;
 
-  if (!acceptedRetention.length&&!acceptedCategoricalRetention.length&&(data.length === 0 || (!compact && !showIsolatedPoints && data.length === 1))) {
+  if (!acceptedRetention.length&&(data.length === 0 || (!compact && !showIsolatedPoints && data.length === 1))) {
     return <div className="cnn-chart-empty"><CircleAlert size={18}/><span>{emptyLabel}</span></div>;
   }
 
@@ -316,7 +314,6 @@ export function MarketFearGreedChart({
         cursor={{ stroke: 'var(--zg-chart-crosshair,#aab2bc)', strokeDasharray: '3 4' }}
         content={({ active, payload: tooltipPayload, label: tooltipLabel }) => {
           if (touchReleased || touchInspecting || (dateAxis&&!mouseHover) || (numericInspection&&!numericMouseDate) || !active || !tooltipPayload?.length) return onInspectPoint&&!numericInspection&&!touchInspecting?<ChartInspectionObserver date={null} onInspectPoint={onInspectPoint}/>:null;
-          if(tooltipPayload[0]?.payload?.displayOnly)return null;
           const rawTooltipValue = tooltipPayload[0]?.value;
           const tooltipValue = typeof rawTooltipValue === 'number' && Number.isFinite(rawTooltipValue)
             ? rawTooltipValue
@@ -362,10 +359,6 @@ export function MarketFearGreedChart({
         ifOverflow="hidden"/>)}
       {acceptedRetention.map((segment,i)=><ReferenceLine key={`retention-${instanceKey}-${i}-${segment.to.date}`}
         segment={[{x:chartX(segment.from.date),y:segment.from.score},{x:chartX(segment.to.date),y:segment.to.score}]}
-        stroke={color} strokeWidth={2.2} strokeDasharray={segment.kind==='VERIFIED_HOLD'?undefined:'4 5'}
-        strokeOpacity={segment.kind==='VERIFIED_HOLD'?1:0.65} ifOverflow="hidden"/>)}
-      {!timeAxis&&acceptedCategoricalRetention.map((segment,i)=><ReferenceLine key={`categorical-retention-${instanceKey}-${i}-${segment.to.date}`}
-        segment={[{x:segment.from.date,y:segment.from.score},{x:segment.to.date,y:segment.to.score}]}
         stroke={color} strokeWidth={2.2} strokeDasharray={segment.kind==='VERIFIED_HOLD'?undefined:'4 5'}
         strokeOpacity={segment.kind==='VERIFIED_HOLD'?1:0.65} ifOverflow="hidden"/>)}
       {gapGuides.map(guide=><ReferenceLine key={`missing-guide-${guide.from.date}-${guide.to.date}`} segment={[{x:chartX(guide.from.date),y:guide.from.score},{x:chartX(guide.to.date),y:guide.to.score}]} stroke={color} strokeWidth={1.6} strokeDasharray="4 5" strokeOpacity={0.65} ifOverflow="hidden"/>)}

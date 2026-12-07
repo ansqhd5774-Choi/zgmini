@@ -101,10 +101,10 @@ export async function verifyEtfCalendar(browser,base){
     observed:[...root.querySelectorAll('path[data-market-calendar-observed]')].map(path=>({market:path.getAttribute('data-market-calendar-observed'),d:path.getAttribute('d')??''})),
     retained:[...root.querySelectorAll('path[data-market-calendar-retention]')].map(path=>({market:path.getAttribute('data-market-calendar-retention'),d:path.getAttribute('d')??''})),
    }));
-   const geometry=await multiRoot.locator('g[data-market-calendar-geometry="true"]').evaluate(node=>({categoryMode:node.getAttribute('data-category-mode'),xScale:node.getAttribute('data-x-scale'),yScale:node.getAttribute('data-y-scale'),observedSeries:Number(node.getAttribute('data-observed-series')),retentionSeries:Number(node.getAttribute('data-retention-series'))}));
-   const categoryMode=await multiRoot.getAttribute('data-market-calendar-category-mode');
-   assert.equal(categoryMode,'true','market comparison uses category slots, not elapsed calendar-time gaps');
-   assert.equal(geometry.xScale,'true','categorical X scale is available');
+   const geometry=await multiRoot.locator('g[data-market-calendar-geometry="true"]').evaluate(node=>({xScale:node.getAttribute('data-x-scale'),yScale:node.getAttribute('data-y-scale'),observedSeries:Number(node.getAttribute('data-observed-series')),retentionSeries:Number(node.getAttribute('data-retention-series')),scaleRange:node.getAttribute('data-scale-range')}));
+   const plotClip=await multiRoot.locator('[data-market-calendar-plot-clip] rect').evaluate(node=>({x:Number(node.getAttribute('x')),y:Number(node.getAttribute('y')),width:Number(node.getAttribute('width')),height:Number(node.getAttribute('height'))}));
+   assert.ok([plotClip.x,plotClip.y,plotClip.width,plotClip.height].every(Number.isFinite)&&plotClip.width>0&&plotClip.height>0,'custom market paths use finite Recharts plot-area clipping bounds');
+   assert.equal(geometry.xScale,'true','numeric X scale is available');
    assert.equal(geometry.yScale,'true','Y scale is available');
    assert.equal(geometry.observedSeries,2,'each selected ETF has observed geometry');
    assert.equal(geometry.retentionSeries,2,'each selected ETF has retained geometry');
@@ -143,19 +143,17 @@ export async function verifyEtfCalendar(browser,base){
      assert.ok(expected);
      const root=page.getByTestId(market+'-fear-greed-panel').locator('.cnn-history-chart-hitbox');
      await root.locator('svg.recharts-surface').first().waitFor({state:'visible',timeout:20000});
-     const tailDate=expected.retentionSegments.reduce((latest,segment)=>segment.to.date>latest?segment.to.date:latest,'')||expected.points.at(-1)?.date;
-     try{await page.waitForFunction(({market})=>{const root=document.querySelector('[data-testid="'+market+'-fear-greed-panel"] .cnn-history-chart-hitbox');return !!root?.querySelector('line.recharts-reference-line-line');},{market},{timeout:15000});}catch(error){
+     const labels=[...expected.timeAxis.labels.values()];
+     try{await page.waitForFunction(({labels,market})=>{const root=document.querySelector('[data-testid="'+market+'-fear-greed-panel"] .cnn-history-chart-hitbox');const ticks=[...root?.querySelectorAll('.recharts-cartesian-axis-tick-value')??[]].map(n=>n.textContent?.trim()).filter(text=>labels.includes(text));return ticks.length>1&&ticks.at(-1)===labels.at(-1)&&!!root?.querySelector('line.recharts-reference-line-line');},{labels,market},{timeout:15000});}catch(error){
       console.log('ETF_CALENDAR_DIAGNOSTIC '+JSON.stringify({width,market,period,expected:[...expected.timeAxis.labels.values()],actual:await root.evaluate(el=>({text:el.textContent,ticks:[...el.querySelectorAll('.recharts-cartesian-axis-tick-value')].map(n=>({text:n.textContent,x:n.getAttribute('x'),visibility:n.getAttribute('visibility')})),lines:[...el.querySelectorAll('line')].map(n=>({class:n.getAttribute('class'),x1:n.getAttribute('x1'),x2:n.getAttribute('x2'),y1:n.getAttribute('y1'),y2:n.getAttribute('y2')})),html:el.outerHTML.slice(0,2500)})),errors}));
       await page.screenshot({path:'artifacts/dashboard-history/etf-calendar-failure-'+width+'.png'}).catch(()=>{});
       throw error;
      }
      const geometry=await root.evaluate((el,labels)=>({ticks:[...el.querySelectorAll('.recharts-cartesian-axis-tick-value')].filter(n=>labels.includes(n.textContent?.trim())).map(n=>({x:Number(n.getAttribute('x')),text:n.textContent?.trim()})),lines:[...el.querySelectorAll('line.recharts-reference-line-line')].map(n=>({x1:Number(n.getAttribute('x1')),x2:Number(n.getAttribute('x2')),y1:Number(n.getAttribute('y1')),y2:Number(n.getAttribute('y2'))}))}),labels);
-     const chartRight=await root.locator('.recharts-cartesian-grid-horizontal line').first().getAttribute('x2');
-     const marker=await root.locator('.cnn-latest-point circle').getAttribute('cx');
-     const retained=geometry.lines.find(line=>Math.abs(line.x1-Number(marker))<2&&line.x2>line.x1&&Math.abs(line.y1-line.y2)<1);
-     assert.ok(retained,'flat hold starts at the actual latest-observation marker');
-     assert.ok(Number.isFinite(Number(chartRight))&&Math.abs(retained.x2-Number(chartRight))<10,'flat hold reaches the rightmost current-date category slot');
-     console.log('ETF_CALENDAR_BROWSER '+JSON.stringify({width,market,period,tailDate,retained,chartRight}));
+     const end=geometry.ticks.find(tick=>tick.text===labels.at(-1))?.x;
+     assert.ok(Number.isFinite(end),'final calendar label has finite SVG x coordinate');
+     assert.ok(geometry.lines.some(l=>Math.abs(l.x2-end)<2&&l.x2>l.x1&&Math.abs(l.y1-l.y2)<1),'flat retained line reaches current date');
+     console.log('ETF_CALENDAR_BROWSER '+JSON.stringify({width,market,period,geometry}));
     }
    }
    assert.deepEqual(errors,[]);
