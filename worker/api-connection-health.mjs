@@ -252,13 +252,22 @@ export function summarizeApiConnectionHealth(snapshot,now=Date.now()){
   items:items.slice(0,128)};
 }
 
-export async function readApiConnectionHealth(db,now=Date.now()){
+export async function readApiConnectionHealth(db,now=Date.now(),{includeFunctional=false}={}){
  const headers={'cache-control':'no-store','x-data-source':'STORED','x-content-type-options':'nosniff'};
  try{
   if(!db?.prepare)throw Error('NO_DB');
-  const row=await db.prepare("SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'")
-    .bind(API_CONNECTION_HEALTH_KEY).first();
+  const sql=includeFunctional
+   ? "WITH transport AS (SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current') SELECT body,(SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current') AS functional_body FROM transport"
+   : "SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'";
+  const statement=db.prepare(sql);
+  const row=await (includeFunctional?statement.bind(API_CONNECTION_HEALTH_KEY,FUNCTIONAL_CONNECTION_HEALTH_KEY):statement.bind(API_CONNECTION_HEALTH_KEY)).first();
   const summary=summarizeApiConnectionHealth(row?JSON.parse(row.body):null,now);
+  // A single stored read preserves independent Native observation freshness
+  // even when Legacy Korea replaces the transport row. No raw input is read.
+  if(includeFunctional)try{
+   const functional=summarizeFunctionalConnectionCounts(row?.functional_body?JSON.parse(row.functional_body):null,now);
+   if(functional)summary.functional=functional;
+  }catch{/* Malformed functional data must not hide the transport response. */}
   return Response.json(summary,{status:['SOURCE_UNAVAILABLE','INVALID_OBSERVATION','INVALID_ENDPOINT_EVIDENCE','ENDPOINT_EVIDENCE_MISMATCH','MONITORED_INVENTORY_UNVERIFIED','INVALID_MONITORED_EVIDENCE','MONITORED_INVENTORY_INCOMPLETE','INVALID_COMMUNICATION_PROJECTION'].includes(summary.reason)?503:200,headers});
  }catch{return Response.json({...UNKNOWN,reason:'SOURCE_UNAVAILABLE'},{status:503,headers});}
 }
@@ -266,7 +275,7 @@ export async function readApiConnectionHealth(db,now=Date.now()){
 
 // Public projection: explicit allowlist ONLY. Never serialize raw collector items,
 // provider names, endpoint fingerprints, schedules, errors or request-level times.
-export function publicApiConnectionSummary(internal){
+export function publicApiConnectionSummary(internal,now=Date.parse(internal?.checkedAt)){
  const integerOrNull=value=>Number.isSafeInteger(value)&&value>=0&&value<=128?value:null;
  // Historical HTTP host observations are not a verified roster of active API connections.
  // Do not show their warning/unknown counts as current API connection failures.
@@ -291,7 +300,7 @@ export function publicApiConnectionSummary(internal){
   unknown:trusted?integerOrNull(internal?.unknown):null,
   total:trusted?integerOrNull(internal?.total):null,
   api,http,
-  ...(trusted&&internal.functional?{functional:summarizeFunctionalConnectionCounts(internal.functional,Date.parse(internal.checkedAt))}:{}),
+  ...(trusted&&internal.functional?{functional:summarizeFunctionalConnectionCounts(internal.functional,now)}:{}),
   checkedAt:Number.isFinite(checked)?new Date(checked).toISOString():null,
  };
 }
@@ -299,19 +308,9 @@ export function publicApiConnectionSummary(internal){
 export async function readPublicApiConnectionHealth(db,now=Date.now()){
  const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','x-robots-tag':'noindex'};
  try{
-  const internal=await readApiConnectionHealth(db,now);
+  const internal=await readApiConnectionHealth(db,now,{includeFunctional:true});
   const value=await internal.json();
-  const summary=publicApiConnectionSummary(value);
-  // Legacy Korea still writes the transport row. Read the Native producer's
-  // aggregate-only row independently so that legitimate Legacy publication
-  // cannot erase or extend the lifetime of the functional observation.
-  try{
-   const row=await db.prepare("SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'")
-    .bind(FUNCTIONAL_CONNECTION_HEALTH_KEY).first();
-   const functional=summarizeFunctionalConnectionCounts(row?JSON.parse(row.body):null,now);
-   if(functional)summary.functional=functional;
-  }catch{/* Transport remains available when the independent aggregate is unavailable. */}
-  return Response.json(summary,{status:internal.status,headers});
+  return Response.json(publicApiConnectionSummary(value,now),{status:internal.status,headers});
  }catch{
   return Response.json(publicApiConnectionSummary(null),{status:503,headers});
  }
