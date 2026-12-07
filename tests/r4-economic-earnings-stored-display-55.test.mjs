@@ -180,6 +180,7 @@ test('E1-R5 thirteen-factor earnings calendar axis retains the valid KST assessm
  ];
  d.updatedAt='2026-11-16T17:30:00Z';
  const before=structuredClone(d);
+  const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
  const window=readyEconomicCalendarDisplayWindow(d,'2026-11-16','2026-12-07','1Y');
  assert.ok(window);
  assert.deepEqual(window.points,d.trend.map(row=>({date:row.label,score:row.value})));
