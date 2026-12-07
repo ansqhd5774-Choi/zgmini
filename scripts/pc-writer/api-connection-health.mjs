@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
-import {API_CONNECTION_HEALTH_KEY,MONITORED_CALENDAR_SOURCES,MONITORED_DIRECT_ENDPOINTS,summarizeFunctionalConnectionCounts} from '../../worker/api-connection-health.mjs';
+import {API_CONNECTION_HEALTH_KEY,FUNCTIONAL_CONNECTION_HEALTH_KEY,MONITORED_CALENDAR_SOURCES,MONITORED_DIRECT_ENDPOINTS,summarizeFunctionalConnectionCounts} from '../../worker/api-connection-health.mjs';
 import {summarizeFunctionalProviders} from '../../lib/diagnostic-layer/functional-provider-counts.mjs';
 import {buildRuntimeProviderEvidence} from './functional-provider-runtime.mjs';
 import {readProviderEndpointEvents,providerEndpointFingerprint} from './provider-endpoint-fingerprint.mjs';
@@ -442,6 +442,11 @@ export async function storeLocalApiConnectionHealth(core,base,now=Date.now(),{ru
   snapshot.diagnostics.functional={status:snapshot.functional?'VERIFIED':'INVENTORY_UNVERIFIED',
    taskScopeVerified:body.scope?.taskScopeVerified===true,unmappedHosts:body.scope?.unknownHosts?.length??null,
    evidenceRows:body.evidence?.length??0};
+  // Existing publisher sends all output rows. Only safe aggregates use this
+  // independent key; private evidence stays input-only on the PC.
+  await publicFeedStore(core).writeOutput(FUNCTIONAL_CONNECTION_HEALTH_KEY,snapshot.functional??null,now);
+  const aggregate=await publicFeedStore(core).readOutput(FUNCTIONAL_CONNECTION_HEALTH_KEY);
+  if(JSON.stringify(aggregate?.body)!==JSON.stringify(snapshot.functional??null))throw Error('FUNCTIONAL_OUTPUT_READBACK_FAILED');
  }catch(error){snapshot.diagnostics.functional={status:'UNAVAILABLE',code:error?.message==='FUNCTIONAL_INPUT_READBACK_FAILED'?'FUNCTIONAL_INPUT_READBACK_FAILED':'FUNCTIONAL_EVIDENCE_UNAVAILABLE'};}
  await publicFeedStore(core).writeOutput(API_CONNECTION_HEALTH_KEY,snapshot,now);
  const check=await publicFeedStore(core).readOutput(API_CONNECTION_HEALTH_KEY);

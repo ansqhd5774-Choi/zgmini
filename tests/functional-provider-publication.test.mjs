@@ -23,3 +23,16 @@ test('evidence adapter failure leaves transport output available and records onl
  const response=await(await readPublicApiConnectionHealth(db,now)).json();
  assert.equal(response.functional,undefined);assert.equal(JSON.stringify(local).includes('SECRET'),false);
 }));
+test('Legacy transport replacement preserves Native aggregates without refreshing their observation',async()=>environment(async(db,home)=>{
+ await storeLocalApiConnectionHealth(db,home,now,{runtimeEvidence:async()=>fixture()});
+ const store=publicFeedStore(db),legacy=(await store.readOutput('api-connection-health')).body;
+ delete legacy.functional;delete legacy.diagnostics.functional;
+ await store.writeOutput('api-connection-health',legacy,now+1000);
+ const response=await(await readPublicApiConnectionHealth(db,now+1000)).json();
+ assert.equal(response.functional.api.normal,1);assert.equal(response.functional.observedAt,new Date(now).toISOString());
+ const stale=await(await readPublicApiConnectionHealth(db,now+2*3600000+1)).json();
+ assert.equal(stale.functional,undefined);
+ await store.writeOutput('functional-connection-health-v1',{...response.functional,hosts:['private.example']},now);
+ const privateBearing=await(await readPublicApiConnectionHealth(db,now+1000)).json();
+ assert.equal(JSON.stringify(privateBearing).includes('private.example'),false);
+}));
