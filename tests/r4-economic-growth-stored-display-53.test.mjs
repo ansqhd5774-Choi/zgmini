@@ -151,7 +151,7 @@ test('G16 24/24 growth uses the existing READY calendar adapter and preserves it
  assert.equal(window.status,'UNVERIFIED_RETAINED');
  assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
  assert.deepEqual(p,before,'24 approved factor scores, history, W2 weights and vintage remain unchanged');
- assert.match(source,/const readyCalendarWindow=useMemo\(\(\)=>readyEconomicCalendarDisplayWindow\(domain,payload\?\.asOfDate,calendarDay\?\?payload\?\.asOfDate,["']1Y["'],Boolean\(error\),liquidityDiagnostic\)/);
+assert.ok(source.includes('const readyCalendarWindow=useMemo(()=>isEconomicCalendarReadyId(id)?readyEconomicCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error),liquidityDiagnostic):null'));
  assert.ok(source.includes('isEconomicCalendarReadyId(id)?readyEconomicCalendarDisplayWindow'));
  assert.match(source,/id==="growth"\?growthChart/);
 });

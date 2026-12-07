@@ -231,6 +231,6 @@ test('SEC R54 calendar axis keeps the last actual monthly report and never conve
  assert.equal(window.points.some(row=>row.date==='2026-11-17'||row.date==='2026-12-07'),false);
  assert.deepEqual(domain,before,'the four weighted SEC monthly factors, source month and real saved trend are immutable');
  const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
- assert.match(panel,/const readyCalendarWindow=useMemo\(\(\)=>readyEconomicCalendarDisplayWindow\(domain,payload\?\.asOfDate,calendarDay\?\?payload\?\.asOfDate,["']1Y["'],Boolean\(error\),liquidityDiagnostic\)/);
+assert.ok(panel.includes('const readyCalendarWindow=useMemo(()=>isEconomicCalendarReadyId(id)?readyEconomicCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error),liquidityDiagnostic):null'));
  assert.match(panel,/id==="fundFlows"\?fundFlowChart/);
 });

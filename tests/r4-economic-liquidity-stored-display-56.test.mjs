@@ -238,6 +238,6 @@ test('ACTIVE D3 liquidity calendar axis preserves the exact six-factor score and
  assert.deepEqual(f.domain.indicators.map(row=>row.asOfDate),['2026-10-17','2026-09-01','2026-10-17','2026-10-17']);
  assert.deepEqual(f.domain,before,'six-factor aggregate, four public rows and mixed observation dates are immutable');
  const ui=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
- assert.match(ui,/const readyCalendarWindow=useMemo\(\(\)=>readyEconomicCalendarDisplayWindow\(domain,payload\?\.asOfDate,calendarDay\?\?payload\?\.asOfDate,["']1Y["'],Boolean\(error\),liquidityDiagnostic\)/);
+assert.ok(ui.includes('const readyCalendarWindow=useMemo(()=>isEconomicCalendarReadyId(id)?readyEconomicCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error),liquidityDiagnostic):null'));
  assert.match(ui,/id==="liquidity"\?liquidityChart/);
 });
