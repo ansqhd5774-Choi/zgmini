@@ -103,7 +103,10 @@ test('R10 calendar display preserves the final common-month score and adds only 
  const p=base(),before=structuredClone(p);
  const window=supplyShockCalendarDisplayWindow(p,'2026-12-07','1Y');
  assert.ok(window);
- assert.deepEqual(window.points,supplyR10VerifiedDisplayTrend(p,65).map(row=>({date:row.label,score:row.value})));
+ const oneYearStart=Date.parse('2025-12-07T00:00:00Z');
+ assert.deepEqual(window.points,supplyR10VerifiedDisplayTrend(p,65)
+  .filter(row=>Date.parse(row.label+'T00:00:00Z')>=oneYearStart)
+  .map(row=>({date:row.label,score:row.value})));
  assert.deepEqual(window.latestPoint,supplyR10VerifiedDisplayTrend(p,65).at(-1)?{date:supplyR10VerifiedDisplayTrend(p,65).at(-1).label,score:65}:null);
  assert.deepEqual(window.retentionSegments,[{
   from:{date:'2026-08-01',score:65},
