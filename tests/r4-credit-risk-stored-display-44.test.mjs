@@ -66,6 +66,7 @@ test('source CreditRiskPanel wires verified source score, trend and comparisons;
  assert.match(src,/MarketFearGreedChart showExtrema data=\{displayTrend\}/);
  assert.match(src,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
  assert.match(src,/retentionSegments=\{calendarWindow\?\.retentionSegments as import\("\.\.\/market-fear-greed-chart"\)\.MarketRetentionSegment\[\]\|undefined\}/);
+ assert.match(src,/data-chart-tail-state=\{calendarWindow\?\.tailState\?\?"NOT_PROJECTED"\}/);
  assert.match(src,/score===null\?\{\.\.\.item,value:null\}:item/);
  assert.match(src,/const order=\["hyCmdi","igCmdi","totalCmdi","bondVolatility"/);
  assert.doesNotMatch(src,/fetch\([^\n]*\/api\/collect/);
@@ -99,6 +100,7 @@ test('credit R1 never promotes UNKNOWN/SOURCE_FAILED retention or creates a curr
  const failed=creditRiskCalendarDisplayWindow(base,'2026-12-07','1Y',true);
  assert.ok(failed);
  assert.equal(failed.status,'UNVERIFIED_RETAINED');
+ assert.equal(failed.tailState,'SOURCE_FAILED');
  assert.equal(failed.retentionSegments[0].kind,'UNVERIFIED_RETAINED');
  assert.deepEqual(failed.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
  for(const bad of [
