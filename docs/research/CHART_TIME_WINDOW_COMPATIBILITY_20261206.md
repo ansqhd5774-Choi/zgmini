@@ -110,3 +110,48 @@
 - tests/etf-market-calendar-display-r1.test.mjs
 - tests/multi-market-calendar-display-r1.test.mjs
 - tests/korea-rev7-display-day-r4.test.mjs
+
+
+## 9. 2026-12-07 execution evidence ledger refresh
+
+This section supersedes stale HEAD/count snapshots elsewhere in this research note. It does not change the 30-group scope or silently promote source/fixture evidence to Production completion.
+
+### Current source references
+- Current main: `cfec773df58ecda97bef2e8a316a17c9595e3e96`.
+- Current working branch: `codex/controller-ops-chart-time-window-2028`.
+- Current branch exact HEAD at ledger refresh: `9c083f1564d1d7c10de1d1e9391a596178f9b1a0`.
+- PR #2029: OPEN / DRAFT; its base is stale and the branch is diverged (96 commits ahead / 6 behind, 43 changed files at this observation). Do not merge the whole PR as a single bounded change.
+- The out-of-plan RATE_R3 delta was removed from the branch: `lib/economic-ready-calendar-display-r1.mjs` restored to pre-rate blob `b10e28aa36ac5fc0bc1224ea72cdfb6d35970d37`; the self-authored `tests/economic-rate-calendar-display-2028.test.mjs` file was deleted. No force-push/reset, main merge, deployment or production write.
+
+### Denominator A — 30 analytical groups
+The canonical row states remain **1 VERIFIED / 19 PARTIAL / 10 PENDING** as defined in section 3. This is a compatibility-state count, not completed production content.
+
+Important prior acceptance boundary:
+- Economic Inflation group 01's existing V2 scoring/content implementation remains user-accepted DONE under W01 #1832. Do not reopen that accepted scoring/Writer/DB work. Its #2028 calendar-axis/current-display proof is a separate check and must not invalidate the user's prior acceptance.
+- Economic Employment's prior R54 READY score path remains operationally accepted; #2028 date-window proof is separate.
+- Economic Rates is a preserve-existing-contract row; the independent RATE_R3 change was outside the approved execution plan and has been removed.
+- Risk Inflation R2 group 22 is the single special VERIFIED contract. It is not the same content as economic Inflation group 01 and is not generic flat carry.
+
+### Denominator B — 12 bounded execution units from the 2026-12-07 execution queue
+
+| Unit | Scope | Latest evidence | Status | Remaining proof |
+|---:|---|---|---|---|
+| 1 | Market breadth | PR #2061 merged to Main at `c1bc19c69e95439bc5d25fea7683195251bc50c6` | SOURCE MERGED | Git Integration deployment and actual API + PC/mobile detail readback |
+| 2 | Asset bubble | Existing R10 status probe PASS but SUMMARY_ONLY; current-Main Cloudflare read-only request #6323 returned PASS SUMMARY_ONLY twice | EVIDENCE LIMITED | Exact active Deployment/Version and D1 key `detail:asset-bubble:v1` stored_at/sourceVersion readback. Existing status probe is local Writer checkpoint only and explicitly does not read SQLite/D1; no supported exact-key readback operation was found |
+| 3 | Economic credit | CREDIT_R2 asynchronous-history display adapter change and two regressions on branch; Node #47792828759 PASS (6,458 total / 6,448 pass / 0 fail / 7 skip / 3 todo); CodeQL #47792828645 PASS; Secret #47792828721 PASS | SOURCE + CI PASS | Browser UI #47792828702 failed at unrelated common connection-state assertion API_ONLY vs MATCH; production readonly job skipped; actual credit API/390/1440 UI remains unverified; do not merge broad PR #2029 |
+| 4 | Economic consumption | Commit #2028 `cde45918c61f8c9fde4f556c17ebdaeec278a1bf` separates accepted Sep-01 headline from CURRENT_VINTAGE_ONLY history; `fc5e1cdbf96ce4d7445013d6726df1231b8ff00c` extends fixture for accepted Sep-01/current curve ending Aug-01. Node #47775897453 PASS; consumption-specific local browser fixture in #47775897446 passed before its separate common Production-assets failure. Exact later branch Node #47792828759 also PASS | SOURCE + FIXTURE/CI PARTIAL | Branch-only; Main/Production not updated. New approved read-only PC R5 checkpoint/event readback #6324 is OPEN/RUNNING, no result yet. Reconcile accepted/pending/local current/day with the last collection event, then prove deployed API and 390/1440 actual display. Preserve official Oct-2025 null, PARTIAL headline null, no imputation/reweight/TTL changes |
+| 5 | Recession | No new execution evidence in this refresh | NOT STARTED | Use existing route/source/calendar/PC/publication lineage |
+| 6 | Credit risk | No new execution evidence in this refresh | NOT STARTED | Active factor history, rights and mini-chart payload |
+| 7 | Supply shock | No new execution evidence in this refresh | NOT STARTED | R10 vs diagnostics8 method/source separation |
+| 8 | Economic growth (24 mini-series) | No new execution evidence in this refresh | NOT STARTED | 24 active factors' dates/counts/last values and real mini charts |
+| 9 | Earnings (13 mini-series) | No new execution evidence in this refresh | NOT STARTED | 13 active factors' dates/counts/last values and real mini charts |
+| 10 | Liquidity (4 mini-series) | No new execution evidence in this refresh | NOT STARTED | Four active factors' cadence/history/mini charts |
+| 11 | Fund flow | No new execution evidence in this refresh | NOT STARTED | SEC report period vs release/collection/publication dates |
+| 12 | Earnings recession | No new execution evidence in this refresh | NOT STARTED | Latest available fiscal quarter, stored evaluation and exact comparison endpoint |
+
+### Separate status meanings
+- The 30-group compatibility states (VERIFIED/PARTIAL/PENDING) do not replace the 12-unit work queue.
+- Existing feature acceptance (e.g., economic Inflation and Employment) is retained separately from #2028 additional date-window work.
+- A source merge, Node CI, CodeQL, Secret Scan or mocked browser fixture is not Production completion.
+- #2028 actual user-visible end-to-end Production completions at this refresh: **0**. Unit 1 is Main-merged but not production-proven; units 3–4 have source/CI or fixture progress only.
+- The open read-only PC request #6324 uses the pre-existing `pc-independent-research` operation and the exact historical read-only script from source SHA `8be0d3b3c72814b4567c02d327c1a8df744357cc`; it reads SQLite read-only plus approved local checkpoint/ledger/event files, makes no provider call or write. Request ID: `pc-20281207-consumption-r5-readback-01`. Do not resubmit while open.
