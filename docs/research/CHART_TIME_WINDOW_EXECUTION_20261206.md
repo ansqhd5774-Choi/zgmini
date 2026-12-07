@@ -124,3 +124,56 @@ The 30 analytical-group inventory and the 12 bounded execution units are differe
 - Initial exact-head #47796185538 Lint revealed two touched-panel errors (no-explicit-any on release calendar and raw <a href="/>"). Fixed by an explicit ReleaseCalendarPayload type and Next.js Link; did not suppress lint rules.
 - Latest exact source HEAD: 9c8dfe478a5e721a722dd8297ea76120b4ac40d4. Node #47796463898, CodeQL #47796463914, Browser #47796463959 and Secret #47796463894 are RUNNING. Production-readonly job is skipped in the existing Browser workflow.
 - Unit 5 remains SOURCE_CANDIDATE / CI_RUNNING, not merged or Production-complete. Main and Production are unchanged; no provider calls, DB/D1 writes, Writer install, formula/weight change or schedule change.
+
+## 8. Final exact-head execution register — 2026-12-07
+
+This section supersedes earlier 12-unit statuses marked NOT STARTED / CI_RUNNING. The canonical 30-group compatibility row states remain in CHART_TIME_WINDOW_COMPATIBILITY_20261206.md; do not merge the two denominators.
+
+### Exact tested HEAD and CI
+- Tested source HEAD: fca23d26cce574db27fb490e8612b3414a77db6b.
+- Main: cfec773df58ecda97bef2e8a316a17c9595e3e96.
+- Node #47810936228: PASS, 6,478 / 6,478 pass / 0 fail / 7 skip / 3 todo.
+- CodeQL #47810936243: PASS.
+- Secret Scan #47810936287: FAIL, one redacted Gitleaks finding; path/line/commit not available, origin unknown. No suppression/allowlist or rule removal.
+- Browser UI #47810936217: FAIL at shared production-assets-network-r1.mjs:128 API/HTTP status assertion. 30/32 steps succeeded; w06-production-readonly job was SKIPPED.
+- At 390px and 1440px, shared API/HTTP aggregate was API 13/14 normal and HTTP 29/31 normal; popup status API_ONLY, test expected MATCH. Tested routes' first-party JS had 404=0, failed=0, pageErrors=0. This is the shared connection-status gate, not proof chart adapters failed.
+- These checks are source CI, static security analysis and a mixed mocked/readonly UI workflow. They do not prove the 12 features' live D1/SQLite/API/UI end-to-end acceptance.
+
+### 12 execution units — refreshed
+| # | Unit | Latest evidence | State |
+|---:|---|---|---|
+| 1 | Market breadth | PR #2061 merged Main; actual deployment/API/mobile evidence missing | SOURCE_MERGED / PROD_PENDING |
+| 2 | Asset bubble | #6287 and #6323 only SUMMARY_ONLY; exact detail:asset-bubble:v1 D1 readback unsupported | EVIDENCE_LIMITED |
+| 3 | Economic credit R2 | Calendar adapter + regressions; exact-head Node/CodeQL PASS | SOURCE_CANDIDATE / PROD_PENDING |
+| 4 | Consumption R5 | Accepted headline/current-vintage separation + fixture; Node PASS. PC request #6324 still OPEN/no reply | SOURCE_CANDIDATE / READBACK_PENDING |
+| 5 | Recession R13 | Monthly stored trend retained; UNKNOWN dashed calendar tail; comparisons unchanged; Node PASS | SOURCE_CANDIDATE / PROD_PENDING |
+| 6 | Credit risk R1 | Verified matched current score + actual history; UNKNOWN tail; seven genuine mini-series kept, aggregate bond/NFCI without raw histories remain empty; Node PASS | SOURCE_CANDIDATE / PROD_PENDING |
+| 7 | Supply shock R10 | Approved R10 only; distinct from R9 diagnostics8; score/history + five mini-series source constraints retained; Node PASS | SOURCE_CANDIDATE / PROD_PENDING |
+| 8 | Economic growth G16 24 | Existing Main 24/24 gate, weighted score and mini-history implementation reused; regression passes | EXISTING_SOURCE / PROD_READBACK_PENDING |
+| 9 | Economic earnings E1-R5 | Existing stored factor/chart contract and common READY calendar route; regression passes | EXISTING_SOURCE / PROD_READBACK_PENDING |
+| 10 | Liquidity D3 | Existing six-factor aggregate, four public source histories and mixed observation dates preserved; regression passes | EXISTING_SOURCE / PROD_READBACK_PENDING |
+| 11 | Fund flow SEC R54 | Existing four-factor monthly report history and retrieval-vs-observation boundary preserved; regression passes | EXISTING_SOURCE / PROD_READBACK_PENDING |
+| 12 | Earnings recession E1-R4/R5 | Separate risk-only fiscal/current assessment history preserved; no fiscal endpoint shifted to evaluation day; regression passes | SOURCE_CANDIDATE / PROD_PENDING |
+
+### Verification details kept immutable
+- No chart adapter created a numeric observation from the UNKNOWN tail. The real last observed point remains at its source date; period comparisons remain null unless existing approved endpoints support them.
+- R13 Sahm Gap remains calculated inside the approved monthly unemployment/R13 model, not invented as an independent provider.
+- CREDIT_RISK_DIAGNOSTIC_R1 keeps seven real stored mini histories and two source-backed missing states; no synthetic series.
+- SUPPLY_SHOCK_R10 G/E/O/P/I and diagnostics8/R9 remain different methods; no cross-version promotion.
+- GROWTH_R2 G16 requires all 24 approved feature IDs and existing W2 weights; no old D2 fallback.
+- Fund flow keeps monthly SEC observations distinct from retrieval/publication timestamps; earnings recession preserves fiscal quarter-end gaps.
+- Economic Inflation V2 and Employment R54 previous user acceptance is unchanged. Rates remain preserve-existing-contract only; out-of-plan rate change is reverted.
+
+### Current branch and blocked evidence boundaries
+- PR #2029 OPEN/DRAFT; branch compare at exact source HEAD: 159 ahead / 6 behind Main, 62 changed files. Do not merge this broad PR as a single unit.
+- Current read-only consumption request #6324 (pc-20281207-consumption-r5-readback-01) remains OPEN/no result. Do not re-submit.
+- Existing status/deployment probe for asset bubble cannot read the exact D1 key; no arbitrary SQL or direct DB fetch.
+- Actual #2028 end-to-end Production completion: 0/12.
+- No Main merge, Cloudflare deploy, provider call, Writer installation, D1/SQLite write, schedule/TTL/methodology/weight changes in this execution refresh.
+
+### Next actions
+1. Recover the already-open #6324 readonly result; compare it only against 2026-12-04 known checkpoint and do not repeat.
+2. Investigate the shared API_ONLY vs MATCH connection gate under its own common owner; do not change chart-specific source to bypass it.
+3. Use approved existing read-only Production routes to verify unit-specific stored projection, API and 390/1440 rendering.
+4. Split the broad PR into bounded units before any Main merge; do not merge/rebase/force-push the whole PR.
+5. Keep #2028 open until deployment and actual Production evidence exist for required rows; do not turn CI/local fixture passes into Production DONE.
