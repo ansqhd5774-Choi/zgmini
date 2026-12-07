@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {useMemo} from "react";
 import {useStoredIndex} from "../../components/use-stored-index";
 import {useChartCalendarDay} from "../../hooks/use-chart-calendar-day";
@@ -563,6 +564,6 @@ export default function EarningsRiskOnlyPanel(){
      </article>}</div>
     <p className="earnings-r2-cost-footnote">BLS 저장 관측값은 수집 당시의 자료로, 잠정 추정치나 위험 점수가 아닙니다. 같은 시계열의 상승률과 지수를 각각 표시한 항목은 별도의 독립 근거로 계산하지 않습니다. BEA 기업이익 변화율은 일반 전년비 성장률과 다른 대칭 변화율이며, BEA 비금융기업 단위이익은 달러/실질 부가가치 단위로 표시합니다. Census QFR 제조업 세후이익률은 계절조정 전 비율(%)이며 전 분기 대비 차이는 %p입니다. 모두 저장 당시 개정분이며 진단 점수에는 반영하지 않습니다. {mfgReady?"제조업 기업이익은 재고평가 조정분의 일반 전년비 증가율이며, 금액은 십억 달러·계절조정 연율(SAAR)입니다.":""}</p>
   </section>
-  <a className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</a>
+  <Link className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</Link>
  </>;
 }
