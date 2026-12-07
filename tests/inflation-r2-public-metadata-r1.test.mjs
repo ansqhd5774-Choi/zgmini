@@ -77,3 +77,30 @@ test('partial historical metadata survives only the inflation display projection
   assert.deepEqual(projected.trend,trend);
  }
 });
+
+import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
+test('approved inflation display comparisons use calendar endpoints, not uncertified tail',()=>{
+ const asOfDate='2026-12-05',day='2025-12-05',week='2026-11-28';
+ const trend=[{label:day,value:null},{label:week,value:null},{label:asOfDate,value:50}];
+ const indicators=Object.entries(INFLATION30_WEIGHTS).map(([id,w])=>({id,weight:w/100,score:50,status:'READY',observationDate:asOfDate}));
+ const inflationBackcast={historyMode:'CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT',policy:INFLATION30_BACKCAST_POLICY,lookAheadSafe:false,methodologyVersion:'CM_INFLATION_30_V2',asOfDate,calculatedAt:asOfDate+'T12:00:00.000Z',points:[{label:day,value:40,coverage:99,missingFactors:['28']},{label:week,value:45,coverage:100,missingFactors:[]}]};
+ const input={id:'inflation',status:'READY',score:50,trend,indicators,missingFactors:[],freshness:'CURRENT_VINTAGE_ONLY',methodologyVersion:'CM_INFLATION_30_V2',asOfDate,inflationBackcast};
+ const before=structuredClone(input);
+ const same=readyEconomicCalendarDisplayWindow(input,asOfDate,asOfDate);
+ assert.ok(same);
+ assert.deepEqual(same.periods,{week:5,month:null,threeMonth:null,sixMonth:null,year:10});
+ assert.equal(same.retentionSegments.length,0);
+ assert.deepEqual(same.latestPoint,{date:asOfDate,score:50});
+ const later=readyEconomicCalendarDisplayWindow(input,asOfDate,'2026-12-06');
+ assert.ok(later);
+ assert.deepEqual(later.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+ assert.equal(later.retentionSegments[0].kind,'UNVERIFIED_RETAINED');
+ assert.deepEqual(later.latestPoint,{date:asOfDate,score:50});
+ const unapproved=structuredClone(input);
+ delete unapproved.inflationBackcast.policy;
+ assert.equal(readyEconomicCalendarDisplayWindow(unapproved,asOfDate,asOfDate).periods.year,null);
+ const invalid=structuredClone(input);
+ invalid.inflationBackcast.points[0].coverage=98;
+ assert.equal(readyEconomicCalendarDisplayWindow(invalid,asOfDate,asOfDate).periods.year,null);
+ assert.deepEqual(input,before);
+});

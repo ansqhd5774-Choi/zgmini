@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
 import {liquidityCrisisDefense} from '../lib/diagnostic-layer/model.mjs';
 import {
  buildLiquidityActivePublicDomainR1,buildLiquidityDiagnosticTrendR1,
@@ -216,4 +217,27 @@ test('economic detail wires D3-only score, stored chart, date, comparisons and r
  for(const [name,weight] of Object.entries(weights)){
   assert.ok(model.includes('id: "'+name+'", score: input.'+name+', weight: '+weight.toFixed(2)),name);
  }
+});
+
+
+test('ACTIVE D3 liquidity calendar axis preserves the exact six-factor score and real saved mixed-frequency dates',()=>{
+ const f=fixture(),before=structuredClone(f.domain);
+ const window=readyEconomicCalendarDisplayWindow(f.domain,asOf,'2026-12-07','1Y',false,f.diag);
+ assert.ok(window);
+ assert.deepEqual(window.points,f.domain.trend.map(row=>({date:row.label,score:row.value})));
+ assert.deepEqual(window.latestPoint,{date:asOf,score:f.domain.score});
+ assert.deepEqual(window.retentionSegments,[{
+  from:{date:asOf,score:f.domain.score},
+  to:{date:'2026-12-07',score:f.domain.score},
+  sourceAt:Date.parse(asOf+'T00:00:00Z'),
+  kind:'UNVERIFIED_RETAINED',
+ }]);
+ assert.equal(window.status,'UNVERIFIED_RETAINED');
+ assert.deepEqual(f.domain.indicators.map(row=>row.name),['은행 준비금','M2 증가율','TGA 변화','ON RRP 변화']);
+ assert.ok(f.domain.indicators.every(row=>Array.isArray(row.trend)));
+ assert.deepEqual(f.domain.indicators.map(row=>row.asOfDate),['2026-10-17','2026-09-01','2026-10-17','2026-10-17']);
+ assert.deepEqual(f.domain,before,'six-factor aggregate, four public rows and mixed observation dates are immutable');
+ const ui=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
+ assert.match(ui,/const readyCalendarWindow=useMemo\(\(\)=>readyEconomicCalendarDisplayWindow\(domain,payload\?\.asOfDate,calendarDay\?\?payload\?\.asOfDate,["']1Y["'],Boolean\(error\),liquidityDiagnostic\)/);
+ assert.match(ui,/id==="liquidity"\?liquidityChart/);
 });

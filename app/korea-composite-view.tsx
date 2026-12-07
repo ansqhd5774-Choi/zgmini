@@ -9,10 +9,12 @@ import {MarketCardInsight} from './market-card-insight';
 import {MarketFearGreedChart,type MarketFearGreedChartPoint,type MarketFearGreedChartValidPoint} from './market-fear-greed-chart';
 import {fearGreedStateColor} from '../lib/fear-greed-state-color.mjs';
 import {koreaRev7DisplayDayMs,koreaRev7VisibleHistoryDays,koreaRev7ChartScore} from '../lib/korea-rev7-display-day-r4.mjs';
+import {koreaRev7CalendarDisplayWindow} from '../lib/korea-rev7-display-day-r4.mjs';
+import {useChartCalendarDay} from '../hooks/use-chart-calendar-day';
 
 const KoreaCompositePlot=lazy(()=>import('../components/korea-composite-plot'));
 
-export const formatDate=(s:string|null)=>s?`${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`:'—';
+export const formatDate=(s:string|null)=>!s?'—':/^\d{8}$/.test(s)?`${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`:/^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):'—';
 const time=(d:string)=>koreaRev7DisplayDayMs(d);
 const colors:Record<string,string>={EXTREME_FEAR:'#b91c1c',FEAR:'#dc2626',NEUTRAL:'#64748b',GREED:'#15803d',EXTREME_GREED:'#166534'};
 
@@ -233,6 +235,7 @@ export function KoreaCompositeView({detail=false}:{detail?:boolean}){
 
 export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:boolean;showBreadth?:boolean}={}){
  const {composite:c,loading}=useKoreaFunds();
+ const displayDay=useChartCalendarDay();
  const [selectedPeriod,setSelectedPeriod]=useState<MarketPeriod>(DEFAULT_KOREA_MARKET_PERIOD);
  const valid=typeof c?.displayScore==='number'&&Number.isFinite(c.displayScore)&&c.displayScore>=0&&c.displayScore<=100
   &&Number.isFinite(koreaRev7DisplayDayMs(c?.observationDate));
@@ -267,7 +270,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
    if(point.score<=lowest.score)lowest=point;
   }
   return {highest,lowest};
- },[allHistory,c?.observationDate,detail,observedTime,score]);
+ },[allHistory,c,detail,observedTime,score]);
  const fixedPeriodChanges=useMemo(
   ()=>!detail?[]:(["1W","1M","3M","6M","1Y"] as const).map((period,index)=>{
    const labels=["1주","1개월","3개월","6개월","1년"];
@@ -279,8 +282,12 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
  const dayDelta=score!==null&&dayBaseline!==null?score-dayBaseline:null;
  const periodDelta=score!==null&&periodBaseline!==null?score-periodBaseline:null;
  const periodLabel=periodComparisonLabels[selectedPeriod];
- const latestHistoryPoint=validHistory(chartHistory).at(-1)??null;
- const chartAxis=useMemo(()=>buildKoreaAxisTicks(chartHistory,selectedPeriod),[chartHistory,selectedPeriod]);
+ const calendarWindow=useMemo(()=>valid&&c?koreaRev7CalendarDisplayWindow(
+  c,displayDay??formatDate(c.observationDate),selectedPeriod,
+ ):null,[valid,c,displayDay,selectedPeriod]);
+ const displayChart:MarketFearGreedChartPoint[]=calendarWindow?.points??chartHistory;
+ const latestPoint=calendarWindow?.latestPoint??validHistory(chartHistory).at(-1)??null;
+ const chartAxis=useMemo(()=>calendarWindow?{ticks:[] as string[],labels:new Map<string,string>()}:buildKoreaAxisTicks(chartHistory,selectedPeriod),[calendarWindow,chartHistory,selectedPeriod]);
  const insight=buildKoreaInsight({composite:valid?c:null,dayDelta,periodDelta,periodLabel,loading});
  const source=c?.sourceAttribution??'한국거래소 통계정보 · 한국은행 ECOS · ZGmini 자체 가공';
 
@@ -345,10 +352,13 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
   chart={<MarketFearGreedChart
    showExtrema
    color={fearGreedStateColor(loading?'확인 중':valid?(c!.stageLabel??'확인 불가'):'확인 불가')}
-   data={chartHistory}
+   data={displayChart}
    axisTicks={chartAxis.ticks}
    axisLabels={chartAxis.labels}
-   latestPoint={latestHistoryPoint}
+   latestPoint={latestPoint}
+   timeAxis={calendarWindow?.timeAxis}
+   retentionSegments={calendarWindow?.retentionSegments as import('./market-fear-greed-chart').MarketRetentionSegment[]|undefined}
+   calendarAxisInspection={Boolean(calendarWindow)}
    instanceKey={`kr-${selectedPeriod}`}
    gradientId="korea-fg-fill"
    formatTooltipLabel={value=>formatDate(value)}

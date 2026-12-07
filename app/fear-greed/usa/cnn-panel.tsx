@@ -17,6 +17,9 @@ import {CNN_OBSERVED_HISTORY_VERSION} from '../../../lib/cnn-observed-history-r1
 import {cnnNyObservationDay} from '../../../lib/cnn-current-session-history-r4.mjs';
 import {cnnUsMultiDayTooltipDate} from '../../../lib/cnn-tooltip-calendar-date-r1.mjs';
 
+import {useChartCalendarDay} from '../../../hooks/use-chart-calendar-day';
+import {etfMarketCalendarDisplayWindow} from '../../../lib/etf-market-calendar-display-r1.mjs';
+import {composeMarketCalendarWindows} from '../../../lib/multi-market-calendar-display-r1.mjs';
 import {useStoredIndex} from '../../../components/use-stored-index';
 import {startStoredRefresh} from '../../../lib/market-score/live-refresh.mjs';
 import {aggregateCnnIntraday,cnnDisplayScore} from '../../../lib/cnn-intraday-buckets-r1.mjs';
@@ -494,8 +497,9 @@ type EtfPublicPayload = {
   history: Array<{date:string;score:number|null}>;
 };
 
-function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,comparisonChart,onInspectPoint}:{
+function EtfMarketView({payload,displayDay,period,onPeriodChange,selector,showBreadth,comparisonChart,onInspectPoint}:{
   payload:EtfPublicPayload;
+  displayDay:string|null;
   comparisonChart?:ReactNode;
   onInspectPoint?:ChartInspectionHandler;
   period:MarketPeriod;
@@ -507,7 +511,9 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
   const marketTitle=payload.market==='russell'?'RUSSELL 2000':payload.market==='dow'?'DOW JONES':'NASDAQ';
   const end=Date.parse(payload.observationDate);
   const start=end-getMarketPeriodConfig(period).days*86400000;
-  const data=useMemo(()=>payload.history.filter(point=>Date.parse(point.date)>=start&&Date.parse(point.date)<=end),[payload.history,start,end]);
+  const calendarWindow=useMemo(()=>etfMarketCalendarDisplayWindow(payload,displayDay??payload.observationDate,period),[payload,displayDay,period]);
+  const legacyData=useMemo(()=>payload.history.filter(point=>Date.parse(point.date)>=start&&Date.parse(point.date)<=end),[payload.history,start,end]);
+  const data:EtfPublicPayload['history']=calendarWindow?.points??legacyData;
   const valid=data.flatMap(point=>typeof point.score==="number"?[{date:point.date,time:Date.parse(point.date),score:point.score}]:[]);
   const axis=buildChartAxisTicks(valid,period);
   const stage=payload.score<25?"극단적 공포":payload.score<45?"공포":payload.score<=55?"중립":payload.score<=75?"탐욕":"극단적 탐욕";
@@ -520,7 +526,7 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
     if(Date.parse(point.date)>periodTarget)break;
     baseline=point.score;
   }
-  const periodDelta=baseline===null?null:payload.score-baseline;
+  const periodDelta=calendarWindow?calendarWindow.periodDelta:baseline===null?null:payload.score-baseline;
   return <FearGreedCardShell
     className="usa-target-card"
     layoutVariant="shared"
@@ -546,7 +552,10 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
           data={data}
           axisTicks={axis.ticks}
           axisLabels={axis.labels}
-          latestPoint={valid.at(-1)??null}
+          latestPoint={calendarWindow?calendarWindow.latestPoint:valid.at(-1)??null}
+          timeAxis={calendarWindow?.timeAxis}
+          retentionSegments={calendarWindow?.retentionSegments as import('../../market-fear-greed-chart').MarketRetentionSegment[]|undefined}
+          calendarAxisInspection={Boolean(calendarWindow)}
           instanceKey={payload.market+"-"+period}
           gradientId={`${payload.market}-fg-fill`}
           formatTooltipLabel={cnnUsMultiDayTooltipDate}
@@ -569,6 +578,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const russellReady=russellError===null&&russellPayload?.status==="READY"&&russellPayload.market==="russell"&&(russellPayload.revision==="RUSSELL_ETF_FG_R1"||russellPayload.revision==="RUSSELL_ETF_FG_GF_R1");
   const availableMarkets=selectedMarkets.filter(market=>market==="usa"||(market==="nasdaq"&&nasdaqReady)||(market==="dow"&&dowReady)||(market==="russell"&&russellReady));
   const activeMarkets:readonly SelectedUsMarket[]=showEducation||availableMarkets.length===0?["usa"]:availableMarkets;
+  const displayDay=useChartCalendarDay(activeMarkets.some(market=>market!=="usa"));
   const activeMarket=activeMarkets.includes("usa")?"usa":activeMarkets.includes("nasdaq")?"nasdaq":activeMarkets.includes("dow")?"dow":"russell";
   const comparison=activeMarkets.length!==1;
   const [selectedPeriod, setSelectedPeriod] = useState<UsaPeriod>(DEFAULT_MARKET_PERIOD);
@@ -868,10 +878,25 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const scoresAtPoint=(point:ChartInspectionPoint)=>inspectedMarketScores(inspectionIndexes,point,comparison?null:activeMarket,comparison?comparisonRows.get(point.date):undefined);
   const selector=!showEducation?<UsMarketSelector active={activeMarkets} nasdaqReady={nasdaqReady} dowReady={dowReady} russellReady={russellReady} scores={latestScores} inspectionStore={inspectionStore} scoresAtPoint={scoresAtPoint} onChange={toggleMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
   const dailyPeriod=selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod;
-  const overlay=comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={[...comparisonRows.values()]} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(dailyPeriod).days} onInspectPoint={onInspectPoint}/></Suspense>:null;
+  // Numeric overlay is limited to ETF-only selections. CNN mixed selections keep
+  // their original observed-history precedence and categorical comparison path.
+  const etfOnlyComparison=comparison&&activeMarkets.every(market=>market!=="usa");
+  const calendarInputs=etfOnlyComparison?activeMarkets.map(id=>{
+    const payload=id==="nasdaq"&&nasdaqReady?nasdaqPayload:id==="dow"&&dowReady?dowPayload:id==="russell"&&russellReady?russellPayload:null;
+    if(!payload)return null;
+    const window=etfMarketCalendarDisplayWindow(payload,displayDay??payload.observationDate,dailyPeriod);
+    return window?{id,window}:null;
+  }):[];
+  const validCalendarInputs=calendarInputs.filter((item):item is NonNullable<typeof item>=>item!==null);
+  const calendarComparison=etfOnlyComparison&&validCalendarInputs.length===activeMarkets.length
+    ?composeMarketCalendarWindows(validCalendarInputs):null;
+  // Invalid or mismatched market windows fail closed to an empty chart, never the
+  // former union-row/connectNulls comparison that hid missing observations.
+  const overlayRows=etfOnlyComparison?(calendarComparison?.rows??[]):[...comparisonRows.values()];
+  const overlay=comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={overlayRows} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(dailyPeriod).days} calendarTimeAxis={calendarComparison?.timeAxis} calendarRetentionBySeries={calendarComparison?.retentionBySeries} onInspectPoint={onInspectPoint}/></Suspense>:null;
   const etfPayload=activeMarket==="nasdaq"&&nasdaqReady?nasdaqPayload:activeMarket==="dow"&&dowReady?dowPayload:activeMarket==="russell"&&russellReady?russellPayload:null;
   // Stable gauge: USA when selected; otherwise Nasdaq, Dow, then Russell.
-  if(etfPayload)return <EtfMarketView payload={etfPayload} period={dailyPeriod} onPeriodChange={changePeriod} selector={selector} showBreadth={showBreadth} comparisonChart={overlay} onInspectPoint={onInspectPoint}/>;
+  if(etfPayload)return <EtfMarketView payload={etfPayload} displayDay={displayDay} period={dailyPeriod} onPeriodChange={changePeriod} selector={selector} showBreadth={showBreadth} comparisonChart={overlay} onInspectPoint={onInspectPoint}/>;
 
   return <>
     <FearGreedCardShell

@@ -228,6 +228,7 @@ jobs:
             artifacts/dashboard-deferred-ui/
             artifacts/fear-greed-education/
             artifacts/dashboard-history/
+            artifacts/chart-calendar/
             artifacts/cnn-current-session-checks/
             artifacts/about-intro-bootstrap/
             artifacts/inflation-criterion-review/

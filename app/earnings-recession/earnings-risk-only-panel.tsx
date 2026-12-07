@@ -1,6 +1,8 @@
 "use client";
+import Link from "next/link";
 import {useMemo} from "react";
 import {useStoredIndex} from "../../components/use-stored-index";
+import {useChartCalendarDay} from "../../hooks/use-chart-calendar-day";
 import {earningsInfoStatus} from "../../lib/earnings-info-projection-status-r1.mjs";
 import {liquidityStoredScoreComparisons} from "../../worker/projection-builders/liquidity-stored-history.mjs";
 import {MarketCardHeader} from "../market-card-header";
@@ -10,6 +12,7 @@ import {MarketFearGreedChart,type MarketFearGreedChartPoint,type MarketFearGreed
 import {ContentHelp} from "../content-help";
 import {EarningsFavoriteButton,EarningsFavoriteHeaderIcon} from "./earnings-favorite-button";
 import {EARNINGS_RISK_HISTORY_KIND} from "../../lib/market-score/earnings-recession-history-r1.mjs";
+import {earningsRiskCalendarDisplayWindow} from "../../lib/earnings-risk-calendar-display-r1.mjs";
 import {readBeaStoredS6,type BeaIndicator} from "./earnings-bea-s6-source";
 import {earningsCostRetrievalDay,earningsCostDisplayStatus,earningsCostSparkGeometry,earningsCostPublicationKst} from "./earnings-cost-observation-display-r1.mjs";
 import {buildEarningsCostIndicatorView} from "./earnings-cost-indicator-list.mjs";
@@ -207,7 +210,7 @@ function CostSpark({history,label="저장된 비용 압력 관측치 추이. 결
  </svg>;
 }
 export default function EarningsRiskOnlyPanel(){
- const {payload,loading}=useStoredIndex<RiskPayload>("/api/earnings-recession-detail");
+ const {payload,loading,error}=useStoredIndex<RiskPayload>("/api/earnings-recession-detail");
  const {payload:riskRawPayload}=useStoredIndex<RiskFourRawPayload>("/api/earnings-recession-risk-four-raw");
  const riskRawReady=riskRawUsable(riskRawPayload,payload);
  const rawFactors=new Map<string,RiskRawFactor>(riskRawReady?riskRawPayload!.factors.map(row=>[row.id,row]):[]);
@@ -297,6 +300,11 @@ export default function EarningsRiskOnlyPanel(){
   }
   return guides;
  },[trend,fiscalReconstruction]);
+ const calendarDay=useChartCalendarDay();
+ const calendarWindow=useMemo(()=>earningsRiskCalendarDisplayWindow(
+  payload,calendarDay??payload?.asOfDate??null,trend,"1Y",Boolean(error)
+ ),[payload,calendarDay,trend,error]);
+ const displayTrend:MarketFearGreedChartPoint[]=calendarWindow?.points??trend;
  const deltas=useMemo(()=>fiscalReconstruction
   ?{week:null,month:null,threeMonth:null,sixMonth:null,year:null}
   :liquidityStoredScoreComparisons(
@@ -304,21 +312,21 @@ export default function EarningsRiskOnlyPanel(){
   ),[trend,payload?.asOfDate,score,fiscalReconstruction]);
  const comparisons=[{label:"1주",value:deltas.week??null},{label:"1개월",value:deltas.month??null},
   {label:"3개월",value:deltas.threeMonth??null},{label:"6개월",value:deltas.sixMonth??null},{label:"1년",value:deltas.year??null}];
- const last=trend.at(-1);
- const latestPoint:MarketFearGreedChartValidPoint|null=last&&validScore(last.score)?{date:last.date,score:last.score}:null;
- const axisTicks=[...new Map(trend.map(x=>[x.date.slice(0,7),x.date])).values()];
- const axisLabels=new Map(trend.map(x=>[x.date,x.date.slice(2,7).replace("-","/")]));
+ const last=displayTrend.findLast(point=>validScore(point.score));
+ const latestPoint:MarketFearGreedChartValidPoint|null=last?{date:last.date,score:last.score as number}:null;
+ const axisTicks=[...new Map(displayTrend.map(x=>[x.date.slice(0,7),x.date])).values()];
+ const axisLabels=new Map(displayTrend.map(x=>[x.date,x.date.slice(2,7).replace("-","/")]));
  return <>
   <section className="cnn-reference-panel fg-card fg-shared-shell earnings-recession-target-card"
-    data-testid="earnings-risk-only-hero" data-score-tone={score===null?"neutral":score>=60?"positive":score>=45?"neutral":"negative"}
+    data-chart-tail-state={calendarWindow?.tailState??"NOT_PROJECTED"} data-testid="earnings-risk-only-hero" data-score-tone={score===null?"neutral":score>=60?"positive":score>=45?"neutral":"negative"}
     data-market-state={loading?"loading":score===null?"unavailable":"ready"} aria-busy={loading}>
    <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI EARNINGS RECESSION" title="미국 실적 침체" description="실적 침체 위험 방어 진단" dateLabel="진단 평가일" date={dateLabel(payload?.asOfDate)} source=""/></div>
    <div className="fg-content-slot">
     <div className="fg-score-slot"><MarketScoreOrb score={loading||score===null?"—":score.toFixed(1)} state={loading?"확인 중":stage(score)} variant="hero" comparisonItems={comparisons} comparisonAriaLabel="실적 침체 방어 진단 검증된 이력 기준 기간별 비교"/></div>
     <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot">
      <span className="earnings-r2-chart-identity">{fiscalReconstruction?"실적 침체 방어 · 최신 유효 결산 분기 기준 1년 (사후 재구성)":"실적 침체 방어 진단 추이"}{gapGuides.length>0?" · 점선은 결측 연결":""}</span>
-     <div className="fg-renderer"><MarketFearGreedChart data={trend} gapGuides={gapGuides} axisTicks={axisTicks} axisLabels={axisLabels}
-       latestPoint={latestPoint} showExtrema={trend.length>=3} instanceKey="earnings-risk-diagnostic"
+     <div className="fg-renderer"><MarketFearGreedChart data={displayTrend} gapGuides={gapGuides} axisTicks={axisTicks} axisLabels={axisLabels}
+       latestPoint={latestPoint} timeAxis={calendarWindow?.timeAxis} retentionSegments={calendarWindow?.retentionSegments as import("../market-fear-greed-chart").MarketRetentionSegment[]|undefined} calendarAxisInspection={Boolean(calendarWindow)} showExtrema={displayTrend.filter(point=>validScore(point.score)).length>=3} instanceKey="earnings-risk-diagnostic"
        gradientId="earnings-risk-only-fill" color={tone(score)} formatTooltipLabel={dateLabel}
        emptyLabel={loading?"확인 중":"저장된 동일 산식의 과거 점수 미확보"}/></div>
     </div></MarketTrendFrame>
@@ -556,6 +564,6 @@ export default function EarningsRiskOnlyPanel(){
      </article>}</div>
     <p className="earnings-r2-cost-footnote">BLS 저장 관측값은 수집 당시의 자료로, 잠정 추정치나 위험 점수가 아닙니다. 같은 시계열의 상승률과 지수를 각각 표시한 항목은 별도의 독립 근거로 계산하지 않습니다. BEA 기업이익 변화율은 일반 전년비 성장률과 다른 대칭 변화율이며, BEA 비금융기업 단위이익은 달러/실질 부가가치 단위로 표시합니다. Census QFR 제조업 세후이익률은 계절조정 전 비율(%)이며 전 분기 대비 차이는 %p입니다. 모두 저장 당시 개정분이며 진단 점수에는 반영하지 않습니다. {mfgReady?"제조업 기업이익은 재고평가 조정분의 일반 전년비 증가율이며, 금액은 십억 달러·계절조정 연율(SAAR)입니다.":""}</p>
   </section>
-  <a className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</a>
+  <Link className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</Link>
  </>;
 }

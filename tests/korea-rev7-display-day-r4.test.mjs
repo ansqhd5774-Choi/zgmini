@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {koreaRev7DisplayDayMs,koreaRev7VisibleHistoryDays,koreaRev7ChartScore} from '../lib/korea-rev7-display-day-r4.mjs';
+import {koreaRev7CalendarDisplayWindow} from '../lib/korea-rev7-display-day-r4.mjs';
 import {publicSnapshot} from '../worker/korea-funds.mjs';
 import {REV7_VERSION,REV7_FACTORS} from '../worker/korea-rev7-engine.mjs';
 
@@ -144,4 +145,46 @@ test('W06 #37 source card and both plot renderers use the same public score/null
  assert.match(plot,/<LineChart data=\{plottedRows\}/);
  assert.match(plot,/<Line type="linear" dataKey="chartScore"/);
  assert.match(plot,/p\.chartScore===null\?'자료 없음'/);
+});
+
+test('Rev7 calendar display ends on current day with a separate unverified tail',()=>{
+ const composite={
+  status:'READY',methodologyVersion:'kr-fg-cnn-r7-1.0.0',
+  historyMode:'RECONSTRUCTED_CURRENT_VINTAGE',
+  observationDate:'20261117',displayScore:53.2,
+  history:[row('20261113',44.4),row('20261114',null),row('20261117',53.2),
+   {...row('20261118',80),displayScore:null}],
+ };
+ const before=structuredClone(composite);
+ const window=koreaRev7CalendarDisplayWindow(composite,'2026-11-22','1W');
+ assert.ok(window);
+ assert.deepEqual(window.timeAxis.domain,[Date.parse('2026-11-15'),Date.parse('2026-11-22')]);
+ assert.equal(window.latestPoint.date,'2026-11-17');
+ assert.equal(window.latestPoint.score,53.2);
+ assert.deepEqual(window.points.map(point=>point.date),['2026-11-17']);
+ assert.equal(window.retentionSegments.length,1);
+ assert.equal(window.retentionSegments[0].kind,'UNVERIFIED_RETAINED');
+ assert.equal(window.retentionSegments[0].from.score,53.2);
+ assert.equal(window.retentionSegments[0].to.date,'2026-11-22');
+ assert.deepEqual(composite,before,'display-only projection never mutates source history');
+});
+test('Rev7 calendar display rejects invalid/future as-of, missing score and unsupported periods',()=>{
+ const base={status:'READY',methodologyVersion:'kr-fg-cnn-r7-1.0.0',historyMode:'RECONSTRUCTED_CURRENT_VINTAGE',
+  observationDate:'20261117',displayScore:53.2,history:[row('20261117',53.2)]};
+ assert.equal(koreaRev7CalendarDisplayWindow(base,'2026-02-30','1W'),null);
+ assert.equal(koreaRev7CalendarDisplayWindow(base,'2026-11-16','1W'),null);
+ assert.equal(koreaRev7CalendarDisplayWindow({...base,observationDate:'20261131'},'2026-11-22','1W'),null);
+ assert.equal(koreaRev7CalendarDisplayWindow({...base,displayScore:null},'2026-11-22','1W'),null);
+ assert.equal(koreaRev7CalendarDisplayWindow({...base,status:'WARMUP'},'2026-11-22','1W'),null);
+ assert.equal(koreaRev7CalendarDisplayWindow(base,'2026-11-22','1D'),null);
+ assert.equal(koreaRev7CalendarDisplayWindow({...base,history:[row('20261117',52)]},'2026-11-22','1W'),null);
+});
+test('active Korea country card uses current KST day and keeps the actual observation marker separate',()=>{
+ const source=readFileSync(new URL('../app/korea-composite-view.tsx',import.meta.url),'utf8');
+ assert.match(source,/koreaRev7CalendarDisplayWindow/);
+ assert.match(source,/const displayDay=useChartCalendarDay\(\)/);
+ assert.match(source,/data=\{displayChart\}/);
+ assert.match(source,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
+ assert.match(source,/retentionSegments=\{calendarWindow\?\.retentionSegments/);
+ assert.match(source,/latestPoint=\{latestPoint\}/);
 });
