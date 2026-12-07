@@ -257,10 +257,10 @@ export async function readApiConnectionHealth(db,now=Date.now(),{includeFunction
  try{
   if(!db?.prepare)throw Error('NO_DB');
   const sql=includeFunctional
-   ? "WITH transport AS (SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current') SELECT body,(SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current') AS functional_body FROM transport"
+   ? `SELECT transport.body,(SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key='${FUNCTIONAL_CONNECTION_HEALTH_KEY}' AND snapshot_key='current') AS functional_body FROM public_feed_snapshots_v1 AS transport WHERE transport.kind='output' AND transport.feed_key=? AND transport.snapshot_key='current'`
    : "SELECT body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key='current'";
   const statement=db.prepare(sql);
-  const row=await (includeFunctional?statement.bind(API_CONNECTION_HEALTH_KEY,FUNCTIONAL_CONNECTION_HEALTH_KEY):statement.bind(API_CONNECTION_HEALTH_KEY)).first();
+  const row=await statement.bind(API_CONNECTION_HEALTH_KEY).first();
   const summary=summarizeApiConnectionHealth(row?JSON.parse(row.body):null,now);
   // A single stored read preserves independent Native observation freshness
   // even when Legacy Korea replaces the transport row. No raw input is read.
