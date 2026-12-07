@@ -25,7 +25,7 @@ test("recession five periods use published stored R13 history and do not invent 
  assert.doesNotMatch(panel,/dayDelta=\{/);
  assert.match(panel,/MarketFearGreedChart showExtrema data=\{displayTrend\}/);
  assert.match(panel,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
- assert.match(panel,/retentionSegments=\{calendarWindow\?\.retentionSegments\}/);
+ assert.match(panel,/retentionSegments=\{calendarWindow\?\.retentionSegments as import\("\.\.\/market-fear-greed-chart"\)\.MarketRetentionSegment\[\]\|undefined\}/);
  assert.match(hero,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
  assert.match(hero,/\.recession-target-card \.zg-chart-extremum text/);
 });
