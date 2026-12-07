@@ -95,6 +95,7 @@ test('R13 calendar tail never verifies source availability and refuses unverifie
   const failed=recessionCalendarDisplayWindow(base,'2026-12-07','1Y',true);
   assert.ok(failed);
   assert.equal(failed.status,'UNVERIFIED_RETAINED');
+ assert.equal(failed.tailState,'SOURCE_FAILED');
   assert.equal(failed.retentionSegments[0].kind,'UNVERIFIED_RETAINED');
   assert.deepEqual(failed.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
   for(const bad of [
@@ -111,6 +112,7 @@ test('RecessionPanel wires calendar display metadata without changing stored com
   assert.match(source,/recessionCalendarDisplayWindow\(payload,calendarDay\?\?payload\?\.asOfDate\?\?null,'1Y',Boolean\(error\)\)/);
   assert.match(source,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
   assert.match(source,/retentionSegments=\{calendarWindow\?\.retentionSegments\}/);
+ assert.match(source,/data-chart-tail-state=\{calendarWindow\?\.tailState\?\?"NOT_PROJECTED"\}/);
   assert.match(source,/calendarAxisInspection=\{Boolean\(calendarWindow\)\}/);
   assert.match(source,/value:payload\?\.scoreComparisons\?\.week\?\?null/);
   assert.match(source,/recessionVerifiedDisplayTrend\(payload,score\)/);
