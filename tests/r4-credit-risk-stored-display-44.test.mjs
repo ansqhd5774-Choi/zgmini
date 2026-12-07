@@ -63,7 +63,9 @@ test('actual latest date per calendar month is retained after sorting without sy
 test('source CreditRiskPanel wires verified source score, trend and comparisons; existing components retained',()=>{
  assert.match(src,/creditVerifiedDisplayScore\(payload\)/);
  assert.match(src,/creditVerifiedDisplayTrend\(payload,score\)/);
- assert.match(src,/MarketFearGreedChart showExtrema data=\{trend\}/);
+ assert.match(src,/MarketFearGreedChart showExtrema data=\{displayTrend\}/);
+ assert.match(src,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
+ assert.match(src,/retentionSegments=\{calendarWindow\?\.retentionSegments as import\("\.\.\/market-fear-greed-chart"\)\.MarketRetentionSegment\[\]\|undefined\}/);
  assert.match(src,/score===null\?\{\.\.\.item,value:null\}:item/);
  assert.match(src,/const order=\["hyCmdi","igCmdi","totalCmdi","bondVolatility"/);
  assert.doesNotMatch(src,/fetch\([^\n]*\/api\/collect/);
