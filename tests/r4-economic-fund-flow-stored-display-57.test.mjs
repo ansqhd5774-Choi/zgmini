@@ -217,7 +217,8 @@ test('SEC R54 calendar axis keeps the last actual monthly report and never conve
  const {domain}=build(),before=structuredClone(domain);
  const window=readyEconomicCalendarDisplayWindow(domain,snapshotDate,'2026-12-07','1Y');
  assert.ok(window);
- assert.deepEqual(window.points,chart(domain).map(row=>({date:row.date,score:row.score})));
+  const oneYearStart=Date.parse('2025-12-07T00:00:00Z');
+  assert.deepEqual(window.points,chart(domain).filter(row=>Date.parse(row.date+'T00:00:00Z')>=oneYearStart).map(row=>({date:row.date,score:row.score})));
  assert.deepEqual(window.latestPoint,{date:'2026-08-01',score:domain.score});
  assert.deepEqual(window.retentionSegments,[{
   from:{date:'2026-08-01',score:domain.score},
