@@ -65,7 +65,7 @@ test('economic detail connects RATE_R3 calendar projection to numeric date axis 
  assert.match(detail,/const displayChart:MarketFearGreedChartPoint\[\]=calendarWindow\?\.points\?\?chart/);
  assert.match(detail,/timeAxis=\{calendarWindow\?\.timeAxis\} retentionSegments=\{calendarWindow\?\.retentionSegments/);
  assert.match(detail,/calendarAxisInspection=\{Boolean\(calendarWindow\)\}/);
- assert.match(detail,/id==="rates"\|\|\(score!==null&&rateChartCurrent\)/);
+ assert.match(detail,/id!=="rates"\|\|\(score!==null&&rateChartCurrent\)/);
  assert.match(renderer,/ticks=\{timeAxis\?\.ticks\?\?axisTicks\}/);
  assert.match(renderer,/validChartRetention\(timeAxis\?\.domain,retentionSegments\)/);
  assert.match(renderer,/timeAxisInspectionRows\(data\)/);
