@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {useStoredIndex} from '../../components/use-stored-index';
 import {useChartCalendarDay} from '../../hooks/use-chart-calendar-day';
 import {ContentHelp} from '../content-help';
@@ -130,6 +131,6 @@ export default function SupplyShockPanel(){
     </article>)}
    </div>
   </section>
-  <a className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</a>
+  <Link className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</Link>
  </>;
 }
