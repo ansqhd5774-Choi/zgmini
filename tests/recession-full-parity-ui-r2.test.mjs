@@ -23,7 +23,9 @@ test("recession five periods use published stored R13 history and do not invent 
  assert.match(panel,/comparisonItems=\{scoreComparisonItems\}/);
  assert.doesNotMatch(panel,/<MarketScoreOrb[^\n]*metaDate=/,"recession score widget must not render a duplicate observation date");
  assert.doesNotMatch(panel,/dayDelta=\{/);
- assert.match(panel,/MarketFearGreedChart showExtrema data=\{trend\}/);
+ assert.match(panel,/MarketFearGreedChart showExtrema data=\{displayTrend\}/);
+ assert.match(panel,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
+ assert.match(panel,/retentionSegments=\{calendarWindow\?\.retentionSegments as import\(['"]\.\.\/market-fear-greed-chart['"]\)\.MarketRetentionSegment\[\]\|undefined\}/);
  assert.match(hero,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
  assert.match(hero,/\.recession-target-card \.zg-chart-extremum text/);
 });
@@ -35,7 +37,8 @@ test("no source contract or missing value is fabricated while rendering parity i
  assert.match(panel,/const supplementalMeta:Record/);
  assert.match(panel,/const developmentCandidates=/);
  assert.match(panel,/return fmt\(row\?\.previousValue,unit\)/);
- assert.match(panel,/useStoredIndex<any>\('\/api\/release-calendar'\)/);
+ assert.match(panel,/type ReleaseCalendarPayload=/);
+ assert.match(panel,/useStoredIndex<ReleaseCalendarPayload>\('\/api\/release-calendar'\)/);
  assert.match(panel,/recessionReleaseInfo\(id,calendar,today\)/);
  assert.match(panel,/recessionReleaseInfo\(row.id,calendar,today\)/);
  assert.match(panel,/points=\{row\?\.trend\}/);
