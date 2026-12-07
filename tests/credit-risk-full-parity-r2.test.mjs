@@ -120,3 +120,54 @@ test("one-time saved-input refresh only when a READY projection lacks new displa
  assert.match(writer,/id==='creditRisk'&&requiresCreditR2DisplayRefresh\(envelope\)/);
  assert.match(writer,/await loadProjectionSource\(id,scope,\{now:checkpoint\.sourceStoredAt\}\)/);
 });
+
+
+test("credit-risk factor mini-series use only seven approved raw source histories; aggregate bond and NFCI stay empty",()=>{
+ const sourceDates=['2026-10-01','2026-11-01','2026-12-01'];
+ const cmdi=sourceDates.map((observationDate,i)=>({
+  observationDate,raw:{hy:.4-i*.01,ig:.3-i*.01,market:.35-i*.01}
+ }));
+ const legs=()=>sourceDates.map((observationDate,i)=>({observationDate,rv20:10+i,score:80-i}));
+ const rows=[
+  {id:"hyCmdi",observationDate:sourceDates[2],value:.38},
+  {id:"igCmdi",observationDate:sourceDates[2],value:.28},
+  {id:"totalCmdi",observationDate:sourceDates[2],value:.33},
+  {id:"bondVolatility",observationDate:sourceDates[2],value:null},
+  {id:"nfciCredit",observationDate:sourceDates[2],value:-.01},
+  {id:"bond2y",observationDate:sourceDates[2],value:12},
+  {id:"bond5y",observationDate:sourceDates[2],value:12},
+  {id:"bond10y",observationDate:sourceDates[2],value:12},
+  {id:"bond30y",observationDate:sourceDates[2],value:12},
+ ];
+ const sources=[
+  [cmdi,row=>row.raw?.hy],
+  [cmdi,row=>row.raw?.ig],
+  [cmdi,row=>row.raw?.market],
+  [[],()=>null],
+  [[],()=>null],
+  [legs(),row=>row.rv20],
+  [legs(),row=>row.rv20],
+  [legs(),row=>row.rv20],
+  [legs(),row=>row.rv20],
+ ];
+ const display=enrichLiquidityDisplayRows(rows,sources,sourceDates[2]);
+ assert.equal(display.length,9);
+ for(const i of [0,1,2,5,6,7,8])assert.equal(display[i].trend.length,3);
+ for(const i of [3,4]){
+  assert.deepEqual(display[i].trend,[]);
+  assert.equal(display[i].previousValue,null);
+  assert.equal(display[i].previousObservationDate,null);
+ }
+ const builder=read("worker/projection-builders/creditRisk.ts");
+ assert.match(builder,/\[\[\],\(row:any\)=>null\], \/\/ Aggregate bond row has no approved raw numerical display value/);
+ assert.match(builder,/\[\[\],\(row:any\)=>null\], \/\/ NFCI public snapshot does not supply a verified 1Y source series/);
+ assert.match(panel,/points=\{row\?\.trend\}/);
+});
+
+test("credit-risk calendar tail keeps the existing score comparisons and raw component minis separate",()=>{
+ assert.match(panel,/const scoreComparisonItems=/);
+ assert.match(panel,/value:payload\?\.scoreComparisons\?\.year\?\?null/);
+ assert.match(panel,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
+ assert.match(panel,/retentionSegments=\{calendarWindow\?\.retentionSegments/);
+ assert.match(panel,/const indicators=new Map\(\[\.\.\.\(payload\?\.core\?\?\[\]\),\.\.\.\(payload\?\.supplementals\?\?\[\]\)\]/);
+});
