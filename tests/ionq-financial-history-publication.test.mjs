@@ -102,3 +102,11 @@ test('existing remote without verified period context fails closed',async t=>{
  const x=commonSetup(t),n=companyHistoryNamespace(a);await x.run(a);
  fs.unlinkSync(path.join(x.pcHome,n.ledgerName));assert.equal((await x.run(a)).status,'REMOTE_INVALID_PRESERVED');assert.equal(x.writes.length,1);
 });
+
+test('invalid fiscal metadata rejected and changed fiscal metadata is not skipped',async t=>{
+ const x=commonSetup(t);await x.run(a);
+ const ledger=path.join(x.pcHome,companyHistoryNamespace(a).ledgerName);
+ const prior=JSON.parse(fs.readFileSync(ledger,'utf8'));prior.sourceFiscalYearEnd='0630';fs.writeFileSync(ledger,JSON.stringify(prior));
+ assert.equal((await x.run(a)).status,'UNCHANGED');assert.equal(x.writes.length,1);
+ await assert.rejects(publishStoredCompanyHistory({identity:a,fiscalYearEnd:'9999'}),/FISCAL_CALENDAR_REQUIRED/);
+});

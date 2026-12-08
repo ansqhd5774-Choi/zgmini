@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {read,save} from './d1.mjs';
+import {fiscalCalendar} from '../../lib/company-fiscal-calendar.mjs';
 import {readIonqFinancialHistory,readCompanyFinancialHistory} from '../../lib/ionq-financial-history-source.mjs';
 import {companyHistoryNamespace,projectCompanyHistory,parseCompanyHistory} from '../../lib/ionq-financial-history-public.mjs';
 const IONQ=Object.freeze({status:'RESOLVED',ticker:'IONQ',exchange:'NYSE',cik:'0001824920',securityKey:'NYSE|IONQ',issuerKey:'SEC:0001824920'});
@@ -16,7 +17,7 @@ function fingerprint(file){
 }
 const groups=['quarterly','annual','cumulative','points'];
 const slots=body=>new Map(body.series.flatMap(s=>groups.flatMap(k=>s[k].map(p=>[JSON.stringify([s.id,k,p.start,p.end]),p]))));
-function preservesHistory(next,prior,legacy){
+function preservesHistory(next,prior,legacy,priorContext){
  // A source archive must not remove already published valid overlapping observations.
  // Rolling out the oldest year is permitted only with a new reporting-period anchor.
  const current=slots(next),firstYear=String(Number(next.asOf.slice(0,4))-3);
@@ -25,7 +26,11 @@ function preservesHistory(next,prior,legacy){
   const q=current.get(key);
   if(!q){
    const [id,k]=JSON.parse(key);
-   if(p.end.slice(0,4)<firstYear||legacy&&['quarterly','cumulative'].includes(k)&&p.end.slice(0,4)===firstYear)continue;
+   if(p.end.slice(0,4)<firstYear)continue;
+   if(['quarterly','cumulative'].includes(k)){
+    const fiscalYear=legacy?Number(p.end.slice(0,4)):priorContext?.reportedPeriods===null?fiscalCalendar(priorContext.fiscalYearEnd)?.period(p.end)?.fiscalYear:priorContext?.reportedPeriods?.find(x=>x.end===p.end)?.fiscalYear;
+    if(fiscalYear===Number(firstYear))continue;
+   }
    if(!id)return false;
    return false;
   }
@@ -42,7 +47,7 @@ function preservesHistory(next,prior,legacy){
 // is not registered for new companies by this change; existing Writer stays single-owner.
 export async function publishStoredCompanyHistory({pcHome,remote,coreDb,now=Date.now(),identity,fiscalYearEnd,prepare}={}){
  const ns=companyHistoryNamespace(identity);
- if(!/^\d{4}$/.test(fiscalYearEnd??''))throw Error('COMPANY_HISTORY_FISCAL_CALENDAR_REQUIRED');
+ if(!fiscalCalendar(fiscalYearEnd))throw Error('COMPANY_HISTORY_FISCAL_CALENDAR_REQUIRED');
  if(ns.legacy&&fiscalYearEnd!=='1231')throw Error('COMPANY_HISTORY_FISCAL_CALENDAR_REQUIRED');
  const load=prepare??(ns.legacy?readIonqFinancialHistory:(archive,asOf)=>readCompanyFinancialHistory(archive,asOf,identity,{fiscalYearEnd,includePeriodContext:true}));
  if(!path.isAbsolute(pcHome??'')||!remote?.query||!remote?.request||!coreDb||!Number.isSafeInteger(now)||now<1)throw Error('IONQ_HISTORY_ARGUMENTS_INVALID');
@@ -64,7 +69,7 @@ export async function publishStoredCompanyHistory({pcHome,remote,coreDb,now=Date
  // extraction changes it. A missing/mismatched context must fail closed.
  const validContext=c=>c&&typeof c.fiscalYearEnd==='string'&&Object.hasOwn(c,'reportedPeriods');
  const priorContext=ns.legacy?legacyContext:prior?.periodContext;
- const stamp=fields=>ns.legacy?fields:{...fields,namespace:ns.key,periodContext:fields.periodContext??priorContext??null};
+ const stamp=fields=>ns.legacy?fields:{...fields,namespace:ns.key,sourceFiscalYearEnd:fiscalYearEnd,periodContext:fields.periodContext??priorContext??null};
  if(!ns.legacy&&prior&&prior.namespace!==ns.key)return result('LEDGER_NAMESPACE_MISMATCH');
  if(prior?.status==='SUBMITTING'){
   const row=await getRow();
@@ -74,7 +79,7 @@ export async function publishStoredCompanyHistory({pcHome,remote,coreDb,now=Date
  }
  if(!fs.existsSync(archive))return result('SKIPPED_SOURCE_MISSING');
  const archiveFingerprint=fingerprint(archive);
- if(['VERIFIED','UNCHANGED','REMOTE_NEWER_PRESERVED','SKIPPED_NOT_READY','CONFLICT_PRESERVED'].includes(prior?.status)&&prior.archiveFingerprint===archiveFingerprint)return result('UNCHANGED_SOURCE');
+ if(['VERIFIED','UNCHANGED','REMOTE_NEWER_PRESERVED','SKIPPED_NOT_READY','CONFLICT_PRESERVED'].includes(prior?.status)&&prior.archiveFingerprint===archiveFingerprint&&(ns.legacy||prior.sourceFiscalYearEnd===fiscalYearEnd))return result('UNCHANGED_SOURCE');
  const candidate=load(archive,asOf);
  if(fingerprint(archive)!==archiveFingerprint)return result('SKIPPED_SOURCE_CHANGED');
  const context=ns.legacy?legacyContext:candidate?.periodContext;
@@ -93,7 +98,7 @@ export async function publishStoredCompanyHistory({pcHome,remote,coreDb,now=Date
    save(ledger,stamp({status:'UNCHANGED',archiveFingerprint}));return result('UNCHANGED');
   }
   const newerAnchor=a.periodEnd>b.periodEnd||a.filed>b.filed;
-  if(!newerAnchor||!preservesHistory(next,current,ns.legacy)){
+  if(!newerAnchor||!preservesHistory(next,current,ns.legacy,priorContext)){
    save(ledger,stamp({status:'CONFLICT_PRESERVED',archiveFingerprint}));return result('CONFLICT_PRESERVED');
   }
  }
