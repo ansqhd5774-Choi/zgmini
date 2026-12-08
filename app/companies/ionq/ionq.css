@@ -694,6 +694,8 @@
 
 /* Confirmed Filing Snapshot Details & Legacy Sections (Soft Borderless Aesthetic) */
 .zg-ionq-snapshot-details,
+.zg-ionq-submissions,
+
 .zg-ionq-history,
 .zg-ionq-references {
   margin-top: 24px;
@@ -706,6 +708,7 @@
 }
 
 .zg-ionq-snapshot-details summary,
+.zg-ionq-submissions summary,
 .zg-ionq-references summary {
   cursor: pointer;
   font-size: 14px;
@@ -906,28 +909,32 @@
   flex-wrap: wrap;
 }
 
+.zg-ionq-submissions p,
 .zg-ionq-references p {
-  color: var(--zg-muted);
-  margin: 8px 0;
+ color: var(--zg-muted);
+ margin: 8px 0;
 }
 
+.zg-ionq-submissions ul,
 .zg-ionq-references ul {
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
+ margin: 8px 0 0;
+ padding: 0;
+ list-style: none;
 }
 
+.zg-ionq-submissions li,
 .zg-ionq-references li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding: 8px 0;
-  border-top: 1px solid rgba(109, 174, 209, 0.12);
-  font-variant-numeric: tabular-nums;
+ display: flex;
+ flex-wrap: wrap;
+ gap: 8px 16px;
+ padding: 8px 0;
+ border-top: 1px solid rgba(109, 174, 209, 0.12);
+ font-variant-numeric: tabular-nums;
 }
 
+.zg-ionq-submissions time,
 .zg-ionq-references time {
-  color: var(--zg-muted);
+ color: var(--zg-muted);
 }
 
 /* Footer */
