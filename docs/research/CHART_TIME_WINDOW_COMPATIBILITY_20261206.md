@@ -277,3 +277,9 @@ Supersedes historical merge counts and next-action snapshots above; historical e
 
 ## 2026-12-08 — Asset Bubble CI correction
 - Initial Node 47994176391 lint failure: existing home anchor replaced with Next Link at 5f4e9b69. Node 47994473168 then failed TS2322 retention kind string vs MarketRetentionSegment union. CodeQL 47994473150 and Secret 47994473259 PASS. Corrected panel using existing recession chart typed retention contract and calendar inspection; regression assertion aligned. New head 7eaf714b8090bd615bd9c517e879abb250d0cb34; exact CI pending. No common renderer change or lint suppression. Main 11/12; Production 0/12.
+
+
+## 2026-12-08 — all 12 bounded source units merged
+- Asset Bubble unit 2 PR #2148 squash merged `cad5f9609279bd3a290b3c617f553f7fd5fad1db`; exact head `7eaf714b8090bd615bd9c517e879abb250d0cb34`: Node 47995103549 PASS, CodeQL 47995103541 PASS, Secret 47995103570 PASS. No bypass.
+- Bounded source merges **12/12 (100%)**; remaining source merge 0/12. Actual Production acceptance **0/12**. 30-group compatibility inventory unchanged; broad #2029 must not merge wholesale. R10 only; R9 and raw mini history unchanged. Consumption READY, asset exact D1 and other runtime proofs outstanding.
+- Next: establish deployed commit/version via approved existing deployment status path, recover existing #6324 readback, compare active stored/API/chart evidence per unit. No duplicate requests, new Browser UI gate, unregistered SQL, or speculative production claims.
