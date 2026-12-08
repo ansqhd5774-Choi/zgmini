@@ -36,10 +36,12 @@ MAE 약 71.44% 감소, 50점 상하 일치 35/42→41/42. 경기 예측 성능�
 
 **01 완료 증거 (2026-12-09):** [구현 커밋 7f673bb](https://github.com/ansqhd5774-Choi/zgmini/commit/7f673bb6fd1b584496faf3e8c42fc3f5eac39496), [R6.5 계산 모듈](https://github.com/ansqhd5774-Choi/zgmini/blob/7f673bb6fd1b584496faf3e8c42fc3f5eac39496/lib/market-score/consumption-r65.mjs), blob 0aadbc2a7589b1689668f67e25a6bfa986215744. 최신 main c033d528373d167f2ecd34c86cd3c2a721dc01b9 및 착수 branch 4bf369394651eafc0101ea6cbaa38f24cc87f66e 대조. 기존 R5 파일의 branch/main 내용 차이를 보존하기 위해 새 R65 모듈로 격리하고 기존 R5의 weights/percentile 공유. 정상·공식결측·인접 비교·동일 참조·가중치·현재 결측·일반 null·미발표·복귀·빈 입력 등 동일 구현 함수의 JS 격리 assertion 16/16 PASS(첫 실행은 도구 structuredClone 미지원으로 중단, JSON 복제로 수정 후 전체 재실행). 합성 fixture에서 정상 coverage=100, 공식결측 coverage=100/alternative=15, 현재 결측 coverage=92.5/PARTIAL, 원본 불변. 실제 Node import/저장소 CI는 03에서 실행; 실운영 원자료 결과가 아님. 공식 결측은 기존 증거가 있는 2025-10 CPS/CPI registry 및 저장 null/관련 실측값 확인으로 한정; 향후 신규 공식결측은 검증된 증거 등록 필요, 미확인 null은 자동 공식결측 처리하지 않음. 부분 점수 계산과 공개 READY 분리, 공개 연결은 02에서 수행. Main/PC/DB/배포 변경 0.
 
-### 02. 기존 Writer/Reader/게시 연결 [PENDING]
+### 02. 기존 Writer/Reader/게시 연결 [CODE_COMMITTED / INTEGRATION_UNVERIFIED]
 - scripts/pc-writer/consumption-r5.mjs, worker/consumption-r5-reader.mjs, lib/economic-consumption-stored-display-r4.mjs, worker/market-publication-validation.mjs 및 실제 참조하는 worker/market-score-r1.mjs, lib/market-score/detail-catalog.mjs 등 호출 계약만 필요한 범위 수정. 기존 sourceVersion(입력 해시)과 새 methodologyVersion(산식)을 구분. 새 결과를 R5로 위장하지 않으며 기존 보관 R5 읽기 호환 유지.
 - 기존 저장 배치의 freshness/무결성/발표일, stage/accepted promotion 경로 유지. 대체 계산의 actualAvailableAt는 실제 사용한 관측 lag에 대응. 기존 official gap 표시 경로는 legacy용으로 보존하거나 신규 산식에서 정확히 분기. 부분 산출과 공개 READY 판정 구분. 관련 코드가 실제 소비 경로에 연결되는지 확인; 수집기 재설계/DB 스키마/TTL/UI 디자인 변경 없음.
 - 완료: Writer→저장→Reader→검산→공개 결과에 동일 산식 및 정확한 관측/발표 provenance 사용.
+
+02 연결 코드 8개 파일 반영 및 원격 blob 재조회 완료. 최신 main c033d528373d167f2ecd34c86cd3c2a721dc01b9의 관련 파일을 기준으로 변경; 기존 브랜치의 다른 경로는 변경하지 않음. Writer/Reader 신규 계산 호출, 기존 입력 sourceVersion/저장키/TTL 유지, 실제 lag 발표일, coverage/alternativeWeight 전달, R65 표시/게시 검산, 대표지표/차트 키/공급자 증거 연결. 8개 마지막 코드 HEAD 0136f2bd821c9f34e8808db77c517fdb12eac172. 첫 일괄 호출의 도구 호출 한도로 4개 반영 후 중단, 원격 재조회 후 나머지 4개만 적용. 코드 반영 완료이나 Node/CI 및 최신 main 기반 통합 diff 검증 전이므로 02 검증 완료로 확대하지 않음. 오래된 브랜치의 의존성 및 무관 diff 격리는 03~04에서 확인. 현재 부분 점수는 내부 계산만, 기존 공개 READY 보호 유지. 운영 변경 0.
 
 ### 03. 최소 회귀시험 및 저장 입력 검산 [PENDING]
 - 기존 tests/consumption-r5.test.mjs, tests/consumption-r5-public-minis-1347.test.mjs, tests/w01-official-consumption-gap-publication.test.mjs, tests/r4-economic-consumption-stored-display-54.test.mjs, tests/functional-provider-stored-proofs.test.mjs의 영향 사례를 실제 수정 계약에 맞춰 검사. 명령 예: node --test 위 파일 목록. 정상 13개/공식결측/현재 결측·실제 수집 실패/참조 부족·미발표/정밀 가중합. 기존 assertion 삭제·완화로 PASS 금지.
