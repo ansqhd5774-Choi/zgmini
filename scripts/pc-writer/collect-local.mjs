@@ -8,7 +8,7 @@ import {loadLocalProviders,installLocalRuntime} from './local-env.mjs';
 import {save} from './d1.mjs';
 import {read} from './d1.mjs';
 import {createCompatibleSecQuotaFetch} from './sec-legacy-quota-bridge.mjs';
-import {secGuardOptionsFromEnv} from './sec-guard-runtime-config.mjs';
+import {secGuardOptionsFromEnv,inspectSecGuardRuntimeContext} from './sec-guard-runtime-config.mjs';
 import {recordCollectionChecks} from './collection-checks.mjs';
 import {appendCollectionEvent,appendProviderFailure} from './collection-events.mjs';
 import {providerEndpointFingerprint,PROVIDER_ENDPOINTS_PER_HOST_MAX,appendProviderEndpointEvent} from './provider-endpoint-fingerprint.mjs';
@@ -39,6 +39,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   }catch{throw Object.assign(Error('CNN_MINUTE_SOURCE_NOT_APPROVED'),{code:'CNN_MINUTE_SOURCE_NOT_APPROVED'});}
  }
  const secGuardOptions=secGuardOptionsFromEnv(); // fail before opening SQLite
+ const secGuardRuntime=lane==='core'?inspectSecGuardRuntimeContext():null;
  const core=localDatabase(path.join(base,'storage','core.sqlite'));
  const history=cnnOnly?null:localDatabase(path.join(base,'storage','history.sqlite'));
  const env={...loadLocalProviders(base),DB:core,DB_CORE:core,DB_HISTORY:history,ZGMINI_COMPUTE_TARGET:'pc'};
@@ -142,6 +143,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   report.coreCycleId=coreCycleIdFromEnv();
   report.employmentR6Collection=employmentR6Collection;
   report.ionqSubmissions=ionqSubmissions;
+  if(secGuardRuntime)report.secGuardRuntime=secGuardRuntime;
   for(const key of ['phase','reason','sourceStatus'])if(typeof result?.[key]==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(result[key]))report[key]=result[key];
   report.releaseCalendar=releaseCalendar;
   report.deltaScreener=deltaScreener;
