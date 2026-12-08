@@ -25,7 +25,7 @@ function pending(){
 }
 test('only the exact official null YoY observations qualify; numeric result stays null',()=>{
  const p=pending(),before=structuredClone(p);
- const calc=calculateConsumptionR5(p.body,{asOfDate:asOf});
+ const calc=calculateConsumptionR5(p.body,{asOfDate:asOf,allowOfficialPriorGapRenorm:false});
  assert.equal(calc.updatedAt,'2026-10-01');
  assert.equal(calc.score,null);
  assert.deepEqual(calc.missingFactors,['employment','payroll']);
