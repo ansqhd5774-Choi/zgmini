@@ -49,10 +49,12 @@ R1~R7은 현행 잔여 작업 목록이며 기존 완료 자료를 다시 수집
 
 ## 완료 및 보고 규칙
 
-단계별 실제 증거, numerator/denominator(확정 필드만), 기준 시각, 출처/영수증/SHA/권리 상태 기록. VERIFIED/PARTIAL/MISSING/RIGHTS_BLOCKED/NOT_APPLICABLE/UNVERIFIED를 분리한다. 전체 진행률은 분모 확정 전 미산출. 현재 D1 복구 100%는 하위 과제에만 적용. 문서 갱신은 데이터 확보 또는 구현 완료가 아니다. 현재 다음 실행은 R3 G06 #6483 저장 원문 보유·해시 결과 확인이며 운영 설치·재수집은 선행조건이 아니다.
+단계별 실제 증거, numerator/denominator(확정 필드만), 기준 시각, 출처/영수증/SHA/권리 상태 기록. VERIFIED/PARTIAL/MISSING/RIGHTS_BLOCKED/NOT_APPLICABLE/UNVERIFIED를 분리한다. 전체 진행률은 분모 확정 전 미산출. 현재 D1 복구 100%는 하위 과제에만 적용. 문서 갱신은 데이터 확보 또는 구현 완료가 아니다. 현재 다음 실행은 R3 G06 #6484 저장 원문 보유·해시 결과 확인이며 운영 설치·재수집은 선행조건이 아니다.
 
-## R3 현행 작업 — D224
+## R3 현행 작업 — D225
 - G05 입력 조사 종료(D223): #6472 3/6 유한 후보, #6479 9/17 anchor 유효. PER/EV/EV-Sales 미확정, 가격 공개 제한 보존. 재실행 금지.
-- G06: 기존 Main c033d528373d167f2ecd34c86cd3c2a721dc01b9의 earnings-r5-sec-history-backfill.mjs / r3 코드에서 기존 guidance corpus 및 8-K/8-K/A 범위 확인. 10-Q/K 보유 여부는 미확인. #6483 단일 IONQ read-only corpus 검사 요청(소스 e1c60922f56d94eadabb5522a110131834ee9884), D205 submissions hash 고정, 해당 issuer 문서 디렉터리만 읽기. 실제 완료/파일 존재/내용 추출 미검증.
+- G06: 기존 Main c033d528373d167f2ecd34c86cd3c2a721dc01b9의 earnings-r5-sec-history-backfill.mjs / r3 코드에서 기존 guidance corpus 및 8-K/8-K/A 범위 확인. 10-Q/K 보유 여부는 미확인. #6484 단일 IONQ read-only corpus 검사 요청(소스 e1c60922f56d94eadabb5522a110131834ee9884), D205 submissions hash 고정, 해당 issuer 문서 디렉터리만 읽기. 실제 완료/파일 존재/내용 추출 미검증.
 - 공식 IR [2026-09-08](https://www.ionq.com/news/ionq-announces-increased-full-year-2026-financial-outlook-following-skywater-acquisition) FY26 revenue guidance USD450–460m → [2026-11-05](https://www.ionq.com/news/ionq-announces-record-3q26-revenues-and-raises-fy2026-guidance-to-505---515-million-as-backlog-grows-to-1-2-billion) USD505–515m, midpoint 455→510m, +12.0879%. Same fiscal target, changed acquisition scope disclosed, not actual revenue. Official web evidence only, no stored source bytes/hash or automated parser PASS yet.
-- 다음: #6483 실제 결과의 파일별 해시/커버리지 확인, 기존 원문이 있으면 추출·검산, 없다면 필요한 공시만 기존 허용 수집 계약 확인. 산업 분류·시계열 확인은 독립 진행. 신규 수집/운영 설치/게시/배포 없음. [D223 증거](STOCK_PAGE_VALUATION_GROWTH_EVIDENCE.md).
+- 다음: #6484 실제 결과의 파일별 해시/커버리지 확인, 기존 원문이 있으면 추출·검산, 없다면 필요한 공시만 기존 허용 수집 계약 확인. 산업 분류·시계열 확인은 독립 진행. 신규 수집/운영 설치/게시/배포 없음. [D223 증거](STOCK_PAGE_VALUATION_GROWTH_EVIDENCE.md).
+
+- D225: #6483 BLOCKED RESEARCH_REQUEST_INVALID. Main validator actual isolated execution: original RESEARCH_CHECKS_INVALID (unsupported minLength, required exact length absent); corrected checks=[] PASS. Dynamic corpus length unknown; private result must be validated after return (nonempty, counts and hash). New request #6484, same source/input/scope; original preserved no replay. Exact installed validator source at controller SHA not retrievable; actual terminal original and Main validator reproduction support diagnosis. No controller changes.
