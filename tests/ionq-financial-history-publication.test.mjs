@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {buildIonqHistoryFromFacts} from '../lib/ionq-financial-history-source.mjs';
-import {IONQ_HISTORY_KEY} from '../lib/ionq-financial-history-public.mjs';
-import {publishStoredIonqHistory} from '../scripts/pc-writer/ionq-financial-history-publication.mjs';
+import {IONQ_HISTORY_KEY,companyHistoryNamespace} from '../lib/ionq-financial-history-public.mjs';
+import {publishStoredIonqHistory,publishStoredCompanyHistory} from '../scripts/pc-writer/ionq-financial-history-publication.mjs';
 const now=Date.parse('2026-12-04T12:00:00Z');
 function candidate(asOf='2026-12-04',newer=false){
  const gaap={},dei={};
@@ -55,4 +55,50 @@ test('partial history cannot replace a verified overlapping point',async t=>{
 test('ambiguous write is reconciled by readback without replay',async t=>{
  const x=setup(t);x.lose();await assert.rejects(x.run(),/readback unavailable/);assert.equal(x.writes,1);
  x.recover();assert.equal((await x.run()).status,'RECONCILED');assert.equal(x.writes,1);
+});
+
+const identity=(ticker,cik,exchange='NASDAQ')=>({status:'RESOLVED',ticker,cik,exchange,securityKey:exchange+'|'+ticker,issuerKey:'SEC:'+cik});
+const a=identity('ADP','0000008670'),b=identity('ADI','0000006281');
+test('namespace preserves IONQ and separates ticker, issuer and exchange',()=>{
+ const legacy=companyHistoryNamespace(identity('IONQ','0001824920','NYSE'));
+ assert.equal(legacy.key,IONQ_HISTORY_KEY);assert.equal(legacy.ledgerName,'ionq-financial-history-publication-ledger.json');
+ const list=[a,b,identity('ADP','0000008671'),identity('ADP','0000008670','NYSE')].map(companyHistoryNamespace);
+ assert.equal(new Set(list.map(n=>n.key)).size,4);assert.equal(new Set(list.map(n=>n.ledgerName)).size,4);
+ assert.throws(()=>companyHistoryNamespace({...a,securityKey:'../bad'}));
+});
+function commonSetup(t){
+ const pcHome=fs.mkdtempSync(path.join(os.tmpdir(),'company-history-test-'));t.after(()=>fs.rmSync(pcHome,{recursive:true,force:true}));
+ const archive=path.join(pcHome,'manual-input','e1-r5','incoming','companyfacts.zip');fs.mkdirSync(path.dirname(archive),{recursive:true});fs.writeFileSync(archive,'fixture');
+ const rows=new Map(),writes=[];let lost=false,fail=false,conflict=false;
+ const remote={async query(db,sql,[key]){if(fail)throw Error('readback unavailable');return {results:rows.has(key)?[{...rows.get(key)}]:[]};},async request(db,[{sql,params:p}]){
+  const insert=sql.startsWith('INSERT'),key=insert?p[0]:p[2];writes.push(key);
+  const prior=rows.get(key);if(!conflict&&(insert?!prior:prior?.body===p[3]&&prior.stored_at===p[4]))rows.set(key,{body:insert?p[1]:p[0],stored_at:insert?p[2]:p[1]});
+  if(lost){fail=true;throw Error('response lost');}
+ }};
+ const make=(id,newer=false)=>({...candidate('2026-12-04',newer),ticker:id.ticker,cik:id.cik,periodContext:{fiscalYearEnd:'1231',reportedPeriods:null}});
+ return {pcHome,rows,writes,make,touch:()=>fs.appendFileSync(archive,'x'),lose:()=>{lost=true;},recover:()=>{lost=false;fail=false;},conflict:()=>{conflict=true;},run:(id,prepare=()=>make(id))=>publishStoredCompanyHistory({pcHome,remote,coreDb:'core',now,identity:id,fiscalYearEnd:'1231',prepare})};
+}
+test('company ledger and D1 key isolation; shared source unchanged skips independently',async t=>{
+ const x=commonSetup(t),na=companyHistoryNamespace(a),nb=companyHistoryNamespace(b);
+ assert.equal((await x.run(a)).status,'VERIFIED');assert.equal((await x.run(b)).status,'VERIFIED');
+ assert.deepEqual(x.writes,[na.key,nb.key]);assert.equal(JSON.parse(x.rows.get(na.key).body).cik,a.cik);
+ assert.equal(JSON.parse(x.rows.get(nb.key).body).cik,b.cik);
+ assert.ok(fs.existsSync(path.join(x.pcHome,na.ledgerName)));assert.ok(fs.existsSync(path.join(x.pcHome,nb.ledgerName)));
+ assert.equal((await x.run(a)).status,'UNCHANGED_SOURCE');assert.equal(x.writes.length,2);
+});
+test('wrong issuer rejected before write',async t=>{
+ const x=commonSetup(t);assert.equal((await x.run(a,()=>x.make(b))).status,'SKIPPED_NOT_READY');assert.equal(x.writes.length,0);
+});
+test('lost receipt reconciles same namespace without replay; other company remains independent',async t=>{
+ const x=commonSetup(t);x.lose();await assert.rejects(x.run(a),/readback unavailable/);x.recover();
+ assert.equal((await x.run(b)).status,'VERIFIED');assert.equal((await x.run(a)).status,'RECONCILED');assert.equal(x.writes.length,2);
+});
+test('CAS conflict preserves remote and never replays unknown write',async t=>{
+ const x=commonSetup(t),n=companyHistoryNamespace(a);await x.run(a);const prior=x.rows.get(n.key).body;x.touch();x.conflict();
+ assert.equal((await x.run(a,()=>x.make(a,true))).status,'OUTCOME_UNKNOWN_PRESERVED');
+ assert.equal(x.rows.get(n.key).body,prior);assert.equal((await x.run(a)).status,'OUTCOME_UNKNOWN_PRESERVED');assert.equal(x.writes.length,2);
+});
+test('existing remote without verified period context fails closed',async t=>{
+ const x=commonSetup(t),n=companyHistoryNamespace(a);await x.run(a);
+ fs.unlinkSync(path.join(x.pcHome,n.ledgerName));assert.equal((await x.run(a)).status,'REMOTE_INVALID_PRESERVED');assert.equal(x.writes.length,1);
 });
