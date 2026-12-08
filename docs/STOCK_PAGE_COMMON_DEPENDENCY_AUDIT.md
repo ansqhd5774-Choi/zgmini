@@ -68,3 +68,7 @@ Next: locate active Core SEC and paid MarketParquet refresh registrations and re
 
 ## D242 week-period fixture verification
 User Windows Node exact commit 88c3456843b03e3a22af2aa6aa205d7757b2dace: 11/11 PASS, exit 0, 251.5736 ms. Three new tests for reported 52/53-week periods and cumulative start; eight prior tests rerun. Actual ADI recovery, IONQ independent mapping, ADP semantic gaps remain. No operating deployment.
+
+## D242 retained submission and integrated runtime validation
+- #6515 source 56ba455cdb844f7a048d80021e124223e78ca4e2, result blob 5bad00b26befd0e9545c6fa35772412c7e91e19a: separate retained IONQ submissions 101014 bytes, SHA256 matches historical receipt, RESOLVED, fiscal year end 1231, 12/12 candidate, deep legacy parity true. No provider calls or writes.
+- #6516 source 4cb2d06904c7ec05a789b41f226e7a70ba01c3ba, private blob 251db212a095914d191b0c6715f2c445bfec3754: 501/501 valid documents, 664 unique security keys, 11 ambiguous exchange, 1 unsupported, 84 non-December candidates. IONQ CANDIDATE 12/12 period 2026-09-30 filed 2026-11-05; ADI PARTIAL 9/12 annual period 2026-10-31 filed 2026-11-24, recovered from zero. ADP not retested (previous 9/12). Current retained data, not historical PIT. Provider calls 0, operational writes 0, publication false. Shared read-only integration demonstrated; installation/publication not performed. Remaining: supplemental-source conflict regression, identify ADI three missing fields and ADP semantic availability without invented substitutes; common financial history.
