@@ -1,0 +1,107 @@
+{
+  "schema": "ZGMINI_IONQ_COMPETITIVENESS_RESEARCH_V1",
+  "ticker": "IONQ",
+  "asOf": "2026-12-09",
+  "operationalPublication": false,
+  "rd": {
+    "evidence": "STOCK_PAGE_DATA_INVENTORY.md A22/A25",
+    "expenseValid": 23,
+    "intensityValid": 15
+  },
+  "patents": {
+    "observations": [
+      {
+        "date": "2025-02-01",
+        "issuedUS": 132,
+        "issuedForeign": 140,
+        "pendingOrAllowedUS": 204,
+        "pendingOrAllowedForeign": 134,
+        "scope": "owned or exclusively licensed",
+        "source": "https://www.sec.gov/Archives/edgar/data/1824920/000095017025027722/ionq-20241231.htm"
+      },
+      {
+        "date": "2026-01-31",
+        "issued": 610,
+        "pending": 514,
+        "exclusiveThirdPartyLicenses": 131,
+        "scope": "owned or controlled; third-party license overlap unresolved",
+        "source": "https://www.sec.gov/Archives/edgar/data/1824920/000119312526071562/ionq-20251231.htm"
+      }
+    ],
+    "comparability": "scope changed, acquisitions; do not calculate organic growth or add third-party licenses to totals",
+    "uspto": {
+      "status": "ACCOUNT_UNVERIFIED",
+      "source": "https://www.uspto.gov/about-us/news-updates/uspto-open-data-portal-require-registration-access-beginning-june-18-2026"
+    },
+    "sampleRecords": [
+      {
+        "id": "US12607865B2",
+        "status": "GRANT_PUBLICATION",
+        "source": "https://patents.google.com/patent/US12607865B2/en"
+      },
+      {
+        "id": "US12748993B2",
+        "status": "GRANT_PUBLICATION",
+        "source": "https://patents.google.com/patent/US12748993B2/en"
+      },
+      {
+        "id": "US20250356227A1",
+        "status": "APPLICATION_PUBLICATION",
+        "relatedGrant": "US12748993B2",
+        "source": "https://patents.google.com/patent/US20250356227A1/en"
+      }
+    ],
+    "sampleScope": "bibliographic evidence only; current ownership, legal status and bulk reuse not established"
+  },
+  "publications": {
+    "institution": "I4210119158",
+    "source": "https://openalex.org/institutions/I4210119158",
+    "apiStatus": "WEB_TOOL_ACCESS_FAILED",
+    "works": [
+      {
+        "id": "W4404140215",
+        "doi": "10.22331/q-2024-11-07-1516",
+        "year": 2024,
+        "citedBy": 261,
+        "title": "Benchmarking a trapped-ion quantum computer with 30 qubits"
+      },
+      {
+        "id": "W4415068566",
+        "doi": "10.1103/45zd-f4my",
+        "year": 2026,
+        "citedBy": 6,
+        "title": "High-Speed and High-Connectivity Two-Qubit Gates in Long Chains of Trapped Ions"
+      },
+      {
+        "id": "W2765753692",
+        "doi": "10.1038/s41534-018-0072-4",
+        "year": 2018,
+        "citedBy": null,
+        "title": "Automated optimization of large quantum circuits with continuous parameters"
+      }
+    ],
+    "scope": "representative web records, not population totals; citations as observed, not immutable"
+  },
+  "federal": {
+    "recipientCandidate": "IONQ, INC.",
+    "ueiCandidate": "EH32NDF7YPM7",
+    "cageCandidate": "7XLB8",
+    "identitySources": [
+      "https://govfabric.com/contractor/ionq-inc-eh32ndf7ypm7",
+      "https://www.govbidops.com/gov/vendor/7XLB8"
+    ],
+    "awardCandidate": "FA875022C1022",
+    "officialUrl": "https://www.usaspending.gov/award/CONT_AWD_FA875022C1022_9700_-NONE-_-NONE-",
+    "officialDetailStatus": "NOT_EXTRACTED",
+    "obligations": null,
+    "awardCount": null,
+    "excludeUnmatched": "IONQ TECH SOLUTIONS LLC / SHP5KWA3QZ18",
+    "followOn": {
+      "amount": 7500000,
+      "source": "https://investors.ionq.com/news/news-details/2026/IonQ-Awarded-7-5-Million-Follow-On-Funding-from-AFRL-to-Advance-Full-Stack-Quantum-Networking/default.aspx",
+      "additive": false,
+      "reason": "included in original announced amount"
+    }
+  },
+  "rawBytesVerified": false
+}
