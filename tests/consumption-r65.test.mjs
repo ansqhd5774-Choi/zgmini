@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {calculateConsumptionR5} from '../lib/market-score/consumption-r5.mjs';
+import {calculateConsumptionR65,CONSUMPTION_R65} from '../lib/market-score/consumption-r65.mjs';
+import {projectConsumptionR5Public} from '../worker/consumption-r5-reader.mjs';
+import {verifiedEconomicConsumptionScore} from '../lib/economic-consumption-stored-display-r4.mjs';
+
+const AS_OF='2026-10-31';
+const ids=['realPce','realPcePerCapita','realIncome','employmentRatio','realPayroll','savingRate','consumerDebtService','consumerDelinquency','realGoods','realServices','cpi','privateEmployment','weeklyEarnings',...Array.from({length:16},(_,i)=>'category'+i)];
+const fixture=()=>({categoryIds:ids.slice(13),series:Object.fromEntries(ids.map((id,k)=>[id,Array.from({length:227},(_,j)=>{
+ const d=new Date(Date.UTC(2008,j,1)).toISOString().slice(0,10);
+ return {observationDate:d,availableDate:d,value:id==='employmentRatio'?60+Math.sin(j/8)+j*.002:100*Math.exp(.002*j+.02*Math.sin(j/7+k))};
+}).filter((_,j)=>!['consumerDebtService','consumerDelinquency'].includes(id)||j%3===0)]))});
+const row=(x,id,date)=>x.series[id].find(r=>r.observationDate===date);
+const factor=(r,id)=>r.indicators.find(x=>x.id===id);
+const run=(x,asOfDate=AS_OF)=>calculateConsumptionR65(x,{asOfDate});
+const gap=()=>{const x=fixture();for(const id of ['employmentRatio','realPayroll','cpi'])row(x,id,'2025-10-01').value=null;return x;};
+test('normal R6.5 preserves R5 score and each factor',()=>{
+ const x=fixture(),a=calculateConsumptionR5(x,{asOfDate:AS_OF}),b=run(x);
+ assert.equal(b.status,'READY');assert.equal(b.score,a.score);assert.equal(b.coverageWeight,100);assert.equal(b.alternativeWeight,0);
+ assert.deepEqual(b.indicators.map(f=>f.score),a.indicators.map(f=>f.score));
+});
+test('official gap recovers both factors, preserves source and verifies projection',()=>{
+ const x=gap(),before=JSON.stringify(x),r=run(x);
+ assert.equal(r.status,'READY');assert.equal(r.coverageWeight,100);assert.equal(r.alternativeWeight,15);
+ for(const id of ['employment','payroll']){assert.deepEqual(factor(r,id).comparisonLags,[11,13]);assert.ok(factor(r,id).referenceCount>=108);}
+ const d={...projectConsumptionR5Public(r,x),id:'consumption',freshness:'STORED_MONTHLY_R65'};
+ assert.equal(d.methodologyVersion,CONSUMPTION_R65);assert.equal(d.indicators.length,15);
+ assert.equal(factor(d,'employment').availableAt,'2026-10-01');
+ assert.equal(verifiedEconomicConsumptionScore(d,AS_OF),r.score);
+ assert.equal(Object.hasOwn(d,'rows'),false);assert.equal(JSON.stringify(x),before);
+ assert.equal(verifiedEconomicConsumptionScore({...d,alternativeWeight:0},AS_OF),null);
+ assert.equal(verifiedEconomicConsumptionScore({...d,score:d.score+1},AS_OF),null);
+});
+test('missing current source preserves private partial weighted score but no READY',()=>{
+ const x=fixture();row(x,'employmentRatio','2026-10-01').value=null;
+ const r=run(x);assert.equal(r.status,'PARTIAL');assert.equal(r.coverageWeight,92.5);assert.equal(r.alternativeWeight,0);
+ const v=r.indicators.filter(f=>f.area&&Number.isFinite(f.score));assert.ok(Math.abs(r.score-v.reduce((s,f)=>s+f.score*f.weight,0)/92.5)<1e-10);
+ assert.equal(r.trend.at(-1).value,null);
+});
+test('unknown null and missing CPI evidence do not trigger substitution',()=>{
+ const x=fixture();row(x,'realPayroll','2025-10-01').value=null;
+ const r=run(x);assert.equal(r.status,'PARTIAL');assert.equal(factor(r,'payroll').officialGapCode,null);
+ const y=fixture();row(y,'employmentRatio','2025-09-01').value=null;
+ assert.equal(run(y,'2026-09-30').alternativeWeight,0);
+});
+test('future comparison excluded and next actual month returns to normal',()=>{
+ const x=gap();row(x,'employmentRatio','2025-11-01').availableDate='2027-01-01';
+ assert.deepEqual(factor(run(x),'employment').comparisonLags,[10,13,14]);
+ const r=run(gap(),'2026-11-30');assert.equal(r.updatedAt,'2026-11-01');assert.equal(r.status,'READY');assert.equal(r.alternativeWeight,0);
+});
+test('missing entire input and insufficient reference remain incomplete',()=>{
+ const r=run({series:{}});assert.equal(r.score,null);assert.equal(r.coverageWeight,0);
+ const x=gap();x.series.employmentRatio=x.series.employmentRatio.slice(-25);
+ const q=run(x);assert.equal(factor(q,'employment').score,null);assert.equal(q.status,'PARTIAL');
+});

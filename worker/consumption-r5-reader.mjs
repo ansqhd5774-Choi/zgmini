@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {marketOperationalStore} from './candidate-market-operational-store.mjs';
 import {calculateConsumptionR5,CONSUMPTION_R5} from '../lib/market-score/consumption-r5.mjs';
+import {calculateConsumptionR65,CONSUMPTION_R65} from '../lib/market-score/consumption-r65.mjs';
 
 const SCORED_IDS=Object.freeze(['pce3','pce12','perCapita','income3','income12','employment','payroll','saving','debt','delinquency','diffusion','goods','services']);
 const DIAGNOSTIC_IDS=Object.freeze(['gap','acceleration']);
@@ -34,7 +35,11 @@ function actualAvailableAt(input,indicator,asOf){
   ?(Array.isArray(input?.categoryIds)&&input.categoryIds.length>0
       &&new Set(input.categoryIds).size===input.categoryIds.length
       ?input.categoryIds.flatMap(id=>[[id,0],[id,3]]):null)
-  :INPUT_RELEASE_REFS[indicator.id];
+  :Array.isArray(indicator.comparisonLags)&&indicator.comparisonLags.length>0&&
+    INPUT_RELEASE_REFS[indicator.id]?.length===2&&
+    INPUT_RELEASE_REFS[indicator.id][0][0]===INPUT_RELEASE_REFS[indicator.id][1][0]
+   ?[INPUT_RELEASE_REFS[indicator.id][0],...indicator.comparisonLags.map(lag=>[INPUT_RELEASE_REFS[indicator.id][0][0],lag])]
+   :INPUT_RELEASE_REFS[indicator.id];
  if(!Array.isArray(refs)||!refs.length||!validDay(asOf))return null;
  const releases=[];
  for(const [seriesId,lag] of refs){
@@ -55,7 +60,7 @@ export function projectConsumptionR5Public(result,input){
  const {rows:privateRows,...domain}=result??{};
  const original=Array.isArray(domain.indicators)?domain.indicators:[];
  const disabled=()=>({...domain,indicators:original.map(item=>({...item,trend:[]}))});
- if(domain.methodologyVersion!==CONSUMPTION_R5||domain.status!=='READY'
+ if(![CONSUMPTION_R5,CONSUMPTION_R65].includes(domain.methodologyVersion)||domain.status!=='READY'
   ||!validScore(domain.score)||monthIndex(domain.updatedAt)===null
   ||!validDay(domain.asOfDate)||domain.updatedAt>domain.asOfDate
   ||original.length!==15||!SCORED_IDS.every((id,i)=>original[i]?.id===id)
@@ -196,9 +201,12 @@ export async function loadStoredConsumptionR5(db,{asOf}={}){
    const consumptionDisplay=projectGapCalculation(pending,asOf,gap,input);
    return {...stale,missingFactors:['R5_COLLECTION_STALE',R5_OFFICIAL_GAP],...(consumptionDisplay?{consumptionDisplay}:{})};
   }
-  const result=calculateConsumptionR5(input.body,{asOfDate:asOf});
+  const result=calculateConsumptionR65(input.body,{asOfDate:asOf});
   if(result.updatedAt&&now-Date.parse(result.updatedAt)>120*86400000)return unavailable('R5_OBSERVATION_STALE');
   const domain=projectConsumptionR5Public(result,input.body);
-  return {...domain,freshness:'STORED_MONTHLY_R5',sourceStoredAt:input.storedAt,sourceVersion:input.body.sourceVersion};
+  // A private partial score is not a publicly accepted READY score.
+  if(result.status!=='READY')return {...domain,score:null,freshness:'STORED_MONTHLY_R65',sourceStoredAt:input.storedAt,sourceVersion:input.body.sourceVersion};
+  if(domain.indicators.slice(0,13).some(row=>!row.availableAt))return unavailable('R5_STORAGE_INVALID');
+  return {...domain,freshness:'STORED_MONTHLY_R65',sourceStoredAt:input.storedAt,sourceVersion:input.body.sourceVersion};
  }catch{return unavailable('R5_STORAGE_INVALID');}
 }

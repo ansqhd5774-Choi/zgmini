@@ -7,7 +7,7 @@ import {readPaidProjection,paidDates} from './marketparquet-paid-store.mjs';
 import {latestCompletedBreadthSession as latestCompletedSession} from '../../lib/market-score/breadth-b1-r3-freshness-calendar.mjs';
 import {releasePlanForGroup} from '../../lib/market-score/employment-r6-scheduler.mjs';
 import {EMPLOYMENT_R6_GROUPS} from '../../lib/market-score/employment-r6-contract.mjs';
-import {calculateConsumptionR5} from '../../lib/market-score/consumption-r5.mjs';
+import {calculateConsumptionR65} from '../../lib/market-score/consumption-r65.mjs';
 import {readGrowthR2ChartHistory,normalizeGrowthR2StoreRow} from '../../lib/market-score/growth-r2-d1-store-r1.mjs';
 import {readGrowthR2VerifiedBfsForwardMonth} from '../../lib/market-score/growth-r2-bfs-forward-proof.mjs';
 import {normalizeBls8WithLastGood,BLS8_IDS} from './inflation-causal-bls8.mjs';
@@ -87,7 +87,7 @@ export async function readStoredProviderProofs(core,home,now=Date.now()){
   const b=decode(r.body),{sourceVersion,...payload}=b,at=payload.collectionEvidence?.acquiredAt;
   const groups=['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency'];
   if(sourceVersion==='CONSUMPTION_R5:'+hash(payload)&&payload.collectionEvidence?.version==='CONSUMPTION_R5_STAGE_V1'&&groups.every(k=>Number.isSafeInteger(at?.[k])&&at[k]<=r.stored_at&&now-at[k]<86400000)){
-   const result=calculateConsumptionR5(b,{asOfDate:new Date(now).toISOString().slice(0,10)});
+   const result=calculateConsumptionR65(b,{asOfDate:new Date(now).toISOString().slice(0,10)});
    const bea=['realPce','realGoods','realServices','realIncome','savingRate','population',...(b.categoryIds??[])];
    if(bea.length>=22&&bea.every(k=>Array.isArray(b.series[k])&&b.series[k].length>=120&&b.series[k].every(x=>Number.isFinite(x.value))))add('apps.bea.gov','API','consumption',Math.min(at.pce,at.income),86400000);
    if(result.status==='READY')add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),86400000);
