@@ -154,7 +154,7 @@ export function createMarketScoreR1Handler({
         : buildBreadthB1R5UnavailablePublicDomain("B1_R5_RUNTIME_UNAVAILABLE",asOf,instant.toISOString());
       const consumptionDomain=consumptionState.status==="fulfilled"
         ? consumptionState.value
-        : {status:"PARTIAL",score:null,missingFactors:["CONSUMPTION_R5_STORAGE_READ_FAILED"],indicators:[],trend:[],freshness:"STORED_MONTHLY_R5",updatedAt:null,methodologyVersion:"CONSUMPTION_R5",interpretation:"Consumption R5: stored data only; live fallback forbidden"};
+        : {status:"PARTIAL",score:null,missingFactors:["CONSUMPTION_R5_STORAGE_READ_FAILED"],indicators:[],trend:[],freshness:"STORED_MONTHLY_R65",updatedAt:null,methodologyVersion:"CONSUMPTION_R65",interpretation:"Consumption R6.5: stored data only; live fallback forbidden"};
       const growthDomain=growthState.status==="fulfilled"
         ? growthState.value
         : {status:"NOT_READY",score:null,coverage:0,requiredCoverage:24,missingFactors:["GROWTH_R2_STORAGE_READ_FAILED"],staleFactors:[],methodologyVersion:"GROWTH_R2_G16_CANDIDATE_R1"};
@@ -300,7 +300,7 @@ function composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,sto
       const publicCompositeDomains=projectInflationMethodologyVersion(composite.domains,domains).map(domain=>domain.id==='breadth'&&rightsRetiredBreadth
         ? {...domain,status:'UNAVAILABLE',score:null,state:MARKETPARQUET_REMOVED_CODE,trend:[],indicators:[],missingFactors:[],methodologyVersion:null,observationDate:null,asOfDate:null}
         : domain.id==='consumption'
-          ? (()=>{const d={...domain,methodologyVersion:consumptionDomain?.methodologyVersion??'CONSUMPTION_R5',asOfDate:asOf,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false};
+          ? (()=>{const d={...domain,methodologyVersion:consumptionDomain?.methodologyVersion??'CONSUMPTION_R65',asOfDate:asOf,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false,...(consumptionDomain?.methodologyVersion==='CONSUMPTION_R65'?{coverageWeight:consumptionDomain.coverageWeight,alternativeWeight:consumptionDomain.alternativeWeight}:{})};
              const consumptionDisplay=verifiedConsumptionGapDisplay({...d,consumptionDisplay:consumptionDomain?.consumptionDisplay},asOf);
              return consumptionDisplay?{...d,consumptionDisplay}:d;})()
           : domain);
