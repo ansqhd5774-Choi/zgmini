@@ -71,5 +71,5 @@ A1~A7은 필요한 공급자/자료군별로 독립 진행한다. 유효한 기�
 ## 수동 연구 자료 격리
 - [RPO](research/ionq-rpo-evidence-20261209.json), [지역/사업 매출](research/ionq-revenue-growth-evidence-20261209.json), [산업 참고](research/ionq-industry-benchmark-20261209.json), [경쟁력](research/ionq-competitiveness-evidence-20261209.json), [D223 조사](STOCK_PAGE_VALUATION_GROWTH_EVIDENCE.md) 모두 연구 참고용; 운영 입력/자동 확보 분자 제외. 기존 수집 자료에서 실제 확인한 SEC/가격/R&D 증거는 별도 보존. 양자산업 직접 성장률 없음, 산업 참고통계 대체 금지. USPTO 계정/공식 API, OpenAlex 전체 응답, USAspending 의무지출 미검증.
 
-## 현행 작업 — D235
-A1 진행 중. [공통화 의존성 조사](STOCK_PAGE_COMMON_DEPENDENCY_AUDIT.md) D234 C01~C18 및 D235 실제 #5719/#5815 비공개 결과 blob 대조 완료. 기존 가격 6481 증권, 저장 submissions 500/500, 가격-식별 526 일치/5955 미매칭; 별도 저장 후보 663 증권/488 issuer/663 facts. 공식 전체 모집단 아님. #5779/#5726 공식 3종 수집 0/3 및 not_planned 보존; 재실행 금지. 다음 활성 Core SEC ZIP/MarketParquet 자동 갱신 등록·영수증 확인, 공통 기업 식별 계약 설계 및 A2 수동 연구 운영 참조 검사. 전체 의존성/갱신 미검증. 신규 공급자 호출·운영 변경 없음.
+## 현행 작업 — D236
+A1 진행 중. [공통화 의존성 조사](STOCK_PAGE_COMMON_DEPENDENCY_AUDIT.md) D234–D236 증거. Main Core 실제 소스 연결 확인: MarketParquet collectPaidCurrent shared 40-file budget; SEC official-refresh-cycle existing Core dispatch, KST 18시 이후 일 1회, 최대 2 요청, 실패 시 이전 자료 보존. researchOnly flag는 점수 활성화와 구분. 현재 운영 Task/정확 실행 SHA/실제 SEC 갱신 영수증은 미확인. 다음 exact state report 읽기 전용 검증, 공통 identity 계약, A2 운영 참조 검사. 신규 수집/예약/운영 변경 없음.
