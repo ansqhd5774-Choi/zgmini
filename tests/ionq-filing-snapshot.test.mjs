@@ -10,6 +10,7 @@ const m={exports:{}};
 new Function('module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);
 const {filing,formatFact}=m.exports;
 const facts=filing.sections.flatMap(s=>s.facts);
+const submissions=filing.submissions;
 const value=label=>facts.find(f=>f.label===label).value;
 test('only the dated IONQ SEC filing is used, not prices or estimated scores',()=>{
  assert.equal(filing.ticker,'IONQ');
@@ -19,6 +20,7 @@ test('only the dated IONQ SEC filing is used, not prices or estimated scores',()
  assert.match(filing.source,/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/1824920\//);
  assert.equal(facts.length,12);
  assert.ok(facts.every(f=>Number.isFinite(f.value)));
+ assert.ok(Array.isArray(submissions) && submissions.length >= 5);
 });
 test('consolidated accounting and parent attribution remain separate',()=>{
  assert.equal(value('총자산'),value('총부채')+value('연결 총자본'));

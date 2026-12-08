@@ -1,9 +1,10 @@
 import type {Metadata} from 'next';
 import Link from 'next/link';
 import SiteHeader from '@/components/site-header';
-import {filing as fallback,formatFact,type Fact} from './filing-snapshot';
+import {filing as fallback,formatFact,type Fact,type Submission} from './filing-snapshot';
 import {env} from 'cloudflare:workers';
 import {readIonqPublic} from '../../../lib/ionq-filing-public.mjs';
+import {readIonqSubmissions} from '../../../lib/ionq-submissions-public.mjs';
 import {readIonqSupplemental} from '../../../lib/ionq-supplemental-public.mjs';
 import {readIonqHistory} from '../../../lib/ionq-financial-history-public.mjs';
 import {collectIonqFilingReferences} from '../../../lib/ionq-filing-references.mjs';
@@ -49,7 +50,13 @@ function overviewFromFiling(storedFields:StoredField[]|undefined):SnapshotOvervi
 }
 
 export default async function IonqPage(){
- const [stored,history,supplemental]=await Promise.all([readIonqPublic(env?.DB),readIonqHistory(env?.DB),readIonqSupplemental(env?.DB)]);
+ const [stored,history,supplemental,submissionsData]=await Promise.all([
+  readIonqPublic(env?.DB),
+  readIonqHistory(env?.DB),
+  readIonqSupplemental(env?.DB),
+  readIonqSubmissions(env?.DB)
+ ]);
+ const submissions=submissionsData?.filings??fallback.submissions;
  const references=collectIonqFilingReferences(history,supplemental);
  const form=stored?.form??'10-Q';
  const facts=(stored?.fields??[]).map((f:StoredField):Fact=>({label:f.id==='operatingCashFlow'?form.startsWith('10-K')?'영업현금흐름(연간)':'영업현금흐름(누적)':labels[f.id],value:f.value,unit:f.unit==='USD/shares'?'USD/share':f.unit==='shares'?'shares':'USD',period:f.start?f.start+' ~ '+f.end:f.end}));
@@ -65,6 +72,11 @@ export default async function IonqPage(){
    </section>)}</div>
   </details>
   {history&&<IonqHistory history={history as unknown as HistoryData} supplemental={supplemental as unknown as SupplementalData|null}/> }
+  <details className="zg-ionq-submissions">
+   <summary>최근 SEC 공시 목록 ({submissions.length}건)</summary>
+   <p>SEC에 제출된 최근 공시 목록입니다.</p>
+   <ul>{submissions.map((s:Submission)=><li key={s.accession}><time dateTime={s.filed}>{s.filed}</time><a href={s.url} target="_blank" rel="noopener noreferrer">{s.form} · {s.accession}</a></li>)}</ul>
+  </details>
   {references.length>0&&<details className="zg-ionq-references">
    <summary>재무자료 출처 공시 ({references.length}건)</summary>
    <p>현재 재무자료에 사용된 공시입니다. 전체 공시 목록은 아닙니다.</p>
