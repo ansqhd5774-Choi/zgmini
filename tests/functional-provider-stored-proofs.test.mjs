@@ -51,7 +51,8 @@ test('official shutdown absence is a normal source; calculation remains PARTIAL 
  body.sourceVersion='CONSUMPTION_R5:'+hash(body);
  const f=fixture(sql=>sql.includes("batch_key LIKE 'consumption-r5-pending")?{body:JSON.stringify(body),stored_at:at}:null);
  try{const r=await readStoredProviderProofs(f.core,f.home,now);assert.equal(r.roles.find(x=>x.host==='apps.bea.gov').verdict,'NORMAL');assert.equal(r.roles.find(x=>x.host==='api.stlouisfed.org').verdict,'NORMAL');
-  assert.equal(calculateConsumptionR5(body,{asOfDate:'2026-12-07'}).status,'PARTIAL');
+  assert.equal(calculateConsumptionR5(body,{asOfDate:'2026-12-07',allowOfficialPriorGapRenorm:false}).status,'PARTIAL');
+  assert.equal(calculateConsumptionR5(body,{asOfDate:'2026-12-07'}).status,'READY');
   const last=body.series.employmentRatio.at(-1),value=last.value;last.value=null;
   const {sourceVersion,...payload}=body;body.sourceVersion='CONSUMPTION_R5:'+hash(payload);
   assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.some(x=>x.host==='api.stlouisfed.org'),false);
