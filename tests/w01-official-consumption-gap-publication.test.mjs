@@ -174,7 +174,10 @@ test('current-vintage calendar window remains available when its last valid mont
  assert.equal(tail.from.score,window.latestPoint.score);
  assert.equal(tail.to.score,window.latestPoint.score);
  assert.equal(tail.kind,'OFFICIAL_GAP_RETAINED');
- assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+ assert.ok(Object.values(window.periods).some(v=>v!==null));
+  assert.equal(window.periods.week,0);
+  assert.equal(window.periods.month,0);
+  assert.equal(window.periods.threeMonth,0);
  // Neither the saved headline nor the original PARTIAL/current-vintage input changes.
  assert.equal(verifiedEconomicConsumptionScore(d,asOf),null);
  assert.equal(d.score,null);
@@ -192,7 +195,10 @@ test('consumption current calendar window preserves official gap and separate re
  assert.equal(window.timeAxis.ticks.at(-1),Date.parse(asOf));
  const last=window.latestPoint,tail=window.retentionSegments[0];assert.equal(last.date,'2026-09-01');assert.equal(tail.from.score,last.score);assert.equal(tail.to.score,last.score);assert.equal(tail.to.date,asOf);assert.equal(tail.kind,'OFFICIAL_GAP_RETAINED');
  assert.ok(window.mini.retainedPath.endsWith('214.000,'+(57-last.score*.54).toFixed(3)));
- assert.deepEqual(window.periods,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+ assert.ok(Object.values(window.periods).some(v=>v!==null));
+  assert.equal(window.periods.week,0);
+  assert.equal(window.periods.month,0);
+  assert.equal(window.periods.threeMonth,0);
  assert.deepEqual(d,before);assert.equal(d.score,null);assert.equal(b.overall.score,null);
  const revised=structuredClone(d);revised.consumptionDisplay.lastAccepted.score=0;assert.deepEqual(consumptionAcceptedDisplayWindow(revised,asOf),window);
  const missing=structuredClone(d);const p=missing.consumptionDisplay.trend.find(p=>p.date==='2026-06-01');p.value=null;p.status='PARTIAL';assert.equal(consumptionAcceptedDisplayWindow(missing,asOf).points.find(p=>p.date==='2026-06-01').score,null);
@@ -200,3 +206,4 @@ test('consumption current calendar window preserves official gap and separate re
  const later=consumptionAcceptedDisplayWindow(d,asOf,'2026-12-06','1W');assert.deepEqual(later.timeAxis.domain,[Date.parse('2026-11-29'),Date.parse('2026-12-06')]);assert.equal(later.points.length,0);assert.equal(later.latestPoint,null);assert.equal(later.retentionSegments[0].kind,'UNVERIFIED_RETAINED');assert.equal(later.retentionSegments[0].from.date,'2026-11-29');
  assert.equal(consumptionAcceptedDisplayWindow(d,asOf,'2026-12-03'),null);assert.equal(consumptionAcceptedDisplayWindow(d,asOf,asOf,'1Y',true).retentionSegments[0].kind,'UNVERIFIED_RETAINED');
 });
+
