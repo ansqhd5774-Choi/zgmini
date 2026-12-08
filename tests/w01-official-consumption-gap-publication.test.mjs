@@ -203,7 +203,7 @@ test('consumption current calendar window preserves official gap and separate re
  const revised=structuredClone(d);revised.consumptionDisplay.lastAccepted.score=0;assert.deepEqual(consumptionAcceptedDisplayWindow(revised,asOf),window);
  const missing=structuredClone(d);const p=missing.consumptionDisplay.trend.find(p=>p.date==='2026-06-01');p.value=null;p.status='PARTIAL';assert.equal(consumptionAcceptedDisplayWindow(missing,asOf).points.find(p=>p.date==='2026-06-01').score,null);
  const invalid=structuredClone(d);invalid.consumptionDisplay.lastAccepted.score=101;assert.equal(consumptionAcceptedDisplayWindow(invalid,asOf),null);
- const later=consumptionAcceptedDisplayWindow(d,asOf,'2026-12-06','1W');assert.deepEqual(later.timeAxis.domain,[Date.parse('2026-11-29'),Date.parse('2026-12-06')]);assert.equal(later.points.length,0);assert.equal(later.latestPoint,null);assert.equal(later.retentionSegments[0].kind,'UNVERIFIED_RETAINED');assert.equal(later.retentionSegments[0].from.date,'2026-11-29');
+ const later=consumptionAcceptedDisplayWindow(d,asOf,'2026-12-06','1W');assert.deepEqual(later.timeAxis.domain,[Date.parse('2026-11-29'),Date.parse('2026-12-06')]);assert.equal(later.points.length,0);assert.equal(later.latestPoint,null);assert.equal(later.retentionSegments[0].kind,'OFFICIAL_GAP_RETAINED');assert.equal(later.retentionSegments[0].from.date,'2026-11-29');
  assert.equal(consumptionAcceptedDisplayWindow(d,asOf,'2026-12-03'),null);assert.equal(consumptionAcceptedDisplayWindow(d,asOf,asOf,'1Y',true).retentionSegments[0].kind,'UNVERIFIED_RETAINED');
 });
 

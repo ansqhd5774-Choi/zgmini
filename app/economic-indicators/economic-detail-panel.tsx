@@ -231,7 +231,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
   year:producer?.year??computed.year,
  };
  const hasVerifiedPeriodComparisons=(id!=="inflation"||(score!==null&&inflationChart.length>0))&&(id!=="rates"||(score!==null&&rateChartCurrent))&&(id!=="credit"||(score!==null&&creditChartCurrent))&&(id!=="growth"||(score!==null&&growthChartCurrent))&&(id!=="consumption"||(score!==null&&consumptionChartCurrent))&&(id!=="earnings"||(score!==null&&earningsChartCurrent))&&(id!=="liquidity"||(score!==null&&liquidityChartCurrent))&&(id!=="fundFlows"||(score!==null&&fundFlowChartCurrent))&&(id!=="breadth"||(score!==null&&breadthChartCurrent))&&(id!=="dollarFx"||(score!==null&&dollarFxChartCurrent))&&(id!=="commodities"||(score!==null&&commodityChartCurrent))&&Object.values(periods).some(value=>typeof value==="number"&&Number.isFinite(value));
- const comparisonPeriods=calendarWindow?{
+ const comparisonPeriods=id==="consumption"&&score===null?consumptionWindow?.periods??periods:calendarWindow?{
   week:calendarWindow.periods.week??(score!==null?periods.week:null),
   month:calendarWindow.periods.month??(score!==null?periods.month:null),
   threeMonth:calendarWindow.periods.threeMonth??(score!==null?periods.threeMonth:null),
