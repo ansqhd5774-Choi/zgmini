@@ -36,7 +36,7 @@ export function inspectSecGuardRuntimeContext(env=process.env,{
  let rootStat,canonical;
  try{rootStat=lstat(root);canonical=realpath(root);}
  catch(e){return {...out,rootStatus:e?.code==='ENOENT'?'MISSING':'UNVERIFIED'};}
- const normalizePath=value=>{if(process.platform!=='win32')return value;const prefix=String.raw`\\?\`;return (value.startsWith(prefix)?value.slice(prefix.length):value).toLowerCase();};
+ const normalizePath=value=>{if(process.platform!=='win32')return value;const prefix='\\\\?\\';return (value.startsWith(prefix)?value.slice(prefix.length):value).toLowerCase();};
  const samePath=normalizePath(canonical)===normalizePath(root);
  if(!rootStat.isDirectory()||rootStat.isSymbolicLink()||!samePath)
   return {...out,rootStatus:'UNSAFE'};
