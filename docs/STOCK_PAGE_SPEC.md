@@ -411,6 +411,28 @@ S2-B의 기존 저장 여부를 실제 보존 결과로 확인했다.
 
 **독립 데이터 작업 유지:** 이 차단은 이미 VERIFIED된 filing/history/supplemental 및 MarketParquet 2026-12-07 저장 증거를 되돌리지 않는다. 다른 도메인의 증거 확인을 중단시키지 않는다.
 
+## D176 — Main IONQ 기능의 전용 브랜치 선택 통합 (2026-12-08 KST)
+
+### 실제 통합
+- 전용 branch `codex/stock-page-20261204`에 Main의 기존 IONQ 구현을 선택 이식했다. 신규/갱신 46개 파일: IONQ detail/fallback/financial-history UI, filing/history/ratio/comparison/BPS/TTM/supplemental parser·source·publication, 기존 Writer hook, 연구 도구 및 해당 단위/렌더 테스트.
+- `app/companies/company-directory.tsx`와 `tests/company-directory.test.mjs`는 기존 브랜치의 카드/스타일을 Main의 현재 승인된 IONQ 상세 링크 및 회귀 테스트와 맞췄다. 이전 #1887의 상세 링크 제거는 후속 #1965 issue scope에서 IONQ 전용 링크를 명시해 후속 구현됨.
+- `scripts/pc-writer/run-local.mjs`에는 filing/history/supplemental 3개 isolated publication lane만 기존 Writer cycle에 추가했다. branch 고유 publicationCompatibility/source gate는 보존했다.
+- `scripts/pc-writer/collect-local.mjs`와 submissions intake 코드는 변경하지 않았다. SEC submissions 수집은 #5974 runtime provenance Gate가 해결되기 전 계속 차단한다. 기존 D148 supplemental publication PASS는 재실행하지 않았다.
+- Main에서 가져온 46개 파일을 개별 commit으로 반영했다. 대표 page/history/publication/test 20개 파일은 현재 Main과 blob SHA 및 본문이 동일함을 readback 확인했다. source reference는 Main HEAD `075968c380fc236c25b53d243b08301f37218033` 계보.
+- Branch HEAD: `cae9b31cb013340ae5c1a4bfba0acefb11701a5e`. Main 비교: DIVERGED, ahead 165 / behind 242, merge base `3b47b296aaf5bf989d13a1078df2fe46b6113205`. branch 전체 PR/merge는 수행하지 않았다. 기존 #1887은 closed; 이후 IONQ detail/history 기능은 #1965 이하 후속 이슈에서 별도 구현된 사실을 확인했다.
+
+### 검사 증거
+- Main exact HEAD `075968c380fc236c25b53d243b08301f37218033`: Node.js CI PASS [Run 48045199670](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/48045199670), CodeQL PASS [Run 48045199426](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/48045199426), Source Secret Scan PASS [Run 48045199409](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/48045199409). 이는 동일 Main 소스의 검사 증거다. branch exact-head workflow run은 확인되지 않아 branch 조합의 CI는 미검증으로 남긴다.
+- PC #6416 `writer-install-preimage-readonly`: requestId `pc-1883-sec-guard-runtime-preimage-20261208-01`, source SHA `075968c...`, manifest `approvals/writer-preimage/sec-global-guard-20261116.json` / SHA256 `c2be2e23ce635fdb4b169686862a1b34566599cc450f31bd3ba7c002e4f1a841`. Run 48045495299(seat-03), 48045496553(seat-01) 모두 PASS, actualExecutionSha `4e5bdb5256a0fb8191f4e25a53599ec28aca803f`. 두 결과 모두 SUMMARY_ONLY라 파일별 inventory/hash의 원격 검증 증거는 아님. 동일 requestId를 재실행하지 않는다.
+- 이번 통합은 source-only다. PC 설치 0, provider calls 0, SQLite/DB/D1 writes 0, Production deploy 0.
+
+### 다음 실행
+1. #6416의 A PASS는 보존하되 SUMMARY_ONLY 범위를 넘는 inventory 증거로 과장하지 않는다. #2158 runtime diagnostic의 정확한 2-file B manifest/CAS 및 기존 승인 효과를 확인한다. 승인·preimage가 정확히 맞을 때만 기존 Writer B 정규 경로로 진행한다.
+2. Core Task runtime에서 SEC guard flag/root/ledger의 비밀 비노출 provenance를 확인한다. 실제 flag/root/ledger를 바꾸거나 SEC guard를 활성화하지 않는다.
+3. provenance Gate 통과 전 SEC submissions intake는 계속 금지.
+4. filing/history D1 현재 row 및 SSR stored-vs-static-fallback은 별도 고정 read-only 경로를 설계한다. 임의 SQL/key 주입이나 기존 CNN/R6 operation 재사용 금지.
+5. Main/branch divergence는 전체 병합하지 않고 필요한 stock-only 차이만 검토한다.
+
 ## D171 — Filing/History D1·SSR 연결 검증 경로 및 브랜치 누락 확인 (2026-12-08 KST)
 
 ### Main 코드 원문 확인
