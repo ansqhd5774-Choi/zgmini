@@ -26,7 +26,6 @@ test('multiple collectors select exactly the same canonical SEC root',()=>{
 });
 
 import fs from 'node:fs';
-import os from 'node:os';
 import {inspectSecGuardRuntimeContext} from '../scripts/pc-writer/sec-guard-runtime-config.mjs';
 
 test('runtime diagnostic distinguishes UNSET/FALSE without reading an untrusted root',()=>{
