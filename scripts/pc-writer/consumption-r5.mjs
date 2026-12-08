@@ -5,7 +5,7 @@ import {loadLocalProviders} from './local-env.mjs';
 import {localDatabase} from './local-db.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 import {hash} from './d1.mjs';
-import {calculateConsumptionR5} from '../../lib/market-score/consumption-r5.mjs';
+import {calculateConsumptionR65} from '../../lib/market-score/consumption-r65.mjs';
 
 const categories=[4,5,6,7,9,10,11,12,15,16,17,18,19,20,21,22];
 const isNumber=x=>typeof x==='number'&&Number.isFinite(x);
@@ -70,10 +70,17 @@ function validStage(id,row,now){
 
 export async function collectConsumptionR5({db,fetchImpl=globalThis.fetch,now=Date.now(),providers,store:providedStore,clock=Date.now}={}){
  const store=providedStore??marketOperationalStore(db),previous=await store.readInput('consumption-r5');
- if(reusableBatch(previous,now))return {status:'COMPLETE',providerRequests:0};
  const pending=await store.readInput('consumption-r5-pending');
+ // Reuse the most recent eligible saved batch without refreshing its clock.
+ if(reusableBatch(previous,now)&&(!reusableBatch(pending,now)||previous.storedAt>=pending.storedAt)){
+  const result=calculateConsumptionR65(previous.body,{asOfDate:new Date(now).toISOString().slice(0,10)});
+  if(result.status==='READY')return {status:'COMPLETE',providerRequests:0};
+  return storedPartial(result,0,true);
+ }
  if(reusableBatch(pending,now)){
-  const result=calculateConsumptionR5(pending.body,{asOfDate:new Date(now).toISOString().slice(0,10)});
+  const result=calculateConsumptionR65(pending.body,{asOfDate:new Date(now).toISOString().slice(0,10)});
+  const {sourceVersion:pendingVersion,...pendingPayload}=pending.body;
+  if(pendingVersion!=='CONSUMPTION_R5:'+hash(pendingPayload))return {status:'FAILED',reason:'R5_STAGE_INPUT_INVALID',providerRequests:0};
   if(result.status==='READY'){
    await store.writeInput('consumption-r5',pending.body,pending.storedAt);
    const accepted=await store.readInput('consumption-r5');
@@ -153,7 +160,7 @@ export async function collectConsumptionR5({db,fetchImpl=globalThis.fetch,now=Da
   body.sourceVersion='CONSUMPTION_R5:'+hash(body);
   await store.writeInput('consumption-r5-pending',body,assembledAt);
   const pendingCheck=await store.readInput('consumption-r5-pending');if(pendingCheck?.storedAt!==assembledAt||hash(pendingCheck?.body)!==hash(body))throw Error('R5_READBACK');
-  const result=calculateConsumptionR5(pendingCheck.body,{asOfDate:new Date(now).toISOString().slice(0,10)});
+  const result=calculateConsumptionR65(pendingCheck.body,{asOfDate:new Date(now).toISOString().slice(0,10)});
   if(result.status!=='READY')return storedPartial(result,requests);
   await store.writeInput('consumption-r5',pendingCheck.body,assembledAt);
   const check=await store.readInput('consumption-r5');if(check?.storedAt!==assembledAt||hash(check?.body)!==hash(body))throw Error('R5_READBACK');
