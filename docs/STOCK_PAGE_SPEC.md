@@ -82,17 +82,17 @@ D238–D243의 유효 완료 증거는 [공통화 의존성 조사](STOCK_PAGE_C
 - D242 #6515/#6516: IONQ 별도 저장 submissions 기존 SHA256 일치, 501/501 문서 유효, 664 고유 증권 키, IONQ 12/12, ADI 0→9/12. Windows 충돌 시험 5/5 PASS at f5150a0.
 - D243 #6525: IONQ 공통화 전후 실제 이력 전체 deep equality true, 149 직접/16 파생/2 결측; ADI 151/18/19, ADP 154/12/40. Windows 13/13 PASS at b80a927; 누적 서로 다른 단위시험 36/36 (7+11+5+13), 최신 전체 통합 CI 아님. D243 8/8 완료는 읽기 전용 추출 범위 한정.
 - #6522 ADI/ADP 일부 재무 항목 결측은 NON_BLOCKING/DEFERRED. 유동·비유동부채 합산 및 영업비용 차감의 의미/정합성 확인 전 신규 산식 채택 금지. 지배기업 값으로 연결값 대체 금지.
-- D244 현재 1/8(12.5%): 기존 게시/검증/조회/차트 소스 조사 완료. 실제 설치/게시/새 UI 없음. 아래 8단계는 D244 범위의 단계 진행률이며 전체 프로젝트 완료율 아님.
+- D244 현재 2/8(25%): 기존 구조 조사 및 공통 공개 history 검증 계약 완료. 실제 설치/게시/새 UI 없음. 아래 8단계는 D244 범위의 단계 진행률이며 전체 프로젝트 완료율 아님.
 
 | 단계 | 구체 작업 | 완료 증거 | 상태 |
 |---|---|---|---|
 | D244-1 | 기존 Writer/공개 projection/D1 reader/UI 계약 조사 | 기존 소스와 실제 기존 게시 증거 구분 | DONE (source inspection) |
-| D244-2 | 공통 공개 history 검증 계약 구현; 실제 회계기간·CIK·단위·출처·결측·파생 검산, legacy IONQ schema/key/anchor floor 보존 | 기존 IONQ canonical deep parity, 변동 결산 및 잘못된 입력 fixture | NEXT |
-| D244-3 | 기존 Writer에서 명시적으로 검증된 기업 identity/저장 키/원장 경로 입력 연결; 기존 IONQ key/ledger 재사용, CAS/unknown reconcile/이력 보존 유지 | 정확한 source·ledger namespace·mock CAS/충돌/재실행 시험 | PENDING |
+| D244-2 | 공통 공개 history 검증 계약 구현; 실제 회계기간·CIK·단위·출처·결측·파생 검산, legacy IONQ schema/key/anchor floor 보존 | 기존 IONQ canonical deep parity, 변동 결산 및 잘못된 입력 fixture | DONE |
+| D244-3 | 기존 Writer에서 명시적으로 검증된 기업 identity/저장 키/원장 경로 입력 연결; 기존 IONQ key/ledger 재사용, CAS/unknown reconcile/이력 보존 유지 | 정확한 source·ledger namespace·mock CAS/충돌/재실행 시험 | NEXT |
 | D244-4 | 기존 D1 reader/SSR 데이터 연결; identity별 조회, GET은 저장 projection만 조회; 미게시 기업 null | reader 계약·격리 및 기존 IONQ 경로 호환 시험 | PENDING |
 | D244-5 | 기존 IONQ 상세페이지와 재무 차트를 공통 템플릿으로 분리; CIK 기반 SEC 링크, 실제 회계기간 라벨, 비율/TTM 기존 정의 및 결측 보존 | 단일 템플릿, IONQ URL/디자인 보존, 타 기업 fixture로 격리 검증 | PENDING |
 | D244-6 | 관련 전체 회귀시험, exact-head CI 및 기존 실제 IONQ 결과 비교 | 실제 시험 결과와 선택 PR, 변경 파일 및 의존성 검증 | PENDING |
 | D244-7 | 기존 승인 설치/Writer 및 Git Integration 배포 경로로 IONQ 실제 연결; 기존 주기 갱신·local result/ledger·D1 readback·SSR/UI PC/모바일 확인 | 설치/실행/배포 SHA, 시각·수치·마지막 점·결측 대조; 신규 공시 없으면 공식 unchanged 근거 | PENDING |
 | D244-8 | 명세·이슈 원장 갱신 및 잔여 자료군 인계 | 정확한 완료 증거와 미완료 목록 | PENDING |
 
-실행 순서: D244-2→3→4→5→6→7→8. 독립적인 조회/UI 연구는 병행 가능, 동일 D1/운영 파일 쓰기는 직렬. 다음 즉시 작업은 공개 history 계약의 기업 식별과 회계기간 일반화이며 기존 IONQ 공개 계약 byte/canonical 호환을 유지한다. 새 공급자·수집기·예약·DB schema·권리·가격 역산·산식·전체 기업 실게시 추가 금지. 기존 운영 효과 승인/정규 manifest/CAS/lease/백업 경로를 사용; 승인 범위 밖 효과는 별도 판단. 대표기업 결측은 IONQ 완료의 차단 조건 아님. 전체 10개 메뉴 중 미확보 자료군은 A1–A9 잔여로 유지, D244만으로 전체 완료 선언 금지.
+실행 순서: D244-2→3→4→5→6→7→8. 독립적인 조회/UI 연구는 병행 가능, 동일 D1/운영 파일 쓰기는 직렬. 다음 즉시 작업은 기존 Writer의 기업별 저장 키·원장·CAS 공통화이며 기존 IONQ 공개 계약 byte/canonical 호환을 유지한다. 새 공급자·수집기·예약·DB schema·권리·가격 역산·산식·전체 기업 실게시 추가 금지. 기존 운영 효과 승인/정규 manifest/CAS/lease/백업 경로를 사용; 승인 범위 밖 효과는 별도 판단. 대표기업 결측은 IONQ 완료의 차단 조건 아님. 전체 10개 메뉴 중 미확보 자료군은 A1–A9 잔여로 유지, D244만으로 전체 완료 선언 금지.
