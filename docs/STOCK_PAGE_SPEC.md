@@ -1,11 +1,31 @@
-# ZGMINI 기업 페이지 개발 명세 — D232 자동 수집 정정 (2026-12-09 KST)
+# ZGMINI 기업 페이지 개발 명세 — D233 공통 주식 시스템 / IONQ 최초 검증 (2026-12-09 KST)
 
 관리 이슈 [#1883](https://github.com/ansqhd5774-Choi/zgmini/issues/1883) · 전용 브랜치 `codex/stock-page-20261204`.
 
-**현행 실행 정본:** 이 문서와 #1883 본문. D001~D231의 실행 순서·완료율은 현행 기준으로 사용하지 않는다. [D218~D231 역사](archive/STOCK_PAGE_SPEC_D218-D231.md), [D001~D176 역사](archive/STOCK_PAGE_SPEC_HISTORY_D001-D176.md), 이슈 댓글은 증거 및 확정 요구사항 보존용이다.
+**현행 실행 정본:** 이 문서와 #1883 본문. D001~D232의 충돌하는 실행 순서·완료율은 현행 기준으로 사용하지 않는다. [D218~D231 역사](archive/STOCK_PAGE_SPEC_D218-D231.md), [D001~D176 역사](archive/STOCK_PAGE_SPEC_HISTORY_D001-D176.md), 이슈 댓글은 증거 및 확정 요구사항 보존용이다.
 
-## 목표 및 정정
-IONQ(CIK 0001824920) 한 기업에서 자동 수집·저장·추출·갱신이 실제 입증된 재료를 먼저 확보하고, 그 재료로 메뉴 및 페이지를 설계한다. D228~D231 웹 조사 후 수동 전사 JSON은 연구 참고/fixture 후보일 뿐 운영 원자료나 자동 수집 실적이 아니다. D230 성장성 100%, D231 경쟁력 43% 등은 폐기한다. 기존 PC 수집→SQLite/계산→승인 projection→Writer→D1→SSR, SEC 공용 quota, 권리 대장, CAS 및 백업 보호 유지. 새로운 공급자 계정·유료 계약·공개 권리 확대·점수/가중치 임의 확정 없음. 기존 카드/한국어/정렬/점수 배치의 사용자 요구는 역사 D001~D006 및 #1965 보존. 전체 종목 전수조사·실시간 기능은 범위 밖.
+## 최상위 사용자 확정 원칙 — D233
+**개발 범위는 미국 상장주식 공통 시스템, 현재 실제 검증 범위는 IONQ 한 기업.** IONQ부터 시작하는 이유는 전체 약 5,000개 기업을 미리 수집/생성하지 않고 단일 기업으로 자동 데이터 연결과 완성도 높은 UI를 검증한 뒤, 동일 시스템을 확장하기 위함이다.
+- 티커·기업명·기업 고유 코드 중 적절한 식별자를 입력하면 공급자 식별번호·요청 주소·저장 위치·추출·계산·조회·갱신이 자동으로 결정되어야 한다. 특정 식별 방식은 현행 저장/식별 계약 조사 후 선택한다. 기업별 코드 수정 및 수동 조사 없이 동일 코드가 동작해야 한다.
+- 기업별 차이는 식별자와 실제 데이터 및 그 데이터에 따른 상태(N/A, 결측, 산업별 적용 여부)뿐이다. UI/메뉴/차트/표/반응형/계산 및 갱신 방식은 공통. 하나의 UI 템플릿 수정으로 전체 기업에 적용한다. 5,000개 개별 페이지/컴포넌트 복제 및 기업별 전용 수집기 추가 금지.
+- IONQ 수집~페이지 UI~자동 갱신을 먼저 완성한다. 공통 코드의 호환성은 서로 다른 기업의 기존 저장자료 또는 격리 fixture로 검증하고, 실제 소수 대표 기업 검증 및 전체 확장은 IONQ 완성 이후 별도 범위로 진행. 지금 5,000개 실수집, 전체 DB 구축, 새 예약 또는 실제 대량 페이지 생성은 요구하지 않는다.
+- 자동 수집이 불가능하거나 기업마다 사람이/AI가 원문을 조사·전사해야 하는 자료는 운영 후보에서 제외/보류한다. 공급자가 제공하는 정형 원자료, 공통 기계 추출이 검증된 자료만 채택. 업종별 회계 정의·회계연도·인수·결측은 공통 데이터 규칙에서 처리한다.
+- 기존 IONQ UI와 유효 운영/저장 증거 보존. 공통화는 기존 기능 재사용 및 최소 변경, 기존 IONQ URL/데이터 계약 호환과 회귀 검증을 포함한다. 기존 PC 수집→SQLite/계산→승인 projection→Writer→D1→SSR, 권리, quota, CAS/백업 유지. 권리/가격 역산 제한·신규 유료 계약 금지·사용자 미확정 산식 금지 유지. D228~D231 수동 연구 자료는 운영 입력 아님.
+
+## 실제 구조 점검 — D233
+Main 및 전용 브랜치 소스 확인. 다음은 코드 증거이며 현재 배포/UI/실행 증거는 아님.
+| 대상 | 현재 실제 구조 | 공통화 방향 |
+|---|---|---|
+| [기업 목록](https://github.com/ansqhd5774-Choi/zgmini/blob/main/app/companies/company-data.ts) | IONQ 한 건 고정 배열 | 기존 기업 식별 목록 재사용 |
+| [기업 카드](https://github.com/ansqhd5774-Choi/zgmini/blob/main/app/companies/company-directory.tsx#L23) | IONQ만 링크 | 공통 기업 식별자 기반 링크 |
+| [상세페이지](https://github.com/ansqhd5774-Choi/zgmini/blob/main/app/companies/ionq/page.tsx#L52-L63) | 정적 ionq 경로, 4개 고정 조회 함수 | 공통 템플릿과 동적 식별자 입력 |
+| [Overview](https://github.com/ansqhd5774-Choi/zgmini/blob/main/app/companies/ionq/ionq-overview.tsx) | name/ticker props 존재, 기존 UI 재사용 가능 | 공통 컴포넌트 유지·추출 |
+| [fallback](https://github.com/ansqhd5774-Choi/zgmini/blob/main/app/companies/ionq/filing-snapshot.ts) | IONQ name/CIK/공시/값 고정 | 기업별 검증된 저장자료 또는 N/A, 타 기업으로 오염 금지 |
+| [submissions 수집](https://github.com/ansqhd5774-Choi/zgmini/blob/main/scripts/pc-writer/ionq-submissions-intake.mjs) | CIK/URL/경로 고정, 최초 1회 | 식별자 기반 공통 수집 및 갱신 |
+| [재무 추출](https://github.com/ansqhd5774-Choi/zgmini/blob/main/lib/ionq-filing-candidate.mjs), [보충 추출](https://github.com/ansqhd5774-Choi/zgmini/blob/main/lib/ionq-supplemental-source.mjs) | IONQ CIK 고정 | 기존 공통 archive에서 기업별 추출 |
+| [filing](https://github.com/ansqhd5774-Choi/zgmini/blob/main/lib/ionq-filing-public.mjs), [history](https://github.com/ansqhd5774-Choi/zgmini/blob/main/lib/ionq-financial-history-public.mjs), [supplemental](https://github.com/ansqhd5774-Choi/zgmini/blob/main/lib/ionq-supplemental-public.mjs), [submissions](https://github.com/ansqhd5774-Choi/zgmini/blob/main/lib/ionq-submissions-public.mjs) | 공통 D1 테이블, IONQ 고정 key/schema/identity | 검증된 식별자별 key 및 공통 계약; 기존 IONQ key 호환 보존 |
+| [가이던스 수집](https://github.com/ansqhd5774-Choi/zgmini/blob/main/scripts/pc-writer/earnings-r5-sec-history-backfill.mjs) | 복수 CIK 지원, 8-K 범위 | 기존 범위 재사용, 정기공시 지원 별도 검증 |
+확인한 app/companies/[ticker]/page.tsx 및 [symbol]/page.tsx는 양 브랜치 404. 다른 동적 경로 전수 확인은 A1 잔여. Main 페이지 blob 3dfe482f89513c202c9feffaeff2299d07543dfc, 작업 브랜치 blob 8abdc67c0e113630dd4fd66b9c62069a034eecd3 (Main UI 최신 요소를 잃지 않도록 선택 통합). 기업 카드 blob 76b97301741d64e21fe9d490f4ee7a3d80f63029. 현재 코드 확인만 완료; 공통화 구현 아님.
 
 ## 재사용 가능한 기존 증거
 - 주가: #6391/#6392, 2026-12-07까지 저장 projection IONQ 유효 257/257, 신규 3일 3/3, 최소 입력 창 9/9. 전체 거래일 완전성 아님: 2025-11-20/21/24/25/26 공백, raw parquet 전체 재해시 및 최신 범위 독립 달력 검증 미완료. D104/D107/D111 기술 9종 검산과 연결 후보 33/33 재사용. 개별 공개 권리와 실제 기술 Writer/D1/SSR 미확정.
@@ -31,23 +51,25 @@ IONQ(CIK 0001824920) 한 기업에서 자동 수집·저장·추출·갱신이 �
 ## 현행 실행 계획
 | 단계 | 작업 | 완료 기준 |
 |---|---|---|
-| A1 | 기존 자동 수집기 전수 점검 | 대상 공급자/수집 함수/등록 실행기/주기/저장/실제 증거 매핑. 코드 존재와 실제 실행 분리. |
+| A1 | 공통화 전수 점검 | 공급자별 수집기/등록/주기/원자료/실행 증거와 고정 기업 식별자, 추출/Writer/D1/SSR/UI 의존성 목록. 재사용·변수화·자동화 필요·수동 의존 분류. |
 | A2 | 연구·운영 자료 분리 | 수동 전사 파일 목록·용도·금지 범위 및 운영 데이터 연결 부재 확인. |
 | A3 | API/원자료 접근 검증 | 기존 승인 경로, 계정/키 존재 여부(값 미노출), 실제 응답/권리/한도. 불가 항목만 별도 보류. |
-| A4 | 자동 수집 코드 | 필요한 단일기업 범위, 기존 공용 실행기 재사용, 중복·quota·오류·원본 보존·테스트. |
+| A4 | 자동 수집 코드 | 공급자별 공통 코드와 검증된 기업 식별자 입력; 실제 IONQ 범위. 기존 공용 실행기/저장자료 재사용, 중복·quota·오류·원본 보존. |
 | A5 | 실제 PC 저장 | 실제 수집 영수증, 시각/기간, bytes/hash, 원본 및 저장 경로·무결성. |
-| A6 | 자동 추출/산출 | 저장 원자료만 사용, 단위/기간/결측/인수/중복/검산, 수동 입력 의존 없음. |
+| A6 | 자동 추출/산출 | 공통 추출·계산 엔진: 기업 식별자 입력, 저장 원자료만 사용, 회계연도/단위/기간/결측/인수/중복/검산, 수동 입력 의존 없음. |
 | A7 | 자동 갱신 | 기존 승인 주기에서 후속 실행 증거, 새 원자료 갱신 또는 공식 미변경 정상 판정, 실패시 보존. 강제 신규 호출/새 예약 금지. |
-| A8 | 메뉴·페이지 설계 | A1~A7 검증된 재료만 운영 후보. 미확보/권리 차단은 제외·별도 후보. 사용자 결정 전 점수 확정 금지. |
-| A9 | 운영 연결·검증 | 기존 Writer/D1/SSR, exact-head CI, 선택 PR, 자동 배포, 실제 화면 검증. Main 전체 병합 금지. |
+| A8 | 메뉴·페이지 설계 | 검증된 자동 자료로 IONQ UI 완성 및 반복 수정. 단일 공통 템플릿/컴포넌트, 기업별 데이터 입력, 결측 표시. 수동 의존/권리 차단 제외·보류. 사용자 결정 전 점수 확정 금지. |
+| A9 | 운영 연결·검증 | 공통 식별자 기반 Writer/D1/SSR 연결, 기존 IONQ 호환, exact-head CI/선택 PR/자동 배포, IONQ 실제 화면/갱신 검증. Main 전체 병합 금지. |
+| A10 | 범용성/확장 검증 | IONQ 완성 후 소수 대표기업에 동일 코드·UI를 식별자만 변경하여 검증; 약 5,000개 부하/호출량/저장량 시뮬레이션. 실제 전체 확대는 후속 범위. |
 
 A1~A7은 필요한 공급자/자료군별로 독립 진행한다. 유효한 기존 증거 재사용, 전역 차단 금지. 과거 #6483/#6484 실패 재실행 금지, #6485 저장 목록 PASS 재사용; #5974 승인 scope provenance는 해당 신규 SEC 호출에만 적용. 원자료 부족을 가짜 값/수동 입력으로 채우지 않는다.
 
 ## 완료 판정
+기업 식별자만 바꾸어 동일 코드가 자동 처리하는지 확인하는 COMMON_IDENTITY / COMMON_COLLECTOR / COMMON_EXTRACTOR / COMMON_READER / COMMON_UI / CROSS_COMPANY_VERIFIED를 별도 기록. 기존 IONQ 이름이 함수/파일에 있다는 사실만으로 실패 판정하지 않고 실제 입력과 실행 경로를 검증한다. 테스트 fixture는 운영 수집 실적 아님. UI를 한 번 수정하면 같은 템플릿의 모든 기업에 반영되는지 테스트한다. 실제 약 5,000개 처리 완료와 확장 가능 구조 검증을 혼동하지 않는다.
 각 자료군에 COLLECTOR_CODE, EXECUTION_REGISTERED, ACQUIRED, STORED_VERIFIED, EXTRACTED_VERIFIED, REFRESH_VERIFIED, RIGHTS_VERIFIED, PUBLISHED_VERIFIED 상태와 정확한 증거 링크/시각/SHA를 별도 기록한다. MANUAL_RESEARCH_ONLY, UNVERIFIED, MISSING, RIGHTS_BLOCKED, NOT_APPLICABLE도 구분한다. 웹 조회, 코드 커밋, 연구 PASS, 기존 파일 존재, D1 PASS는 각각 자동 갱신 증거가 아니다. 자동 재료 완료는 필요한 A3~A7 및 권리 범위 실제 검증 기준이며 공개 완료는 A9 별도. 미확정 필드 분모 전체 진행률 산출 금지. 단계 진행률과 실자료 확보율 분리.
 
 ## 수동 연구 자료 격리
 - [RPO](research/ionq-rpo-evidence-20261209.json), [지역/사업 매출](research/ionq-revenue-growth-evidence-20261209.json), [산업 참고](research/ionq-industry-benchmark-20261209.json), [경쟁력](research/ionq-competitiveness-evidence-20261209.json), [D223 조사](STOCK_PAGE_VALUATION_GROWTH_EVIDENCE.md) 모두 연구 참고용; 운영 입력/자동 확보 분자 제외. 기존 수집 자료에서 실제 확인한 SEC/가격/R&D 증거는 별도 보존. 양자산업 직접 성장률 없음, 산업 참고통계 대체 금지. USPTO 계정/공식 API, OpenAlex 전체 응답, USAspending 의무지출 미검증.
 
 ## 현행 작업
-A1 자동 수집기 점검 착수. 기존 R1 인벤토리·R2 권리 조사 재사용: [인벤토리](STOCK_PAGE_DATA_INVENTORY.md), [권리](STOCK_PAGE_SOURCE_RIGHTS.md). 공급자별 Main 실제 소스 및 실행 등록/영수증 대조부터 시작. A2 수동 연구 분류는 명세상 완료, 운영 참조 여부 검사 남음. 기존 연구 파일을 삭제하거나 운영으로 승격하지 않는다.
+A1 진행 중: D233 실제 UI/조회/수집/추출 고정 의존성 1차 확인. 다음 순서: (1) 최신 Main 기준 공통 기업 식별 계약·공통 원자료 및 운영 실행 등록/갱신 영수증 확인 (2) 고정 식별자/경로/스키마/Writer/조회/UI 전체 의존성 및 재사용 목록 확정 (3) 수동 연구 파일 운영 참조 여부 확인(A2) (4) 공통 식별자/키/조회 계약 및 기존 IONQ 호환 설계 (5) A3~A7 자동 자료 확보와 A8~A9 IONQ 공통 UI 완성. 기존 [인벤토리](STOCK_PAGE_DATA_INVENTORY.md), [권리](STOCK_PAGE_SOURCE_RIGHTS.md) 재사용. 실제 데이터 수집/코드 변경/배포는 아직 수행하지 않음.
