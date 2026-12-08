@@ -184,3 +184,26 @@ This section supersedes earlier 12-unit statuses marked NOT STARTED / CI_RUNNING
 - Existing registered asset-r10-publication-status is local Writer checkpoint only; it does not open SQLite or D1 and explicitly does not verify Production D1. Therefore unit 2 remains EVIDENCE_LIMITED. Do not treat the generic helper's existence as an approved runnable path.
 - Other registered D1 operations are scoped (sector R3, Employment R6, market R54, W05 five-key, Inflation); none found for Asset Bubble or other chart units in this queue. No arbitrary network D1 script, Browser Use, SQL or credential forwarding.
 - Relevant public API URLs could not be retrieved through the connected web reader. This is tool access unavailability, not evidence that the API returned an HTTP failure.
+
+## 2026-12-08 — authoritative current execution refresh
+
+Supersedes historical merge counts and next-action snapshots above; historical evidence remains unchanged.
+- Main: `b72d2739445be67ff3059e3b20690e83cced62d9`; work branch pre-documentation HEAD: `af236b860c5fddcee64b4e4a5849c8c265c11892`. Broad PR #2029 remains draft; do not merge wholesale.
+
+| Unit | PR | Source state | Merge SHA | Production |
+|---|---|---|---|---|
+| 1 | #2061 | MERGED | `c1bc19c69e95439bc5d25fea7683195251bc50c6` | PROD_PENDING |
+| 5 | #2124 | MERGED | `9d868a9e6400b69954556cc5e2a1b71b58a76c36` | PROD_PENDING |
+| 6 | #2126 | MERGED | `acf0d69c3b8dbacd1bfdd2a73affd543f803fa11` | PROD_PENDING |
+| 7 | #2133 | MERGED | `7e5e84a377cd6db450563692f258e310ee57ba0f` | PROD_PENDING |
+| 8–11 | #2134 | MERGED | `10ed8a5c9060ea9676d43987ae4c306008cc87a4` | PROD_PENDING |
+| 4 | #2144 | MERGED | `b72d2739445be67ff3059e3b20690e83cced62d9` | PROD_PENDING |
+| 2 Asset bubble | — | EVIDENCE_LIMITED | — | PROD_PENDING |
+| 3 Economic credit R2 | — | MAIN_CODE_PRESENT / merge attribution pending | — | PROD_PENDING |
+| 12 Earnings recession | — | MAIN_CODE_PRESENT / merge attribution pending | — | PROD_PENDING |
+
+- Confirmed bounded source merges: **9/12 (75%)**; remaining attribution/evidence work **3/12 (25%)**. Production end-to-end **0/12**. These are not the 30-group compatibility counts (1 VERIFIED / 19 PARTIAL / 10 PENDING retained), nor the user's 20-content inventory.
+- Consumption #2144 exact tested head 8cf60d619a2421096d1a6b9af875a14976a7705a: Node #47992532231 PASS, CodeQL #47992532248 PASS, Secret #47992532353 PASS; shared UI #47992532210 FAIL at #1980 API_ONLY vs MATCH. Normal squash merge succeeded. Detail and consumption-only dashboard PARTIAL/accepted adapter wired; READY consumption and actual runtime still require verification. No producer/DB/formula changes.
+- #6324 readback remains without result at last check; do not duplicate. R13 #6334 local SQLite proof only. Asset bubble exact approved D1 readback remains limited. Existing economic inflation acceptance preserved.
+- Next: identify credit and earnings recession Main merge/test provenance; verify asset bubble via approved route; verify consumption READY and actual deployment/API/chart; reconcile all remaining compatibility rows without duplicate implementation. No new Browser UI gate, unregistered SQL or broad merge.
+- Issue evidence: https://github.com/ansqhd5774-Choi/zgmini/issues/2028#issuecomment-7506922630
