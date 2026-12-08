@@ -1,8 +1,10 @@
 "use client";
+import Link from 'next/link';
 import {useStoredIndex} from '../../components/use-stored-index';
 import {mergeAssetR10RawForUi,mergeAssetR10LatestForUi} from './asset-r10-raw-ui-r1.mjs';
 import {mergeAssetR10HistoryForUi} from './asset-r10-history-ui-r1.mjs';
-import {assetBubbleVerifiedDisplayScore,assetBubbleVerifiedDisplayTrend} from '../../lib/asset-bubble-stored-display-r4.mjs';
+import {useChartCalendarDay} from '../../hooks/use-chart-calendar-day';
+import {assetBubbleCalendarDisplayWindow,assetBubbleVerifiedDisplayScore,assetBubbleVerifiedDisplayTrend} from '../../lib/asset-bubble-stored-display-r4.mjs';
 import {ContentHelp} from '../content-help';
 import {HelpText} from '../help-copy';
 
@@ -12,7 +14,7 @@ import {MarketCardHeader} from "../market-card-header";
 import {MarketScoreOrb} from "../market-score-orb";
 import {liquidityStoredScoreComparisons} from "../../worker/projection-builders/liquidity-stored-history.mjs";
 import {MarketTrendFrame} from "../market-trend-frame";
-import {MarketFearGreedChart,type MarketFearGreedChartPoint,type MarketFearGreedChartValidPoint} from "../market-fear-greed-chart";
+import {MarketFearGreedChart,type MarketFearGreedChartPoint,type MarketFearGreedChartValidPoint,type MarketRetentionSegment} from "../market-fear-greed-chart";
 import {InflationMiniChart} from "../inflation/inflation-mini-chart";
 import {AssetFavoriteButton,AssetFavoriteHeaderIcon} from "./asset-favorite-button";
 import "./asset-indicator-r2.css";
@@ -61,7 +63,7 @@ const sourceLabel=(source?:string|null)=>source?sourceLabels[source]??'출처 �
 function HelpTip({label,text}:{label:string;text:string}){return <ContentHelp label={label+' 도움말'}><HelpText copy={{meaning:text,reading:'원자료의 단위와 기준선, 관측일을 함께 확인하세요. 원자료의 상승·하락과 시장 평가 점수의 상승·하락은 서로 다를 수 있습니다.',note:'자료가 없거나 개발 중인 항목은 숫자를 표시하지 않습니다. 「—」는 0이 아닙니다.'}}/></ContentHelp>;}
 
 export default function AssetBubblePanel({initialPayload}:{initialPayload?:Payload}={}){
- const {payload,loading}=useStoredIndex<Payload>('/api/asset-bubble-detail',initialPayload??null);
+ const {payload,loading,error}=useStoredIndex<Payload>('/api/asset-bubble-detail',initialPayload??null);
  const {payload:raw}=useStoredIndex<RawPayload>('/api/asset-bubble-raw',null,payload?.status==='READY'&&payload?.methodologyVersion==='ASSET_BUBBLE_R10_CANDIDATE');
  const {payload:history}=useStoredIndex<HistoryPayload>('/api/asset-bubble-history',null,payload?.status==='READY'&&payload?.methodologyVersion==='ASSET_BUBBLE_R10_CANDIDATE');
  const displayPayload=useMemo(()=>mergeAssetR10HistoryForUi(mergeAssetR10RawForUi(payload,raw),history) as Payload|null,[payload,raw,history]);
@@ -70,6 +72,8 @@ export default function AssetBubblePanel({initialPayload}:{initialPayload?:Paylo
  const score=assetBubbleVerifiedDisplayScore(payload);
  const publishedCurrentVintage=payload?.publicationPolicy==='USER_APPROVED_CURRENT_VINTAGE_UNVERIFIED_SOURCES'&&score!==null;
  const trend=useMemo(()=>assetBubbleVerifiedDisplayTrend(payload,score).map(p=>({date:p.label,score:p.value} satisfies MarketFearGreedChartPoint)),[payload,score]);
+ const calendarDay=useChartCalendarDay();
+ const calendar=useMemo(()=>assetBubbleCalendarDisplayWindow(payload,calendarDay??payload?.asOfDate,Boolean(error)),[payload,calendarDay,error]);
  const latest=trend.at(-1),latestPoint:MarketFearGreedChartValidPoint|null=latest?{date:latest.date,score:latest.score as number}:null;
  const axisTicks=trend.map(p=>p.date),axisLabels=new Map(trend.map(p=>[p.date,p.date.slice(2,7).replace("-","/")]));
  // The public saved comparison object takes precedence, including intentional nulls.
@@ -92,7 +96,7 @@ export default function AssetBubblePanel({initialPayload}:{initialPayload?:Paylo
    <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow={candidate?(publishedCurrentVintage?'ZGMINI ASSET BUBBLE R10 · 참고 지표':'ZGMINI ASSET BUBBLE R10 · 연구 후보'):'ZGMINI ASSET BUBBLE R9'} title="미국 자산 버블" description="저장된 현재 개정 자료 기반" dateLabel="데이터 기준일" date={dateLabel(payload?.asOfDate)} source={payload?.methodologyVersion??"ASSET_BUBBLE_R9"}/></div>
    <div className="fg-content-slot">
     <div className="fg-score-slot"><MarketScoreOrb score={loading||score===null?"—":score.toFixed(1)} state={loading?"확인 중":stage(score)} variant="hero" comparisonItems={scoreComparisonItems} comparisonAriaLabel="자산 버블 안전점수 변화"/></div>
-    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart showExtrema data={trend} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} instanceKey="asset-bubble-1y" gradientId="asset-bubble-fill" formatTooltipLabel={dateLabel} emptyLabel={loading?"확인 중":"계산 가능한 최근 1년 이력 없음"}/></div></div></MarketTrendFrame>
+    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart showExtrema data={calendar?.points??trend} timeAxis={calendar?.timeAxis} retentionSegments={calendar?.retentionSegments as MarketRetentionSegment[]|undefined} calendarAxisInspection={Boolean(calendar)} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={calendar?calendar.latestPoint:latestPoint} instanceKey="asset-bubble-1y" gradientId="asset-bubble-fill" formatTooltipLabel={dateLabel} emptyLabel={loading?"확인 중":"계산 가능한 최근 1년 이력 없음"}/></div></div></MarketTrendFrame>
    </div>
    <div className="fg-footer-slot"><div className="cnn-panel-note"><span>차트 원칙</span><strong>최근 1년 · 계산 가능한 실제 분기점수만 표시 · 임의 보간 없음</strong></div></div>
   </section>
@@ -147,6 +151,6 @@ export default function AssetBubblePanel({initialPayload}:{initialPayload?:Paylo
     </article>)}
    </div>
   </section>
-  <a className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</a>
+  <Link className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</Link>
  </>;
 }

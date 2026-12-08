@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {assetBubbleVerifiedDisplayScore,assetBubbleVerifiedDisplayTrend} from '../lib/asset-bubble-stored-display-r4.mjs';
+import {assetBubbleCalendarDisplayWindow,assetBubbleVerifiedDisplayScore,assetBubbleVerifiedDisplayTrend} from '../lib/asset-bubble-stored-display-r4.mjs';
 const panel=readFileSync(new URL('../app/asset-bubble/asset-bubble-panel.tsx',import.meta.url),'utf8');
 const ids=['valuationPressure','priceAcceleration','riskAssetShare',
  'speculativeFlows','breadthDivergence','excessLiquidity'];
@@ -112,5 +112,16 @@ test('actual panel uses approved display gate; saved source raw/history join rem
  assert.match(panel,/assetBubbleVerifiedDisplayTrend\(payload,score\)/);
  assert.ok(panel.includes('score===null||(candidate&&trend.length===0)?{...item,value:null}:item'));
  assert.match(panel,/mergeAssetR10HistoryForUi\(mergeAssetR10RawForUi\(payload,raw\),history\)/);
- assert.match(panel,/MarketFearGreedChart showExtrema data=\{trend\}/);
+ assert.match(panel,/MarketFearGreedChart showExtrema data=\{calendar\?\.points\?\?trend\}/);
+ assert.match(panel,/retentionSegments=\{calendar\?\.retentionSegments as MarketRetentionSegment\[\]\|undefined\}/);
+});
+
+test('R10 calendar preserves quarter dates and unknown tail without manufacturing scores',()=>{
+ const p=base(),before=structuredClone(p),w=assetBubbleCalendarDisplayWindow(p,'2026-12-08');
+ assert.ok(w);assert.deepEqual(w.points,[{date:'2026-03-31',score:45},{date:'2026-06-30',score:40}]);
+ assert.equal(w.retentionSegments[0].to.date,'2026-12-08');assert.equal(w.retentionSegments[0].kind,'UNVERIFIED_RETAINED');
+ assert.equal(w.timeAxis.domain[1],Date.parse('2026-12-08'));assert.deepEqual(p,before);
+ assert.equal(assetBubbleCalendarDisplayWindow(r9(),'2026-12-08'),null);
+ assert.equal(assetBubbleCalendarDisplayWindow(p,'2026-11-16'),null);
+ assert.equal(assetBubbleCalendarDisplayWindow({...p,trend:[]},'2026-12-08'),null);
 });
