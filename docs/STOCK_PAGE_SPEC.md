@@ -486,6 +486,14 @@ Main의 #1883 관련 커밋 14개를 개별 fetch해 메시지와 변경 파일 
 
 **이번 확인 영향:** 신규 PC 요청 0, 공급자 호출 0, Writer/DB/D1/환경변수/ledger 변경 0. 기존 #5966/#5971/#5979 결과를 재실행하지 않았다.
 
+## D174 — Core SEC guard runtime provenance 관측 코드 준비 (2026-12-08 KST)
+
+- 공통 SEC runtime provenance 관측은 #5974 지원 브랜치 `fix/5974-sec-core-runtime-provenance-20261208`, draft PR [#2158](https://github.com/ansqhd5774-Choi/zgmini/pull/2158)로 분리했다.
+- 기존 Core collector가 자기 process 환경에서 flag 상태(UNSET/TRUE/FALSE/INVALID), root 설정 형태, guard 활성 시 existing root/ledger read-only 상태만 enum으로 보고하는 최소 변경이다. raw environment, path, ledger bytes는 반환하지 않는다. guard activation, quota flow, provider calls, DB/D1, scheduler 동작 변경은 없다.
+- bounded runtime diagnostic와 private report projection 테스트를 추가했다. exact HEAD Node CI 및 CodeQL 진행 중이며 PASS/merge 전 설치 금지.
+- CI PASS 및 Main merge 후 기존 Writer B 승인 경로에서 정확한 변경 파일만 설치하고, 다음 일반 Core cycle report를 기존 private research read-only operation으로 회수한다. 실제 Core flag/root/ledger provenance가 확인되기 전 SEC submissions 수집은 계속 BLOCKED.
+- 이번 단계 PC install/Core cycle/provider call/DB/D1/env/root/ledger write는 모두 0.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
