@@ -386,6 +386,17 @@ Next recover #6197 exact B result and postcheck; only if actualControllerSha=49a
 - 브랜치 codex/stock-page-20261204는 Main과 109 ahead / 237 behind로 diverged 확인됐다. 본 문서만 갱신하며 Main 병합·대규모 브랜치 동기화는 별도 diff/충돌 검증 전 수행하지 않는다.
 - **진행 판정:** 원장 동기화 완료는 문서 관리 작업의 완료일 뿐, 상세 페이지 전체 데이터 확보·연결·운영 검증 완료가 아니다. 전체 완료율은 데이터군별 분모와 현재 운영 readback을 확정하기 전 산출하지 않는다.
 
+## D168 — SEC runtime readback 후보의 실제 범위 판정 (2026-12-08 KST)
+
+PC 제어 Main에서 기존 probe 후보를 코드 전수 검색·원문 확인했다.
+- tools/pc-process-inventory-readonly.mjs blob 7ee55fc2341ca5a3f3ecd4458588652ecf857ed4의 inspectCompanyIdentityContextReadonly는 probe company-identity-context-readonly로 등록되어 있고, 인증된 process-inventory-readonly operating role에서 호출 가능하다.
+- 해당 함수의 주석과 반환 계약은 scope=OPERATING_RUNNER_PROCESS_ONLY, watchdogEnvironmentVerified=false, writerEnvironmentVerified=false로 고정한다. 검사 대상 env 기본값은 현재 Runner process.env이며 Core Task/Watchdog/Writer 프로세스 환경을 관측하지 않는다.
+- tools/independent-cas-operation-handlers.mjs blob fe648c68827d791c2a92b2ce491557c84d13a0bc의 identityCollectionContext는 기존 data/workspace 및 SEC guard/root/ledger의 구조적 유효성을 검사한다. 단, 이는 전달받은 env 값과 고정 디렉터리를 검증하는 순수 함수이며, 별도 프로세스의 env를 원격으로 읽거나 승인 provenance를 생성하지 않는다.
+- 따라서 이 probe는 과거 #5794 Runner 환경 관측을 보완할 수는 있어도 #5974의 핵심 선행조건인 실제 ZGMINI-PC-Local-Core Task→process env 상속 및 승인 shared root/ledger 소유권·동일 scope를 증명하지 못한다. 이를 SEC 복구 Gate 통과로 사용하지 않는다.
+- 이 범위로 새 process-inventory 요청을 만들거나 Core/Task 설정을 변경하지 않았다. 기존 증거 재사용 원칙에 따라 불필요한 Runner-only 재조회는 수행하지 않는다.
+
+**판정:** SEC 설정 provenance Gate는 여전히 BLOCKED. 다음에 필요한 것은 기존 인증 운영 경로가 실제 Core Task 실행 환경을 안전하게 관측한다는 코드·권한·영수증 계약이다. 그 경로가 발견되기 전까지 guard 활성화, 새 root/ledger 생성, 직접 SEC 요청, 신규 설치를 하지 않는다.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
