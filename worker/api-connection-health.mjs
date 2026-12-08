@@ -280,8 +280,9 @@ export function publicApiConnectionSummary(internal,now=Date.parse(internal?.che
  // The connection indicator must never substitute the historical transport cohort.
  if(requireFunctional&&!functional)return {version:1,status:'unknown',coverage:'UNVERIFIED',normal:null,failed:null,unknown:null,total:null,api:null,http:null,checkedAt:null};
  if(requireFunctional&&functional){
+  const publicLine=x=>({normal:x.normal,failed:x.failed,unknown:x.unknown+x.partial,total:x.total});
   const values=[functional.api,functional.http],status=values.some(x=>x.failed||x.partial)?'partial':values.some(x=>x.unknown)?'unknown':'healthy';
-  return {version:1,status,coverage:'PARTIAL',normal:values.reduce((n,x)=>n+x.normal,0),failed:values.reduce((n,x)=>n+x.failed,0),unknown:values.reduce((n,x)=>n+x.unknown,0),total:values.reduce((n,x)=>n+x.total,0),api:functional.api,http:functional.http,functional,checkedAt:functional.observedAt};
+  return {version:1,status,coverage:'PARTIAL',normal:values.reduce((n,x)=>n+x.normal,0),failed:values.reduce((n,x)=>n+x.failed,0),unknown:values.reduce((n,x)=>n+x.unknown+x.partial,0),total:values.reduce((n,x)=>n+x.total,0),api:publicLine(functional.api),http:publicLine(functional.http),functional,checkedAt:functional.observedAt};
  }
  const integerOrNull=value=>Number.isSafeInteger(value)&&value>=0&&value<=128?value:null;
  // Historical HTTP host observations are not a verified roster of active API connections.
