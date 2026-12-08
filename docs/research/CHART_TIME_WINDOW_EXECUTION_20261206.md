@@ -217,3 +217,7 @@ Supersedes historical merge counts and next-action snapshots above; historical e
 
 ## 2026-12-08 — Unit 2 asset bubble candidate
 - PR #2148, HEAD ffe92286075ca97c159a498209d2e30c8efd713c, base b72d2739445be67ff3059e3b20690e83cced62d9. Active panel used categorical actual quarter ticks, not current calendar day. R10 verified completed-quarter score/history guard reused; shared calendar projection adds UNKNOWN/SOURCE_FAILED retention only. R9, six raw mini histories, saved comparisons, producer and DB unchanged. Three files; regression added, CI pending. Exact D1 readback remains limited. Source merged 11/12, candidate 12/12, Production 0/12. Next exact-head CI and bounded merge if eligible, then approved runtime proof.
+
+
+## 2026-12-08 — Asset Bubble CI correction
+- Initial Node 47994176391 lint failure: existing home anchor replaced with Next Link at 5f4e9b69. Node 47994473168 then failed TS2322 retention kind string vs MarketRetentionSegment union. CodeQL 47994473150 and Secret 47994473259 PASS. Corrected panel using existing recession chart typed retention contract and calendar inspection; regression assertion aligned. New head 7eaf714b8090bd615bd9c517e879abb250d0cb34; exact CI pending. No common renderer change or lint suppression. Main 11/12; Production 0/12.
