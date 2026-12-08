@@ -48,10 +48,12 @@ MAE 약 71.44% 감소, 50점 상하 일치 35/42→41/42. 경기 예측 성능�
 - 기존 저장 입력의 읽기 전용 검산은 허용된 PC 경로 사용. 현재 환경에서 불가능하면 07에서 통합 실측하고 선행 코드/CI를 전역 차단하지 않는다. 42개월 백테스트 반복, 과거 전수조사, 추가 후보 연구 없음.
 - 완료: 실행한 시험의 정확 SHA·건수·결과; 실측 미실시 항목은 명시.
 
-### 04. PR 및 기존 CI [PENDING]
+### 04. PR 및 기존 CI [PR_OPEN / CI_UNOBSERVED]
 - GitHub 연결 도구의 PR 생성/검사 조회 우선. 기존 브랜치 전체 diff에 무관 변경이 있으면 그대로 병합하지 말고 기존 인증 Git/CLI에서 최신 main 기반 선별 통합으로 범위를 격리(기존 담당 브랜치 원장 유지, 필요시 통합 ref를 명시, 강제 이동 금지).
 - 기존 PR trigger/필요한 검사만 재사용. package.json의 npm run typecheck, npm run lint, npm run build, node --test 관련 파일 및 실제 필수 CI. 정확 PR HEAD·Run URL·check conclusion 확인. 새 workflow/runner 금지. 연결 기능 부재는 기존 인증 CLI 확인; W06 고정 Issue는 CNN 전용이므로 소비 시험에 사용 금지.
 - 완료: 범위 일치 PR, 해당 HEAD 필수 CI PASS, 리뷰/충돌 없음.
+
+2026-12-09: 신규 회귀시험 6개 작성 [d51d42c](https://github.com/ansqhd5774-Choi/zgmini/commit/d51d42c9f76ed83b6ef8f1cbe768a0780e401a6c). 기존 담당 브랜치 보존, Main c033d528373d167f2ecd34c86cd3c2a721dc01b9 기반 선별 통합 ref `fix/2168-consumption-r65-integration-20261209`, HEAD 158416d471fac6a25f71b8f467a8d6857192c69c. 비교 결과 10개 소비 관련 파일, 242 additions/19 deletions, behind=0; 무관 변경 제외. [PR #2171](https://github.com/ansqhd5774-Choi/zgmini/pull/2171) OPEN, 최초 exact HEAD pull_request Run 조회 0건. CI 미관측, mergeable=false 최초 응답(충돌 원인 미확정), 시험/병합/운영 적용 PASS 아님. 다음 기존 PR check/Run 재조회 및 실제 시험 결과 검증. 동일 PR 유지, 중복 실행 금지.
 
 ### 05. Main 반영 및 Cloudflare 자동 배포 [PENDING]
 - 승인 범위의 PR만 병합. merge SHA와 대상 파일 readback, 개발 main/운영 release SHA 분리. Cloudflare Git integration(main) 기존 자동 빌드/배포 재사용, exact deployment ID/상태/로그 확인. 수동 Wrangler/별도 Sites/DNS 변경 금지.
