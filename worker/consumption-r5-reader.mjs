@@ -1,5 +1,8 @@
+import {createHash} from 'node:crypto';
+import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {marketOperationalStore} from './candidate-market-operational-store.mjs';
 import {calculateConsumptionR5,CONSUMPTION_R5} from '../lib/market-score/consumption-r5.mjs';
+import {calculateConsumptionR65,CONSUMPTION_R65} from '../lib/market-score/consumption-r65.mjs';
 
 const SCORED_IDS=Object.freeze(['pce3','pce12','perCapita','income3','income12','employment','payroll','saving','debt','delinquency','diffusion','goods','services']);
 const DIAGNOSTIC_IDS=Object.freeze(['gap','acceleration']);
@@ -32,7 +35,11 @@ function actualAvailableAt(input,indicator,asOf){
   ?(Array.isArray(input?.categoryIds)&&input.categoryIds.length>0
       &&new Set(input.categoryIds).size===input.categoryIds.length
       ?input.categoryIds.flatMap(id=>[[id,0],[id,3]]):null)
-  :INPUT_RELEASE_REFS[indicator.id];
+  :Array.isArray(indicator.comparisonLags)&&indicator.comparisonLags.length>0&&
+    INPUT_RELEASE_REFS[indicator.id]?.length===2&&
+    INPUT_RELEASE_REFS[indicator.id][0][0]===INPUT_RELEASE_REFS[indicator.id][1][0]
+   ?[INPUT_RELEASE_REFS[indicator.id][0],...indicator.comparisonLags.map(lag=>[INPUT_RELEASE_REFS[indicator.id][0][0],lag])]
+   :INPUT_RELEASE_REFS[indicator.id];
  if(!Array.isArray(refs)||!refs.length||!validDay(asOf))return null;
  const releases=[];
  for(const [seriesId,lag] of refs){
@@ -53,7 +60,7 @@ export function projectConsumptionR5Public(result,input){
  const {rows:privateRows,...domain}=result??{};
  const original=Array.isArray(domain.indicators)?domain.indicators:[];
  const disabled=()=>({...domain,indicators:original.map(item=>({...item,trend:[]}))});
- if(domain.methodologyVersion!==CONSUMPTION_R5||domain.status!=='READY'
+ if(![CONSUMPTION_R5,CONSUMPTION_R65].includes(domain.methodologyVersion)||domain.status!=='READY'
   ||!validScore(domain.score)||monthIndex(domain.updatedAt)===null
   ||!validDay(domain.asOfDate)||domain.updatedAt>domain.asOfDate
   ||original.length!==15||!SCORED_IDS.every((id,i)=>original[i]?.id===id)
@@ -99,6 +106,84 @@ export function projectConsumptionR5Public(result,input){
  return {...domain,indicators:projected};
 }
 
+
+// The official October 2025 CPS/CPI publication gap is structural, not a
+// provider outage. This classification never supplies a replacement value.
+export const R5_OFFICIAL_GAP='R5_OFFICIAL_2025_10_YOY_GAP';
+function officialGapCalculation(pending,asOf){
+ try{
+  const now=Date.parse(asOf+'T23:59:59Z');
+  if(!validDay(asOf)||!Number.isFinite(pending?.storedAt)||pending.storedAt>now||
+    now-pending.storedAt>7*86400000)return false;
+  const input=pending.body;
+  const result=calculateConsumptionR5(input,{asOfDate:asOf,allowOfficialPriorGapRenorm:false});
+  if(result.status!=='PARTIAL'||result.score!==null||result.updatedAt!=='2026-10-01'||
+    result.missingFactors.length!==2||result.missingFactors[0]!=='employment'||result.missingFactors[1]!=='payroll')return false;
+  const find=(id,date)=>{const rows=input?.series?.[id]?.filter(row=>row.observationDate===date)??[];return rows.length===1&&validDay(rows[0].availableDate)&&rows[0].availableDate<=asOf?rows[0]:null;};
+  const present=(id,date)=>{const row=find(id,date);return !!row&&typeof row.value==='number'&&Number.isFinite(row.value);};
+  const missing=(id,date)=>{const row=find(id,date);return !!row&&row.value===null;};
+  if(!['employmentRatio','realPayroll','privateEmployment','weeklyEarnings','cpi'].every(id=>present(id,'2026-10-01')))return false;
+  if(!['privateEmployment','weeklyEarnings'].every(id=>present(id,'2025-10-01')))return false;
+  if(!['employmentRatio','realPayroll','cpi'].every(id=>missing(id,'2025-10-01')))return false;
+  const factors=result.indicators.filter(row=>['employment','payroll'].includes(row.id));
+  return factors.length===2&&factors.every(row=>row.status==='PARTIAL'&&row.score===null&&row.value===null&&row.referenceExpected===120&&row.referenceCount>=108)?result:null;
+ }catch{return false;}
+}
+
+export function hasOfficialConsumptionGap(pending,asOf){return Boolean(officialGapCalculation(pending,asOf));}
+export function projectOfficialConsumptionGapDisplay(pending,asOf,accepted=null){
+ const result=officialGapCalculation(pending,asOf);
+ return result?projectGapCalculation(pending,asOf,result,accepted):null;
+}
+// Retain acquisition clocks; never promote pending data or renew timestamps.
+function projectGapCalculation(pending,asOf,result,accepted=null){
+ try{
+  const {sourceVersion,...input}=pending.body;
+  const groups=['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency'];
+  const evidence=input.collectionEvidence,cutoff=Date.parse(asOf+'T23:59:59Z');
+  if(evidence?.version!=='CONSUMPTION_R5_STAGE_V1'||Object.keys(evidence.acquiredAt??{}).length!==groups.length||
+   !groups.every(id=>Number.isSafeInteger(evidence.acquiredAt[id])&&evidence.acquiredAt[id]<=pending.storedAt&&
+    pending.storedAt-evidence.acquiredAt[id]<86400000&&cutoff-evidence.acquiredAt[id]<=7*86400000)||
+   sourceVersion!=='CONSUMPTION_R5:'+createHash('sha256').update(JSON.stringify(input)).digest('hex'))return null;
+  const x={version:'CONSUMPTION_R5_GAP_DISPLAY_V1',asOfDate:asOf,observationDate:result.updatedAt,
+   sourceStoredAt:pending.storedAt,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false,
+   factors:result.indicators.slice(0,13).map(f=>({id:f.id,score:f.score,status:f.status,observationDate:f.observationDate,availableAt:actualAvailableAt(input,f,asOf)})),
+   trend:result.trend.map(({date,value,status})=>({date,value,status}))};
+  // The prior accepted score is distinct from the current-vintage historical curve.
+  // Reuse its original evaluation date; never turn it into a current aggregate.
+  if(accepted&&Number.isSafeInteger(accepted.storedAt)&&accepted.storedAt<=pending.storedAt){
+   try{
+    const {sourceVersion:acceptedVersion,...acceptedPayload}=accepted.body;
+    const evaluatedAsOf=new Date(accepted.storedAt).toISOString().slice(0,10);
+    const prior=acceptedVersion==='CONSUMPTION_R5:'+createHash('sha256').update(JSON.stringify(acceptedPayload)).digest('hex')
+      ?calculateConsumptionR5(accepted.body,{asOfDate:evaluatedAsOf}):null;
+    if(prior?.status==='READY'&&prior.updatedAt==='2026-09-01'&&validScore(prior.score)&&
+     prior.missingFactors.length===0&&cutoff-Date.parse(prior.updatedAt)<=120*86400000)
+     x.lastAccepted={date:prior.updatedAt,score:prior.score,sourceStoredAt:accepted.storedAt,evaluatedAsOf};
+   }catch{/* optional prior score unavailable; keep the verified gap display */}
+  }
+  // A preceding real observation bounds the missing first month. Calculate
+  // using the same pending vintage and actual previous PCE release cutoff.
+  if(x.lastAccepted){
+   try{
+    const latest=x.trend.findLast(p=>p.status==='READY'&&validScore(p.value));
+    const release=input.series?.realPce?.filter(p=>p.observationDate===latest?.date)??[];
+    if(latest?.date==='2026-09-01'&&release.length===1&&validDay(release[0].availableDate)&&release[0].availableDate<=asOf){
+     const previous=calculateConsumptionR5(pending.body,{asOfDate:release[0].availableDate});
+     const first=previous.trend[0],overlap=previous.trend.slice(1);
+     if(previous.updatedAt===latest.date&&first?.date==='2025-09-01'&&first.status==='READY'&&validScore(first.value)&&
+      overlap.length===12&&x.trend.length===13&&overlap.every((p,i)=>{
+       const q=x.trend[i];return p.date===q.date&&p.status===q.status&&(p.value===null?q.value===null:validScore(p.value)&&validScore(q.value)&&Math.abs(p.value-q.value)<1e-7);
+      }))x.boundary={date:first.date,value:first.value,status:first.status};
+    }
+   }catch{/* no unbounded line extension */}
+  }
+  return verifiedConsumptionGapDisplay({id:'consumption',methodologyVersion:CONSUMPTION_R5,status:'PARTIAL',score:null,
+   asOfDate:asOf,updatedAt:null,freshness:null,trend:[],indicators:[],missingFactors:['R5_COLLECTION_STALE',R5_OFFICIAL_GAP],
+   consumptionDisplay:x},asOf)?x:null;
+ }catch{return null;}
+}
+
 export async function loadStoredConsumptionR5(db,{asOf}={}){
  const unavailable=reason=>({status:'PARTIAL',score:null,trend:[],indicators:[],updatedAt:null,methodologyVersion:CONSUMPTION_R5,missingFactors:[reason]});
  if(!db)return unavailable('R5_STORAGE_MISSING');
@@ -106,10 +191,22 @@ export async function loadStoredConsumptionR5(db,{asOf}={}){
   const input=await marketOperationalStore(db).readInput('consumption-r5');
   if(!input)return unavailable('R5_INPUT_PENDING');
   const now=Date.parse(asOf+'T23:59:59Z');
-  if(!Number.isFinite(now)||input.storedAt>now||now-input.storedAt>7*86400000)return unavailable('R5_COLLECTION_STALE');
-  const result=calculateConsumptionR5(input.body,{asOfDate:asOf});
+  if(!Number.isFinite(now)||input.storedAt>now)return unavailable('R5_COLLECTION_STALE');
+  if(now-input.storedAt>7*86400000){
+   const stale=unavailable('R5_COLLECTION_STALE');
+   // Only inspect pending input on the existing stale branch. Never promote it.
+   let pending;try{pending=await marketOperationalStore(db).readInput('consumption-r5-pending');}catch{return stale;}
+   const gap=officialGapCalculation(pending,asOf);
+   if(!gap)return stale;
+   const consumptionDisplay=projectGapCalculation(pending,asOf,gap,input);
+   return {...stale,missingFactors:['R5_COLLECTION_STALE',R5_OFFICIAL_GAP],...(consumptionDisplay?{consumptionDisplay}:{})};
+  }
+  const result=calculateConsumptionR65(input.body,{asOfDate:asOf});
   if(result.updatedAt&&now-Date.parse(result.updatedAt)>120*86400000)return unavailable('R5_OBSERVATION_STALE');
   const domain=projectConsumptionR5Public(result,input.body);
-  return {...domain,freshness:'STORED_MONTHLY_R5',sourceStoredAt:input.storedAt,sourceVersion:input.body.sourceVersion};
+  // A private partial score is not a publicly accepted READY score.
+  if(result.status!=='READY')return {...domain,score:null,freshness:'STORED_MONTHLY_R65',sourceStoredAt:input.storedAt,sourceVersion:input.body.sourceVersion};
+  if(domain.indicators.slice(0,13).some(row=>!row.availableAt))return unavailable('R5_STORAGE_INVALID');
+  return {...domain,freshness:'STORED_MONTHLY_R65',sourceStoredAt:input.storedAt,sourceVersion:input.body.sourceVersion};
  }catch{return unavailable('R5_STORAGE_INVALID');}
 }
