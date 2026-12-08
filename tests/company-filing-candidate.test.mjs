@@ -44,3 +44,27 @@ test('submission calendar requires matching issuer and observed date',()=>{
  assert.throws(()=>identifySubmissionFiscalCalendar({cik:1824920,fiscalYearEnd:'0930'},ionq,{...dates,observedDate:'2026-12-09'}),/FISCAL_METADATA_DATE_INVALID/);
  assert.equal(identifySubmissionFiscalCalendar(null,ionq,dates).status,'MISSING_FISCAL_METADATA');
 });
+
+test('reported 52-week annual period uses actual fiscal start',()=>{
+ const d=doc(1824920),g=d.facts['us-gaap'];
+ const annual={...row,start:'2025-11-02',end:'2026-10-31',filed:'2026-11-24',form:'10-K',fy:2026,fp:'FY',val:400};
+ g.RevenueFromContractWithCustomerExcludingAssessedTax.units.USD=[annual];
+ g.NetCashProvidedByUsedInOperatingActivities={units:{USD:[{...annual,val:42}]}};
+ const a=buildCompanyFilingCandidate(d,asOf,ionq,{fiscalYearEnd:'1031'});
+ assert.equal(a.periodEnd,annual.end);assert.equal(value(a,'revenue'),400);assert.equal(value(a,'operatingCashFlow'),42);
+});
+test('reported week quarter uses same-filing cumulative start and rejects comparatives',()=>{
+ const d=doc(1824920),g=d.facts['us-gaap'];
+ const q={...row,start:'2026-05-03',end:'2026-08-01',filed:'2026-08-19',fy:2026,fp:'Q3'};
+ const ytd={...q,start:'2025-11-02',val:300};
+ g.RevenueFromContractWithCustomerExcludingAssessedTax.units.USD=[q,ytd,{...q,start:'2025-05-04',end:'2025-08-02',val:999}];
+ g.NetCashProvidedByUsedInOperatingActivities={units:{USD:[{...ytd,val:42}]}};
+ const a=buildCompanyFilingCandidate(d,asOf,ionq,{fiscalYearEnd:'1031'});
+ assert.equal(a.periodEnd,q.end);assert.equal(value(a,'revenue'),100);assert.equal(value(a,'operatingCashFlow'),42);
+ g.RevenueFromContractWithCustomerExcludingAssessedTax.units.USD=[q];assert.equal(buildCompanyFilingCandidate(d,asOf,ionq,{fiscalYearEnd:'1031'}).status,'MISSING');
+});
+test('reported 53-week annual period is accepted',()=>{
+ const d=doc(1824920),g=d.facts['us-gaap'];
+ g.RevenueFromContractWithCustomerExcludingAssessedTax.units.USD=[{...row,start:'2025-10-26',end:'2026-10-31',filed:'2026-11-24',form:'10-K',fy:2026,fp:'FY'}];
+ assert.equal(buildCompanyFilingCandidate(d,asOf,ionq,{fiscalYearEnd:'1031'}).periodEnd,'2026-10-31');
+});
