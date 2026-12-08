@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';
 import {readStoredProviderProofs} from '../scripts/pc-writer/functional-provider-stored-proofs.mjs';
 import {BLS8_IDS} from '../scripts/pc-writer/inflation-causal-bls8.mjs';
+import {calculateConsumptionR5} from '../lib/market-score/consumption-r5.mjs';
 const now=Date.parse('2026-12-07T03:00:00Z'),at=now-3600000;
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 function fixture(resolve=()=>null){
@@ -41,7 +42,7 @@ test('PPI requires the exact completed release and raw-to-stored values, not mer
   assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.some(x=>x.role==='inflation'),false);
  }finally{f.done();}
 });
-test('official missing FRED comparison month is PARTIAL while independently valid BEA remains NORMAL',async()=>{
+test('official shutdown absence is a normal source; calculation remains PARTIAL without a new warning',async()=>{
  const series={},ids=['realPce','realPcePerCapita','realIncome','employmentRatio','realPayroll','savingRate','consumerDebtService','consumerDelinquency','realGoods','realServices','population','cpi',...Array.from({length:16},(_,i)=>'category'+i)];
  for(const id of ids)series[id]=Array.from({length:166},(_,i)=>{const date=new Date(Date.UTC(2013,i,1)).toISOString().slice(0,10);return {observationDate:date,availableDate:date,value:100*Math.exp(i*.002)};});
  for(const id of ['employmentRatio','realPayroll','cpi'])series[id].find(x=>x.observationDate==='2025-10-01').value=null;
@@ -49,7 +50,12 @@ test('official missing FRED comparison month is PARTIAL while independently vali
  const body={series,categoryIds:Array.from({length:16},(_,i)=>'category'+i),collectionEvidence:{version:'CONSUMPTION_R5_STAGE_V1',acquiredAt:Object.fromEntries(groups.map(k=>[k,at]))}};
  body.sourceVersion='CONSUMPTION_R5:'+hash(body);
  const f=fixture(sql=>sql.includes("batch_key LIKE 'consumption-r5-pending")?{body:JSON.stringify(body),stored_at:at}:null);
- try{const r=await readStoredProviderProofs(f.core,f.home,now);assert.equal(r.roles.find(x=>x.host==='apps.bea.gov').verdict,'NORMAL');assert.equal(r.roles.find(x=>x.host==='api.stlouisfed.org').verdict,'PARTIAL');
+ try{const r=await readStoredProviderProofs(f.core,f.home,now);assert.equal(r.roles.find(x=>x.host==='apps.bea.gov').verdict,'NORMAL');assert.equal(r.roles.find(x=>x.host==='api.stlouisfed.org').verdict,'NORMAL');
+  assert.equal(calculateConsumptionR5(body,{asOfDate:'2026-12-07'}).status,'PARTIAL');
+  const last=body.series.employmentRatio.at(-1),value=last.value;last.value=null;
+  const {sourceVersion,...payload}=body;body.sourceVersion='CONSUMPTION_R5:'+hash(payload);
+  assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.some(x=>x.host==='api.stlouisfed.org'),false);
+  last.value=value;const {sourceVersion:ignored,...restored}=body;body.sourceVersion='CONSUMPTION_R5:'+hash(restored);
   body.series.realPce[0].value=999;assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.some(x=>x.role==='consumption'),false);
  }finally{f.done();}
 });

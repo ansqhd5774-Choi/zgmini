@@ -1,5 +1,9 @@
 # #1980 API/HTTP functional inventory — execution plan and verified paths
 
+## 2026-12-08 판정 정정 — 공식 셧다운 자료 미제공은 수집 정상
+
+공식 2025년 10월 CPS/CPI 미제공은 정상 수집된 응답의 원천 상태다. 연결·응답 처리·저장이 검증된 이 사례는 NORMAL이며 소비 산출의 PARTIAL과 구분한다. 아래 과거 FRED API PARTIAL/13-of-14 판정은 오분류로 철회한다. 셧다운 사유와 증거를 내부 기록으로 재사용하고 새로운 경고 문구를 추가하지 않는다. 자료·산식·점수는 수정하지 않는다. 실제 실패와 확인되지 않은 결측을 무조건 정상으로 바꾸지는 않는다. [공통 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/functional-provider-health-1980.md).
+
 ## 2026-12-07 implementation update (supersedes conflicting historical gates below)
 
 Issue #1980 section 11 is the current policy. Missing required evidence remains UNKNOWN; a verified active inventory permits showing partial/unknown counts and does not require every source to become NORMAL first. Existing Native ACTIVATE does not require stopping a running Core. Do not introduce a universal data-vintage or Owner approval gate.
