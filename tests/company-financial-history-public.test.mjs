@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {buildCompanyHistoryFromFacts} from '../lib/ionq-financial-history-source.mjs';
 import {projectCompanyHistory,parseCompanyHistory,projectIonqHistory} from '../lib/ionq-financial-history-public.mjs';
 const asOf='2026-12-09';
 const identity=(ticker,cik,exchange='NASDAQ')=>({status:'RESOLVED',ticker,cik,exchange,securityKey:exchange+'|'+ticker,issuerKey:'SEC:'+cik});
@@ -44,4 +45,26 @@ test('legacy IONQ wrapper retains canonical output and anchor floor',()=>{
  const id=identity('IONQ','0001824920','NYSE'),c=candidate(id,'2025-01-01','2025-12-31','2026-07-01','2026-09-30');
  assert.ok(projectIonqHistory(c,asOf));assert.deepEqual(projectCompanyHistory(c,asOf,id,{fiscalYearEnd:'1231'}),projectIonqHistory(c,asOf));
  assert.equal(projectCompanyHistory(c,asOf,id,{fiscalYearEnd:'1231',anchorFloor:'2026-12-31'}),null);
+});
+
+test('extractor emits opt-in actual weekly context, not fabricated quarter boundaries',()=>{
+ const rows=[{start:'2025-10-26',end:'2026-10-31',val:100,filed:'2026-11-24',fy:2026,fp:'FY',form:'10-K',accn:'0000000001-26-000001'}];
+ const doc={cik:6281,facts:{'us-gaap':{RevenueFromContractWithCustomerExcludingAssessedTax:{units:{USD:rows}}}}};
+ const c=buildCompanyHistoryFromFacts(doc,asOf,adi,{fiscalYearEnd:'1031',includePeriodContext:true});
+ assert.deepEqual(c.periodContext.reportedPeriods,[{fiscalYear:2026,quarter:4,fyStart:'2025-10-26',quarterStart:null,end:'2026-10-31'}]);
+ const publicBody=projectCompanyHistory(c,asOf,adi,c.periodContext);
+ assert.ok(publicBody);assert.equal(publicBody.periodContext,undefined);
+ assert.equal(publicBody.series[0].quarterly.length,0);
+ assert.equal(publicBody.series[0].annual[0].value,100);
+ assert.equal(buildCompanyHistoryFromFacts(doc,asOf,adi,{fiscalYearEnd:'1031'}).periodContext,undefined);
+ c.series[0].quarterly.push(point(null,'2026-10-31',100));
+ assert.equal(projectCompanyHistory(c,asOf,adi,c.periodContext),null);
+});
+test('derived difference checks actual previous quarter and arithmetic',()=>{
+ const c=candidate(adp,'2025-07-01','2026-06-30','2026-07-01','2026-09-30'),opt={fiscalYearEnd:'0630'};
+ const s=c.series.find(s=>s.id==='operatingCashFlow');
+ s.quarterly.push({start:'2026-04-01',end:'2026-06-30',value:40,method:'DERIVED_DIFFERENCE',sources:[point('2025-07-01','2026-06-30',100,'10-K').sources[0],point('2025-07-01','2026-03-31',60).sources[0]]});
+ s.quarterly.sort((a,b)=>a.end.localeCompare(b.end));
+ assert.ok(projectCompanyHistory(c,asOf,adp,opt));
+ s.quarterly[0].value=41;assert.equal(projectCompanyHistory(c,asOf,adp,opt),null);
 });
