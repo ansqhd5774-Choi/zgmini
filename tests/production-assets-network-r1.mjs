@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {chromium} from 'playwright';
+import {functionalConnectionDisplay} from '../lib/diagnostic-layer/functional-connection-display.mjs';
 
 // Read-only Production acceptance for #1324. No page routing, POST, auth,
 // browser storage sharing, provider collection, database or deployment writes.
@@ -21,6 +22,15 @@ const reports=[];
 const healthReports=[];
 const safeLine=x=>x&&['normal','failed','unknown','total'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)&&x.normal+x.failed+x.unknown===x.total?{normal:x.normal,failed:x.failed,unknown:x.unknown,total:x.total}:null;
 function healthLabel(x){return x?x.normal+'/'+x.total:'–/–';}
+// Match the existing UI's functional-first projection, without hiding the
+// independently observed transport aggregate or treating it as a UI failure.
+function publicDisplay(v,now=Date.now()){
+ const transport={api:safeLine(v?.api),http:safeLine(v?.http)};
+ const functional=functionalConnectionDisplay(v?.functional,now);
+ return {api:functional?.api??transport.api,http:functional?.http??transport.http,
+  checkedAt:functional?.checkedAt??v?.checkedAt??null,transport,
+  displaySource:functional?'FUNCTIONAL':'TRANSPORT'};
+}
 try{
  for(const route of ROUTES)for(const viewport of VIEWPORTS){
   const context=await browser.newContext({viewport,locale:'ko-KR',serviceWorkers:'block'});
@@ -46,7 +56,7 @@ try{
   let healthResponse=null,healthRead=null;
   if(observeHealth)page.on('response',response=>{
    if(!isFirstParty(response.url())||pathname(response.url())!=='/api/api-connection-health')return;
-   healthRead=(async()=>{try{const v=await response.json();healthResponse={httpStatus:response.status(),api:safeLine(v.api),http:safeLine(v.http),checkedAt:typeof v.checkedAt==='string'&&Number.isFinite(Date.parse(v.checkedAt))?v.checkedAt:null};}catch{healthResponse={httpStatus:response.status(),api:null,http:null,checkedAt:null};}})();
+   healthRead=(async()=>{try{const v=await response.json();healthResponse={httpStatus:response.status(),...publicDisplay(v)};}catch{healthResponse={httpStatus:response.status(),api:null,http:null,checkedAt:null};}})();
   });
   let documentStatus=null,mainCount=0,scriptCount=0,stylesheetCount=0,error=null;
   try{
@@ -70,7 +80,7 @@ try{
      if(!healthResponse){
       const response=await context.request.get(ORIGIN+'/api/api-connection-health',{timeout:10000,maxRetries:0});
       const v=await response.json();
-      Object.assign(result,{httpStatus:response.status(),api:safeLine(v.api),http:safeLine(v.http),checkedAt:typeof v.checkedAt==='string'?v.checkedAt:null});
+      Object.assign(result,{httpStatus:response.status(),...publicDisplay(v)});
      }
      result.buttonLabel=await button.getAttribute('aria-label',{timeout:5000});
      result.buttonVisible=await button.isVisible();
