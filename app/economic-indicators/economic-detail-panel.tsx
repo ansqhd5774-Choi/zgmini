@@ -179,7 +179,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const creditChartCurrent=isEconomicCreditChartCurrent(creditChart,payload?.asOfDate,score);
  const growthChart=useMemo(()=>verifiedEconomicGrowthChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const growthChartCurrent=isEconomicGrowthChartCurrent(growthChart,payload?.asOfDate,score);
- const consumptionWindow=useMemo(()=>id==="consumption"&&score===null?consumptionAcceptedDisplayWindow(domain,payload?.asOfDate):null,[id,domain,payload?.asOfDate,score]);
+ const consumptionWindow=useMemo(()=>id==="consumption"&&score===null?consumptionAcceptedDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate,"1Y",Boolean(error)):null,[id,domain,payload?.asOfDate,score,calendarDay,error]);
  const consumptionChart=useMemo(()=>consumptionWindow?.points??verifiedEconomicConsumptionChart(domain,payload?.asOfDate,score),[consumptionWindow,domain,payload?.asOfDate,score]);
  const consumptionChartCurrent=isEconomicConsumptionChartCurrent(consumptionChart,domain,payload?.asOfDate,score);
  const earningsChart=useMemo(()=>verifiedEconomicEarningsChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
@@ -190,7 +190,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const fundFlowChartCurrent=isEconomicFundFlowChartCurrent(fundFlowChart,domain,payload?.asOfDate,score);
  const readyCalendarWindow=useMemo(()=>isEconomicCalendarReadyId(id)?readyEconomicCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error),liquidityDiagnostic):null,[id,domain,payload?.asOfDate,calendarDay,error,liquidityDiagnostic]);
   const creditCalendarWindow=useMemo(()=>id==="credit"?economicCreditCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error)):null,[id,domain,payload?.asOfDate,calendarDay,error]);
-  const calendarWindow=creditCalendarWindow??readyCalendarWindow;
+  const calendarWindow=consumptionWindow??creditCalendarWindow??readyCalendarWindow;
  const breadthChart=useMemo(()=>verifiedEconomicBreadthChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const breadthChartCurrent=isEconomicBreadthChartCurrent(breadthChart,domain,payload?.asOfDate,score);
  const dollarFxChart=useMemo(()=>verifiedEconomicDollarFxChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
