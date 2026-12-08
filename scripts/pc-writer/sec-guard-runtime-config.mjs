@@ -15,8 +15,6 @@ export function secGuardOptionsFromEnv(env=process.env){
  return {secSharedGuard:true,secSharedBase:path.resolve(root)};
 }
 
-import fs from 'node:fs';
-
 const SEC_LEDGER_NAME='sec-shared-reservations.json';
 const SEC_LEDGER_MAX_BYTES=4096;
 const SEC_LEDGER_KEYS=new Set(['version','lastReservedAt','cooldownUntil']);
