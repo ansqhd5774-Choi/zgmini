@@ -441,6 +441,28 @@ S2-B의 기존 저장 여부를 실제 보존 결과로 확인했다.
 
 **이번 실행 영향:** 코드·설정·DB·D1·운영 배포 변경 0. 신규 PC 요청 0. 이슈 및 명세의 사실/작업 순서만 정정한다.
 
+## D172 — Main IONQ 구현의 브랜치 이식 단위·의존성 맵 (2026-12-08 KST)
+
+Main의 #1883 관련 커밋 14개를 개별 fetch해 메시지와 변경 파일 목록을 대조했다. branch에는 첫 기업 디렉터리 기반 `b2508b698cd8d9a28971fcf2d32a9ac5f26efd9d`가 포함된 것으로 compare 결과 확인. 이후 Main에 추가된 IONQ 구현 커밋은 branch에 없다.
+
+### 최소 이식 후보 순서 (실제 cherry-pick/merge는 미실행)
+1. **IONQ 상세 페이지 기반** — `6649b494756f2d5de38fb6327de0cb9ee5d8bfc7`: `app/companies/ionq/{page.tsx,filing-snapshot.ts,ionq.css}`, `company-directory.tsx`, stored-data research/test. 기존 directory 구조 위에서 동작하는 첫 의존 단위.
+2. **기본 SEC filing reader/Writer** — `1a4d0a844d5c35e1829b22cde11054ba33905262`: company-facts archive, filing candidate/public parser, publication adapter, run-local 연결 및 테스트. 첫 단위 후 적용.
+3. **History source/projection/Writer/UI** — `29b0f1973107c29b5d50b417e832ba2e7491fa12`(history candidate) → `7cf10288791dd9597f10b1373db4a28270a9f299`(history public reader/source/Writer/UI/tests).
+4. **History 표시 파생기능** — `e6d60f39ad30910bd0dce69b290dc7c51f1e9eae`(동기간 비교) → `67c35beb04d1ab5a21238b7993f5371c32a989f7`(재무비율) → `294df0aa38a315682378e3693a1004c3e9095b0b`(전년 동기 잔액/주식수 비교) → `0a7b7569798bd45235661a9ff12df63eede6191d`(BPS) → `51f27d954c1a8dd8aba0794c6be4271ebc653ec1`(TTM). 각 단계는 history base/UI 위에 의존.
+5. **공시 참조** — `28c1a4e2d235cd4a20ebdbe7d5160c9bf714f94e`: history/supplemental alignment에 연결되는 reference module/UI/tests.
+6. **SEC submissions intake** — `a6eba680de66a50eb39a37db2e8eb1b73495c926`: collect-local, bounded intake, tests. 별도 PC 보호 gate #5974가 해결되기 전 운영 수집 금지.
+7. **Supplemental publication + UI** — `41b39a44ad3ac2acf8179c928beb5c2d72c4f9c7`(schema/source/Writer/research/tests) → `4f59579d9ecce263d2b5b67ed9b560da56a3d4f6`(page/chart/reference integration/tests). D148 PASS를 보존하고 운영 재실행하지 않는다.
+
+### 통합 시 보호할 경계
+- #1883 전용 branch의 directory/nav 변경과 Main의 237개 후속 커밋 전체를 합치는 작업은 분리한다. Main 전체 merge/cherry-pick 금지.
+- 후보 커밋은 같은 파일 충돌 여부를 먼저 계산하고, commit 단위가 아닌 실제 dependency file/test set을 기준으로 이식 범위를 좁힌다.
+- 특히 `scripts/pc-writer/run-local.mjs`, `collect-local.mjs`, `app/companies/ionq/page.tsx`, `financial-history.tsx`, `company-directory.tsx`는 후속 커밋에서 반복 변경되므로 순서대로 통합 후 전체 diff 확인.
+- 각 단계에서 테스트를 함께 이식하고 기존 테스트를 약화하지 않는다. 운영 Writer/DB/D1/PC 설치는 코드 통합과 별도 승인.
+- #5974 SEC runtime guard provenance Gate는 branch 통합과 독립. Guard 미해결을 이유로 기존 filing/history/supplemental 구현을 제거하거나 미완료 처리하지 않는다.
+
+**판정:** 필요한 Main feature lineage는 14개 커밋의 순서와 파일 단위로 특정됨. 실제 이식은 미실행이며, 현재 branch/Main divergence와 도구의 직접 cherry-pick 부재 때문에 파일을 임의 복사하지 않는다. 다음 통합 작업은 commit patch 충돌 사전검토 및 branch 대상 단위별 test plan부터 수행한다.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
