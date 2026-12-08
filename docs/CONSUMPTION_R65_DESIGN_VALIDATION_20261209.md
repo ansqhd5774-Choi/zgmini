@@ -1,6 +1,6 @@
 # 소비 R6.5 공식결측 대응 — 확정 산식 및 실측 검증 원장 (2026-12-09 KST)
 
-상태: FORMULA_CONFIRMED_BY_OWNER / IMPLEMENTATION_PENDING. 사용자 최신 지시에 따라 확정 R6.5로 기존 운영 산식을 교체한다. 아래 현행 실행 계획이 이전 표시 전용/연구 전용 범위를 대체한다. 관련 #1947, #2028, #1832. 기존 브랜치 fix/1947-consumption-missing-chart-20261204, 착수 HEAD 20f92e6219fa057201df5b57c2f071e67862b892, 조회 main 1c4fcd9f0375a99ffbecae1b290c59a49398a4a2.
+상태: FORMULA_CONFIRMED_BY_OWNER / CALCULATOR_IMPLEMENTED. 사용자 최신 지시에 따라 확정 R6.5로 기존 운영 산식을 교체한다. 아래 현행 실행 계획이 이전 표시 전용/연구 전용 범위를 대체한다. 관련 #1947, #2028, #1832. 기존 브랜치 fix/1947-consumption-missing-chart-20261204, 착수 HEAD 20f92e6219fa057201df5b57c2f071e67862b892, 조회 main 1c4fcd9f0375a99ffbecae1b290c59a49398a4a2.
 
 ## 목적 및 산식
 현재 실측값이 존재하는데 과거 공식 미발표 월 때문에 현재 점수가 소실되는 문제를 해결한다. 원자료 null 보존, 날짜 위장·전월 점수 이월·신규 수집 없음. 정상 비교는 R5 그대로. 13개 가중치(%): pce3 12, pce12 10.5, perCapita 7.5, income3 15, income12 10, employment 7.5, payroll 7.5, saving 5, debt 7, delinquency 8, diffusion 5, goods 2.5, services 2.5.
@@ -27,12 +27,14 @@ MAE 약 71.44% 감소, 50점 상하 일치 35/42→41/42. 경기 예측 성능�
 
 ## 현행 실행 계획 — #2168 (2026-12-09, 이전 계획 전부 대체)
 
-목표: 확정 R6.5로 운영 R5 교체, 최신 실제 관측·발표 자료로 현재 점수 산출, SQLite→D1→API→홈페이지→다음 정규 Core 실행까지 검증하고 종료. 2026-09는 과거 백테스트 끝, 2026-10은 공식결측 회귀 사례일 뿐 종료 기준이 아니다. 실제 관측월과 평가일(KST 업무일 및 실행 계약상 asOf)을 구분한다. 산식 확정/실측 백테스트/교체 대상 조사 완료(3/14); 아래 11단계 미완료. 각 단계 실제 증거 1회 확보 후 재사용한다.
+목표: 확정 R6.5로 운영 R5 교체, 최신 실제 관측·발표 자료로 현재 점수 산출, SQLite→D1→API→홈페이지→다음 정규 Core 실행까지 검증하고 종료. 2026-09는 과거 백테스트 끝, 2026-10은 공식결측 회귀 사례일 뿐 종료 기준이 아니다. 실제 관측월과 평가일(KST 업무일 및 실행 계약상 asOf)을 구분한다. 산식 확정/실측 백테스트/교체 대상 조사 및 01 계산 모듈 구현 완료(4/14); 아래 02~11 잔여 10단계. 각 단계 실제 증거 1회 확보 후 재사용한다.
 
-### 01. 확정 산식 구현 [PENDING]
+### 01. 확정 산식 구현 [DONE]
 - 최신 main과 기존 브랜치 HEAD 및 해당 파일 blob을 대조. 마지막 관측된 분기 상태(main c033d528373d167f2ecd34c86cd3c2a721dc01b9 대비 191 behind/12 ahead)는 역사 증거이며 착수 시 갱신. 기존 브랜치 유지, 다른 작업 diff 보존, 선별 변경만 통합.
-- lib/market-score/consumption-r5.mjs: 기존 정상 3/12개월 계산 유지; 공식결측 증거가 있는 과거 기준점만 인접 기간 대체, 동일 조합의 참조 분포, 고용 %p·실질 급여 연율, 108/120·36/40, 13개 원가중치. 현재 원자료 null은 보존하고 유효 가중치 기준 계산 및 대체 메타데이터 기록. 실제 수집 실패를 정상 게시로 변환하지 않음. 기존 승인 게시 조건은 임의 완화 금지.
+- lib/market-score/consumption-r65.mjs (새 모듈; 기존 R5 호환 보존): 기존 정상 3/12개월 계산 유지; 공식결측 증거가 있는 과거 기준점만 인접 기간 대체, 동일 조합의 참조 분포, 고용 %p·실질 급여 연율, 108/120·36/40, 13개 원가중치. 현재 원자료 null은 보존하고 유효 가중치 기준 계산 및 대체 메타데이터 기록. 실제 수집 실패를 정상 게시로 변환하지 않음. 기존 승인 게시 조건은 임의 완화 금지.
 - 완료: 코드 diff, 명시적 산식 버전/호환 계약, 정상 경로 보존. 기존 R5 역사 자료와 원자료 미변경.
+
+**01 완료 증거 (2026-12-09):** [구현 커밋 7f673bb](https://github.com/ansqhd5774-Choi/zgmini/commit/7f673bb6fd1b584496faf3e8c42fc3f5eac39496), [R6.5 계산 모듈](https://github.com/ansqhd5774-Choi/zgmini/blob/7f673bb6fd1b584496faf3e8c42fc3f5eac39496/lib/market-score/consumption-r65.mjs), blob 0aadbc2a7589b1689668f67e25a6bfa986215744. 최신 main c033d528373d167f2ecd34c86cd3c2a721dc01b9 및 착수 branch 4bf369394651eafc0101ea6cbaa38f24cc87f66e 대조. 기존 R5 파일의 branch/main 내용 차이를 보존하기 위해 새 R65 모듈로 격리하고 기존 R5의 weights/percentile 공유. 정상·공식결측·인접 비교·동일 참조·가중치·현재 결측·일반 null·미발표·복귀·빈 입력 등 동일 구현 함수의 JS 격리 assertion 16/16 PASS(첫 실행은 도구 structuredClone 미지원으로 중단, JSON 복제로 수정 후 전체 재실행). 합성 fixture에서 정상 coverage=100, 공식결측 coverage=100/alternative=15, 현재 결측 coverage=92.5/PARTIAL, 원본 불변. 실제 Node import/저장소 CI는 03에서 실행; 실운영 원자료 결과가 아님. 공식 결측은 기존 증거가 있는 2025-10 CPS/CPI registry 및 저장 null/관련 실측값 확인으로 한정; 향후 신규 공식결측은 검증된 증거 등록 필요, 미확인 null은 자동 공식결측 처리하지 않음. 부분 점수 계산과 공개 READY 분리, 공개 연결은 02에서 수행. Main/PC/DB/배포 변경 0.
 
 ### 02. 기존 Writer/Reader/게시 연결 [PENDING]
 - scripts/pc-writer/consumption-r5.mjs, worker/consumption-r5-reader.mjs, lib/economic-consumption-stored-display-r4.mjs, worker/market-publication-validation.mjs 및 실제 참조하는 worker/market-score-r1.mjs, lib/market-score/detail-catalog.mjs 등 호출 계약만 필요한 범위 수정. 기존 sourceVersion(입력 해시)과 새 methodologyVersion(산식)을 구분. 새 결과를 R5로 위장하지 않으며 기존 보관 R5 읽기 호환 유지.
@@ -88,6 +90,6 @@ MAE 약 71.44% 감소, 50점 상하 일치 35/42→41/42. 경기 예측 성능�
 - [Core 5분 충돌·검증](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/PC_CORE_5MIN_CONFLICT_RUNBOOK.md) (d645ba041ac12455d39ddb6b79951cb7af575bfa): SQLite→D1→API/UI→다음 정규 실행; #893 기존 Writer 후속 lane, #759 UNKNOWN 재조회.
 - [GitHub 실행 대체 경로](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/github-capability-fallback.md): 기존 연결→인증 CLI→등록된 고정 Issue(해당 기능만). #1813 W06 CNN 성공을 소비 실행 권한으로 확대 금지.
 - [Owner 승인 면제](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/owner-approval-policy.md), [본체 이슈·PR 종결](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261123.md), [PC E: 저장 경로](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/PC_STORAGE_E_DRIVE.md).
-- 지침 및 역사 성공 경로 확인은 이번 수행, #2168 실제 설치·계산·배포는 미실행. 실제 실행 시 등록된 경로와 정확한 SHA만 갱신한다.
+- 지침 및 역사 성공 경로 확인과 #2168 계산 모듈 구현 완료. 실제 운영 연결·설치·계산·배포는 미실행. 실제 실행 시 등록된 경로와 정확한 SHA만 갱신한다.
 
 제외: 산식 재확정·재설계, 과거 실패/124개월 조사, 기존 백테스트 반복, 별도 PIT 연구, 신규 수집기·Task·Runner·DB 스키마·TTL·UI 디자인 변경. 운영 산식 교체와 그 필수 연결/검증/배포는 사용자 최신 명시 범위에 포함.
