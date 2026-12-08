@@ -40,7 +40,7 @@ export function buildMarketParquetR10QualityRows({calendar,eligibleUniverses,pri
     missing.push(ticker);continue;
    }
    valid200++;
-   const average=window.reduce((sum,d)=>sum+map.get(d)/200,0);
+   const average=window.reduce((sum,d)=>sum+map.get(d),0)/200;
    if(map.get(u.tradeDate)>average)above200++;
   }
   const members=u.members.length,coverage=valid200/members;
