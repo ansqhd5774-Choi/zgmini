@@ -177,6 +177,13 @@ async function runOptionalNasdaq(base,options){
    backfill={status:budget===0?'BUDGET_EXHAUSTED':'BUDGET_UNVERIFIED_NO_COLLECTION',downloaded:0};
   }
   console.log('NASDAQ_ETF_BACKFILL '+JSON.stringify(backfill));
+  // Existing current, US stock and ETF archive work retains priority.
+  // R10 may consume only the known remainder of this same Core budget.
+  try{
+   const {backfillStoredR10Archive}=await import('./asset-r10-archive-backfill.mjs');
+   console.log('ASSET_R10_PAID_ARCHIVE '+JSON.stringify(await backfillStoredR10Archive(base,{budget,prior:backfill})));
+  }catch{console.warn('ASSET_R10_PAID_ARCHIVE_FAILED_PREVIOUS_INPUTS_PRESERVED');}
+
   const {runPaidEtfNasdaqCycle}=await import('./etf-market-fear-greed-cycle-r2.mjs');
   calculation=await runPaidEtfNasdaqCycle(base,{now});
   console.log('NASDAQ_ETF '+JSON.stringify(calculation));
