@@ -88,3 +88,6 @@ Next D244-3 existing Writer identity namespace, preserve legacy IONQ ledger and 
 
 ## D244-3 Writer implementation candidate
 365df3c and follow-up: company security/issuer namespace, unchanged legacy IONQ key and ledger, existing single Writer/CAS/readback/unknown reconcile reused. New issuer historical fiscal context retained in local ledger; missing context fails closed; source fiscal metadata change invalidates unchanged shortcut. Six new mock tests plus four legacy tests pending Windows execution. No new issuer registration, D1 write, installation, provider call or schedule. D244 remains 2/8 (25%).
+
+## D244-3 Windows Writer verification
+Windows Node user-returned exact source 2e8f09d8b83440c35ade931cbf16d864c444fa30: Writer 11/11 PASS (622.8848 ms), history regressions 22/22 PASS (369.8108 ms), total 33/33, zero failures/skips, D244_3_VERIFICATION_PASS. Mock D1 tests demonstrate namespace isolation, legacy IONQ key/ledger, wrong issuer rejection, CAS, ambiguous outcome reconciliation without replay, missing period context fail-closed, fiscal metadata change. This is mock/fixture verification, not operating D1 publication. D244-3 DONE; D244 3/8 (37.5%). Next D244-4 common reader/SSR; existing production effects unchanged.
