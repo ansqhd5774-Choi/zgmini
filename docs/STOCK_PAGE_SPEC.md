@@ -71,5 +71,5 @@ A1~A7은 필요한 공급자/자료군별로 독립 진행한다. 유효한 기�
 ## 수동 연구 자료 격리
 - [RPO](research/ionq-rpo-evidence-20261209.json), [지역/사업 매출](research/ionq-revenue-growth-evidence-20261209.json), [산업 참고](research/ionq-industry-benchmark-20261209.json), [경쟁력](research/ionq-competitiveness-evidence-20261209.json), [D223 조사](STOCK_PAGE_VALUATION_GROWTH_EVIDENCE.md) 모두 연구 참고용; 운영 입력/자동 확보 분자 제외. 기존 수집 자료에서 실제 확인한 SEC/가격/R&D 증거는 별도 보존. 양자산업 직접 성장률 없음, 산업 참고통계 대체 금지. USPTO 계정/공식 API, OpenAlex 전체 응답, USAspending 의무지출 미검증.
 
-## 현행 작업
-A1 진행 중: D233 실제 UI/조회/수집/추출 고정 의존성 1차 확인. 다음 순서: (1) 최신 Main 기준 공통 기업 식별 계약·공통 원자료 및 운영 실행 등록/갱신 영수증 확인 (2) 고정 식별자/경로/스키마/Writer/조회/UI 전체 의존성 및 재사용 목록 확정 (3) 수동 연구 파일 운영 참조 여부 확인(A2) (4) 공통 식별자/키/조회 계약 및 기존 IONQ 호환 설계 (5) A3~A7 자동 자료 확보와 A8~A9 IONQ 공통 UI 완성. 기존 [인벤토리](STOCK_PAGE_DATA_INVENTORY.md), [권리](STOCK_PAGE_SOURCE_RIGHTS.md) 재사용. 실제 데이터 수집/코드 변경/배포는 아직 수행하지 않음.
+## 현행 작업 — D234
+A1 진행 중. [공통화 의존성 조사](STOCK_PAGE_COMMON_DEPENDENCY_AUDIT.md) C01~C18 Main 소스/blob 기록 및 D233 UI/고정 조회 증거 보존. 기존 기업 식별 연구·공통 SEC archive·MarketParquet 저장 reader 재사용 후보. Core collect-local 단일 IONQ 최초 수집 및 Writer 3개 고정 출력 확인. 공식 SEC ZIP refresh 연구 코드의 productionActivation:false를 운영 자동 갱신 PASS로 해석 금지. 다음: 활성 Core/MarketParquet/SEC 갱신 등록과 기존 identity 연구 영수증 확인, 공통 식별자 계약 설계, A2 수동 JSON 운영 참조 검사. 전수조사 미완료(제한 검색, runtime/전체 의존성 미확인). 실제 신규 수집/코드 구현/배포 없음.
