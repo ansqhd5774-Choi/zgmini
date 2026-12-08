@@ -113,7 +113,7 @@ test('actual panel uses approved display gate; saved source raw/history join rem
  assert.ok(panel.includes('score===null||(candidate&&trend.length===0)?{...item,value:null}:item'));
  assert.match(panel,/mergeAssetR10HistoryForUi\(mergeAssetR10RawForUi\(payload,raw\),history\)/);
  assert.match(panel,/MarketFearGreedChart showExtrema data=\{calendar\?\.points\?\?trend\}/);
- assert.match(panel,/retentionSegments=\{calendar\?\.retentionSegments\}/);
+ assert.match(panel,/retentionSegments=\{calendar\?\.retentionSegments as MarketRetentionSegment\[\]\|undefined\}/);
 });
 
 test('R10 calendar preserves quarter dates and unknown tail without manufacturing scores',()=>{

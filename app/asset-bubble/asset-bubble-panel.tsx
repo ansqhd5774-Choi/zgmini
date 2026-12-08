@@ -14,7 +14,7 @@ import {MarketCardHeader} from "../market-card-header";
 import {MarketScoreOrb} from "../market-score-orb";
 import {liquidityStoredScoreComparisons} from "../../worker/projection-builders/liquidity-stored-history.mjs";
 import {MarketTrendFrame} from "../market-trend-frame";
-import {MarketFearGreedChart,type MarketFearGreedChartPoint,type MarketFearGreedChartValidPoint} from "../market-fear-greed-chart";
+import {MarketFearGreedChart,type MarketFearGreedChartPoint,type MarketFearGreedChartValidPoint,type MarketRetentionSegment} from "../market-fear-greed-chart";
 import {InflationMiniChart} from "../inflation/inflation-mini-chart";
 import {AssetFavoriteButton,AssetFavoriteHeaderIcon} from "./asset-favorite-button";
 import "./asset-indicator-r2.css";
@@ -96,7 +96,7 @@ export default function AssetBubblePanel({initialPayload}:{initialPayload?:Paylo
    <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow={candidate?(publishedCurrentVintage?'ZGMINI ASSET BUBBLE R10 · 참고 지표':'ZGMINI ASSET BUBBLE R10 · 연구 후보'):'ZGMINI ASSET BUBBLE R9'} title="미국 자산 버블" description="저장된 현재 개정 자료 기반" dateLabel="데이터 기준일" date={dateLabel(payload?.asOfDate)} source={payload?.methodologyVersion??"ASSET_BUBBLE_R9"}/></div>
    <div className="fg-content-slot">
     <div className="fg-score-slot"><MarketScoreOrb score={loading||score===null?"—":score.toFixed(1)} state={loading?"확인 중":stage(score)} variant="hero" comparisonItems={scoreComparisonItems} comparisonAriaLabel="자산 버블 안전점수 변화"/></div>
-    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart showExtrema data={calendar?.points??trend} timeAxis={calendar?.timeAxis} retentionSegments={calendar?.retentionSegments} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={calendar?calendar.latestPoint:latestPoint} instanceKey="asset-bubble-1y" gradientId="asset-bubble-fill" formatTooltipLabel={dateLabel} emptyLabel={loading?"확인 중":"계산 가능한 최근 1년 이력 없음"}/></div></div></MarketTrendFrame>
+    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart showExtrema data={calendar?.points??trend} timeAxis={calendar?.timeAxis} retentionSegments={calendar?.retentionSegments as MarketRetentionSegment[]|undefined} calendarAxisInspection={Boolean(calendar)} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={calendar?calendar.latestPoint:latestPoint} instanceKey="asset-bubble-1y" gradientId="asset-bubble-fill" formatTooltipLabel={dateLabel} emptyLabel={loading?"확인 중":"계산 가능한 최근 1년 이력 없음"}/></div></div></MarketTrendFrame>
    </div>
    <div className="fg-footer-slot"><div className="cnn-panel-note"><span>차트 원칙</span><strong>최근 1년 · 계산 가능한 실제 분기점수만 표시 · 임의 보간 없음</strong></div></div>
   </section>
