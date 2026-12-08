@@ -494,6 +494,14 @@ Main의 #1883 관련 커밋 14개를 개별 fetch해 메시지와 변경 파일 
 - CI PASS 및 Main merge 후 기존 Writer B 승인 경로에서 정확한 변경 파일만 설치하고, 다음 일반 Core cycle report를 기존 private research read-only operation으로 회수한다. 실제 Core flag/root/ledger provenance가 확인되기 전 SEC submissions 수집은 계속 BLOCKED.
 - 이번 단계 PC install/Core cycle/provider call/DB/D1/env/root/ledger write는 모두 0.
 
+## D175 — 기존 SEC guard B 설치 증거 정정 (2026-12-08 KST)
+
+- D173의 “guard 9-file B install 영수증 없음”은 불완전한 설명이었다. 기존 B install receipt `results/writer-b-source-install-fda03e5f-8772-46b8-a0fd-26c63eed23cf.json` (blob `06e7a95ca808a192082533fcb7511c575ccbb837`)는 `WRITER_B_INSTALLED_VERIFIED`, candidate `6c6d0a2bda90771646cb913a4fe226fcc6e47b5e`, local source `76de317fdb625596236d476eafa69598c52ccf40`, changedPaths 4개(collect-local, sec-request-controls, sec-guard-runtime-config, sec-legacy-quota-bridge)를 기록한다. SEC guard code는 기존 PC Writer local overlay에 설치된 증거가 있다.
+- #5966의 후속 writerFileCount=2는 IONQ intake 2-file effect이며 기존 guard module 제거 증거가 아니다. #5971 `SEC_SHARED_GUARD_REQUIRED`는 guard 함수가 Core에서 로드되어 disabled branch로 반환된 결과와 일치한다.
+- 정정된 원인: #5971 당시 Core flag가 UNSET 또는 FALSE. 정확한 값, inherited shared root, existing ledger scope는 미확인.
+- Runtime diagnostic PR #2158은 Node CI/CodeQL/Source Secret Scan PASS 후 Main merge 완료: `075968c380fc236c25b53d243b08301f37218033`. 현재 PC sourceRoot preimage #6416 A-readonly 요청이 진행 중이다. 그 결과로 정확한 2-file B manifest/CAS를 준비하되 effect-specific approval 확인 전 설치하지 않는다.
+- 이번 단계 운영 설치/Core 실행/provider call/env/root/ledger/DB/D1 변경은 0.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
