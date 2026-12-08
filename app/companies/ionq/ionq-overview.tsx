@@ -708,6 +708,7 @@ export default function IonqOverview({
                     role="button"
                     aria-label={`${q.label} 분기 선택`}
                     onClick={() => setSelectedIndex(idx)}
+                    onMouseEnter={() => setSelectedIndex(idx)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();

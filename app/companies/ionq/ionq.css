@@ -496,6 +496,10 @@
   cursor: pointer;
 }
 
+.zg-ionq-bar-group:focus {
+  outline: none;
+}
+
 .zg-ionq-bar-group:focus-visible {
   outline: 2px solid var(--zg-sky);
   outline-offset: 2px;
