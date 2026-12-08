@@ -395,6 +395,7 @@ PC 제어 Main에서 기존 probe 후보를 코드 전수 검색·원문 확인�
 - 따라서 이 probe는 과거 #5794 Runner 환경 관측을 보완할 수는 있어도 #5974의 핵심 선행조건인 실제 ZGMINI-PC-Local-Core Task→process env 상속 및 승인 shared root/ledger 소유권·동일 scope를 증명하지 못한다. 이를 SEC 복구 Gate 통과로 사용하지 않는다.
 - 이 범위로 새 process-inventory 요청을 만들거나 Core/Task 설정을 변경하지 않았다. 기존 증거 재사용 원칙에 따라 불필요한 Runner-only 재조회는 수행하지 않는다.
 
+- 추가 교차 확인: PC 제어 Main controller/core-runtime-source-readonly.mjs blob 2f2b6c883561cb773441e56e56d455e9f03a1e19는 Task EnginePID/WMI process lineage와 runtime source만 확인하며 파일 주석상 raw process environment를 출력하지 않는다. 따라서 이 경로도 실제 Core process의 두 SEC env 값이나 승인 root를 확인하는 수단이 아니다. 검색·원문 확인 범위에서 현재 제공된 Core Task 환경 readback operation은 확인하지 못했다.
 **판정:** SEC 설정 provenance Gate는 여전히 BLOCKED. 다음에 필요한 것은 기존 인증 운영 경로가 실제 Core Task 실행 환경을 안전하게 관측한다는 코드·권한·영수증 계약이다. 그 경로가 발견되기 전까지 guard 활성화, 새 root/ledger 생성, 직접 SEC 요청, 신규 설치를 하지 않는다.
 
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
