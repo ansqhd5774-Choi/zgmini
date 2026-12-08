@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import os from 'node:os';
-import {secGuardOptionsFromEnv} from '../scripts/pc-writer/sec-guard-runtime-config.mjs';
+import fs from 'node:fs';
+import {secGuardOptionsFromEnv,inspectSecGuardRuntimeContext} from '../scripts/pc-writer/sec-guard-runtime-config.mjs';
 
 test('SEC protection remains disabled without explicit operator enable',()=>{
  assert.deepEqual(secGuardOptionsFromEnv({}),{secSharedGuard:false});
@@ -24,9 +25,6 @@ test('multiple collectors select exactly the same canonical SEC root',()=>{
  assert.deepEqual(secGuardOptionsFromEnv(options),{secSharedGuard:true,secSharedBase:path.resolve(root)});
  assert.equal(secGuardOptionsFromEnv(options).secSharedBase,secGuardOptionsFromEnv(options).secSharedBase);
 });
-
-import fs from 'node:fs';
-import {inspectSecGuardRuntimeContext} from '../scripts/pc-writer/sec-guard-runtime-config.mjs';
 
 test('runtime diagnostic distinguishes UNSET/FALSE without reading an untrusted root',()=>{
  const unset=inspectSecGuardRuntimeContext({});
