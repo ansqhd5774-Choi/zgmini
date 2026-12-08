@@ -425,6 +425,23 @@ try{
     });
    }
   }
+  // #1883: isolated IONQ SEC filing output; same existing Writer cycle and D1 client.
+  // The installed Writer source CAS is required; no separate task or data collection.
+  try{
+   const {publishStoredIonq}=await import('./ionq-filing-publication.mjs');
+   report.ionqFiling=await publishStoredIonq({pcHome:base,remote,coreDb:config.core,now});
+  }catch{report.ionqFiling={status:'UNVERIFIED'};}
+  // #1883: independent SEC history lane; never alter the existing filing result.
+  try{
+   const {publishStoredIonqHistory}=await import('./ionq-financial-history-publication.mjs');
+   report.ionqHistory=await publishStoredIonqHistory({pcHome:base,remote,coreDb:config.core,now});
+  }catch(error){report.ionqHistory={status:'UNVERIFIED',reason:/^IONQ_HISTORY_[A-Z_]+$/.test(error?.message??'')?error.message:'IONQ_HISTORY_PUBLICATION_FAILED'};}
+  // #1883: supplemental SEC candidate; exact Writer installation scope required.
+  // Independent output and ledger; existing cycle ownership, no new task.
+  await attemptOutput(report,'ionq-supplemental-publication',async()=>{
+   const {publishStoredIonqSupplemental}=await import('./ionq-supplemental-publication.mjs');
+   report.ionqSupplemental=await publishStoredIonqSupplemental({pcHome:base,remote,coreDb:config.core,now});
+  });
   // Reuse the existing public snapshot table; publish only the bounded display score.
   await attemptOutput(report,'rate-sentiment-publication',async()=>{report.rateSentiment.publication=(await publishPublicRateSentiment(remote,config.core,rateSentiment)).status;});
   try{report.stagflation.publication=(await publishStagflation(remote,config.core,stagflation)).status;}catch(error){report.stagflation.publication='UNVERIFIED';report.stagflation.reason=/^STAGFLATION_[A-Z_]+$/.test(error.message??'')?error.message:'STAGFLATION_PUBLICATION_FAILED';}
