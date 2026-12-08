@@ -1,0 +1,94 @@
+{
+  "schema": "ZGMINI_IONQ_INDUSTRY_BENCHMARK_RESEARCH_V1",
+  "asOf": "2026-12-09",
+  "status": "CONTEXT_ONLY",
+  "quantumIndustryGrowth": null,
+  "reason": "NO_VERIFIED_QUANTUM_SPECIFIC_OFFICIAL_REVENUE_SERIES",
+  "sourceType": "OFFICIAL_STATISTICAL_TABLE_WEB_TRANSCRIPTION",
+  "series": [
+    {
+      "id": "USCPUSYSDSGNRGSP",
+      "agency": "BEA",
+      "source": "https://fred.stlouisfed.org/data/USCPUSYSDSGNRGSP",
+      "updated": "2026-09-30",
+      "frequency": "annual",
+      "unit": "millions of chained 2017 USD",
+      "industry": "NAICS 5415",
+      "measure": "real value added",
+      "observations": [
+        {
+          "year": 2020,
+          "value": 437921,
+          "yoyPct": null
+        },
+        {
+          "year": 2021,
+          "value": 514752,
+          "yoyPct": 17.54448861781006
+        },
+        {
+          "year": 2022,
+          "value": 567759,
+          "yoyPct": 10.29758019395748
+        },
+        {
+          "year": 2023,
+          "value": 613906,
+          "yoyPct": 8.127920473299422
+        },
+        {
+          "year": 2024,
+          "value": 660708,
+          "yoyPct": 7.623642707515477
+        },
+        {
+          "year": 2025,
+          "value": 743524,
+          "yoyPct": 12.534432760008961
+        }
+      ]
+    },
+    {
+      "id": "IPUEN33441T011000000",
+      "agency": "BLS",
+      "source": "https://fred.stlouisfed.org/data/IPUEN33441T011000000",
+      "updated": "2026-06-29",
+      "frequency": "annual",
+      "unit": "percent change from year ago",
+      "industry": "NAICS 33441",
+      "measure": "real sectoral output",
+      "observations": [
+        {
+          "year": 2020,
+          "value": 1
+        },
+        {
+          "year": 2021,
+          "value": 11.7
+        },
+        {
+          "year": 2022,
+          "value": 5.2
+        },
+        {
+          "year": 2023,
+          "value": -1.4
+        },
+        {
+          "year": 2024,
+          "value": 0.3
+        },
+        {
+          "year": 2025,
+          "value": 2.1
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Different measures and industry populations: do not blend or compute quantum market share or company excess growth.",
+    "No 2026 annual data in these tables.",
+    "SIC 7373 is SEC issuer classification, not verified establishment NAICS assignment.",
+    "No operational intake, source bytes hash or publication verification."
+  ]
+}
