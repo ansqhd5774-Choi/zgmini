@@ -73,3 +73,6 @@ A1~A7은 필요한 공급자/자료군별로 독립 진행한다. 유효한 기�
 
 ## 현행 작업 — D236
 A1 진행 중. [공통화 의존성 조사](STOCK_PAGE_COMMON_DEPENDENCY_AUDIT.md) D234–D236 증거. Main Core 실제 소스 연결 확인: MarketParquet collectPaidCurrent shared 40-file budget; SEC official-refresh-cycle existing Core dispatch, KST 18시 이후 일 1회, 최대 2 요청, 실패 시 이전 자료 보존. researchOnly flag는 점수 활성화와 구분. 현재 운영 Task/정확 실행 SHA/실제 SEC 갱신 영수증은 미확인. 다음 exact state report 읽기 전용 검증, 공통 identity 계약, A2 운영 참조 검사. 신규 수집/예약/운영 변경 없음.
+
+## D237 update
+#6501 actual SEC bulk refresh receipt PASS: 2026-12-08 KST 18:06–18:12, COMPLETE / SEC UPDATED, 500/500 selected, one SEC request and two total official requests. Both retained reports agree on recorded SHA256; raw ZIP independent rehash and per-company extraction are separate. Reuse current refresh; no new provider requests/schedule. Next A1/A2 targeted manual research reference scan and common identity implementation. See common dependency audit.
