@@ -411,6 +411,36 @@ S2-B의 기존 저장 여부를 실제 보존 결과로 확인했다.
 
 **독립 데이터 작업 유지:** 이 차단은 이미 VERIFIED된 filing/history/supplemental 및 MarketParquet 2026-12-07 저장 증거를 되돌리지 않는다. 다른 도메인의 증거 확인을 중단시키지 않는다.
 
+## D171 — Filing/History D1·SSR 연결 검증 경로 및 브랜치 누락 확인 (2026-12-08 KST)
+
+### Main 코드 원문 확인
+- `app/companies/ionq/page.tsx` blob `8abdc67c0e113630dd4fd66b9c62069a034eecd3`: `readIonqPublic`, `readIonqHistory`, `readIonqSupplemental`을 병렬 실행. Filing key 미존재/검증 실패 시 `filing-snapshot` 정적 fallback 사용. History가 null이면 `IonqHistory` 컴포넌트 자체가 렌더링되지 않는다. References는 history/supplemental에서만 추출되며 전체 SEC submissions feed가 아니다.
+- `lib/ionq-filing-public.mjs` blob `ae303a2890ef821648cb760e844dd8d665a21837`: 고정 key `public:company:ionq:filing:v1` SELECT + body/schema/source/date 검증, stored_at 범위 확인.
+- `lib/ionq-financial-history-public.mjs` blob `f527b8e31b637d02867d13017c7c586aec47f6e6`: 고정 key `public:company:ionq:history:v1` SELECT + canonical schema/series/source/date 검증.
+- `app/companies/ionq/financial-history.tsx` blob `a2e6a58290ffd70598bb03a353d9824596eb7860`: history가 전달된 경우에만 재무 추이, selector, 분기/연간/누적/TTM, 비율/BPS, supplemental chart를 표시. null이면 화면 섹션 없음.
+- 기존 tests `tests/ionq-financial-history-public.test.mjs` blob `ade9caaae87d162d70efc0014e68f025e071798b`, `tests/ionq-filing-publication.test.mjs` blob `6d4ca7a3b8620d70bd606246a3bca5519c687564`는 고정 key, parser, publication CAS/readback의 테스트다. Mock DB 테스트는 현재 운영 D1의 최신 row 존재/SSR 표시를 증명하지 않는다.
+
+### 승인된 현재 운영 readback 경로 탐색
+- PC Main `controller/cnn-public-d1-api-readback-readonly.mjs` blob `29d3392214c3f673f97646d620d312779d02be18`의 D1 SELECT는 CNN/fear-greed 고정 feed 또는 market snapshot current/day 전용이며 IONQ company key를 허용하지 않는다. arbitrary SQL/key 입력을 허용하지 않는 안전 경계다.
+- PC Main `controller/employment-r6-d1-readback-readonly.mjs` blob `3acd740f2ed74566563e37646794cb7c2535644e`도 employment R6 고정 key만 허용한다.
+- 검색된 `writer-publication-evidence-readonly.mjs`는 특정 Writer ledger와 고정 데이터 계약용이며 IONQ filing/history D1의 최신 독립 SELECT 경로가 아니다.
+- 따라서 현재 연결된 저장소 코드/기존 인증 read-only operation 중 IONQ filing/history key를 조회하는 승인 경로는 확인되지 않았다. 신규 임의 SQL, 임의 key 주입, 기존 CNN/R6 operation 재사용은 하지 않는다.
+- 일반 웹 GET `https://zgmini.kr/companies/ionq/`도 현재 조사 도구에서 접근 불가. 따라서 최신 SSR fallback/history 렌더 여부는 UNVERIFIED로 유지한다. 기존 #5883/#5929/#6384의 당시 발행/표시 증거는 유지하며 무효화하지 않는다.
+
+### 전용 브랜치 무결성/누락
+- `codex/stock-page-20261204`와 Main 비교: status=diverged, Main ahead 237, branch ahead 114; merge base `3b47b296aaf5bf989d13a1078df2fe46b6113205`. 이전 D166 보고의 branch ahead 109는 최신 수치가 아니므로 114로 정정.
+- 비교 파일 목록에서 branch는 기업 디렉터리 초기 파일과 STOCK_PAGE_SPEC만 보유. Main의 `app/companies/ionq/page.tsx`, `lib/ionq-filing-public.mjs`, `lib/ionq-financial-history-public.mjs`, supplemental modules, tests는 branch에서 NOT_FOUND. 이 브랜치는 실제 Main IONQ 구현을 포함하지 않는다.
+- branch head를 Main에 병합하거나 Main의 237 commits를 통째로 당기지 않는다. PR 검색 결과 branch head와 연결된 PR 없음. IONQ 구현은 Main에서 후속 커밋으로 발전한 것이므로 필요한 관련 커밋과 의존 파일만 별도 cherry-pick/통합 계획을 수립하고 테스트/CI/충돌 검증 전에는 적용하지 않는다.
+
+### 다음 실행 순서
+1. **브랜치 통합 계획:** IONQ 기능 도입 커밋 및 dependency/test set을 추적하고, branch에 필요한 파일만 최소 범위로 이식하는 순서·충돌 표를 만든다. 우선 diff only; 대규모 merge 금지.
+2. **D1 readback 승인 경로:** 기존 PC operation 중 IONQ 고정 key를 조회하는 경로가 없음을 기록. 공통 임의 SQL 기능을 추가하지 말고, 기존 인증/Writer 권한을 재사용하는 고정 key 2개 전용 read-only operation의 필요성을 별도 설계·승인한다. 승인 전 PC 요청/배포/설치 금지.
+3. **SSR 검증:** 승인된 readback으로 D1 body hash/stored_at/anchor/series count를 확인한 뒤, 승인된 공개 GET/실제 사용자 화면 증거로 fallback 여부와 history 렌더 여부를 독립 확인한다.
+4. **SEC submissions:** #5974 승인 provenance Gate가 해결되기 전까지 BLOCKED. 이 작업을 branch merge나 D1 readback과 혼합하지 않는다.
+5. **완료 집계:** 역사적 PASS, 현재 D1 readback, 현재 SSR/UI를 별도 판정. 데이터 재수집/Writer 재실행 금지.
+
+**이번 실행 영향:** 코드·설정·DB·D1·운영 배포 변경 0. 신규 PC 요청 0. 이슈 및 명세의 사실/작업 순서만 정정한다.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
