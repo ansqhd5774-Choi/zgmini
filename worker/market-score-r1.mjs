@@ -1,4 +1,5 @@
 import {createProgressiveComputationCache} from './market-score-computation-cache.mjs';
+import {verifiedInflationBackcast} from '../lib/economic-inflation-stored-display-r4.mjs';
 import {buildCompositeMarketScore} from "../lib/market-score/composite-model-r1.mjs";
 import {MARKETPARQUET_REMOVED_CODE} from "../lib/marketparquet-retirement.mjs";
 import {buildLegacyMarketInflationDomain} from "../lib/market-score/inflation-legacy-public-domain.mjs";
@@ -6,6 +7,7 @@ import {buildCmR1DomainResults} from "../lib/market-score/domain-adapter-r1.mjs"
 import {buildConsumptionC1} from "../lib/market-score/public-domain-producers-r1.mjs";
 import {buildCommoditiesK1R2} from "../lib/market-score/public-domain-producers-r2.mjs";
 import {loadStoredConsumptionR5} from "./consumption-r5-reader.mjs";
+import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {loadEmploymentR54CandidateFromStored,EMPLOYMENT_R54_METHOD} from "../lib/market-score/employment-r54-candidate.mjs";
 import {
   buildDollarFxR54,
@@ -54,9 +56,10 @@ function diagnostics8(snapshot){
 export function projectInflationMethodologyVersion(compositeDomains=[],sourceDomains=[]){
   const inflation=sourceDomains.find(domain=>domain?.id==="inflation");
   const methodologyVersion=inflation?.methodologyVersion??null;
+  const backcast=verifiedInflationBackcast(inflation,inflation?.asOfDate);
   return (Array.isArray(compositeDomains)?compositeDomains:[]).map(domain=>
     domain?.id==="inflation"
-      ? {...domain,methodologyVersion,...(['CM_INFLATION_30_V1','CM_INFLATION_30_V2'].includes(methodologyVersion)?{asOfDate:inflation.asOfDate??null}:{})}
+      ? {...domain,methodologyVersion,...(['CM_INFLATION_30_V1','CM_INFLATION_30_V2'].includes(methodologyVersion)?{asOfDate:inflation.asOfDate??null}:{}),...(backcast?{inflationBackcast:backcast}:{})}
       : domain
   );
 }
@@ -151,7 +154,7 @@ export function createMarketScoreR1Handler({
         : buildBreadthB1R5UnavailablePublicDomain("B1_R5_RUNTIME_UNAVAILABLE",asOf,instant.toISOString());
       const consumptionDomain=consumptionState.status==="fulfilled"
         ? consumptionState.value
-        : {status:"PARTIAL",score:null,missingFactors:["CONSUMPTION_R5_STORAGE_READ_FAILED"],indicators:[],trend:[],freshness:"STORED_MONTHLY_R5",updatedAt:null,methodologyVersion:"CONSUMPTION_R5",interpretation:"Consumption R5: stored data only; live fallback forbidden"};
+        : {status:"PARTIAL",score:null,missingFactors:["CONSUMPTION_R5_STORAGE_READ_FAILED"],indicators:[],trend:[],freshness:"STORED_MONTHLY_R65",updatedAt:null,methodologyVersion:"CONSUMPTION_R65",interpretation:"Consumption R6.5: stored data only; live fallback forbidden"};
       const growthDomain=growthState.status==="fulfilled"
         ? growthState.value
         : {status:"NOT_READY",score:null,coverage:0,requiredCoverage:24,missingFactors:["GROWTH_R2_STORAGE_READ_FAILED"],staleFactors:[],methodologyVersion:"GROWTH_R2_G16_CANDIDATE_R1"};
@@ -297,7 +300,9 @@ function composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,sto
       const publicCompositeDomains=projectInflationMethodologyVersion(composite.domains,domains).map(domain=>domain.id==='breadth'&&rightsRetiredBreadth
         ? {...domain,status:'UNAVAILABLE',score:null,state:MARKETPARQUET_REMOVED_CODE,trend:[],indicators:[],missingFactors:[],methodologyVersion:null,observationDate:null,asOfDate:null}
         : domain.id==='consumption'
-          ? {...domain,methodologyVersion:consumptionDomain?.methodologyVersion??'CONSUMPTION_R5',asOfDate:asOf,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false}
+          ? (()=>{const d={...domain,methodologyVersion:consumptionDomain?.methodologyVersion??'CONSUMPTION_R65',asOfDate:asOf,historyMode:'CURRENT_VINTAGE_ONLY',lookAheadSafe:false,...(consumptionDomain?.methodologyVersion==='CONSUMPTION_R65'?{coverageWeight:consumptionDomain.coverageWeight,alternativeWeight:consumptionDomain.alternativeWeight}:{})};
+             const consumptionDisplay=verifiedConsumptionGapDisplay({...d,consumptionDisplay:consumptionDomain?.consumptionDisplay},asOf);
+             return consumptionDisplay?{...d,consumptionDisplay}:d;})()
           : domain);
 
       const publicResult={
