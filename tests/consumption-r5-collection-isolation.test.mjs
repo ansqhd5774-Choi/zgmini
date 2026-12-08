@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {localDatabase} from '../scripts/pc-writer/local-db.mjs';
-import {collectConsumptionR5} from '../scripts/pc-writer/consumption-r5.mjs';
+import {collectConsumptionR5,overdueConsumptionPromotionJob} from '../scripts/pc-writer/consumption-r5.mjs';
 import {marketOperationalStore} from '../worker/market-operational-store.mjs';
 import {calculateConsumptionR5} from '../lib/market-score/consumption-r5.mjs';
 
@@ -76,4 +76,39 @@ test('tampered checkpoint is fetched again and score PARTIAL cannot replace acce
  assert.deepEqual(cached.calls,[]);
  assert.deepEqual(await store.readInput('consumption-r5-pending'),before);
  assert.equal(await store.readInput('consumption-r5'),null);
+}));
+
+test('newer verified READY pending selects one normal slot and promotes without provider calls',()=>withDb(async(db,store)=>{
+ await run(db,start,providerFixture());
+ const at=start+60000;
+ const accepted=await store.readInput('consumption-r5');
+ // Simulate a pre-upgrade pending batch; the existing input clock is preserved.
+ await store.writeInput('consumption-r5-pending',accepted.body,at);
+ assert.equal(await overdueConsumptionPromotionJob(db,at+1000),'consumption');
+ const fixture=providerFixture();
+ const r=await collectConsumptionR5({db,now:at+1000,storedOnly:true,fetchImpl:fixture.fetchImpl});
+ assert.equal(r.status,'COMPLETE');
+ assert.equal(r.providerRequests,0);
+ assert.deepEqual(fixture.calls,[]);
+ assert.equal((await store.readInput('consumption-r5')).storedAt,at);
+ assert.equal(await overdueConsumptionPromotionJob(db,at+2000),null);
+}));
+test('priority does not repeat a tried batch, accept tampering or use an expired batch',()=>withDb(async(db,store)=>{
+ await run(db,start,providerFixture());
+ const accepted=await store.readInput('consumption-r5'),at=start+60000;
+ await store.writeInput('consumption-r5-pending',accepted.body,at);
+ const lease=await store.claim('consumption',at+1000);
+ assert.equal(await overdueConsumptionPromotionJob(db,at+2000),null);
+ await store.finish('consumption',lease,at+1000,'FAILED');
+ assert.equal(await overdueConsumptionPromotionJob(db,at+2000),null);
+ await store.writeInput('consumption-r5-pending',{...accepted.body,sourceVersion:'tampered'},at+3000);
+ assert.equal(await overdueConsumptionPromotionJob(db,at+4000),null);
+ await store.writeInput('consumption-r5-pending',accepted.body,at+3000);
+ assert.equal(await overdueConsumptionPromotionJob(db,start+day+1),null);
+ const fixture=providerFixture();
+ const r=await collectConsumptionR5({db,now:start+day+1,storedOnly:true,fetchImpl:fixture.fetchImpl});
+ assert.equal(r.status,'SKIPPED');
+ assert.equal(r.providerRequests,0);
+ assert.deepEqual(fixture.calls,[]);
+ assert.deepEqual(await store.readInput('consumption-r5'),accepted);
 }));

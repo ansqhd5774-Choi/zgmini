@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {loadLocalProviders} from './local-env.mjs';
 import {localDatabase} from './local-db.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
+import {marketOperationalStore as readonlyMarketStore} from '../../worker/candidate-market-operational-store.mjs';
 import {hash} from './d1.mjs';
 import {calculateConsumptionR65} from '../../lib/market-score/consumption-r65.mjs';
 
@@ -68,7 +69,25 @@ function validStage(id,row,now){
  }catch{return false}
 }
 
-export async function collectConsumptionR5({db,fetchImpl=globalThis.fetch,now=Date.now(),providers,store:providedStore,clock=Date.now}={}){
+// Select at most one ordinary Core slot for a newer, valid, READY saved batch.
+ // No provider fetch, mutation, timestamp renewal or lease acquisition here.
+export async function overdueConsumptionPromotionJob(db,now,{store:providedStore}={}){
+ try{
+  const state=await db.prepare("SELECT finished_at,lease_until FROM market_collection_jobs_v1 WHERE job='consumption'").first();
+  if(Number(state?.lease_until??0)>now)return null;
+  const store=providedStore??readonlyMarketStore(db);
+  const accepted=await store.readInput('consumption-r5');
+  const pending=await store.readInput('consumption-r5-pending');
+  if(!reusableBatch(pending,now)||pending.storedAt<=(accepted?.storedAt??0)||
+   pending.storedAt<=Number(state?.finished_at??0))return null;
+  const {sourceVersion,...payload}=pending.body;
+  if(sourceVersion!=='CONSUMPTION_R5:'+hash(payload))return null;
+  const result=calculateConsumptionR65(pending.body,{asOfDate:new Date(now).toISOString().slice(0,10)});
+  return result.status==='READY'?'consumption':null;
+ }catch{return null;}
+}
+
+export async function collectConsumptionR5({db,fetchImpl=globalThis.fetch,now=Date.now(),providers,store:providedStore,clock=Date.now,storedOnly=false}={}){
  const store=providedStore??marketOperationalStore(db),previous=await store.readInput('consumption-r5');
  const pending=await store.readInput('consumption-r5-pending');
  // Reuse the most recent eligible saved batch without refreshing its clock.
@@ -93,6 +112,8 @@ export async function collectConsumptionR5({db,fetchImpl=globalThis.fetch,now=Da
   if(result.status==='PARTIAL'&&payload.collectionEvidence?.version===R5_STAGE_VERSION
     &&sourceVersion==='CONSUMPTION_R5:'+hash(payload))return storedPartial(result,0,true);
  }
+ // A promotion-only slot must never fall through into a provider refresh.
+ if(storedOnly)return {status:'SKIPPED',reason:'R5_INPUT_INCOMPLETE',providerRequests:0};
  const env=providers??loadLocalProviders(process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer'));
  if(!env.FRED_API_KEY||!env.BEA_API_KEY)return {status:'FAILED',reason:'R5_PROVIDER_CONFIGURATION_MISSING',providerRequests:0};
  let requests=0;
