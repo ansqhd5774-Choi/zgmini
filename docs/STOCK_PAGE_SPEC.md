@@ -51,9 +51,11 @@ R1~R7은 현행 잔여 작업 목록이며 기존 완료 자료를 다시 수집
 
 단계별 실제 증거, numerator/denominator(확정 필드만), 기준 시각, 출처/영수증/SHA/권리 상태 기록. VERIFIED/PARTIAL/MISSING/RIGHTS_BLOCKED/NOT_APPLICABLE/UNVERIFIED를 분리한다. 전체 진행률은 분모 확정 전 미산출. 현재 D1 복구 100%는 하위 과제에만 적용. 문서 갱신은 데이터 확보 또는 구현 완료가 아니다. 현재 다음 실행은 R3 G07 경쟁력 자료 확보이며 운영 설치·재수집은 선행조건이 아니다.
 
-## R3 현행 작업 — D230
+## R3 현행 작업 — D231
 
 - G05 가치평가 입력 조사 종료(D223). 3/6 조건부 산출, PER/EV/EV-Sales 미확정, 공개권 제한 유지.
 - G06 성장성 재료 조사 종료(6/6 조사 단계, 실제 자동화 완료 아님). RPO 8/8, 지역·사업별 매출 8/8, 가이던스 2개 발표, 기존 재무/R&D 증거 재사용. [RPO](research/ionq-rpo-evidence-20261209.json), [매출](research/ionq-revenue-growth-evidence-20261209.json), [산업 참고자료](research/ionq-industry-benchmark-20261209.json). BEA NAICS5415 real GDP 2020–2025 6/6, BLS NAICS33441 real sectoral output YoY 2020–2025 6/6. 서로 다른 측정량이므로 혼합 금지. 양자산업 자체 공식 매출 성장률 미확보(null); 광범위한 산업 통계는 참고용만, 시장점유율·성장 점수에 대입 금지.
 - G06 잔여: SEC 원문 bytes/hash, 자동 추출, 운영 저장 및 연결은 R6/R7 또는 필요한 경우 별도 원자료 확보 작업에서 검증. #6484 준비 실패 원인 미확정, #6485 공시 목록 실제 PASS 재사용; 정기공시 수집 효과를 기존 8-K/identity 수집기에 임의 확대하지 않는다. 기존 D223–D229 이슈 댓글과 증거 파일은 역사 증거, 재실행 지시 아님.
 - 다음 G07 경쟁력: 기존 R&D/집약도 재사용; USPTO 등록/권리 확인, OpenAlex 기업/저자 식별, USAspending recipient/UEI 검증 후 특허·논문·정부계약 실제 자료 확보. 업체별 정확한 식별과 범위, 중복·기간·권리 분리. 신규 유료 계약 또는 점수 산식 확정 없음.
+
+- D231 G07 partial: A22/A25 retained R&D 23/23 and intensity 15/15. SEC annual IP snapshots 2025-02-01 and 2026-01-31, latter 610 issued/514 pending, scope change/acquisitions prevent organic comparison; 131 exclusive licensed patents not added. USPTO ODP account status unverified. OpenAlex I4210119158, 3 representative works, 2 citation values; API access unsuccessful, no population totals. USAspending recipient UEI/CAGE candidates via third-party, official award page detail not extracted, obligations null. AFRL $7.5m follow-on company announcement included in original amount, not additive. [Research evidence](research/ionq-competitiveness-evidence-20261209.json). Next existing approved account/intake routes, official award transaction data and full publication coverage; no new account, purchase, operation or score. 
