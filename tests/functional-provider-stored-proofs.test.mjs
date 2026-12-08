@@ -11,13 +11,13 @@ function fixture(resolve=()=>null){
  return {core,home,put,done(){assert.ok(home.startsWith(os.tmpdir()));fs.rmSync(home,{recursive:true,force:true});}};
 }
 test('source-specific durable success survives an unrelated collector failure without any network or writes',async()=>{
- const f=fixture(sql=>sql.includes('b1_r3_universe')?{trade_date:'2026-12-04',members_json:JSON.stringify(['A','B']),member_count:2,provenance_json:JSON.stringify({sourceUrl:'https://raw.githubusercontent.com/example/list.csv'})}:
+ const f=fixture(sql=>sql.includes('b1_r3_universe')?{trade_date:'2026-12-04',retrieved_at:new Date(at).toISOString(),members_json:JSON.stringify(['A','B']),member_count:2,provenance_json:JSON.stringify({sourceUrl:'https://raw.githubusercontent.com/example/list.csv'})}:
   sql.includes('b1_r3_runs')?{status:'SUCCESS',coverage:1,completed_at:new Date(at).toISOString()}:
   sql.includes("provider='EMPLOYMENT_R6_DOL")?{status:'PARTIAL',completed_at:new Date(at).toISOString(),failure_code:'DOL_ETA538_PDF_INVALID',detail_json:'{}'}:null);
  try{const r=await readStoredProviderProofs(f.core,f.home,now);assert.equal(r.roles.find(x=>x.host==='raw.githubusercontent.com').verdict,'NORMAL');assert.equal(r.roles.find(x=>x.host==='oui.doleta.gov').verdict,'PARTIAL');assert.equal(fs.existsSync(path.join(f.home,'storage')),false);}finally{f.done();}
 });
 test('a matching count with duplicate members cannot authenticate a universe',async()=>{
- const f=fixture(sql=>sql.includes('b1_r3_universe')?{trade_date:'2026-12-04',members_json:'["A","A"]',member_count:2,provenance_json:'{"sourceUrl":"https://raw.githubusercontent.com/example/list.csv"}'}:sql.includes('b1_r3_runs')?{coverage:1,completed_at:new Date(at).toISOString()}:null);
+ const f=fixture(sql=>sql.includes('b1_r3_universe')?{trade_date:'2026-12-04',retrieved_at:new Date(at).toISOString(),members_json:'["A","A"]',member_count:2,provenance_json:'{"sourceUrl":"https://raw.githubusercontent.com/example/list.csv"}'}:sql.includes('b1_r3_runs')?{coverage:1,completed_at:new Date(at).toISOString()}:null);
  try{assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.some(x=>x.host==='raw.githubusercontent.com'),false);}finally{f.done();}
 });
 test('a skipped refresh preserves a valid stored financial quarter within existing display retention',async()=>{
@@ -57,5 +57,22 @@ test('official shutdown absence is a normal source; calculation remains PARTIAL 
   assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.some(x=>x.host==='api.stlouisfed.org'),false);
   last.value=value;const {sourceVersion:ignored,...restored}=body;body.sourceVersion='CONSUMPTION_R5:'+hash(restored);
   body.series.realPce[0].value=999;assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.some(x=>x.role==='consumption'),false);
+ }finally{f.done();}
+});
+
+
+test('membership and PIT receipts follow the consumed anchor, not the latest price session',async()=>{
+ const time=Date.parse('2026-12-08T05:00:00Z');let retrieved=time-3600000;
+ const f=fixture(sql=>sql.includes('b1_r3_universe')?{trade_date:'2026-12-04',retrieved_at:new Date(retrieved).toISOString(),members_json:'["A","B"]',member_count:2,provenance_json:'{"sourceUrl":"https://raw.githubusercontent.com/datasets/list.csv"}'}:sql.includes('b1_r3_runs')?{status:'SUCCESS',coverage:1,completed_at:new Date(time-1000).toISOString()}:null);
+ const universes=['2026-12-03','2026-12-04'].map(tradeDate=>({tradeDate,memberCount:2,members:['A','B']}));
+ const pit={status:'READY',currentDate:'2026-12-04',last:'2026-12-04',membershipLookAheadSafe:true,currentUniverseSurvivorshipBiasRemoved:true,releaseAudit:[{url:'https://press.spglobal.com/release'}],events:[],eventDigest:hash([]),currentMemberHash:hash(['A','B']),universes};
+ const put=()=>f.put('local-breadth-r7-pit-universe.json',pit);
+ f.put('local-breadth-r7-pit-universe-last-run.json',{status:'READY',currentDate:'2026-12-04',completedAt:new Date(time-2*86400000).toISOString()});put();
+ try{
+  let r=await readStoredProviderProofs(f.core,f.home,time);for(const host of ['raw.githubusercontent.com','press.spglobal.com'])assert.equal(r.roles.find(x=>x.host===host)?.verdict,'NORMAL');
+  pit.currentDate='2026-12-03';put();assert.equal((await readStoredProviderProofs(f.core,f.home,time)).roles.some(x=>x.host==='press.spglobal.com'),false);
+  pit.currentDate='2026-12-04';pit.eventDigest='bad';put();assert.equal((await readStoredProviderProofs(f.core,f.home,time)).roles.some(x=>x.host==='press.spglobal.com'),false);
+  pit.eventDigest=hash([]);pit.currentMemberHash=hash(['A','C']);put();assert.equal((await readStoredProviderProofs(f.core,f.home,time)).roles.some(x=>x.host==='press.spglobal.com'),false);
+  pit.currentMemberHash=hash(['A','B']);put();retrieved=time-5*86400000;r=await readStoredProviderProofs(f.core,f.home,time);assert.equal(r.roles.some(x=>['raw.githubusercontent.com','press.spglobal.com'].includes(x.host)),false);
  }finally{f.done();}
 });
