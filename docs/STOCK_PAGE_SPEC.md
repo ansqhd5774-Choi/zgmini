@@ -398,6 +398,19 @@ PC 제어 Main에서 기존 probe 후보를 코드 전수 검색·원문 확인�
 - 추가 교차 확인: PC 제어 Main controller/core-runtime-source-readonly.mjs blob 2f2b6c883561cb773441e56e56d455e9f03a1e19는 Task EnginePID/WMI process lineage와 runtime source만 확인하며 파일 주석상 raw process environment를 출력하지 않는다. 따라서 이 경로도 실제 Core process의 두 SEC env 값이나 승인 root를 확인하는 수단이 아니다. 검색·원문 확인 범위에서 현재 제공된 Core Task 환경 readback operation은 확인하지 못했다.
 **판정:** SEC 설정 provenance Gate는 여전히 BLOCKED. 다음에 필요한 것은 기존 인증 운영 경로가 실제 Core Task 실행 환경을 안전하게 관측한다는 코드·권한·영수증 계약이다. 그 경로가 발견되기 전까지 guard 활성화, 새 root/ledger 생성, 직접 SEC 요청, 신규 설치를 하지 않는다.
 
+## D170 — IONQ submissions 원자료 미보유 증거 확정 (2026-12-08 KST)
+
+S2-B의 기존 저장 여부를 실제 보존 결과로 확인했다.
+- PC 독립 연구 #5840 PASS: request pc-1883-ionq-stored-data-20261205-01, source a2d6f9059d3c45c088ba24ad71228f1e5bde70e5, export readStoredIonq. 허용 readPaths에 pc-writer/manual-input/e1-r5/incoming/submissions가 명시됨.
+- private 결과 zgmini-private-results/research/5840/ff7fc58ab163838bbd3c74ac8c1e795ec40c36e0f866af70e37bec6e174e815b.json, blob 2e1ef1797864b8cd84b6f7527e888fa8345ac9f5, resultSha 일치. IONQ CIK 0001824920, asOf 2026-12-04, submission=null, checks[0].submissionAvailable=0, providerCalls=0, operationalWrites=0. 따라서 2026-12-04 지정 submissions 저장 경로에서 IONQ submissions 원자료 미보유가 실측됨. 이 판정을 모든 PC 경로나 현재 날짜의 전역 부재로 확대하지 않는다.
+- 후속 #5971 실제 Core readback은 2026-12-05T01:15:55.877Z, intakeStatus=SEC_SHARED_GUARD_REQUIRED, providerRequests=0, recentCount/olderFileCount/bytes/sha256 모두 null. private result blob af963e3d5c58e09799bd9a91447862439db52a9b 및 resultSha 69cd2dede196a832de86d488c69c4ecf6b3158480291dbe642066f846cd66c59 일치.
+- #5966 Writer B 설치 SUCCEEDED는 수집기 설치 증거일 뿐 원자료 수집 증거가 아니다. #5974는 승인된 SEC shared scope/guard 활성 provenance가 없어 OPEN/BLOCKED 유지.
+- 12개 개별 filing reference #5951 및 filing D1 #5883 VERIFIED는 전체 submissions 목록/feed와 다른 데이터다. 기존 개별 공시 12건으로 submissions feed 확보를 주장하지 않는다.
+
+**S2-B 판정:** NOT_STORED_OBSERVED (지정 PC 경로, 2026-12-04) + RAW_ACQUISITION_BLOCKED_BY_GUARD (실제 Core cycle, 2026-12-05). SEC 공급자 장애가 아니라 보호 설정 부재로 인한 요청 전 차단이다. 다음 조치는 #5974의 기존 승인 설정 provenance를 확보하는 것뿐이며, guard 우회·임의 root/ledger·직접 GET·중복 설치/수집 금지.
+
+**독립 데이터 작업 유지:** 이 차단은 이미 VERIFIED된 filing/history/supplemental 및 MarketParquet 2026-12-07 저장 증거를 되돌리지 않는다. 다른 도메인의 증거 확인을 중단시키지 않는다.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
