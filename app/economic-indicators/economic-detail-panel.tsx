@@ -5,7 +5,7 @@ import {useStoredIndex} from "../../components/use-stored-index";
 import {economicDetailById,type EconomicDomainId} from "../../lib/economic-detail-catalog";
 import {liquidityStoredScoreComparisons} from "../../worker/projection-builders/liquidity-stored-history.mjs";
 import {economicOneYearChart} from "../../lib/economic-trend-chart-r60.mjs";
-import {consumptionAcceptedDisplayWindow} from "../../lib/consumption-accepted-display-window.mjs";
+import {consumptionAcceptedDisplayWindow,consumptionReadyDisplayWindow} from "../../lib/consumption-accepted-display-window.mjs";
 import {useChartCalendarDay} from "../../hooks/use-chart-calendar-day";
 import {isEconomicCalendarReadyId,readyEconomicCalendarDisplayWindow} from "../../lib/economic-ready-calendar-display-r1.mjs";
 import {economicCreditCalendarDisplayWindow} from "../../lib/economic-credit-calendar-display-r1.mjs";
@@ -179,7 +179,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const creditChartCurrent=isEconomicCreditChartCurrent(creditChart,payload?.asOfDate,score);
  const growthChart=useMemo(()=>verifiedEconomicGrowthChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const growthChartCurrent=isEconomicGrowthChartCurrent(growthChart,payload?.asOfDate,score);
- const consumptionWindow=useMemo(()=>id==="consumption"&&score===null?consumptionAcceptedDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate,"1Y",Boolean(error)):null,[id,domain,payload?.asOfDate,score,calendarDay,error]);
+ const consumptionWindow=useMemo(()=>id!=="consumption"?null:score===null?consumptionAcceptedDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate,"1Y",Boolean(error)):consumptionReadyDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate,"1Y",Boolean(error)),[id,domain,payload?.asOfDate,score,calendarDay,error]);
  const consumptionChart=useMemo(()=>consumptionWindow?.points??verifiedEconomicConsumptionChart(domain,payload?.asOfDate,score),[consumptionWindow,domain,payload?.asOfDate,score]);
  const consumptionChartCurrent=isEconomicConsumptionChartCurrent(consumptionChart,domain,payload?.asOfDate,score);
  const earningsChart=useMemo(()=>verifiedEconomicEarningsChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
