@@ -4,7 +4,7 @@ import path from 'node:path';
 import {read,save} from './d1.mjs';
 import {fiscalCalendar} from '../../lib/company-fiscal-calendar.mjs';
 import {readIonqFinancialHistory,readCompanyFinancialHistory} from '../../lib/ionq-financial-history-source.mjs';
-import {companyHistoryNamespace,projectCompanyHistory,parseCompanyHistory} from '../../lib/ionq-financial-history-public.mjs';
+import {companyHistoryNamespace,projectPublishedCompanyHistory,parsePublishedCompanyHistory} from '../../lib/ionq-financial-history-public.mjs';
 const IONQ=Object.freeze({status:'RESOLVED',ticker:'IONQ',exchange:'NYSE',cik:'0001824920',securityKey:'NYSE|IONQ',issuerKey:'SEC:0001824920'});
 const SELECT='SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=?';
 const INSERT='INSERT INTO market_public_snapshots_v1(snapshot_key,body,stored_at) VALUES(?,?,?) ON CONFLICT(snapshot_key) DO NOTHING';
@@ -61,7 +61,11 @@ export async function publishStoredCompanyHistory({pcHome,remote,coreDb,now=Date
  };
  const parse=(row,context)=>{
   if(!row||!Number.isSafeInteger(Number(row.stored_at))||Number(row.stored_at)<1||Number(row.stored_at)>now)return null;
-  try{return parseCompanyHistory(JSON.parse(row.body),asOf,identity,context);}catch{return null;}
+  try{
+   const body=JSON.parse(row.body),parsed=parsePublishedCompanyHistory(body,asOf,identity);
+   if(!parsed||!ns.legacy&&(!context||parsed.fiscalYearEnd!==context.fiscalYearEnd||JSON.stringify(parsed.reportedPeriods)!==JSON.stringify(context.reportedPeriods===null?null:context.reportedPeriods?.map(p=>({fiscalYear:p.fiscalYear,quarter:p.quarter,fyStart:p.fyStart,quarterStart:p.quarterStart,end:p.end})).sort((a,b)=>a.end.localeCompare(b.end)))))return null;
+   return parsed;
+  }catch{return null;}
  };
  let prior=fs.existsSync(ledger)?read(ledger):null;
  const legacyContext={fiscalYearEnd:'1231'};
@@ -83,7 +87,7 @@ export async function publishStoredCompanyHistory({pcHome,remote,coreDb,now=Date
  const candidate=load(archive,asOf);
  if(fingerprint(archive)!==archiveFingerprint)return result('SKIPPED_SOURCE_CHANGED');
  const context=ns.legacy?legacyContext:candidate?.periodContext;
- const next=candidate?.status==='CANDIDATE'&&(ns.legacy||validContext(context)&&context.fiscalYearEnd===fiscalYearEnd)?projectCompanyHistory(candidate,asOf,identity,context):null;
+ const next=candidate?.status==='CANDIDATE'&&(ns.legacy||validContext(context)&&context.fiscalYearEnd===fiscalYearEnd)?projectPublishedCompanyHistory(candidate,asOf,identity,context):null;
  if(!next){save(ledger,stamp({status:'SKIPPED_NOT_READY',archiveFingerprint}));return result('SKIPPED_NOT_READY');}
  const before=await getRow();
  if(before){
@@ -94,7 +98,7 @@ export async function publishStoredCompanyHistory({pcHome,remote,coreDb,now=Date
    save(ledger,stamp({status:'REMOTE_NEWER_PRESERVED',archiveFingerprint}));return result('REMOTE_NEWER_PRESERVED');
   }
   // Never rewrite on a date-only change, or replace same-period data with weaker history.
-  if(JSON.stringify(next.series)===JSON.stringify(current.series)){
+  if(JSON.stringify(next.series)===JSON.stringify(current.series)&&(ns.legacy||next.fiscalYearEnd===current.fiscalYearEnd&&JSON.stringify(next.reportedPeriods)===JSON.stringify(current.reportedPeriods))){
    save(ledger,stamp({status:'UNCHANGED',archiveFingerprint}));return result('UNCHANGED');
   }
   const newerAnchor=a.periodEnd>b.periodEnd||a.filed>b.filed;

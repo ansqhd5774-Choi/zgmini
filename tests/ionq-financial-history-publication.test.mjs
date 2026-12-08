@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {buildIonqHistoryFromFacts} from '../lib/ionq-financial-history-source.mjs';
-import {IONQ_HISTORY_KEY,companyHistoryNamespace} from '../lib/ionq-financial-history-public.mjs';
+import {IONQ_HISTORY_KEY,companyHistoryNamespace,readCompanyHistory} from '../lib/ionq-financial-history-public.mjs';
 import {publishStoredIonqHistory,publishStoredCompanyHistory} from '../scripts/pc-writer/ionq-financial-history-publication.mjs';
 const now=Date.parse('2026-12-04T12:00:00Z');
 function candidate(asOf='2026-12-04',newer=false){
@@ -109,4 +109,11 @@ test('invalid fiscal metadata rejected and changed fiscal metadata is not skippe
  const prior=JSON.parse(fs.readFileSync(ledger,'utf8'));prior.sourceFiscalYearEnd='0630';fs.writeFileSync(ledger,JSON.stringify(prior));
  assert.equal((await x.run(a)).status,'UNCHANGED');assert.equal(x.writes.length,1);
  await assert.rejects(publishStoredCompanyHistory({identity:a,fiscalYearEnd:'9999'}),/FISCAL_CALENDAR_REQUIRED/);
+});
+
+test('common Writer published body is independently readable without PC ledger',async t=>{
+ const x=commonSetup(t),n=companyHistoryNamespace(a);assert.equal((await x.run(a)).status,'VERIFIED');
+ const row=x.rows.get(n.key);fs.unlinkSync(path.join(x.pcHome,n.ledgerName));
+ const db={prepare(sql){assert.match(sql,/^SELECT/);return {bind(key){assert.equal(key,n.key);return {async first(){return row;}}}}}};
+ const body=await readCompanyHistory(db,a,now);assert.ok(body);assert.equal(body.securityKey,a.securityKey);assert.equal(body.fiscalYearEnd,'1231');
 });

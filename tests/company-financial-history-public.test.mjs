@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildCompanyHistoryFromFacts} from '../lib/ionq-financial-history-source.mjs';
-import {projectCompanyHistory,parseCompanyHistory,projectIonqHistory} from '../lib/ionq-financial-history-public.mjs';
+import {projectCompanyHistory,parseCompanyHistory,projectIonqHistory,projectPublishedCompanyHistory,parsePublishedCompanyHistory,readCompanyHistory,readIonqHistory,companyHistoryNamespace} from '../lib/ionq-financial-history-public.mjs';
 const asOf='2026-12-09';
 const identity=(ticker,cik,exchange='NASDAQ')=>({status:'RESOLVED',ticker,cik,exchange,securityKey:exchange+'|'+ticker,issuerKey:'SEC:'+cik});
 const adp=identity('ADP','0000008670'),adi=identity('ADI','0000006281');
@@ -67,4 +67,45 @@ test('derived difference checks actual previous quarter and arithmetic',()=>{
  s.quarterly.sort((a,b)=>a.end.localeCompare(b.end));
  assert.ok(projectCompanyHistory(c,asOf,adp,opt));
  s.quarterly[0].value=41;assert.equal(projectCompanyHistory(c,asOf,adp,opt),null);
+});
+
+const now=Date.parse(asOf+'T12:00:00Z');
+function dbFor(rows,keys){
+ return {prepare(sql){assert.equal(sql,'SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=?');return {bind(key){keys.push(key);return {async first(){return rows.get(key)??null;}}}}}};
+}
+test('published fiscal context is bounded and canonical; no local fields exposed',()=>{
+ const c=candidate(adi,'2025-11-02','2026-10-31','2026-05-03','2026-08-01');
+ const reportedPeriods=[{fiscalYear:2026,quarter:4,fyStart:'2025-11-02',quarterStart:'2026-08-02',end:'2026-10-31',private:'omit'},{fiscalYear:2026,quarter:3,fyStart:'2025-11-02',quarterStart:'2026-05-03',end:'2026-08-01'}];
+ const p=projectPublishedCompanyHistory(c,asOf,adi,{fiscalYearEnd:'1031',reportedPeriods});
+ assert.ok(p);assert.equal(p.reportedPeriods[0].quarter,3);assert.equal(p.reportedPeriods[1].private,undefined);
+ assert.deepEqual(parsePublishedCompanyHistory(p,asOf,adi),p);
+ assert.equal(parsePublishedCompanyHistory({...p,private:'x'},asOf,adi),null);
+ assert.equal(parsePublishedCompanyHistory({...p,reportedPeriods:null},asOf,adi),null);
+ assert.equal(parsePublishedCompanyHistory(p,asOf,adp),null);
+});
+test('common reader uses exact company key and returns null for unpublished or wrong issuer',async()=>{
+ const c=candidate(adp,'2025-07-01','2026-06-30','2026-07-01','2026-09-30');
+ const p=projectPublishedCompanyHistory(c,asOf,adp,{fiscalYearEnd:'0630'});
+ const ka=companyHistoryNamespace(adp).key,kb=companyHistoryNamespace(adi).key,rows=new Map([[ka,{body:JSON.stringify(p),stored_at:now}]]),keys=[];
+ const db=dbFor(rows,keys);
+ assert.deepEqual(await readCompanyHistory(db,adp,now),p);
+ assert.equal(await readCompanyHistory(db,adi,now),null);
+ rows.set(kb,rows.get(ka));assert.equal(await readCompanyHistory(db,adi,now),null);
+ assert.equal(await readCompanyHistory(db,{...adp,securityKey:'bad'},now),null);
+ assert.deepEqual(keys,[ka,kb,kb]);
+});
+test('read rejects invalid stored timestamp or malformed body, without daily expiry',async()=>{
+ const c=candidate(adp,'2025-07-01','2026-06-30','2026-07-01','2026-09-30'),p=projectPublishedCompanyHistory(c,asOf,adp,{fiscalYearEnd:'0630'}),key=companyHistoryNamespace(adp).key;
+ const rows=new Map([[key,{body:JSON.stringify(p),stored_at:now}]]),db=dbFor(rows,[]);
+ assert.deepEqual(await readCompanyHistory(db,adp,now+30*86400000),p);
+ assert.equal(await readCompanyHistory(db,adp,now-1),null);
+ rows.set(key,{body:'invalid',stored_at:now});assert.equal(await readCompanyHistory(db,adp,now),null);
+ assert.equal(await readCompanyHistory({prepare(){throw Error('unavailable')}},adp,now),null);
+});
+test('legacy read wrapper remains byte-compatible with common reader',async()=>{
+ const id=identity('IONQ','0001824920','NYSE'),c=candidate(id,'2025-01-01','2025-12-31','2026-07-01','2026-09-30');
+ const p=projectPublishedCompanyHistory(c,asOf,id,{fiscalYearEnd:'1231'});
+ assert.deepEqual(p,projectIonqHistory(c,asOf));
+ const key=companyHistoryNamespace(id).key,keys=[],db=dbFor(new Map([[key,{body:JSON.stringify(p),stored_at:now}]]),keys);
+ assert.deepEqual(await readIonqHistory(db,now),p);assert.deepEqual(await readCompanyHistory(db,id,now),p);assert.deepEqual(keys,[key,key]);
 });
