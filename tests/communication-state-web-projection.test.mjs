@@ -91,13 +91,13 @@ test('published projection freshness and count arithmetic are separate from endp
  const broken={...p,api:{...p.api,normal:14}};
  assert.equal(summarizeApiConnectionHealth(broken,now).reason,'INVALID_COMMUNICATION_PROJECTION');
 });
-test('new public response is aggregate-only and uses one stored snapshot GET',async()=>{
+test('public indicator refuses transport fallback and uses one aggregate-only stored GET',async()=>{
  const s=state();observe(s,RELEASE_SOURCES.bea.url,'OK');
  const p=buildCommunicationStateProjection(s,roster('www.bea.gov'),now);let queries=0;
  const db={prepare(sql){queries++;assert.match(sql,/public_feed_snapshots_v1/);return {bind(key){assert.equal(key,'api-connection-health');return {first:async()=>({body:JSON.stringify(p)})}}}}};
  const res=await readPublicApiConnectionHealth(db,now),x=await res.json();
  assert.equal(queries,1);assert.equal(res.status,200);
- assert.equal(x.api.normal,1);assert.equal(x.http.normal,1);
+ assert.equal(x.api,null);assert.equal(x.http,null);assert.equal(x.status,'unknown');
  assert.deepEqual(Object.keys(x).sort(),['version','status','coverage','normal','failed','unknown','total','checkedAt','api','http'].sort());
  assert.ok(!JSON.stringify(x).includes('bea.gov'));assert.ok(!JSON.stringify(x).includes('diagnostics'));
 });

@@ -29,8 +29,8 @@ test('only linked persisted collector success, not transport alone, becomes role
  const unrelated=build({tasks,events:[event],jobs:{growth:{finished_at:now-120000,status:'COMPLETE'}},now});
  assert.equal(unrelated.evidence.some(x=>x.host==='api.census.gov'),false);
 });
-test('unknown active boundary or provider invalidates only functional denominator, not the existing transport contract',()=>{
- assert.equal(matchProviderTaskScope([...tasks,{name:'ZGMINI-NEW',actionsSha256:'0'.repeat(64)}]),false);
+test('required Task drift and unknown provider invalidate inventory; unrelated Task additions do not',()=>{
+ assert.equal(matchProviderTaskScope([...tasks,{name:'ZGMINI-VSCode-AI-Router',actionsSha256:'0'.repeat(64)}]),true);
  const changed=tasks.map((x,i)=>i?x:{...x,actionsSha256:'0'.repeat(64)});assert.equal(matchProviderTaskScope(changed),false);
  assert.equal(build({tasks,observedHosts:['new.example'],now}).inventoryComplete,false);
  assert.equal(build({tasks:null,now}).inventoryComplete,false);
@@ -42,3 +42,5 @@ test('calendar role failure remains explicit and cannot erase another source suc
  assert.equal(result.rows.find(x=>x.host==='www.newyorkfed.org').state,'FAILED');
  assert.equal(result.inventoryComplete,true);assert.ok(result.http.unknown>0);
 });
+
+test('required Task removal and duplicate identities cannot pass subset matching',()=>{assert.equal(matchProviderTaskScope(tasks.slice(1)),false);assert.equal(matchProviderTaskScope([...tasks,tasks[0]]),false);assert.equal(build({tasks:[...tasks,{name:'ZGMINI-VSCode-AI-Router',actionsSha256:'0'.repeat(64)}],now}).inventoryComplete,true);});
