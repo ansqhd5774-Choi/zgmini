@@ -47,6 +47,8 @@ jobs:
         env:
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
         run: node scripts/ci-actionlint-changed.mjs
+      - name: Provider connection regression tests
+        run: node --test tests/api-connection-health.test.mjs tests/functional-provider-runtime.test.mjs tests/functional-provider-publication.test.mjs tests/functional-provider-counts.test.mjs tests/functional-connection-display.test.mjs
       - name: Build
         run: npm run build
       # Reuse the existing Vite output; no second build or external sizing service.

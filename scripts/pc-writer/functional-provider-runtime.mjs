@@ -22,8 +22,9 @@ export function readProviderTaskScope(){
  try{return JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(TASK_SCRIPT,'utf16le').toString('base64')],{windowsHide:true,encoding:'utf8',timeout:20000,maxBuffer:65536,stdio:['ignore','pipe','ignore']}));}catch{return null;}
 }
 export function matchProviderTaskScope(tasks,baseline=expected.tasks){
- if(!Array.isArray(tasks)||!tasks.length||tasks.length!==baseline.length)return false;
+ if(!Array.isArray(tasks)||!tasks.length)return false;
  const byName=new Map(tasks.map(x=>[x.name,x.actionsSha256]));
+ // New unrelated Tasks do not change the provider roster. Required actions stay pinned.
  return byName.size===tasks.length&&baseline.every(x=>byName.get(x.name)===x.actionsSha256);
 }
 function readJson(base,relative){

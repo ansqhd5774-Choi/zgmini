@@ -444,9 +444,9 @@ export async function storeLocalApiConnectionHealth(core,base,now=Date.now(),{ru
    evidenceRows:body.evidence?.length??0};
   // Existing publisher sends all output rows. Only safe aggregates use this
   // independent key; private evidence stays input-only on the PC.
-  await publicFeedStore(core).writeOutput(FUNCTIONAL_CONNECTION_HEALTH_KEY,snapshot.functional??null,now);
+  await publicFeedStore(core).writeOutput(FUNCTIONAL_CONNECTION_HEALTH_KEY,snapshot.functional??{version:1,source:'PC_FUNCTIONAL_PROVIDER_V1',inventoryComplete:false,observedAt:new Date(now).toISOString()},now);
   const aggregate=await publicFeedStore(core).readOutput(FUNCTIONAL_CONNECTION_HEALTH_KEY);
-  if(JSON.stringify(aggregate?.body)!==JSON.stringify(snapshot.functional??null))throw Error('FUNCTIONAL_OUTPUT_READBACK_FAILED');
+  if(JSON.stringify(aggregate?.body)!==JSON.stringify(snapshot.functional??{version:1,source:'PC_FUNCTIONAL_PROVIDER_V1',inventoryComplete:false,observedAt:new Date(now).toISOString()}))throw Error('FUNCTIONAL_OUTPUT_READBACK_FAILED');
  }catch(error){snapshot.diagnostics.functional={status:'UNAVAILABLE',code:error?.message==='FUNCTIONAL_INPUT_READBACK_FAILED'?'FUNCTIONAL_INPUT_READBACK_FAILED':'FUNCTIONAL_EVIDENCE_UNAVAILABLE'};}
  await publicFeedStore(core).writeOutput(API_CONNECTION_HEALTH_KEY,snapshot,now);
  const check=await publicFeedStore(core).readOutput(API_CONNECTION_HEALTH_KEY);
