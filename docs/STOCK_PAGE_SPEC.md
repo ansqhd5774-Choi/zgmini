@@ -463,6 +463,29 @@ Main의 #1883 관련 커밋 14개를 개별 fetch해 메시지와 변경 파일 
 
 **판정:** 필요한 Main feature lineage는 14개 커밋의 순서와 파일 단위로 특정됨. 실제 이식은 미실행이며, 현재 branch/Main divergence와 도구의 직접 cherry-pick 부재 때문에 파일을 임의 복사하지 않는다. 다음 통합 작업은 commit patch 충돌 사전검토 및 branch 대상 단위별 test plan부터 수행한다.
 
+## D173 — SEC guard 설치 효과와 실제 Core 설정 provenance 대조 (2026-12-08 KST)
+
+### 새로 확인된 원본 증거
+- #5963 A preimage request는 `approvals/writer-preimage/ionq-submissions-intake-1883.json` (blob `cd2e9d82b5a2fed1ba4886f50f94582fa4551562`)의 정확한 2개 파일만 허용: `collect-local.mjs` 수정, `ionq-submissions-intake.mjs` 추가. `allowOtherPaths=false`.
+- #5966 B install의 실제 JSON 결과 `results/maintenance-18830000-5963-4db6-9c31-202612050005.json` (blob `8690e62300a2004cf26b7f35a2cd7cbca59b0e69`)는 `WRITER_B_INSTALLED_VERIFIED`, source `bc267ea9c9b3bcc9dc021709a0085e48ac25662e`, candidate `a6eba680de66a50eb39a37db2e8eb1b73495c926`, `writerFileCount=2`. 이는 IONQ intake 2-file 효과의 설치 증거이지 SEC global guard 9-file 설치 증거가 아니다.
+- 별도 `approvals/writer-preimage/sec-global-guard-20261116.json` (blob `4336046f386c61570a0653fd83dd7740af636c80`)는 `status=APPROVED_A_READONLY`, 9개 파일 preimage 범위일 뿐 B install/실제 운영 적용 영수증이 아니다. `sec-core-insert` 및 `sec-core-structural-insert`는 insert preview 명세이며 실제 적용 증거가 아니다.
+- #5979 실제 private result `research/5979/f93c95c3cf4a3e61669caaa179a107112dbae6af6de5dc4b13a9fc196bf4baea.json` (blob `ec816e8ade6eb015dc22d972cab9f725390582e7`)는 기존 launcher 8개 파일의 정적 조사 결과: 각 파일의 `guardKeyMentioned=false`, `sharedRootKeyMentioned=false`, `ledgerFilenameMentioned=false`, `liveEnvironmentVerified=false`. 런처 정적 검사이지 실행 중 Core 환경 증거는 아니다.
+- #5971 실제 Core 실행은 `SEC_SHARED_GUARD_REQUIRED`, providerRequests=0, raw bytes/hash=null. 기존 #5794 결과는 Operating Runner env만 관측했고 Core Task env를 검증하지 않았다.
+- Main source `scripts/pc-writer/sec-guard-runtime-config.mjs`의 실제 계약은 env flag가 정확히 `true`일 때만 활성화하고, 그 경우 절대 경로 `ZGMINI_SEC_SHARED_STATE_ROOT`가 필수다. undefined/false면 guard disabled, true인데 root가 없거나 상대경로면 `SEC_GLOBAL_PERMIT_SCOPE_REQUIRED`로 fail-closed. limiter는 해당 root 아래 `sec-shared-reservations.json`과 lock을 사용한다.
+
+### 원인 판정
+- **확정:** #5971 당시 Core에서 shared guard가 비활성 분기로 평가되어 IONQ intake가 파일 claim 생성/SEC 요청 전에 종료됐다. SEC 공급자 장애가 아니다.
+- **확정:** #5966의 설치 효과는 2개 IONQ intake 파일이며, 별도 9-file guard preimage approval은 A_READONLY다. 현재 확인된 자료에는 guard 9-file B install 효과/영수증이 없다. 따라서 기존 설치 승인 기록만으로 guard가 실제 운영 적용됐다고 볼 수 없다.
+- **미확인:** #5971 Core 프로세스의 flag가 미정의였는지 `false`였는지, Core process가 상속한 실제 shared root, 해당 root의 기존 ledger 존재·소유권·scope. #5979는 liveEnvironmentVerified=false이며 #5794는 다른 Operating Runner 프로세스다. 기존 launcher 8개 정적 파일 결과로 이 값을 대체하지 않는다.
+- **중요한 한계:** 현재 설치된 `company-identity-context-readonly`는 Operating Runner process only다. 현재 Main의 `core-runtime-source-readonly`는 Task Engine/WMI source ancestry와 source files만 확인하고 raw process env를 반환하지 않는다. 기존 operation으로 Core env를 입증할 수 있다는 근거는 아직 없다.
+
+### 다음 실행
+1. 임의 env/root/ledger 생성이나 global toggle 없이, 기존 고정 read-only operation 중 **Core Task PID에 대해 두 허용 변수의 설정 상태(SET/UNSET/INVALID)와 root/ledger 안전 상태만 반환하는 인증된 관측 경로**가 이미 있는지 코드/설치 범위에서 확인한다. 값·전체 환경·실제 경로는 반환하지 않는다.
+2. 기존 경로가 없으면 현재 Core Task와 정확히 결속되는 비밀 비노출 observer를 기존 process-inventory/Core runtime operation 안에 추가할 수 있는 최소 설계 및 테스트를 준비한다. 별도 상주 서비스/새 예약/새 Controller는 추가하지 않는다.
+3. Core env provenance와 기존 shared root/ledger 소유권·scope가 실제로 확인될 때까지 SEC guard activation과 IONQ 재수집은 계속 보류. 확인되면 정확한 기존 root를 재사용하고 기존 보호 범위에 한정해 복구한다.
+
+**이번 확인 영향:** 신규 PC 요청 0, 공급자 호출 0, Writer/DB/D1/환경변수/ledger 변경 0. 기존 #5966/#5971/#5979 결과를 재실행하지 않았다.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
