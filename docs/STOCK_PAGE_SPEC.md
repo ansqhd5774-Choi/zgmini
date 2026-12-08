@@ -25,7 +25,7 @@ IONQ(CIK 0001824920) 한 기업의 실제 자료를 먼저 확보하고 메뉴·
 | 재무 | 확보 | 기본·이력·비율·BPS·보충 재무 |
 | 실적 | 확보 | 분기·연간·TTM·성장 비교, EPS 결측 보존 |
 | 가치평가 | 부분 | EPS/BPS/매출 등 재무 입력; PER/PBR/PSR/시총/EV 후보의 시점·분모·가격 권리 검토 필요 |
-| 성장성 | 부분 | 재무 성장·R&D 확보; 사업별/산업 성장 자료 후보 BEA/Census/SEC |
+| 성장성 | 연구 재료 확보·조건부 | 재무/R&D, 지역·사업별 매출 및 RPO 8분기, 가이던스 2건, 산업 참고자료 2종; 양자산업 직접 성장률 및 자동화 미확보 |
 | 경쟁력 | 미완성 | R&D 보조자료 확보; 특허/논문/정부계약 등 USPTO/OpenAlex/USAspending 실제 자료 미검증 |
 | 주주·수급 | 미확보 | SEC 13F/소유공시/내부자 거래 및 MarketParquet 수급 후보; FTD≠공매도 잔량 |
 | 뉴스·공시 | 부분 | SEC 참조 12건 및 submissions 639 recent entries 저장; 목록 연결/뉴스 GDELT 실제 자료·권리 미검증 |
@@ -49,20 +49,11 @@ R1~R7은 현행 잔여 작업 목록이며 기존 완료 자료를 다시 수집
 
 ## 완료 및 보고 규칙
 
-단계별 실제 증거, numerator/denominator(확정 필드만), 기준 시각, 출처/영수증/SHA/권리 상태 기록. VERIFIED/PARTIAL/MISSING/RIGHTS_BLOCKED/NOT_APPLICABLE/UNVERIFIED를 분리한다. 전체 진행률은 분모 확정 전 미산출. 현재 D1 복구 100%는 하위 과제에만 적용. 문서 갱신은 데이터 확보 또는 구현 완료가 아니다. 현재 다음 실행은 R3 G06 산업 성장률 후보 검증 및 성장성 재료 최종 판정이며 운영 설치·재수집은 선행조건이 아니다.
+단계별 실제 증거, numerator/denominator(확정 필드만), 기준 시각, 출처/영수증/SHA/권리 상태 기록. VERIFIED/PARTIAL/MISSING/RIGHTS_BLOCKED/NOT_APPLICABLE/UNVERIFIED를 분리한다. 전체 진행률은 분모 확정 전 미산출. 현재 D1 복구 100%는 하위 과제에만 적용. 문서 갱신은 데이터 확보 또는 구현 완료가 아니다. 현재 다음 실행은 R3 G07 경쟁력 자료 확보이며 운영 설치·재수집은 선행조건이 아니다.
 
-## R3 현행 작업 — D229
-- G05 입력 조사 종료(D223): #6472 3/6 유한 후보, #6479 9/17 anchor 유효. PER/EV/EV-Sales 미확정, 가격 공개 제한 보존. 재실행 금지.
-- G06: 기존 Main c033d528373d167f2ecd34c86cd3c2a721dc01b9의 earnings-r5-sec-history-backfill.mjs / r3 코드에서 기존 guidance corpus 및 8-K/8-K/A 범위 확인. 10-Q/K 보유 여부는 미확인. #6484 단일 IONQ read-only corpus 검사 요청(소스 e1c60922f56d94eadabb5522a110131834ee9884), D205 submissions hash 고정, 해당 issuer 문서 디렉터리만 읽기. 실제 완료/파일 존재/내용 추출 미검증.
-- 공식 IR [2026-09-08](https://www.ionq.com/news/ionq-announces-increased-full-year-2026-financial-outlook-following-skywater-acquisition) FY26 revenue guidance USD450–460m → [2026-11-05](https://www.ionq.com/news/ionq-announces-record-3q26-revenues-and-raises-fy2026-guidance-to-505---515-million-as-backlog-grows-to-1-2-billion) USD505–515m, midpoint 455→510m, +12.0879%. Same fiscal target, changed acquisition scope disclosed, not actual revenue. Official web evidence only, no stored source bytes/hash or automated parser PASS yet.
-- 다음: #6485 실제 결과의 파일별 해시/커버리지 확인, 기존 원문이 있으면 추출·검산, 없다면 필요한 공시만 기존 허용 수집 계약 확인. 산업 분류·시계열 확인은 독립 진행. 신규 수집/운영 설치/게시/배포 없음. [D223 증거](STOCK_PAGE_VALUATION_GROWTH_EVIDENCE.md).
+## R3 현행 작업 — D230
 
-- D225: #6483 BLOCKED RESEARCH_REQUEST_INVALID. Main validator actual isolated execution: original RESEARCH_CHECKS_INVALID (unsupported minLength, required exact length absent); corrected checks=[] PASS. Dynamic corpus length unknown; private result must be validated after return (nonempty, counts and hash). New request #6484, same source/input/scope; original preserved no replay. Exact installed validator source at controller SHA not retrievable; actual terminal original and Main validator reproduction support diagnosis. No controller changes.
-
-- D226: #6484 terminal BLOCKED RESEARCH_PREPARATION_FAILED; Main source confirms readScopes lstat/realpath occurs before source staging and missing paths are mapped to generic preparation failure. Exact local error not exposed; missing issuer guidance directory hypothesis only. New independent #6485 isolates D205 known submissions file/hash, source bf32853dadaea4b6a6bfa09b774d739488cb2cdf; validates 639 entries and nonempty selected corpus internally. No parent-scope expansion, no replay or controller changes. Next #6485 private result; guidance directory existence remains unverified.
-
-- D227: #6485 actual PASS, private blob b286db6e6ff04c214d8b9617c471a9fec0456d5c exact, D205 source hash unchanged, 639 records, 58 selected since 2025-01-01 (8 periodic, 50 current reports), SIC 7373. Filing index only, not document bytes. #6484 combined scope failed; exact directory cause remains unverified. Next prioritize eight periodic filings and guidance exhibits corresponding to 2026-09-08 and 11-05, verify existing authorized acquisition route before new downloads. No duplicate research or broad directory permission.
-
-- D228: eight periodic SEC source references (#6485) now have RPO and next-12-month recognition percentage observations in [research evidence](research/ionq-rpo-evidence-20261209.json). 8/8 RPO dates, 16/16 reported approximate values. Manual web-source transcription only, not automated extraction or PC raw bytes. Existing fixed identity collector cannot fetch these arbitrary filing documents; existing earnings guidance backfill covers 8-K/8-K/A, not 10-Q/K. No new operational acquisition submitted. Next complete geographic/segment comparable series and determine approved bounded source storage route; industry classification independently. Do not broaden identity collector or replay #6484.
-
-- D229: [revenue research evidence](research/ionq-revenue-growth-evidence-20261209.json) eight quarters US/non-US and revenue categories, 8/8 arithmetic reconciliation to geographic totals, 2024Q4/2025Q4 derived annual less nine months. SkyWater acquisition 2026-07-31, foundry comparables unavailable before acquisition; intersegment excluded. Official SEC web transcription, raw bytes and operational automation not verified. BEA NAICS 5415/3344 candidate broad benchmarks only; quantum-specific industry growth not established. Next industry benchmark series verification and growth research closure with remaining automation boundary. No operational writes or new collection request.
+- G05 가치평가 입력 조사 종료(D223). 3/6 조건부 산출, PER/EV/EV-Sales 미확정, 공개권 제한 유지.
+- G06 성장성 재료 조사 종료(6/6 조사 단계, 실제 자동화 완료 아님). RPO 8/8, 지역·사업별 매출 8/8, 가이던스 2개 발표, 기존 재무/R&D 증거 재사용. [RPO](research/ionq-rpo-evidence-20261209.json), [매출](research/ionq-revenue-growth-evidence-20261209.json), [산업 참고자료](research/ionq-industry-benchmark-20261209.json). BEA NAICS5415 real GDP 2020–2025 6/6, BLS NAICS33441 real sectoral output YoY 2020–2025 6/6. 서로 다른 측정량이므로 혼합 금지. 양자산업 자체 공식 매출 성장률 미확보(null); 광범위한 산업 통계는 참고용만, 시장점유율·성장 점수에 대입 금지.
+- G06 잔여: SEC 원문 bytes/hash, 자동 추출, 운영 저장 및 연결은 R6/R7 또는 필요한 경우 별도 원자료 확보 작업에서 검증. #6484 준비 실패 원인 미확정, #6485 공시 목록 실제 PASS 재사용; 정기공시 수집 효과를 기존 8-K/identity 수집기에 임의 확대하지 않는다. 기존 D223–D229 이슈 댓글과 증거 파일은 역사 증거, 재실행 지시 아님.
+- 다음 G07 경쟁력: 기존 R&D/집약도 재사용; USPTO 등록/권리 확인, OpenAlex 기업/저자 식별, USAspending recipient/UEI 검증 후 특허·논문·정부계약 실제 자료 확보. 업체별 정확한 식별과 범위, 중복·기간·권리 분리. 신규 유료 계약 또는 점수 산식 확정 없음.
