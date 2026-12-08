@@ -360,6 +360,31 @@ Base Main 41b39a44ad3ac2acf8179c928beb5c2d72c4f9c7, independent branch codex/sto
 #6186 installed Controller A updates already succeeded, exact target d11991167cdb6382a2de90e2de65ef8b41a5e3e1, protected state preserved. Readonly current Controller confirmed operations.mjs still omitted request.sourceSha when dispatching writer-install-preimage-readonly; #6172 therefore failed before A execution, no replay. One-file follow-up Controller target 49a554a3b56fa4dfed46c4f42cd640b7b805b4a8 is the direct child of d119, only controller/operations.mjs modified, exact after source SHA256 9031a8e12a9916b444c89c1f46269bf40fd73c7bcd21923210bf7d5571603aa6. Temporary CI comparison PR #6193 closed unmerged as superseded. Selective B manifest+pin exact two approval files, raw manifest SHA256 40b2556e1d9e913ea055cde66fb89b5ed21efefae5d354976b6ee87e86240962, internal checks fingerprint b669e8ec71942b205cf5fe7d8fb24b8340de918645f966e65022a5f3a195c5f8, both approvalRef bound PR #6194. [PR #6194](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6194) CI handoff source tests 676/676, other Controller test suite 63/63, Intake/Development checks pass; merged PC-control Main commit 4c863a3657220539e5382b2e382d20e8947493c8. Request [#6197](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6197) pc-update-18830000-4f1e-4a2e-8c7d-202612060001 accepted and unique claim validated; Independent Watchdog B QUEUED. Not yet actual Controller install, do not submit a duplicate.
 
 Next recover #6197 exact B result and postcheck; only if actualControllerSha=49a554... + protected-state/rollback/workflow PASS then submit fresh A using latest source Main 6758849034eddc52fe269f5d7ae2755c892812a2 (run-local blob remains identical, candidate SHA256 a00e7da21fc4bd03728826794e102c8a6769e25c7c6b5c84f2fe7b905cd132bf) and existing approved A preimage manifest approvals/writer-preimage/ionq-supplemental-1883-native-after-20261206.json SHA256 8fa8540807e99cf58808112ae63b3baf03d8792e0563ab5efd077579bbc8428d. #6172 failed pre-execution on old Controller; no replay. Native AFTER/B installation only from exact read-only A evidence; no D1, Writer, Task or provider writes yet. Existing Main UI remains code-only; operational supplemental D1 data not live. Additional data integration development75%, overall project30% verified floor.
+## D166 — 진행 원장 동기화 및 잔여 작업 실행 기준 (2026-12-08 KST)
+
+**원장 기준:** 관리 이슈 #1883의 D001~D165 및 최신 댓글 188건을 대조했다. 본 문서는 D165까지의 실제 증거를 전용 브랜치에 동기화하며, 기록 번호나 문서 반영 자체를 기능 완료로 계산하지 않는다. 최신 증거와 과거 계획이 충돌하면 사용자 최신 지시 D154~D155 및 실제 영수증을 우선한다.
+
+### 완료 증거 재사용 — 재실행 금지
+- MarketParquet stock_daily: #6391 PASS, 258개 날짜 receipt(2025-11-19~2026-12-07); #6392 PASS, 2025-11-28~2026-12-07 IONQ 유효 257/257, 신규 2026-12-03/04/07 3/3 VALID, 기술 입력 창 9/9. providerCalls=0, operationalWrites=0. rawParquetRehashed=false, independentTradingCalendarVerified=false; 과거 5일 공백(2025-11-20/21/24/25/26)은 미해결로 유지. 개인 유료 원가격은 비공개, 공개 D1/SSR 발행 권한으로 확대하지 않는다.
+- SEC submissions: #5974 OPEN. #5966 설치 성공은 guard 활성화 증거가 아니며 #5971은 SEC_SHARED_GUARD_REQUIRED, providerRequests=0. #5979의 기존 8개 launcher 파일 조사 8/8 완료, guard/root/ledger 정적 언급 0/8. D165에서 quota-fetch / sec-legacy-quota-bridge / sec-request-controls 3개 모듈 보호 경로를 재대조했다. 이는 source-level 보호 설계 증거일 뿐 현재 Core Task의 실제 env, 승인 shared root/ledger, 호출자 전체 동일 scope를 증명하지 않는다.
+- SEC guard 복구는 승인된 기존 Core Task/SEC shared-root/ledger 설정 provenance와 실제 비민감 런타임 readback을 확인하기 전까지 BLOCKED. 임의 root·ledger 생성, 글로벌 env 토글, unrelated B 재사용, 직접 SEC GET, 재설치, claim reset, 새 PC 요청 금지. 해당 확인 계약 자체가 명확하지 않으므로 D165 기준 추가 운영 요청은 생성하지 않는다.
+- SEC 기본 12항목, history/ratio/TTM/BPS, filing references, supplemental 5항목/파생 60개는 각 D063~D148의 기존 완료 증거를 재사용한다. D148 supplemental D1/SSR VERIFIED는 유지한다. 현재 live readback이 명시적으로 미확인인 history/filing 항목은 과거 PASS를 현재 상태로 확대하지 않는다.
+
+### 잔여 작업 — 실행 순서 및 종료 기준
+1. **SEC 설정 provenance Gate (BLOCKED):** 기존 승인 설치·설정 기록, Core Task launcher→process env 상속, 기존 공용 root 및 ledger의 승인 소유권/동일 scope를 입증하는 기존 운영 계약 또는 인증된 readback 증거를 찾는다. 민감 값은 출력하지 않고 설정 키 존재·승인 참조·scope 일치만 확인한다. 새 ledger/root나 새로운 실행 경로를 만들지 않는다. 증거가 없으면 정확한 미확인 지점을 기록하고 다른 독립 작업은 계속한다.
+2. **SEC submissions 원자료 (Gate 통과 후):** 기존 승인된 shared quota 경로에서 IONQ CIK 0001824920 단일 수집만 수행한다. 기존 Core cycle의 실제 수집 영수증, source/bytes/hash/count 및 PC 저장 readback을 검증한다. 한 번의 claim/실행 결과가 UNKNOWN이면 원본 결과를 회수하며 재전송하지 않는다.
+3. **기존 공개 데이터의 현재 연결 상태:** 기존 D1 readback·SSR 증거만 재사용하거나 부족한 항목에 한해 승인된 read-only 경로로 확인한다. public:company:ionq:filing:v1, public:company:ionq:history:v1의 storedAt/source/period/seriesCount 및 SSR의 stored-vs-static-fallback 여부를 분리한다. D148 public:company:ionq:supplemental:v1은 재검증하지 않는다. HTTP 200이나 정적 fallback만으로 D1 저장 성공을 판정하지 않는다.
+4. **데이터 연결 누락 최소 보완:** 각 데이터군에 대해 PC 원자료→SQLite/projection→Writer→D1→SSR을 별도 판정한다. NOT_COLLECTED / SOURCE_UNAVAILABLE / STORED_NOT_CONNECTED / PUBLISHED_NOT_RENDERED / RIGHTS_RESTRICTED / NOT_APPLICABLE / UNVERIFIED로 분류하고, 권리 제한 원자료는 private 단계까지만 확인한다. 이미 확보된 데이터 재수집 금지, 결측값 0/가상값 대체 금지.
+5. **기술적 데이터 경계:** D104/D107/D111의 계산·독립 검산 PASS와 공개 권리·Writer/D1/SSR 공개는 별도다. MarketParquet 원가격 및 역산 가능한 값 공개 금지. D108 이용권 증거와 실제 게시 권리를 재사용하고, 권리·사용자 확정 범위가 확인되지 않으면 private research로 유지한다. 점수 산식·가중치·뉴스·수급·추가 공급자·세부 UI를 임의 구현하지 않는다.
+6. **최종 집계 및 종료:** 실제 후보 필드만 분모로 고정하고 확보/저장/Writer/D1/SSR 각 단계의 numerator/denominator, 기준시각, receipt·SHA·URL을 기록한다. Main/브랜치 코드, CI, 운영 저장, SSR, 실제 화면을 구분해 VERIFIED/PARTIAL/MISSING/RIGHTS_BLOCKED/UNVERIFIED 판정한다. 이슈와 본 명세를 같은 시점에 갱신한다.
+
+### 즉시 작업 범위와 현재 판정
+- 이번 동기화에서 새 PC 실행, SEC 공급자 호출, 유료 데이터 다운로드, Writer/DB/D1 쓰기, 운영 설치는 수행하지 않는다.
+- D165 기준 SEC runtime provenance가 증거 부족이므로 SEC 활성화/수집을 안전하게 진행할 수 없다. 이 제한을 우회하지 않는다.
+- MarketParquet의 최신 저장·IONQ 행 유효성 문제는 2026-12-07까지 해결됐으나 과거 5일 공백, raw parquet 전체 재해시, 독립 거래일 대조, 공개 권리는 잔여 상태다.
+- 브랜치 codex/stock-page-20261204는 Main과 109 ahead / 237 behind로 diverged 확인됐다. 본 문서만 갱신하며 Main 병합·대규모 브랜치 동기화는 별도 diff/충돌 검증 전 수행하지 않는다.
+- **진행 판정:** 원장 동기화 완료는 문서 관리 작업의 완료일 뿐, 상세 페이지 전체 데이터 확보·연결·운영 검증 완료가 아니다. 전체 완료율은 데이터군별 분모와 현재 운영 readback을 확정하기 전 산출하지 않는다.
+
 ## D001 — 상단 메뉴 명칭과 위치 (2026-12-04 KST)
 
 - 사용자 지정 화면의 상단 공통 내비게이션에 `기업` 메뉴를 추가한다.
