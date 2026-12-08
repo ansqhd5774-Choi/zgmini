@@ -1,4 +1,5 @@
 "use client";
+import Link from 'next/link';
 import {useStoredIndex} from '../../components/use-stored-index';
 import {mergeAssetR10RawForUi,mergeAssetR10LatestForUi} from './asset-r10-raw-ui-r1.mjs';
 import {mergeAssetR10HistoryForUi} from './asset-r10-history-ui-r1.mjs';
@@ -150,6 +151,6 @@ export default function AssetBubblePanel({initialPayload}:{initialPayload?:Paylo
     </article>)}
    </div>
   </section>
-  <a className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</a>
+  <Link className="cnn-return-cta" href="/">← 메인 대시보드로 돌아가기</Link>
  </>;
 }
