@@ -71,5 +71,5 @@ A1~A7은 필요한 공급자/자료군별로 독립 진행한다. 유효한 기�
 ## 수동 연구 자료 격리
 - [RPO](research/ionq-rpo-evidence-20261209.json), [지역/사업 매출](research/ionq-revenue-growth-evidence-20261209.json), [산업 참고](research/ionq-industry-benchmark-20261209.json), [경쟁력](research/ionq-competitiveness-evidence-20261209.json), [D223 조사](STOCK_PAGE_VALUATION_GROWTH_EVIDENCE.md) 모두 연구 참고용; 운영 입력/자동 확보 분자 제외. 기존 수집 자료에서 실제 확인한 SEC/가격/R&D 증거는 별도 보존. 양자산업 직접 성장률 없음, 산업 참고통계 대체 금지. USPTO 계정/공식 API, OpenAlex 전체 응답, USAspending 의무지출 미검증.
 
-## 현행 작업 — D234
-A1 진행 중. [공통화 의존성 조사](STOCK_PAGE_COMMON_DEPENDENCY_AUDIT.md) C01~C18 Main 소스/blob 기록 및 D233 UI/고정 조회 증거 보존. 기존 기업 식별 연구·공통 SEC archive·MarketParquet 저장 reader 재사용 후보. Core collect-local 단일 IONQ 최초 수집 및 Writer 3개 고정 출력 확인. 공식 SEC ZIP refresh 연구 코드의 productionActivation:false를 운영 자동 갱신 PASS로 해석 금지. 다음: 활성 Core/MarketParquet/SEC 갱신 등록과 기존 identity 연구 영수증 확인, 공통 식별자 계약 설계, A2 수동 JSON 운영 참조 검사. 전수조사 미완료(제한 검색, runtime/전체 의존성 미확인). 실제 신규 수집/코드 구현/배포 없음.
+## 현행 작업 — D235
+A1 진행 중. [공통화 의존성 조사](STOCK_PAGE_COMMON_DEPENDENCY_AUDIT.md) D234 C01~C18 및 D235 실제 #5719/#5815 비공개 결과 blob 대조 완료. 기존 가격 6481 증권, 저장 submissions 500/500, 가격-식별 526 일치/5955 미매칭; 별도 저장 후보 663 증권/488 issuer/663 facts. 공식 전체 모집단 아님. #5779/#5726 공식 3종 수집 0/3 및 not_planned 보존; 재실행 금지. 다음 활성 Core SEC ZIP/MarketParquet 자동 갱신 등록·영수증 확인, 공통 기업 식별 계약 설계 및 A2 수동 연구 운영 참조 검사. 전체 의존성/갱신 미검증. 신규 공급자 호출·운영 변경 없음.
