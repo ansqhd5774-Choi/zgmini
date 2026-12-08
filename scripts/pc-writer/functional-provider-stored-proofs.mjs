@@ -85,8 +85,11 @@ export async function readStoredProviderProofs(core,home,now=Date.now()){
    if(bea.length>=22&&bea.every(k=>Array.isArray(b.series[k])&&b.series[k].length>=120&&b.series[k].every(x=>Number.isFinite(x.value))))add('apps.bea.gov','API','consumption',Math.min(at.pce,at.income),86400000);
    if(result.status==='READY')add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),86400000);
    else if(result.status==='PARTIAL'&&result.missingFactors?.length&&result.missingFactors.every(k=>['employment','payroll'].includes(k))&&
-    b.series.realPce.at(-1)?.observationDate==='2026-10-01'&&['employmentRatio','cpi'].every(k=>b.series[k]?.some(x=>x.observationDate==='2025-10-01'&&x.value===null)))
-    add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),86400000,'PARTIAL','OFFICIAL_OCT2025_CPS_CPI_NOT_PUBLISHED');
+    b.series.realPce.at(-1)?.observationDate==='2026-10-01'&&['employmentRatio','cpi'].every(k=>b.series[k]?.some(x=>x.observationDate==='2025-10-01'&&x.value===null))&&
+    ['employmentRatio','cpi','realPayroll'].every(k=>b.series[k]?.filter(x=>x.observationDate<='2026-10-01').every(x=>Number.isFinite(x.value)||(x.observationDate==='2025-10-01'&&x.value===null))))
+    // Official shutdown non-publication is a verified source condition, not a
+    // connection or collector fault. Keep calculation PARTIAL in its own data.
+    add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),86400000,'NORMAL','OFFICIAL_OCT2025_CPS_CPI_NOT_PUBLISHED');
   }
  }catch{}
  // R6 BLS groups have release-scoped successful durable runs. A later SKIPPED
