@@ -49,9 +49,9 @@ R1~R7은 현행 잔여 작업 목록이며 기존 완료 자료를 다시 수집
 
 ## 완료 및 보고 규칙
 
-단계별 실제 증거, numerator/denominator(확정 필드만), 기준 시각, 출처/영수증/SHA/권리 상태 기록. VERIFIED/PARTIAL/MISSING/RIGHTS_BLOCKED/NOT_APPLICABLE/UNVERIFIED를 분리한다. 전체 진행률은 분모 확정 전 미산출. 현재 D1 복구 100%는 하위 과제에만 적용. 문서 갱신은 데이터 확보 또는 구현 완료가 아니다. 현재 다음 실행은 R3 G06 #6485 단일 공시 목록 검증이며 운영 설치·재수집은 선행조건이 아니다.
+단계별 실제 증거, numerator/denominator(확정 필드만), 기준 시각, 출처/영수증/SHA/권리 상태 기록. VERIFIED/PARTIAL/MISSING/RIGHTS_BLOCKED/NOT_APPLICABLE/UNVERIFIED를 분리한다. 전체 진행률은 분모 확정 전 미산출. 현재 D1 복구 100%는 하위 과제에만 적용. 문서 갱신은 데이터 확보 또는 구현 완료가 아니다. 현재 다음 실행은 R3 G06 정기공시 8건 및 가이던스 원문 확보 경로 검증이며 운영 설치·재수집은 선행조건이 아니다.
 
-## R3 현행 작업 — D226
+## R3 현행 작업 — D227
 - G05 입력 조사 종료(D223): #6472 3/6 유한 후보, #6479 9/17 anchor 유효. PER/EV/EV-Sales 미확정, 가격 공개 제한 보존. 재실행 금지.
 - G06: 기존 Main c033d528373d167f2ecd34c86cd3c2a721dc01b9의 earnings-r5-sec-history-backfill.mjs / r3 코드에서 기존 guidance corpus 및 8-K/8-K/A 범위 확인. 10-Q/K 보유 여부는 미확인. #6484 단일 IONQ read-only corpus 검사 요청(소스 e1c60922f56d94eadabb5522a110131834ee9884), D205 submissions hash 고정, 해당 issuer 문서 디렉터리만 읽기. 실제 완료/파일 존재/내용 추출 미검증.
 - 공식 IR [2026-09-08](https://www.ionq.com/news/ionq-announces-increased-full-year-2026-financial-outlook-following-skywater-acquisition) FY26 revenue guidance USD450–460m → [2026-11-05](https://www.ionq.com/news/ionq-announces-record-3q26-revenues-and-raises-fy2026-guidance-to-505---515-million-as-backlog-grows-to-1-2-billion) USD505–515m, midpoint 455→510m, +12.0879%. Same fiscal target, changed acquisition scope disclosed, not actual revenue. Official web evidence only, no stored source bytes/hash or automated parser PASS yet.
@@ -60,3 +60,5 @@ R1~R7은 현행 잔여 작업 목록이며 기존 완료 자료를 다시 수집
 - D225: #6483 BLOCKED RESEARCH_REQUEST_INVALID. Main validator actual isolated execution: original RESEARCH_CHECKS_INVALID (unsupported minLength, required exact length absent); corrected checks=[] PASS. Dynamic corpus length unknown; private result must be validated after return (nonempty, counts and hash). New request #6484, same source/input/scope; original preserved no replay. Exact installed validator source at controller SHA not retrievable; actual terminal original and Main validator reproduction support diagnosis. No controller changes.
 
 - D226: #6484 terminal BLOCKED RESEARCH_PREPARATION_FAILED; Main source confirms readScopes lstat/realpath occurs before source staging and missing paths are mapped to generic preparation failure. Exact local error not exposed; missing issuer guidance directory hypothesis only. New independent #6485 isolates D205 known submissions file/hash, source bf32853dadaea4b6a6bfa09b774d739488cb2cdf; validates 639 entries and nonempty selected corpus internally. No parent-scope expansion, no replay or controller changes. Next #6485 private result; guidance directory existence remains unverified.
+
+- D227: #6485 actual PASS, private blob b286db6e6ff04c214d8b9617c471a9fec0456d5c exact, D205 source hash unchanged, 639 records, 58 selected since 2025-01-01 (8 periodic, 50 current reports), SIC 7373. Filing index only, not document bytes. #6484 combined scope failed; exact directory cause remains unverified. Next prioritize eight periodic filings and guidance exhibits corresponding to 2026-09-08 and 11-05, verify existing authorized acquisition route before new downloads. No duplicate research or broad directory permission.
