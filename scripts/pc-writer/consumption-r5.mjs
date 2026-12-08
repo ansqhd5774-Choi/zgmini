@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {loadLocalProviders} from './local-env.mjs';
 import {localDatabase} from './local-db.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
+import {marketOperationalStore as readonlyMarketStore} from '../../worker/candidate-market-operational-store.mjs';
 import {hash} from './d1.mjs';
 import {calculateConsumptionR65} from '../../lib/market-score/consumption-r65.mjs';
 
@@ -74,7 +75,7 @@ export async function overdueConsumptionPromotionJob(db,now,{store:providedStore
  try{
   const state=await db.prepare("SELECT finished_at,lease_until FROM market_collection_jobs_v1 WHERE job='consumption'").first();
   if(Number(state?.lease_until??0)>now)return null;
-  const store=providedStore??marketOperationalStore(db);
+  const store=providedStore??readonlyMarketStore(db);
   const accepted=await store.readInput('consumption-r5');
   const pending=await store.readInput('consumption-r5-pending');
   if(!reusableBatch(pending,now)||pending.storedAt<=(accepted?.storedAt??0)||
