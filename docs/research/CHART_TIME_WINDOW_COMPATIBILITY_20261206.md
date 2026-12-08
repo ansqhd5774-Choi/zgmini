@@ -263,3 +263,9 @@ Supersedes historical merge counts and next-action snapshots above; historical e
 - #6324 readback remains without result at last check; do not duplicate. R13 #6334 local SQLite proof only. Asset bubble exact approved D1 readback remains limited. Existing economic inflation acceptance preserved.
 - Next: identify credit and earnings recession Main merge/test provenance; verify asset bubble via approved route; verify consumption READY and actual deployment/API/chart; reconcile all remaining compatibility rows without duplicate implementation. No new Browser UI gate, unregistered SQL or broad merge.
 - Issue evidence: https://github.com/ansqhd5774-Choi/zgmini/issues/2028#issuecomment-7506922630
+
+
+## 2026-12-08 — merge attribution resolved (supersedes 9/12 snapshot)
+- Unit 3 CREDIT_R2: PR #2138 merged `c0925d67a73f9178a94e63320c14f835eb77c0d7`; tested head `12372dc0c2278bba561a3f34c7cfb83ecc55c61f`; Node 47830022209, CodeQL 47830022317, Secret 47830022151 PASS; common UI 47830022379 FAIL.
+- Unit 12 earnings recession: PR #2135 merged `6b60d99d2be89fb1b7dad76ced2cb0ab9a1448fc`; tested head `6c5f47a73401ce977b080725bdb62ee14b0fcf3c`; Node 47829352903, CodeQL 47829353014, Secret 47829353096 PASS; common UI 47829353050 FAIL.
+- Both Main adapters already present; no duplicate implementation. Confirmed source merges **11/12 (91.7%)**, remaining unit 2 Asset Bubble **1/12**, Production **0/12**. 30-group classification unchanged. Next: asset bubble approved source/readback path and bounded code only if necessary, then actual production proof. No production acceptance inferred from CI.
