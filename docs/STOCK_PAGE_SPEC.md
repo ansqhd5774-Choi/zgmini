@@ -49,4 +49,8 @@ R1~R7은 현행 잔여 작업 목록이며 기존 완료 자료를 다시 수집
 
 ## 완료 및 보고 규칙
 
-단계별 실제 증거, numerator/denominator(확정 필드만), 기준 시각, 출처/영수증/SHA/권리 상태 기록. VERIFIED/PARTIAL/MISSING/RIGHTS_BLOCKED/NOT_APPLICABLE/UNVERIFIED를 분리한다. 전체 진행률은 분모 확정 전 미산출. 현재 D1 복구 100%는 하위 과제에만 적용. 문서 갱신은 데이터 확보 또는 구현 완료가 아니다. 현재 다음 실행은 R3 G05 가치평가 기존 자료 검증이며 운영 설치·재수집은 선행조건이 아니다.
+단계별 실제 증거, numerator/denominator(확정 필드만), 기준 시각, 출처/영수증/SHA/권리 상태 기록. VERIFIED/PARTIAL/MISSING/RIGHTS_BLOCKED/NOT_APPLICABLE/UNVERIFIED를 분리한다. 전체 진행률은 분모 확정 전 미산출. 현재 D1 복구 100%는 하위 과제에만 적용. 문서 갱신은 데이터 확보 또는 구현 완료가 아니다. 현재 다음 실행은 R3 G05 #6479 실제 EPS/EV 입력 결과 확인이며 운영 설치·재수집은 선행조건이 아니다.
+
+## R3-1 가치평가 현재 작업 — D222
+- #6472 실제 PASS, protected blob f782e43ffe46d9f1d6cf4f00a172a09cbe9a53b2 일치, 6 슬롯 중 유한값 3/6, null 3/6. PBR/PSR 산술 상호 대조 일치(동일 결과의 implied close를 이용하므로 원가격 독립 검산은 아님). 최근 공시 주식수와 가격일 차이 및 split basis 미검증 유지. 정확 가격/비율 비공개.
+- #6479 단일 기존 SEC archive에서 EPS/가중평균주식수 및 부채·리스·우선주·비지배지분·현금·단기투자 17개 태그 후보 검증 요청. source fac90ce12fe6615d7abf4d5c0f4deddbb82239fa. 17슬롯 검사가 유효값 17개를 보장하지 않음. 누락은 0으로 간주하지 않는다. 신규 수집 없음. 다음 실제 #6479 결과 확인 및 PER/EV 가능성 재판정. #6472 재실행 금지.
