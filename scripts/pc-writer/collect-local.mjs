@@ -17,7 +17,7 @@ import {safeMacroDiagnostic} from '../../worker/macro-result-contract-r61.mjs';
 import {safeCollectionFailure} from '../../worker/collection-failure-diagnostic.mjs';
 import {alertCollectionReport,dueCollectionRecovery} from './local-data-alert.mjs';
 import {refreshCommunicationAlerts} from './local-data-alert.mjs';
-import {collectConsumptionR5} from './consumption-r5.mjs';
+import {collectConsumptionR5,overdueConsumptionPromotionJob} from './consumption-r5.mjs';
 import {overdueRateJob} from './rate-refresh-priority.mjs';
 import {collectReleaseCalendar} from './release-calendar.mjs';
 import {collectPinnedDeltaOnce} from './market-calendar-deltascreener-input.mjs';
@@ -120,11 +120,16 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
    // Historical Alpaca ETF bars stay stored. New paid ETF daily rows are
    // collected once by local-cycle and reused by the Sector rolling reader.
    // Never fall back to the retired independent Alpaca fetch.
-   const collectors={consumption:()=>collectConsumptionR5({db:core,fetchImpl:globalThis.fetch}),
+   let storedPromotionOnly=false;
+    const collectors={consumption:()=>collectConsumptionR5({db:core,fetchImpl:globalThis.fetch,storedOnly:storedPromotionOnly}),
     earnings:async args=>{const {collectEarningsE1R4ToStore}=await import('../../lib/market-score/sec-earnings-e1-r4-provider.mjs');return collectEarningsE1R4ToStore({...args,db:args.env.DB,onResourceAssessment:observeResource});}};
    const now=Date.now();
    job??=await overdueRateJob(core,now);
    job??=dueCollectionRecovery(base,now);
+   if(!job){
+    job=await overdueConsumptionPromotionJob(core,now);
+    storedPromotionOnly=job==='consumption';
+   }
    if(job)result=await runMarketOperationalRefresh({env,job,now,fetchImpl:globalThis.fetch,collectors,calculate:async()=>({calculation:'PC_PENDING'})});
    else{
     const feed=await runPublicFeeds({env,maxFeedsPerRun:1});
