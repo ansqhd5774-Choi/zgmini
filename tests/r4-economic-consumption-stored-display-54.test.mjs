@@ -5,6 +5,7 @@ import {calculateConsumptionR5,CONSUMPTION_R5,R5_WEIGHTS} from '../lib/market-sc
 import {buildCmR1DomainResults} from '../lib/market-score/domain-adapter-r1.mjs';
 import {buildCompositeMarketScore} from '../lib/market-score/composite-model-r1.mjs';
 import {verifiedEconomicConsumptionScore,verifiedEconomicConsumptionChart,isEconomicConsumptionChartCurrent,consumptionGapGuides} from '../lib/economic-consumption-stored-display-r4.mjs';
+import {consumptionReadyDisplayWindow} from '../lib/consumption-accepted-display-window.mjs';
 
 const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
 const asOf='2023-04-30';
@@ -165,4 +166,28 @@ test('omitted internal calendar month becomes null only and gets the existing do
  assert.deepEqual(consumptionGapGuides(chart),[{from:chart[4],to:chart[6]}]);
  assert.equal(isEconomicConsumptionChartCurrent(chart,domain,asOf,original.score),true);
  assert.match(panel,/gapGuides=\{id==="consumption"\|\|id==="inflation"\?consumptionGapGuides\(displayChart\):undefined\}/);
+});
+
+
+test('#2028 READY consumption uses fixed display-day axis without inventing observations',()=>{
+ const {domain}=published(),before=structuredClone(domain);
+ const view=consumptionReadyDisplayWindow(domain,asOf,'2023-05-03');
+ assert.ok(view);
+ assert.deepEqual(view.timeAxis.domain,[Date.parse('2022-05-03'),Date.parse('2023-05-03')]);
+ assert.equal(view.points.at(-1).date,'2023-04-01');
+ assert.equal(view.retentionSegments.at(-1).to.date,'2023-05-03');
+ assert.equal(view.retentionSegments.at(-1).kind,'UNVERIFIED_RETAINED');
+ assert.deepEqual(domain,before);
+ assert.match(panel,/consumptionReadyDisplayWindow\(domain,payload\?\.asOfDate/);
+});
+
+test('#2028 READY calendar rejects unverified current score, conflicting month and backwards display day',()=>{
+ const {domain,original}=published();
+ assert.equal(consumptionReadyDisplayWindow({...domain,status:'PARTIAL'},asOf,'2023-05-03'),null);
+ assert.equal(consumptionReadyDisplayWindow(domain,asOf,'2023-04-29'),null);
+ const conflict=structuredClone(domain);
+ conflict.trend.push({date:'2023-04-01',value:original.score+2,status:'READY'});
+ assert.equal(consumptionReadyDisplayWindow(conflict,asOf,'2023-05-03'),null);
+ const missing=structuredClone(domain);missing.trend.pop();
+ assert.equal(consumptionReadyDisplayWindow(missing,asOf,'2023-05-03'),null);
 });
