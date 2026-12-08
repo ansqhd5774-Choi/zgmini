@@ -1,61 +1,53 @@
-# ZGMINI 기업 페이지 개발 명세 — D218 (2026-12-09 KST)
+# ZGMINI 기업 페이지 개발 명세 — D232 자동 수집 정정 (2026-12-09 KST)
 
 관리 이슈 [#1883](https://github.com/ansqhd5774-Choi/zgmini/issues/1883) · 전용 브랜치 `codex/stock-page-20261204`.
 
-**현행 실행 계획 단일 정본:** 이 문서의 D218과 #1883 본문만 사용한다. D001~D217의 과거 실행 지시, 진행률, 승인 대기, 완료 항목의 재실행 계획은 폐기하며 증거와 사용자 확정 요구사항은 보존한다. [역사 명세](archive/STOCK_PAGE_SPEC_HISTORY_D001-D176.md) 및 이슈 댓글은 증거 전용이다. 전체 종목 전수조사, 신규 유료 공급자, 실시간 기능은 범위 밖이다.
+**현행 실행 정본:** 이 문서와 #1883 본문. D001~D231의 실행 순서·완료율은 현행 기준으로 사용하지 않는다. [D218~D231 역사](archive/STOCK_PAGE_SPEC_D218-D231.md), [D001~D176 역사](archive/STOCK_PAGE_SPEC_HISTORY_D001-D176.md), 이슈 댓글은 증거 및 확정 요구사항 보존용이다.
 
-## 목표와 보호 계약
+## 목표 및 정정
+IONQ(CIK 0001824920) 한 기업에서 자동 수집·저장·추출·갱신이 실제 입증된 재료를 먼저 확보하고, 그 재료로 메뉴 및 페이지를 설계한다. D228~D231 웹 조사 후 수동 전사 JSON은 연구 참고/fixture 후보일 뿐 운영 원자료나 자동 수집 실적이 아니다. D230 성장성 100%, D231 경쟁력 43% 등은 폐기한다. 기존 PC 수집→SQLite/계산→승인 projection→Writer→D1→SSR, SEC 공용 quota, 권리 대장, CAS 및 백업 보호 유지. 새로운 공급자 계정·유료 계약·공개 권리 확대·점수/가중치 임의 확정 없음. 기존 카드/한국어/정렬/점수 배치의 사용자 요구는 역사 D001~D006 및 #1965 보존. 전체 종목 전수조사·실시간 기능은 범위 밖.
 
-IONQ(CIK 0001824920) 한 기업의 실제 자료를 먼저 확보하고 메뉴·세부 항목을 결정한 뒤 종합 투자 분석 페이지를 구상한다. 기존 기업 카드, 한국어 표시, 확정된 점수 배치 및 이름/티커 정렬 요구는 역사 명세 D001~D006과 후속 #1965를 따른다. 기존 PC 수집→SQLite/계산→승인 projection→Writer→D1→SSR 구조 및 SEC 공용 보호·호출 제어·권리 대장·CAS를 유지한다. 새로운 산식/점수/가중치 및 공개권 확대를 임의 확정하지 않는다. 권리 미확보 자료는 내부 연구만 가능하다.
-
-## 완료 증거 및 현재 한계
-
+## 재사용 가능한 기존 증거
 - 주가: #6391/#6392, 2026-12-07까지 저장 projection IONQ 유효 257/257, 신규 3일 3/3, 최소 입력 창 9/9. 전체 거래일 완전성 아님: 2025-11-20/21/24/25/26 공백, raw parquet 전체 재해시 및 최신 범위 독립 달력 검증 미완료. D104/D107/D111 기술 9종 검산과 연결 후보 33/33 재사용. 개별 공개 권리와 실제 기술 Writer/D1/SSR 미확정.
 - SEC filing 12/12, history 167/167 계약 슬롯(역사 검증 149 직접/16 파생/2 EPS 결측), 매출 11개 분기, 성장 비교 53/54, 재무비율 66/66, TTM 40/40, BPS/재무상태, 공시 참조 12건, supplemental R&D/PPE/유동자산/유동부채/SBC 5종 및 파생 60슬롯은 기존 증거 재사용(D063~D148). 결측을 0으로 채우지 않는다.
 - SEC submissions: D205 실제 기존 저장 ALREADY_STORED, recentCount=639, olderFileCount=0, 최신 공시 2026-12-04, bytes=101014, SHA256=242a63b0cadcbe56c64288b0e9ea8475344dcf77b5742d35e7472a76cd30ce55, providerRequests=0. 실제 runtime flag TRUE/root EXISTS_VERIFIED/ledger VALID. 전체 과거 공시 확보·신규 외부 호출 성공 또는 승인 scope provenance의 증거는 아니다. #5974 잔여 provenance는 별도 조건부 과제; 기존 자료 사용 및 독립 연구의 전역 차단 금지. 강제 재수집 금지.
 - D217 현재 D1 고정 조회 3/3 계약 PASS. [#6471](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6471#issuecomment-7528921207), 실제 실행 SHA ab9cf2d5acab3d6601627214627616047ed91cf8와 [#6469 설치](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6469#issuecomment-7528889766) 일치. Native Parser/기존 독립 D1 Client 분리 복구 6/6 완료. 공개 영수증은 세부 포인트·storedAt을 가림. 최신 SSR 분기/화면 전체 검증은 별개. D148 기존 supplemental D1/SSR 증거 보존. #6457/#6465 실패 재실행 금지.
 - D176 전용 브랜치 46개 파일 선택 통합 완료, Main 전체 병합 금지. 전용 브랜치 조합 CI 및 최신 화면 미확인. D206 composite archive 실패는 IONQ 외 별도 문제이며 본 페이지 재료 확보의 전역 차단 조건 아님.
 
-## 10대 메뉴 재료 현황 — 잠정 분류
-
-| 메뉴 | 상태 | 확보 자료 / 부족한 재료 |
+## 10대 메뉴 자동 확보 현황
+| 메뉴 | 현재 판정 | 부족한 증거 |
 |---|---|---|
-| 기업 개요 | 확보 | SEC 기업 식별·공시 기반 |
-| 기술적 분석 | 부분 | 내부 일봉·9종 검산 완료; 공개 가능 표현 및 최신 연결 미확정 |
-| 재무 | 확보 | 기본·이력·비율·BPS·보충 재무 |
-| 실적 | 확보 | 분기·연간·TTM·성장 비교, EPS 결측 보존 |
-| 가치평가 | 부분 | EPS/BPS/매출 등 재무 입력; PER/PBR/PSR/시총/EV 후보의 시점·분모·가격 권리 검토 필요 |
-| 성장성 | 연구 재료 확보·조건부 | 재무/R&D, 지역·사업별 매출 및 RPO 8분기, 가이던스 2건, 산업 참고자료 2종; 양자산업 직접 성장률 및 자동화 미확보 |
-| 경쟁력 | 미완성 | R&D 보조자료 확보; 특허/논문/정부계약 등 USPTO/OpenAlex/USAspending 실제 자료 미검증 |
-| 주주·수급 | 미확보 | SEC 13F/소유공시/내부자 거래 및 MarketParquet 수급 후보; FTD≠공매도 잔량 |
-| 뉴스·공시 | 부분 | SEC 참조 12건 및 submissions 639 recent entries 저장; 목록 연결/뉴스 GDELT 실제 자료·권리 미검증 |
-| 경쟁사 비교 | 미확보 | 비교기업 선정 기준 및 동일 기간·정의 데이터 필요; 전수 수집 금지 |
+| 기업 개요 | 저장 SEC 식별자료 있음 | 수집 주기·갱신 증거 대조 |
+| 기술적 분석 | 자동 공급자 저장 일봉 및 계산 연구 있음 | 갱신·공개 가능 표현·운영 연결 |
+| 재무 | 저장 SEC 원자료 및 계산/기존 D1 계약 있음 | 원자료 자동 갱신 증거 대조 |
+| 실적 | 저장 분기·연간·TTM 있음 | EPS 결측, 가이던스 자동 추출/갱신 |
+| 가치평가 | 저장 입력 기반 연구 3/6 조건부 후보 | 정기 계산, PER/EV 정의·권리; 정확 가격 역산 가능 결과 비공개 |
+| 성장성 | 기존 재무/R&D만 저장 증거 재사용 | RPO·지역·사업 매출·가이던스·산업 참고자료 자동 수집/추출/갱신 미검증 |
+| 경쟁력 | 기존 R&D만 저장 증거 재사용 | USPTO/OpenAlex/USAspending 자동 수집/저장/갱신 미검증 |
+| 주주·수급 | 미확보 | 13F/13D/G/Form4/FTD 실제 수집; FTD≠short interest |
+| 뉴스·공시 | 공시 목록 639 저장 증거 | 신규 자동 갱신·정규화·GDELT |
+| 경쟁사 비교 | 미확보 | 대표 기업 동일 정의·자동 자료 확보 |
 
-분류 집계 3 확보 / 4 부분 / 3 미완성·미확보. 메뉴 수 기준의 잠정 분포이지 전체 필드 확보율 또는 프로젝트 진행률이 아니다. 공급자는 기존 조사 후보이며 신규 계약 또는 이용권 승인으로 간주하지 않는다.
-
-## 현행 남은 작업 — 순서 및 완료 기준
-
-| 단계 | 작업 | 상태 / 완료 기준 |
+## 현행 실행 계획
+| 단계 | 작업 | 완료 기준 |
 |---|---|---|
-| R1 | 기존 재료 인벤토리 및 누락표 | 완료(D219): [데이터 인벤토리](STOCK_PAGE_DATA_INVENTORY.md), 10/10 메뉴·27 자료군·10 누락/권리 검토 행. |
-| R2 | 공급자 권리 및 실제 확보 경로 | 완료(D220): [권리·확보 경로](STOCK_PAGE_SOURCE_RIGHTS.md). 조건부 권리/실제 API 응답은 R3/R4 해당 항목에서 확인. |
-| R3 | 부족한 IONQ 재료 확보 | 가치평가→성장성→경쟁력→주주·수급→뉴스→비교기업 순으로 독립 조사. 기존 저장 자료 우선, 부족한 자료만 기존 허용 경로에서 단일 기업 검증. 비교기업은 필요한 대표 표본만 검토. 실제 bytes/hash/날짜/필드·결측과 이용권 확보; 불가 항목은 사유 기록하고 대체/제외 후보 제시. |
-| R4 | 메뉴·소제목·표시 항목 확정 | R1~R3의 실제 자료 기반. 정의·주기·기간·null/N/A·출처·공개 가능 범위 명시. 미확정 점수/가중치/공개 산식은 사용자 결정 전 후보 유지. |
-| R5 | 페이지 구상 | 메뉴별 차트·표·분석 방식, 레이아웃·반응형·데이터 상태 표시 설계. 기존 카드/스타일 보존; 구상과 운영 구현 구분. 사용자 검토용 시안 제공. |
-| R6 | 확정 범위 구현 | 사용자 결정 반영 후 최소 변경. 전용 브랜치 exact-head CI, Main 선택 PR 및 기존 Cloudflare Git 자동 배포 경로. 대규모 병합·새 예약 금지. |
-| R7 | 실제 연결 및 종료 검증 | 각 확정 필드의 원자료/저장/계산/Writer/D1/SSR/실제 화면·조작 검증. D217 및 기존 완료 증거 재사용, 최신 SSR stored-vs-fallback/활성 배포 등 부족한 증거만 확인. 공개권 미확보는 private까지만 검증. |
+| A1 | 기존 자동 수집기 전수 점검 | 대상 공급자/수집 함수/등록 실행기/주기/저장/실제 증거 매핑. 코드 존재와 실제 실행 분리. |
+| A2 | 연구·운영 자료 분리 | 수동 전사 파일 목록·용도·금지 범위 및 운영 데이터 연결 부재 확인. |
+| A3 | API/원자료 접근 검증 | 기존 승인 경로, 계정/키 존재 여부(값 미노출), 실제 응답/권리/한도. 불가 항목만 별도 보류. |
+| A4 | 자동 수집 코드 | 필요한 단일기업 범위, 기존 공용 실행기 재사용, 중복·quota·오류·원본 보존·테스트. |
+| A5 | 실제 PC 저장 | 실제 수집 영수증, 시각/기간, bytes/hash, 원본 및 저장 경로·무결성. |
+| A6 | 자동 추출/산출 | 저장 원자료만 사용, 단위/기간/결측/인수/중복/검산, 수동 입력 의존 없음. |
+| A7 | 자동 갱신 | 기존 승인 주기에서 후속 실행 증거, 새 원자료 갱신 또는 공식 미변경 정상 판정, 실패시 보존. 강제 신규 호출/새 예약 금지. |
+| A8 | 메뉴·페이지 설계 | A1~A7 검증된 재료만 운영 후보. 미확보/권리 차단은 제외·별도 후보. 사용자 결정 전 점수 확정 금지. |
+| A9 | 운영 연결·검증 | 기존 Writer/D1/SSR, exact-head CI, 선택 PR, 자동 배포, 실제 화면 검증. Main 전체 병합 금지. |
 
-R1~R7은 현행 잔여 작업 목록이며 기존 완료 자료를 다시 수집하라는 뜻이 아니다. 권리/기술 차단은 해당 필드에만 적용하고 나머지는 계속한다. #5974 승인 소유권/전체 호출자 scope 및 실제 신규 수집 증거는 필요한 SEC 신규 호출이 있을 때 기존 계약으로 확인한다. 이미 저장된 submissions와 현재 D1 계약 PASS를 무효화하지 않는다. 기술적 공개 권리 및 과거 5일 공백은 필요한 출력 범위에 따라 별도 검증하고 현재 9종 최소 창을 위해 재다운로드하지 않는다.
+A1~A7은 필요한 공급자/자료군별로 독립 진행한다. 유효한 기존 증거 재사용, 전역 차단 금지. 과거 #6483/#6484 실패 재실행 금지, #6485 저장 목록 PASS 재사용; #5974 승인 scope provenance는 해당 신규 SEC 호출에만 적용. 원자료 부족을 가짜 값/수동 입력으로 채우지 않는다.
 
-## 완료 및 보고 규칙
+## 완료 판정
+각 자료군에 COLLECTOR_CODE, EXECUTION_REGISTERED, ACQUIRED, STORED_VERIFIED, EXTRACTED_VERIFIED, REFRESH_VERIFIED, RIGHTS_VERIFIED, PUBLISHED_VERIFIED 상태와 정확한 증거 링크/시각/SHA를 별도 기록한다. MANUAL_RESEARCH_ONLY, UNVERIFIED, MISSING, RIGHTS_BLOCKED, NOT_APPLICABLE도 구분한다. 웹 조회, 코드 커밋, 연구 PASS, 기존 파일 존재, D1 PASS는 각각 자동 갱신 증거가 아니다. 자동 재료 완료는 필요한 A3~A7 및 권리 범위 실제 검증 기준이며 공개 완료는 A9 별도. 미확정 필드 분모 전체 진행률 산출 금지. 단계 진행률과 실자료 확보율 분리.
 
-단계별 실제 증거, numerator/denominator(확정 필드만), 기준 시각, 출처/영수증/SHA/권리 상태 기록. VERIFIED/PARTIAL/MISSING/RIGHTS_BLOCKED/NOT_APPLICABLE/UNVERIFIED를 분리한다. 전체 진행률은 분모 확정 전 미산출. 현재 D1 복구 100%는 하위 과제에만 적용. 문서 갱신은 데이터 확보 또는 구현 완료가 아니다. 현재 다음 실행은 R3 G07 경쟁력 자료 확보이며 운영 설치·재수집은 선행조건이 아니다.
+## 수동 연구 자료 격리
+- [RPO](research/ionq-rpo-evidence-20261209.json), [지역/사업 매출](research/ionq-revenue-growth-evidence-20261209.json), [산업 참고](research/ionq-industry-benchmark-20261209.json), [경쟁력](research/ionq-competitiveness-evidence-20261209.json), [D223 조사](STOCK_PAGE_VALUATION_GROWTH_EVIDENCE.md) 모두 연구 참고용; 운영 입력/자동 확보 분자 제외. 기존 수집 자료에서 실제 확인한 SEC/가격/R&D 증거는 별도 보존. 양자산업 직접 성장률 없음, 산업 참고통계 대체 금지. USPTO 계정/공식 API, OpenAlex 전체 응답, USAspending 의무지출 미검증.
 
-## R3 현행 작업 — D231
-
-- G05 가치평가 입력 조사 종료(D223). 3/6 조건부 산출, PER/EV/EV-Sales 미확정, 공개권 제한 유지.
-- G06 성장성 재료 조사 종료(6/6 조사 단계, 실제 자동화 완료 아님). RPO 8/8, 지역·사업별 매출 8/8, 가이던스 2개 발표, 기존 재무/R&D 증거 재사용. [RPO](research/ionq-rpo-evidence-20261209.json), [매출](research/ionq-revenue-growth-evidence-20261209.json), [산업 참고자료](research/ionq-industry-benchmark-20261209.json). BEA NAICS5415 real GDP 2020–2025 6/6, BLS NAICS33441 real sectoral output YoY 2020–2025 6/6. 서로 다른 측정량이므로 혼합 금지. 양자산업 자체 공식 매출 성장률 미확보(null); 광범위한 산업 통계는 참고용만, 시장점유율·성장 점수에 대입 금지.
-- G06 잔여: SEC 원문 bytes/hash, 자동 추출, 운영 저장 및 연결은 R6/R7 또는 필요한 경우 별도 원자료 확보 작업에서 검증. #6484 준비 실패 원인 미확정, #6485 공시 목록 실제 PASS 재사용; 정기공시 수집 효과를 기존 8-K/identity 수집기에 임의 확대하지 않는다. 기존 D223–D229 이슈 댓글과 증거 파일은 역사 증거, 재실행 지시 아님.
-- 다음 G07 경쟁력: 기존 R&D/집약도 재사용; USPTO 등록/권리 확인, OpenAlex 기업/저자 식별, USAspending recipient/UEI 검증 후 특허·논문·정부계약 실제 자료 확보. 업체별 정확한 식별과 범위, 중복·기간·권리 분리. 신규 유료 계약 또는 점수 산식 확정 없음.
-
-- D231 G07 partial: A22/A25 retained R&D 23/23 and intensity 15/15. SEC annual IP snapshots 2025-02-01 and 2026-01-31, latter 610 issued/514 pending, scope change/acquisitions prevent organic comparison; 131 exclusive licensed patents not added. USPTO ODP account status unverified. OpenAlex I4210119158, 3 representative works, 2 citation values; API access unsuccessful, no population totals. USAspending recipient UEI/CAGE candidates via third-party, official award page detail not extracted, obligations null. AFRL $7.5m follow-on company announcement included in original amount, not additive. [Research evidence](research/ionq-competitiveness-evidence-20261209.json). Next existing approved account/intake routes, official award transaction data and full publication coverage; no new account, purchase, operation or score. 
+## 현행 작업
+A1 자동 수집기 점검 착수. 기존 R1 인벤토리·R2 권리 조사 재사용: [인벤토리](STOCK_PAGE_DATA_INVENTORY.md), [권리](STOCK_PAGE_SOURCE_RIGHTS.md). 공급자별 Main 실제 소스 및 실행 등록/영수증 대조부터 시작. A2 수동 연구 분류는 명세상 완료, 운영 참조 여부 검사 남음. 기존 연구 파일을 삭제하거나 운영으로 승격하지 않는다.
