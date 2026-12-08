@@ -73,3 +73,23 @@ test('R5 unavailable card keeps R5 representatives without substituting legacy v
  assert.equal(marketDetailRows('consumption',[],'CONSUMPTION_R4').length,3);
  assert.equal(marketDetailRows('rates',[],'CONSUMPTION_R5').length,4);
 });
+
+test('R5 official prior gap with valid weight >= 80 yields READY with re-normalized score',()=>{
+  const input=fixture();
+  const prevIdx=input.series.employmentRatio.findIndex(r=>r.observationDate==='2025-10-01');
+  if(prevIdx>=0) input.series.employmentRatio[prevIdx].value=null;
+  const result=calculateConsumptionR5(input,{asOfDate:'2026-11-01'});
+  assert.equal(result.status,'READY');
+  assert.ok(Number.isFinite(result.score));
+  assert.ok(result.score > 0 && result.score <= 100);
+});
+
+test('R5 actual collection failure blocks with PARTIAL and null score',()=>{
+  const input=fixture();
+  delete input.series.consumerDelinquency;
+  input.series.realPayroll.forEach(r=>r.value=null);
+  const result=calculateConsumptionR5(input,{asOfDate:'2023-04-30'});
+  assert.equal(result.status,'PARTIAL');
+  assert.equal(result.score,null);
+  assert.ok(result.missingFactors.includes('payroll'));
+});

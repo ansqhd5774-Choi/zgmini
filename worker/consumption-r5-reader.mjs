@@ -111,7 +111,7 @@ function officialGapCalculation(pending,asOf){
   if(!validDay(asOf)||!Number.isFinite(pending?.storedAt)||pending.storedAt>now||
     now-pending.storedAt>7*86400000)return false;
   const input=pending.body;
-  const result=calculateConsumptionR5(input,{asOfDate:asOf});
+  const result=calculateConsumptionR5(input,{asOfDate:asOf,allowOfficialPriorGapRenorm:false});
   if(result.status!=='PARTIAL'||result.score!==null||result.updatedAt!=='2026-10-01'||
     result.missingFactors.length!==2||result.missingFactors[0]!=='employment'||result.missingFactors[1]!=='payroll')return false;
   const find=(id,date)=>{const rows=input?.series?.[id]?.filter(row=>row.observationDate===date)??[];return rows.length===1&&validDay(rows[0].availableDate)&&rows[0].availableDate<=asOf?rows[0]:null;};
