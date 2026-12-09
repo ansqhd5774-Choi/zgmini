@@ -136,8 +136,14 @@ try{
 
  // Old unverified provider snapshots are not a paid-history source.
  const {isValidatedPaidBreadthDomain}=await import('../../worker/breadth-paid-contract.mjs');
- if(isValidatedPaidBreadthDomain(body.domains?.find(d=>d.id==='breadth'))){
-  for(let i=comparableCompositeHistory.length-1;i>=0;i--)if(!isValidatedPaidBreadthDomain(comparableCompositeHistory[i]?.body?.domains?.find(d=>d.id==='breadth')))comparableCompositeHistory.splice(i,1);
+ const isPaidCurrent=isValidatedPaidBreadthDomain(body.domains?.find(d=>d.id==='breadth'));
+ for(let i=comparableCompositeHistory.length-1;i>=0;i--){
+  const bread=comparableCompositeHistory[i]?.body?.domains?.find(d=>d.id==='breadth');
+  if(isPaidCurrent?!isValidatedPaidBreadthDomain(bread):bread?.paidSource&&!isValidatedPaidBreadthDomain(bread))comparableCompositeHistory.splice(i,1);
+ }
+ for(let i=publishedTrendHistory.length-1;i>=0;i--){
+  const bread=publishedTrendHistory[i]?.body?.domains?.find(d=>d.id==='breadth');
+  if(isPaidCurrent?!isValidatedPaidBreadthDomain(bread):bread?.paidSource&&!isValidatedPaidBreadthDomain(bread))publishedTrendHistory.splice(i,1);
  }
  if(body?.overall?.status==='READY'){
   body.overall.trend=mergeStoredCompositeTrend({
