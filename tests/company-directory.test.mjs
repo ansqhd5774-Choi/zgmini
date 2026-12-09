@@ -42,11 +42,18 @@ test('empty stored data does not fabricate company cards or scores',()=>{
 });
 
 test('only IONQ links to the verified detail route while preserving its card content',()=>{
- const html=renderToStaticMarkup(React.createElement(Directory,{entries:[entry('IONQ','아이온큐',null),entry('OTHER','기타',null)]}));
+ const html=renderToStaticMarkup(React.createElement(Directory,{entries:[{...entry('IONQ','아이온큐',null),cik:'0001824920',exchange:'NYSE'},entry('OTHER','기타',null)]}));
  assert.equal((html.match(/href="\/companies\/ionq\/"/g)||[]).length,1);
  assert.equal((html.match(/<a\s/g)||[]).length,1);
  assert.match(html,/<a[^>]*class="zg-company-card"[^>]*>/);
  assert.match(html,/<strong>아이온큐<\/strong>/);
  assert.match(html,/<article[^>]*class="zg-company-card"/);
  assert.doesNotMatch(html,/<button|<svg/);
+});
+
+test('verified new identity links through common route; unresolved cards remain inert',()=>{
+ const html=renderToStaticMarkup(React.createElement(Directory,{entries:[{...entry('ADP','ADP',null),cik:'0000008670',exchange:'NASDAQ'},entry('IONQ','아이온큐',null)]}));
+ assert.match(html,/href="\/companies\/nasdaq-adp-0000008670\/"/);
+ assert.doesNotMatch(html,/href="\/companies\/ionq\/"/);
+ assert.equal((html.match(/<a\s/g)||[]).length,1);
 });

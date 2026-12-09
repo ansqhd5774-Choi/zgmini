@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createCompanyIdentityResolver,normalizeCompanyCik,normalizeCompanyExchange} from '../lib/company-security-identity.mjs';
+const fields=['cik','ticker','exchange'],asOf='2026-12-08';
+const rows=[[1824920,'IONQ','NYSE'],[1652044,'GOOG','NASDAQ'],[1652044,'GOOGL','NASDAQ'],[1067983,'BRK.B','NYSE'],[1067983,'BRK-B','NYSE'],[1,'DUP','NYSE'],[2,'DUP','NYSE'],[3,'DUP','NASDAQ'],[0,'ZERO','NYSE']];
+const resolver=createCompanyIdentityResolver({fields,data:rows},{asOf});
+test('IONQ legacy identity',()=>{const a=resolver.resolve({ticker:' ionq ',exchange:'nyse'});assert.equal(a.cik,'0001824920');assert.equal(a.securityKey,'NYSE|IONQ');assert.equal(a.status,'RESOLVED');});
+test('share classes share issuer but not security',()=>{const a=resolver.resolve({ticker:'GOOG',exchange:'NASDAQ'}),b=resolver.resolve({ticker:'GOOGL',exchange:'NASDAQ'});assert.equal(a.issuerKey,b.issuerKey);assert.notEqual(a.securityKey,b.securityKey);});
+test('symbol aliases preserve originals',()=>{const a=resolver.resolve({ticker:'brk.b',exchange:'NYSE'});assert.equal(a.status,'RESOLVED');assert.deepEqual(a.sourceSymbols,['BRK-B','BRK.B']);});
+test('conflicts are scoped by exchange',()=>{assert.equal(resolver.resolve({ticker:'DUP',exchange:'NYSE'}).status,'AMBIGUOUS');assert.equal(resolver.resolve({ticker:'DUP',exchange:'NASDAQ'}).cik,'0000000003');});
+test('missing not guessed',()=>{assert.equal(resolver.resolve({ticker:'IONQ',exchange:'NASDAQ'}).status,'MISSING');assert.equal(resolver.resolve({ticker:'ZERO',exchange:'NYSE'}).status,'MISSING');});
+test('invalid input fails closed',()=>{for(const a of [{ticker:'IONQ'},{ticker:'../IONQ',exchange:'NYSE'},{ticker:'IONQ',exchange:'OTC'}])assert.equal(resolver.resolve(a).status,'INVALID_IDENTITY');assert.equal(normalizeCompanyCik(0),null);assert.equal(normalizeCompanyCik('1e4'),null);assert.equal(normalizeCompanyExchange('AMEX'),'NYSE AMERICAN');assert.equal(normalizeCompanyExchange('constructor'),null);});
+test('snapshot validation',()=>{assert.throws(()=>createCompanyIdentityResolver({fields,data:rows},{asOf:'2026-02-30'}),/IDENTITY_SNAPSHOT_INVALID/);assert.throws(()=>createCompanyIdentityResolver({fields:['cik','ticker'],data:rows},{asOf}),/IDENTITY_FIELDS_INVALID/);});
