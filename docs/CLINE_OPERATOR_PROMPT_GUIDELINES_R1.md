@@ -1,4 +1,4 @@
-# ZGmini VS Code Cline 운영 및 지시문 작성 표준 지침 (R1)
+# ZGmini VS Code Cline 운영 및 지시문 작성 표준 지침 (R2 · 2026-12-09)
 
 이 문서는 ZGmini 프로젝트의 다른 작업자(GPT · Codex · Antigravity · 사람 작업자)가 **VS Code Cline(무료 경량 모델 포함)에 작업을 안전하고 효율적으로 위임**하기 위한 표준 운영 지침입니다.
 로컬 AI 라우터, PowerShell 5.1 함정 회피, 자가 고도화 플레이북([#2184](https://github.com/ansqhd5774-Choi/zgmini/issues/2184)), 그리고 검수 체크리스트를 구체적으로 규정합니다.
@@ -9,19 +9,21 @@
 
 - **목적**:
   1. 무료/경량 모델(`gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, OpenRouter `:free`, Cline `Nemotron 3.5` 등)이 불필요한 파일 탐색·환경 오류로 무료 한도를 낭비하지 않도록 **정확한 좌표와 제약**을 제공합니다.
-  2. PC 운영 계약(`ZGMINI*` 스케줄 작업 7개, 읽기 전용 데이터, UTF-8 인코딩)을 훼손하지 않으면서 **머지 가능한 PR 단위**로 작업을 완료하게 합니다.
+  2. PC 운영 계약(`ZGMINI*` 필수 Task의 실행 연결, 읽기 전용 데이터, UTF-8 인코딩)을 훼손하지 않으면서 **머지 가능한 PR 단위**로 작업을 완료하게 합니다.
 - **적용 대상**: `ansqhd5774-Choi/zgmini` 저장소에 대해 Cline으로 코드 수정·테스트·PR 생성 또는 읽기 전용 전수 점검을 지시하는 모든 작업자.
 
 ---
 
 ## 2. VS Code PowerShell vs VS Code Cline 역할 분담
 
+아래는 위임 역할 기준이다. 검수자는 사용자의 기존 승인 범위를 끝까지 수행하며 단발 명령·운영 검증을 사용자에게 떠넘기지 않는다. 새 역할 분리 때문에 이미 승인된 A/B 업무의 인간 재승인을 요구하지 않는다.
+
 작업 전 **"이 일을 PowerShell에 붙여넣을지, Cline에 시킬지"** 를 명확히 구분해야 무료 한도 낭비·환각·인코딩 사고를 모두 막을 수 있습니다.
 
 ### 2.1 한눈에 보는 선택 기준표
 | 실행 주체 | 적합한 작업 (언제 쓰나) | 대표적인 작업 예시 | 핵심 장점 |
 |---|---|---|---|
-| **VS Code PowerShell 직접 실행** | **결정론적·단발성 명령** (AI 추론 불필요) | • `gh pr checks` / `gh pr diff` / `gh issue view` 등 GitHub 조회<br>• Native A / Writer B `pc-job` SHA256 해시 계산·JSON 생성·API 제출<br>• `zg-status.ps1`, `zg-report.ps1`, `zg-pack.ps1`, `zg-learn.ps1` 실행<br>• `core.sqlite` 읽기 전용 `SELECT` 점검, 백테스트 Python 스크립트 실행<br>• `http://127.0.0.1:4141/health` 라우터 상태 확인, 단발 `tsc` / `node --test` | **무료 API RPD 0 소모**, 환각/추정 0%, 즉시 정확한 원문 출력 |
+| **VS Code PowerShell 직접 실행** | **결정론적·단발성 명령** (AI 추론 불필요) | • `gh pr checks` / `gh pr diff` / `gh issue view` 등 GitHub 조회<br>• Native A / Writer B `pc-job` SHA256 해시 계산·JSON 생성·API 제출<br>• `zg-status.ps1`, `zg-report.ps1`, `zg-pack.ps1`, `zg-learn.ps1` 실행<br>• `core.sqlite` 읽기 전용 `SELECT` 점검, 백테스트 Python 스크립트 실행<br>• `http://127.0.0.1:4141/health` 라우터 상태 확인, 단발 `tsc` / `node --test` | 추가 AI 추론 없이 실행 결과 직접 확인 |
 | **VS Code Cline 에이전트 위임** | **코드 맥락 이해·편집·수정 루프·PR 생성** | • `.ts`/`.tsx`/`.mjs` 버그 수정 및 UI·차트·산식 기능 구현 (`replace_in_file` / `write_to_file`)<br>• 변경 사항에 맞춘 회귀/단위 테스트 추가 및 기존 테스트 정규식 동기화<br>• `tsc` + `node --test` + `eslint` 실패 시 원인 파악 후 자동 재수정<br>• 브랜치 생성, 커밋·푸시, `gh pr create` + `gh pr checks --watch` | **대용량 코드 문맥 처리** 및 다중 파일 편집/테스트 자동 반복 |
 
 ### 2.2 잘못 배정했을 때의 실제 장애 사례 (안티패턴)
@@ -39,7 +41,7 @@
 2) VS Code Cline (코드·테스트 담당)        │  VS Code PowerShell (실행·제출·점검 담당)
    └─ replace_in_file로 구현·테스트·PR 생성 │  └─ zg-pack / 백테스트 / pc-job / API 제출
 3) 검수자 최종 감사 (머지 직전)
-   └─ VS Code PowerShell(또는 검수자)에서 `gh pr checks` + `gh pr diff` 직접 확인 후 수동 머지
+   └─ VS Code PowerShell(또는 검수자)에서 `gh pr checks` + `gh pr diff` 확인 후 기존 승인 범위에서 머지
 ```
 
 ---
@@ -59,15 +61,17 @@
 
 ### 3.2 절대 금지 사항 (위반 시 즉시 중단)
 1. **수정 금지 경로**: `E:\ZGmini\projects\zgmini-pc-control`, `E:\ZGmini\projects\core-releases\*`, `E:\ZGmini\data\pc-writer\*` 는 어떠한 경우에도 직접 생성·수정·삭제하지 않습니다.
-2. **Windows Scheduled Task 명명 제한**: `ZGMINI*` 접두사로 새 스케줄 작업을 등록하거나 기존 7개 기준 작업을 변경하지 않습니다. (`functional-provider-runtime.mjs`가 활성 `ZGMINI*` 작업 개수가 정확히 `7`인지 검증하며, 어기면 `INVENTORY_UNVERIFIED` 장애가 발생합니다.) 보조 작업은 반드시 `VSCode-*` 접두사(예: `VSCode-AI-Router`, `VSCode-Playbook-Sync`)를 사용합니다.
+2. **Task 보호 범위**: Cline은 운영 Task를 생성·변경하지 않는다. 필수 공급자 Task의 누락·실행 설정 변경·중복은 검증하되 무관한 Task 추가나 전체 개수 차이를 전역 장애로 판정하지 않는다. 정확히 7개여야 한다는 과거 설명은 폐기한다. 새 보조 작업의 명명 권고와 공급자 집계의 실행 조건을 혼동하지 않는다. [운영 반영 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/functional-provider-health-1980.md) 및 병합된 PR #2175를 따른다.
 3. **가짜 데이터/추정 보고 금지**: 관측 결측을 임의 수치로 채우거나 보간하지 않습니다. 또한 실행 결과(`exit code 0`)를 직접 확인하지 않고 `PASS`/`SUCCEEDED`/`COMPLETE`를 단정하지 않습니다.
 4. **런타임 SEC 직접 HTTP 요청 금지**: SEC 공시 UI/어댑터는 PC가 검증·저장한 로컬 intake 스냅샷만 소비합니다.
 5. **시크릿 출력/커밋 금지**: API 키(`AQ.`, `gsk_`, `sk-or-v1-`, `AIza` 등)나 토큰을 터미널 로그, PR 본문, 플레이북에 절대 출력·커밋하지 않습니다.
-6. **PR 자동 머지 금지**: Cline은 PR 생성 및 `gh pr checks <번호> --watch` 확인까지만 수행하며, 머지는 검수자 감사 후 수동으로 진행합니다.
+6. **PR 자동 머지 금지**: Cline은 PR 생성 및 `gh pr checks <번호> --watch` 확인까지만 수행하며, 머지·설치·배포는 검수자가 실제 diff와 해당 HEAD의 CI를 확인한 뒤 기존 승인 범위에서 진행합니다. 역할 분리가 추가 Owner 승인 요구를 뜻하지는 않습니다.
 
 ---
 
 ## 4. 무료 AI 라우터 및 Cline 연결 설정
+
+모델·한도 목록은 설정 시점의 참고값이다. 이번 지침 정정으로 라우터·계정·모델을 재설정하지 않는다. 해당 환경 변경이 실제 작업 범위일 때만 기존 상태 조회로 확인한다.
 
 ### 4.1 로컬 무료 자동 폴백 라우터 (`VSCode-AI-Router`)
 - **동작 스크립트**: `E:\ZGmini\VScode\tools\zg-ai-router.mjs` (기동: `start-ai-router.vbs`)
@@ -97,102 +101,129 @@
 
 ## 5. 지시문 작성 7대 필수 원칙
 
-다른 작업자가 Cline에 프롬프트를 전달할 때는 아래 7가지를 반드시 명시합니다.
+이 절은 **지시문 작성자의 책임**이다. 아래 판단을 비워 둔 채 경량 모델에 광범위한 조사를 넘기지 않는다. 실제 필요한 항목만 지정하며 무관한 점검을 새 선행조건으로 만들지 않는다.
 
-1. **작업 디렉터리와 브랜치 고정**:
-   - 시작 경로(`E:\ZGmini\VScode\zgmini`)와 `git checkout main; git pull origin main; git checkout -b <타입>/<작업명>-<이슈번호>` 를 첫 줄에 지정합니다.
-2. **읽고 고칠 정확한 파일·함수 좌표 제공**:
-   - 경량 모델이 `search_files`/`Get-ChildItem`으로 10턴씩 헤매지 않도록 대상 파일 경로·함수명·줄 번호(예: `components/dashboard-summary-chart.tsx`의 `timeScaledTrend`, `summaryAxisConfig`)를 직접 적어줍니다.
-3. **기존 공용 패턴 파일 참조 명시**:
-   - 관련 테스트 파일과 기존 기준 구현(예: `lib/chart-time-window-r1.mjs`)을 지시문에 함께 명시해 임의 재구현을 막습니다.
-4. **`replace_in_file` / `write_to_file` 전용 (CP949 깨짐 원천 차단)**:
-   - **실제 장애 사례 (PR #2181)**: Cline이 PowerShell `Set-Content`로 `.tsx`/`.test.mjs`를 덮어써 CP949로 인코딩되면서 한글 UI 라벨과 `—` 기호가 `??`·`?`로 깨져 CI가 실패했습니다.
-   - 지시문에 **"PowerShell `Set-Content`, `Out-File`, `>`로 소스·테스트 파일을 절대 수정하지 말고 반드시 Cline `replace_in_file` 도구만 사용하라"** 고 못 박습니다.
-5. **PowerShell 5.1 호환 문법 강제**:
-   - 금지: `&&`, `||`, `dir /s /b`, `curl`, `cat << EOF`, `grep`, `head`, `tail`, `sed`, `python`, `python3`, `python -c`.
-   - 대체: `;`, `Get-ChildItem`, `Select-String`, `Invoke-RestMethod`, `& 'E:\ZGmini\runtime\node.exe'`, `gh ... --body-file <UTF8-No-BOM-파일>`.
-6. **일괄 검증 명령과 CI 감시 명시**:
-   - `tsc --noEmit`, 관련 `node --test ...`, 필요 시 `eslint`를 세미콜론(`;`) 1줄 명령으로 제공하고, 푸시 후 반드시 `gh pr checks <번호> --watch`로 CI 전체 통과를 확인하게 합니다.
-7. **1 PR = 1 목적 원칙 및 범위 분리**:
-   - 하나의 프롬프트에는 하나의 명확한 목표만 넣고, 관련 없는 리팩터링·문구 변경을 금지합니다.
+1. **작업 모드·경로·브랜치 지정**
+   - 새 작업인지 기존 PR 보완인지 먼저 명시한다. 처음에는 git status --short와 현재 브랜치를 확인하고 사용자 변경을 보존한다.
+   - 새 작업만 최신 main에서 codex/ 브랜치를 만든다. 기존 PR 보완은 같은 브랜치·PR을 유지하며 main 전환·초기화·재생성을 지시하지 않는다.
+   - stash/reset/clean/rebase/강제 push를 지시하지 않는다. 충돌은 해당 파일 범위로 한정한다.
+2. **작성자가 증상·실제 증거·정확한 좌표 확인**
+   - 화면 증상과 API·저장 자료의 최초/최종 날짜·개수 등 확인한 사실을 분리한다. 미확인은 UNVERIFIED로 남긴다.
+   - 파일 경로·함수·확인한 줄 위치·참조 구현·테스트를 제공한다. 최신 source의 줄 위치는 함수명으로 재확인한다.
+   - 단발 API/DB 조회·해시·운영 요청 조립은 검수자가 기존 공식 도구로 실행하고 필요한 결과만 전달한다. 비밀정보·전체 원자료는 넘기지 않는다.
+3. **과거 정상 코드·보호 조건의 목적 확인**
+   - 기존 성공 PR·커밋과 회귀 도입 diff를 먼저 비교하여 재사용할 부분을 지정한다. 과거 source를 현재 정본으로 취급하거나 커밋 전체를 되돌리지 않는다.
+   - 예: 현재 산식의 수치 비교와 과거 게시 곡선 보존은 다른 목적이다. 어떤 자료를 어떤 경로로 허용할지 작성자가 정한다.
+   - 판정 기준이 부족하면 작성자가 필요한 증거를 보완한다. Cline에 서로 모순되는 요구를 넘긴 뒤 중단 책임을 전가하지 않는다.
+4. **편집·PowerShell 규칙과 실패 확인**
+   - Cline은 replace_in_file/write_to_file로 UTF-8 소스·테스트를 편집한다. PowerShell Set-Content/Out-File/>로 덮어쓰지 않는다.
+   - PS 5.1 호환 명령을 사용하고 각 외부 명령 직후 $LASTEXITCODE를 확인한다. 세미콜론 연결만으로 전체 명령 성공을 단정하지 않는다.
+   - 이미 설치된 Node/TypeScript/ESLint를 사용한다. 단순 검증을 위해 새 패키지를 설치하지 않는다.
+5. **수정 전 실패·수정 후 성공을 검증하는 테스트**
+   - 필요한 수정 범위에 맞는 결과 기반 회귀 fixture와 기대값을 명시한다. 버그 수정 요청을 기존 테스트 통과·조사만으로 완료 처리하지 않는다.
+   - 유효한 긴 이력 보존과 부적격 자료 제외처럼 허용/거부 양쪽을 검사한다. 최신 값 우선순위·입력 불변 등 영향을 받는 계약도 검증한다.
+   - 소스 문자열 assertion은 보조다. 문자열만 바꾸거나 테스트에 운영 로직을 복제해서 통과시키지 않는다. 기존 검증을 삭제·완화하여 맞추지 않는다.
+   - 분기·fallback·배열 병합을 추가할 때 기존 출처·게시 적격성 검증이 모든 진입 경로에 적용되는지 확인한다. READY나 저장 사실만으로 적격성을 인정하지 않는다.
+6. **검증·PR·운영 완료 분리**
+   - 영향 있는 테스트·필요 시 tsc/ESLint 및 현재 PR HEAD의 CI를 지정한다. 문서 변경에 소스·운영 검사를 새로 강제하지 않는다.
+   - Cline은 코드·테스트·한국어 Draft PR·CI 확인까지 보고한다. 검수자는 diff·누락 테스트·현재 HEAD를 확인하고 승인된 머지·설치·실제 검증을 이어서 수행한다.
+   - 동일 source·의존성·설정·환경의 유효한 증거는 재사용하며 재사용 사실을 밝힌다. 완료된 Production/수동 검증을 도구 제약만으로 취소하지 않는다.
+7. **단일 목적·기존 PR 보완·제한된 BLOCKER**
+   - 하나의 지시문에 한 목적만 둔다. 검수 지적은 같은 PR에 반영하고 설명은 base 대비 전체 diff로 갱신한다.
+   - 실제 목표를 막는 문제만 해당 범위의 BLOCKER다. AUTOMATION_BLOCKED와 RUNTIME_FAILED를 구분하고 수행 가능한 작업은 계속한다.
+   - 새 증거·환경 변화 없이 같은 실패 명령이나 소비된 requestId를 재실행하지 않는다. 정정한 새 효과는 기존 계약 검증 후 제출한다.
 
 ---
 
 ## 6. 표준 지시문 복붙 템플릿
 
-### 템플릿 A: 코드 수정 + 단위 테스트 + PR 생성용
+자리표시는 작성자가 실제 좌표·검증 명령으로 채운다. 미확인 원인이나 실행하지 않은 결과를 채워 넣지 않는다.
 
-```text
+### 템플릿 A: 신규 코드 수정·회귀 테스트·Draft PR
+
+~~~text
 작업 디렉터리: E:\ZGmini\VScode\zgmini
+작업 모드: 신규 / 대상 저장소·브랜치: <확인한 값>
 
 [사전 규칙]
-- 작업 시작 전 `E:\ZGmini\VScode\tools\playbooks\INDEX.md`에서 관련 주제 플레이북 1개만 먼저 읽어.
-- 소스/테스트 수정은 반드시 Cline `replace_in_file` 또는 `write_to_file`만 사용해. (PowerShell `Set-Content`, `Out-File`, `>` 사용 절대 금지 — UTF-8 한글 깨짐 방지)
-- PowerShell 5.1에서는 `;`만 사용하고 `&&`, `dir /s /b`, `curl`, `grep`, `python3 -c`를 쓰지 마.
+- AGENTS.md 및 INDEX.md에서 관련 플레이북 1개만 읽는다.
+- replace_in_file/write_to_file 전용, UTF-8 보존, PS 5.1 명령 사용.
+- 사용자 수정·미추적 파일 보존. 운영 데이터·설치·Task·배포는 검수자 담당.
 
-[목적 — #<이슈번호> <한 줄 요약>]
-- 문제: <현재 증상과 원인>
-- 해결: <원하는 정확한 동작>
+[목표·확인 사실]
+- 증상·실제 데이터 범위: <확인한 날짜·개수·상태와 근거>
+- 미확인 사항: <있으면 명시>
+- 과거 정상 구현 / 회귀 diff: <PR·커밋과 확인한 동작>
+- 이번 수정의 허용/거부 기준: <서로 다른 보호 목적과 각 범위>
 
-[작업 단계]
-1. `git checkout main; git pull origin main; git checkout -b <fix|feat>/<브랜치명>` 실행.
-2. 아래 파일만 읽어 기존 계약을 확인해:
-   - `<기준 파일 경로 1>`
-   - `<수정 대상 파일 경로 2>`
-   - `<관련 테스트 파일 경로 3>`
-3. 절대 금지:
-   - 가짜 관측값/과거 데이터 생성·보간 금지
-   - `E:\ZGmini\projects\zgmini-pc-control`, `E:\ZGmini\projects\core-releases\*`, `E:\ZGmini\data\pc-writer\*` 접촉 금지
-   - 런타임 SEC 직접 HTTP 요청 추가 금지
-   - 범위 외 파일·문구·산식 임의 변경 금지
-4. 수정 및 테스트 보완 후 아래 검증을 1줄로 실행해 모두 PASS 확인:
-   `& 'E:\ZGmini\runtime\node.exe' ./node_modules/typescript/bin/tsc --noEmit; & 'E:\ZGmini\runtime\node.exe' --test <테스트파일들>; npx eslint <수정파일들>`
-5. `git diff`로 한글/특수문자(`—`) 깨짐이 없는지 확인 후 커밋·푸시하고, `gh pr create`로 PR(#<이슈번호> 연결, **자동 머지 금지**)을 생성한 뒤 `gh pr checks <PR번호> --watch` 결과를 보고해.
-```
+[정확한 범위]
+- 수정: <파일·함수·확인한 줄 위치>
+- 재사용 참조: <공용 함수·기존 정상 코드>
+- 테스트: <fixture·기대 결과·테스트 경로>
+- 금지: <무관한 변경·직접 운영 쓰기·산식 변경 등 해당 범위>
 
-### 템플릿 B: 읽기 전용 조사 / 전수 점검용 (환각 방지)
+[실행]
+1. git status --short / 현재 브랜치와 대상 파일 충돌 확인.
+2. 신규 작업에 한해 main 최신화 후 지정 codex/ 브랜치 생성. 명령 실패 시 다음 명령 진행 금지.
+3. 최소 수정과 허용/거부 양쪽 결과 기반 회귀 테스트를 구현한다.
+4. 아래 검증 명령을 실행하고 실패 원인을 수정한다.
+5. git diff로 범위·인코딩 확인, 해당 파일만 git add, 한국어 커밋·push.
+6. gh pr create --draft 및 gh pr checks <번호> --watch 결과 보고. 자동 머지 금지.
 
-```text
-작업 디렉터리: E:\ZGmini\VScode\zgmini (읽기 전용 조사 — 코드·DB·Task 절대 수정 금지)
+[검증 — 작성자가 영향 있는 명령만 선택]
+& 'E:\ZGmini\runtime\node.exe' ./node_modules/typescript/bin/tsc --noEmit; if ($LASTEXITCODE -ne 0) { throw 'TYPECHECK_FAILED' }; & 'E:\ZGmini\runtime\node.exe' --test <관련 테스트>; if ($LASTEXITCODE -ne 0) { throw 'TEST_FAILED' }; & 'E:\ZGmini\runtime\node.exe' ./node_modules/eslint/bin/eslint.js <수정 소스>; if ($LASTEXITCODE -ne 0) { throw 'LINT_FAILED' }
 
-[출력 원칙]
-- 실제 실행한 명령과 파일/SQLite 조회 결과에 없는 수치·상태·파일명을 절대 추정하거나 채우지 마.
-- 확인되지 않은 항목은 반드시 `UNVERIFIED` 또는 `확인 불가`로 표기하고, 실행한 명령어와 원문 출력을 근거로 함께 보고해.
+[보고]
+원인·수정 파일·허용/거부 fixture 결과·실제 테스트/CI·PR URL/HEAD만 간결하게 보고한다.
+설치·배포·공개 API·실제 화면은 미실행이면 미실행으로 인계한다.
+~~~
 
-[점검 항목]
-1. 원샷 진단 실행:
-   `& 'E:\ZGmini\VScode\tools\zg-pack.ps1' -Area <ionq|sec|repo>`
-   (또는 필요한 읽기 전용 PowerShell / Node 조회 명령 1줄)
-2. 아래 항목만 사실 기반 표로 정리해 보고해:
-   - <점검 항목 1>
-   - <점검 항목 2>
-   - 차단 원인 및 권장 후속 PR 범위 (필요 시)
-```
+### 템플릿 B: 기존 PR 검수 지적 보완
 
----
+~~~text
+작업 모드: 기존 PR 보완
+경로: E:\ZGmini\VScode\zgmini
+PR / 브랜치 / 검수 HEAD: <실제 값>
+목표: <실제 diff에서 확인한 결함 한 가지>
 
-## 7. 자가 고도화 플레이북(Procedural Memory) 연동 (`#2184`)
+- 최신 HEAD와 검수 HEAD 차이를 확인한다. 기존 미커밋 작업을 보존한다.
+- 같은 브랜치·PR에 보완한다. main 전환·새 브랜치·PR 재생성·이력 재작성 금지.
+- 파일·함수: <정확한 수정·참조·테스트 경로>
+- 통과해야 할 사례: <정상 복원·보존 결과>
+- 거부해야 할 사례: <부적격 자료·우회 경로>
+- 유지할 보호: <계산/출처/게시 조건을 구분해 명시>
+- 기존 시험 통과와 문자열 assertion 정정만으로 완료하지 않는다.
+- 영향 있는 검증을 실패 확인과 함께 실행하고 같은 브랜치에 일반 push한다.
+- PR 설명은 전체 diff에 맞춰 갱신하고 Draft로 유지한다.
+- 최신 HEAD의 gh pr checks <번호> --watch를 확인한다. 자동 머지·운영 반영 금지.
+- 보고: 변경·결과 기반 테스트·HEAD/CI·PR 링크·운영 미실행 항목.
+~~~
 
-Cline이 과거 성공 사례와 실수 방지 패턴을 학습해 회차가 쌓일수록 정확해지고 턴 소모를 줄이도록 아래 2단 메모리가 구축되어 있습니다.
+### 템플릿 C: 조사만 요청하는 경우
 
-1. **상시 글로벌 룰 (`~2.7KB` 고정)**: `C:\Users\c06\Documents\Cline\Rules\zgmini-rules.md`
-   - 모든 작업에 공통 적용되는 경로, PowerShell 5.1 규칙, `Set-Content` 금지, 환각 금지 및 플레이북 참조 지침 유지.
-2. **온디맨드 플레이북**: `E:\ZGmini\VScode\tools\playbooks\`
-   - `INDEX.md`: 주제별 1줄 목차 (Cline은 매 작업 시작 시 **해당 주제 파일 단 1개만** 읽어 토큰 폭증을 막음).
-   - `chart-calendar-axis.md`, `market-score-formula.md`, `sec-filing-ui.md`, `pc-ops-and-router.md`.
-   - **오염·비대화 방지 원칙**: `CI PASS + MERGED` PR만 기록, 실패·추정 경로 기록 금지, 파일당 100줄 이하 압축 유지.
-3. **완전 자동 누적 (`VSCode-Playbook-Sync`)**:
-   - **머지 게이트 로거**: `E:\ZGmini\VScode\tools\zg-learn.ps1 -Pr <번호> -Topic <주제> -Lesson "<교훈>"` (`OPEN` PR은 `BLOCKED` 거부).
-   - **자동 동기화 스케줄러**: `VSCode-Playbook-Sync` (`run-playbook-sync.vbs` → `zg-playbook-sync.ps1`)가 로그온 시 및 **30분 주기 무창 실행**으로 새로 머지된 PR을 감지해 주제별로 자동 누적합니다.
+정해진 API·SQLite 조회·스크립트 실행은 검수자가 PowerShell/공식 도구로 수행한다. Cline에 소스 해석이 필요할 때만 확인한 출력과 제한된 파일·함수·질문을 전달한다. 조사 완료는 코드 수정·운영 복구 완료와 구분한다. 원문 전체 대신 필요한 비민감 필드와 실행 근거를 전달한다.
 
 ---
 
-## 8. 완료 보고 후 검수자(Audit) 필수 체크리스트
+## 7. 전역 규칙·플레이북 정본
 
-경량 모델은 간혹 성공을 단정하거나 인코딩·회귀 테스트를 빠뜨릴 수 있으므로, **PR 머지 전 검수자는 반드시 아래 5가지를 직접 확인**합니다.
+- [짧은 전역 규칙 정본](CLINE_GLOBAL_RULES.md)을 로컬 C:\Users\c06\Documents\Cline\Rules\zgmini-rules.md에 반영한다. 전체 절차를 전역 파일에 중복하지 않는다.
+- 관련 플레이북은 E:\ZGmini\VScode\tools\playbooks\INDEX.md에서 1개만 선택한다. 단발 상태 확인·전체 파일 탐색을 매번 강제하지 않는다.
+- 성공 사례 자동 누적은 기존 zg-learn.ps1 / VSCode-Playbook-Sync 경로를 유지한다. CI PASS + MERGED 근거만 성공 사례로 기록한다. 실패·미확인은 사건 기록에 남기고 성공 사례로 승격하지 않는다.
+- 각 플레이북은 100줄 이내로 유지한다. 이번 지침 수정 때문에 라우터·Task·동기화 예약을 재설치하거나 재구성하지 않는다.
+- Task 전체가 정확히 7개여야 한다는 과거 문구는 source/운영 정본과 충돌하므로 재사용하지 않는다. 코드·문서·로컬 사본이 다르면 최신 확인 근거를 기록하고 관련 문구만 정정한다.
+- 진행 중 작업의 목표·수정 범위를 소급 확대하지 않는다. 지침 수정은 별도 PR로 분리하고 활성 작업 브랜치의 코드·미커밋 변경은 건드리지 않는다.
 
-1. **CI 상태 직접 확인**: `gh pr checks <PR번호> -R ansqhd5774-Choi/zgmini` 실행 결과가 모두 `pass`인지 확인 (하나라도 `fail`/`pending`이면 머지 금지).
-2. **Diff 직접 열람**: `gh pr diff <PR번호> -R ansqhd5774-Choi/zgmini`에서 의도한 줄만 바뀌었는지 확인.
-3. **UTF-8 한글/특수문자 깨짐 검사**: diff 내에 `?`, `??` 같은 CP949 깨짐 흔적이 없는지 확인.
-4. **문자열 정규식 회귀 테스트 확인**: 구현 코드를 바꿨을 때 기존 소스 문자열을 정규식으로 검증하는 테스트(`tests/*.test.mjs`)까지 함께 통과했는지 확인.
-5. **금지 구역 및 무결성 확인**: `zgmini-pc-control`, `core-releases`, `data\pc-writer` 미접촉 여부, 활성 `ZGMINI*` Windows Scheduled Task가 정확히 7개인지 확인.
+---
+
+## 8. 검수자 확인 및 종료 기준
+
+1. **현재 diff·HEAD**: 실제 base 대비 전체 변경과 CI HEAD를 확인한다. 보고서의 Draft·파일 수·테스트 수·배포 상태를 그대로 믿지 않는다.
+2. **회귀 검증**: 버그가 재현되는 입력과 수정 후 기대 결과가 있는지 확인한다. 기존 테스트 PASS만으로 새 동작·이력 복구를 인정하지 않는다.
+3. **우회 경로**: 새 배열·fallback·병합이 기존 출처·게시 검증을 빠져나가지 않는지 확인한다. 산식 비교 보호와 역사 보존을 목적별로 검토한다.
+4. **범위·인코딩**: 사용자 변경, 금지 경로, 원자료·산식·시크릿 미변경 및 UTF-8 보존을 확인한다. '?' 글자 자체만으로 손상이라고 단정하지 않는다.
+5. **운영 영향**: 소스·문서 작업이면 무관한 Task/DB 전수 점검은 N/A다. 실제 운영 효과가 있으면 기존 인증·CAS·단회 Claim·백업·복구 계약으로 검증하고 승인된 후속 실행을 수행한다.
+6. **증거 재사용**: 관련 source·입력·설정·환경이 바뀌지 않은 유효 증거는 재사용한다. 도구 접근 실패를 완료된 Production 결과의 실패로 바꾸지 않는다.
+7. **완료 보고**: 원인 조사 / 코드·테스트·PR / 머지 / 설치·배포 / 실제 데이터·화면 확인을 각각 구분한다. 조사나 코드 준비만 끝나면 운영 문제 해결 완료라고 보고하지 않는다.
+
+판단이나 모순된 지시가 원인이라면 지시문 작성자가 보완한다. Cline이 지시대로 수행했으면 작성자의 오류를 Cline 실행 실패로 전가하지 않는다. 새 승인·새 인프라·무관한 전수 검증을 추가해 진행을 막지 않는다.
