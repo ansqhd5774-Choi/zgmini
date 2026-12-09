@@ -10,7 +10,6 @@ const m={exports:{}};
 new Function('module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);
 const {filing,formatFact}=m.exports;
 const facts=filing.sections.flatMap(s=>s.facts);
-const submissions=filing.submissions;
 const value=label=>facts.find(f=>f.label===label).value;
 test('only the dated IONQ SEC filing is used, not prices or estimated scores',()=>{
  assert.equal(filing.ticker,'IONQ');
@@ -20,7 +19,7 @@ test('only the dated IONQ SEC filing is used, not prices or estimated scores',()
  assert.match(filing.source,/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/1824920\//);
  assert.equal(facts.length,12);
  assert.ok(facts.every(f=>Number.isFinite(f.value)));
- assert.ok(Array.isArray(submissions) && submissions.length >= 5);
+ assert.ok(filing.submissions.length>=5);
 });
 test('consolidated accounting and parent attribution remain separate',()=>{
  assert.equal(value('총자산'),value('총부채')+value('연결 총자본'));
@@ -35,9 +34,17 @@ test('dates, signs and units are explicit',()=>{
  assert.equal(formatFact(facts.find(f=>f.unit==='shares')),'432,462,651주');
 });
 
+function loadDetail(){
+ const file=new URL('../app/companies/company-detail.tsx',import.meta.url),mod={exports:{}},req=createRequire(file);
+ const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./company-financial-history':{default:()=>null},'./company-overview':{default:({name})=>React.createElement('h1',null,name)}};
+ const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:req(id),mod,mod.exports);
+ return mod.exports;
+}
+const detailModule=loadDetail();
 async function renderPage(history=null){
  const file=new URL('../app/companies/ionq/page.tsx',import.meta.url),pageModule={exports:{}},req=createRequire(file);
- const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./filing-snapshot':m.exports,'cloudflare:workers':{env:{}},'../../../lib/ionq-filing-public.mjs':{readIonqPublic:async()=>null},'../../../lib/ionq-financial-history-public.mjs':{readIonqHistory:async()=>history},'./financial-history':{default:()=>null},'./ionq-overview':{default:()=>null},'../companies.css':{},'./ionq.css':{}};
+ const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./filing-snapshot':m.exports,'cloudflare:workers':{env:{}},'../../../lib/ionq-filing-public.mjs':{readIonqPublic:async()=>null},'../../../lib/ionq-financial-history-public.mjs':{readIonqHistory:async()=>history},'../../../lib/ionq-submissions-public.mjs':{readIonqSubmissions:async()=>null},'../company-detail':detailModule,'../companies.css':{},'./ionq.css':{}};
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:req(id),pageModule,pageModule.exports);
  return renderToStaticMarkup(await pageModule.exports.default());
@@ -53,6 +60,8 @@ test('detail route renders actual filing rows, date, source and return navigatio
  assert.ok(html.includes(filing.source));
  assert.match(html,/SEC CIK 0001824920/);
  assert.doesNotMatch(html,/재무자료 출처 공시/);
+ assert.match(html,/최근 SEC 공시 목록/);
+ assert.ok(html.includes(filing.submissions[0].accession));
 });
 
 test('verified history renders a scoped reference list without claiming a full filing feed',async()=>{
@@ -62,4 +71,12 @@ test('verified history renders a scoped reference list without claiming a full f
  assert.match(html,/전체 공시 목록은 아닙니다/);
  assert.match(html,/0001193125-26-449829-index.htm/);
  assert.equal((html.match(/<dd>/g)||[]).length,12);
+});
+
+test('common detail rejects another issuer fallback, stored filing and history',()=>{
+ const company={name:'ADP',ticker:'ADP',cik:'0000008670'};
+ const history={schema:'ZGMINI_IONQ_PUBLIC_HISTORY_V1',ticker:'IONQ',cik:'0001824920',asOf:'2026-12-04',series:[]};
+ const html=renderToStaticMarkup(React.createElement(detailModule.default,{company,fallback:filing,stored:{...filing,form:'10-Q',fields:[]},history,submissions:filing.submissions}));
+ assert.match(html,/SEC CIK 0000008670/);assert.match(html,/공개된 재무 자료가 없습니다/);
+ assert.doesNotMatch(html,/아이온큐|173,831,000|edgar\/data\/1824920/);
 });
