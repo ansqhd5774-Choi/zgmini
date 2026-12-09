@@ -41,35 +41,39 @@ function sampleSummaryPoints<T>(points:T[],count:number){
  }
  return selected;
 }
-function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,periodDays:number){
+function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number,end:number,periodDays:number){
  const labels=new Map<number,string>();
- const add=(point:DashboardPoint&{ts:number},label:string)=>labels.set(point.ts,label);
+ const add=(ts:number,label:string)=>labels.set(ts,label);
  if(!points.length)return {ticks:[] as number[],labels};
+ const tickCount=periodDays<=1?5:periodDays<=7?4:5;
+ const tickInterval=(end-start)/Math.max(1,tickCount-1);
+ const ticks=Array.from({length:tickCount},(_,i)=>start+i*tickInterval);
  if(periodDays<=1){
   const clock=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false});
-  for(const point of sampleSummaryPoints(points,5))add(point,clock.format(new Date(point.ts)));
-  return {ticks:[...labels.keys()],labels};
+  for(const t of ticks)add(t,clock.format(new Date(t)));
+  return {ticks,labels};
  }
  if(periodDays<=30){
-  const count=periodDays<=7?4:5;
-  for(const point of sampleSummaryPoints(points,count)){
-   const parts=summaryDateParts(point.ts);if(parts)add(point,`${parts.monthText}.${parts.dayText}`);
+  for(const t of ticks){
+   const parts=summaryDateParts(t);if(parts)add(t,`${parts.monthText}.${parts.dayText}`);
   }
-  return {ticks:[...labels.keys()],labels};
+  return {ticks,labels};
  }
- const monthGroups=new Map<string,{year:number;month:number;monthText:string;point:DashboardPoint&{ts:number}}>();
- for(const point of points){
-  const parts=summaryDateParts(point.ts);if(!parts)continue;
-  const key=`${parts.year}-${parts.monthText}`;
-  if(!monthGroups.has(key))monthGroups.set(key,{year:parts.year,month:parts.month,monthText:parts.monthText,point});
+ const monthGroups=new Map<string,{year:number;month:number;monthText:string;ts:number}>();
+ const startD=new Date(start);
+ const endD=new Date(end);
+ for(let d=new Date(Date.UTC(startD.getUTCFullYear(),startD.getUTCMonth(),1));d<=endD;d.setUTCMonth(d.getUTCMonth()+1)){
+  const ts=d.getTime();
+  const key=`${d.getUTCFullYear()}-${d.getUTCMonth()+1}`;
+  monthGroups.set(key,{year:d.getUTCFullYear(),month:d.getUTCMonth()+1,monthText:String(d.getUTCMonth()+1).padStart(2,'0'),ts});
  }
  const groups=[...monthGroups.values()];
  if(periodDays<=90){
-  for(const group of groups)add(group.point,group.monthText);
+  for(const group of groups)add(group.ts,group.monthText);
   return {ticks:[...labels.keys()],labels};
  }
  if(periodDays<=180){
-  for(const group of groups.slice(-6))add(group.point,group.monthText);
+  for(const group of groups.slice(-6))add(group.ts,group.monthText);
   return {ticks:[...labels.keys()],labels};
  }
  const selectedIndexes=new Set<number>([0,Math.max(0,groups.length-1)]);
@@ -78,7 +82,7 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,periodDays:n
  groups.forEach((group,index)=>{if(group.month===12&&latestYear&&group.year<latestYear)selectedIndexes.add(index)});
  [...selectedIndexes].sort((a,b)=>a-b).forEach(index=>{
   const group=groups[index];if(!group)return;
-  add(group.point,group.month===12&&latestYear&&group.year<latestYear?`${String(group.year).slice(-2)}.12`:group.monthText);
+  add(group.ts,group.month===12&&latestYear&&group.year<latestYear?`${String(group.year).slice(-2)}.12`:group.monthText);
  });
  return {ticks:[...labels.keys()],labels};
 }
@@ -87,11 +91,11 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays}:{dat
  const mobileAxisRight=useDashboardMobileAxis();
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
  const scaled=timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,periodDays);
- const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}점`:null;
+ const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}??:null;
  const gradientId=`summary-${useId().replace(/:/g,'')}`;
  // Restore real period-specific minimum/maximum values and dates; no plotted dot markers.
  const extrema=chartExtrema(scaled.points.map(p=>({date:new Date(p.ts).toISOString().slice(0,10),value:p.value})));
- return <div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:120,minHeight:120,maxHeight:120,position:"relative"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
+ return <div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:120,minHeight:120,maxHeight:120,position:"relative"}} aria-label={`${label} 관�?추이${singlePointLabel?` · ?�일 ?�제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
   onClick={event=>{if(latest&&touchedLatestAt===latest.ts)event.stopPropagation();}}
   onTouchStart={event=>{
    // Recharts does not reliably open its hover tooltip for a real touch tap.
@@ -126,8 +130,8 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays}:{dat
       const point=payload[0]?.payload as DashboardPoint&{ts:number;calculatedValue:number|null;reconstructedValue:number|null};
       const value=point?.value;
       return <div className="cnn-history-tooltip">
-       <span>{point?summaryTooltipDate(point):'—'}</span>
-       <strong style={{color:typeof value==='number'&&Number.isFinite(value)?scoreColor(value):'#94a3b8'}}>{typeof value==='number'&&Number.isFinite(value)?value.toFixed(1):'—'}</strong>
+       <span>{point?summaryTooltipDate(point):'??}</span>
+       <strong style={{color:typeof value==='number'&&Number.isFinite(value)?scoreColor(value):'#94a3b8'}}>{typeof value==='number'&&Number.isFinite(value)?value.toFixed(1):'??}</strong>
       </div>;
      }}
     />
