@@ -13,7 +13,6 @@ function timeScaledTrend(data:DashboardPoint[],periodDays:number){
   return Number.isFinite(ts)?[{...point,ts}]:[];
  });
  const latestPointTs=points.length?Math.max(...points.map(point=>point.ts)):Date.now();
- // #2028: Fix calendar axis to use fixed calendar window (end = latestPointTs or Date.now, start = end - periodDays)
  const end=latestPointTs;
  const start=end-Math.max(1,periodDays)*86400000;
  return {points,start,end};
@@ -90,12 +89,12 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number
 const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays}:{data:DashboardPoint[];label:string;color:string;periodDays:number;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const mobileAxisRight=useDashboardMobileAxis();
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
- const scaled=timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,periodDays);
- const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}??:null;
+ const scaled=timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,scaled.start,scaled.end,periodDays);
+ const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}점`:null;
  const gradientId=`summary-${useId().replace(/:/g,'')}`;
  // Restore real period-specific minimum/maximum values and dates; no plotted dot markers.
  const extrema=chartExtrema(scaled.points.map(p=>({date:new Date(p.ts).toISOString().slice(0,10),value:p.value})));
- return <div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:120,minHeight:120,maxHeight:120,position:"relative"}} aria-label={`${label} 관�?추이${singlePointLabel?` · ?�일 ?�제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
+ return <div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:120,minHeight:120,maxHeight:120,position:"relative"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
   onClick={event=>{if(latest&&touchedLatestAt===latest.ts)event.stopPropagation();}}
   onTouchStart={event=>{
    // Recharts does not reliably open its hover tooltip for a real touch tap.
@@ -130,8 +129,8 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays}:{dat
       const point=payload[0]?.payload as DashboardPoint&{ts:number;calculatedValue:number|null;reconstructedValue:number|null};
       const value=point?.value;
       return <div className="cnn-history-tooltip">
-       <span>{point?summaryTooltipDate(point):'??}</span>
-       <strong style={{color:typeof value==='number'&&Number.isFinite(value)?scoreColor(value):'#94a3b8'}}>{typeof value==='number'&&Number.isFinite(value)?value.toFixed(1):'??}</strong>
+       <span>{point?summaryTooltipDate(point):'—'}</span>
+       <strong style={{color:typeof value==='number'&&Number.isFinite(value)?scoreColor(value):'#94a3b8'}}>{typeof value==='number'&&Number.isFinite(value)?value.toFixed(1):'—'}</strong>
       </div>;
      }}
     />

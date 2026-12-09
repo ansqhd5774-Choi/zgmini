@@ -35,9 +35,9 @@ test("market charts span their actual observations while summary periods retain 
   assert.match(src,/const domainChartDays=periodDays/);
   assert.match(src,/CardTrend data=\{trend\}[^\n]*periodDays=\{domainChartDays\}/);
  assert.match(src,/inflationDisplay\?\.reconstructed\?inflationDisplay\.points:domain\?\.trend/);
- assert.doesNotMatch(src,/inflation-backcast-label|<small[^>]*>과거 ?�계??,'no standalone backcast caption in expanded or collapsed cards');
+ assert.doesNotMatch(src,/inflation-backcast-label|<small[^>]*>과거 재계산/,'no standalone backcast caption in expanded or collapsed cards');
  assert.match(src,/className="zg-r55-card-visual" title=\{reconstructed\?/,'retain chart provenance without a layout element');
- assert.match(src,/label=\{reconstructed\?m\.label\+' · 과거 ?�계??(PIT ?�님\)'/,'retain accessible chart provenance');
+ assert.match(src,/label=\{reconstructed\?m\.label\+' · 과거 재계산\(PIT 아님\)'/,'retain accessible chart provenance');
 });
 
 test("domain mini charts keep the fixed 0-100 score scale while time spacing is numeric",()=>{
@@ -95,7 +95,7 @@ test("composite uses sentiment area styling without the removed captions",()=>{
   assert.doesNotMatch(summary,/<Area type="linear" dataKey="(?:reconstructedValue|calculatedValue)"/);
   assert.equal((summary.match(/<Area type="linear"/g)??[]).length,1);
   assert.match(summary,/<linearGradient/);
-  assert.doesNotMatch(src,/className="zg-r55-main-period"|<span>종합 ?�수<\/span>|<span>\/ 100<\/span>/);
+  assert.doesNotMatch(src,/className="zg-r55-main-period"|<span>종합 점수<\/span>|<span>\/ 100<\/span>/);
   assert.match(src,/ArrowUpRight size=\{18\}/);
 });
 
