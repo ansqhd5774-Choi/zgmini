@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+import {createRequire} from 'node:module';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+const file=new URL('../app/companies/company-overview.tsx',import.meta.url),mod={exports:{}},req=createRequire(file);
+const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+new Function('require','module','exports',code)(id=>id==='next/link'?{default:({children,...props})=>React.createElement('a',props,children)}:req(id),mod,mod.exports);
+const Overview=mod.exports.default;
+const fallback=Object.fromEntries(['revenue','operatingIncome','parentIncome','consolidatedIncome','basicEps','assets','liabilities','parentEquity','totalEquity','cash','operatingCashFlow','shares','sharesPeriod'].map(k=>[k,null]));
+const point=(start,end,value)=>({start,end,value,method:'REPORTED',sources:[]});
+const render=(history,props={})=>renderToStaticMarkup(React.createElement(Overview,{name:'ADP',ticker:'ADP',form:'10-Q',periodEnd:'2025-09-30',source:null,fallback,history,supplemental:null,...props}));
+test('shared overview renders June-year fiscal labels and preserves dashboard sections',()=>{
+ const history={schema:'ZGMINI_COMPANY_PUBLIC_HISTORY_V1',ticker:'ADP',cik:'0000008670',fiscalYearEnd:'0630',reportedPeriods:null,anchor:{periodEnd:'2025-09-30',filed:'2025-11-01'},series:[{id:'revenue',unit:'USD',kind:'flow',quarterly:[point('2024-07-01','2024-09-30',1000000),point('2025-07-01','2025-09-30',2000000)],annual:[],points:[],cumulative:[]}]};
+ const html=render(history);
+ assert.match(html,/2026년 1분기/);
+ assert.match(html,/26Q1/);
+ assert.match(html,/전년 동기/);
+ assert.doesNotMatch(html,/전분기/);
+ assert.match(html,/zg-ionq-overview/);
+ assert.match(html,/zg-ionq-table/);
+ assert.doesNotMatch(html,/edgar\/data\/1824920/);
+});
+test('empty shared overview does not invent values or SEC link',()=>{
+ const html=render(null,{periodEnd:'—'});
+ assert.match(html,/ADP/);
+ assert.doesNotMatch(html,/SEC .*원문|NaN|Infinity|edgar\/data/);
+});
