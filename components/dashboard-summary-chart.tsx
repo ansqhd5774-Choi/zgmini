@@ -12,9 +12,8 @@ function timeScaledTrend(data:DashboardPoint[],periodDays:number){
   const ts=Date.parse(point.label);
   return Number.isFinite(ts)?[{...point,ts}]:[];
  });
- const latestPointTs=points.length?Math.max(...points.map(point=>point.ts)):Date.now();
- const end=latestPointTs;
- const start=end-Math.max(1,periodDays)*86400000;
+ const end=points.length?Math.max(...points.map(point=>point.ts)):Date.now();
+ const start=points.length>1?Math.min(...points.map(point=>point.ts)):end-Math.max(1,periodDays)*86400000;
  return {points,start,end};
 }
 
@@ -40,39 +39,35 @@ function sampleSummaryPoints<T>(points:T[],count:number){
  }
  return selected;
 }
-function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number,end:number,periodDays:number){
+function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,periodDays:number){
  const labels=new Map<number,string>();
- const add=(ts:number,label:string)=>labels.set(ts,label);
+ const add=(point:DashboardPoint&{ts:number},label:string)=>labels.set(point.ts,label);
  if(!points.length)return {ticks:[] as number[],labels};
- const tickCount=periodDays<=1?5:periodDays<=7?4:5;
- const tickInterval=(end-start)/Math.max(1,tickCount-1);
- const ticks=Array.from({length:tickCount},(_,i)=>start+i*tickInterval);
  if(periodDays<=1){
   const clock=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false});
-  for(const t of ticks)add(t,clock.format(new Date(t)));
-  return {ticks,labels};
+  for(const point of sampleSummaryPoints(points,5))add(point,clock.format(new Date(point.ts)));
+  return {ticks:[...labels.keys()],labels};
  }
  if(periodDays<=30){
-  for(const t of ticks){
-   const parts=summaryDateParts(t);if(parts)add(t,`${parts.monthText}.${parts.dayText}`);
+  const count=periodDays<=7?4:5;
+  for(const point of sampleSummaryPoints(points,count)){
+   const parts=summaryDateParts(point.ts);if(parts)add(point,`${parts.monthText}.${parts.dayText}`);
   }
-  return {ticks,labels};
+  return {ticks:[...labels.keys()],labels};
  }
- const monthGroups=new Map<string,{year:number;month:number;monthText:string;ts:number}>();
- const startD=new Date(start);
- const endD=new Date(end);
- for(let d=new Date(Date.UTC(startD.getUTCFullYear(),startD.getUTCMonth(),1));d<=endD;d.setUTCMonth(d.getUTCMonth()+1)){
-  const ts=d.getTime();
-  const key=`${d.getUTCFullYear()}-${d.getUTCMonth()+1}`;
-  monthGroups.set(key,{year:d.getUTCFullYear(),month:d.getUTCMonth()+1,monthText:String(d.getUTCMonth()+1).padStart(2,'0'),ts});
+ const monthGroups=new Map<string,{year:number;month:number;monthText:string;point:DashboardPoint&{ts:number}}>();
+ for(const point of points){
+  const parts=summaryDateParts(point.ts);if(!parts)continue;
+  const key=`${parts.year}-${parts.monthText}`;
+  if(!monthGroups.has(key))monthGroups.set(key,{year:parts.year,month:parts.month,monthText:parts.monthText,point});
  }
  const groups=[...monthGroups.values()];
  if(periodDays<=90){
-  for(const group of groups)add(group.ts,group.monthText);
+  for(const group of groups)add(group.point,group.monthText);
   return {ticks:[...labels.keys()],labels};
  }
  if(periodDays<=180){
-  for(const group of groups.slice(-6))add(group.ts,group.monthText);
+  for(const group of groups.slice(-6))add(group.point,group.monthText);
   return {ticks:[...labels.keys()],labels};
  }
  const selectedIndexes=new Set<number>([0,Math.max(0,groups.length-1)]);
@@ -81,7 +76,7 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number
  groups.forEach((group,index)=>{if(group.month===12&&latestYear&&group.year<latestYear)selectedIndexes.add(index)});
  [...selectedIndexes].sort((a,b)=>a-b).forEach(index=>{
   const group=groups[index];if(!group)return;
-  add(group.ts,group.month===12&&latestYear&&group.year<latestYear?`${String(group.year).slice(-2)}.12`:group.monthText);
+  add(group.point,group.month===12&&latestYear&&group.year<latestYear?`${String(group.year).slice(-2)}.12`:group.monthText);
  });
  return {ticks:[...labels.keys()],labels};
 }
@@ -89,7 +84,7 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number
 const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays}:{data:DashboardPoint[];label:string;color:string;periodDays:number;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const mobileAxisRight=useDashboardMobileAxis();
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
- const scaled=timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,scaled.start,scaled.end,periodDays);
+ const scaled=timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,periodDays);
  const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}점`:null;
  const gradientId=`summary-${useId().replace(/:/g,'')}`;
  // Restore real period-specific minimum/maximum values and dates; no plotted dot markers.
