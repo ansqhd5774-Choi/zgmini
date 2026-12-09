@@ -130,6 +130,10 @@ try{
  const comparableCompositeHistory=storedHistory.filter(snapshot=>
   sameVerifiedLineage(currentInflation,snapshot?.body?.domains?.find(d=>d.id==='inflation'))
  );
+  // Restore previously published years independently of the current lineage filter
+  const publishedTrendHistory=storedHistory.filter(snapshot=>snapshot?.body?.overall?.status==='READY' && 
+   !sameVerifiedLineage(currentInflation,snapshot?.body?.domains?.find(d=>d.id==='inflation')));
+
  // Old unverified provider snapshots are not a paid-history source.
  const {isValidatedPaidBreadthDomain}=await import('../../worker/breadth-paid-contract.mjs');
  if(isValidatedPaidBreadthDomain(body.domains?.find(d=>d.id==='breadth'))){
@@ -138,7 +142,7 @@ try{
  if(body?.overall?.status==='READY'){
   body.overall.trend=mergeStoredCompositeTrend({
    legacyTrend:body.overall.trend,
-   storedSnapshots:comparableCompositeHistory,
+   storedSnapshots:[...comparableCompositeHistory,...publishedTrendHistory],
    currentScore:body.overall.score,
    currentDate:body.asOfDate??new Date(now).toISOString().slice(0,10),
   });
