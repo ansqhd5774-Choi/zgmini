@@ -103,3 +103,6 @@ Commits a2604266f95f3854078a50b7ad59454448a74d13 and e6b97cc75291b9f5d7fe3a2ea27
 
 ## D244-5 Windows regression failure and correction
 User-returned c4d383b: 68/71 pass; three failures: directory fixture lacks newly required CIK/exchange, two route SSR tests use old transpile loader that cannot resolve shared TSX. No calculation failure. Typecheck not reached. Update fixture to verified identity, retain unresolved inert assertion, load real shared detail in SSR tests, add cross-issuer fallback rejection, fix SVG title single string React warning. No assertions removed, no operational effects. Pending exact-source rerun; D244 remains 4/8 (50%).
+
+## D244-5 second Windows run
+8538480: 73/73 PASS (3663.8371ms), all prior 3 failures resolved, no SVG title warning in receipt. Typecheck reached and failed with four diagnostics: nullable route identity (2), supplemental reference structural type (1), comparison optional history inferred null (1). Fix route resolver to return only non-null identities and annotate actual structural input contracts; runtime validation retained. Pending exact-source typecheck and affected regression tests; D244 remains 4/8. No deployment or operating writes.
