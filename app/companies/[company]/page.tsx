@@ -1,0 +1,20 @@
+import {notFound} from 'next/navigation';
+import {env} from 'cloudflare:workers';
+import {companies} from '../company-data';
+import CompanyDetail from '../company-detail';
+import type {HistoryData} from '../company-financial-history';
+import {resolveCompanyDetailRoute} from '../../../lib/company-detail-route.mjs';
+import {readCompanyHistory} from '../../../lib/ionq-financial-history-public.mjs';
+import '../companies.css';
+import '../ionq/ionq.css';
+
+export const dynamic='force-dynamic';
+export const metadata={robots:{index:false,follow:true}};
+export default async function CompanyPage({params}:{params:Promise<{company:string}>}){
+ const {company}=await params;
+ const resolved=resolveCompanyDetailRoute(companies,company);
+ if(!resolved||company==='ionq')notFound();
+ const {entry,identity}=resolved;
+ const history=await readCompanyHistory(env?.DB,identity);
+ return <CompanyDetail company={{name:entry.nameKo,ticker:identity.ticker,cik:identity.cik}} history={history as unknown as HistoryData|null}/>;
+}
