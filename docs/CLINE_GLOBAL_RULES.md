@@ -1,8 +1,8 @@
-# ZGmini Cline Rules — R2 (2026-12-09)
+# ZGmini Cline Rules — R3 (2026-12-09)
 
-- Respond in Korean. Scope: Cline code/test/PR work, not the reviewer's authorized operating work.
+- Respond in Korean. Scope follows the user: code-only tasks end at PR; end-to-end recovery includes authorized merge, operating requests, publication and live validation.
 - Editable repo: E:\ZGmini\VScode\zgmini. Node: E:\ZGmini\runtime\node.exe. GitHub CLI: C:\Program Files\GitHub CLI\gh.exe.
-- Never modify operating pc-control, core-releases or data\pc-writer paths. Deterministic DB/API reads and operating requests belong to the reviewer using existing tools, not broad Cline exploration.
+- Never modify operating pc-control, core-releases or data\pc-writer paths. Read-only DB/API checks and operating requests may use existing authenticated official routes within the delegated scope; never directly edit protected operating files, DB or locks.
 - Read AGENTS.md and one relevant playbook from E:\ZGmini\VScode\tools\playbooks\INDEX.md. Do not run every helper or recursively scan all files for each task.
 - Prompt author must provide observed facts, exact files/functions, prior working code/diff, allowed/rejected behavior and relevant tests. Resolve conflicting requirements before delegation.
 - Check git status and branch first; preserve user changes. New work starts from current main on codex/. Existing PR corrections stay on the same branch/PR. No reset/clean/stash/rebase/force push.
@@ -14,7 +14,8 @@
 - Do not fabricate values, results or evidence. Reuse valid unchanged Production/test evidence and label it reused; do not rerun solely to manufacture THIS-task proof.
 - Task scope: verify required bindings when relevant, never an exact global count of 7. Unrelated Task additions are not global failures. Cline does not create or change operating Tasks.
 - Block only the affected effect; distinguish AUTOMATION_BLOCKED from RUNTIME_FAILED and continue independent work. Do not replay consumed requests or repeat unchanged failed commands.
-- Stage explicit task files only, never git add . or -A. Commit/PR descriptions use actual diff in Korean. Create/keep Draft PR and check current-HEAD CI; no Cline auto-merge, installation or deployment.
-- Reviewer checks diff/current CI and completes already-authorized operating validation without redundant Owner approval. Report code/test/PR separately from merge/install/deploy/live results.
+- Stage explicit task files only, never git add . or -A. Commit/PR descriptions use actual diff in Korean. Default to Draft PR. For end-to-end delegation, inspect the full diff and exact-HEAD required CI, then merge and use existing official operating routes; no unconditional auto-merge or protection bypass.
+- The assigned end-to-end worker completes authorized follow-up without redundant Owner approval or mandatory reviewer handoff. Separate code/test, merge, install, execution/publication and live results; DRY_RUN is not installation, MERGED is not deployment, HTTP 200 is not goal completion.
+- Record actual request/receipt, selected release and target files, execution/publication readback, and relevant live API fields/time or screen evidence. Reuse valid evidence. If the live goal is unmet, never report overall completion; correct prior false completion and continue only missing stages.
 - Full standard: docs/CLINE_OPERATOR_PROMPT_GUIDELINES_R1.md. Canonical global copy: docs/CLINE_GLOBAL_RULES.md. If the active branch has older guidance, use the reviewed main revision without changing that branch's task scope.
 - No secrets, direct runtime SEC fetches or unrelated changes. No new workflow/runner/approval gate for this delegation process.
