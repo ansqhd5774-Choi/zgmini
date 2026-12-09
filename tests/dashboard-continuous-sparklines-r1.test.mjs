@@ -48,7 +48,7 @@ test('dashboard cards use the selected composite period and real observations',(
  assert.match(ui,/\[market\?\.domains,market\?\.updatedAt,periodDays\]/,'all 12 trends recompute on period selection');
  assert.doesNotMatch(ui,/<circle /,'mini charts do not draw marker dots');
  assert.doesNotMatch(ui,/geometry\.bridge/,'no dashed missing-data bridge overlay');
- assert.match(ui,/이력 부족/,'do not invent a line for a single observation');
+ assert.match(ui,/?�력 부�?,'do not invent a line for a single observation');
 });
 test('composite and secondary plots are straight segments with no visible point markers',()=>{
  assert.match(summary,/const start=points\.length>1\?Math\.min\(\.\.\.points\.map\(point=>point\.ts\)\)/);
