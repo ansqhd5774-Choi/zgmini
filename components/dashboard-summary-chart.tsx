@@ -4,16 +4,42 @@ import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import ChartExtremumPoint from './chart-extremum-point';
 import {chartExtrema} from '../lib/chart-extrema.mjs';
 import {splitCompositeChartProvenance} from '../lib/market-score/composite-chart-provenance-r4.mjs';
+import {buildWindow} from '../lib/chart-time-window-r1.mjs';
 import type {DashboardPoint} from '../app/dashboard-ui';
 import {Area,AreaChart,ReferenceArea,ResponsiveContainer,XAxis,YAxis,ReferenceDot,ReferenceLine,Tooltip} from 'recharts';
 const scoreColor=(score:number)=>score<25?'#ef4444':score<40?'#f59e0b':score<60?'#94a3b8':score<75?'#22c55e':'#10b981';
-function timeScaledTrend(data:DashboardPoint[],periodDays:number){
+function periodDaysToLabel(days:number):'1D'|'1W'|'1M'|'3M'|'6M'|'1Y'{
+ if(days<=1)return '1D';
+ if(days<=7)return '1W';
+ if(days<=31)return '1M';
+ if(days<=93)return '3M';
+ if(days<=186)return '6M';
+ return '1Y';
+}
+function timeScaledTrend(data:DashboardPoint[],periodDays:number,asOf?:string){
  const points=splitCompositeChartProvenance(data).flatMap(point=>{
   const ts=Date.parse(point.label);
   return Number.isFinite(ts)?[{...point,ts}]:[];
  });
- const end=points.length?Math.max(...points.map(point=>point.ts)):Date.now();
- const start=points.length>1?Math.min(...points.map(point=>point.ts)):end-Math.max(1,periodDays)*86400000;
+ // Fixed calendar window domain based on selected period and asOf date.
+ // Falls back to data-driven domain if asOf is not provided.
+ let start:number,end:number;
+ if(asOf){
+  const period=periodDaysToLabel(periodDays);
+  const window=buildWindow({asOf,period});
+  if(window){
+   start=window.start;
+   end=window.end;
+  }else{
+   const maxTs=points.length?Math.max(...points.map(p=>p.ts)):Date.now();
+   end=maxTs;
+   start=points.length>1?Math.min(...points.map(p=>p.ts)):end-Math.max(1,periodDays)*86400000;
+  }
+ }else{
+  const maxTs=points.length?Math.max(...points.map(point=>point.ts)):Date.now();
+  end=maxTs;
+  start=points.length>1?Math.min(...points.map(point=>point.ts)):end-Math.max(1,periodDays)*86400000;
+ }
  return {points,start,end};
 }
 
@@ -81,10 +107,11 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,periodDays:n
  return {ticks:[...labels.keys()],labels};
 }
 
-const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays}:{data:DashboardPoint[];label:string;color:string;periodDays:number;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
+const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,currentPublished}:{data:DashboardPoint[];label:string;color:string;periodDays:number;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const mobileAxisRight=useDashboardMobileAxis();
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
- const scaled=timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,periodDays);
+ const asOf=currentPublished?.updatedAt;
+  const scaled=timeScaledTrend(data,periodDays,asOf),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,periodDays);
  const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}점`:null;
  const gradientId=`summary-${useId().replace(/:/g,'')}`;
  // Restore real period-specific minimum/maximum values and dates; no plotted dot markers.
