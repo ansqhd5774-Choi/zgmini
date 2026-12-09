@@ -69,7 +69,7 @@
 
 ## 4. 무료 AI 라우터 및 Cline 연결 설정
 
-### 3.1 로컬 무료 자동 폴백 라우터 (`VSCode-AI-Router`)
+### 4.1 로컬 무료 자동 폴백 라우터 (`VSCode-AI-Router`)
 - **동작 스크립트**: `E:\ZGmini\VScode\tools\zg-ai-router.mjs` (기동: `start-ai-router.vbs`)
 - **Cline API 설정**:
   - **API Provider**: `OpenAI Compatible`
@@ -89,7 +89,7 @@
   - OpenAI 호환 클라이언트가 멀티턴 `tool_calls`에서 `extra_content.google.thought_signature`를 누락해도, 라우터가 응답에서 서명을 최대 500개 캐시·재주입(미보유 시 `skip_thought_signature_validator` 주입)하여 `HTTP 400`을 차단합니다.
   - RPM 초과(`429` 비-일간) 시 18초 쿨다운 후 자동 재시도(최대 3패스)합니다.
 
-### 3.2 대안 모델 전환 기준
+### 4.2 대안 모델 전환 기준
 - **Cline 무료 탭 (`Cline Usage-Billing`)**: `Nemotron 3.5 Super VL` / `Nemotron 3.5 Lightning Free` (긴 컨텍스트 작업 시 활용, 단 Hallucination 검수 필수).
 - **Google Gemini 네이티브 프로바이더**: `auto-free` 장애 점검이 필요할 때 Cline 설정에서 `API Provider: Google Gemini`, `Model: gemini-3.5-flash-lite`로 전환 가능.
 
