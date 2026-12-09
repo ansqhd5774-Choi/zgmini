@@ -69,7 +69,7 @@ export default function CompanyFinancialHistory({history,supplemental}:{history:
    {points.map((p,i)=>{const x=left+step*(i+.5),v=p.value;return <g key={p.end}>
      {v===null?<text x={x} y={zero-5} textAnchor="middle" fill="#a9bfcd" fontSize="12">—</text>:<rect x={x-bar/2} y={Math.min(y(v),zero)} width={bar} height={Math.max(1,Math.abs(y(v)-zero))} fill={(p.method==='DERIVED_DIFFERENCE'||p.method==='CALCULATED_RATIO'||p.method==='TTM_QUARTER_SUM')?'url(#ionq-derived-bar)':'#6daed1'} stroke={focus?.end===p.end?'#e1f2ff':'none'}/>}
      {(points.length<=6||i%2===0||i===points.length-1)&&<text x={x} y={height-14} textAnchor="middle" fontSize="10" fill="#a9bfcd">{period(p,mode).replace(/^20/,'')}</text>}
-     <title>{period(p,mode)}: {display(v,series.unit)}</title>
+     <title>{period(p,mode)+': '+display(v,series.unit)}</title>
     </g>;})}
   </svg>:<p>공시된 자료가 없습니다.</p>}
   <div className="zg-ionq-history-detail"><label>기준 기간 <select value={focus?.end??''} onChange={e=>setActive(e.target.value)}>{points.map(p=><option key={p.end} value={p.end}>{period(p,mode)}</option>)}</select></label>

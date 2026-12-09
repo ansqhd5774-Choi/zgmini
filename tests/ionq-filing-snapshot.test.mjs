@@ -33,9 +33,17 @@ test('dates, signs and units are explicit',()=>{
  assert.equal(formatFact(facts.find(f=>f.unit==='shares')),'432,462,651주');
 });
 
+function loadDetail(){
+ const file=new URL('../app/companies/company-detail.tsx',import.meta.url),mod={exports:{}},req=createRequire(file);
+ const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./company-financial-history':{default:()=>null}};
+ const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:req(id),mod,mod.exports);
+ return mod.exports;
+}
+const detailModule=loadDetail();
 async function renderPage(history=null){
  const file=new URL('../app/companies/ionq/page.tsx',import.meta.url),pageModule={exports:{}},req=createRequire(file);
- const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./filing-snapshot':m.exports,'cloudflare:workers':{env:{}},'../../../lib/ionq-filing-public.mjs':{readIonqPublic:async()=>null},'../../../lib/ionq-financial-history-public.mjs':{readIonqHistory:async()=>history},'./financial-history':{default:()=>null},'../companies.css':{},'./ionq.css':{}};
+ const mocks={'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./filing-snapshot':m.exports,'cloudflare:workers':{env:{}},'../../../lib/ionq-filing-public.mjs':{readIonqPublic:async()=>null},'../../../lib/ionq-financial-history-public.mjs':{readIonqHistory:async()=>history},'../company-detail':detailModule,'../companies.css':{},'./ionq.css':{}};
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:req(id),pageModule,pageModule.exports);
  return renderToStaticMarkup(await pageModule.exports.default());
@@ -60,4 +68,12 @@ test('verified history renders a scoped reference list without claiming a full f
  assert.match(html,/전체 공시 목록은 아닙니다/);
  assert.match(html,/0001193125-26-449829-index.htm/);
  assert.equal((html.match(/<dd>/g)||[]).length,12);
+});
+
+test('common detail rejects another issuer fallback, stored filing and history',()=>{
+ const company={name:'ADP',ticker:'ADP',cik:'0000008670'};
+ const history={schema:'ZGMINI_IONQ_PUBLIC_HISTORY_V1',ticker:'IONQ',cik:'0001824920',asOf:'2026-12-04',series:[]};
+ const html=renderToStaticMarkup(React.createElement(detailModule.default,{company,fallback:filing,stored:{...filing,form:'10-Q',fields:[]},history}));
+ assert.match(html,/SEC CIK 0000008670/);assert.match(html,/공개된 재무 자료가 없습니다/);
+ assert.doesNotMatch(html,/아이온큐|173,831,000|edgar\/data\/1824920/);
 });

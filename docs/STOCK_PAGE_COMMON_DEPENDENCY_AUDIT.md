@@ -100,3 +100,6 @@ Windows Node user-returned exact source 5aecbe469294264eebf364ffd54b93d0a5102e65
 
 ## D244-5 common detail and routing implementation candidate
 Commits a2604266f95f3854078a50b7ad59454448a74d13 and e6b97cc75291b9f5d7fe3a2ea27cc9e37116c180: shared detail/chart, fiscal quarter labels, TTM continuity, fiscal comparison, issuer SEC links, one dynamic route for registered resolved directory entries, existing static IONQ URL adapter. Only IONQ is registered; no real ADI/ADP pages or new publications. New route and fiscal fixtures plus chart fixture pending execution. Existing ratios unchanged. No installation, D1 writes or deployment. D244 4/8 (50%) until tests. Next exact source SSR/chart, pure route/fiscal and existing regressions, TypeScript typecheck; actual production PC/mobile remains D244-7.
+
+## D244-5 Windows regression failure and correction
+User-returned c4d383b: 68/71 pass; three failures: directory fixture lacks newly required CIK/exchange, two route SSR tests use old transpile loader that cannot resolve shared TSX. No calculation failure. Typecheck not reached. Update fixture to verified identity, retain unresolved inert assertion, load real shared detail in SSR tests, add cross-issuer fallback rejection, fix SVG title single string React warning. No assertions removed, no operational effects. Pending exact-source rerun; D244 remains 4/8 (50%).
