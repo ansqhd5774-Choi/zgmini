@@ -12,8 +12,10 @@ function timeScaledTrend(data:DashboardPoint[],periodDays:number){
   const ts=Date.parse(point.label);
   return Number.isFinite(ts)?[{...point,ts}]:[];
  });
- const end=points.length?Math.max(...points.map(point=>point.ts)):Date.now();
- const start=points.length>1?Math.min(...points.map(point=>point.ts)):end-Math.max(1,periodDays)*86400000;
+ const latestPointTs=points.length?Math.max(...points.map(point=>point.ts)):Date.now();
+ // #2028: Fix calendar axis to use fixed calendar window (end = latestPointTs or Date.now, start = end - periodDays)
+ const end=latestPointTs;
+ const start=end-Math.max(1,periodDays)*86400000;
  return {points,start,end};
 }
 
