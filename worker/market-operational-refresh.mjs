@@ -18,6 +18,7 @@ import {marketOperationalStore,readStoredMarketInputs} from './market-operationa
 import {writeProjectionMacroSlices} from './projection-input-writer-r60.mjs';
 import {macroCollectionReadiness,mergeSuccessfulMacroCredit,safeMacroDiagnostic} from './macro-result-contract-r61.mjs';
 import {mergeStoredCompositeTrend,oneYearHistoryStart} from './composite-history.mjs';
+import {attachConsumptionDailyHistory} from './consumption-daily-history.mjs';
 
 import {MARKET_COLLECTION_JOBS} from './market-collection-jobs.mjs';
 export {MARKET_COLLECTION_JOBS};
@@ -55,27 +56,11 @@ export async function calculateStoredMarketScore(env,store,now){
    currentDate:body.asOfDate??new Date(now).toISOString().slice(0,10),
   });
  }
- // Consumption daily history is independent of overall readiness. Only actual
- // dated snapshots with the new evaluation contract are used; old monthly
- // reconstructions are retained separately and never relabeled as daily.
  const consumption=body.domains.find(d=>d.id==='consumption');
  if(consumption?.methodologyVersion==='CONSUMPTION_R65'&&consumption.status==='READY'&&typeof store.readScoreHistory==='function'){
-  const day=new Date(now).toISOString().slice(0,10);
-  const history=await store.readScoreHistory({sinceDate:oneYearHistoryStart(now),limit:370});
-  const points=new Map();
-  for(const snapshot of history){
-   const date=snapshot.date;
-   const d=snapshot.body?.domains?.find(x=>x.id==='consumption');
-   if(typeof date!=='string'||date>=day||!Number.isFinite(snapshot.storedAt)||new Date(snapshot.storedAt).toISOString().slice(0,10)!==date||
-      d?.historyMode!=='STORED_DAILY_R65'||d.updatedAt!==date||d.status!=='READY'||d.methodologyVersion!=='CONSUMPTION_R65'||
-      !Number.isFinite(d.score)||d.score<0||d.score>100)continue;
-   points.set(date,{date,value:d.score,status:'READY'});
-  }
-  points.set(day,{date:day,value:consumption.score,status:'READY'});
-  consumption.monthlyTrend=consumption.trend;
-  consumption.trend=[...points.values()].sort((a,b)=>a.date.localeCompare(b.date));
-  consumption.updatedAt=day;
-  consumption.historyMode='STORED_DAILY_R65';
+  const day=new Date(now).toISOString().slice(0,10),start=oneYearHistoryStart(now);
+  const history=await store.readScoreHistory({sinceDate:start,limit:370});
+  attachConsumptionDailyHistory(consumption,history,day,start);
  }
  assertCompleteMarket(body);
  await store.writeScore(body,now);
