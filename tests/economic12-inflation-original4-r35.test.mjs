@@ -70,6 +70,10 @@ test('published R2 history does not qualify as original four-factor history',asy
  const old4={id:'inflation',methodologyVersion:LEGACY_MARKET_INFLATION_METHOD};
  const r2={id:'inflation',methodologyVersion:'INFLATION_R2_R29_56'};
  assert.equal(sameVerifiedLineage(old4,r2),false);
+ assert.equal(sameVerifiedLineage(old4,{...old4,score:57}),true);
+ assert.equal(sameVerifiedLineage(old4,{status:'READY',score:58}),false);
+ assert.equal(sameVerifiedLineage({...old4,source:'DIAGNOSTIC'},old4),false);
+ assert.ok(readFileSync('scripts/pc-writer/run-local.mjs','utf8').includes('sameVerifiedLineage(domain,old)'));
  const {comparableCompositeHistory} = selectCompositeHistorySnapshots({storedHistory:[{body:{domains:[r2]}}],currentInflation:old4});
  assert.equal(comparableCompositeHistory.length, 0);
 });

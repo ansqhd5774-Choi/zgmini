@@ -12,18 +12,22 @@ test('a missing twelfth score remains PARTIAL and is never reweighted',()=>{cons
 test('current complete composite stays atomic when a newer component exists',async()=>{const b=composite();let reads=0;assert.equal(await overlayPaidBreadth(b,{readPaid:async()=>{reads++;throw Error('SHOULD_NOT_READ');},now}),b);assert.equal(reads,0);});
 test('new observations carry actual paid lineage while old archive samples do not become authorized',()=>{const b=composite(),sample=compositeSampleFromVerified(b,now);assert.ok(isPaidCompositeObservedPoint(sample));assert.equal(isPaidCompositeObservedPoint({calculatedAt:sample.calculatedAt,score:sample.score,signature:sample.signature}),false);assert.equal(sample.calculatedAt,new Date(now).toISOString());});
 test('PC reader uses a hash-verified published local artifact without provider calls',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paid-composite-'));try{const r=paidBreadthFixture({now}),bytes=JSON.stringify(r),hash=createHash('sha256').update(bytes).digest('hex'),home=path.join(dir,'marketparquet-paid');fs.mkdirSync(path.join(home,'derived'),{recursive:true});fs.writeFileSync(path.join(home,'derived','breadth-'+hash+'.json'),bytes);fs.writeFileSync(path.join(home,'breadth-last-run.json'),JSON.stringify({status:'D1_CAS_READBACK_VERIFIED',storedAt:now,bodySha256:hash}));assert.equal(paidCompositeBreadthDomain(dir,now).score,30);fs.appendFileSync(path.join(home,'derived','breadth-'+hash+'.json'),' ');assert.equal(paidCompositeBreadthDomain(dir,now).status,'PARTIAL');}finally{fs.rmSync(dir,{recursive:true,force:true});}});
-test('publishedTrendHistory and comparableCompositeHistory both enforce validated paid breadth domain checks',async()=>{
+test('production selector preserves eligible published history and rejects invalid paid history in both branches',async()=>{
+ const {selectCompositeHistorySnapshots}=await import('../scripts/pc-writer/composite-history-selection.mjs');
  const {mergeStoredCompositeTrend}=await import('../worker/composite-history.mjs');
- const validPaid=paid();
- const invalidPaid={...validPaid,paidSource:{...validPaid.paidSource,plan:'free'}};
- const snapshots=[
-  {date:'2025-10-01',storedAt:1,body:{overall:{status:'READY',score:50,trend:[{label:'2025-10-01',value:50}],domains:[validPaid]}}},
-  {date:'2025-10-02',storedAt:2,body:{overall:{status:'READY',score:52,trend:[{label:'2025-10-02',value:52}],domains:[invalidPaid]}}},
- ];
- // When current is validated paid breadth, both snapshots with valid paid breadth should be included if comparable/published,
- // but invalidPaid must be filtered out by isValidatedPaidBreadthDomain check.
- const filtered=[snapshots[0]];
- assert.ok(isValidatedPaidBreadthDomain(validPaid));
- assert.equal(isValidatedPaidBreadthDomain(invalidPaid),false);
+ const validPaid=paid(),invalidPaid={...validPaid,paidSource:{...validPaid.paidSource,plan:'free'}};
+ const currentInflation={id:'inflation',methodologyVersion:'CURRENT'};
+ const snapshot=(date,inflation,breadth,value,storedAt=1)=>({date,storedAt,body:{domains:[inflation,breadth],overall:{status:'READY',score:value,trend:[{label:'2025-12-01',value:40},{label:date,value}]}}});
+ const oldInflation={id:'inflation',methodologyVersion:'OLD'};
+ const snapshots=[snapshot('2026-11-19',oldInflation,validPaid,50),snapshot('2026-11-20',currentInflation,validPaid,51,2),snapshot('2026-11-21',oldInflation,invalidPaid,99),snapshot('2026-11-22',currentInflation,invalidPaid,98)];
+ const before=structuredClone(snapshots);
+ const selected=selectCompositeHistorySnapshots({storedHistory:snapshots,currentInflation,currentBreadth:validPaid});
+ assert.deepEqual(selected.comparableCompositeHistory,[snapshots[1]]);
+ assert.deepEqual(selected.publishedTrendHistory,[snapshots[0]]);
+ const trend=mergeStoredCompositeTrend({storedSnapshots:[...selected.comparableCompositeHistory,...selected.publishedTrendHistory],currentDate:'2026-11-20',currentScore:60});
+ assert.deepEqual(trend,[{label:'2025-12-01',value:40},{label:'2026-11-19',value:50},{label:'2026-11-20',value:60}]);
+ assert.deepEqual(snapshots,before);
+ const withoutPaidCurrent=selectCompositeHistorySnapshots({storedHistory:snapshots,currentInflation});
+ assert.deepEqual(withoutPaidCurrent,selected);
 });
 
