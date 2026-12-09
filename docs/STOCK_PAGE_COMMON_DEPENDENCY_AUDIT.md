@@ -106,3 +106,6 @@ User-returned c4d383b: 68/71 pass; three failures: directory fixture lacks newly
 
 ## D244-5 second Windows run
 8538480: 73/73 PASS (3663.8371ms), all prior 3 failures resolved, no SVG title warning in receipt. Typecheck reached and failed with four diagnostics: nullable route identity (2), supplemental reference structural type (1), comparison optional history inferred null (1). Fix route resolver to return only non-null identities and annotate actual structural input contracts; runtime validation retained. Pending exact-source typecheck and affected regression tests; D244 remains 4/8. No deployment or operating writes.
+
+## D244-5 final Windows verification
+D244-5 DONE (code/fixture scope): Windows user receipt 853848065a6e11eb51ec36e998dc5b6883223312 73/73 PASS; 84bf76a6506f553e6e05a0a3ec31e569d224e0e3 affected regression 30/30 PASS (2688.4887ms), full TypeScript PASS, D244_5_VERIFICATION_PASS. Previous unaffected tests retained. No provider/operational write/deployment evidence; production actual UI still D244-7. D244 5/8 (62.5%). Next selective integration PR and exact-head CI D244-6.
