@@ -51,7 +51,7 @@ test('dashboard cards use the selected composite period and real observations',(
  assert.match(ui,/이력 부족/,'do not invent a line for a single observation');
 });
 test('composite and secondary plots are straight segments with no visible point markers',()=>{
- assert.match(summary,/const start=points\.length>1\?Math\.min\(\.\.\.points\.map\(point=>point\.ts\)\)/);
+ assert.match(summary,/const start=end-Math\.max\(1,periodDays\)\*86400000/);
  assert.match(summary,/<Area type="linear" dataKey="value"[^>]*dot=\{false\} activeDot=\{false\}/);
  assert.match(summary,/chartExtrema\(scaled\.points\.map/,'minimum and maximum are computed only from visible observations');
  assert.match(summary,/showMarker=\{false\}/,'restore extrema value labels without point markers');
