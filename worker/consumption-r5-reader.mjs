@@ -57,7 +57,7 @@ function actualAvailableAt(input,indicator,asOf){
 // Project only already-calculated monthly factor scores. No source bulk rows,
 // raw ratios, percentile reference distributions or unscored diagnostic values.
 export function projectConsumptionR5Public(result,input){
- const {rows:privateRows,...domain}=result??{};
+ const {rows:privateRows,currentEvaluation,...domain}=result??{};
  const original=Array.isArray(domain.indicators)?domain.indicators:[];
  const disabled=()=>({...domain,indicators:original.map(item=>({...item,trend:[]}))});
  if(![CONSUMPTION_R5,CONSUMPTION_R65].includes(domain.methodologyVersion)||domain.status!=='READY'
@@ -78,7 +78,7 @@ export function projectConsumptionR5Public(result,input){
   if(idx>=currentMonth-12)saved.push({...row,monthIndex:idx});
  }
  saved.sort((a,b)=>a.monthIndex-b.monthIndex);
- const latest=saved.at(-1);
+ const latest=currentEvaluation??saved.at(-1);
  if(!latest||latest.date!==domain.updatedAt||!validScore(latest.score)
    ||Math.abs(latest.score-domain.score)>1e-7)return disabled();
  const projected=original.map((factor,i)=>{
