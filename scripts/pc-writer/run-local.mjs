@@ -125,26 +125,15 @@ try{
  // Reuse the published daily score history already read for the overall chart.
  const storedHistory=await marketOperationalStore(core).readScoreHistory({sinceDate:oneYearHistoryStart(now),limit:370});
  const currentInflation=body.domains?.find(d=>d.id==='inflation')??null;
- // An R2 inflation composite is not a valid historic value for the restored R7 four-factor model.
- // Keep old snapshots in SQLite, but never splice them into the new-model public curve.
- const comparableCompositeHistory=storedHistory.filter(snapshot=>
-  sameVerifiedLineage(currentInflation,snapshot?.body?.domains?.find(d=>d.id==='inflation'))
- );
-  // Restore previously published years independently of the current lineage filter
-  const publishedTrendHistory=storedHistory.filter(snapshot=>snapshot?.body?.overall?.status==='READY' && 
-   !sameVerifiedLineage(currentInflation,snapshot?.body?.domains?.find(d=>d.id==='inflation')));
+ const currentBreadth=body.domains?.find(d=>d.id==='breadth');
 
- // Old unverified provider snapshots are not a paid-history source.
- const {isValidatedPaidBreadthDomain}=await import('../../worker/breadth-paid-contract.mjs');
- const isPaidCurrent=isValidatedPaidBreadthDomain(body.domains?.find(d=>d.id==='breadth'));
- for(let i=comparableCompositeHistory.length-1;i>=0;i--){
-  const bread=comparableCompositeHistory[i]?.body?.domains?.find(d=>d.id==='breadth');
-  if(isPaidCurrent?!isValidatedPaidBreadthDomain(bread):bread?.paidSource&&!isValidatedPaidBreadthDomain(bread))comparableCompositeHistory.splice(i,1);
- }
- for(let i=publishedTrendHistory.length-1;i>=0;i--){
-  const bread=publishedTrendHistory[i]?.body?.domains?.find(d=>d.id==='breadth');
-  if(isPaidCurrent?!isValidatedPaidBreadthDomain(bread):bread?.paidSource&&!isValidatedPaidBreadthDomain(bread))publishedTrendHistory.splice(i,1);
- }
+ const {selectCompositeHistorySnapshots}=await import('./composite-history-selection.mjs');
+ const {comparableCompositeHistory,publishedTrendHistory}=selectCompositeHistorySnapshots({
+  storedHistory,
+  currentInflation,
+  currentBreadth
+ });
+
  if(body?.overall?.status==='READY'){
   body.overall.trend=mergeStoredCompositeTrend({
    legacyTrend:body.overall.trend,
