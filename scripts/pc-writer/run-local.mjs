@@ -125,20 +125,19 @@ try{
  // Reuse the published daily score history already read for the overall chart.
  const storedHistory=await marketOperationalStore(core).readScoreHistory({sinceDate:oneYearHistoryStart(now),limit:370});
  const currentInflation=body.domains?.find(d=>d.id==='inflation')??null;
- // An R2 inflation composite is not a valid historic value for the restored R7 four-factor model.
- // Keep old snapshots in SQLite, but never splice them into the new-model public curve.
- const comparableCompositeHistory=storedHistory.filter(snapshot=>
-  sameVerifiedLineage(currentInflation,snapshot?.body?.domains?.find(d=>d.id==='inflation'))
- );
- // Old unverified provider snapshots are not a paid-history source.
- const {isValidatedPaidBreadthDomain}=await import('../../worker/breadth-paid-contract.mjs');
- if(isValidatedPaidBreadthDomain(body.domains?.find(d=>d.id==='breadth'))){
-  for(let i=comparableCompositeHistory.length-1;i>=0;i--)if(!isValidatedPaidBreadthDomain(comparableCompositeHistory[i]?.body?.domains?.find(d=>d.id==='breadth')))comparableCompositeHistory.splice(i,1);
- }
+ const currentBreadth=body.domains?.find(d=>d.id==='breadth');
+
+ const {selectCompositeHistorySnapshots}=await import('./composite-history-selection.mjs');
+ const {comparableCompositeHistory,publishedTrendHistory}=selectCompositeHistorySnapshots({
+  storedHistory,
+  currentInflation,
+  currentBreadth
+ });
+
  if(body?.overall?.status==='READY'){
   body.overall.trend=mergeStoredCompositeTrend({
    legacyTrend:body.overall.trend,
-   storedSnapshots:comparableCompositeHistory,
+   storedSnapshots:[...comparableCompositeHistory,...publishedTrendHistory],
    currentScore:body.overall.score,
    currentDate:body.asOfDate??new Date(now).toISOString().slice(0,10),
   });

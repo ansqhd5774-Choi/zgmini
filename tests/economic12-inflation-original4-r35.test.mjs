@@ -64,18 +64,18 @@ test('legacy R2 trend cannot be relabeled as valid four-factor history',()=>{
  assert.equal(out.trend[0].value,out.score);
 });
 
-test('published R2 history does not qualify as original four-factor history',async()=>{
+test('published R2 history does not qualify as original four-factor history',async()=> {
  const {sameVerifiedLineage}=await import('../scripts/pc-writer/market-snapshot-comparisons.mjs');
- const old4={status:'READY',score:58,methodologyVersion:LEGACY_MARKET_INFLATION_METHOD};
- const r2={status:'READY',score:61,methodologyVersion:'INFLATION_R2_R29_56'};
+ const {selectCompositeHistorySnapshots}=await import('../scripts/pc-writer/composite-history-selection.mjs');
+ const old4={id:'inflation',methodologyVersion:LEGACY_MARKET_INFLATION_METHOD};
+ const r2={id:'inflation',methodologyVersion:'INFLATION_R2_R29_56'};
  assert.equal(sameVerifiedLineage(old4,r2),false);
  assert.equal(sameVerifiedLineage(old4,{...old4,score:57}),true);
  assert.equal(sameVerifiedLineage(old4,{status:'READY',score:58}),false);
  assert.equal(sameVerifiedLineage({...old4,source:'DIAGNOSTIC'},old4),false);
- const writer=readFileSync('scripts/pc-writer/run-local.mjs','utf8');
- assert.ok(writer.includes('storedSnapshots:comparableCompositeHistory'));
- assert.ok(writer.includes('sameVerifiedLineage(currentInflation,snapshot?.body?.domains?.find(d=>d.id===\'inflation\'))'));
- assert.ok(writer.includes('sameVerifiedLineage(domain,old)'));
+ assert.ok(readFileSync('scripts/pc-writer/run-local.mjs','utf8').includes('sameVerifiedLineage(domain,old)'));
+ const {comparableCompositeHistory} = selectCompositeHistorySnapshots({storedHistory:[{body:{domains:[r2]}}],currentInflation:old4});
+ assert.equal(comparableCompositeHistory.length, 0);
 });
 
 test('one-year chart rebuilds only original four-factor current-vintage points',()=>{
