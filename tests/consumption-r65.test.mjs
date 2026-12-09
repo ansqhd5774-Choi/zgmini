@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {calculateConsumptionR5} from '../lib/market-score/consumption-r5.mjs';
 import {calculateConsumptionR65,CONSUMPTION_R65} from '../lib/market-score/consumption-r65.mjs';
 import {projectConsumptionR5Public} from '../worker/consumption-r5-reader.mjs';
-import {verifiedEconomicConsumptionScore} from '../lib/economic-consumption-stored-display-r4.mjs';
+import {attachConsumptionDailyHistory} from '../worker/consumption-daily-history.mjs';
+import {consumptionReadyDisplayWindow} from '../lib/consumption-accepted-display-window.mjs';
+import {verifiedEconomicConsumptionChart,verifiedEconomicConsumptionScore} from '../lib/economic-consumption-stored-display-r4.mjs';
 
 const AS_OF='2026-10-31';
 const ids=['realPce','realPcePerCapita','realIncome','employmentRatio','realPayroll','savingRate','consumerDebtService','consumerDelinquency','realGoods','realServices','cpi','privateEmployment','weeklyEarnings',...Array.from({length:16},(_,i)=>'category'+i)];
@@ -53,4 +55,39 @@ test('missing entire input and insufficient reference remain incomplete',()=>{
  const r=run({series:{}});assert.equal(r.score,null);assert.equal(r.coverageWeight,0);
  const x=gap();x.series.employmentRatio=x.series.employmentRatio.slice(-25);
  const q=run(x);assert.equal(factor(q,'employment').score,null);assert.equal(q.status,'PARTIAL');
+});
+
+test('#2168 independently released November employment updates October PCE headline without rewriting monthly history',()=>{
+ const x=gap();
+ for(const id of ids)if(id!=='employmentRatio')x.series[id]=x.series[id].filter(p=>p.observationDate<='2026-10-01');
+ row(x,'employmentRatio','2026-11-01').availableDate='2026-12-04';
+ const before=run(x,'2026-12-03'),after=run(x,'2026-12-09');
+ assert.equal(before.status,'READY');assert.equal(after.status,'READY');
+ assert.equal(factor(before,'employment').observationDate,'2026-10-01');
+ assert.equal(factor(after,'employment').observationDate,'2026-11-01');
+ assert.equal(factor(after,'payroll').observationDate,'2026-10-01');
+ assert.equal(after.coverageWeight,100);
+ assert.deepEqual(after.trend,before.trend);
+ assert.ok(Math.abs(after.score-before.score-(factor(after,'employment').score-factor(before,'employment').score)*.075)<1e-10);
+ const d={...projectConsumptionR5Public(after,x),id:'consumption',freshness:'STORED_MONTHLY_R65'};
+ assert.equal(factor(d,'employment').availableAt,'2026-12-04');
+ assert.equal(verifiedEconomicConsumptionScore(d,'2026-12-09'),after.score);
+ assert.equal(Object.hasOwn(d,'currentEvaluation'),false);
+});
+test('#2168 daily chart uses genuine stored snapshot dates plus current atomic calculation',()=>{
+ const x=fixture(),r=run(x),d={...projectConsumptionR5Public(r,x),id:'consumption',freshness:'STORED_MONTHLY_R65'};
+ const day='2026-10-31',prior='2026-10-30';
+ const snapshot=(date,patch={})=>({date,storedAt:Date.parse(date+'T12:00:00Z'),body:{domains:[{...d,historyMode:'STORED_DAILY_R65',updatedAt:date,...patch}]}});
+ const monthly=structuredClone(d.trend);
+ attachConsumptionDailyHistory(d,[snapshot(prior),snapshot('2026-10-29',{historyMode:'CURRENT_VINTAGE_ONLY'}),snapshot('2026-11-01')],day,'2025-10-31');
+ assert.deepEqual(d.trend.map(p=>p.date),[prior,day]);
+ assert.deepEqual(d.monthlyTrend,monthly);
+ assert.equal(d.updatedAt,day);
+ assert.equal(verifiedEconomicConsumptionScore(d,day),r.score);
+ const chart=verifiedEconomicConsumptionChart(d,day,r.score);
+ assert.deepEqual(chart,[{date:prior,score:r.score},{date:day,score:r.score}]);
+ const view=consumptionReadyDisplayWindow(d,day,day);
+ assert.ok(view);assert.equal(view.retentionSegments.length,0);
+ assert.equal(view.latestPoint.date,day);
+ assert.equal(view.periods.week,null);
 });
