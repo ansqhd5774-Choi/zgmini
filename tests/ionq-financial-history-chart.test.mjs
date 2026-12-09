@@ -5,7 +5,7 @@ import ts from 'typescript';
 import {createRequire} from 'node:module';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-const file=new URL('../app/companies/ionq/financial-history.tsx',import.meta.url),mod={exports:{}};
+const file=new URL('../app/companies/company-financial-history.tsx',import.meta.url),mod={exports:{}};
 new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(createRequire(file),mod,mod.exports);
 const source={accession:'0001193125-26-071562',filed:'2026-02-25',form:'10-K',start:'2025-01-01',end:'2025-12-31',value:130016000};
 test('history chart labels derived and missing points and keeps source navigation',()=>{
@@ -117,4 +117,11 @@ test('supplemental chart preserves reported quarter/annual/YTD/balance periods a
  const fcf=render('freeCashFlow');assert.match(fcf,/연초 누적/);assert.match(fcf,/-25 USD/);assert.doesNotMatch(fcf,/aria-pressed="true">분기/);
  assert.doesNotMatch(render('revenue',null),/연구개발비/);
  assert.doesNotMatch(render('revenue',{...supplemental,anchor:{...anchor,accession:'0001193125-26-000001'}}),/연구개발비/);
+});
+
+test('week-based company chart uses actual fiscal labels and issuer SEC URLs',()=>{
+ const p={start:'2026-05-03',end:'2026-08-01',value:50,method:'REPORTED',sources:[source]};
+ const history={schema:'ZGMINI_COMPANY_PUBLIC_HISTORY_V1',ticker:'ADI',cik:'0000006281',fiscalYearEnd:'1031',reportedPeriods:[{fiscalYear:2026,quarter:3,fyStart:'2025-11-02',quarterStart:p.start,end:p.end}],anchor:{periodEnd:p.end,filed:'2026-08-19'},series:[{id:'revenue',unit:'USD',kind:'flow',quarterly:[p],annual:[],cumulative:[],points:[]}]};
+ const html=renderToStaticMarkup(React.createElement(mod.exports.default,{history}));
+ assert.match(html,/2026 Q3/);assert.match(html,/edgar\/data\/6281\//);assert.doesNotMatch(html,/edgar\/data\/1824920\//);
 });
