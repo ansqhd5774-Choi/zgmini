@@ -2,6 +2,7 @@
 
 import {useState,type CSSProperties} from 'react';
 import Link from 'next/link';
+import {companyDetailHref} from '../../lib/company-detail-route.mjs';
 import {companyTone,rankCompanies,validCompanyScore,type CompanyEntry} from './company-model';
 
 export function CompanyCard({company}:{company:CompanyEntry}){
@@ -20,7 +21,8 @@ export function CompanyCard({company}:{company:CompanyEntry}){
   </span>
   <span className="zg-company-score">{score===null?'—':score.toFixed(1)}</span>
  </>;
- return company.id==='IONQ'&&company.ticker==='IONQ'?<Link href="/companies/ionq/" {...attributes}>{content}</Link>:<article {...attributes}>{content}</article>;
+ const href=companyDetailHref(company);
+ return href?<Link href={href} {...attributes}>{content}</Link>:<article {...attributes}>{content}</article>;
 }
 
 export default function CompanyDirectory({entries}:{entries:readonly CompanyEntry[]}){

@@ -4,7 +4,7 @@ import {collectCompanyFilingReferences} from '../../lib/ionq-filing-references.m
 import CompanyFinancialHistory,{type HistoryData,type SupplementalData} from './company-financial-history';
 export type Fact=Readonly<{label:string;value:number;unit:'USD'|'USD/share'|'shares';period:string}>;
 export type CompanyFiling=Readonly<{name:string;ticker:string;cik:string;periodEnd:string;filed:string;source:string;sections:readonly {id:string;title:string;facts:readonly Fact[]}[]}>;
-export type StoredFiling={form:string;periodEnd:string;filed:string;source:string;fields:{id:string;value:number;unit:string;start:string|null;end:string}[]};
+export type StoredFiling={ticker:string;cik:string;form:string;periodEnd:string;filed:string;source:string;fields:{id:string;value:number;unit:string;start:string|null;end:string}[]};
 export function formatFact(fact:Fact):string{
  if(!Number.isFinite(fact.value))return '—';
  const format=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:fact.unit==='USD/share'?2:0,minimumFractionDigits:fact.unit==='USD/share'?2:0});
@@ -16,6 +16,7 @@ const labels:Record<string,string>={revenue:'매출',operatingIncome:'영업손�
 
 export default function CompanyDetail({company,stored=null,history=null,supplemental=null,fallback=null}:{company:{name:string;ticker:string;cik:string};stored?:StoredFiling|null;history?:HistoryData|null;supplemental?:SupplementalData|null;fallback?:CompanyFiling|null}){
  // Only a caller-provided company-specific fallback is allowed.
+ if(stored&&(stored.cik!==company.cik||stored.ticker!==company.ticker))stored=null;
  if(fallback&&(fallback.cik!==company.cik||fallback.ticker!==company.ticker))fallback=null;
  if(history&&(history.cik!==company.cik||history.ticker!==company.ticker))history=null;
  if(company.cik!=='0001824920'||company.ticker!=='IONQ')supplemental=null;
@@ -27,6 +28,7 @@ export default function CompanyDetail({company,stored=null,history=null,suppleme
   <Link href="/companies/" className="zg-ionq-back">기업 목록</Link>
   <header><h1>{filing.name} <span>{filing.ticker}</span></h1><p>SEC CIK {company.cik} · {form} · 결산일 {filing.periodEnd} · 공시일 {filing.filed}</p></header>
   <p className="zg-ionq-note">확정 공시 시점의 자료입니다. 실시간 주가 및 기업 평가 점수는 포함하지 않습니다.</p>
+  {!stored&&!fallback&&!history&&<p>공개된 재무 자료가 없습니다.</p>}
   <div className="zg-ionq-sections">{filing.sections.map(section=><section key={section.id} className="zg-ionq-section" aria-labelledby={section.id}>
    <h2 id={section.id}>{section.title}</h2>
    <dl>{section.facts.map(fact=><div key={fact.label} className="zg-ionq-fact"><dt>{fact.label}<small>{fact.period}</small></dt><dd>{formatFact(fact)}</dd></div>)}</dl>
