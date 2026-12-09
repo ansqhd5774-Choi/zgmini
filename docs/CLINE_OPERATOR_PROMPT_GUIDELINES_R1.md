@@ -14,9 +14,39 @@
 
 ---
 
-## 2. 고정 실행 환경 및 절대 금지 구역
+## 2. VS Code PowerShell vs VS Code Cline 역할 분담
 
-### 2.1 표준 경로 및 바이너리
+작업 전 **"이 일을 PowerShell에 붙여넣을지, Cline에 시킬지"** 를 명확히 구분해야 무료 한도 낭비·환각·인코딩 사고를 모두 막을 수 있습니다.
+
+### 2.1 한눈에 보는 선택 기준표
+| 실행 주체 | 적합한 작업 (언제 쓰나) | 대표적인 작업 예시 | 핵심 장점 |
+|---|---|---|---|
+| **VS Code PowerShell 직접 실행** | **결정론적·단발성 명령** (AI 추론 불필요) | • `gh pr checks` / `gh pr diff` / `gh issue view` 등 GitHub 조회<br>• Native A / Writer B `pc-job` SHA256 해시 계산·JSON 생성·API 제출<br>• `zg-status.ps1`, `zg-report.ps1`, `zg-pack.ps1`, `zg-learn.ps1` 실행<br>• `core.sqlite` 읽기 전용 `SELECT` 점검, 백테스트 Python 스크립트 실행<br>• `http://127.0.0.1:4141/health` 라우터 상태 확인, 단발 `tsc` / `node --test` | **무료 API RPD 0 소모**, 환각/추정 0%, 즉시 정확한 원문 출력 |
+| **VS Code Cline 에이전트 위임** | **코드 맥락 이해·편집·수정 루프·PR 생성** | • `.ts`/`.tsx`/`.mjs` 버그 수정 및 UI·차트·산식 기능 구현 (`replace_in_file` / `write_to_file`)<br>• 변경 사항에 맞춘 회귀/단위 테스트 추가 및 기존 테스트 정규식 동기화<br>• `tsc` + `node --test` + `eslint` 실패 시 원인 파악 후 자동 재수정<br>• 브랜치 생성, 커밋·푸시, `gh pr create` + `gh pr checks --watch` | **대용량 코드 문맥 처리** 및 다중 파일 편집/테스트 자동 반복 |
+
+### 2.2 잘못 배정했을 때의 실제 장애 사례 (안티패턴)
+1. **PowerShell에 소스 파일 수정을 맡긴 경우 → CP949 깨짐 장애**
+   - *사례 (PR `#2181`)*: PowerShell `Set-Content` / `Out-File` / `>`로 `.tsx`/`.test.mjs`를 저장하면서 UTF-8 한글과 `—` 기호가 `??`·`?`로 손상되어 CI가 실패했습니다.
+   - *원칙*: **코드·테스트 파일 편집은 무조건 Cline `replace_in_file` / `write_to_file` 전용**으로 처리합니다.
+2. **Cline(경량 모델)에 단발 조회·해시·`pc-job` 제출을 맡긴 경우 → 환각·한도 낭비**
+   - *사례*: Cline 경량 모델에 SQLite 전수 점검이나 `pc-job` JSON 제출·대기 작업을 맡겼을 때, 실행하지 않은 값을 추정해 표로 만들거나(`UNVERIFIED` 누락) `curl`/PS 문법 오류로 무료 20 RPD를 빠르게 소진했습니다.
+   - *원칙*: **정해진 스크립트 실행, SHA256 계산, GitHub API 단발 제출, 읽기 전용 상태 확인은 PowerShell에 그대로 실행**하고 출력만 확인합니다.
+
+### 2.3 표준 3단 분업 흐름
+```text
+1) 상위 작업자 / 검수자
+   └─ 문제 진단, 정확한 파일·함수 좌표 특정, 템플릿으로 지시문 작성
+2) VS Code Cline (코드·테스트 담당)        │  VS Code PowerShell (실행·제출·점검 담당)
+   └─ replace_in_file로 구현·테스트·PR 생성 │  └─ zg-pack / 백테스트 / pc-job / API 제출
+3) 검수자 최종 감사 (머지 직전)
+   └─ VS Code PowerShell(또는 검수자)에서 `gh pr checks` + `gh pr diff` 직접 확인 후 수동 머지
+```
+
+---
+
+## 3. 고정 실행 환경 및 절대 금지 구역
+
+### 3.1 표준 경로 및 바이너리
 | 구분 | 정확한 경로 / 값 | 비고 |
 |---|---|---|
 | 편집 가능 저장소 (유일) | `E:\ZGmini\VScode\zgmini` | 작업 브랜치를 `main` 최신 기준으로 생성 후 편집 |
@@ -27,7 +57,7 @@
 | PC-control 영수증 (읽기 전용) | `E:\ZGmini\automation\pc-control\reports\`, `E:\ZGmini\automation\pc-control\ledger\` | 확인 전용 |
 | Cline 원샷 헬퍼 | `E:\ZGmini\VScode\tools\zg-pack.ps1`, `zg-status.ps1`, `zg-report.ps1`, `zg-issue.ps1`, `zg-learn.ps1` | 탐색 턴 절약용 |
 
-### 2.2 절대 금지 사항 (위반 시 즉시 중단)
+### 3.2 절대 금지 사항 (위반 시 즉시 중단)
 1. **수정 금지 경로**: `E:\ZGmini\projects\zgmini-pc-control`, `E:\ZGmini\projects\core-releases\*`, `E:\ZGmini\data\pc-writer\*` 는 어떠한 경우에도 직접 생성·수정·삭제하지 않습니다.
 2. **Windows Scheduled Task 명명 제한**: `ZGMINI*` 접두사로 새 스케줄 작업을 등록하거나 기존 7개 기준 작업을 변경하지 않습니다. (`functional-provider-runtime.mjs`가 활성 `ZGMINI*` 작업 개수가 정확히 `7`인지 검증하며, 어기면 `INVENTORY_UNVERIFIED` 장애가 발생합니다.) 보조 작업은 반드시 `VSCode-*` 접두사(예: `VSCode-AI-Router`, `VSCode-Playbook-Sync`)를 사용합니다.
 3. **가짜 데이터/추정 보고 금지**: 관측 결측을 임의 수치로 채우거나 보간하지 않습니다. 또한 실행 결과(`exit code 0`)를 직접 확인하지 않고 `PASS`/`SUCCEEDED`/`COMPLETE`를 단정하지 않습니다.
@@ -37,7 +67,7 @@
 
 ---
 
-## 3. 무료 AI 라우터 및 Cline 연결 설정
+## 4. 무료 AI 라우터 및 Cline 연결 설정
 
 ### 3.1 로컬 무료 자동 폴백 라우터 (`VSCode-AI-Router`)
 - **동작 스크립트**: `E:\ZGmini\VScode\tools\zg-ai-router.mjs` (기동: `start-ai-router.vbs`)
@@ -65,7 +95,7 @@
 
 ---
 
-## 4. 지시문 작성 7대 필수 원칙
+## 5. 지시문 작성 7대 필수 원칙
 
 다른 작업자가 Cline에 프롬프트를 전달할 때는 아래 7가지를 반드시 명시합니다.
 
@@ -88,7 +118,7 @@
 
 ---
 
-## 5. 표준 지시문 복붙 템플릿
+## 6. 표준 지시문 복붙 템플릿
 
 ### 템플릿 A: 코드 수정 + 단위 테스트 + PR 생성용
 
@@ -141,7 +171,7 @@
 
 ---
 
-## 6. 자가 고도화 플레이북(Procedural Memory) 연동 (`#2184`)
+## 7. 자가 고도화 플레이북(Procedural Memory) 연동 (`#2184`)
 
 Cline이 과거 성공 사례와 실수 방지 패턴을 학습해 회차가 쌓일수록 정확해지고 턴 소모를 줄이도록 아래 2단 메모리가 구축되어 있습니다.
 
@@ -157,7 +187,7 @@ Cline이 과거 성공 사례와 실수 방지 패턴을 학습해 회차가 쌓
 
 ---
 
-## 7. 완료 보고 후 검수자(Audit) 필수 체크리스트
+## 8. 완료 보고 후 검수자(Audit) 필수 체크리스트
 
 경량 모델은 간혹 성공을 단정하거나 인코딩·회귀 테스트를 빠뜨릴 수 있으므로, **PR 머지 전 검수자는 반드시 아래 5가지를 직접 확인**합니다.
 
