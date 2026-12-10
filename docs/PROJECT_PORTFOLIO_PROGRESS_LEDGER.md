@@ -1,6 +1,13 @@
 # ZGMINI 통합 프로젝트 진행 원장
 
-## 2026-12-11 KST — 총괄 현재 상태 (이전 NEXT보다 우선)
+## 2026-12-11 KST — 신규 사용자 지시 (현행 정본)
+
+**STATUS: ACTIVE / ACTIVE_ASSIGNMENTS: 1 / ISSUE: [제어 #6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) / 진행률: 50%.**
+
+인수인계 현재 상태·모듈 검증 증거의 고착된 경고 개선. 첫 후보 [Draft #6738](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6738), 격리 브랜치 `codex/6737-handoff-health-evidence-20261211`, exact HEAD `d3ff327668b001de9509e470a569787e5eeb5423` (4파일 원격 일치). NEXT: 정확 HEAD 격리 Node/Windows PowerShell 회귀 및 CI → 기존 공식 설치/실운영 readback; 모듈 증거 계약 후속. #6568 기존 Cline 담당권 유지. 운영 변경 없음. 아래 IDLE 기록은 신규 배정 직전의 종료 증거로 보존한다. 과거 종료 임무 재개 금지.
+
+
+## 2026-12-11 KST — 신규 배정 직전 종결 기록 (역사 증거)
 
 **STATUS: IDLE / ACTIVE_ASSIGNMENTS: 0 / NEXT: NONE — 신규 사용자 지시 대기.**
 
@@ -31,7 +38,7 @@
 | W06 | UIUX 전문가 | codex/ui-improvements | 전체 UIUX 완료율 미산정; CNN 요청 범위 DONE (12/03) | [Main 종료계획](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/W06_EXECUTION_PLAN.md), [최종 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/W06_CNN_1MIN_INTRADAY_PROGRESS_LEDGER_20261124.md): 3단계 종료, 자연 관측 E2E 1/1. 기존 65%/0/1은 과거 상태. 해당 요청 재실행 없음. |
 | W07 | 독립 지원 | 고정 브랜치 없음 | 과제별 집계 | [기존 지원 결과](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6867573427). 현행 배정 미확인. 기능 완료율 분모 제외. |
 | W08 | 미확인 | 미확인 | UNASSIGNED_UNKNOWN | 공식 원본에서 별도 W08 미확인. 임의 배정 금지. |
-| COORD | 프로세스 총괄 | codex/controller-ops-lessons-20261105 | IDLE (2026-12-11; 독립 잔여 임무 0) | 상시 역할 유지, 신규 지시 대기. 기능 완료율 분모 제외. |
+| COORD | 프로세스 총괄 | codex/controller-ops-lessons-20261105 | ACTIVE (#6737; 신규 임무 1) | 상태·검증 증거 개선; 기능 완료율 분모 제외. |
 
 ## 집계 규칙
 - 확인된 최초 기능 분모 6. 관리상 종료 기록 4/6 (W01,W03,W04,W05); 운영 주 기능 완료 원장 확인 4/6 (W01,W03,W04,W05; W05 독립 전면 runtime 감사는 별도 미입증); W02 종료 미확정, W06 전체 미산정. 이 값은 프로젝트 수 기준이며 작업량 가중 전체 진척이 아니다. 사용자 기억 W01~W05 종료 가정은 5/6이지만 확정 수치와 분리.
