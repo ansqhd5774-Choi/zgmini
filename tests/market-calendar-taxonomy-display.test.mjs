@@ -75,3 +75,24 @@ test('unvalidated sector parameters reject the HTML request',()=>{
  const response=earningsDisplayResponse(snapshot,url,null,null,null,{},grades,taxonomy);
  assert.equal(response.status,400);
 });
+
+test('SEC fallback shares the display and filter contract without changing grades',async()=>{
+ const {buildSecCalendarTaxonomy}=await import('../lib/market-calendar-sec-taxonomy.mjs');
+ const {taxonomyOptions}=await import('../lib/market-calendar-taxonomy-public.mjs');
+ const sec=buildSecCalendarTaxonomy([{cik:'0000000001',document:{cik:1,tickers:['MISS'],exchanges:['NYSE'],sic:'5331',sicDescription:'Retail-Variety Stores'}},{cik:'0000000002',document:{cik:2,tickers:['NVDA'],exchanges:['Nasdaq'],sic:'3674',sicDescription:'Semiconductors & Related Devices'}}]);
+ const options=taxonomyOptions(taxonomy,sec);
+ assert.deepEqual(options.sectors['SEC SIC: Retail Trade'],['Retail-Variety Stores']);
+ assert.deepEqual(options.sectors.Technology,['Semiconductors']);
+ const result=earningsDisplayHtml(snapshot,{start,end,sector:'SEC SIC: Retail Trade',industry:'Retail-Variety Stores'},null,null,null,{},grades,taxonomy,sec);
+ assert.equal(result.count,1);
+ assert.match(result.html,/MISS/);
+ assert.match(result.html,/소매업 \(SEC\)/);
+ assert.match(result.html,/종합 소매점/);
+ assert.match(result.html,/SEC EDGAR \/ SIC/);
+ assert.doesNotMatch(result.html,/NVDA/);
+ const gradeFiltered=earningsDisplayHtml(snapshot,{start,end,importance:3},null,null,null,{},grades,taxonomy,sec);
+ assert.equal(gradeFiltered.count,2);
+ const onlySec=earningsDisplayHtml(snapshot,{start,end},null,null,null,{},grades,null,sec);
+ assert.match(onlySec.html,/SEC EDGAR \/ SIC/);
+ assert.ok(taxonomyOptions(null,sec));
+});
