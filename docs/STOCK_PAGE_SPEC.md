@@ -120,8 +120,8 @@ D244 8/8 (100%) is the eight-stage **financial-history common integration** scop
 Next existing A1–A9 work: (1) inventory technical daily-price collection/current rights and stored-data gaps, reuse #6391/#6392 and existing tests; (2) trace common technical calculation→approved projection→Writer→D1→SSR with IONQ only, keep rights-blocked outputs private; (3) trace SEC submissions/financial refresh provenance and retained normalized inputs without forced fetch; (4) finish other menu groups in existing specification, then A10 representative actual-company verification and scale simulation. These are handoff items, not completed or newly initiated tasks. No whole-branch main merge, no mass registration, no new recurring jobs.
 
 ## 현행 작업 — D245 (2026-12-11 KST)
-D244 8/8 완료 보존. D245 기술적 분석 공통화 5/7(71.43%), 전체 프로젝트 진행률 아님. [상세 조사 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/codex/stock-page-20261204/docs/STOCK_PAGE_COMMON_DEPENDENCY_AUDIT.md#d245--기술적-분석-공통화-착수-2026-12-11-kst).
-1) 기존 수집/저장/권리/구현 조사 DONE; 2) 보호 결과 거래일/최소창 대조 DONE; 3) 최신 저장분 및 raw SHA·공통 security identity 검증 DONE; 4) 기존 후보 계산 재사용 및 독립 검산 DONE; 5) 개별 출력 권리·비복원성 확인 DONE (private only); 6) 허용 범위 내 기존 Writer/D1/SSR 실제 연결 CONDITIONAL / PUBLIC_SCOPE_UNVERIFIED; 7) 최종 원장 PENDING.
+D244 8/8 완료 보존. D245 기술적 분석 공통화 6/7(85.71%), 공개 연결 1단계 보류, 전체 프로젝트 진행률 아님. [상세 조사 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/codex/stock-page-20261204/docs/STOCK_PAGE_COMMON_DEPENDENCY_AUDIT.md#d245--기술적-분석-공통화-착수-2026-12-11-kst).
+1) 기존 수집/저장/권리/구현 조사 DONE; 2) 보호 결과 거래일/최소창 대조 DONE; 3) 최신 저장분 및 raw SHA·공통 security identity 검증 DONE; 4) 기존 후보 계산 재사용 및 독립 검산 DONE; 5) 개별 출력 권리·비복원성 확인 DONE (private only); 6) 허용 범위 내 기존 Writer/D1/SSR 실제 연결 DEFERRED_RIGHTS_SCOPE; 7) 최종 원장 DONE (보류 범위 인계).
 #6392 보존 projection 257/257 유효, 2025-11-28~2026-12-07 독립 달력 집합 대조 누락/초과 0, 최소창 9/9. 최신 날짜/원본 parquet 재해시/실제 최신 계산값 미검증. #6391 receipt index 258건(11/19부터)이며 2025-11-20/21/24/25/26 누락 유지. D107 9/9·D111 33/33 기존 비공개 계산/모의 연결 증거 재사용(12/02). 공개 개별 출력 권리 미확정; private calculation allowed, no new public projection. 신규 공급자 호출·스케줄·DB schema·운영 쓰기·일괄 게시 없음. 다음 D245-3 기존 저장 자료와 기존 공통 reader/identity 경로를 사용하여 실제 최신 상태를 검증한다.
 
 D245-3 실행 접수: [#6742](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6742), source `314ced7cd06c4028bdbacfa9b07c4d3926d729a9`, 대상 2025-11-28~2026-12-09 기대 259 거래일, 공통 Reader/identity 재사용. 실제 실행 및 결과 회수 대기; D245 2/7 유지. 상세 감사 원장 Commit `fd068fe0a493609ebe0d9e5ff72f3e9b3474eb38`.
@@ -131,3 +131,10 @@ D245-3 [#6742](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6742#
 D245-4 [#6743](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6743#issuecomment-7598089690) 실제 PASS: 259/259 원본·projection, 9/9 지표 계산/독립 검산, 15/15 fixture, 기존 산식 유지, 비공개 결과만. D245 4/7(57.14%). D245-5 공개 출력 계약 및 권리 검토가 다음 단계이며 실제 공개·Writer 연결은 미완료. 감사 원장 Commit 7cd52d73ae6177abfe765956df4002a81712ac1c.
 
 D245-5 [#6745](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6745#issuecomment-7598312210) 실제 PASS: 23/23 출력 계약 시험, 30/30 합성 범주형 시계열 비교, 5-field 최소 표시 후보. 개별 종목 반복 공개 범위는 미확정, publicationAllowed=false. 단계 완료 5/7(71.43%)는 검토 완료이며 공개 승인/배포 완료 아님. D245-6 공개 연결 조건부; 비공개 연결 설계 및 독립 SEC 자료군 작업 가능. 권리 원장 Commit 47e949bbc3594501446beb3ab3ef191dd6405fb9, 감사 원장 Commit 7939861c3ef58d7de36451e59bb544c33c8f9360.
+
+## D245 — 2026-12-11 사용자 범위 결정
+사용자 지시: 비공개할 항목은 비공개하고, 공개할 수 있는 항목만 진행한다.
+- 공개 권리가 확인된 항목만 기존 운영 공개 경로에 연결한다. SEC 기반의 기존 승인 재무·공시 항목은 유지하고 독립적으로 개발한다.
+- MarketParquet 기술적 분석의 원가격, 정확한 RSI/SMA/거래량/수익률, 등락 방향 및 아직 권리·비복원성이 확정되지 않은 개별 종목 범주형 결과는 비공개 보존한다. 기존 #6743/#6745 검증 결과 재사용. 일반 유료 파생권을 무조건 금지로 재해석하지 않으며, 특정 출력이 실제 허용된 범위에 들어오는 경우에만 선별 연결한다. 현재 검증된 공개 기술 지표는 없으므로 비어 있는 기술적 분석용 D1 행/SSR/카드나 무의미한 메타데이터 공개를 새로 만들지 않는다.
+- 공개 불가/미확정 항목은 다른 메뉴·기업·공통 수집의 차단 조건으로 삼지 않는다. 동일 권리 검토 및 계산을 반복하지 않는다. 권리 미확정 상태를 임의의 공개 승인으로 승격하지 않는다.
+- D245-6의 실제 기술적 분석 공개 연결은 DEFERRED_RIGHTS_SCOPE (미완료, 후속 허용 항목에 한정). D245-7 최종 증거 및 인계 원장은 DONE. 기존 7단계 기준 6/7(85.71%) 완료, 1단계 보류; 전체 완료/배포 주장 금지. 비공개 계산 자동 운영 연결도 아직 미완료이며 별도 필요 범위에서 기존 경로 재사용. D244 완료 유지. 다음 독립 작업은 기존 SEC submissions/financial refresh 수집→보존→정규화→Writer 계보 및 실제 갱신 증거 확인. 기존 승인 범위만 사용하며 신규 수집·예약·DB schema·배포 없음.
