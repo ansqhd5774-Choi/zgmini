@@ -121,5 +121,7 @@ Next existing A1–A9 work: (1) inventory technical daily-price collection/curre
 
 ## 현행 작업 — D245 (2026-12-11 KST)
 D244 8/8 완료 보존. D245 기술적 분석 공통화 2/7(28.57%), 전체 프로젝트 진행률 아님. [상세 조사 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/codex/stock-page-20261204/docs/STOCK_PAGE_COMMON_DEPENDENCY_AUDIT.md#d245--기술적-분석-공통화-착수-2026-12-11-kst).
-1) 기존 수집/저장/권리/구현 조사 DONE; 2) 보호 결과 거래일/최소창 대조 DONE; 3) 최신 저장분 및 raw SHA·공통 security identity 검증 PENDING; 4) 기존 후보 계산 재사용 및 독립 검산 PENDING; 5) 개별 출력 권리·비복원성 확인 PENDING; 6) 허용 범위 내 기존 Writer/D1/SSR 실제 연결 PENDING; 7) 최종 원장 PENDING.
+1) 기존 수집/저장/권리/구현 조사 DONE; 2) 보호 결과 거래일/최소창 대조 DONE; 3) 최신 저장분 및 raw SHA·공통 security identity 검증 IN_PROGRESS; 4) 기존 후보 계산 재사용 및 독립 검산 PENDING; 5) 개별 출력 권리·비복원성 확인 PENDING; 6) 허용 범위 내 기존 Writer/D1/SSR 실제 연결 PENDING; 7) 최종 원장 PENDING.
 #6392 보존 projection 257/257 유효, 2025-11-28~2026-12-07 독립 달력 집합 대조 누락/초과 0, 최소창 9/9. 최신 날짜/원본 parquet 재해시/실제 최신 계산값 미검증. #6391 receipt index 258건(11/19부터)이며 2025-11-20/21/24/25/26 누락 유지. D107 9/9·D111 33/33 기존 비공개 계산/모의 연결 증거 재사용(12/02). 공개 개별 출력 권리 미확정; private calculation allowed, no new public projection. 신규 공급자 호출·스케줄·DB schema·운영 쓰기·일괄 게시 없음. 다음 D245-3 기존 저장 자료와 기존 공통 reader/identity 경로를 사용하여 실제 최신 상태를 검증한다.
+
+D245-3 실행 접수: [#6742](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6742), source `314ced7cd06c4028bdbacfa9b07c4d3926d729a9`, 대상 2025-11-28~2026-12-09 기대 259 거래일, 공통 Reader/identity 재사용. 실제 실행 및 결과 회수 대기; D245 2/7 유지. 상세 감사 원장 Commit `fd068fe0a493609ebe0d9e5ff72f3e9b3474eb38`.
