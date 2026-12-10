@@ -10,6 +10,7 @@ import {TREASURY_AUCTION_HISTORY_URL,fetchTreasuryAuctionHistoryPages} from '../
 import {TREASURY_DIRECT_HISTORY_URL,fetchTreasuryDirectAuctionHistory,parseTreasuryDirectAuctionRows} from '../../lib/treasury-auction-history-taws.mjs';
 import {parseTreasuryAuctionHistoryRows,mergeTreasuryHistoryEvents} from '../../lib/treasury-auction-history.mjs';
 import {TIC_RELEASE_DATES_URL,parseTicReleaseDatesHtml} from '../../lib/tic-calendar.mjs';
+import {planHistoricalReleaseTiming,replayHistoricalReleaseTiming} from './release-calendar-history-timing.mjs';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 import {collectEarningsApiLocal,collectEarningsApiForwardLocal} from './earnings-api-local.mjs';
@@ -513,7 +514,15 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
      treasuryHistoryFailureCode=diagnostic.body.code;
    }catch{}
   }
-  return {status:'CACHED',providerRequests:0,
+  // Use the existing release-calendar lease; do not reset the collection attempt.
+  let historicalTiming;
+  const historyLease=await locks.claim('release-calendar',now);
+  if(historyLease){
+   try{historicalTiming=await replayHistoricalReleaseTiming(db,store,{now});}
+   catch{historicalTiming={status:'HISTORY_REPLAY_FAILED',providerRequests:0};}
+   finally{await locks.finish('release-calendar',historyLease,now,'IDLE');}
+  }
+  return {status:'CACHED',providerRequests:0,...(historicalTiming?{historicalTiming}:{}),
    ...(treasuryFailureCode||treasuryHistoryFailureCode?
     {sources:{treasury:previous?.body?.sources?.treasury?.status}}:{}),
    ...(treasuryFailureCode?{treasuryFailureCode}:{}),
@@ -721,8 +730,14 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
     events.push(...(previous?.body?.events??[]).filter(e=>e.source===source));
    }
   }
-  const body={status:Object.values(sources).every(s=>s.status==='READY')?'READY':'PARTIAL',
+  let body={status:Object.values(sources).every(s=>s.status==='READY')?'READY':'PARTIAL',
    updatedAt:new Date(now).toISOString(),sources,events:events.sort((a,b)=>a.date.localeCompare(b.date))};
+  let historicalTiming;
+  try{
+   const planned=await planHistoricalReleaseTiming(db,body,{now});
+   const {body:recovered,...evidence}=planned;
+   body=recovered;historicalTiming=evidence;
+  }catch{historicalTiming={status:'HISTORY_REPLAY_FAILED'};}
   await store.writeOutput(key,body,now);
   // Only the affected optional 404 path incurs one bounded existing-output read.
   // Diagnostics never alter a collector result or block another job.
@@ -735,7 +750,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
   // The public output body and normal six-hour attempt time remain untouched.
   if(treasuryFailureCode)try{await store.writeInput(treasuryDiagnosticKey,
    {version:1,code:treasuryFailureCode},now);}catch{}
-  return {status:body.status,providerRequests:requests,
+  return {status:body.status,providerRequests:requests,historicalTiming,
    sources:Object.fromEntries(Object.entries(sources).map(([k,v])=>[k,v.status])),
    ...(treasuryFailureCode?{treasuryFailureCode}:{}),
    ...(treasuryHistoryFailureCode?{treasuryHistoryFailureCode}:{})};
