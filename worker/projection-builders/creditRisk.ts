@@ -1,22 +1,32 @@
+import {creditAnchoredHistory} from './credit-risk-stored-history.mjs';
 import {scoreCmdiComponentsR1} from "../../lib/diagnostic-layer/r1-diagnostic-pipeline.mjs";
 import {buildBondVolatilityR6} from "./liquidity-optimized-components.mjs";
 import {creditRiskDefense} from "../../lib/diagnostic-layer/model.mjs";
 import {enrichLiquidityDisplayRows,liquidityStoredScoreComparisons} from "./liquidity-stored-history.mjs";
 import {withVerifiedCurrentCreditPoint} from "./credit-current-score-anchor.mjs";
 
+import type {ObservationRow} from '../runtime-contracts';
+type CmdiInput={observationDate:string;hy:number|null;ig:number|null;market:number|null};
+type CmdiRow=ReturnType<typeof scoreCmdiComponentsR1>[number];
+type BondLeg=ReturnType<typeof buildBondVolatilityR6>['legs']['y2'][number];
+type ScoredRow={observationDate:string;score?:number|null};
+type PublicIndicator={id?:string;score?:unknown;value?:unknown;unit?:string|null;observationDate?:string|null;asOfDate?:string|null;source?:string|null};
+type PublicSnapshot={body?:{asOfDate?:string|null;domains?:{id:string;indicators?:PublicIndicator[]}[];diagnostics8?:{creditRiskDefense?:{status?:string;score?:unknown}|null}}};
+type ProjectionArgs={inputs?:{series?:Record<string,ObservationRow[]>;external?:{cmdiRows?:CmdiInput[]}};snapshot?:PublicSnapshot;publicSnapshot?:unknown;e1?:unknown;nowIso:string};
+
 const finite=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v);
 const validDate=(v:unknown):v is string=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
 
-function latest(rows:any[],asOf:string,field="score"){
- let best:any=null;
+function latest<T extends ScoredRow>(rows:T[],asOf:string){
+ let best:T|null=null;
  for(const row of rows??[]){
-  if(!validDate(row?.observationDate)||row.observationDate>asOf||!finite(row?.[field]))continue;
+  if(!validDate(row?.observationDate)||row.observationDate>asOf||!finite(row?.score))continue;
   if(!best||row.observationDate>best.observationDate)best=row;
  }
  return best;
 }
-function latestCredit(rows:any[],asOf:string){
- let best:any=null;
+function latestCredit(rows:CmdiRow[],asOf:string){
+ let best:CmdiRow|null=null;
  for(const row of rows??[]){
   if(!validDate(row?.observationDate)||row.observationDate>asOf)continue;
   if(![row?.hyCmdi,row?.igCmdi,row?.totalCmdi].every(finite))continue;
@@ -27,12 +37,12 @@ function latestCredit(rows:any[],asOf:string){
 function point(id:string,name:string,score:number|null,value:number|null,unit:string,observationDate:string|null,source:string){
  return {id,name,status:finite(score)?"READY":"PARTIAL",score:finite(score)?score:null,value:finite(value)?value:null,unit,observationDate:validDate(observationDate)?observationDate:null,source};
 }
-function findPublicIndicator(snapshot:any,id:string){
- const domain=(snapshot?.body?.domains??[]).find((d:any)=>d?.id==="credit");
- return (domain?.indicators??[]).find((x:any)=>x?.id===id)??null;
+function findPublicIndicator(snapshot:PublicSnapshot|undefined,id:string){
+ const domain=(snapshot?.body?.domains??[]).find(d=>d?.id==="credit");
+ return (domain?.indicators??[]).find(x=>x?.id===id)??null;
 }
 
-export function buildProjection({inputs,snapshot,publicSnapshot,e1,nowIso}:any){
+export function buildProjection({inputs,snapshot,nowIso}:ProjectionArgs){
  const body=snapshot?.body??{};
  const asOf=validDate(body?.asOfDate)?body.asOfDate:nowIso.slice(0,10);
  const series=inputs?.series??{},external=inputs?.external??{};
@@ -55,10 +65,10 @@ export function buildProjection({inputs,snapshot,publicSnapshot,e1,nowIso}:any){
  const cutoff=new Date(asOf+"T12:00:00Z");
  cutoff.setUTCDate(cutoff.getUTCDate()-365);
  const cutoffDate=cutoff.toISOString().slice(0,10);
- const trend=(cmdi??[]).filter((row:any)=>row.observationDate>=cutoffDate&&row.observationDate<=asOf).map((row:any)=>{
+ const trend=(cmdi??[]).filter(row=>row.observationDate>=cutoffDate&&row.observationDate<=asOf).map(row=>{
   const b=latest(bond.rows??[],row.observationDate);
   if(![row?.hyCmdi,row?.igCmdi,row?.totalCmdi,b?.score].every(finite))return null;
-  const r=creditRiskDefense({hyCmdi:row.hyCmdi,igCmdi:row.igCmdi,totalCmdi:row.totalCmdi,bondVolatility:b.score});
+  const r=creditRiskDefense({hyCmdi:row.hyCmdi,igCmdi:row.igCmdi,totalCmdi:row.totalCmdi,bondVolatility:b?.score??null});
   return r.status==="READY"&&finite(r.score)?{label:row.observationDate,value:r.score}:null;
  }).filter(Boolean);
 
@@ -69,7 +79,7 @@ export function buildProjection({inputs,snapshot,publicSnapshot,e1,nowIso}:any){
   {id:"bondVolatility",name:"채권 변동성",score:currentBond?.score??null,value:null,unit:"점",observationDate:currentBond?.observationDate??null,weight:0.20,source:"U.S. Treasury / Federal Reserve Board H.15"},
  ];
 
- const nfci:any=findPublicIndicator(snapshot,"credit-43")??{};
+ const nfci:PublicIndicator=findPublicIndicator(snapshot,"credit-43")??{};
  const y2=latest(bond.legs?.y2??[],asOf),y5=latest(bond.legs?.y5??[],asOf),y10=latest(bond.legs?.y10??[],asOf),y30=latest(bond.legs?.y30??[],asOf);
  const supplementals=[
   point("nfciCredit","NFCI Credit",finite(nfci?.score)?nfci.score:null,finite(nfci?.value)?nfci.value:null,nfci?.unit??"지수",nfci?.observationDate??nfci?.asOfDate??null,nfci?.source??"Chicago Fed / FRED"),
@@ -82,17 +92,20 @@ export function buildProjection({inputs,snapshot,publicSnapshot,e1,nowIso}:any){
  // These fields are additive presentation data drawn only from the saved input rows.
  // The existing R1 four-component credit score and published score are unchanged.
  const sources=[
-  [cmdi??[],(row:any)=>row.raw?.hy],
-  [cmdi??[],(row:any)=>row.raw?.ig],
-  [cmdi??[],(row:any)=>row.raw?.market],
-  [[],(row:any)=>null], // Aggregate bond row has no approved raw numerical display value.
-  [[],(row:any)=>null], // NFCI public snapshot does not supply a verified 1Y source series.
-  [bond.legs?.y2??[],(row:any)=>row.rv20],
-  [bond.legs?.y5??[],(row:any)=>row.rv20],
-  [bond.legs?.y10??[],(row:any)=>row.rv20],
-  [bond.legs?.y30??[],(row:any)=>row.rv20],
+  [cmdi??[],(row:CmdiRow)=>row.raw?.hy],
+  [cmdi??[],(row:CmdiRow)=>row.raw?.ig],
+  [cmdi??[],(row:CmdiRow)=>row.raw?.market],
+  [[],()=>null], // Aggregate bond row has no approved raw numerical display value.
+  [[],()=>null], // NFCI public snapshot does not supply a verified 1Y source series.
+  [bond.legs?.y2??[],(row:BondLeg)=>row.rv20],
+  [bond.legs?.y5??[],(row:BondLeg)=>row.rv20],
+  [bond.legs?.y10??[],(row:BondLeg)=>row.rv20],
+  [bond.legs?.y30??[],(row:BondLeg)=>row.rv20],
  ];
  const display=enrichLiquidityDisplayRows([...core,...supplementals],sources,asOf);
+ const bondHistory=creditAnchoredHistory(core[3],bond.rows??[],asOf,'SCORE');
+ Object.assign(display[3],bondHistory,{previousValue:null,previousObservationDate:null});
+ Object.assign(display[4],creditAnchoredHistory(supplementals[0],series.NFCICREDIT??[],asOf,'RAW'));
  const scoreMatch=score!==null&&recalculated?.status==="READY"&&finite(recalculated.score)&&Math.abs(score-recalculated.score)<1e-9;
  // Append only the verified published current score as an actual as-of snapshot.
  // Older stored observations, component weights and score calculation are unchanged.

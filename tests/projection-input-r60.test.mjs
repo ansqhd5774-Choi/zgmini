@@ -53,3 +53,14 @@ test('writer derives six slices from read-back and rejects changed authority',as
  const db=fakeDb(),writes=[];await writeProjectionMacroSlices({db,store:{writeInput:async(...args)=>writes.push(args)},storedAt:now});assert.equal(writes.length,6);assert(writes.every(([key,,at])=>key.startsWith('projection-macro:')&&at===now));
  await assert.rejects(()=>writeProjectionMacroSlices({db,store:{writeInput:()=>assert.fail()},storedAt:now+1}),/MACRO_READBACK_CHANGED/);
 });
+
+test('credit legacy slice missing NFCI uses one existing full macro read; new shape stays on slice',async()=>{
+ for(const oldShape of [true,false]){
+  const db=fakeDb({oldShape}),metadata=[];
+  await readStoredMarketInputsSelected(marketOperationalStore(db),['macro'],now,{projectionId:'creditRisk',onMetadata:x=>metadata.push(x)});
+  const reads=db.trace.filter(x=>x.sql.startsWith('SELECT body')&&x.args[0]==='macro:%');
+  assert.equal(reads.length,oldShape?1:0);
+  assert.equal(metadata[0].sourcePath,oldShape?'LEGACY_FULL_MACRO':'SLICE');
+  assert(db.trace.every(x=>x.sql.startsWith('SELECT')));
+ }
+});

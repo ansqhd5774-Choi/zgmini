@@ -195,6 +195,7 @@ export function buildTreasuryTenorVolatility(rows=[]){
   }));
 }
 
+/** @param {{y2?:import('../runtime-contracts').ObservationRow[],y5?:import('../runtime-contracts').ObservationRow[],y10?:import('../runtime-contracts').ObservationRow[],y30?:import('../runtime-contracts').ObservationRow[]}} [options] */
 export function buildBondVolatilityR6({y2=[],y5=[],y10=[],y30=[]}={}){
   const legs={
     y2:buildTreasuryTenorVolatility(y2),
