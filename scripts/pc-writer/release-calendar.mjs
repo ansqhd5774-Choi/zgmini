@@ -495,7 +495,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
   // The next Core cycle overwrites the PC-local last-run report. Preserve only
   // a bounded failure code for the same private six-hour collection attempt.
   let treasuryFailureCode=null,treasuryHistoryFailureCode=null;
-  if(previous?.storedAt===attempt.storedAt&&
+  if(Date.parse(previous?.body?.updatedAt??'')===attempt.storedAt&&
    ['SOURCE_FAILED','PARTIAL'].includes(previous?.body?.sources?.treasury?.status)){
    try{
     const diagnostic=await store.readInput(treasuryDiagnosticKey);
@@ -504,7 +504,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
      treasuryFailureCode=diagnostic.body.code;
    }catch{ /* A private diagnostic read cannot block regular collection. */ }
   }
-  if(previous?.storedAt===attempt.storedAt&&
+  if(Date.parse(previous?.body?.updatedAt??'')===attempt.storedAt&&
    ['PARTIAL','SOURCE_FAILED'].includes(previous?.body?.sources?.treasury?.status)){
    try{
     const diagnostic=await store.readInput(treasuryHistoryDiagnosticKey);
