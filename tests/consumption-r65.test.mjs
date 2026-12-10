@@ -125,3 +125,23 @@ test('#2168 actual monthly predecessor clips left edge without adding an observa
  const partial={...d,monthlyTrend:d.monthlyTrend.map(p=>p.date==='2025-10-01'?{...p,status:'PARTIAL',value:null}:p)};
  assert.equal(consumptionReadyDisplayWindow(partial,day,day).leftRenderPredecessor,null);
 });
+
+test('#2168 dashboard and detail share the R65 calendar with actual monthly history and daily endpoint',async()=>{
+ const x=fixture(),r=run(x),d={...projectConsumptionR5Public(r,x),id:'consumption',freshness:'STORED_MONTHLY_R65'};
+ const day='2026-10-31';
+ attachConsumptionDailyHistory(d,[],day,'2025-10-31');
+ d.monthlyTrend=[{date:'2025-10-01',value:32,status:'READY'},{date:'2025-11-01',value:40,status:'READY'},...d.monthlyTrend.filter(p=>p.date>'2025-11-01')];
+ const view=consumptionReadyDisplayWindow(d,day,day,'1Y');
+ assert.ok(view.points.length>3);
+ assert.ok(view.mini.path.startsWith('M6.000,'));
+ assert.ok(view.mini.path.includes('L214.000,'));
+ assert.equal(view.latestPoint.score,d.score);
+ assert.equal(view.latestPoint.date,day);
+ assert.equal(view.periods.year,null);
+ assert.ok(view.points.every(p=>p.date>='2025-10-31'));
+ const {readFile}=await import('node:fs/promises');
+ const dashboard=await readFile(new URL('../app/dashboard-ui.tsx',import.meta.url),'utf8');
+ assert.ok(dashboard.includes("consumptionDomain?.status==='READY'?consumptionReadyDisplayWindow:consumptionAcceptedDisplayWindow"));
+ assert.ok(dashboard.includes('calendarGeometry={calendar?.mini}'));
+ assert.ok(dashboard.includes("r55DomainIds[index]==='consumption'?consumptionCalendar:null"));
+});
