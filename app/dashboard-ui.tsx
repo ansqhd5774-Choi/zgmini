@@ -22,7 +22,7 @@ import {appendPublishedDomainCurrent,verifiedPublishedDomainCurrentR4} from '../
 import {inflationChartDisplay} from '../lib/economic-inflation-stored-display-r4.mjs';
 import {verifiedConsumptionGapDisplay,consumptionGapDisplayIndicators} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {useChartCalendarDay} from '../hooks/use-chart-calendar-day';
-import {consumptionAcceptedDisplayWindow} from '../lib/consumption-accepted-display-window.mjs';
+import {consumptionAcceptedDisplayWindow,consumptionReadyDisplayWindow} from '../lib/consumption-accepted-display-window.mjs';
 import {miniTrendGeometry,miniTrendLastPointMetadata} from '../lib/market-score/mini-trend-geometry.mjs';
 import {amplifyCompositeDisplayScore,amplifyCompositeDisplayTrend} from '../lib/market-score/composite-display-sensitivity-r1.mjs';
 import {mergeCompositeObservedDisplay} from '../lib/market-score/composite-observed-display-r1.mjs';
@@ -242,7 +242,11 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  })();
  const calendarDay=useChartCalendarDay();
  const consumptionDomain=market?.domains?.find(d=>d.id==='consumption');
- const consumptionCalendar=useMemo(()=>consumptionAcceptedDisplayWindow(consumptionDomain,consumptionDomain?.asOfDate,calendarDay??consumptionDomain?.asOfDate,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError)),[consumptionDomain,calendarDay,periodDays,marketError]);
+ const consumptionCalendar=useMemo(()=>{
+  const project=consumptionDomain?.status==='READY'?consumptionReadyDisplayWindow:consumptionAcceptedDisplayWindow;
+  const asOf=consumptionDomain?.asOfDate;
+  return project(consumptionDomain,asOf,calendarDay??asOf,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError));
+ },[consumptionDomain,calendarDay,periodDays,marketError]);
  const hasDatedHistory=overallTrend.length>1||Boolean(consumptionCalendar?.mini.retainedPath)||
   [verifiedOverallHistory,...(market?.domains??[]).map(d=>d.trend)].some(data=>marketTrendWindow(normalizeMarketTrendPointsR4(data,market?.updatedAt),365).length>1);
  // Independent diagnostic responses and arrow expiry do not change these histories.
@@ -344,7 +348,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
        const gap=r55DomainIds[index]==='consumption'?verifiedConsumptionGapDisplay(domain,domain?.asOfDate):null;
        const lastAccepted=gap?.lastAccepted??null;
        const displayScore=score??lastAccepted?.score??null;
-       const reconstructed=Boolean(gap)||(r55DomainIds[index]==='inflation'&&inflationChartDisplay(domain,domain?.asOfDate,score).reconstructed);
+       const reconstructed=Boolean(gap)||(r55DomainIds[index]==='consumption'&&Boolean(calendar)&&domain?.methodologyVersion==='CONSUMPTION_R65'&&calendar?.points.some(p=>p.date<(domain?.trend?.[0]?.date??'')))||(r55DomainIds[index]==='inflation'&&inflationChartDisplay(domain,domain?.asOfDate,score).reconstructed);
        const v9Breadth=r55DomainIds[index]==='breadth'&&domain?.methodologyVersion==='BREADTH_R10_V9_FIXED_5F_VALID_OBSERVATION_SHADOW';
        const v9Movement=v9Breadth&&typeof domain?.scoreChange==='number'&&Number.isFinite(domain.scoreChange)?domain.scoreChange:null;
        const breadthDelta=r55DomainIds[index]==='breadth'?breadthPreviousSessionDelta(domain?.trend):domainObservationDelta(domain?.trend,score,domain?.previousObservation);
@@ -389,7 +393,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
          </div>
          <div className="zg-r55-card-visual" title={reconstructed?'과거 재계산 · 당시 발표값 기준(PIT) 아님':undefined}>
           {trend.length>0||calendar?.mini.retainedPath
-           ?<CardTrend data={trend} calendarGeometry={calendar?.mini} label={reconstructed?m.label+' · 과거 재계산(PIT 아님)':m.label} color={displayScore===null?'#94a3b8':scoreColor(displayScore)} periodDays={domainChartDays} missingDates={r55DomainIds[index]==='consumption'?(gap?.trend??domain?.trend??[]).filter((point:MarketTrendPoint)=>point.value==null&&point.score==null).map((point:MarketTrendPoint)=>point.date??point.label??''):undefined}/>
+           ?<CardTrend data={trend} calendarGeometry={calendar?.mini} label={reconstructed?m.label+' · 과거 재계산(PIT 아님)':m.label} color={displayScore===null?'#94a3b8':scoreColor(displayScore)} periodDays={domainChartDays} missingDates={r55DomainIds[index]==='consumption'?(calendar?calendar.points.filter(p=>p.score===null).map(p=>p.date):(gap?.trend??domain?.trend??[]).filter((point:MarketTrendPoint)=>point.value==null&&point.score==null).map((point:MarketTrendPoint)=>point.date??point.label??'')):undefined}/>
            :<div className="zg-r55-card-spark-empty" aria-label={`${m.label} 추이 데이터 없음`}>—</div>}
          </div>
         </div>
