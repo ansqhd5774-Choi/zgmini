@@ -57,6 +57,7 @@ export type MarketFearGreedChartProps = {
   observedRanges?: MarketObservedRange[];
   timeAxis?: MarketChartTimeAxis;
   retentionSegments?: MarketRetentionSegment[];
+  leftRenderPredecessor?: MarketFearGreedChartValidPoint|null;
   calendarAxisInspection?: boolean;
   showLatestPointTouchTooltip?: boolean;
   showIsolatedPoints?: boolean;
