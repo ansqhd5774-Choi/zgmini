@@ -1,6 +1,12 @@
 # ZGMINI 통합 프로젝트 진행 원장
 
-## 2026-12-11 KST — 신규 사용자 지시 (현행 정본)
+## 2026-12-11 KST — 총괄 현재 상태 (현행 정본)
+
+**STATUS: IDLE / ACTIVE_ASSIGNMENTS: 0 / NEXT: NONE — 신규 사용자 지시 대기.**
+
+[#6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) 배정 범위 100% 완료. [최종 운영 수락 증거](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737#issuecomment-7598440515): R2 설치 및 실제 상태 행 검증 PASS, 운영 SHA256 `35f665f3fbc80bc685141b8e92ec2db4139c9419395ffd4f2daf01e35eda8e87`; 장애 0, 과거 장애 표시 0, 주의 3; history unchanged, Controller/Watchdog writes·재시작 0. A급 71/관측 66/과거 PASS 60/현행 PASS 2, 원장 1325/1325. #6739/#6741 closed/completed; #6738/#6740/#6744 merged. 기존 열린 모니터 창의 시각적 갱신, 현행 Cline 버전 및 개별 모듈 전수 검증은 미검증으로 보존. 신규 요청/재실행 없음, #6568 등 타 담당자 범위 유지.
+
+## #6737 최종 수락 직전 기록 (역사 증거)
 
 **STATUS: ACTIVE / ACTIVE_ASSIGNMENTS: 1 / ISSUE: [제어 #6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) / 진행률: 95%.**
 
@@ -38,7 +44,7 @@
 | W06 | UIUX 전문가 | codex/ui-improvements | 전체 UIUX 완료율 미산정; CNN 요청 범위 DONE (12/03) | [Main 종료계획](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/W06_EXECUTION_PLAN.md), [최종 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/W06_CNN_1MIN_INTRADAY_PROGRESS_LEDGER_20261124.md): 3단계 종료, 자연 관측 E2E 1/1. 기존 65%/0/1은 과거 상태. 해당 요청 재실행 없음. |
 | W07 | 독립 지원 | 고정 브랜치 없음 | 과제별 집계 | [기존 지원 결과](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6867573427). 현행 배정 미확인. 기능 완료율 분모 제외. |
 | W08 | 미확인 | 미확인 | UNASSIGNED_UNKNOWN | 공식 원본에서 별도 W08 미확인. 임의 배정 금지. |
-| COORD | 프로세스 총괄 | codex/controller-ops-lessons-20261105 | ACTIVE (#6737; 신규 임무 1) | 상태·검증 증거 개선; 기능 완료율 분모 제외. |
+| COORD | 프로세스 총괄 | codex/controller-ops-lessons-20261105 | IDLE (#6737 완료, 활성 임무 0) | 신규 지시 대기; 기능 완료율 분모 제외. |
 
 ## 집계 규칙
 - 확인된 최초 기능 분모 6. 관리상 종료 기록 4/6 (W01,W03,W04,W05); 운영 주 기능 완료 원장 확인 4/6 (W01,W03,W04,W05; W05 독립 전면 runtime 감사는 별도 미입증); W02 종료 미확정, W06 전체 미산정. 이 값은 프로젝트 수 기준이며 작업량 가중 전체 진척이 아니다. 사용자 기억 W01~W05 종료 가정은 5/6이지만 확정 수치와 분리.
