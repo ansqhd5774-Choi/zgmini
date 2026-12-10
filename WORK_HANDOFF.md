@@ -1,9 +1,25 @@
 # ZGMINI 프로세스 총괄 — 현행 작업 시작점
 
+## 2026-12-11 KST — 총괄 현재 상태 (이전 NEXT보다 우선)
+
+**STATUS: IDLE / ACTIVE_ASSIGNMENTS: 0 / NEXT: NONE — 신규 사용자 지시 대기.**
+
+사용자 지시에 따라 기존 임무의 종결 증거와 과거 원장을 대조했다. 현재 확인된 독립 잔여 임무는 0건이다. 신규 대화 시작 자체는 업무 배정이 아니며 인수 조사·과거 검증·새 계획·감시·CI·설치의 자동 개시 조건이 아니다.
+
+- [#526 R1](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/526), [#622 R2](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/622): 완료 100%.
+- [#434](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/434#issuecomment-6721166628): 2026-11-08 사용자 지시로 E: 신규 보고서 부재 검증 폐기(REMOVED_BY_USER). 실측 PASS를 소급 주장하지 않으며 재실행/감시 재개 금지.
+- [#4533](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4533#issuecomment-7287055175): 31/31 실패 분류 및 실제 Main OBSERVED_ONLY 영수증, 완료.
+- [#5248](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5248#issuecomment-7359669871): #5429 실제 복구 및 관련 Issue/PR 종결; #5363/#5365 원본 UNKNOWN 보존.
+- [#1837](https://github.com/ansqhd5774-Choi/zgmini/issues/1837): 2026-12-03 KST completed, 양대 Main 55/55 문서 readback 및 CI 4/4·3/3 완료.
+- [#350](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/350), [#1004](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1004), [#5363](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5363): closed/not_planned, 성공으로 소급 변경 금지. [#835](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/835), [#4135](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4135): closed/completed.
+
+[제어 #68](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68)은 공용 운영 대기열이며 총괄 개인의 미완료 임무가 아니다. [본체 #2028](https://github.com/ansqhd5774-Choi/zgmini/issues/2028)은 별도 `codex/controller-ops-chart-time-window-2028` 담당 경로의 Open 업무로 유지한다. W01~W08 원담당 상태·기능 완료율은 이 정정으로 변경하지 않는다. 과거 자동 집계/예방 개선 후보는 UNASSIGNED, 신규 지시 없이 착수하지 않는다. 역사상 진행률·미입증 사항·폐기된 실행 지시는 보존하되 현행 NEXT로 사용하지 않는다. 이 정정은 문서 상태만 변경하며 운영 효과나 새 기능 완료를 선언하지 않는다.
+
+
 2026-12-03 KST. 소속 `ansqhd5774-Choi/zgmini / codex/controller-ops-lessons-20261105`. [역할 정본](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/REPOSITORY_ROLES.md).
 
-## 현재 인수 업무
-- [#1837 양대 Main 지침 충돌·폐기 실행 지시 정리](https://github.com/ansqhd5774-Choi/zgmini/issues/1837): 7단계 문서 작업과 Main 검증 완료, 최종 Issue 종결 처리 대상. [본체 #1839](https://github.com/ansqhd5774-Choi/zgmini/pull/1839) `dc3867a0a57e5e3ca268b88472f0c30804d11e87`, [제어 #5478](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5478) `59292131bdcc39b46a906e5f1183b2d18e89bdbf` 병합 및 55개 문서 Main readback 검증 완료(54개 PR blob 일치, 제어 AGENTS 최신 추가분과 PR 변경 모두 보존). 문서 시나리오 12/12, 본체 최종 CI 4/4, 제어 3/3. 기존 운영·공급자·PC·예약·보안·DB 변경 없음. 같은 작업을 다시 시작하지 않는다.
+## 역사 기록 — 2026-12-03 인수 업무 (종결됨)
+- [#1837 양대 Main 지침 충돌·폐기 실행 지시 정리](https://github.com/ansqhd5774-Choi/zgmini/issues/1837): 7단계 문서 작업과 Main 검증 완료, 최종 Issue 종결 완료(2026-12-03 KST, closed/completed). [본체 #1839](https://github.com/ansqhd5774-Choi/zgmini/pull/1839) `dc3867a0a57e5e3ca268b88472f0c30804d11e87`, [제어 #5478](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5478) `59292131bdcc39b46a906e5f1183b2d18e89bdbf` 병합 및 55개 문서 Main readback 검증 완료(54개 PR blob 일치, 제어 AGENTS 최신 추가분과 PR 변경 모두 보존). 문서 시나리오 12/12, 본체 최종 CI 4/4, 제어 3/3. 기존 운영·공급자·PC·예약·보안·DB 변경 없음. 같은 작업을 다시 시작하지 않는다.
 - [통합 프로젝트 진행 원장](docs/PROJECT_PORTFOLIO_PROGRESS_LEDGER.md): 관리용 집계. 원담당의 현행 계획 및 실제 결과가 정본이며 집계 자체는 실행 명령이 아니다.
 
 ## 현재 적용하는 공통 정본
