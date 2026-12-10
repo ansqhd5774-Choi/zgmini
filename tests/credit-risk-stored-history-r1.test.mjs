@@ -40,3 +40,15 @@ test('existing credit slice includes stored NFCI without affecting other project
  assert.equal(Object.hasOwn(sliceProjectionMacro('creditRisk',{series:{DGS2:rows}}).series,'NFCICREDIT'),false);
  assert.equal(PROJECTION_MACRO_SERIES.liquidityCrisis.includes('NFCICREDIT'),false);
 });
+
+import {requiresCreditR2DisplayRefresh} from '../scripts/pc-writer/credit-r2-refresh.mjs';
+test('old display envelope refreshes once; explicit unavailable history does not cause repeat refresh',()=>{
+ const row=id=>({id,previousValue:null,previousObservationDate:null,trend:[]});
+ const p={status:'READY',methodologyVersion:'CREDIT_RISK_DIAGNOSTIC_R1',core:['hyCmdi','igCmdi','totalCmdi','bondVolatility'].map(row),supplementals:['nfciCredit','bond2y','bond5y','bond10y','bond30y'].map(row),scoreComparisons:{week:null,month:null,threeMonth:null,sixMonth:null,year:null}};
+ assert.equal(requiresCreditR2DisplayRefresh({payload:p}),true);
+ for(const status of ['READY','NOT_CONNECTED','SOURCE_MISMATCH']){
+  Object.assign(p.core[3],{historyKind:'SCORE',historyStatus:status});
+  Object.assign(p.supplementals[0],{historyKind:'RAW',historyStatus:status});
+  assert.equal(requiresCreditR2DisplayRefresh({payload:p}),false);
+ }
+});
