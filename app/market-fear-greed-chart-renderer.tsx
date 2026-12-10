@@ -61,6 +61,7 @@ export function MarketFearGreedChart({
   observedRanges = [],
   timeAxis,
   retentionSegments,
+  leftRenderPredecessor,
   calendarAxisInspection=false,
   showLatestPointTouchTooltip = false,
   showIsolatedPoints = false,
@@ -88,6 +89,7 @@ export function MarketFearGreedChart({
   observedRanges?: MarketObservedRange[];
   timeAxis?: MarketChartTimeAxis;
   retentionSegments?: MarketRetentionSegment[];
+  leftRenderPredecessor?: MarketFearGreedChartValidPoint|null;
   calendarAxisInspection?: boolean;
   showLatestPointTouchTooltip?: boolean;
   showIsolatedPoints?: boolean;
@@ -160,7 +162,15 @@ export function MarketFearGreedChart({
   const extrema=compact||!showExtrema?[]:chartExtrema(data.map(p=>({date:/^\d{8}$/.test(p.date)?`${p.date.slice(0,4)}-${p.date.slice(4,6)}-${p.date.slice(6,8)}`:p.date.slice(0,10),value:p.score})));
   const rangeByDate=new Map(observedRanges.map(row=>[row.date,row]));
   const chartX=(date:string)=>timeAxis?Date.parse(date):date;
-  const chartData=timeAxis?data.map(point=>({...point,chartTime:Date.parse(point.date)})):data;
+  // Only the Area geometry receives the original offscreen predecessor.
+  // Keep tooltip inspection, extrema and latest marker on the in-window data.
+  const predecessorAt=Date.parse(leftRenderPredecessor?.date??'');
+  const firstAt=Date.parse(data[0]?.date??'');
+  const renderData=timeAxis&&leftRenderPredecessor&&Number.isFinite(predecessorAt)&&
+    Number.isFinite(leftRenderPredecessor.score)&&leftRenderPredecessor.score>=0&&leftRenderPredecessor.score<=100&&
+    predecessorAt<timeAxis.domain[0]&&firstAt>timeAxis.domain[0]&&typeof data[0]?.score==='number'
+    ?[leftRenderPredecessor,...data]:data;
+  const chartData=timeAxis?renderData.map(point=>({...point,chartTime:Date.parse(point.date)})):data;
 
   if (!acceptedRetention.length&&(data.length === 0 || (!compact && !showIsolatedPoints && data.length === 1))) {
     return <div className="cnn-chart-empty"><CircleAlert size={18}/><span>{emptyLabel}</span></div>;
