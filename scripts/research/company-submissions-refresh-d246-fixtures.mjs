@@ -40,7 +40,7 @@ function env(initial=bytes(old()),validator=null){
  const args={identity,guard,store:m.store,now,fetchImpl:async(url,opts)=>{
   m.state.fetches++;m.url=url;m.opts=opts;return new Response(bytes(newer()),{headers:{etag:'"v2"'}});
  }};
- return {...m,args};
+ m.args=args;return m;
 }
 const unchanged=m=>m.current()?.sha256===hash(bytes(old()));
 const result=(name,passed)=>({name,passed:!!passed});
