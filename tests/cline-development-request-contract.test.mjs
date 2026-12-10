@@ -13,7 +13,8 @@ const APPROVED_SPEC = Object.freeze({
   instruction: 'test',
   sourceSha: '4000000000000000000000000000000000006568',
   requestId: 'pc-6568-r1',
-  issueNumber: 6568
+  issueNumber: 6568,
+  testProfile: 'node-focused'
 });
 
 const VALID_REQ = Object.freeze({
@@ -184,8 +185,8 @@ test('Reject: 허용 파일 개수 초과', () => {
   assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, spec), 'INVALID_SPEC');
 });
 
-test('Reject: instruction 크기 초과', () => {
-  assertRejected(validateDevelopmentRequest({ ...VALID_REQ, instruction: 'x'.repeat(4097) }, { ...APPROVED_SPEC }), 'INVALID_INSTRUCTION');
+test('Reject: instruction 크기 초과 (16,385 바이트)', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ, instruction: 'x'.repeat(16385) }, { ...APPROVED_SPEC }), 'INVALID_INSTRUCTION');
 });
 
 test('Reject: requestId 길이 초과', () => {
@@ -212,4 +213,114 @@ test('Reject: 필수 요청 필드 누락', () => {
   const req = { ...VALID_REQ };
   delete req.requestId;
   assertRejected(validateDevelopmentRequest(req, { ...APPROVED_SPEC }), 'MISSING_REQUIRED_FIELDS');
+});
+test('Accept: 다른 유효한 테스트 프로필 (unit-focused)', () => {
+  const res = validateDevelopmentRequest({ ...VALID_REQ, testProfile: 'unit-focused' }, { ...APPROVED_SPEC, testProfile: 'unit-focused' });
+  assert.equal(res.status, 'CONTRACT_VALID');
+  assert.equal(res.testProfile, 'unit-focused');
+});
+
+test('Reject: 승인 명세 testProfile 누락', () => {
+  const spec = { ...APPROVED_SPEC };
+  delete spec.testProfile;
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, spec), 'INVALID_SPEC');
+});
+
+test('Reject: 승인 명세 잘못된 testProfile', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, testProfile: 'bogus-profile' }), 'INVALID_SPEC');
+});
+
+test('Reject: 요청 testProfile이 승인 명세와 불일치', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ, testProfile: 'unit-focused' }, { ...APPROVED_SPEC }), 'TEST_PROFILE_NOT_APPROVED');
+});
+
+test('Reject: 단일 파일 대소문자 불일치', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ, allowedFiles: ['LIB/CLINE-DEVELOPMENT-REQUEST-CONTRACT.MJS'] }, { ...APPROVED_SPEC }), 'UNAPPROVED_FILE_ACCESS');
+});
+
+test('Reject: 승인 파일 목록 빈 배열', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, approvedAllowedFiles: Object.freeze([]) }), 'INVALID_SPEC');
+});
+
+test('Reject: 승인 파일 목록 동일 경로 중복', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, approvedAllowedFiles: Object.freeze(['lib/cline-development-request-contract.mjs', 'lib/cline-development-request-contract.mjs']) }), 'INVALID_SPEC');
+});
+
+test('Reject: 승인 파일 목록 대소문자 중복', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, approvedAllowedFiles: Object.freeze(['lib/x.mjs', 'LIB/X.MJS']) }), 'INVALID_SPEC');
+});
+
+test('Reject: 중간 경로 세그먼트 끝 공백', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, approvedAllowedFiles: Object.freeze(['lib/aux /file.mjs']) }), 'INVALID_SPEC');
+});
+
+test('Reject: 중간 경로 세그먼트 끝 마침표', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, approvedAllowedFiles: Object.freeze(['lib/aux./file.mjs']) }), 'INVALID_SPEC');
+});
+
+test('Reject: 중간 경로 세그먼트의 Windows 예약 이름', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, approvedAllowedFiles: Object.freeze(['CON/sub.mjs']) }), 'INVALID_SPEC');
+});
+
+test('Reject: 다중 확장자가 붙은 Windows 예약 이름', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, approvedAllowedFiles: Object.freeze(['NUL.tar.gz']) }), 'INVALID_SPEC');
+});
+
+test('Reject: Windows 금지 문자를 포함한 승인 경로', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, approvedAllowedFiles: Object.freeze(['lib/\u0001x.mjs']) }), 'INVALID_SPEC');
+});
+
+test('Reject: Git 메타데이터 경로 별칭', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, approvedAllowedFiles: Object.freeze(['lib/.git/config']) }), 'INVALID_SPEC');
+});
+
+test('Reject: codex/foo..bar', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, targetBranch: 'codex/foo..bar' }), 'INVALID_SPEC');
+});
+
+test('Reject: codex/foo.lock', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, targetBranch: 'codex/foo.lock' }), 'INVALID_SPEC');
+});
+
+test('Reject: codex/.hidden', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, targetBranch: 'codex/.hidden' }), 'INVALID_SPEC');
+});
+
+test('Reject: codex/foo.', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, targetBranch: 'codex/foo.' }), 'INVALID_SPEC');
+});
+
+test('Reject: 7자리 requestId', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, requestId: 'abcdefg' }), 'INVALID_SPEC');
+});
+
+test('Reject: 81자리 requestId', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ }, { ...APPROVED_SPEC, requestId: 'a'.repeat(81) }), 'INVALID_SPEC');
+});
+
+test('Accept: requestId 8자 정상 경계', () => {
+  const res = validateDevelopmentRequest({ ...VALID_REQ, requestId: 'abcdefgh' }, { ...APPROVED_SPEC, requestId: 'abcdefgh' });
+  assert.equal(res.status, 'CONTRACT_VALID');
+});
+
+test('Accept: instruction 16,384 UTF-8 바이트 경계', () => {
+  const instruction = 'x'.repeat(16384);
+  assert.equal(Buffer.byteLength(instruction, 'utf8'), 16384);
+  const res = validateDevelopmentRequest({ ...VALID_REQ, instruction }, { ...APPROVED_SPEC, instruction });
+  assert.equal(res.status, 'CONTRACT_VALID');
+});
+
+test('Reject: instruction 16,385 UTF-8 바이트 거부', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ, instruction: 'x'.repeat(16385) }, { ...APPROVED_SPEC }), 'INVALID_INSTRUCTION');
+});
+
+test('Accept: UTF-8 멀티바이트 16,384 바이트 정상', () => {
+  const instruction = '가'.repeat(5461) + 'x';
+  assert.equal(Buffer.byteLength(instruction, 'utf8'), 16384);
+  const res = validateDevelopmentRequest({ ...VALID_REQ, instruction }, { ...APPROVED_SPEC, instruction });
+  assert.equal(res.status, 'CONTRACT_VALID');
+});
+
+test('Reject: UTF-8 멀티바이트 16,384 바이트 초과', () => {
+  assertRejected(validateDevelopmentRequest({ ...VALID_REQ, instruction: '가'.repeat(5462) }, { ...APPROVED_SPEC }), 'INVALID_INSTRUCTION');
 });
