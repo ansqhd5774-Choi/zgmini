@@ -43,9 +43,9 @@ test('release time is not inferred for unknown high-importance official entries'
  const feed={...calendar,events:[{id:'bea-other',date:'2026-10-30',title:'Personal Consumption Expenditures by State',source:'bea',sourceUrl:'https://www.bea.gov/news/schedule'}]};
  const [row]=marketCalendarBannerRows(now,feed);assert.equal(row.at,null);assert.equal(row.date,'2026-10-30');
 });
-test('unknown earnings time remains untimed and elapsed market anchor is excluded',()=>{
+test('unknown earnings time remains untimed and elapsed market anchor is retained',()=>{
  const rows=earningsBannerRows(html([{ticker:'MSFT',marketSession:'unknown'},{ticker:'AMZN',marketSession:'before_market'}]),Date.parse('2026-10-29T14:00:00Z'));
- assert.equal(rows.length,1);assert.equal(rows[0].ticker,'MSFT');assert.equal(rows[0].at,null);
+ assert.equal(rows.length,2);assert.ok(rows.every(r=>r.at===null));assert.ok(rows.some(r=>r.ticker==='AMZN'));
 });
 test('stale source and absent earnings do not activate snapshot fallback companies',()=>{
  const feed={...calendar,sources:{bls:{status:'SOURCE_FAILED'},bea:{status:'READY',checkedAt:'2026-10-20T00:00:00Z'}}};
@@ -284,4 +284,23 @@ test('official BEA ICS release instant survives projection and banner; uncertain
  }
  assert.equal(Object.hasOwn(parseReleaseCalendar(text.replace('20261210T133000Z','20261210'),'bea')[0],'releaseAt'),false);
  assert.equal(marketCalendarBannerRows(Date.parse(event.releaseAt),{sources:{bea:{status:'READY',checkedAt:new Date(at).toISOString()}},events:[event]}).some(x=>x.key.includes(event.id)),false);
+});
+
+test('issuer timing is date-specific; presentation is not a release and call is never the release clock',async()=>{
+ const {officialEarningsTiming}=await import('../lib/market-calendar-issuer-timing.mjs');
+ const header='<div class="mc-week mc-vendor-week"><strong>2026-12-17 · 기업 실적</strong></div>';
+ const article=(ticker,session)=>'<article class="mc-row mc-vendor-row" data-search="'+ticker.toLowerCase()+' sample"><div class=mc-importance aria-label="시총 기준 중요도 별 3개" title="시총 중요도 · 2026-11-03 기준 · ★★★ 50B USD 이상 · ★★ 20B USD 이상">★★★</div><div class=mc-event><span>Sample ('+ticker+')</span></div><time class=mc-time>'+session+'</time></article>';
+ const before=Date.parse('2026-12-17T12:00:00Z');
+ const rows=earningsBannerRows(header+article('FDS','장전')+article('MU','장후'),before);
+ const fds=rows.find(r=>r.ticker==='FDS'),mu=rows.find(r=>r.ticker==='MU');
+ assert.equal(fds.at,'2026-12-17T13:30:00.000Z');
+ assert.equal(fds.timeKind,'presentation');
+ assert.equal(fds.estimated,false);
+ assert.equal(officialEarningsTiming('FDS','2026-12-17').releaseAt,null);
+ assert.equal(mu.at,'2026-12-17T21:00:00.000Z');
+ assert.equal(mu.estimated,true);
+ assert.notEqual(mu.at,officialEarningsTiming('MU','2026-12-17').callAt);
+ assert.equal(officialEarningsTiming('MU','2026-12-23'),null);
+ const after=earningsBannerRows(header+article('MU','장후'),Date.parse('2026-12-17T21:15:00Z'));
+ assert.equal(after.length,1);assert.equal(after[0].at,null);
 });

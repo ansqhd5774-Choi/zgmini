@@ -70,7 +70,7 @@ test('earnings market-cap threshold is exactly 300 billion USD',()=>{
 });
 test('estimate labels distinguish before-open from after-close reference',()=>{
  assert.match(file,/session==='beforeOpen'/);
- assert.match(file,/<ScheduleDate at=\{item\.at\} date=\{item\.date\} estimated=\{item\.estimated\} session=\{item\.session\}\/>/);
+ assert.match(file,/<ScheduleDate at=\{item\.at\} date=\{item\.date\} estimated=\{item\.estimated\} session=\{item\.session\} timeKind=\{item\.timeKind\}\/>/);
  assert.match(file,/정규장 개장 09:30 ET 기준 예상 시각/);
  assert.match(file,/정규장 마감 16:00 ET 기준 예상 시각/);
  assert.match(css,/\.zg-schedule-ticker-fallback\{display:inline-flex;flex:none/);
@@ -139,4 +139,9 @@ test('countdown highlights only day digits at D-2 D-1 and D-0',()=>{
   assert.ok(css.includes('.zg-fomc-clock.zg-fomc-day-'+day+' .zg-fomc-clock-inner>.zg-fomc-pair:first-child .zg-fomc-digit{color:'));
  }
  assert.match(css,/\.zg-schedule-item\{height:37px;min-height:37px;max-height:37px/);
+});
+
+test('official presentation timing is separately labeled in the countdown',()=>{
+ assert.match(file,/공식 발표자료 공개 예정 시각/);
+ assert.match(file,/자료 공개/);
 });
