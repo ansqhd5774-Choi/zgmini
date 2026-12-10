@@ -108,3 +108,20 @@ test('PC Writer attaches consumption history before local write',async()=>{
  assert.ok(src.includes('attachConsumptionDailyHistory(consumption,storedHistory'));
  assert.ok(src.indexOf('attachConsumptionDailyHistory(consumption,storedHistory')<src.indexOf('await marketOperationalStore(core).writeScore(body,now)'));
 });
+
+test('#2168 actual monthly predecessor clips left edge without adding an observation',()=>{
+ const x=fixture(),r=run(x),d={...projectConsumptionR5Public(r,x),id:'consumption',freshness:'STORED_MONTHLY_R65'};
+ const day='2026-10-31';
+ attachConsumptionDailyHistory(d,[],day,'2025-10-31');
+ d.monthlyTrend=[{date:'2025-10-01',value:32,status:'READY'},{date:'2025-11-01',value:40,status:'READY'},...d.monthlyTrend.filter(p=>p.date>'2025-11-01')];
+ const view=consumptionReadyDisplayWindow(d,day,day);
+ assert.deepEqual(view.leftRenderPredecessor,{date:'2025-10-01',score:32});
+ assert.ok(view.points.every(p=>p.date>='2025-10-31'));
+ assert.equal(view.latestPoint.date,day);
+ assert.equal(view.periods.year,null);
+ assert.equal(view.retentionSegments.length,0);
+ const missing={...d,monthlyTrend:d.monthlyTrend.filter(p=>p.date!=='2025-11-01')};
+ assert.equal(consumptionReadyDisplayWindow(missing,day,day).leftRenderPredecessor,null);
+ const partial={...d,monthlyTrend:d.monthlyTrend.map(p=>p.date==='2025-10-01'?{...p,status:'PARTIAL',value:null}:p)};
+ assert.equal(consumptionReadyDisplayWindow(partial,day,day).leftRenderPredecessor,null);
+});
