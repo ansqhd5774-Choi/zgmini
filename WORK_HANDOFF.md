@@ -1,6 +1,12 @@
 # ZGMINI 프로세스 총괄 — 현행 작업 시작점
 
-## 2026-12-11 KST — 신규 사용자 지시 (현행 정본)
+## 2026-12-11 KST — 총괄 현재 상태 (현행 정본)
+
+**STATUS: IDLE / ACTIVE_ASSIGNMENTS: 0 / NEXT: NONE — 신규 사용자 지시 대기.**
+
+[#6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) 배정 범위 100% 완료. [최종 운영 수락 증거](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737#issuecomment-7598440515): R2 설치 및 실제 상태 행 검증 PASS, 운영 SHA256 `35f665f3fbc80bc685141b8e92ec2db4139c9419395ffd4f2daf01e35eda8e87`; 장애 0, 과거 장애 표시 0, 주의 3; history unchanged, Controller/Watchdog writes·재시작 0. A급 71/관측 66/과거 PASS 60/현행 PASS 2, 원장 1325/1325. #6739/#6741 closed/completed; #6738/#6740/#6744 merged. 기존 열린 모니터 창의 시각적 갱신, 현행 Cline 버전 및 개별 모듈 전수 검증은 미검증으로 보존. 신규 요청/재실행 없음, #6568 등 타 담당자 범위 유지.
+
+## #6737 최종 수락 직전 기록 (역사 증거)
 
 **STATUS: ACTIVE / ACTIVE_ASSIGNMENTS: 1 / ISSUE: [제어 #6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) / 진행률: 95%.**
 
