@@ -1,4 +1,20 @@
 # ZGMINI 통합 프로젝트 진행 원장
+
+## 2026-12-11 KST — 총괄 현재 상태 (이전 NEXT보다 우선)
+
+**STATUS: IDLE / ACTIVE_ASSIGNMENTS: 0 / NEXT: NONE — 신규 사용자 지시 대기.**
+
+사용자 지시에 따라 기존 임무의 종결 증거와 과거 원장을 대조했다. 현재 확인된 독립 잔여 임무는 0건이다. 신규 대화 시작 자체는 업무 배정이 아니며 인수 조사·과거 검증·새 계획·감시·CI·설치의 자동 개시 조건이 아니다.
+
+- [#526 R1](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/526), [#622 R2](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/622): 완료 100%.
+- [#434](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/434#issuecomment-6721166628): 2026-11-08 사용자 지시로 E: 신규 보고서 부재 검증 폐기(REMOVED_BY_USER). 실측 PASS를 소급 주장하지 않으며 재실행/감시 재개 금지.
+- [#4533](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4533#issuecomment-7287055175): 31/31 실패 분류 및 실제 Main OBSERVED_ONLY 영수증, 완료.
+- [#5248](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5248#issuecomment-7359669871): #5429 실제 복구 및 관련 Issue/PR 종결; #5363/#5365 원본 UNKNOWN 보존.
+- [#1837](https://github.com/ansqhd5774-Choi/zgmini/issues/1837): 2026-12-03 KST completed, 양대 Main 55/55 문서 readback 및 CI 4/4·3/3 완료.
+- [#350](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/350), [#1004](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1004), [#5363](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5363): closed/not_planned, 성공으로 소급 변경 금지. [#835](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/835), [#4135](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4135): closed/completed.
+
+[제어 #68](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68)은 공용 운영 대기열이며 총괄 개인의 미완료 임무가 아니다. [본체 #2028](https://github.com/ansqhd5774-Choi/zgmini/issues/2028)은 별도 `codex/controller-ops-chart-time-window-2028` 담당 경로의 Open 업무로 유지한다. W01~W08 원담당 상태·기능 완료율은 이 정정으로 변경하지 않는다. 과거 자동 집계/예방 개선 후보는 UNASSIGNED, 신규 지시 없이 착수하지 않는다. 역사상 진행률·미입증 사항·폐기된 실행 지시는 보존하되 현행 NEXT로 사용하지 않는다. 이 정정은 문서 상태만 변경하며 운영 효과나 새 기능 완료를 선언하지 않는다.
+
 기준일: 2026-12-03 KST. 소유자: 프로세스 총괄. 본 문서는 읽기 전용 상태 집계의 관리 기록이며 신규 실행/승인/CI Gate가 아니다.
 
 ## 역할 및 범위
@@ -15,7 +31,7 @@
 | W06 | UIUX 전문가 | codex/ui-improvements | 전체 UIUX 완료율 미산정; CNN 요청 범위 DONE (12/03) | [Main 종료계획](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/W06_EXECUTION_PLAN.md), [최종 원장](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/W06_CNN_1MIN_INTRADAY_PROGRESS_LEDGER_20261124.md): 3단계 종료, 자연 관측 E2E 1/1. 기존 65%/0/1은 과거 상태. 해당 요청 재실행 없음. |
 | W07 | 독립 지원 | 고정 브랜치 없음 | 과제별 집계 | [기존 지원 결과](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6867573427). 현행 배정 미확인. 기능 완료율 분모 제외. |
 | W08 | 미확인 | 미확인 | UNASSIGNED_UNKNOWN | 공식 원본에서 별도 W08 미확인. 임의 배정 금지. |
-| COORD | 프로세스 총괄 | codex/controller-ops-lessons-20261105 | 지속 관리 | 공통 병목/역할 조정. 기능 완료율 분모 제외. |
+| COORD | 프로세스 총괄 | codex/controller-ops-lessons-20261105 | IDLE (2026-12-11; 독립 잔여 임무 0) | 상시 역할 유지, 신규 지시 대기. 기능 완료율 분모 제외. |
 
 ## 집계 규칙
 - 확인된 최초 기능 분모 6. 관리상 종료 기록 4/6 (W01,W03,W04,W05); 운영 주 기능 완료 원장 확인 4/6 (W01,W03,W04,W05; W05 독립 전면 runtime 감사는 별도 미입증); W02 종료 미확정, W06 전체 미산정. 이 값은 프로젝트 수 기준이며 작업량 가중 전체 진척이 아니다. 사용자 기억 W01~W05 종료 가정은 5/6이지만 확정 수치와 분리.
@@ -24,7 +40,7 @@
 - 변경 발생 시 기존 원장/Issue/PR/결과를 읽어 해당 행만 갱신. 별도 필수 CI, 신규 예약, Runner, 운영 설치, 자동 Issue 종료 없음. 문서만으로 운영 진행률 증가 금지.
 - 향후 읽기 자동화는 기존 Queue Board 및 결과 영수증/원장 경로의 재사용 가능성부터 확인. 자동 집계는 현재 미구현이며 본 문서가 새 실행 시스템을 만들지 않는다.
 
-## 다음 작업
+## 역사적 다음 작업 (2026-12-03 기준; 현행 실행 지시 아님)
 1. W02 전체 최종 종료 선언만 확인. W05 주 기능 5/5 증거 확보 완료; 선택적 감사 재개 금지.
 2. W06 CNN 요청 범위 종료 확인; 추가 검증/재실행 금지. 전체 UIUX는 미산정. W01 신규 산식은 기존 완료 범위와 별개로 원담당 원장에서 관리.
 3. W07 현행 할당 또는 후속 W08 공식 분장 발견 때만 갱신.
@@ -36,7 +52,7 @@
 - W02 [#835/7172274988](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/835#issuecomment-7172274988): 11월 ER1 로컬→D1 per-key hash 동일, #1419 PASS, 원본 종료. [#835/6905034858](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/835#issuecomment-6905034858): R44 결측 283/283 원인 확정. [#1004/7172443213](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1004#issuecomment-7172443213): Treasury 365일 감사 충족, 공개 API 396행/UI 387행; 선택적 2027 동일시점 PC/D1 해시 미입증 감사 not_planned 종료. [#68/6892416670](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6892416670): NASS 48건 5/5. [#68/6892791419](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6892791419): 기존 전체 95%/100%는 철회 또는 산정 보류. [#835/7172274988](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/835#issuecomment-7172274988)의 #155/#173/#474 별도 과제 상태는 이 회차에서 재판정하지 않는다. 사용자 기억상 종료를 유지 기록하되 공식 전체 종료 미확정. 기존 성공 재실행 없음.
 - W05 [#68/7132305927](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-7132305927): 주 기능 5/5 DONE, #3324/#3325 읽기 전용 PASS. [#3282/7129151468](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/3282#issuecomment-7129151468): 구조 5/5이나 STATE_UNKNOWN, not_planned 종결. [#3306/7128554019](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/3306#issuecomment-7128554019): CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED PASS. #3324 전체 inventory, #3325 동일 주기 계보는 별도 미입증으로 원본 유지. 주 기능 종료를 취소하거나 과거 요청을 재실행하지 않는다.
 
-## 읽기 전용 자동 집계 재사용 검토
+## 역사적 자동 집계 검토 (UNASSIGNED; 신규 지시 없이 착수 금지)
 - [queue-board.mjs](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/agent-handoff/queue-board.mjs)의 compileQueueBoard/renderBoardMarkdown은 인증된 handoff 사건을 위한 집계로 전체 기능 완료율 판단기가 아니다.
 - [queue-board-runner.mjs](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/agent-handoff/queue-board-runner.mjs)의 pages/mapBounded/collectBoard와 Job Summary 출력은 기존 조회/표시 방식의 재사용 후보. MAX_BOARD_ISSUES=1000은 해당 board 범위 한도이며 프로젝트 분모가 아니다.
 - [기존 workflow](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/.github/workflows/agent-handoff-queue-board.yml)는 contents:read/issues:read. 프로젝트 원장 조회에 별도 저장소 권한 확대가 필요할 수 있으므로 이를 기존 handoff 필수 실행 단계에 연결하지 않는다.
