@@ -3,7 +3,7 @@ import {parseReleaseCalendar,parseBlsAnnualCalendar,RELEASE_SOURCES} from '../..
 export function historicalReleaseTiming(body,raw,today){
  if(!Array.isArray(body?.events)||!Array.isArray(raw)||!/^20\d\d-\d\d-\d\d$/.test(today))throw Error('HISTORY_TIMING_INPUT_INVALID');
  const key=e=>[e.source,e.id,e.date].join('|');
- const times=new Map();let parseFailures=0;
+ const times=new Map(),parsedInputs=new Map();let parseFailures=0;
  for(const row of raw){
   try{
    const b=JSON.parse(row.body),annual=/^release-calendar:bls:annual:(20\d\d)$/.exec(row.feed_key);
@@ -11,6 +11,10 @@ export function historicalReleaseTiming(body,raw,today){
    if(!source)throw Error('HISTORY_SOURCE_INVALID');
    const expected=annual?'https://www.bls.gov/schedule/'+annual[1]+'/home.htm':RELEASE_SOURCES[source].url;
    if(b.sourceUrl!==expected||typeof b.text!=='string'||b.text.length>1000000)throw Error('HISTORY_ORIGIN_INVALID');
+   // Identical dated/current source snapshots require only one parse.
+   const identity=row.feed_key+'\\n'+b.text;
+   if(parsedInputs.has(identity))continue;
+   parsedInputs.set(identity,true);
    const parsed=annual?parseBlsAnnualCalendar(b.text,Number(annual[1])):parseReleaseCalendar(b.text,source);
    for(const e of parsed){
     if(e.date>=today||!e.releaseAt)continue;
