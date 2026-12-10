@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {DecemberEventsFromSaved,buildDecemberDisplay,syncDecemberD1,resolveApprovedProjectSource} from '../scripts/pc-writer/market-calendar-dec31-publish.mjs';
 import {withDec2026Display,validDec2026Display} from '../lib/market-calendar-dec2026-display.mjs';
-import {earningsDisplayHtml,earningsDisplayResponse} from '../lib/earnings-api-display.mjs';
+import {earningsDisplayHtml,earningsDisplayResponse,earningsDisplaySnapshot} from '../lib/earnings-api-display.mjs';
 import {ER1_METHOD} from '../lib/market-calendar-er1-earnings-score.mjs';
 
 const groups={
@@ -85,4 +85,28 @@ test('operating source fallback verifies exact PC-evidenced path, SHA and clean 
   assert.throws(()=>check('b'.repeat(40)),/DEC31_PUBLISH_PROJECT_SOURCE_OR_DIRTY_STOP/);
   assert.throws(()=>check(sha,()=> ' M local-cycle.mjs'),/DEC31_PUBLISH_PROJECT_SOURCE_OR_DIRTY_STOP/);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('complete newer rolling coverage suppresses stale December dates, including empty days',()=>{
+ const monthly=buildDecemberDisplay([
+  {date:'2026-12-23',ticker:'MU',company:'Micron',marketSession:'unknown',time:null,verification:'VENDOR_UNVERIFIED',source:'earnings-api'},
+  {date:'2026-12-29',ticker:'OTHER',company:'Other',marketSession:'unknown',time:null,verification:'VENDOR_UNVERIFIED',source:'earnings-api'}
+ ],'2026-11-04T03:00:00Z');
+ const coveredDays=Array.from({length:14},(_,i)=>'2026-12-'+String(i+10).padStart(2,'0'));
+ const rolling=earningsDisplaySnapshot({status:'READY_PRIVATE',scope:'PC_PRIVATE',publicDisplay:false,redistribution:false,
+  publicationStatus:'HELD_UNCONFIRMED',checkedAt:'2026-12-10T05:21:58.745Z',coveredDays,recordCount:1,priorityCount:0,
+  events:[{date:'2026-12-17',ticker:'MU',company:'Micron',marketSession:'after_market',time:null,verification:'VENDOR_UNVERIFIED',source:'earnings-api'}]});
+ const merged=withDec2026Display(rolling,monthly);
+ assert.equal(merged.byDay['2026-12-17'].length,1);
+ assert.deepEqual(merged.byDay['2026-12-23'],[]);
+ assert.equal(merged.byDay['2026-12-29'].length,1);
+ assert.equal(merged.recordCount,2);
+ assert.equal(monthly.byDay['2026-12-23'].length,1);
+ // Older and structurally incomplete snapshots cannot suppress archived rows.
+ assert.equal(withDec2026Display({...rolling,checkedAt:'2026-11-01T00:00:00Z'},monthly).byDay['2026-12-23'].length,1);
+ assert.equal(withDec2026Display({...rolling,recordCount:2},monthly).byDay['2026-12-23'].length,1);
+ // November composition expands coverage; only the original rolling input is trusted.
+ const composed={...rolling,coveredDays:['2026-11-30',...coveredDays],byDay:{'2026-11-30':[],...rolling.byDay}};
+ assert.equal(withDec2026Display(composed,monthly).byDay['2026-12-23'].length,1);
+ assert.deepEqual(withDec2026Display(composed,monthly,rolling).byDay['2026-12-23'],[]);
 });
