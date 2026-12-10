@@ -1,3 +1,4 @@
+import {SEC_CALENDAR_TAXONOMY_KEY} from '../../../lib/market-calendar-sec-taxonomy.mjs';
 import {env} from 'cloudflare:workers';
 import {publicFeedStore} from '../../../worker/public-feed-store.mjs';
 import {earningsDisplayResponse,EARNINGS_API_DISPLAY_KEY} from '../../../lib/earnings-api-display.mjs';
@@ -30,6 +31,8 @@ export async function GET(request:Request){
  // Read only an already-published, independently validated classification output.
  let taxonomy=null;
  try{taxonomy=(await store.readOutput(MARKET_CALENDAR_TAXONOMY_KEY))?.body??null;}catch{}
+ let secTaxonomy=null;
+ try{secTaxonomy=(await store.readOutput(SEC_CALENDAR_TAXONOMY_KEY))?.body??null;}catch{}
  const display=withDec2026Display(withNov2026Display(snapshot,novemberH1,novemberH2),december,snapshot);
  // Use only the months present in a stored public calendar projection. Visitor
  // query parameters never cause arbitrary D1-key or vendor lookups.
@@ -53,5 +56,5 @@ export async function GET(request:Request){
   }
   return [month,[current,...vintages].filter(Boolean)] as const;
  })));
- return earningsDisplayResponse(display,request.url,er1,decemberER1,novemberER1,monthlyER1,marketCapR44,taxonomy);
+ return earningsDisplayResponse(display,request.url,er1,decemberER1,novemberER1,monthlyER1,marketCapR44,taxonomy,secTaxonomy);
 }
