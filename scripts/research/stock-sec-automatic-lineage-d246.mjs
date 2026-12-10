@@ -43,7 +43,7 @@ export function inspectStockSecAutomaticLineage(base){
  };
  const cycle=get('local-earnings-r5-official-refresh-cycle-last-run.json',v=>({...receipt(v),lastAttemptKstDate:day(v.lastAttemptKstDate),attemptAt:iso(v.attemptAt),updatedSec:Array.isArray(v.updatedSources)?v.updatedSources.includes('sec'):null,updater:receipt(v.updater)}));
  const refresh=get('local-earnings-r5-official-refresh-last-run.json',receipt);
- out.refresh={cycle,standalone:refresh,updaterMatch:!!cycle&&!!refresh&&cycle.updater.at===refresh.at&&JSON.stringify(cycle.updater.sec)===JSON.stringify(refresh.sec),attemptIsRetained:!!cycle&&cycle.status!=='COMPLETE'&&cycle.status!=='PARTIAL'&&cycle.status!=='FAILED'};
+ out.refresh={cycle,standalone:refresh,updaterMatch:!!cycle?.updater?.at&&!!refresh?.at&&cycle.updater.at===refresh.at&&JSON.stringify(cycle.updater.sec)===JSON.stringify(refresh.sec),attemptIsRetained:!!cycle&&['BEFORE_KST_18','ALREADY_ATTEMPTED_KST_DATE'].includes(cycle.status)&&!!cycle.updater.at};
  out.collection=get('local-collection-last-run.json',v=>({at:iso(v.at),lane:typeof v.lane==='string'&&['core','korea','cnn-minute'].includes(v.lane)?v.lane:null,status:status(v.status),cycleId:uuid(v.coreCycleId),guard:{flagState:status(v.secGuardRuntime?.flagState),rootStatus:status(v.secGuardRuntime?.rootStatus),ledgerStatus:status(v.secGuardRuntime?.ledgerStatus)},submissions:{status:status(v.ionqSubmissions?.status),providerRequests:num(v.ionqSubmissions?.providerRequests),recentCount:num(v.ionqSubmissions?.recentCount),latestFiling:day(v.ionqSubmissions?.latestFiling),sha256:hash(v.ionqSubmissions?.sha256)}}));
  out.completed=get('local-core-completed-last-run.json',v=>({at:iso(v.at),startedAt:iso(v.coreCycleStartedAt),cycleId:uuid(v.coreCycleId),source:sha(v.coreCheckoutSourceSha),status:status(v.status),collectionExit:num(v.collectionExit),publicationExit:num(v.publicationExit),refreshStatus:status(v.researchEarningsR5OfficialRefresh?.status),refreshExit:num(v.researchEarningsR5OfficialRefresh?.exit),refreshLastAttempt:day(v.researchEarningsR5OfficialRefresh?.lastAttemptKstDate)}));
  out.writer=get('local-writer-last-run.json',v=>({at:iso(v.at),source:sha(v.source),cycleId:uuid(v.coreCycleId),status:status(v.status),filing:effect(v.ionqFiling),history:effect(v.ionqHistory),supplemental:effect(v.ionqSupplemental),submissionsEffectPresent:Object.hasOwn(v,'ionqSubmissions')}));
@@ -73,7 +73,8 @@ export function inspectStockSecAutomaticLineage(base){
  });
  out.stable=opened.every(x=>{try{return fingerprint(stat(x.file))===x.fingerprint;}catch{return false;}})&&archiveBefore!==null&&(()=>{try{return fingerprint(stat(archive,2500000000))===archiveBefore;}catch{return false;}})();
  out.cycleIdsMatch=!!out.completed?.cycleId&&out.completed.cycleId===out.collection?.cycleId&&out.completed.cycleId===out.writer?.cycleId;
- out.status=out.stable?'CANDIDATE':'REVIEW_REQUIRED';
- if(out.stable)out.checks=[{readFiles:out.files.filter(x=>x.status==='READ').length,archiveEntryVerified:Number(out.archive.status==='IONQ_ENTRY_VERIFIED'),matchingLedgers:out.ledgers.filter(x=>x.archiveFingerprintMatches).length}];
+ const completeRead=out.stable&&out.files.length===9&&out.files.every(x=>x.status==='READ')&&out.archive.status==='IONQ_ENTRY_VERIFIED';
+ out.status=completeRead?'CANDIDATE':'REVIEW_REQUIRED';
+ if(completeRead)out.checks=[{readFiles:out.files.filter(x=>x.status==='READ').length,archiveEntryVerified:Number(out.archive.status==='IONQ_ENTRY_VERIFIED'),matchingLedgers:out.ledgers.filter(x=>x.archiveFingerprintMatches).length}];
  return out;
 }
