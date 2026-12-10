@@ -34,3 +34,29 @@ test('taxonomy fails closed on corrupted or unlicensed labels',()=>{
  assert.equal(validateMarketCalendarTaxonomy({...valid,rows:{...valid.rows,'BAD!':{sector:'Tech',industry:'Hardware'}},classifiedCount:3}),null);
  assert.equal(validateMarketCalendarTaxonomy({...valid,rows:{...valid.rows,NVDA:{sector:'Technology',industry:'Semiconductors',marketCapUsd:100}}}),null);
 });
+
+test('internal taxonomy accepts valid classification independently of price and cap, without changing R44',async()=>{
+ const {parseDeltaScreenerTaxonomyCsv}=await import('../lib/market-calendar-deltascreener-snapshot.mjs');
+ const csv='ticker,name,exchange,sector,industry,country,price,mktCap\n'+
+  'COST,Costco,NASDAQ,Consumer Defensive,Discount Stores,US,,\n'+
+  'FDS,FactSet,NYSE,Financial Services,Financial Data,US,100,\n'+
+  'MU,Micron,NASDAQ,Technology,Semiconductors,US,100,100000000000\n'+
+  'DUP,Duplicate,NYSE,Technology,Hardware,US,100,100000000000\n'+
+  'DUP,Duplicate,NYSE,Technology,Software,US,,\n'+
+  'OTC,Unlisted,OTC,Technology,Hardware,US,100,100000000000\n'+
+  'BAD,Unsafe,NYSE,<script>,Hardware,US,100,100000000000\n';
+ const taxonomy=parseDeltaScreenerTaxonomyCsv(csv);
+ assert.deepEqual([...taxonomy.profiles.keys()],['COST','FDS','MU']);
+ assert.deepEqual(taxonomy.profiles.get('MU'),{sector:'Technology',industry:'Semiconductors'});
+ assert.equal(taxonomy.coverage.duplicateTickerConflicts,1);
+ assert.equal(taxonomy.coverage.nonListedRows,1);
+ assert.equal(taxonomy.coverage.invalidRows,1);
+ const financial=parseDeltaScreenerCsv(csv);
+ assert.equal(financial.profiles.has('COST'),false);
+ assert.equal(financial.profiles.has('FDS'),false);
+ assert.equal(financial.profiles.has('MU'),true);
+ const existing=makeDeltaR44Public(gradeCalendarTickersFromDelta(financial,['MU']));
+ const publicBody=makeMarketCalendarTaxonomyPublic(financial,existing);
+ assert.deepEqual(Object.keys(publicBody.rows),['MU'],'existing public scope is unchanged');
+ assert.throws(()=>parseDeltaScreenerTaxonomyCsv('ticker,name\nMU,Micron'),/DELTA_TAXONOMY_HEADER_INVALID/);
+});
