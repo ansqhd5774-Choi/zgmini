@@ -86,7 +86,10 @@ function HistoryChart({row,label}:{row?:{trend?:InflationMiniTrendPoint[];histor
  if((row?.trend?.length??0)<2)return <small title={row?.historyStatus==='SOURCE_MISMATCH'?'현재값과 저장 이력의 출처·값이 일치하는지 확인 중입니다. 임의로 연결하지 않습니다.':'검증된 최근 1년 관측값이 2개 미만입니다.'}>{row?.historyStatus==='SOURCE_MISMATCH'?'출처 확인':row?.historyStatus==='NOT_CONNECTED'?'이력 미연결':'자료 부족'}</small>;
  return <InflationMiniChart label={label} points={row?.trend}/>;
 }
-function ObservationDate({date,asOf}:{date?:string|null;asOf?:string|null}){
+function ObservationDate({date,asOf,indicatorId}:{date?:string|null;asOf?:string|null;indicatorId?:string}){
+ // Known official CPS gap only; never infer a general collection failure from age.
+ const officialSahmGap=indicatorId==="sahmGap"&&date==="2025-09-01"&&typeof asOf==="string"&&/^202[56]-(0[1-9]|1[0-2])-01$/.test(asOf)&&asOf>="2025-10-01"&&asOf<="2026-11-01";
+ if(officialSahmGap)return <small>{dateLabel(date)} · <a href="https://www.bls.gov/cps/methods/2025-federal-government-shutdown-impact-cps.htm" target="_blank" rel="noreferrer" title="2025년 10월 공식 실업률 미제공으로 연속 14개월 계산 조건을 충족하지 못한 구간입니다. 마지막 유효 관측을 유지합니다.">공식 결측 영향</a></small>;
  const lag=date&&asOf?(Date.parse(asOf)-Date.parse(date))/86400000:0;
  return <small>{dateLabel(date)}{lag>240?<span title="최신 페이지 기준일보다 240일 이상 오래된 저장 관측입니다. 새 값으로 대체하지 않았습니다."> · 관측 지연</span>:null}</small>;
 }
@@ -142,7 +145,7 @@ export default function RecessionPanel(){
       <th scope="row"><strong>{meta.label}</strong><small>핵심지표 · 방어점수 구성</small></th>
       <td>{meta.content}</td><td className="recession-r2-criterion">{meta.criterion}</td>
       <td className="recession-r2-value"><strong>{previousLabel(row,meta.unit)}</strong><small>{dateLabel(row?.previousObservationDate)}</small></td>
-      <td className="recession-r2-value"><strong>{fmt(row?.value,meta.unit)}</strong><ObservationDate date={row?.observationDate} asOf={payload?.asOfDate}/></td>
+      <td className="recession-r2-value"><strong>{fmt(row?.value,meta.unit)}</strong><ObservationDate date={row?.observationDate} asOf={payload?.asOfDate} indicatorId={id}/></td>
       <td className="recession-r2-release"><strong>{release.cadence}</strong><small><ReleaseDate release={release}/></small></td>
       <td><span className="inflation-judgement">{j.label}</span></td>
       <td className="recession-r2-spark-cell"><HistoryChart label={meta.label} row={row}/></td>
@@ -179,7 +182,7 @@ export default function RecessionPanel(){
      <div className="recession-r2-mobile-spark"><span>미니차트(1Y)</span><HistoryChart label={meta.label} row={row}/></div>
      <div className="recession-r2-mobile-metrics">
       <div><span>이전</span><strong>{previousLabel(row,meta.unit)}</strong><small>{dateLabel(row?.previousObservationDate)}</small></div>
-      <div><span>현재</span><strong>{fmt(row?.value,meta.unit)}</strong><ObservationDate date={row?.observationDate} asOf={payload?.asOfDate}/></div>
+      <div><span>현재</span><strong>{fmt(row?.value,meta.unit)}</strong><ObservationDate date={row?.observationDate} asOf={payload?.asOfDate} indicatorId={id}/></div>
       <div><span>발표</span><strong>{release.cadence}</strong><small><ReleaseDate release={release}/></small></div>
      </div>
     </article>})}
