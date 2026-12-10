@@ -6,6 +6,8 @@
 
 [R2 설치 및 상태 행 검증 성공](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737#issuecomment-7598440515)은 유효. 사용자 지적으로 WARNING 3건 원인 미확인 상태에서 100% 종결한 판단을 철회하고 [기존 이슈 재개](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737#issuecomment-7598516106). 잔여 주의 원인 확정 0/3. NEXT: 전체 상태 행 반복 읽기 → 각 주의의 실제 원인 및 지속 여부 분석 → 실제 결함만 개선/검증 → 사용자 수락. 완료 PR/설치 영수증/원본 과거 장애 유지, 신규 요청/재실행 없음. 전체 완료율 재산정은 원인 확인 이후.
 
+최신 실측: R2 PID 41344, exact path, mutexBusy=true; AI Router/Ollama 초기 주의 2→0→0, 장애/과거 장애 0. 등록 원장 1325/1325. 예약 결과 3건 Ready/LastResult=1 (Breadth-R10V9-Publication, Breadth-R10V9-Shadow, Local-Korea); 실제 원인 및 담당 범위 미확정. NEXT: 해당 Task action fingerprint/TaskScheduler 이력/로그 경로 읽기 전용 확인. 기존 성공 설치 보존, 재실행·예약 변경 금지. #6737 ACTIVE 유지.
+
 ## 이전 종결 판단 (역사 증거; 정정됨)
 
 **STATUS: IDLE / ACTIVE_ASSIGNMENTS: 0 / NEXT: NONE — 신규 사용자 지시 대기.**
