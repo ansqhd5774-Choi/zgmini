@@ -47,7 +47,7 @@ function ScheduleTimer({at,now,estimated}:{at:string|null;now:number;estimated:b
 export default function FomcCountdown(){
   const [now,setNow]=useState<number|null>(null);
   const [expanded,setExpanded]=useState(false);
-  const [calendar,setCalendar]=useState<any>(null);
+  const [calendar,setCalendar]=useState<Parameters<typeof marketCalendarBannerRows>[1]>(null);
   const [earningsHtml,setEarningsHtml]=useState('');
   const [loaded,setLoaded]=useState(false);
   const fetchedAt=useRef(0);
