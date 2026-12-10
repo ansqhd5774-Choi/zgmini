@@ -1,3 +1,4 @@
+import {creditAnchoredHistory} from './credit-risk-stored-history.mjs';
 import {scoreCmdiComponentsR1} from "../../lib/diagnostic-layer/r1-diagnostic-pipeline.mjs";
 import {buildBondVolatilityR6} from "./liquidity-optimized-components.mjs";
 import {creditRiskDefense} from "../../lib/diagnostic-layer/model.mjs";
@@ -93,6 +94,8 @@ export function buildProjection({inputs,snapshot,publicSnapshot,e1,nowIso}:any){
   [bond.legs?.y30??[],(row:any)=>row.rv20],
  ];
  const display=enrichLiquidityDisplayRows([...core,...supplementals],sources,asOf);
+ Object.assign(display[3],creditAnchoredHistory(core[3],bond.rows??[],asOf,'SCORE'));
+ Object.assign(display[4],creditAnchoredHistory(supplementals[0],series.NFCICREDIT??[],asOf,'RAW'));
  const scoreMatch=score!==null&&recalculated?.status==="READY"&&finite(recalculated.score)&&Math.abs(score-recalculated.score)<1e-9;
  // Append only the verified published current score as an actual as-of snapshot.
  // Older stored observations, component weights and score calculation are unchanged.
