@@ -432,8 +432,16 @@ async function collectBlsSource({store,key,spec,year,now,fetchImpl,countRequest,
   return !icsReady||eventYear>=year+1;
  });
  // Latest ICS data wins a same-ID/date collision; annual rows fill unlisted years.
- const events=[...new Map([...preserved,...annual,...bed,...ics]
-  .map(event=>[event.id+':'+event.date,event])).values()];
+ const merged=new Map();
+ for(const event of [...preserved,...annual,...bed,...ics]){
+  const identity=event.id+':'+event.date;
+  const previous=merged.get(identity);
+  // ICS owns the latest event metadata; absence of a clock must not erase
+  // a confirmed clock from the same official release identity.
+  merged.set(identity,previous?.releaseAt&&!event.releaseAt?
+   {...event,releaseAt:previous.releaseAt}:event);
+ }
+ const events=[...merged.values()];
  const ready=icsReady||coveredYears.includes(year);
  return {events,state:{status:ready?'READY':'PARTIAL',
   checkedAt:new Date(now).toISOString(),sourceUrl:spec.page,
