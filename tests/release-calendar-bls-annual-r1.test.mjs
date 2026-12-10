@@ -33,6 +33,9 @@ test('one BLS annual HTML request parses twelve months, 72 releases, and no holi
  assert.equal(events.filter(e=>e.id==='productivity').length,8);
  assert.equal(events.filter(e=>e.id==='eci').length,4);
  assert.equal(new Set(events.map(e=>e.date)).size,60);
+ assert.equal(events.filter(e=>e.releaseAt).length,72);
+ assert.equal(events.find(e=>e.id==='employment'&&e.date==='2027-01-05').releaseAt,'2027-01-05T13:30:00.000Z');
+ assert.equal(events.find(e=>e.id==='employment'&&e.date==='2027-07-05').releaseAt,'2027-07-05T12:30:00.000Z');
  assert.ok(events.every(e=>e.source==='bls'&&e.sourceUrl==='https://www.bls.gov/schedule/2027/home.htm'));
 });
 
@@ -79,6 +82,8 @@ test('existing calendar store combines ICS and year-at-a-time BLS pages without 
   assert.deepEqual(preserved.body.sources.bls.missingYears,[2027]);
   assert.equal(preserved.body.events.filter(e=>e.source==='bls'&&e.date.startsWith('2027-')).length,73);
   assert.equal(preserved.body.events.filter(e=>e.source==='bls'&&e.id==='employment'&&e.date==='2027-01-05').length,1);
+  assert.equal(preserved.body.events.find(e=>e.source==='bls'&&e.id==='employment'&&e.date==='2027-01-05').releaseAt,'2027-01-05T13:30:00.000Z');
+  assert.equal(initial.body.events.find(e=>e.source==='bls'&&e.id==='employment'&&e.date==='2026-07-05').releaseAt,'2026-07-05T12:30:00.000Z');
   assert.equal(annual2027Requests,2);
  }finally{db.close();}
 });
@@ -109,4 +114,12 @@ test('a corrected BED future date replaces the old date, while an ICS outage pre
   assert.ok(saved.events.some(e=>e.source==='bls'&&e.id==='jolts'&&e.date==='2026-12-10'));
   assert.equal(saved.sources.bls.icsStatus,'SOURCE_FAILED');
  }finally{db.close();}
+});
+
+test('annual BLS official clock handles noon, midnight and invalid times without fabrication',()=>{
+ const base=annualPage(2026);
+ for(const [clock,expected] of [['12:00 AM','2026-01-05T05:00:00.000Z'],['12:00 PM','2026-01-05T17:00:00.000Z'],['10:00 AM','2026-01-05T15:00:00.000Z'],['13:30 AM',undefined],['08:99 AM',undefined]]){
+  const events=parseBlsAnnualCalendar(base.replace('08:30 AM',clock),2026);
+  assert.equal(events.find(e=>e.id==='employment'&&e.date==='2026-01-05').releaseAt,expected);
+ }
 });
