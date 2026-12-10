@@ -122,7 +122,7 @@ test("one-time saved-input refresh only when a READY projection lacks new displa
 });
 
 
-test("credit-risk factor mini-series use only seven approved raw source histories; aggregate bond and NFCI stay empty",()=>{
+test("seven original raw histories remain unchanged; aggregate and NFCI require separate verified anchors",()=>{
  const sourceDates=['2026-10-01','2026-11-01','2026-12-01'];
  const cmdi=sourceDates.map((observationDate,i)=>({
   observationDate,raw:{hy:.4-i*.01,ig:.3-i*.01,market:.35-i*.01}
@@ -160,7 +160,10 @@ test("credit-risk factor mini-series use only seven approved raw source historie
  }
  const builder=read("worker/projection-builders/creditRisk.ts");
  assert.match(builder,/\[\[\],\(row:any\)=>null\], \/\/ Aggregate bond row has no approved raw numerical display value/);
- assert.match(builder,/\[\[\],\(row:any\)=>null\], \/\/ NFCI public snapshot does not supply a verified 1Y source series/);
+ assert.match(builder,/creditAnchoredHistory\(supplementals\[0\],series\.NFCICREDIT\?\?\[\],asOf,'RAW'\)/);
+ assert.match(builder,/creditAnchoredHistory\(core\[3\],bond\.rows\?\?\[\],asOf,'SCORE'\)/);
+ assert.match(builder,/Object\.assign\(display\[3\],bondHistory,\{previousValue:null,previousObservationDate:null\}\)/);
+ assert.match(panel,/historyKind==="SCORE"/);
  assert.match(panel,/points=\{row\?\.trend\}/);
 });
 
