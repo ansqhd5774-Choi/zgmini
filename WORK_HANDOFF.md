@@ -1,6 +1,12 @@
 # ZGMINI 프로세스 총괄 — 현행 작업 시작점
 
-## 2026-12-11 KST — 총괄 현재 상태 (현행 정본)
+## 2026-12-11 KST — 총괄 현재 상태 (현행 정본, 종결 정정)
+
+**STATUS: ACTIVE / ACTIVE_ASSIGNMENTS: 1 / ISSUE: [#6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) / RESIDUAL_WARNINGS_UNVERIFIED.**
+
+[R2 설치 및 상태 행 검증 성공](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737#issuecomment-7598440515)은 유효. 사용자 지적으로 WARNING 3건 원인 미확인 상태에서 100% 종결한 판단을 철회하고 [기존 이슈 재개](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737#issuecomment-7598516106). 잔여 주의 원인 확정 0/3. NEXT: 전체 상태 행 반복 읽기 → 각 주의의 실제 원인 및 지속 여부 분석 → 실제 결함만 개선/검증 → 사용자 수락. 완료 PR/설치 영수증/원본 과거 장애 유지, 신규 요청/재실행 없음. 전체 완료율 재산정은 원인 확인 이후.
+
+## 이전 종결 판단 (역사 증거; 정정됨)
 
 **STATUS: IDLE / ACTIVE_ASSIGNMENTS: 0 / NEXT: NONE — 신규 사용자 지시 대기.**
 
