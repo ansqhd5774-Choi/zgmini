@@ -90,6 +90,8 @@ test('#2168 daily chart uses genuine stored snapshot dates plus current atomic c
  assert.ok(view);assert.equal(view.retentionSegments.length,0);
  assert.equal(view.latestPoint.date,day);
  assert.equal(view.periods.week,null);
+ assert.ok(view.points.some(p=>p.date<prior));
+ assert.equal(view.periods.year,null);
 });
 
 test('daily history accepts only actual dated R65 snapshots and preserves separate monthly curve',()=>{
@@ -98,4 +100,11 @@ test('daily history accepts only actual dated R65 snapshots and preserves separa
  attachConsumptionDailyHistory(d,[snap('2026-12-09'),snap('2026-12-08','2026-12-07'),snap('2026-12-07','2026-12-07','2026-12-08'),snap('2026-12-06','2026-12-06','2026-12-06','CONSUMPTION_R5')],'2026-12-10','2025-12-10');
  assert.deepEqual(d.trend,[{date:'2026-12-09',value:38,status:'READY'},{date:'2026-12-10',value:40,status:'READY'}]);
  assert.deepEqual(d.monthlyTrend,[{date:'2026-10-01',value:39,status:'READY'}]);
+});
+
+test('PC Writer attaches consumption history before local write',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const src=await readFile(new URL('../scripts/pc-writer/run-local.mjs',import.meta.url),'utf8');
+ assert.ok(src.includes('attachConsumptionDailyHistory(consumption,storedHistory'));
+ assert.ok(src.indexOf('attachConsumptionDailyHistory(consumption,storedHistory')<src.indexOf('await marketOperationalStore(core).writeScore(body,now)'));
 });
