@@ -27,3 +27,10 @@ test("reject missing month, missing value, duplicate series, period mismatch",()
  assert.throws(()=>parseSecFundFlowCurrentMatrix(c,{periodEnd:"2026-06-30"}));
  assert.throws(()=>parseSecFundFlowCurrentMatrix(fixture(),{periodEnd:"2026-03-31"}));
 });
+
+test("sparse spreadsheet slots fail closed",()=>{
+ const a=fixture();delete a[0][4];
+ assert.throws(()=>parseSecFundFlowCurrentMatrix(a,{periodEnd:"2026-06-30"}));
+ const b=fixture();delete b[1][4];
+ assert.throws(()=>parseSecFundFlowCurrentMatrix(b,{periodEnd:"2026-06-30"}));
+});
