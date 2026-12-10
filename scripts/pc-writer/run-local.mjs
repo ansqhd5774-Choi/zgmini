@@ -142,6 +142,11 @@ try{
    currentDate:body.asOfDate??new Date(now).toISOString().slice(0,10),
   });
  }
+ const consumption=body.domains?.find(d=>d.id==='consumption');
+ if(consumption?.methodologyVersion==='CONSUMPTION_R65'&&consumption.status==='READY'){
+  const {attachConsumptionDailyHistory}=await import('../../worker/consumption-daily-history.mjs');
+  attachConsumptionDailyHistory(consumption,storedHistory,new Date(now).toISOString().slice(0,10),oneYearHistoryStart(now));
+ }
  attachStoredDomainScoreComparisons(body,storedHistory);
  attachStoredEarningsFactorTrends(body,storedHistory);
  attachStoredGrowthFactorTrends(body,storedHistory);
