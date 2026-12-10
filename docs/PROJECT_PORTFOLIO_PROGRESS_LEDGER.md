@@ -2,9 +2,9 @@
 
 ## 2026-12-11 KST — 신규 사용자 지시 (현행 정본)
 
-**STATUS: ACTIVE / ACTIVE_ASSIGNMENTS: 1 / ISSUE: [제어 #6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) / 진행률: 50%.**
+**STATUS: ACTIVE / ACTIVE_ASSIGNMENTS: 1 / ISSUE: [제어 #6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) / 진행률: 65%.**
 
-인수인계 현재 상태·모듈 검증 증거의 고착된 경고 개선. 첫 후보 [Draft #6738](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6738), 격리 브랜치 `codex/6737-handoff-health-evidence-20261211`, exact HEAD `d3ff327668b001de9509e470a569787e5eeb5423` (4파일 원격 일치). NEXT: 정확 HEAD 격리 Node/Windows PowerShell 회귀 및 CI → 기존 공식 설치/실운영 readback; 모듈 증거 계약 후속. #6568 기존 Cline 담당권 유지. 운영 변경 없음. 아래 IDLE 기록은 신규 배정 직전의 종료 증거로 보존한다. 과거 종료 임무 재개 금지.
+인수인계 현재 상태·모듈 검증 증거의 고착된 경고 개선. [PR #6738](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6738) MERGED, 격리 브랜치 `codex/6737-handoff-health-evidence-20261211`, exact HEAD `d3ff327668b001de9509e470a569787e5eeb5423` (4파일 원격 일치). Windows 29/29·57/57, CI 6/6 PASS. Main `52dfeb6657ea952fcc9b1e847d0eaa637c7a8f46`, 4/4 blob 일치. NEXT: [#6739](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6739) 기존 읽기 전용 설치 preimage 결과 → 공식 설치/실운영 readback; 모니터 반영 및 모듈 증거 계약 후속. #6568 기존 Cline 담당권 유지. 운영 변경 없음. 아래 IDLE 기록은 신규 배정 직전의 종료 증거로 보존한다. 과거 종료 임무 재개 금지.
 
 
 ## 2026-12-11 KST — 신규 배정 직전 종결 기록 (역사 증거)
