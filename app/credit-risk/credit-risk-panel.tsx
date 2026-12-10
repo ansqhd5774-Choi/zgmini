@@ -20,7 +20,7 @@ import "../risk-liquidity-credit-mobile-parity-r3.css";
 import "./credit-hero-typography-r1.css";
 import "../shared-risk-indicator-width-r1.css";
 
-type Indicator={id:string;name:string;status?:string;score:number|null;value:number|null;unit:string;observationDate:string|null;source:string;weight?:number;previousValue?:number|null;previousObservationDate?:string|null;trend?:InflationMiniTrendPoint[];nextReleaseDate?:string|null};
+type Indicator={id:string;name:string;status?:string;score:number|null;value:number|null;unit:string;observationDate:string|null;source:string;weight?:number;previousValue?:number|null;previousObservationDate?:string|null;trend?:InflationMiniTrendPoint[];nextReleaseDate?:string|null;historyKind?:'RAW'|'SCORE';historyStatus?:string};
 type Payload={status:string;score:number|null;asOfDate?:string|null;methodologyVersion?:string;core?:Indicator[];supplementals?:Indicator[];trend?:Array<{label:string;value:number}>;scoreComparisons?:{week?:number|null;month?:number|null;threeMonth?:number|null;sixMonth?:number|null;year?:number|null}};
 
 const meta:Record<string,{label:string;content:string;criterion:string;help:string}>={
@@ -101,7 +101,7 @@ export default function CreditRiskPanel(){
       <td className="credit-r2-value"><strong>{fmt(row)}</strong><small>{dateLabel(row?.observationDate)}</small></td>
       <td className="credit-r2-release"><strong>{release.cadence}</strong><small>{release.text}</small></td>
       <td><span className="inflation-judgement">{j.label}</span></td>
-      <td className="credit-r2-spark-cell"><InflationMiniChart label={m.label} points={row?.trend}/></td>
+      <td className="credit-r2-spark-cell"><InflationMiniChart label={row?.historyKind==="SCORE"?m.label+" 점수(점)":m.label} points={row?.trend}/></td>
       <td><HelpTip label={m.label} text={m.help}/></td>
      </tr>})}
      {dev.map(item=><tr key={item[0]} data-development="true">
@@ -117,7 +117,7 @@ export default function CreditRiskPanel(){
      <div className="credit-r2-mobile-head"><div className="credit-r2-mobile-title"><CreditFavoriteButton id={id} label={m.label}/><div><strong>{m.label}</strong><small>{row?.unit||"관측지표"}</small></div></div><div className="credit-r2-mobile-actions"><span className="inflation-judgement">{j.label}</span><HelpTip label={m.label} text={m.help}/></div></div>
      <p className="credit-r2-mobile-content">{m.content}</p>
      <p className="credit-r2-mobile-criterion"><span>기준</span>{m.criterion}</p>
-     <div className="credit-r2-mobile-spark"><span>미니차트(1Y)</span><InflationMiniChart label={m.label} points={row?.trend}/></div>
+     <div className="credit-r2-mobile-spark"><span>{row?.historyKind==="SCORE"?"점수 미니차트(1Y)":"미니차트(1Y)"}</span><InflationMiniChart label={row?.historyKind==="SCORE"?m.label+" 점수(점)":m.label} points={row?.trend}/></div>
      <div className="credit-r2-mobile-metrics">
       <div><span>이전</span><strong>{fmtValue(row?.previousValue,row?.unit)}</strong><small>{dateLabel(row?.previousObservationDate)}</small></div>
       <div><span>현재</span><strong>{fmt(row)}</strong><small>{dateLabel(row?.observationDate)}</small></div>
