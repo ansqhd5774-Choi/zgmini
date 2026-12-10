@@ -30,7 +30,7 @@ export async function GET(request:Request){
  // Read only an already-published, independently validated classification output.
  let taxonomy=null;
  try{taxonomy=(await store.readOutput(MARKET_CALENDAR_TAXONOMY_KEY))?.body??null;}catch{}
- const display=withDec2026Display(withNov2026Display(snapshot,novemberH1,novemberH2),december);
+ const display=withDec2026Display(withNov2026Display(snapshot,novemberH1,novemberH2),december,snapshot);
  // Use only the months present in a stored public calendar projection. Visitor
  // query parameters never cause arbitrary D1-key or vendor lookups.
  const months=new Set((display?.coveredDays??[]).map((day:string)=>day.slice(0,7)));
