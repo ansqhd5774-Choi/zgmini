@@ -2,9 +2,9 @@
 
 ## 2026-12-11 KST — 신규 사용자 지시 (현행 정본)
 
-**STATUS: ACTIVE / ACTIVE_ASSIGNMENTS: 1 / ISSUE: [제어 #6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) / 진행률: 80%.**
+**STATUS: ACTIVE / ACTIVE_ASSIGNMENTS: 1 / ISSUE: [제어 #6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) / 진행률: 95%.**
 
-인수인계 현재 상태·모듈 검증 증거의 고착된 경고 개선. [PR #6738](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6738) MERGED, 격리 브랜치 `codex/6737-handoff-health-evidence-20261211`, exact HEAD `d3ff327668b001de9509e470a569787e5eeb5423` (4파일 원격 일치). Windows 29/29·57/57, CI 6/6 PASS. Main `52dfeb6657ea952fcc9b1e847d0eaa637c7a8f46`, 4/4 blob 일치. #6739 preimage PASS, [#6740](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6740) 명세 CI 3/3 및 병합 완료. [#6741](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6741) 공식 설치 단회 접수. #6741 SUCCEEDED / HEALTHY_AFTER_RELEASE, JSON/TXT 원본 일치. #6677 Public A Cline 기존 실제 inference PASS (1회; 역사적 실행 SHA), 재실행 금지. NEXT: 운영 Watchdog hash/현재 상태 readback → 모니터 반영 → 일반 A/독립 A 로컬 ledger 증거 통합. #6568 기존 Cline 담당권 유지. 운영 변경 없음. 아래 IDLE 기록은 신규 배정 직전의 종료 증거로 보존한다. 과거 종료 임무 재개 금지.
+인수인계 현재 상태·모듈 검증 증거의 고착된 경고 개선. [PR #6738](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6738) MERGED, 격리 브랜치 `codex/6737-handoff-health-evidence-20261211`, exact HEAD `d3ff327668b001de9509e470a569787e5eeb5423` (4파일 원격 일치). Windows 29/29·57/57, CI 6/6 PASS. Main `52dfeb6657ea952fcc9b1e847d0eaa637c7a8f46`, 4/4 blob 일치. #6739 preimage PASS, [#6740](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6740) 명세 CI 3/3 및 병합 완료. [#6741](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6741) 공식 설치 단회 접수. #6741 SUCCEEDED / HEALTHY_AFTER_RELEASE, JSON/TXT 원본 일치. #6677 Public A Cline 기존 실제 inference PASS (1회; 역사적 실행 SHA), 재실행 금지. 운영 Watchdog hash 일치, HEALTHY/standby 2/2, HANDOFF_NO_NEW_INTENT; 과거 기록 보존, R1 모니터 설치 확인. [R2 #6744](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6744) Windows 84/84 PASS, 원장 1325/1325 (6349ms), A급 71/관측 66/과거 포함 PASS 60/현행 PASS 2, CI 3/3 PASS; Main `030ecb6ac240986bf4d1162e64ab612f7190ef99`, blob 2/2 일치. NEXT: 검증된 R2 모니터 파일 CAS 설치 → 새 세션 실제 표시 확인 → #6737 종결. #6568 기존 Cline 담당권 유지. Controller/Watchdog 추가 설치 없음. 아래 IDLE 기록은 신규 배정 직전의 종료 증거로 보존한다. 과거 종료 임무 재개 금지.
 
 
 ## 2026-12-11 KST — 신규 배정 직전 종결 기록 (역사 증거)
