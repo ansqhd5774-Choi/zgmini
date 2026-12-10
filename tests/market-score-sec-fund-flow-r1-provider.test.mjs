@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   fetchSecRegisteredFundFlows,
+  resolveLatestSecFundFlowWorkbook,
   parseSecRegisteredFundFlowPayload,
   releaseDateFromSecFlowsUrl,
   resolveSecFundFlowsJsonUrl,
@@ -67,13 +68,34 @@ test("R54 duplicate month fails closed",()=>{
  const out=parseSecRegisteredFundFlowPayload(payload({allNet:[point("2026-01",0.1),point("2026-01",0.2)]}),{sourceUrl:DATA_URL});
  assert.equal(out.status,"PARTIAL");assert.equal(out.reason,"SEC_FLOWS_DUPLICATE_MONTH");assert.deepEqual(out.rows,[]);
 });
-test("R54 fetch pipeline remains page + JSON only and exposes no raw payload",async()=>{
+test("R54 newer JSON remains usable when official index confirms older workbook",async()=>{
  const calls=[];
  const fetchImpl=async input=>{const url=String(input);calls.push(url);
   if(url.includes("registered-funds-flows"))return new Response(`<a href="/files/2026-08/Flows_08-20-2026.json">Flows Statistics</a>`,{status:200});
   if(url===DATA_URL)return new Response(JSON.stringify(payload()),{status:200,headers:{"content-type":"application/json"}});
+  if(url.endsWith("/investment-management-data"))return new Response(`<a href="/files/im-investment-registered-fund-statistics-xlsx-201903.xlsx">Supporting Data</a>`);
   return new Response("not found",{status:404});
  };
  const out=await fetchSecRegisteredFundFlows({fetchImpl});
- assert.equal(out.status,"READY_CURRENT_VINTAGE_RAW");assert.equal(out.requestCount,2);assert.equal(out.rawPayloadExposed,false);
+ assert.equal(out.status,"READY_CURRENT_VINTAGE_RAW");assert.equal(out.requestCount,3);assert.equal(out.rawPayloadExposed,false);
+});
+
+test("SEC index selects latest official workbook and ignores external hosts",()=>{
+ const html='<a href="/files/im-investment-registered-fund-statistics-xlsx-202603.xlsx">old</a><a href="/files/im-investment-registered-fund-statistics-xlsx-202606.xlsx">latest</a><a href="https://example.org/files/im-investment-registered-fund-statistics-xlsx-202609.xlsx">external</a>';
+ assert.deepEqual(resolveLatestSecFundFlowWorkbook(html),{periodEnd:"2026-06-30",url:"https://www.sec.gov/files/im-investment-registered-fund-statistics-xlsx-202606.xlsx"});
+});
+test("SEC index rejects conflicting URLs for the same period",()=>{
+ assert.throws(()=>resolveLatestSecFundFlowWorkbook('<a href="/files/im-investment-registered-fund-statistics-xlsx-202606.xlsx">a</a><a href="/files/investment/im-investment-registered-fund-statistics-xlsx-202606.xlsx">b</a>'));
+});
+test("index outage returns explicit partial, not a falsely refreshed vintage",async()=>{
+ const out=await fetchSecRegisteredFundFlows({fetchImpl:async input=>{
+ const url=String(input);
+ if(url.includes("registered-funds-flows"))return new Response('<a href="/files/2026-08/Flows_08-20-2026.json">Flows</a>');
+ if(url===DATA_URL)return new Response(JSON.stringify(payload()));
+ return new Response("",{status:503});
+ }});
+ assert.equal(out.status,"PARTIAL");
+ assert.equal(out.reason,"SEC_FLOWS_XLSX_INDEX_HTTP_ERROR");
+ assert.equal(out.rows.length,0);
+ assert.equal(out.requestCount,3);
 });
