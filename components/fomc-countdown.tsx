@@ -23,13 +23,13 @@ function CompanyLogo({logo,ticker,domain}:{logo?:string;ticker?:string;domain?:s
  return null;
 }
 
-function ScheduleDate({at,date:sourceDate,estimated,session}:{at:string|null;date:string;estimated:boolean;session?:string}){
+function ScheduleDate({at,date:sourceDate,estimated,session,timeKind}:{at:string|null;date:string;estimated:boolean;session?:string;timeKind?:string|null}){
  if(!at)return <time className="zg-schedule-date" dateTime={sourceDate} title="미국 발표 예정일 · 실제 발표 시각 미정">{sourceDate.slice(5).replace('-','.')} 美 · 미정</time>;
  const {date,weekday,time}=kstDisplayParts(at);
  const title=estimated
   ?(session==='beforeOpen'?'美 정규장 개장 09:30 ET 기준 예상 시각 · 실제 실적 공개 시각 미확정':'美 정규장 마감 16:00 ET 기준 예상 시각 · 실제 실적 공개 시각 미확정')
-  :'공식 발표 예정 시각';
- return <time className="zg-schedule-date" dateTime={at} title={title}>{estimated?'≈':''}{date}<span className="zg-schedule-weekday" data-day={weekday}>({weekday})</span>{' '}{time}</time>;
+  :timeKind==='presentation'?'공식 발표자료 공개 예정 시각':'공식 발표 예정 시각';
+ return <time className="zg-schedule-date" dateTime={at} title={title}>{estimated?'≈':''}{timeKind==='presentation'?'자료 공개 ':''}{date}<span className="zg-schedule-weekday" data-day={weekday}>({weekday})</span>{' '}{time}</time>;
 }
 
 function dayUrgencyClass(days:number){return days<=0?' zg-fomc-day-0':days===1?' zg-fomc-day-1':days===2?' zg-fomc-day-2':'';}
@@ -79,15 +79,15 @@ export default function FomcCountdown(){
   const upcoming=now===null?[]:marketCalendarBannerRows(now,calendar,earningsHtml);
   const headline=upcoming[0]??null;
   const event=now===null||!headline?.at?null:{at:headline.at,...Object.fromEntries(Object.entries(remainingParts(headline.at,now)).map(([k,v])=>[k,String(v).padStart(2,'0')]))} as {at:string;days:string;hours:string;minutes:string;seconds:string}|null;
-  const title='시장 캘린더 · 발표 전 중요도 ★★★ · 시간순 · KST · 기업 실적 시각은 추정 또는 미정';
+  const title='시장 캘린더 · 발표 전 중요도 ★★★ · 시간순 · KST · 기업 실적 시각은 공식 확인·추정·미정 구분';
   const toggle=()=>setExpanded(v=>!v);
   const keyDown=(e:KeyboardEvent<HTMLDivElement>)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}};
   return <div className={'zg-fomc-bar'+(expanded?' zg-fomc-expanded':'')} aria-label="발표 전 별 3개 시장 일정" title={title} role="button" tabIndex={0} aria-expanded={expanded} aria-controls="zg-schedule-dropdown" onClick={toggle} onKeyDown={keyDown}>
     <svg className="zg-fomc-toggle-icon zg-fomc-toggle-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={expanded?'M3 12l9-8 9 8 M3 20l9-8 9 8':'M3 4l9 8 9-8 M3 12l9 8 9-8'}/></svg>
     <div className="zg-fomc-center">
       <svg className="zg-fomc-bank" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m2 7 8-5 8 5H2Zm1 10h14M5 9v6m5-6v6m5-6v6"/></svg>
-      <strong>{headline?(headline.ticker?headline.ticker+' 실적':headline.name):'주요 발표 일정'}</strong>
-      {event?<><time dateTime={event.at} title={headline?.estimated?'장전·장후 기준 예상 시각 · 실제 발표시각 미확정':'공식 발표 예정 시각'}>{headline?.estimated?'≈':''}{kstDisplayParts(event.at).date} {kstDisplayParts(event.at).time} <span className="zg-fomc-zone">KST</span></time>
+      <strong>{headline?(headline.ticker?headline.ticker+(headline.timeKind==='presentation'?' 자료 공개':' 실적'):headline.name):'주요 발표 일정'}</strong>
+      {event?<><time dateTime={event.at} title={headline?.estimated?'장전·장후 기준 예상 시각 · 실제 발표시각 미확정':headline?.timeKind==='presentation'?'공식 발표자료 공개 예정 시각':'공식 발표 예정 시각'}>{headline?.estimated?'≈':''}{kstDisplayParts(event.at).date} {kstDisplayParts(event.at).time} <span className="zg-fomc-zone">KST</span></time>
       <span className={'zg-fomc-clock'+dayUrgencyClass(Number(event.days))} role="timer" aria-live="off" aria-label={`${headline?.estimated?'예상 기준까지':'발표까지'} ${event.days}일 ${event.hours}시간 ${event.minutes}분 ${event.seconds}초`}><span aria-hidden="true" className="zg-fomc-clock-inner"><Pair value={event.days}/><span className="zg-fomc-day">일</span><Pair value={event.hours}/><b>:</b><Pair value={event.minutes}/><b>:</b><Pair value={event.seconds}/></span></span></>:<span className="zg-fomc-pending">{headline?'발표 시각 미정':!loaded?'일정 확인 중':'확인된 예정 발표 없음'}</span>}
     </div>
     <svg className="zg-fomc-toggle-icon zg-fomc-toggle-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={expanded?'M3 12l9-8 9 8 M3 20l9-8 9 8':'M3 4l9 8 9-8 M3 12l9 8 9-8'}/></svg>
@@ -98,11 +98,11 @@ export default function FomcCountdown(){
           <span className={'zg-schedule-kind '+(item.kind==='실적'?'is-earnings':item.kind==='연준'?'is-fed':'')}>{item.kind}</span>
           {'sectorLabel' in item&&item.sectorLabel?<span className={'zg-schedule-sector is-'+item.sectorTone} title={'섹터: '+item.sector} aria-label={'섹터 '+item.sector}>{item.sectorLabel}</span>:<span className="zg-schedule-sector-slot" aria-hidden="true"/>}
           <span className="zg-schedule-name" title={item.name}><CompanyLogo logo={item.logo} ticker={item.ticker} domain={item.logoDomain}/><span className="zg-schedule-name-text">{item.name}</span></span>
-          <ScheduleDate at={item.at} date={item.date} estimated={item.estimated} session={item.session}/>
+          <ScheduleDate at={item.at} date={item.date} estimated={item.estimated} session={item.session} timeKind={item.timeKind}/>
           {now!==null&&<ScheduleTimer at={item.at} now={now} estimated={item.estimated}/>}
         </div>)}
       </div>
-      <div className="zg-schedule-foot">시장 캘린더 ★★★ · 발표 전 일정만 표시 · 실적 ≈ 는 美 장전·장후 기준 예상 시각 (확정 아님) · 시각 미정은 미국 예정일 기준 · 실적 콜 제외</div>
+      <div className="zg-schedule-foot">시장 캘린더 ★★★ · 발표 전 일정만 표시 · 실적 ≈ 는 美 장전·장후 기준 예상 시각 (확정 아님) · 시각 미정은 미국 예정일 기준 · 공식 자료 공개는 별도 표시 · 실적 콜 제외</div>
     </div>
   </div>;
 }
