@@ -9,6 +9,7 @@ import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {runShadow} from './breadth-r10-v9-shadow/engine.mjs';
 import {runShadow as runV11FactorShadow} from './breadth-v11-factor-engine.mjs';
+import {withBreadthReadScope} from './breadth-read-snapshot.mjs';
 import {buildV11PublicRecord} from './breadth-v11-public-record.mjs';
 import {V11_PUBLIC_KEY,projectV11PublicDomain} from '../../worker/breadth-v11-public-view.mjs';
 import {client,credential,read,save} from './d1.mjs';
@@ -46,12 +47,15 @@ export async function main(args=process.argv.slice(2),now=new Date()){
    lock=path.join(BASE,'local-breadth-r10-v9-publication.lock'); // same lane as existing V9
    try{lockFd=fs.openSync(lock,'wx');}catch{throw Error('V11_PUBLICATION_ALREADY_RUNNING_OR_LOCK_PRESENT')}
   }
-  const latest=runV11FactorShadow({base:BASE,now,writeLocal:false,historySessions:311,includeFactorHistory:true});
-  const last=latest.evaluation?.perDay?.findLast(x=>x.status==='CANDIDATE_READY'&&Number.isFinite(x.ema3));
-  if(!last)throw Error('V11_NO_LOCAL_VERIFIED_OBSERVATION');
-  const verified=runShadow({base:BASE,now,asOf:last.date,writeLocal:false});
-  const record=buildV11PublicRecord({latest,verified});
-  if(!record)throw Error('V11_PUBLIC_RECORD_INVALID');
+  const record=withBreadthReadScope(path.join(BASE,'storage','core.sqlite'),readScope=>{
+   const latest=runV11FactorShadow({base:BASE,now,writeLocal:false,historySessions:311,includeFactorHistory:true,readScope});
+   const last=latest.evaluation?.perDay?.findLast(x=>x.status==='CANDIDATE_READY'&&Number.isFinite(x.ema3));
+   if(!last)throw Error('V11_NO_LOCAL_VERIFIED_OBSERVATION');
+   const verified=runShadow({base:BASE,now,asOf:last.date,writeLocal:false,readScope});
+   const candidate=buildV11PublicRecord({latest,verified});
+   if(!candidate)throw Error('V11_PUBLIC_RECORD_INVALID');
+   return candidate;
+  });
   Object.assign(result,{asOfDate:record.asOfDate,observationDate:record.observationDate,
     score:record.score,phase:record.phase,historyPoints:record.trend.length,
     methodologyVersion:record.methodologyVersion,annualValidation:record.annualValidation,
