@@ -34,16 +34,18 @@ export function historicalReleaseTiming(body,raw,today){
  });
  return {body:updated?{...body,events}:body,updated,conflicts,existingMismatch,parseFailures,status:updated?'RECOVERABLE':'UNCHANGED'};
 }
+export async function planHistoricalReleaseTiming(db,body,{now=Date.now()}={}){
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
+ const where="kind='input' AND (feed_key IN ('release-calendar:bls','release-calendar:bea') OR feed_key GLOB 'release-calendar:bls:annual:20[0-9][0-9]')";
+ const size=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(length(body)),0) AS bytes FROM public_feed_snapshots_v1 WHERE '+where).first();
+ if(size.n>2000||size.bytes>128*1024*1024)return {body,updated:0,status:'SOURCE_BOUND_STOP'};
+ const raw=(await db.prepare('SELECT feed_key,body FROM public_feed_snapshots_v1 WHERE '+where).all()).results;
+ return historicalReleaseTiming(body,raw,today);
+}
 export async function replayHistoricalReleaseTiming(db,store,{now=Date.now()}={}){
  const old=await store.readOutput('release-calendar');
  if(!old?.body?.events)return {status:'NO_OUTPUT',providerRequests:0};
- const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
- // Bound both row count and aggregate input size before loading full text.
- const where="kind='input' AND (feed_key IN ('release-calendar:bls','release-calendar:bea') OR feed_key GLOB 'release-calendar:bls:annual:20[0-9][0-9]')";
- const size=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(length(body)),0) AS bytes FROM public_feed_snapshots_v1 WHERE '+where).first();
- if(size.n>2000||size.bytes>128*1024*1024)return {status:'SOURCE_BOUND_STOP',providerRequests:0};
- const raw=(await db.prepare('SELECT feed_key,body FROM public_feed_snapshots_v1 WHERE '+where).all()).results;
- const result=historicalReleaseTiming(old.body,raw,today);
+ const result=await planHistoricalReleaseTiming(db,old.body,{now});
  const {body,...evidence}=result;
  if(result.updated){
   if(now<=old.storedAt)throw Error('HISTORY_TIMING_CLOCK_STOP');
