@@ -267,3 +267,21 @@ test('manual logos cover remaining live 50B-grade issuers, including dotted Berk
  }
  assert.equal(marketCalendarBannerRows(now,null,html).length,20,'existing top-banner display limit unchanged');
 });
+
+test('official BEA ICS release instant survives projection and banner; uncertain time stays absent',async()=>{
+ const {parseReleaseCalendar,officialIcsReleaseAt}=await import('../lib/release-calendar.mjs');
+ const text='BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Real Personal Consumption Expenditures by State and Real Personal Income by State\\, 2025\r\nDTSTART:20261210T133000Z\r\nEND:VEVENT\r\nEND:VCALENDAR';
+ const [event]=parseReleaseCalendar(text,'bea');
+ assert.equal(event.releaseAt,'2026-12-10T13:30:00.000Z');
+ const at=Date.parse('2026-12-10T12:00:00Z');
+ const [row]=marketCalendarBannerRows(at,{sources:{bea:{status:'READY',checkedAt:new Date(at).toISOString()}},events:[event]});
+ assert.equal(row.at,event.releaseAt);
+ assert.equal(row.estimated,false);
+ assert.equal(officialIcsReleaseAt(';TZID=America/New_York','20260710T083000'),'2026-07-10T12:30:00.000Z');
+ assert.equal(officialIcsReleaseAt(';TZID=America/New_York','20261210T083000'),'2026-12-10T13:30:00.000Z');
+ for(const [p,v] of [['','20261210'],['','20261210T083000'],['','20260230T133000Z'],[';TZID=America/New_York','20261101T013000'],[';TZID=America/New_York','20260308T023000'],[';TZID=Unknown','20261210T083000']]){
+  assert.equal(officialIcsReleaseAt(p,v),null);
+ }
+ assert.equal(Object.hasOwn(parseReleaseCalendar(text.replace('20261210T133000Z','20261210'),'bea')[0],'releaseAt'),false);
+ assert.equal(marketCalendarBannerRows(Date.parse(event.releaseAt),{sources:{bea:{status:'READY',checkedAt:new Date(at).toISOString()}},events:[event]}).some(x=>x.key.includes(event.id)),false);
+});
