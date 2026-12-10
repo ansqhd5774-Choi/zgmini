@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {DecemberEventsFromSaved,buildDecemberDisplay,syncDecemberD1,resolveApprovedProjectSource} from '../scripts/pc-writer/market-calendar-dec31-publish.mjs';
 import {withDec2026Display,validDec2026Display} from '../lib/market-calendar-dec2026-display.mjs';
-import {earningsDisplayHtml,earningsDisplayResponse} from '../lib/earnings-api-display.mjs';
+import {earningsDisplayHtml,earningsDisplayResponse,earningsDisplaySnapshot} from '../lib/earnings-api-display.mjs';
 import {ER1_METHOD} from '../lib/market-calendar-er1-earnings-score.mjs';
 
 const groups={
