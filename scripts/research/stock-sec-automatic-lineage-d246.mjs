@@ -2,10 +2,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {validateIonqSubmissions} from '../pc-writer/ionq-submissions-intake.mjs';
 import {withCompanyFactsArchive} from '../../lib/company-facts-archive-readonly.mjs';
 const iso=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))?new Date(v).toISOString():null;
 const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&iso(v)?.slice(0,10)===v?v:null;
+// Exact read-only validator extracted from Main blob 13bd0569659d6e6ef93f87344a0f028eef535f58; no collector imports or effects.
+const CIK='0001824920';
+function validateIonqSubmissions(doc,asOf){
+ if(!day(asOf)||!/^\d{1,10}$/.test(String(doc?.cik??''))||String(doc.cik).padStart(10,'0')!==CIK||!Array.isArray(doc.tickers)||!doc.tickers.includes('IONQ')||typeof doc.name!=='string'||!doc.name.trim())return null;
+ const r=doc.filings?.recent,keys=['accessionNumber','filingDate','form','primaryDocument'];
+ if(!r||keys.some(k=>!Array.isArray(r[k]))||r.accessionNumber.length<1||r.accessionNumber.length>10000||keys.some(k=>r[k].length!==r.accessionNumber.length)||!Array.isArray(doc.filings.files))return null;
+ const seen=new Set();
+ for(let i=0;i<r.accessionNumber.length;i++){
+  const a=r.accessionNumber[i];
+  if(typeof a!=='string'||!/^\d{10}-\d{2}-\d{6}$/.test(a)||seen.has(a)||!day(r.filingDate[i])||r.filingDate[i]>asOf||typeof r.form[i]!=='string'||!r.form[i].trim()||typeof r.primaryDocument[i]!=='string')return null;
+  seen.add(a);
+ }
+ return {recentCount:seen.size,olderFileCount:doc.filings.files.length,latestFiling:r.filingDate.slice().sort().at(-1)};
+}
+
 const status=v=>typeof v==='string'&&/^[A-Z0-9_]{1,100}$/.test(v)?v:null;
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)?v:null;
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v)?v:null;
