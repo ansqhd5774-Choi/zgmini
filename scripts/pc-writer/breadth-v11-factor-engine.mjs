@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {DatabaseSync} from 'node:sqlite';
+import {withBreadthReadScope,useBreadthReadScope} from './breadth-read-snapshot.mjs';
 import {auditDay,eligibleRows} from './breadth-r10-v9-shadow/audit.mjs';
 import {computeFiveFactor,smoothFiveFactorSeries,METHOD,FACTOR_WEIGHTS} from './breadth-r10-v9-shadow/formula.mjs';
 import {latestCompletedSession,isMarketSession} from '../../lib/market-score/breadth-b1-r3-calendar.mjs';
@@ -102,7 +102,7 @@ export function projectDirect(evaluation,asOf){
  };
 }
 const scoreDate=(evaluation,asOf)=>evaluation.perDay.findLast(r=>r.date<=asOf&&r.status==='CANDIDATE_READY')?.date??asOf;
-export function runShadow({base=DEFAULT_BASE,now=new Date(),writeLocal=false,asOf=null,historySessions=120,includeFactorHistory=false}={}){
+export function runShadow({base=DEFAULT_BASE,now=new Date(),writeLocal=false,asOf=null,historySessions=120,includeFactorHistory=false,readScope=null}={}){
  const expected=latestCompletedSession(now);
  if(asOf!==null&&(!isDate(asOf)||asOf>expected||!isMarketSession(asOf)))throw Error('ASOF_NOT_COMPLETED_MARKET_SESSION');
  if(writeLocal&&asOf!==null&&asOf!==expected)throw Error('HISTORICAL_WRITE_FORBIDDEN');
@@ -114,28 +114,24 @@ export function runShadow({base=DEFAULT_BASE,now=new Date(),writeLocal=false,asO
  const dates=marketWindow(date,historySessions);
  const core=path.join(base,'storage','core.sqlite');
  if(!fs.existsSync(core))throw Error('CORE_SQLITE_MISSING');
- const db=new DatabaseSync(core,{readOnly:true});
- let report;
- try{
-  db.exec('PRAGMA query_only=ON');db.exec('PRAGMA busy_timeout=2500');
-  const before=Number(db.prepare('PRAGMA data_version').get().data_version);
+ if(readScope!==null&&writeLocal)throw Error('BREADTH_SHARED_SCOPE_LOCAL_WRITE_FORBIDDEN');
+ const evaluate=db=>{
   const evaluation=evaluateDirect(db,dates,{includeFactorHistory});
-  const after=Number(db.prepare('PRAGMA data_version').get().data_version);
-  if(before!==after)throw Error('SOURCE_CHANGED_DURING_READ');
   const latestUniverse=db.prepare('SELECT MAX(trade_date) date FROM market_score_breadth_b1_r3_universe_v1').get()?.date??null;
   const latestPrice=db.prepare('SELECT MAX(trade_date) date FROM market_score_breadth_b1_r3_current_v1').get()?.date??null;
   const hasRetrievedAt=db.prepare('PRAGMA table_info(market_score_breadth_b1_r3_current_v1)').all().some(c=>c.name==='retrieved_at');
   const sourceStoredAt=hasRetrievedAt?(db.prepare('SELECT MAX(retrieved_at) at FROM market_score_breadth_b1_r3_current_v1 WHERE trade_date=?').get(scoreDate(evaluation,date))?.at??null):null;
   const {scoreSummary,perDay,inputs}=evaluation;
   const display=projectDirect(evaluation,date);
-  report={version:1,methodologyVersion:METHOD,mode:'PC_LOCAL_STORED_SHADOW_ONLY',
+  return {version:1,methodologyVersion:METHOD,mode:'PC_LOCAL_STORED_SHADOW_ONLY',
    status:display.status,asOf:date,display,sourceStoredAt,latestStored:{universe:latestUniverse,price:latestPrice},
    source:'PC_LOCAL_B1_R3_STORED_TIME_LABELED_NOT_OFFICIAL_PIT_ATTESTED',
    quality:{pitOfficialIndependentlyVerified:false,noImputation:true,emaResetsOnMissing:true},
    evaluation:{inputs,scoreSummary,perDay},
    security:{providerCalls:0,networkCalls:0,dbWrites:0,d1Writes:0,publications:0,deploys:0,productionFormulaChanged:false},
-   observationRunAt:new Date(now).toISOString(),dbDataVersion:after,localShadowWrites:writeLocal?(display.status==='SHADOW_READY'?2:1):0,productionApproved:false};
- }finally{db.close()}
+   observationRunAt:new Date(now).toISOString(),dbDataVersion:db.version,localShadowWrites:writeLocal?(display.status==='SHADOW_READY'?2:1):0,productionApproved:false};
+ };
+ const report=readScope===null?withBreadthReadScope(core,evaluate):useBreadthReadScope(core,readScope,evaluate);
  if(writeLocal){
   // ONLY separate shadow artifacts; never replace a published score or writer checkpoint.
   // STALE or UNAVAILABLE must not overwrite the last verified READY score.
