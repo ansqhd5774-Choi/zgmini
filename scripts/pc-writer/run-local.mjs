@@ -358,6 +358,12 @@ try{
    store:publicFeedStore(core),now,
   });
  });
+ // SEC classification is independent of proprietary grades and their availability.
+ await attemptOutput(report,'market-calendar-sec-taxonomy',async()=>{
+  const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
+  const {refreshSavedSecCalendarTaxonomy}=await import('./market-calendar-sec-taxonomy-output.mjs');
+  report.marketCalendarSecTaxonomy=await refreshSavedSecCalendarTaxonomy({store:publicFeedStore(core),pcHome:base,now});
+ });
  if(publish){
   // Each output below owns its validation and readback; marketReady never gates peers.
   const remote=client(config,()=>credential(root),{onDiagnostic:diagnostic=>appendD1Diagnostic(base,{runAt:report.at,source},diagnostic)});
