@@ -159,7 +159,7 @@ test("seven original raw histories remain unchanged; aggregate and NFCI require 
   assert.equal(display[i].previousObservationDate,null);
  }
  const builder=read("worker/projection-builders/creditRisk.ts");
- assert.match(builder,/\[\[\],\(row:any\)=>null\], \/\/ Aggregate bond row has no approved raw numerical display value/);
+ assert.match(builder,/\[\[\],\(\)=>null\], \/\/ Aggregate bond row has no approved raw numerical display value/);
  assert.match(builder,/creditAnchoredHistory\(supplementals\[0\],series\.NFCICREDIT\?\?\[\],asOf,'RAW'\)/);
  assert.match(builder,/creditAnchoredHistory\(core\[3\],bond\.rows\?\?\[\],asOf,'SCORE'\)/);
  assert.match(builder,/Object\.assign\(display\[3\],bondHistory,\{previousValue:null,previousObservationDate:null\}\)/);
