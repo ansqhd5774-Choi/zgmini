@@ -77,17 +77,25 @@ test('#2168 independently released November employment updates October PCE headl
 test('#2168 daily chart uses genuine stored snapshot dates plus current atomic calculation',()=>{
  const x=fixture(),r=run(x),d={...projectConsumptionR5Public(r,x),id:'consumption',freshness:'STORED_MONTHLY_R65'};
  const day='2026-10-31',prior='2026-10-30';
- const snapshot=(date,patch={})=>({date,storedAt:Date.parse(date+'T12:00:00Z'),body:{domains:[{...d,historyMode:'STORED_DAILY_R65',updatedAt:date,...patch}]}});
+ const snapshot=(date,patch={})=>({date,storedAt:Date.parse(date+'T12:00:00Z'),body:{asOfDate:date,domains:[{...d,historyMode:'STORED_DAILY_R65',updatedAt:date,...patch}]}});
  const monthly=structuredClone(d.trend);
  attachConsumptionDailyHistory(d,[snapshot(prior),snapshot('2026-10-29',{historyMode:'CURRENT_VINTAGE_ONLY'}),snapshot('2026-11-01')],day,'2025-10-31');
- assert.deepEqual(d.trend.map(p=>p.date),[prior,day]);
+ assert.deepEqual(d.trend.map(p=>p.date),['2026-10-29',prior,day]);
  assert.deepEqual(d.monthlyTrend,monthly);
  assert.equal(d.updatedAt,day);
  assert.equal(verifiedEconomicConsumptionScore(d,day),r.score);
  const chart=verifiedEconomicConsumptionChart(d,day,r.score);
- assert.deepEqual(chart,[{date:prior,score:r.score},{date:day,score:r.score}]);
+ assert.deepEqual(chart,[{date:'2026-10-29',score:r.score},{date:prior,score:r.score},{date:day,score:r.score}]);
  const view=consumptionReadyDisplayWindow(d,day,day);
  assert.ok(view);assert.equal(view.retentionSegments.length,0);
  assert.equal(view.latestPoint.date,day);
  assert.equal(view.periods.week,null);
+});
+
+test('daily history accepts only actual dated R65 snapshots and preserves separate monthly curve',()=>{
+ const d={id:'consumption',methodologyVersion:'CONSUMPTION_R65',status:'READY',score:40,updatedAt:'2026-10-01',trend:[{date:'2026-10-01',value:39,status:'READY'}]};
+ const snap=(date,asOfDate=date,storedDay=date,methodologyVersion='CONSUMPTION_R65')=>({date,storedAt:Date.parse(storedDay+'T12:00:00Z'),body:{asOfDate,domains:[{...d,score:38,methodologyVersion}]}});
+ attachConsumptionDailyHistory(d,[snap('2026-12-09'),snap('2026-12-08','2026-12-07'),snap('2026-12-07','2026-12-07','2026-12-08'),snap('2026-12-06','2026-12-06','2026-12-06','CONSUMPTION_R5')],'2026-12-10','2025-12-10');
+ assert.deepEqual(d.trend,[{date:'2026-12-09',value:38,status:'READY'},{date:'2026-12-10',value:40,status:'READY'}]);
+ assert.deepEqual(d.monthlyTrend,[{date:'2026-10-01',value:39,status:'READY'}]);
 });
