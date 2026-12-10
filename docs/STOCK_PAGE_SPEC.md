@@ -141,3 +141,5 @@ D245-5 [#6745](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6745#
 
 ## 현행 작업 — D246 (2026-12-11 KST)
 D245 6/7(85.71%) 보존, 기술 분석 공개 연결 보류. D246 SEC 공시·재무 자동 갱신 1/6(16.67%, 단계 기준), 기존 수집/갱신/Writer 조사 DONE, 실제 운영 계보 대조 IN_PROGRESS [#6746](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6746), 이후 공통 submissions 갱신 계약, 공시 projection/Writer/Reader 검증, 허용된 실제 운영 연결, 최종 원장. 기존 #6501 SEC CompanyFacts 일괄 갱신 성공 증거와 #6447 guard TRUE/root/ledger 및 IONQ ALREADY_STORED 보존. IONQ submissions 기존 수집은 최초 1회 전용; 주기 갱신 없음. 공개 reader는 존재하나 기존 run-local에 submissions Writer 연결 없음, D1 해당 key 실존 미확인. 공통 guard 및 기존 예약 유지; 신규 공급자 호출·DB schema·운영 변경 없음. #6746 기존 5개 보고서/3개 원장/원본 submissions/ZIP IONQ entry 읽기 전용 대조, source 04f1e2a983f0893001d8e602b29d8dfb85c1f196. 실제 결과 미회수. 감사 원장 Commit 1f78afe9ee6078ade06b7af08599a60ffbea394e.
+
+D246-2 #6746 사전 모듈 검증 차단: 전용 브랜치에 Main 전용 intake 모듈 없음. 순수 검증 함수 추출, 모듈 graph 2/2 일치, [수정 요청 #6747](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6747), source 2cd1f48a8ced5c0a292680a0e7cf611b5c5fce1b. 원본 요청 보존, 신규 수집 없음. 감사 원장 246b365064b81c1ebad7967a079885565a7e6fc0.
