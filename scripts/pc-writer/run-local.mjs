@@ -476,6 +476,11 @@ try{
    report.companySubmissions=await publishCompanySubmissionsCycle({base,remote,coreDb:config.core,now});
    report.ionqSubmissions=report.companySubmissions.find(x=>x.securityKey==='NYSE|IONQ')?.publication??{status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',providerCalls:0,d1Writes:null};
   }catch{report.ionqSubmissions={status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',providerCalls:0,d1Writes:null};}
+  // D249: independent RPO publication. No inherited submissions/directory approval.
+  await attemptOutput(report,'company-rpo-publication',async()=>{
+   const {publishCompanyRpoCycle}=await import('./company-submissions-core-bridge.mjs');
+   report.companyRpo=await publishCompanyRpoCycle({base,remote,coreDb:config.core,now});
+  });
   // D248: independent directory output; no candidate-only publication authority.
   await attemptOutput(report,'company-directory-publication',async()=>{
    const {publishCompanyDirectoryCycle}=await import('./company-submissions-core-bridge.mjs');
