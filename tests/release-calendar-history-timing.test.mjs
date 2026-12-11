@@ -162,3 +162,21 @@ test('BLS BED stored official announcement recovers existing forward event only'
  const bad={...source,body:source.body.replace('www.bls.gov','invalid.example')};
  assert.equal(historicalReleaseTiming(input,[bad],'2026-12-11').updated,0);
 });
+
+test('BEA explicit VALUE=DATE-TIME UTC restores historical clocks without broadening ambiguous syntax',()=>{
+ const input={...body,events:[event]};
+ const explicit={...raw(),body:raw().body.replace('DTSTART:','DTSTART;VALUE=DATE-TIME:')};
+ const result=historicalReleaseTiming(input,[explicit,raw()],'2026-12-10');
+ assert.equal(result.updated,1);
+ assert.equal(result.body.events[0].releaseAt,'2026-12-01T13:30:00.000Z');
+ assert.equal(result.conflicts,0);
+ assert.equal(historicalReleaseTiming(result.body,[explicit],'2026-12-10').updated,0);
+ for(const bad of [
+  explicit.body.replace('VALUE=DATE-TIME','VALUE=DATE'),
+  explicit.body.replace('VALUE=DATE-TIME','VALUE=DATE-TIME;TZID=America/New_York'),
+  explicit.body.replace('133000Z','133000'),
+  explicit.body.replace('133000Z','256000Z')
+ ]){
+  assert.equal(historicalReleaseTiming(input,[{...explicit,body:bad}],'2026-12-10').updated,0);
+ }
+});
