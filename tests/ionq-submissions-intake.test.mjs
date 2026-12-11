@@ -41,11 +41,16 @@ test('concurrent requests perform at most one guarded call',async t=>{
 
 test('Core hook uses the existing protected fetch after normal collection, outside import and CNN lanes',()=>{
  const source=fs.readFileSync(new URL('../scripts/pc-writer/collect-local.mjs',import.meta.url),'utf8');
- const hook=source.indexOf("const {collectIonqSubmissionsOnce}=await import('./ionq-submissions-intake.mjs');");
+ const hook=source.indexOf("const {collectRegisteredCompanySubmissions}=await import('./company-submissions-core-bridge.mjs');");
  assert.ok(hook>source.indexOf('if(importOnly)return'));
  assert.ok(hook>source.indexOf("const feed=await runPublicFeeds"));
  assert.ok(hook<source.indexOf('report.ionqSubmissions=ionqSubmissions'));
- assert.match(source,/if\(lane==='core'\)\{\s*try\{\s*const \{collectIonqSubmissionsOnce\}/);
- assert.ok(source.includes('collectIonqSubmissionsOnce({base,fetchImpl:globalThis.fetch,secSharedGuard:secGuardOptions.secSharedGuard})'));
- assert.ok(source.includes("}catch{ionqSubmissions={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}"));
+ assert.match(source,/if\(lane==='core'\)\{\s*try\{\s*const \{collectRegisteredCompanySubmissions\}/);
+ assert.ok(source.includes('collectRegisteredCompanySubmissions({base,secSharedGuard:secGuardOptions.secSharedGuard,guard:inspectSecGuardRuntimeContext(),fetchImpl:globalThis.fetch})'));
+ assert.match(source,/\}catch\{\s*ionqSubmissions=\{status:'FAILED_PRESERVE_EXISTING',providerRequests:0\};\s*ionqSubmissionsRefresh=\{status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null\};\s*\}/);
+ assert.ok(source.includes("const legacy=companySubmissions.find(x=>x.securityKey==='NYSE|IONQ');"));
+ assert.ok(source.includes('report.companySubmissions=companySubmissions;'));
+ const bridge=fs.readFileSync(new URL('../scripts/pc-writer/company-submissions-core-bridge.mjs',import.meta.url),'utf8');
+ assert.ok(bridge.includes('collectCompanySubmissionsOnce({base,identity,secSharedGuard,fetchImpl,now})'));
+ assert.ok(bridge.includes('refreshRegisteredCompanySubmissions({base,identity,initial,guard,fetchImpl,now})'));
 });
