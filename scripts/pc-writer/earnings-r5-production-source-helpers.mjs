@@ -77,6 +77,29 @@ export function parseBlsSatelliteInputWorkbook(buffer,{asOf="9999-12-31"}={}){
  const series=[];for(const sample of xlsxSamples(buffer,{maxRows:450,maxCols:512})){const rows=sample.sampledRows;for(let i=0;i<rows.length;i++){let code=null;for(let c=0;c<rows[i].cells.length;c++){const t=clean(rowCell(rows[i],c)).toUpperCase();if(/^IN\d{3}$/.test(t)){code=t;break}}if(!code)continue;const months=resolveMonthColumns(rows.slice(0,i)),vals=[];for(const [c,month] of months){const value=rowCell(rows[i],c);if(finite(value)&&day(month)<=day(asOf))vals.push({month,value});}vals.sort((a,b)=>a.month.localeCompare(b.month));const latest=vals.at(-1)??null,lag=latest?vals.find(x=>x.month===shiftMonth(latest.month,-3))??null:null;series.push({code,naics:code.slice(2),observations:vals,latest,lag3m:lag,annualized3m:latest&&lag?ann3(latest.value,lag.value):null});}}
  const by=new Map();for(const r of series){const old=by.get(r.code);if(!old||r.observations.length>old.observations.length)by.set(r.code,r)}const rows=[...by.values()];return {status:rows.length?"PASS":"PARTIAL",series:rows,rootSeriesCount:rows.length,annualized3mReadyCount:rows.filter(r=>finite(r.annualized3m)).length};
 }
+export function collectBlsSatelliteInputCandidates(buffer){
+ const series=[];for(const sample of xlsxSamples(buffer,{maxRows:450,maxCols:512})){const rows=sample.sampledRows;for(let i=0;i<rows.length;i++){let code=null;for(let c=0;c<rows[i].cells.length;c++){const t=clean(rowCell(rows[i],c)).toUpperCase();if(/^IN\d{3}$/.test(t)){code=t;break}}if(!code)continue;const months=resolveMonthColumns(rows.slice(0,i)),vals=[];for(const [c,month] of months){const value=rowCell(rows[i],c);if(finite(value))vals.push({month,value});}vals.sort((a,b)=>a.month.localeCompare(b.month));series.push({code,naics:code.slice(2),observations:vals});}}
+ return series;
+}
+// Select independently at each cutoff, preserving original duplicate-row tie order.
+export function selectBlsSatelliteInputCandidates(candidates,{asOf="9999-12-31"}={}){
+ const by=new Map();
+ for(const candidate of candidates){
+  const observations=candidate.observations.filter(x=>day(x.month)<=day(asOf));
+  const latest=observations.at(-1)??null,lag=latest?observations.find(x=>x.month===shiftMonth(latest.month,-3))??null:null;
+  const row={...candidate,observations,latest,lag3m:lag,annualized3m:latest&&lag?ann3(latest.value,lag.value):null};
+  const old=by.get(row.code);if(!old||row.observations.length>old.observations.length)by.set(row.code,row);
+ }
+ const rows=[...by.values()];return {status:rows.length?"PASS":"PARTIAL",series:rows,rootSeriesCount:rows.length,annualized3mReadyCount:rows.filter(r=>finite(r.annualized3m)).length};
+}
+// Use the original full parser once for PPI; its rows are not deduplicated by cutoff.
+export function selectBlsPpiOutputObservations(series,{asOfMonth="9999-12-01"}={}){
+ const out=series.map(row=>{
+  const observations=row.observations.filter(x=>x.month<=asOfMonth),latest=observations.at(-1)??null,lag=latest?observations.find(x=>x.month===shiftMonth(latest.month,-3))??null:null;
+  return {...row,observations,latest,lag3m:lag,annualized3m:latest&&lag?ann3(latest.value,lag.value):null};
+ });
+ return {status:out.some(x=>finite(x.annualized3m))?"PASS":"PARTIAL",series:out};
+}
 function parseTsv(text){const lines=String(text??"").split(/\r?\n/).filter(Boolean),headers=(lines[0]??"").split("\t").map(clean),index=Object.fromEntries(headers.map((h,i)=>[h.toLowerCase(),i]));return {index,rows:lines.slice(1).map(l=>l.split("\t").map(clean))};}
 export function parseBlsNetOutputSeries(text){const t=parseTsv(text),i=t.index,rows=[];for(const r of t.rows){const sid=r[i.series_id],ind=r[i.industry_code],prod=r[i.product_code],season=r[i.seasonal];if(!/^PCU/.test(sid)||season!=="U"||ind!==prod)continue;const m=ind?.match(/^(\d{3})---$/);if(m)rows.push({seriesId:sid,naics3:m[1]});}return {status:rows.length?"PASS":"PARTIAL",series:rows,naics3Count:rows.length};}
 export function parseBlsPpiOutputData(text,{series,asOfMonth="9999-12-01"}={}){const sel=new Map((series??[]).map(x=>[x.seriesId,x])),t=parseTsv(text),i=t.index,by=new Map([...sel.keys()].map(k=>[k,[]]));for(const r of t.rows){const sid=r[i.series_id];if(!by.has(sid))continue;const y=+r[i.year],p=r[i.period],v=+r[i.value];if(!Number.isInteger(y)||!/^M(0[1-9]|1[0-2])$/.test(p)||!finite(v)||v<=0)continue;const month=monthStart(y,+p.slice(1));if(month<=asOfMonth)by.get(sid).push({month,value:v});}const out=[];for(const [sid,obs] of by){obs.sort((a,b)=>a.month.localeCompare(b.month));const latest=obs.at(-1)??null,lag=latest?obs.find(x=>x.month===shiftMonth(latest.month,-3))??null:null;out.push({...sel.get(sid),observations:obs,latest,lag3m:lag,annualized3m:latest&&lag?ann3(latest.value,lag.value):null});}return {status:out.some(x=>finite(x.annualized3m))?"PASS":"PARTIAL",series:out};}
