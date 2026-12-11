@@ -114,3 +114,23 @@ test('G17 clock requires visible monthly statement, excludes annual revision and
  assert.equal(result.body.events[2].releaseAt,undefined);
  assert.equal(historicalReleaseTiming(input,[fedG17Input('<!-- '+heading+' -->')],'2026-12-10').updated,0);
 });
+
+test('Census and Fed current/future clocks recover existing events only',()=>{
+ const census={...censusEvent,date:'2026-12-12'};
+ const fed={source:'fed_calendar',id:'fed-calendar-g-5-foreign-exchange-rates',date:'2026-10-02'};
+ const input={...body,events:[census,fed,{...census,date:'2026-12-13'}]};
+ const c=censusRaw();c.body=c.body.replace('December 1, 2026','December 12, 2026');
+ const result=historicalReleaseTiming(input,[c,fedRaw()],'2026-10-01');
+ assert.equal(result.updated,2);
+ assert.equal(result.body.events[0].releaseAt,'2026-12-12T13:30:00.000Z');
+ assert.equal(result.body.events[1].releaseAt,'2026-10-02T20:15:00.000Z');
+ assert.deepEqual(result.body.events[2],input.events[2]);
+ assert.equal(result.body.events.length,input.events.length);
+ assert.equal(historicalReleaseTiming(result.body,[c,fedRaw()],'2026-10-01').updated,0);
+ const tentative=censusRaw('8:30 AM','tentative');
+ tentative.body=tentative.body.replace('December 1, 2026','December 12, 2026');
+ const blocked=historicalReleaseTiming(input,[c,tentative,fedRaw(),fedRaw('4:15 p.m.','publication date for this release is approximate')],'2026-10-01');
+ assert.equal(blocked.updated,0);
+ const conflict=censusRaw('10:00 AM');conflict.body=conflict.body.replace('December 1, 2026','December 12, 2026');
+ assert.equal(historicalReleaseTiming(input,[c,conflict],'2026-10-01').conflicts,1);
+});
