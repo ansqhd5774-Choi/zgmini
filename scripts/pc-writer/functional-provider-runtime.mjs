@@ -90,9 +90,16 @@ export function assembleRuntimeProviderEvidence({events=[],jobs={},calendar=null
  for(const row of roster)for(const role of row.requiredRoles){
   const job=roleJob[role];if(!job)continue;
   const actual=jobs[job];if(!actual)continue;
-  const candidates=events.filter(e=>e.job===job&&e.providers?.[row.host]?.requests>0&&Math.abs(stamp(e.at)-Number(actual.finished_at))<=60000);
-  const event=candidates.sort((a,b)=>stamp(b.at)-stamp(a.at))[0];if(!event)continue;
-  const statuses=event.providers[row.host].statuses??{},success=Object.keys(statuses).some(s=>(/^2\d\d$/.test(s)||s==='304')&&statuses[s]>0);
+  const candidates=events.filter(e=>e.job===job&&stamp(e.at)<=now);
+  // finished_at is the scheduler's job-start coordinate, not the report clock.
+  // New receipts bind that exact coordinate and only the requests of that job.
+  const exact=candidates.filter(e=>Object.hasOwn(e,'jobStartedAt')&&Number.isSafeInteger(e.jobStartedAt)&&e.jobStartedAt===Number(actual.finished_at)&&e.jobStartedAt>0&&stamp(e.at)>=e.jobStartedAt);
+  const legacy=candidates.filter(e=>!Object.hasOwn(e,'jobStartedAt')&&e.providers?.[row.host]?.requests>0&&Math.abs(stamp(e.at)-Number(actual.finished_at))<=60000);
+  if(exact.length>1)continue;
+  const event=exact[0]??legacy.sort((a,b)=>stamp(b.at)-stamp(a.at))[0];if(!event)continue;
+  const provider=(exact.length?event.jobProviders:event.providers)?.[row.host];
+  if(!(provider?.requests>0))continue;
+  const statuses=provider.statuses??{},success=Object.keys(statuses).some(s=>(/^2\d\d$/.test(s)||s==='304')&&statuses[s]>0);
   // COMPLETE is the existing collector's validated durable-input contract.
   // Failed jobs with successful transport may have unrelated downstream faults.
   if(actual.status==='COMPLETE'&&event.status==='COMPLETE'&&success)add(row.host,row.method,role,'NORMAL',event.at,true);
