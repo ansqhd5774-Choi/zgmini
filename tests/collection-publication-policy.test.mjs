@@ -85,3 +85,15 @@ test('wrong cycle, lane, timestamps, inconsistent exit and missing child evidenc
  assert.equal(policy({requested:true,collectionExit:0,collectionStatus:unknown}).collectionDegraded,true);
  assert.equal(policy({requested:true,collectionExit:0,collectionStatus:unknown}).publishAllowed,true);
 });
+
+test('partial collection with successful exit remains degraded without vetoing publication',()=>{
+ for(const lane of ['core','korea']){
+  const partial={...receipt,lane,status:'PARTIAL'};
+  const current=currentCollectionReceipt(child(partial,0),{...binding,lane});
+  assert.deepEqual(current,partial);
+  assert.deepEqual(policy({requested:true,collectionExit:0,collectionStatus:current.status}),{
+   publishAllowed:true,collectionDegraded:true,inputPolicy:'VALID_STORED_INPUTS_ONLY',collectionReason:'COLLECTION_FAILED'});
+  assert.equal(policy({requested:false,collectionExit:0,collectionStatus:current.status}).publishAllowed,false);
+ }
+ assert.equal(policy({requested:true,collectionExit:0,collectionStatus:'COMPLETE'}).collectionDegraded,false);
+});
