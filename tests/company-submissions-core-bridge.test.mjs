@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions,publishRegisteredCompanySubmissions,collectRegisteredCompanySubmissions,publishRegisteredCompanySubmissionsBatch} from '../scripts/pc-writer/company-submissions-core-bridge.mjs';
+import {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions,publishRegisteredCompanySubmissions,collectRegisteredCompanySubmissions,publishRegisteredCompanySubmissionsBatch,resolveCompanySubmissionsCycleWork,collectCompanySubmissionsCycle,publishCompanySubmissionsCycle,publishCompanyDirectoryCycle} from '../scripts/pc-writer/company-submissions-core-bridge.mjs';
 import {IONQ_SUBMISSIONS_KEY,parseIonqSubmissions} from '../lib/ionq-submissions-public.mjs';
 const [identity]=ACTIVE_COMPANY_SUBMISSIONS;
 const now=Date.parse('2026-12-11T09:30:00Z');
@@ -57,4 +57,93 @@ test('default registry does not expand production scope',async t=>{
  const pubs=await publishRegisteredCompanySubmissionsBatch(m.writer);
  assert.equal(pubs.length,1);
  assert.equal(pubs[0].publication.status,'VERIFIED');
+});
+
+test('multiple share classes dispatch only one issuer collection even after a failed request',async t=>{
+ const m=fixture(t);
+ const a={status:'RESOLVED',ticker:'AAA',exchange:'NASDAQ',cik:'0000000001',securityKey:'NASDAQ|AAA',issuerKey:'SEC:0000000001',sourceSymbols:['AAA'],asOf:'2026-12-10'};
+ const b={...a,ticker:'AAA-B',securityKey:'NASDAQ|AAA-B',sourceSymbols:['AAA.B']};
+ const d=path.join(m.base,'manual-input','e1-r5','incoming','submissions');fs.mkdirSync(d,{recursive:true});
+ const doc={...old,cik:1,tickers:['AAA','AAA.B'],exchanges:['NASDAQ']};
+ fs.writeFileSync(path.join(d,'CIK0000000001.json'),JSON.stringify(doc));
+ let calls=0;
+ const results=await collectRegisteredCompanySubmissions({base:m.base,identities:[a,b],secSharedGuard:true,guard,now,fetchImpl:async()=>{calls++;return new Response('unavailable',{status:503});}});
+ assert.equal(calls,1);
+ assert.equal(results[0].refresh.status,'HTTP_FAILED_PRESERVED');
+ assert.equal(results[1].refresh.status,'ISSUER_COLLECTION_ALREADY_DISPATCHED');
+ assert.equal(results[1].refresh.providerRequests,0);
+ assert.equal(results[1].sharedIssuerSecurityKey,a.securityKey);
+});
+
+test('cycle selectors isolate absent or invalid registry from the existing pilot',()=>{
+ for(const registry of [undefined,{}, {schema:'invalid'}]){
+  const work=resolveCompanySubmissionsCycleWork({registry});
+  assert.deepEqual(work.collection,[identity]);assert.deepEqual(work.publication,[identity]);
+ }
+});
+test('cycle entrypoints preserve pilot operation and refuse unapproved candidates',async t=>{
+ const m=fixture(t);
+ const a={status:'RESOLVED',ticker:'AAA',exchange:'NASDAQ',cik:'0000000001',securityKey:'NASDAQ|AAA',issuerKey:'SEC:0000000001',sourceSymbols:['AAA'],asOf:'2026-12-10'};
+ const registry={schema:'ZGMINI_STORED_COMPANY_REGISTRY_CANDIDATE_V1',publicationAllowed:false,securities:[{...a,sourceSha256:'a'.repeat(64),evidence:'CURRENT_READBACK_ONLY'}]};
+ assert.deepEqual(resolveCompanySubmissionsCycleWork({registry,approvedCollection:[a]}).publication,[identity]);
+ assert.deepEqual(resolveCompanySubmissionsCycleWork({registry,approvedPublication:[a]}).collection,[identity]);
+ const result=await collectCompanySubmissionsCycle({base:m.base,registry,secSharedGuard:true,guard,fetchImpl:m.args.fetchImpl,now});
+ assert.equal(result.length,1);assert.equal(result[0].refresh.status,'UPDATED');assert.equal(m.calls,1);
+ const pubs=await publishCompanySubmissionsCycle({...m.writer,registry});
+ assert.equal(pubs.length,1);assert.equal(pubs[0].publication.status,'VERIFIED');assert.equal(m.writes,1);
+});
+
+test('directory cycle without authenticated scope performs no remote or local effects',async t=>{
+ const m=fixture(t);
+ const a={status:'RESOLVED',ticker:'AAA',exchange:'NASDAQ',cik:'0000000001',securityKey:'NASDAQ|AAA',issuerKey:'SEC:0000000001',sourceSymbols:['AAA'],asOf:'2026-12-10'};
+ const registry={schema:'ZGMINI_STORED_COMPANY_REGISTRY_CANDIDATE_V1',publicationAllowed:false,securities:[{...a,sourceSha256:'a'.repeat(64),evidence:'CURRENT_READBACK_ONLY'}]};
+ const before=fs.readdirSync(m.base);
+ const remote={query:async()=>{throw Error('unexpected query');},request:async()=>{throw Error('unexpected write');}};
+ for(const options of [{},{registry},{approvedPublication:[a]},{registry,approvedCollection:[a]},{registry:{schema:'invalid'},approvedPublication:[a]}]){
+  assert.deepEqual(await publishCompanyDirectoryCycle({base:m.base,remote,coreDb:'fixture',now,...options}),{status:'NO_APPROVED_SCOPE',d1Writes:0,providerCalls:0});
+ }
+ assert.deepEqual(fs.readdirSync(m.base),before);
+});
+
+test('approved stored issuers publish through common cycle and resolve the same public directory without provider calls',async t=>{
+ const m=fixture(t);
+ const {buildStoredCompanyRegistry}=await import('../lib/company-stored-registry.mjs');
+ const {companySubmissionsNamespace,readCompanySubmissions}=await import('../lib/ionq-submissions-public.mjs');
+ const {COMPANY_DIRECTORY_KEY,readCompanyPublicDirectory,mergeCompanyPublicDirectory}=await import('../lib/company-public-directory.mjs');
+ const {resolveCompanyDetailRoute}=await import('../lib/company-detail-route.mjs');
+ const dir=path.join(m.base,'manual-input','e1-r5','incoming','submissions');fs.mkdirSync(dir,{recursive:true});
+ const records=['AAA','BBB','CCC'].map((ticker,n)=>{
+  const cik=String(n+1).padStart(10,'0');
+  const doc={...old,cik,name:ticker,tickers:[ticker],exchanges:['NASDAQ'],filings:{recent:{accessionNumber:[cik+'-26-000001'],filingDate:['2026-12-10'],form:['8-K'],primaryDocument:['filing.htm']},files:[]}};
+  const bytes=Buffer.from(JSON.stringify(doc));fs.writeFileSync(path.join(dir,'CIK'+cik+'.json'),bytes);
+  return {cik,bytes,readback:{cik,sha256:sha(bytes),checkedAt:new Date(now).toISOString()}};
+ });
+ const registry=buildStoredCompanyRegistry({records,asOf:'2026-12-11',allowCurrentReadback:true});
+ assert.equal(registry.securities.length,3);
+ const [a,b,c]=registry.securities;
+ const approvedPublication=[a,b];
+ const rows=new Map();let writes=0;
+ const remote={query:async(db,sql,[key])=>{assert.equal(db,'fixture');assert.match(sql,/^SELECT /);return {results:rows.has(key)?[rows.get(key)]:[]};},request:async(db,[batch])=>{
+  assert.equal(db,'fixture');assert.match(batch.sql,/^INSERT /);const [key,body,stored_at]=batch.params;assert.equal(rows.has(key),false);rows.set(key,{body,stored_at});writes++;
+ }};
+ const args={base:m.base,registry,approvedPublication,remote,coreDb:'fixture',now};
+ const published=await publishCompanySubmissionsCycle(args);
+ assert.equal(published.length,3);assert.ok(published.every(x=>x.publication.status==='VERIFIED'));
+ assert.equal(writes,3);assert.equal(rows.has(companySubmissionsNamespace(c).key),false);
+ assert.equal((await publishCompanyDirectoryCycle(args)).status,'VERIFIED');assert.equal(writes,4);
+ const db={prepare(sql){assert.match(sql,/^SELECT /);return {bind(key){return {first:async()=>rows.get(key)??null};}};}};
+ const directory=await readCompanyPublicDirectory(db,now);
+ assert.equal(directory.entries.length,2);
+ const entries=mergeCompanyPublicDirectory([{ticker:'IONQ',cik:identity.cik,exchange:'NYSE'}],directory);
+ for(const i of [a,b]){
+  const resolved=resolveCompanyDetailRoute(entries,'nasdaq-'+i.ticker.toLowerCase()+'-'+i.cik);
+  assert.equal(resolved.identity.securityKey,i.securityKey);
+  const filing=await readCompanySubmissions(db,resolved.identity,now);
+  assert.equal(filing.cik,i.cik);assert.equal(filing.filings[0].accession,i.cik+'-26-000001');
+ }
+ assert.equal(resolveCompanyDetailRoute(entries,'nasdaq-ccc-'+c.cik),null);
+ assert.ok(rows.has(COMPANY_DIRECTORY_KEY));
+ assert.ok((await publishCompanySubmissionsCycle(args)).every(x=>x.publication.status==='UNCHANGED'));
+ assert.equal((await publishCompanyDirectoryCycle(args)).status,'UNCHANGED');
+ assert.equal(writes,4);assert.equal(m.calls,0);
 });

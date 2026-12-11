@@ -1,6 +1,6 @@
 import {notFound} from 'next/navigation';
 import {env} from 'cloudflare:workers';
-import {companies} from '../company-data';
+import {loadCompanies} from '../company-data';
 import CompanyDetail from '../company-detail';
 import type {HistoryData} from '../company-financial-history';
 import {resolveCompanyDetailRoute} from '../../../lib/company-detail-route.mjs';
@@ -13,6 +13,7 @@ export const dynamic='force-dynamic';
 export const metadata={robots:{index:false,follow:true}};
 export default async function CompanyPage({params}:{params:Promise<{company:string}>}){
  const {company}=await params;
+ const companies=await loadCompanies(env?.DB);
  const resolved=resolveCompanyDetailRoute(companies,company);
  if(!resolved||company==='ionq')notFound();
  const {entry,identity}=resolved;

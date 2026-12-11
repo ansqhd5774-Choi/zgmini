@@ -92,7 +92,7 @@ test('generic route reads only issuer-scoped stored filings and renders shared d
  assert.ok(body);
  let row={body:JSON.stringify(body),stored_at:Date.parse('2026-12-04T12:00:00Z')},reads=0;
  const db={prepare(sql){assert.match(sql,/^SELECT /);return {bind(key){assert.equal(key,companySubmissionsNamespace(identity).key);return {first:async()=>{reads++;return row;}};}};}};
- const mocks={'next/navigation':{notFound(){throw Error('NOT_FOUND');}},'cloudflare:workers':{env:{DB:db}},'../company-data':{companies:[entry]},'../company-detail':detailModule,'../../../lib/ionq-financial-history-public.mjs':{readCompanyHistory:async()=>null},'../../../lib/ionq-submissions-public.mjs':{readCompanySubmissions:(db,i)=>readCompanySubmissions(db,i,Date.parse('2026-12-11T12:00:00Z'))},'../companies.css':{},'../ionq/ionq.css':{}};
+ const mocks={'next/navigation':{notFound(){throw Error('NOT_FOUND');}},'cloudflare:workers':{env:{DB:db}},'../company-data':{loadCompanies:async source=>{assert.equal(source,db);return [entry];}},'../company-detail':detailModule,'../../../lib/ionq-financial-history-public.mjs':{readCompanyHistory:async()=>null},'../../../lib/ionq-submissions-public.mjs':{readCompanySubmissions:(db,i)=>readCompanySubmissions(db,i,Date.parse('2026-12-11T12:00:00Z'))},'../companies.css':{},'../ionq/ionq.css':{}};
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:req(id),mod,mod.exports);
  const render=async()=>renderToStaticMarkup(await mod.exports.default({params:Promise.resolve({company:'nasdaq-adp-0000008670'})}));

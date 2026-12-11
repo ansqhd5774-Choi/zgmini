@@ -5,6 +5,7 @@ import path from 'node:path';
 import {refreshCompanySubmissions} from '../../lib/company-submissions-refresh.mjs';
 import {IONQ_SUBMISSIONS_IDENTITY,companySubmissionsNamespace} from '../../lib/ionq-submissions-public.mjs';
 import {createStoredCompanySubmissionsRefreshStore} from './company-submissions-refresh-store.mjs';
+import {selectRegisteredCompanyWork} from '../../lib/company-registered-work.mjs';
 import {publishStoredCompanySubmissions} from './company-submissions-publication-store.mjs';
 // Only the previously verified and authorized IONQ pilot is registered.
 // #6742 actual UTC observation 2026-12-10; do not fabricate a newer identity date.
@@ -38,8 +39,18 @@ export async function publishRegisteredCompanySubmissions({base,identity,remote,
  // authoritative. The production registry is unchanged; callers may inject
  // verified fixture identities in isolated tests.
 export async function collectRegisteredCompanySubmissions({base,identities=ACTIVE_COMPANY_SUBMISSIONS,secSharedGuard,guard,fetchImpl,now=Date.now()}={}){
- const results=[];
+ const results=[],issuerOutcomes=new Map();
  for(const identity of identities){
+  let ns=null;
+  try{ns=companySubmissionsNamespace(identity);}catch{}
+  // Deduplicate transport by issuer, not security. Never retry a failed or
+  // uncertain issuer effect through another share class in the same cycle.
+  const prior=ns?issuerOutcomes.get(identity.cik):null;
+  if(prior){
+   const status=prior.legacy===ns.legacy?'ISSUER_COLLECTION_ALREADY_DISPATCHED':'ISSUER_SOURCE_NAMESPACE_CONFLICT';
+   results.push({securityKey:identity.securityKey,initial:skipped(status),refresh:skipped(status),sharedIssuerSecurityKey:prior.securityKey});
+   continue;
+  }
   let initial,refresh;
   try{
    initial=await collectCompanySubmissionsOnce({base,identity,secSharedGuard,fetchImpl,now});
@@ -47,6 +58,7 @@ export async function collectRegisteredCompanySubmissions({base,identities=ACTIV
   try{
    refresh=await refreshRegisteredCompanySubmissions({base,identity,initial,guard,fetchImpl,now});
   }catch{refresh={status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null};}
+  if(ns&&initial?.status!=='IDENTITY_UNVERIFIED')issuerOutcomes.set(identity.cik,{legacy:ns.legacy,securityKey:identity.securityKey});
   results.push({securityKey:identity?.securityKey??null,initial,refresh});
  }
  return results;
@@ -58,4 +70,32 @@ export async function publishRegisteredCompanySubmissionsBatch({base,identities=
   results.push({securityKey:identity?.securityKey??null,publication});
  }
  return results;
+}
+
+// Existing caller supplies authenticated operational scopes. Discovery alone
+// is never authority; a failed candidate registry must not block the pilot.
+export function resolveCompanySubmissionsCycleWork({registry,approvedCollection=[],approvedPublication=[]}={}){
+ const pilot=[...ACTIVE_COMPANY_SUBMISSIONS];
+ if(registry==null)return {collection:pilot,publication:[...pilot],candidateStatus:'NOT_SUPPLIED'};
+ try{
+  const selected=selectRegisteredCompanyWork({registry,approvedCollection,approvedPublication});
+  return {collection:[...pilot,...selected.collection],publication:[...pilot,...selected.publication],candidateStatus:'SELECTED',counts:selected.counts};
+ }catch{return {collection:pilot,publication:[...pilot],candidateStatus:'INVALID_REGISTRY_PRESERVED'};}
+}
+export async function collectCompanySubmissionsCycle({registry,approvedCollection, ...args}={}){
+ const work=resolveCompanySubmissionsCycleWork({registry,approvedCollection});
+ return collectRegisteredCompanySubmissions({...args,identities:work.collection});
+}
+export async function publishCompanySubmissionsCycle({registry,approvedPublication,...args}={}){
+ const work=resolveCompanySubmissionsCycleWork({registry,approvedPublication});
+ return publishRegisteredCompanySubmissionsBatch({...args,identities:work.publication});
+}
+
+// Shared publication selection: directory never receives unapproved candidates.
+export async function publishCompanyDirectoryCycle({base,registry,approvedPublication,remote,coreDb,now=Date.now()}={}){
+ const work=resolveCompanySubmissionsCycleWork({registry,approvedPublication});
+ const identities=work.publication.filter(i=>!companySubmissionsNamespace(i).legacy);
+ if(!identities.length)return {status:'NO_APPROVED_SCOPE',d1Writes:0,providerCalls:0};
+ const {publishStoredCompanyDirectory}=await import('./company-directory-publication-store.mjs');
+ return publishStoredCompanyDirectory({pcHome:base,approvedPublication:identities,remote,coreDb,now});
 }

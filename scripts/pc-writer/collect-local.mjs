@@ -150,8 +150,8 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   let companySubmissions=[];
   if(lane==='core'){
    try{
-    const {collectRegisteredCompanySubmissions}=await import('./company-submissions-core-bridge.mjs');
-    companySubmissions=await collectRegisteredCompanySubmissions({base,secSharedGuard:secGuardOptions.secSharedGuard,guard:inspectSecGuardRuntimeContext(),fetchImpl:globalThis.fetch});
+    const {collectCompanySubmissionsCycle}=await import('./company-submissions-core-bridge.mjs');
+    companySubmissions=await collectCompanySubmissionsCycle({base,secSharedGuard:secGuardOptions.secSharedGuard,guard:inspectSecGuardRuntimeContext(),fetchImpl:globalThis.fetch});
     const legacy=companySubmissions.find(x=>x.securityKey==='NYSE|IONQ');
     if(legacy){ionqSubmissions=legacy.initial;ionqSubmissionsRefresh=legacy.refresh;}
    }catch{
