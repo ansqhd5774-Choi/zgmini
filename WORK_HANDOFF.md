@@ -1,13 +1,66 @@
 # ZGMINI 프로세스 총괄 — 현행 작업 시작점
 
-## 2026-12-11 19:24 KST — #6737 최종 종결
+## #6737 최종 완료 원장 — 2026-12-11 KST
+
+**STATUS: IDLE / ACTIVE_ASSIGNMENTS: 0 / NEXT: NONE.** [제어 #6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) CLOSED/completed. 현행 장애 정상화·종결 승인 범위 3/3 (100%). 총괄 전체 프로젝트의 기능 완성률이 아니다. 아래 역사 기록의 ACTIVE/OPEN/NEXT/80~98%는 당시 증거이며 실행 지시가 아니다. 신규 사용자 지시 또는 실제 신규 장애 증거 없이 재개하지 않는다.
+
+### 1. 목적·원인·조치·판정
+
+| 범위 | 확인된 문제와 조치 | 최종 판정 |
+|---|---|---|
+| R1 인수인계 | 과거 사건과 현행 polling 상태 혼합; #6738 분리, #6740 승인 명세, #6741 설치 HEALTHY_AFTER_RELEASE | 운영 설치 완료 |
+| R2 모듈 검증 | 등록 목록과 실제 실행 증거 혼합; #6744 분리, Windows 84/84, 원장 1325/1325, 기존 수락 증거 [#6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737#issuecomment-7598440515) | 당시 설치/상태 행 검증 PASS; 개별 모듈 전수 PASS 아님 |
+| 무료 Breadth | 폐기된 두 예약 작업의 반복 실패; 정확한 Publication/Shadow Disabled 및 나머지 14개 정의 drift 0; #2230 건강 집계 정정 | 운영 폐기 완료; 과거 실패 보존, 재활성화 금지 |
+| 공급자 상태 | 수집 회전·정상 무변경·공식 셧다운·유료 영수증 구분; #2241/#2246/#2250 기존 증거 재사용 | 승인 개선 반영; 공개 연결 정상, 전체 36개 자료의 완전성 미입증 |
+| Core 수집 | 현재 child 영수증과 공유 이전 COMPLETE 혼용, PARTIAL 누락; #2256 cycle/lane/time 결속, #2259 PARTIAL 분류 | Native 등록 후 정상 자연 완료 검증 |
+| Korea | 17:37 수집 COMPLETE 뒤 17:41 공통 Writer 게시 실패, MARKET_REQUIRED_SCORE_MISSING. Korea 자체 수집 실패로 오인 금지. #2260 개별 게시 readback 개선 | 소스만 병합; 운영 미적용, 현행 종결 필수 범위 제외 |
+| Legacy 갱신 | Native 중첩 source와 기존 CAS 충돌 가능, 독립 실행 경로 미지원; #6833 CAS, #6835 효과 검증 | 선행 모듈만 병합; 실제 설치기 미구현·보류. 운영 권한 확대 없음 |
+
+### 2. 정확한 소스 이력 (모두 MERGED)
+
+| 저장소 / PR | Main 병합 SHA | 적용 구분 |
+|---|---|---|
+| pc-control [#6738](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6738) | 52dfeb6657ea952fcc9b1e847d0eaa637c7a8f46 | R1 |
+| pc-control [#6740](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6740) | 10c81fd96a3c387ee9d3414b2cb64547f6217e6b | 설치 승인 |
+| pc-control [#6744](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6744) | 030ecb6ac240986bf4d1162e64ab612f7190ef99 | R2 |
+| zgmini [#2230](https://github.com/ansqhd5774-Choi/zgmini/pull/2230) | 659a656f6bb000022badde37ac73cd278dc94406 | Task scope |
+| zgmini [#2241](https://github.com/ansqhd5774-Choi/zgmini/pull/2241) | 6de892de8badeeac8c361c8d172c9019b685523a | 소비/FRED·BEA 증거 |
+| zgmini [#2246](https://github.com/ansqhd5774-Choi/zgmini/pull/2246) | 68f721ddb07730ec93a5fac172884cd7857674ff | 유료 영수증 |
+| zgmini [#2250](https://github.com/ansqhd5774-Choi/zgmini/pull/2250) | 7a9b051be380a484f316f173018ef33082acc2b1 | 정확 jobStartedAt |
+| zgmini [#2256](https://github.com/ansqhd5774-Choi/zgmini/pull/2256) | 3329fbe090affbfd2d75eefe0ceb2ebcaef85867 | current child receipt, CI 3/3 |
+| zgmini [#2259](https://github.com/ansqhd5774-Choi/zgmini/pull/2259) | ba3def91bce095674b5706c96bfeccc5f1a164b5 | PARTIAL, CI 3/3 |
+| zgmini [#2260](https://github.com/ansqhd5774-Choi/zgmini/pull/2260) | 2a0ce3b509641e71f6c81305fa7ff7e90ce380d1 | CI 3/3, 운영 미적용 |
+| pc-control [#6833](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6833) | 3e3d8649b2846f30fd98e0353857bad8ea1e4c29 | CI 4/4, 운영 미적용 |
+| pc-control [#6835](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6835) | 6a12b2e8cd9328a9d7dbe0ee885787b1ff87cba5 | CI 4/4, 운영 미적용 |
+
+위 12개는 본 원장에 연결한 병합 증거이며 다른 담당자 PR까지 총괄 단독 성과로 귀속하지 않는다.
+
+### 3. 최종 운영 증거
+
+- 사용자 18:56 KST 화면: API14/14, HTTP22/22, 부분 정상0, 장애0, 미확인0. 연결 상태의 관측값이며 DB 전량·원자료 완전성 검증이 아니다.
+- [A #6836 공식 진단](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6836#issuecomment-7617362910) 19:24:47.953 KST PASS. [JSON](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/906836-1-seat-1.json) blob d0cb5c41d3f64af9d372ed6de5f7453e4367c19a; [TXT](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/906836-1-seat-1.txt) blob e1a561a8cf154c6b7a3609a72956c87357c32f1f. 요청 pc-6737-2259-core-status-20261211-03, 실제 Controller fd0b6ddaefcf3399efc9f6322f699216ad353bee.
+- [B #6828](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6828#issuecomment-7615322683) 등록 Native selected=active=completed=3fe1cf744da7c2d8a42548c0752ae0f168a56c0c, manifest b303250d3e4f638837fbdccbfa35aecb7d9decf9b6aad4004bee4e9b6e447c8c; taskOriginVerified=true (active), lineageVerified=true (completed).
+- 완료 cycle 996d4a0d-5372-44a8-b657-4b7342521590, nativeRunId 3fd8800e-e2c1-45a1-b311-0b3c49353627. 시작 18:50:07.144, 최종 보고 19:03:50.344 KST. collection COMPLETE exit0 / writer VERIFIED / publicationExit0 / cycle COMPLETE / allBusinessDataVerified=true. OS 종료시각 미확인. PARTIAL 실운영 재발 분기 시험 미수행.
+- 최종 진단 providerCalls=0, operationalWrites=0, d1Writes=0, sqliteOpened=false. Legacy 운영 source 72e78ff9fa311840b573973198db2a48fdda76ad 유지. 공개 breadth D1 전체 검증, Archive, 다른 담당자의 업무는 이 종결의 대상이 아니다.
+
+### 4. 종결 집계 및 유지 조건
+
+- 직전 종결 처리 묶음 19/19: 단회 요청 13건, 주요 PR 5건, 총괄 Issue 1건. 위 12개 PR은 더 넓은 이력 대조 집합이므로 19건 집계와 합산하지 않는다.
+- completed: #6807 #6809 #6811 #6814 #6816 #6817 #6819 #6825 #6828 #6830 #6834 #6836. not_planned: #6815 (WRITER_NATIVE_AFTER_PREVIEW_RECEIPT_STOP, 후속 #6817 성공; 과거 실패 보존). 총괄 #6737 closed/completed.
+- 종결 기준 3/3: 자연 완료 영수증 확인 / 원장·인계·이슈 일치 / 관련 완료 요청 정리. 사용자 정상 화면과 완료 수락 이후 추가 구조 개발 없음.
+- DEFERRED: Korea 개별 게시 증거 운영 적용, Legacy 독립 갱신 설치기. 새 실제 필요와 담당 범위가 확인될 때만 별도 과제에서 검토. 이 기록은 새 작업 배정이 아니다.
+- 재실행·강제 수집·재설치·폐기 예약 재활성화·전역 Gate·타 담당자 작업 변경 금지. 현행 NEXT: NONE.
+
+
+
+## 역사 기록 — 2026-12-11 19:24 KST 최초 종결 요약
 
 **DONE — 현행 장애 정상화 및 종결 범위 3/3 완료.** 사용자 18:56 화면 API14/14 HTTP22/22 부분정상0 장애0 미확인0. [최종 A #6836](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6836#issuecomment-7617362910) PASS 19:24:47.953 KST, Native selected=active=completed=3fe1cf744da7c2d8a42548c0752ae0f168a56c0c, manifest b303250d3e4f638837fbdccbfa35aecb7d9decf9b6aad4004bee4e9b6e447c8c, cycle 996d4a0d-5372-44a8-b657-4b7342521590, nativeRunId 3fd8800e-e2c1-45a1-b311-0b3c49353627, collection COMPLETE exit0, writer VERIFIED, publicationExit0, cycle COMPLETE, lineageVerified=true, allBusinessDataVerified=true. 최종 보고 19:03:50.344 KST, OS processExitAt 미확인(별도 종료시각 검증 아님). A read-only writes/calls 0. PARTIAL 개선 정상 자연 실행 완료; 운영 PARTIAL 분기 자체의 자연 재발 시험은 하지 않음.
 
 관련 단회 요청 13건 CLOSED: completed #6807 #6809 #6811 #6814 #6816 #6817 #6819 #6825 #6828 #6830 #6834 #6836; not_planned #6815 (기존 BLOCKED 보존, #6817 후속 성공, 재실행 금지). 관련 PR #2256 #2259 #2260 #6833 #6835 MERGED. #2260/#6833/#6835는 소스 병합만 완료, 운영 미적용; Legacy 독립 갱신 및 예방 개선 DEFERRED, 현행 업무 제외. 신규 개발/설치/강제 실행 없음. Archive, 유료 breadth 공개 36/36, 기타 타 담당자 및 역사적 미검증 항목을 완료로 바꾸지 않음. 현재 관측 범위의 종결이지 전 시스템 무결성 보증이 아니다.
 
 
-## 2026-12-11 — #6737 종결 범위 정정 및 최신 증거
+## 역사 기록 — 2026-12-11 종결 범위 정정 (종결 전; 실행 지시 아님)
 
 **운영 연결 정상 / 신규 구조 개발 중단 / 최종 완료 계보 확인 대기.** 사용자 18:56 KST 화면: API 14/14, HTTP 22/22, 부분 정상 0, 장애 0, 미확인 0. 이는 표시된 연결 상태의 증거이며 모든 데이터 또는 내부 실행의 완전성 보증은 아니다.
 
@@ -17,7 +70,7 @@
 - 마지막 3개 종결 항목: (1) 신규 Native 자연 완료 영수증 확인 (2) 이 원장/인수인계/Issue 증거 동기화 (3) 관련 완료 Issue/PR 정리. 전체 #6737은 위 검증·정리 완료 전 OPEN 유지. 이전 Legacy 60%는 폐기된 개발 범위의 단계값이며 현행 완료율 아님. 타 담당자 작업, 폐기 무료 Breadth, Archive 및 공개 36/36 미확인 기록 보존.
 
 
-## 2026-12-11 17:26 KST 관측 기준 — #6737 최신 진행 원장
+## 역사 기록 — 2026-12-11 17:26 KST #6737 진행 원장 (종결 전)
 
 **ACTIVE / R4-05: 9/10 (90%, 하위 작업 관리값; 총괄 전체 완료율 아님). 기존 Core 게시 복구 VERIFIED, 신규 영수증 개선 Native 등록·선택 VERIFIED, 신규 실행 및 공개 집계 미검증.**
 
@@ -33,7 +86,7 @@
 
 **NEXT:** new natural Native 1b5e14e3 completion/receipt identity; identify current PARTIAL cause, verify actual local/D1/public API 14/14 + HTTP22/22 and PC/mobile via established paths. No repeated successful installs, no forced cycle, no global gate. #6737 OPEN. Receipt improvement 95% (registration complete, natural execution pending), R4-05 90% provisional as above. No other workstream status change.
 
-## 2026-12-11 16:16 KST 관측 기준 — #6737 현행 진행 원장
+## 역사 기록 — 2026-12-11 16:16 KST #6737 진행 원장 (종결 전)
 
 **ACTIVE / R4-05: 8/10 단계 완료 (80%, 해당 하위 작업 기준; 총괄 전체 완료율 아님). Native 등록 및 선택 VERIFIED, 신규 실행·공개 집계 미검증.**
 
