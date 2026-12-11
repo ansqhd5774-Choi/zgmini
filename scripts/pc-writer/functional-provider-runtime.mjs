@@ -8,6 +8,7 @@ import {assertFeedInput,assertFeedOutput} from '../../worker/public-feed-input-s
 import {gunzipSync} from 'node:zlib';
 import {providerRoleDefinitions,calendarRoleBindings} from './functional-provider-receipt-join-1980.mjs';
 import expected from './provider-task-scope-1980.mjs';
+import {validMarketJobProviders} from './collection-events.mjs';
 import {readStoredProviderProofs,verifiedPaidReceipt} from './functional-provider-stored-proofs.mjs';
 const stamp=x=>typeof x==='number'?x:Date.parse(x??'');
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -97,6 +98,7 @@ export function assembleRuntimeProviderEvidence({events=[],jobs={},calendar=null
   const legacy=candidates.filter(e=>!Object.hasOwn(e,'jobStartedAt')&&e.providers?.[row.host]?.requests>0&&Math.abs(stamp(e.at)-Number(actual.finished_at))<=60000);
   if(exact.length>1)continue;
   const event=exact[0]??legacy.sort((a,b)=>stamp(b.at)-stamp(a.at))[0];if(!event)continue;
+  if(exact.length&&!validMarketJobProviders(event.jobProviders))continue;
   const provider=(exact.length?event.jobProviders:event.providers)?.[row.host];
   if(!(provider?.requests>0))continue;
   const statuses=provider.statuses??{},success=Object.keys(statuses).some(s=>(/^2\d\d$/.test(s)||s==='304')&&statuses[s]>0);
