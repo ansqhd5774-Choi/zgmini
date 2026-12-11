@@ -472,8 +472,8 @@ try{
   });
   // #1883: stored SEC filing list, independent of the three financial outputs.
   try{
-   const {publishRegisteredCompanySubmissionsBatch}=await import('./company-submissions-core-bridge.mjs');
-   report.companySubmissions=await publishRegisteredCompanySubmissionsBatch({base,remote,coreDb:config.core,now});
+   const {publishCompanySubmissionsCycle}=await import('./company-submissions-core-bridge.mjs');
+   report.companySubmissions=await publishCompanySubmissionsCycle({base,remote,coreDb:config.core,now});
    report.ionqSubmissions=report.companySubmissions.find(x=>x.securityKey==='NYSE|IONQ')?.publication??{status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',providerCalls:0,d1Writes:null};
   }catch{report.ionqSubmissions={status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',providerCalls:0,d1Writes:null};}
   // Reuse the existing public snapshot table; publish only the bounded display score.
