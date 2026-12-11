@@ -3,7 +3,7 @@ import {parseReleaseCalendar,parseBlsAnnualCalendar,RELEASE_SOURCES} from '../..
 export function historicalReleaseTiming(body,raw,today){
  if(!Array.isArray(body?.events)||!Array.isArray(raw)||!/^20\d\d-\d\d-\d\d$/.test(today))throw Error('HISTORY_TIMING_INPUT_INVALID');
  const key=e=>[e.source,e.id,e.date].join('|');
- const times=new Map(),parsedInputs=new Set(),blocked=new Set(),failed=new Set();let parseFailures=0;
+ const times=new Map(),parsedInputs=new Set(),blocked=new Set(),failed=new Set();let parseFailures=0;const failureCounts={};
  const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
  for(const row of raw){
   const annual=/^release-calendar:bls:annual:(20\d\d)$/.exec(row.feed_key);
@@ -16,7 +16,8 @@ export function historicalReleaseTiming(body,raw,today){
    let expected=annual?'https://www.bls.gov/schedule/'+annual[1]+'/home.htm':RELEASE_SOURCES[source].url;
    if(census){
     if(!/^https:\/\/www\.census\.gov\/economic-indicators\/calendar-listview(?:-20\d\d)?\.html$/.test(b.sourceUrl))throw Error('HISTORY_ORIGIN_INVALID');
-    if(census[1]&&b.sourceUrl!==expected.replace('{year}',census[1]))throw Error('HISTORY_ORIGIN_INVALID');
+    // Match fetchCensusYear: the official generic list is a legitimate fallback.
+    if(census[1]&&b.sourceUrl!==expected.replace('{year}',census[1])&&b.sourceUrl!==RELEASE_SOURCES.census.page)throw Error('HISTORY_ORIGIN_INVALID');
     expected=b.sourceUrl;
    }
    if(fed){
@@ -30,7 +31,7 @@ export function historicalReleaseTiming(body,raw,today){
    parsedInputs.add(identity);
    const parsed=annual?parseBlsAnnualCalendar(b.text,Number(annual[1])):parseReleaseCalendar(b.text,source,fed?{yearMonth:fed[1]+'-'+fed[2],sourceUrl:b.sourceUrl}:{});
    for(const e of parsed){
-    if(e.date>=today)continue;
+    if(e.date>=today||(census?.[1]&&e.date.slice(0,4)!==census[1]))continue;
     const k=key(e);
     // An explicit date without a reliable clock in a Census/Fed observation
     // must not be silently replaced by a different vintage's clock.
@@ -38,7 +39,7 @@ export function historicalReleaseTiming(body,raw,today){
     if(!times.has(k))times.set(k,new Set());
     times.get(k).add(e.releaseAt);
    }
-  }catch{parseFailures++;failed.add(source);}
+  }catch(error){parseFailures++;failed.add(source);const code=/^(HISTORY_ORIGIN_INVALID|CALENDAR_EVENTS_EMPTY|CALENDAR_FORMAT_INVALID|FED_MONTH_OFFICIAL_HEADING_MISSING|FED_MONTH_EVENTS_EMPTY)$/.test(error?.message)?error.message:'SOURCE_PARSE_OTHER';const k=source+':'+code;failureCounts[k]=(failureCounts[k]??0)+1;}
  }
  if(parseFailures&&failed.size===0)return {body,updated:0,conflicts:0,parseFailures,status:'SOURCE_PARSE_FAILED'};
  let updated=0,conflicts=0,existingMismatch=0;
@@ -53,7 +54,7 @@ export function historicalReleaseTiming(body,raw,today){
   if(e.releaseAt){if(e.releaseAt!==releaseAt)existingMismatch++;return e;}
   updated++;return {...e,releaseAt};
  });
- return {body:updated?{...body,events}:body,updated,conflicts,existingMismatch,parseFailures,status:updated?'RECOVERABLE':parseFailures?'SOURCE_PARSE_FAILED':'UNCHANGED'};
+ return {body:updated?{...body,events}:body,updated,conflicts,existingMismatch,parseFailures,failureCounts,status:updated?'RECOVERABLE':parseFailures?'SOURCE_PARSE_FAILED':'UNCHANGED'};
 }
 export async function planHistoricalReleaseTiming(db,body,{now=Date.now()}={}){
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
