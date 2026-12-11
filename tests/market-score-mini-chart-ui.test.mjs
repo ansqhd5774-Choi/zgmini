@@ -28,7 +28,7 @@ test("market trend windows delegate to the exact-boundary anchor helper",()=>{
 test("market charts span their actual observations while summary periods retain filtered data",()=>{
   const charts=sourceBetween("function timeScaledTrend(","// Stage 12");
   assert.match(charts,/function timeScaledTrend\(data:DashboardPoint\[\],periodDays:number\)/);
-  assert.match(charts,/const start=end-Math\.max\(1,periodDays\)\*86400000/);
+  assert.match(charts,/const start=points\.length>1\?Math\.min\(\.\.\.points\.map\(point=>point\.ts\)\)/);
   assert.match(charts,/<XAxis dataKey="ts" type="number" domain=\{\[scaled\.start,scaled\.end\]\}/);
   assert.match(charts,/miniTrendGeometry\(data,periodDays,missingDates\)/);
   assert.match(src,/SummaryTrend data=\{overallTrend\}[^\n]*periodDays=\{periodDays\}/);
