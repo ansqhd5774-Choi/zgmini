@@ -132,6 +132,6 @@ export async function publishCompanyRpoCycle({base,registry,approvedPublication,
  }
  const uncertain=results.some(x=>x.publication.d1Writes===null);
  const d1Writes=uncertain?null:results.reduce((n,x)=>n+(Number.isSafeInteger(x.publication.d1Writes)?x.publication.d1Writes:0),0);
- const complete=results.every(x=>['VERIFIED','UNCHANGED_SOURCE','RECONCILED','SKIPPED_SOURCE_MISSING','SKIPPED_NOT_READY','UNCHANGED'].includes(x.publication.status));
+ const complete=results.every(x=>['VERIFIED','UNCHANGED_SOURCE','RECONCILED','UNCHANGED'].includes(x.publication.status));
  return {status:complete?'COMPLETE':'PARTIAL',candidateStatus:work.candidateStatus,eligible:results.length,d1Writes,providerCalls:0,results};
 }
