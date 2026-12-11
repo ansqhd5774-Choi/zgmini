@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions,publishRegisteredCompanySubmissions,collectRegisteredCompanySubmissions,publishRegisteredCompanySubmissionsBatch} from '../scripts/pc-writer/company-submissions-core-bridge.mjs';
+import {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions,publishRegisteredCompanySubmissions,collectRegisteredCompanySubmissions,publishRegisteredCompanySubmissionsBatch,resolveCompanySubmissionsCycleWork,collectCompanySubmissionsCycle,publishCompanySubmissionsCycle} from '../scripts/pc-writer/company-submissions-core-bridge.mjs';
 import {IONQ_SUBMISSIONS_KEY,parseIonqSubmissions} from '../lib/ionq-submissions-public.mjs';
 const [identity]=ACTIVE_COMPANY_SUBMISSIONS;
 const now=Date.parse('2026-12-11T09:30:00Z');
@@ -73,4 +73,22 @@ test('multiple share classes dispatch only one issuer collection even after a fa
  assert.equal(results[1].refresh.status,'ISSUER_COLLECTION_ALREADY_DISPATCHED');
  assert.equal(results[1].refresh.providerRequests,0);
  assert.equal(results[1].sharedIssuerSecurityKey,a.securityKey);
+});
+
+test('cycle selectors isolate absent or invalid registry from the existing pilot',()=>{
+ for(const registry of [undefined,{}, {schema:'invalid'}]){
+  const work=resolveCompanySubmissionsCycleWork({registry});
+  assert.deepEqual(work.collection,[identity]);assert.deepEqual(work.publication,[identity]);
+ }
+});
+test('cycle entrypoints preserve pilot operation and refuse unapproved candidates',async t=>{
+ const m=fixture(t);
+ const a={status:'RESOLVED',ticker:'AAA',exchange:'NASDAQ',cik:'0000000001',securityKey:'NASDAQ|AAA',issuerKey:'SEC:0000000001',sourceSymbols:['AAA'],asOf:'2026-12-10'};
+ const registry={schema:'ZGMINI_STORED_COMPANY_REGISTRY_CANDIDATE_V1',publicationAllowed:false,securities:[{...a,sourceSha256:'a'.repeat(64),evidence:'CURRENT_READBACK_ONLY'}]};
+ assert.deepEqual(resolveCompanySubmissionsCycleWork({registry,approvedCollection:[a]}).publication,[identity]);
+ assert.deepEqual(resolveCompanySubmissionsCycleWork({registry,approvedPublication:[a]}).collection,[identity]);
+ const result=await collectCompanySubmissionsCycle({base:m.base,registry,secSharedGuard:true,guard,fetchImpl:m.args.fetchImpl,now});
+ assert.equal(result.length,1);assert.equal(result[0].refresh.status,'UPDATED');assert.equal(m.calls,1);
+ const pubs=await publishCompanySubmissionsCycle({...m.writer,registry});
+ assert.equal(pubs.length,1);assert.equal(pubs[0].publication.status,'VERIFIED');assert.equal(m.writes,1);
 });
