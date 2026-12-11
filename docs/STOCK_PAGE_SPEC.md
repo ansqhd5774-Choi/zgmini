@@ -169,3 +169,5 @@ D246-5 [#6761](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6761#
 #6762 RESEARCH_PREPARATION_FAILED (prelaunch); optional-file missing is a supported hypothesis, exact cause unproven. Use existing PC read-only fixed reports/ledger and one D1 key after #6759, no repeat install or expanded scope. 4/6(66.67%). Audit 93e368d6694080b80c8fba2386a01f25361e47d5.
 
 D246-5 실제 운영 확인: 사용자 D246_RUNTIME_READBACK_V1 2026-12-11 12:59 KST, 신규 Native Writer VERIFIED / 동일 Core cycle / D1 신규 게시 1건, 639→20 공시, 원본·원장·D1 본문 및 시각 일치. 저장 12:51:31.941 KST. 기존 Korea 게시 오류와 독립. Refresh BEFORE_KST_18, 신규 SEC 호출 미입증, 최종 Core 완료 영수증 이전 실행. 공개 UI 미확인: 기본 웹/직접 HTTPS 접근 제한, TinyFish 금지 및 그 결과 제외. 공식 A 배포 조회 #6764 접수. 4/6(66.67%) 유지. 감사 원장 e336120f3bf8290590e3e9651e4fecb6c00da42d.
+
+D246-5 [#6764](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6764#issuecomment-7609457020) Cloudflare 공식 A PASS, 활성 배포·도메인 인증, JSON/TXT 2/2, 보호 불변, active Version ID 보호 처리로 정확 source 매칭 미확인. D244 R3의 기존 무료 로컬 Chrome/Edge CDP 재사용 예정. 공시 목록 실제 PC/모바일 및 18시 이후 갱신 증거 미확인. 4/6 유지. 감사 원장 2c3130eec52c2684746daca9e8c924046a9a4f8f.
