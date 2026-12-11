@@ -99,3 +99,39 @@ export async function publishCompanyDirectoryCycle({base,registry,approvedPublic
  const {publishStoredCompanyDirectory}=await import('./company-directory-publication-store.mjs');
  return publishStoredCompanyDirectory({pcHome:base,approvedPublication:identities,remote,coreDb,now});
 }
+
+
+// D249: RPO is a separate publication scope. The submissions pilot and
+// directory approvals are deliberately not inherited as RPO authority.
+export function resolveCompanyRpoPublicationWork({registry,approvedPublication=[]}={}){
+ if(!Array.isArray(approvedPublication)||approvedPublication.length===0)
+  return {publication:[],candidateStatus:'NO_APPROVED_RPO_SCOPE'};
+ if(registry==null)
+  return {publication:[],candidateStatus:'RPO_REGISTRY_NOT_SUPPLIED'};
+ try{
+  const selected=selectRegisteredCompanyWork({registry,approvedPublication});
+  return {publication:selected.publication,candidateStatus:'SELECTED',counts:selected.counts};
+ }catch{
+  return {publication:[],candidateStatus:'INVALID_RPO_REGISTRY_PRESERVED'};
+ }
+}
+export async function publishCompanyRpoCycle({base,registry,approvedPublication,remote,coreDb,now=Date.now()}={}){
+ const work=resolveCompanyRpoPublicationWork({registry,approvedPublication});
+ if(!work.publication.length)
+  return {status:'NO_APPROVED_SCOPE',candidateStatus:work.candidateStatus,eligible:0,d1Writes:0,providerCalls:0};
+ const {publishStoredCompanyRpo}=await import('./company-rpo-publication-store.mjs');
+ const results=[];
+ for(const identity of work.publication){
+  let publication;
+  try{
+   publication=await publishStoredCompanyRpo({pcHome:base,identity,approvedPublication:[identity],remote,coreDb,now});
+  }catch{
+   publication={status:'RPO_PUBLICATION_UNVERIFIED',d1Writes:null,providerCalls:0};
+  }
+  results.push({securityKey:identity.securityKey,publication});
+ }
+ const uncertain=results.some(x=>x.publication.d1Writes===null);
+ const d1Writes=uncertain?null:results.reduce((n,x)=>n+(Number.isSafeInteger(x.publication.d1Writes)?x.publication.d1Writes:0),0);
+ const complete=results.every(x=>['VERIFIED','UNCHANGED_SOURCE','RECONCILED','SKIPPED_SOURCE_MISSING','SKIPPED_NOT_READY','UNCHANGED'].includes(x.publication.status));
+ return {status:complete?'COMPLETE':'PARTIAL',candidateStatus:work.candidateStatus,eligible:results.length,d1Writes,providerCalls:0,results};
+}
