@@ -49,10 +49,40 @@ test('official shutdown absence is a normal source; calculation remains PARTIAL 
  const groups=['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency'];
  const body={series,categoryIds:Array.from({length:16},(_,i)=>'category'+i),collectionEvidence:{version:'CONSUMPTION_R5_STAGE_V1',acquiredAt:Object.fromEntries(groups.map(k=>[k,at]))}};
  body.sourceVersion='CONSUMPTION_R5:'+hash(body);
- const f=fixture(sql=>sql.includes("batch_key LIKE 'consumption-r5-pending")?{body:JSON.stringify(body),stored_at:at}:null);
+ let job=null,storedAt=at;
+ const f=fixture(sql=>sql.includes("batch_key LIKE 'consumption-r5-pending")?{body:JSON.stringify(body),stored_at:storedAt}:sql.includes("WHERE job='consumption'")?job:null);
  try{const r=await readStoredProviderProofs(f.core,f.home,now);assert.equal(r.roles.find(x=>x.host==='apps.bea.gov').verdict,'NORMAL');assert.equal(r.roles.find(x=>x.host==='api.stlouisfed.org').verdict,'NORMAL');
   assert.equal(calculateConsumptionR5(body,{asOfDate:'2026-12-07',allowOfficialPriorGapRenorm:false}).status,'PARTIAL');
   assert.equal(calculateConsumptionR5(body,{asOfDate:'2026-12-07'}).status,'READY');
+  for(const hours of [23,24.54,38]){
+   const later=at+hours*3600000;
+   job={status:'COMPLETE',finished_at:later-1000};
+   const roles=(await readStoredProviderProofs(f.core,f.home,later)).roles.filter(x=>x.role==='consumption');
+   assert.equal(roles.length,2,'valid stored proof at '+hours+'h');
+   assert(roles.every(x=>x.verdict==='NORMAL'&&x.at===at&&x.validFor===7*86400000));
+  }
+  for(const status of ['SOURCE_FAILED','COLLECT_FAILED','ERROR']){
+   job={status,finished_at:at+25*3600000};
+   assert.equal((await readStoredProviderProofs(f.core,f.home,at+38*3600000)).roles.some(x=>x.role==='consumption'),false);
+  }
+  for(const [group,host,other] of [['PCE','apps.bea.gov','api.stlouisfed.org'],['CPI','api.stlouisfed.org','apps.bea.gov']]){
+   const failedAt=at+25*3600000;
+   const e={job:'consumption',status:'SOURCE_FAILED',at:new Date(failedAt).toISOString(),reason:'R5_GROUP_'+group+'_PROVIDER_HTTP',providers:{[host]:{requests:1,statuses:{503:1}}}};
+   job={status:'SOURCE_FAILED',finished_at:failedAt-100};
+   let roles=(await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[e]})).roles.filter(x=>x.role==='consumption');
+   assert.deepEqual(roles.map(x=>x.host),[other]);
+   job={status:'COMPLETE',finished_at:at+37*3600000};
+   roles=(await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[e]})).roles.filter(x=>x.role==='consumption');
+   assert.deepEqual(roles.map(x=>x.host),[other],'cache COMPLETE does not erase a later failed acquisition');
+   e.providers[other]={requests:1,statuses:{200:1}};
+   assert.equal((await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[e]})).roles.some(x=>x.role==='consumption'),false);
+  }
+  job=null;
+  assert.equal((await readStoredProviderProofs(f.core,f.home,at+7*86400000+1)).roles.some(x=>x.role==='consumption'),false);
+  storedAt=at+86400000;
+  assert.equal((await readStoredProviderProofs(f.core,f.home,storedAt+1)).roles.some(x=>x.role==='consumption'),false);
+  storedAt=at;
+
   const last=body.series.employmentRatio.at(-1),value=last.value;last.value=null;
   const {sourceVersion,...payload}=body;body.sourceVersion='CONSUMPTION_R5:'+hash(payload);
   assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.some(x=>x.host==='api.stlouisfed.org'),false);

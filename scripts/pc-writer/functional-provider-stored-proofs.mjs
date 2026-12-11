@@ -26,7 +26,7 @@ export function verifiedPaidDownloadAnchor(home,theme,now,{dates=paidDates,proje
  if(theme?.status!=='UNCHANGED_READBACK_VERIFIED'||theme.provider!=='MARKETPARQUET_PAID'||!/^\d{4}-\d{2}-\d{2}$/.test(anchor??'')||theme.confirmedDate!==anchor||!Number.isSafeInteger(at)||at>now||now-at>=4*86400000||!Array.isArray(theme.expectedIds)||!theme.expectedIds.length||!theme.expectedIds.every(id=>theme.readyIds?.includes(id))||theme.pendingIds?.length)return null;
  try{for(const type of ['stock_daily','etf_daily']){if(dates(home,type).at(-1)!==anchor)return null;const rows=projection(home,type,anchor);if(!Array.isArray(rows)||!rows.length)return null;}return at;}catch{return null;}
 }
-export async function readStoredProviderProofs(core,home,now=Date.now()){
+export async function readStoredProviderProofs(core,home,now=Date.now(),{events=[]}={}){
  const roles=[],conclusions=[];
  const add=(host,method,role,at,ttl,verdict='NORMAL',code='STORED_LINEAGE_VERIFIED')=>{
   at=stamp(at);if(!Number.isSafeInteger(at)||at<=0||at>now||now-at>ttl)return;
@@ -88,20 +88,40 @@ export async function readStoredProviderProofs(core,home,now=Date.now()){
  }catch{}
  // A PARTIAL shared consumption job does not imply BEA acquisition failed.
  // Check the original staged batch hash before isolating the missing factors.
+ // Match the existing consumption reader's seven-day stored-input retention,
+ // not the collector's 24-hour reuse window. Preserve acquisition clocks.
+ // A newer unsuccessful shared job cannot authenticate older source evidence.
  try{const r=await one("SELECT body,stored_at FROM market_input_batches_v1 WHERE batch_key LIKE 'consumption-r5-pending:%' ORDER BY stored_at DESC LIMIT 1");
   const b=decode(r.body),{sourceVersion,...payload}=b,at=payload.collectionEvidence?.acquiredAt;
+  const job=await one("SELECT finished_at,status FROM market_collection_jobs_v1 WHERE job='consumption'");
+  const ttl=7*86400000;
+  const unsuccessful=status=>!['COMPLETE','PARTIAL','SKIPPED','RUNNING'].includes(status);
+  const failedHosts=new Set();
+  const both=()=>{failedHosts.add('api.stlouisfed.org');failedHosts.add('apps.bea.gov');};
+  const failures=events.filter(e=>e.job==='consumption'&&stamp(e.at)>r.stored_at&&stamp(e.at)<=now&&unsuccessful(e.status));
+  for(const e of failures){
+   // The shared collector preserves the first failed group. Other failures
+   // in the same run may be unknown, so only isolate a host if transport
+   // evidence identifies all failures and the other host was not attempted.
+   const m=/^R5_GROUP_(RELEASE|PCE|INCOME|EMPLOYMENTRATIO|PRIVATEEMPLOYMENT|WEEKLYEARNINGS|CPI|CONSUMERDEBTSERVICE|CONSUMERDELINQUENCY)_/.exec(e.reason??'');
+   const host=m&&(['PCE','INCOME'].includes(m[1])?'apps.bea.gov':'api.stlouisfed.org');
+   const other=host==='apps.bea.gov'?'api.stlouisfed.org':'apps.bea.gov';
+   if(host&&!(e.providers?.[other]?.requests>0))failedHosts.add(host);else both();
+  }
+  if(job&&Number.isSafeInteger(job.finished_at)&&job.finished_at>r.stored_at&&job.finished_at<=now&&unsuccessful(job.status)&&
+   !failures.some(e=>Math.abs(stamp(e.at)-job.finished_at)<=60000))both();
   const groups=['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency'];
-  if(sourceVersion==='CONSUMPTION_R5:'+hash(payload)&&payload.collectionEvidence?.version==='CONSUMPTION_R5_STAGE_V1'&&groups.every(k=>Number.isSafeInteger(at?.[k])&&at[k]<=r.stored_at&&now-at[k]<86400000)){
+  if(sourceVersion==='CONSUMPTION_R5:'+hash(payload)&&payload.collectionEvidence?.version==='CONSUMPTION_R5_STAGE_V1'&&Number.isSafeInteger(r.stored_at)&&r.stored_at<=now&&Object.keys(at??{}).length===groups.length&&groups.every(k=>Number.isSafeInteger(at?.[k])&&at[k]>0&&at[k]<=r.stored_at&&r.stored_at-at[k]<86400000&&now-at[k]<=ttl)){
    const result=calculateConsumptionR65(b,{asOfDate:new Date(now).toISOString().slice(0,10)});
    const bea=['realPce','realGoods','realServices','realIncome','savingRate','population',...(b.categoryIds??[])];
-   if(bea.length>=22&&bea.every(k=>Array.isArray(b.series[k])&&b.series[k].length>=120&&b.series[k].every(x=>Number.isFinite(x.value))))add('apps.bea.gov','API','consumption',Math.min(at.pce,at.income),86400000);
-   if(result.status==='READY')add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),86400000);
-   else if(result.status==='PARTIAL'&&result.missingFactors?.length&&result.missingFactors.every(k=>['employment','payroll'].includes(k))&&
+   if(!failedHosts.has('apps.bea.gov')&&bea.length>=22&&bea.every(k=>Array.isArray(b.series[k])&&b.series[k].length>=120&&b.series[k].every(x=>Number.isFinite(x.value))))add('apps.bea.gov','API','consumption',Math.min(at.pce,at.income),ttl);
+   if(!failedHosts.has('api.stlouisfed.org')&&result.status==='READY')add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),ttl);
+   else if(!failedHosts.has('api.stlouisfed.org')&&result.status==='PARTIAL'&&result.missingFactors?.length&&result.missingFactors.every(k=>['employment','payroll'].includes(k))&&
     b.series.realPce.at(-1)?.observationDate==='2026-10-01'&&['employmentRatio','cpi'].every(k=>b.series[k]?.some(x=>x.observationDate==='2025-10-01'&&x.value===null))&&
     ['employmentRatio','cpi','realPayroll'].every(k=>b.series[k]?.filter(x=>x.observationDate<='2026-10-01').every(x=>Number.isFinite(x.value)||(x.observationDate==='2025-10-01'&&x.value===null))))
     // Official shutdown non-publication is a verified source condition, not a
     // connection or collector fault. Keep calculation PARTIAL in its own data.
-    add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),86400000,'NORMAL','OFFICIAL_OCT2025_CPS_CPI_NOT_PUBLISHED');
+    add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),ttl,'NORMAL','OFFICIAL_OCT2025_CPS_CPI_NOT_PUBLISHED');
   }
  }catch{}
  // R6 BLS groups have release-scoped successful durable runs. A later SKIPPED
