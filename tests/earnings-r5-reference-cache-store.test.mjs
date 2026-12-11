@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {E1_R5_SCORE_KEYS} from '../lib/market-score/earnings-e1-r5.mjs';
-import {resolveEarningsReferenceCache} from '../scripts/pc-writer/earnings-r5-reference-cache-store.mjs';
+import {resolveEarningsReferenceCache,inspectEarningsReferenceLock} from '../scripts/pc-writer/earnings-r5-reference-cache-store.mjs';
 const input={productionFingerprint:'a'.repeat(64),r3LedgerSha256:'b'.repeat(64),documentCorpusSha256:'c'.repeat(64),calculatorSha256:'d'.repeat(64),asOf:'2026-12-11',dates:['2025-12-11','2026-09-11']};
 const point=date=>({date,score:70,status:'READY',components:Object.fromEntries(E1_R5_SCORE_KEYS.map(k=>[k,70])),missing:[],comparableCount:16,cfoDate:'2025-12-01',beaPeriod:'2025-09-30',ulcPeriod:'2025-09-30'});
 const result={status:'RESEARCH_CURRENT_PARITY_PASS',asOf:input.asOf,parity:{score:true,components:true,raw:true,historyCounts:true},reference:input.dates.map(point)};
@@ -38,4 +38,20 @@ test('existing lock is never silently removed or bypassed',async t=>{
  const a=await resolveEarningsReferenceCache(f.opts);
  assert.equal(a.status,'REFERENCE_CACHE_BUSY');assert.equal(f.calls(),0);
  assert.ok(fs.existsSync(f.file+'.lock'));assert.equal(fs.existsSync(f.file),false);
+});
+
+test('active lock exposes owner diagnostics and releases after calculation',async t=>{
+ const f=fixture(t);
+ assert.equal(inspectEarningsReferenceLock(f.opts.directory).status,'ABSENT');
+ const a=await resolveEarningsReferenceCache({...f.opts,calculate:async()=>{
+  const owner=inspectEarningsReferenceLock(f.opts.directory);
+  assert.equal(owner.status,'PROCESS_EXISTS');assert.equal(owner.pid,process.pid);
+  assert.equal(owner.recovery,'DO_NOT_REMOVE');return structuredClone(result);
+ }});
+ assert.equal(a.status,'READY');assert.equal(inspectEarningsReferenceLock(f.opts.directory).status,'ABSENT');
+});
+test('unverified orphan lock remains untouched',async t=>{
+ const f=fixture(t);fs.mkdirSync(f.file+'.lock');
+ assert.equal(inspectEarningsReferenceLock(f.opts.directory).status,'OWNER_UNVERIFIED');
+ assert.ok(fs.existsSync(f.file+'.lock'));
 });
