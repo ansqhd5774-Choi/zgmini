@@ -112,10 +112,10 @@ export async function readStoredProviderProofs(core,home,now=Date.now(),{events=
    const m=/^R5_GROUP_(RELEASE|PCE|INCOME|EMPLOYMENTRATIO|PRIVATEEMPLOYMENT|WEEKLYEARNINGS|CPI|CONSUMERDEBTSERVICE|CONSUMERDELINQUENCY)_/.exec(e.reason??'');
    const host=m&&(['PCE','INCOME'].includes(m[1])?'apps.bea.gov':'api.stlouisfed.org');
    const other=host==='apps.bea.gov'?'api.stlouisfed.org':'apps.bea.gov';
-   if(host&&!(e.providers?.[other]?.requests>0))failedHosts.add(host);else both();
+   if(host&&!( (Object.hasOwn(e,'jobStartedAt')?e.jobProviders:e.providers)?.[other]?.requests>0))failedHosts.add(host);else both();
   }
   if(job&&Number.isSafeInteger(job.finished_at)&&job.finished_at>r.stored_at&&job.finished_at<=now&&unsuccessful(job.status)&&
-   !failures.some(e=>Math.abs(stamp(e.at)-job.finished_at)<=60000))both();
+   !failures.some(e=>Object.hasOwn(e,'jobStartedAt')?e.jobStartedAt===job.finished_at&&stamp(e.at)>=e.jobStartedAt:Math.abs(stamp(e.at)-job.finished_at)<=60000))both();
   const groups=['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency'];
   if(sourceVersion==='CONSUMPTION_R5:'+hash(payload)&&payload.collectionEvidence?.version==='CONSUMPTION_R5_STAGE_V1'&&Number.isSafeInteger(r.stored_at)&&r.stored_at<=now&&Object.keys(at??{}).length===groups.length&&groups.every(k=>Number.isSafeInteger(at?.[k])&&at[k]>0&&at[k]<=r.stored_at&&r.stored_at-at[k]<86400000&&now-at[k]<=ttl)){
    const result=calculateConsumptionR65(b,{asOfDate:new Date(now).toISOString().slice(0,10)});
