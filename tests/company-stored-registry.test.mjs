@@ -61,3 +61,13 @@ test('contradictory historical receipt and mismatched readback cannot enter curr
  const r=buildStoredCompanyRegistry({records:[x,y],asOf,allowCurrentReadback:true});
  assert.equal(r.counts.unverifiedReceipt,2);assert.equal(r.securities.length,0);
 });
+
+test('reports rejection categories and distinct rejected issuers without relaxing validation',()=>{
+ const x=doc(a,['AAA','AAA.B']);x.filings.recent.filingDate=['2026-12-11'];
+ const y=doc(b,['BBB']);y.filings.files=[{name:'invalid',filingCount:1}];
+ const r=build([record(a,x),record(b,y)]);
+ assert.equal(r.counts.invalidFiling,3);
+ assert.equal(r.rejectedIssuerCount,2);
+ assert.deepEqual(r.validationRejections,{RECENT_ROW_CONTRACT:{securities:2,issuers:1},OLDER_FILE_CONTRACT:{securities:1,issuers:1}});
+ assert.equal(r.securities.length,0);
+});
