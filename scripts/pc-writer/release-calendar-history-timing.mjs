@@ -1,5 +1,9 @@
 // PC-local replay: existing official source snapshots only; no network.
 import {parseReleaseCalendar,parseBlsAnnualCalendar,RELEASE_SOURCES} from '../../lib/release-calendar.mjs';
+import {EIA_SOURCE_URLS,parseEiaScheduleHtml,parseEiaWpsrCalendarJson} from '../../lib/eia-calendar.mjs';
+import {CFTC_COT_URL,parseCftcCotHtml} from '../../lib/cftc-calendar.mjs';
+import {TIC_RELEASE_DATES_URL,parseTicReleaseDatesHtml} from '../../lib/tic-calendar.mjs';
+import {USDA_WASDE_URL,parseUsdaWasdeHtml} from '../../lib/usda-calendar.mjs';
 export function historicalReleaseTiming(body,raw,today){
  if(!Array.isArray(body?.events)||!Array.isArray(raw)||!/^20\d\d-\d\d-\d\d$/.test(today))throw Error('HISTORY_TIMING_INPUT_INVALID');
  const key=e=>[e.source,e.id,e.date].join('|');
@@ -9,11 +13,17 @@ export function historicalReleaseTiming(body,raw,today){
   const annual=/^release-calendar:bls:annual:(20\d\d)$/.exec(row.feed_key);
   const census=/^release-calendar:census(?::(20\d\d))?$/.exec(row.feed_key);
   const fed=/^release-calendar:fed_calendar:(20\d\d)-(0[1-9]|1[0-2])$/.exec(row.feed_key);
-  const source=annual||row.feed_key==='release-calendar:bls'?'bls':row.feed_key==='release-calendar:bea'?'bea':census?'census':fed?'fed_calendar':null;
+  const eia=/^release-calendar:eia:(wpsr-json|wpsr-schedule|wngsr-schedule|steo-schedule|steo-next)$/.exec(row.feed_key);
+  const extra=/^release-calendar:(cftc|tic|usda|fed)$/.exec(row.feed_key);
+  const source=annual||row.feed_key==='release-calendar:bls'?'bls':row.feed_key==='release-calendar:bea'?'bea':census?'census':fed?'fed_calendar':eia?'eia':extra?extra[1]:null;
   if(!source){parseFailures++;continue;}
   try{
    const b=JSON.parse(row.body);
    let expected=annual?'https://www.bls.gov/schedule/'+annual[1]+'/home.htm':RELEASE_SOURCES[source].url;
+   if(eia)expected=EIA_SOURCE_URLS[eia[1]];
+   if(source==='cftc')expected=CFTC_COT_URL;
+   if(source==='tic')expected=TIC_RELEASE_DATES_URL;
+   if(source==='usda')expected=USDA_WASDE_URL;
    if(census){
     if(!/^https:\/\/www\.census\.gov\/economic-indicators\/calendar-listview(?:-20\d\d)?\.html$/.test(b.sourceUrl))throw Error('HISTORY_ORIGIN_INVALID');
     // Match fetchCensusYear: the official generic list is a legitimate fallback.
@@ -25,17 +35,17 @@ export function historicalReleaseTiming(body,raw,today){
     if(b.sourceUrl!==base&&b.sourceUrl!==base+'?view=calendar')throw Error('HISTORY_ORIGIN_INVALID');
     expected=b.sourceUrl;
    }
-   if(b.sourceUrl!==expected||typeof b.text!=='string'||b.text.length>1000000)throw Error('HISTORY_ORIGIN_INVALID');
+   if(b.sourceUrl!==expected||typeof b.text!=='string'||b.text.length>(source==='cftc'?2*1024*1024:1000000))throw Error('HISTORY_ORIGIN_INVALID');
    const identity=row.feed_key+'\n'+b.sourceUrl+'\n'+b.text;
    if(parsedInputs.has(identity))continue;
    parsedInputs.add(identity);
-   const parsed=annual?parseBlsAnnualCalendar(b.text,Number(annual[1])):parseReleaseCalendar(b.text,source,fed?{yearMonth:fed[1]+'-'+fed[2],sourceUrl:b.sourceUrl}:{});
+   const parsed=eia?(eia[1]==='wpsr-json'?parseEiaWpsrCalendarJson(b.text):parseEiaScheduleHtml(b.text,eia[1],{fromDate:'2025-01-01'})):source==='cftc'?parseCftcCotHtml(b.text):source==='tic'?parseTicReleaseDatesHtml(b.text):source==='usda'?parseUsdaWasdeHtml(b.text):annual?parseBlsAnnualCalendar(b.text,Number(annual[1])):parseReleaseCalendar(b.text,source,fed?{yearMonth:fed[1]+'-'+fed[2],sourceUrl:b.sourceUrl}:{});
    for(const e of parsed){
-    if(e.date>=today||(census?.[1]&&e.date.slice(0,4)!==census[1]))continue;
+    if((e.date>=today&&!eia&&!extra)||(census?.[1]&&e.date.slice(0,4)!==census[1]))continue;
     const k=key(e);
     // An explicit date without a reliable clock in a Census/Fed observation
     // must not be silently replaced by a different vintage's clock.
-    if(!e.releaseAt){if(census||fed)blocked.add(k);continue;}
+    if(!e.releaseAt){if(census||fed||eia||extra)blocked.add(k);continue;}
     if(!times.has(k))times.set(k,new Set());
     times.get(k).add(e.releaseAt);
    }
@@ -58,7 +68,7 @@ export function historicalReleaseTiming(body,raw,today){
 }
 export async function planHistoricalReleaseTiming(db,body,{now=Date.now()}={}){
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
- const where="kind='input' AND (feed_key IN ('release-calendar:bls','release-calendar:bea') OR feed_key GLOB 'release-calendar:bls:annual:20[0-9][0-9]' OR feed_key='release-calendar:census' OR feed_key GLOB 'release-calendar:census:20[0-9][0-9]' OR feed_key GLOB 'release-calendar:fed_calendar:20[0-9][0-9]-[0-1][0-9]')";
+ const where="kind='input' AND (feed_key IN ('release-calendar:bls','release-calendar:bea','release-calendar:cftc','release-calendar:tic','release-calendar:usda','release-calendar:fed','release-calendar:eia:wpsr-json','release-calendar:eia:wpsr-schedule','release-calendar:eia:wngsr-schedule','release-calendar:eia:steo-schedule','release-calendar:eia:steo-next') OR feed_key GLOB 'release-calendar:bls:annual:20[0-9][0-9]' OR feed_key='release-calendar:census' OR feed_key GLOB 'release-calendar:census:20[0-9][0-9]' OR feed_key GLOB 'release-calendar:fed_calendar:20[0-9][0-9]-[0-1][0-9]')";
  const size=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(length(body)),0) AS bytes FROM public_feed_snapshots_v1 WHERE '+where).first();
  if(size.n>2000||size.bytes>128*1024*1024)return {body,updated:0,status:'SOURCE_BOUND_STOP'};
  const raw=(await db.prepare('SELECT feed_key,body FROM public_feed_snapshots_v1 WHERE '+where).all()).results;
