@@ -37,3 +37,27 @@ test('invalid input date and oversized population are rejected',()=>{
  assert.throws(()=>buildStoredCompanyRegistry({records:[],asOf:'2026-02-30'}),/REGISTRY_INPUT_INVALID/);
  assert.throws(()=>build(Array(30001).fill(null)),/REGISTRY_INPUT_INVALID/);
 });
+
+test('explicit current readback retains unknown historical observation without granting publication',()=>{
+ const x=record(a);
+ x.receipt=null;x.receiptVerified=false;
+ x.readback={cik:a,sha256:createHash('sha256').update(x.bytes).digest('hex'),checkedAt:'2026-12-11T06:00:00Z'};
+ assert.equal(build([x]).securities.length,0);
+ const r=buildStoredCompanyRegistry({records:[x],asOf,allowCurrentReadback:true});
+ assert.equal(r.counts.currentReadbackOnly,1);
+ assert.equal(r.securities.length,1);
+ assert.equal(r.securities[0].observedAt,null);
+ assert.equal(r.securities[0].checkedAt,x.readback.checkedAt);
+ assert.equal(r.securities[0].evidence,'CURRENT_READBACK_ONLY');
+ assert.equal(r.publicationAllowed,false);
+ assert.equal(r.listingStatusVerified,false);
+ assert.equal(r.providerCalls,0);
+});
+test('contradictory historical receipt and mismatched readback cannot enter current lane',()=>{
+ const x=record(a),y=record(b,doc(b,['BBB']));
+ x.receipt.sha256='0'.repeat(64);
+ x.readback={cik:a,sha256:createHash('sha256').update(x.bytes).digest('hex'),checkedAt:'2026-12-11T06:00:00Z'};
+ y.receipt=null;y.receiptVerified=false;y.readback={cik:b,sha256:'0'.repeat(64),checkedAt:'2026-12-11T06:00:00Z'};
+ const r=buildStoredCompanyRegistry({records:[x,y],asOf,allowCurrentReadback:true});
+ assert.equal(r.counts.unverifiedReceipt,2);assert.equal(r.securities.length,0);
+});
