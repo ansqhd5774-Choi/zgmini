@@ -44,3 +44,18 @@ test('local replay persists verified output without provider calls and is idempo
   assert.equal((await store.readOutput('release-calendar')).storedAt,now);
  }finally{db.close();}
 });
+
+const censusRaw=(clock='8:30 AM',note='',url='https://www.census.gov/economic-indicators/calendar-listview-2026.html')=>({feed_key:'release-calendar:census',body:JSON.stringify({sourceUrl:url,text:'<table><tr><td>Advance Monthly Sales for Retail and Food Services</td><td>December 1, 2026</td><td>'+clock+'</td><td>'+note+'</td></tr></table>'})});
+const censusEvent={source:'census',id:'retail',date:'2026-12-01',title:'Advance Monthly Sales for Retail and Food Services'};
+test('Census archived explicit clock; conflicting and tentative vintages preserve missing clocks',()=>{
+ const input={...body,events:[censusEvent,event]};
+ const a=historicalReleaseTiming(input,[censusRaw(),raw()],'2026-12-10');
+ assert.equal(a.updated,2);
+ assert.equal(a.body.events[0].releaseAt,'2026-12-01T13:30:00.000Z');
+ assert.equal(historicalReleaseTiming(input,[censusRaw(),censusRaw('10:00 AM')],'2026-12-10').conflicts,1);
+ assert.equal(historicalReleaseTiming(input,[censusRaw(),censusRaw('8:30 AM','tentative')],'2026-12-10').updated,0);
+ const partial=historicalReleaseTiming(input,[censusRaw('8:30 AM','','https://invalid.example'),raw()],'2026-12-10');
+ assert.equal(partial.updated,1);assert.equal(partial.parseFailures,1);
+ assert.equal(partial.body.events[0].releaseAt,undefined);
+ assert.equal(partial.body.events[1].releaseAt,'2026-12-01T13:30:00.000Z');
+});
