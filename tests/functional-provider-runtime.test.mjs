@@ -58,3 +58,24 @@ test('#6737 retired free Breadth definitions are not required active provider ta
  }
  assert.equal(build({tasks,observedHosts:['unregistered.example'],now}).inventoryComplete,false);
 });
+
+test('paid provider API roles accept verified changed and unchanged publication receipts without widening failure states',()=>{
+ const digest='a'.repeat(64),storedAt=now-1000;
+ const theme={provider:'MARKETPARQUET_PAID',expectedIds:['a','b'],readyIds:['a','b'],pendingIds:[],storedAt};
+ const breadth={score:34.90031956766384,trendPoints:260,storedAt};
+ const unchanged={status:'UNCHANGED_READBACK_VERIFIED',d1Writes:0,bodySha256:digest};
+ const changed={status:'D1_CAS_READBACK_VERIFIED',d1Writes:1,bodySha256:digest};
+ const roles=(t,b)=>build({tasks,now,paid:{theme:t,breadth:b}}).evidence.filter(e=>e.host==='marketparquet.com'&&e.method==='API').map(e=>e.role).sort();
+ for(const receipt of [unchanged,changed]){
+  assert.deepEqual(roles({...theme,...receipt},{...breadth,...receipt}),['paid-breadth','paid-theme']);
+ }
+ for(const invalid of [{status:'PRIVATE_CALCULATED',d1Writes:0,bodySha256:digest},{status:'SOURCE_FAILED',d1Writes:1,bodySha256:digest},{...changed,d1Writes:0},{...changed,d1Writes:2},{...changed,bodySha256:null},{...changed,bodySha256:'not-a-digest'}]){
+  assert.deepEqual(roles({...theme,...invalid},{...breadth,...invalid}),[]);
+ }
+ assert.deepEqual(roles({...theme,...changed,readyIds:['a']},{...breadth,...changed}),['paid-breadth']);
+ assert.deepEqual(roles({...theme,...changed,pendingIds:['b']},{...breadth,...changed}),['paid-breadth']);
+ assert.deepEqual(roles({...theme,...changed,provider:'OTHER'},{...breadth,...changed}),['paid-breadth']);
+ assert.deepEqual(roles({...theme,...changed},{...breadth,...changed,trendPoints:0}),['paid-theme']);
+ assert.deepEqual(roles({...theme,...changed},{...breadth,...changed,score:NaN}),['paid-theme']);
+ assert.deepEqual(roles({...theme,...changed,storedAt:now+1},{...breadth,...changed,storedAt:now+1}),[]);
+});
