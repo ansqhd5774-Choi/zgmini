@@ -10,7 +10,7 @@ import {read} from './d1.mjs';
 import {createCompatibleSecQuotaFetch} from './sec-legacy-quota-bridge.mjs';
 import {secGuardOptionsFromEnv,inspectSecGuardRuntimeContext} from './sec-guard-runtime-config.mjs';
 import {recordCollectionChecks} from './collection-checks.mjs';
-import {appendCollectionEvent,appendProviderFailure} from './collection-events.mjs';
+import {appendCollectionEvent,appendProviderFailure,marketJobProviderDelta} from './collection-events.mjs';
 import {providerEndpointFingerprint,PROVIDER_ENDPOINTS_PER_HOST_MAX,appendProviderEndpointEvent} from './provider-endpoint-fingerprint.mjs';
 import {observeCommunicationFetch} from './provider-endpoint-fingerprint.mjs';
 import {safeMacroDiagnostic} from '../../worker/macro-result-contract-r61.mjs';
@@ -84,6 +84,15 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   }
   const resourceAssessments=Object.create(null);
   const observeResource=value=>{const v=safeResourceAssessment(value);if(v)resourceAssessments[v.scope]=v;};
+  let marketJobEvidence=null;
+  const runObservedMarket=async options=>{
+   const jobStartedAt=options.now,before=JSON.parse(JSON.stringify(providers));
+   const result=await runMarketOperationalRefresh(options);
+   if(result.job&&result.status!=='ALREADY_RUNNING'){
+    marketJobEvidence={jobStartedAt,jobProviders:marketJobProviderDelta(before,providers)};
+   }
+   return result;
+  };
   let result,releaseCalendar={status:'SKIPPED_KOREA_LANE',providerRequests:0},sectorFearGreedEtf={status:lane==='core'?'RETIRED_LEGACY_ALPACA':'SKIPPED_KOREA_LANE',providerRequests:0};
   let deltaScreener={status:'SKIPPED_KOREA_LANE',providerRequests:0};
   let employmentR6Collection={status:'DISABLED',providerRequests:0};
@@ -131,10 +140,10 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
     job=await overdueConsumptionPromotionJob(core,now);
     storedPromotionOnly=job==='consumption';
    }
-   if(job)result=await runMarketOperationalRefresh({env,job,now,fetchImpl:globalThis.fetch,collectors,calculate:async()=>({calculation:'PC_PENDING'})});
+   if(job)result=await runObservedMarket({env,job,now,fetchImpl:globalThis.fetch,collectors,calculate:async()=>({calculation:'PC_PENDING'})});
    else{
     const feed=await runPublicFeeds({env,maxFeedsPerRun:1});
-    result=feed.attempted>0||feed.status!=='COMPLETE'?{...feed,lane:'public-feed'}:await runMarketOperationalRefresh({env,now:Date.now(),fetchImpl:globalThis.fetch,collectors,calculate:async()=>({calculation:'PC_PENDING'})});
+    result=feed.attempted>0||feed.status!=='COMPLETE'?{...feed,lane:'public-feed'}:await runObservedMarket({env,now:Date.now(),fetchImpl:globalThis.fetch,collectors,calculate:async()=>({calculation:'PC_PENDING'})});
    }
   }
   // D247: registered issuer intake and refresh use the existing guarded Core lane.
@@ -152,6 +161,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   }
   // Reports contain statuses only; provider URLs, credentials, and exception messages are excluded.
   const report={at:new Date().toISOString(),lane,status:result.status,job:result.job??null,attempted:result.attempted??null,feeds:result.feeds?.map(({key,status})=>({key,status})),sectorFearGreedEtf:{status:sectorFearGreedEtf.status,providerRequests:sectorFearGreedEtf.providerRequests??0,commonLatest:sectorFearGreedEtf.commonLatest??null,code:sectorFearGreedEtf.code??sectorFearGreedEtf.error??null},providers,quota:quota.summary()};
+  if(marketJobEvidence)Object.assign(report,marketJobEvidence);
   report.coreCycleId=coreCycleIdFromEnv();
   report.employmentR6Collection=employmentR6Collection;
   report.ionqSubmissions=ionqSubmissions;
