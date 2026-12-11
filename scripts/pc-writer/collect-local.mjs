@@ -88,7 +88,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   const runObservedMarket=async options=>{
    const jobStartedAt=options.now,before=JSON.parse(JSON.stringify(providers));
    const result=await runMarketOperationalRefresh(options);
-   if(result.job&&result.status!=='ALREADY_RUNNING'){
+   if(result.job){
     marketJobEvidence={jobStartedAt,jobProviders:marketJobProviderDelta(before,providers)};
    }
    return result;
