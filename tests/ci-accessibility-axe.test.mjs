@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {summarizeAxeResults,finalizeAccessibilityReport,AXE_TAGS}
  from '../scripts/ci-accessibility-axe.mjs';
 
@@ -56,17 +56,10 @@ test('two expected viewports and standard WCAG tags are fixed',()=>{
  assert.throws(()=>finalizeAccessibilityReport([a,a]),/CI_AXE_VIEWPORT_SET_INVALID/);
 });
 
-test('existing Playwright CI installs exact test-only tool and preserves browser checks',()=>{
- const y=readFileSync(new URL('../.github/workflows/community-chat-browser.yml',import.meta.url),'utf8');
- assert.match(y,/bash scripts\/ci-browser-tools\.sh community/);
+test('retired workflow absent; historical isolated installer pins preserved',()=>{
+ assert.equal(existsSync(new URL('../.github/workflows/community-chat-browser.yml',import.meta.url)),false,'#2233 retired workflow must not be restored');
  const installer=readFileSync(new URL('../scripts/ci-browser-tools.sh',import.meta.url),'utf8');
  assert.match(installer,/playwright@1\.56\.1/);
  assert.match(installer,/axe-core@4\.14\.1/);
  assert.match(installer,/--no-save --package-lock=false --ignore-scripts/);
- assert.match(y,/node scripts\/ci-accessibility-axe\.mjs/);
- assert.match(y,/artifacts\/ci-accessibility\//);
- assert.match(y,/retention-days: 7/);
- assert.match(y,/node "\$ZGMINI_BROWSER_TOOLS_DIR\/node_modules\/playwright\/cli\.js" install --with-deps chromium/);
- assert.match(y,/node tests\/community-chat-browser-r1\.mjs/);
- assert.doesNotMatch(y,/continue-on-error:\s*true/);
 });
