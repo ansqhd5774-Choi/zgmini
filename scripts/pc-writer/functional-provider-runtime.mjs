@@ -8,7 +8,7 @@ import {assertFeedInput,assertFeedOutput} from '../../worker/public-feed-input-s
 import {gunzipSync} from 'node:zlib';
 import {providerRoleDefinitions,calendarRoleBindings} from './functional-provider-receipt-join-1980.mjs';
 import expected from './provider-task-scope-1980.mjs';
-import {readStoredProviderProofs} from './functional-provider-stored-proofs.mjs';
+import {readStoredProviderProofs,verifiedPaidReceipt} from './functional-provider-stored-proofs.mjs';
 const stamp=x=>typeof x==='number'?x:Date.parse(x??'');
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const TASK_SCRIPT=String.raw`$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
@@ -108,8 +108,8 @@ export function assembleRuntimeProviderEvidence({events=[],jobs={},calendar=null
   if(f.key==='fear-greed'&&f.status==='COMPLETE'&&event.providers?.['production.dataviz.cnn.io']?.requests>0)add('production.dataviz.cnn.io','API','fear-greed','NORMAL',event.at,true);
  }
  const theme=paid.theme,breadth=paid.breadth;
- if(theme?.status==='UNCHANGED_READBACK_VERIFIED'&&theme.provider==='MARKETPARQUET_PAID'&&theme.expectedIds?.length>0&&theme.expectedIds.every(id=>theme.readyIds?.includes(id))&&theme.pendingIds?.length===0)add('marketparquet.com','API','paid-theme','NORMAL',theme.storedAt,true);
- if(breadth?.status==='UNCHANGED_READBACK_VERIFIED'&&Number.isFinite(breadth.score)&&breadth.trendPoints>0)add('marketparquet.com','API','paid-breadth','NORMAL',breadth.storedAt,true);
+ if(verifiedPaidReceipt(theme)&&theme.provider==='MARKETPARQUET_PAID'&&theme.expectedIds?.length>0&&theme.expectedIds.every(id=>theme.readyIds?.includes(id))&&theme.pendingIds?.length===0)add('marketparquet.com','API','paid-theme','NORMAL',theme.storedAt,true);
+ if(verifiedPaidReceipt(breadth)&&Number.isFinite(breadth.score)&&breadth.trendPoints>0)add('marketparquet.com','API','paid-breadth','NORMAL',breadth.storedAt,true);
  for(const source of sources)if(source.verified)add(source.host,'HTTP',source.role,'NORMAL',source.at,true);
  for(const r of storedRoles)add(r.host,r.method,r.role,r.verdict??'NORMAL',r.at,r.verified===true,r.validFor??PUBLIC_DISPLAY_MAX_AGE_MS);
  return {roster,evidence,inventoryComplete:matchProviderTaskScope(tasks)&&unknownHosts.length===0,
