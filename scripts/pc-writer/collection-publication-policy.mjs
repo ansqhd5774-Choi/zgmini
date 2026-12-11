@@ -1,7 +1,27 @@
 // Collection transport failure is not a calculation verdict. The publisher still
 // enforces source approval, input validity, freshness, leases and read-back.
+// The synchronous child receipt belongs to this invocation, not the shared
+// last-success file (which may belong to another cycle or lane).
+export function currentCollectionReceipt(child,{cycleId,lane,startedAt,finishedAt}={}){
+ const unknown={status:'COLLECTION_OUTCOME_UNKNOWN'};
+ if(child?.error||child?.signal||!Number.isInteger(child?.status)||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(cycleId??'')||
+    !['core','korea'].includes(lane)||!Number.isFinite(startedAt)||!Number.isFinite(finishedAt)||finishedAt<startedAt)return unknown;
+ let receipt;
+ try{
+  const output=Buffer.isBuffer(child.stdout)?child.stdout.toString('utf8'):child.stdout;
+  if(typeof output!=='string'||Buffer.byteLength(output)>2_000_000)return unknown;
+  receipt=JSON.parse(output.trim().split(/\r?\n/).at(-1));
+ }catch{return unknown;}
+ const at=Date.parse(receipt?.at);
+ if(receipt?.coreCycleId!==cycleId||receipt?.lane!==lane||
+    !Number.isFinite(at)||at<startedAt||at>finishedAt||
+    typeof receipt?.status!=='string'||!/^[A-Z][A-Z0-9_]{0,79}$/.test(receipt.status))return unknown;
+ if(child.status!==0&&!['FAILED','ERROR','SOURCE_FAILED'].includes(receipt.status))return unknown;
+ return receipt;
+}
 export function collectionPublicationPolicy({requested=false,collectionExit,collectionStatus,quotaGuarded=false}){
- const degraded=collectionExit!==0||['ERROR','FAILED','SOURCE_FAILED'].includes(collectionStatus)||quotaGuarded;
+ const degraded=collectionExit!==0||['ERROR','FAILED','SOURCE_FAILED','COLLECTION_OUTCOME_UNKNOWN'].includes(collectionStatus)||quotaGuarded;
  return {publishAllowed:requested===true,collectionDegraded:degraded,
   inputPolicy:degraded?'VALID_STORED_INPUTS_ONLY':'NORMAL_STORED_INPUTS',
   collectionReason:quotaGuarded?'QUOTA_GUARD':degraded?'COLLECTION_FAILED':null};

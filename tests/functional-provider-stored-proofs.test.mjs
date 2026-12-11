@@ -74,6 +74,8 @@ test('official shutdown absence is a normal source; calculation remains PARTIAL 
    job={status:'COMPLETE',finished_at:at+37*3600000};
    roles=(await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[e]})).roles.filter(x=>x.role==='consumption');
    assert.deepEqual(roles.map(x=>x.host),[other],'cache COMPLETE does not erase a later failed acquisition');
+   const scoped={...e,jobStartedAt:job.finished_at-13*3600000,jobProviders:null};
+   assert.equal((await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[scoped]})).roles.some(x=>x.role==='consumption'),false,'invalid scoped evidence must not prove the other provider was unattempted');
    e.providers[other]={requests:1,statuses:{200:1}};
    assert.equal((await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[e]})).roles.some(x=>x.role==='consumption'),false);
   }

@@ -11,7 +11,7 @@ import {save,read} from './d1.mjs';
 import {collectSupplyR10} from './supply-r10.mjs';
 import {refreshSp500ShadowIfDue} from './asset-r10-sp500-refresh.mjs';
 import {dispatchEarningsRiskProvisionalR23} from './earnings-risk-provisional-r23-hook.mjs';
-import {collectionPublicationPolicy,runCnnMinuteCycle} from './collection-publication-policy.mjs';
+import {collectionPublicationPolicy,runCnnMinuteCycle,currentCollectionReceipt} from './collection-publication-policy.mjs';
 import {progressivePublication,auxiliaryInputCheckpoint} from './progressive-publication.mjs';
 import {updateDataAlert} from './local-data-alert.mjs';
 
@@ -162,10 +162,11 @@ try{
    }));
   }
  }
+ const collectionStartedAt=Date.now();
  const collection=spawnSync(process.execPath,[path.join(here,'collect-local.mjs'),...(lane==='korea'?['--korea']:[])],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});
  try{updateDataAlert(base,{key:'collection',failed:collection.status!==0});}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
  // A provider failure retains stored good data; publication still reads local storage.
- const collectionReport=fs.existsSync(path.join(base,'local-collection-last-run.json'))?read(path.join(base,'local-collection-last-run.json')):null;
+ const collectionReport=currentCollectionReceipt(collection,{cycleId:coreCycleId,lane,startedAt:collectionStartedAt,finishedAt:Date.now()});
  const quotaGuarded=process.env.ZGMINI_QUOTA_MODE==='enforce'&&(collectionReport?.quota?.guarded??0)>0;
  const publishRequested=process.argv.includes('--publish');
  const publicationPolicy=collectionPublicationPolicy({requested:publishRequested,collectionExit:collection.status,collectionStatus:collectionReport?.status,quotaGuarded});
