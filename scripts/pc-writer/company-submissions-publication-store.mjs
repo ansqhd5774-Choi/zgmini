@@ -38,7 +38,7 @@ export function createCompanySubmissionsPublicationStore({pcHome,target,identity
  let observed,hasRead=false;
  const asOf=new Date(now).toISOString().slice(0,10);
  return Object.freeze({
-  readSource(){const b=source();if(b===null)return null;const doc=json(b);if(!validateCompanySubmissions(doc,identity,asOf))return null;return {doc,sha256:hash(b)};},
+  readSource(){const b=source();if(b===null)return null;const doc=json(b);if(!validateCompanySubmissions(doc,identity,asOf))return {doc:null,sha256:hash(b)};return {doc,sha256:hash(b)};},
   isSourceCurrent(expected){const b=source();return b!==null&&hash(b)===expected;},
   readLedger(){const b=ledgerBytes();observed=b===null?null:hash(b);hasRead=true;return json(b);},
   saveLedger(value){
