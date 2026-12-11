@@ -20,7 +20,8 @@ test('expanded official BLS events preserve legacy IDs, exclude non-events and n
  assert.deepEqual(events.map(e=>e.id).sort(),['bls-employment-situation-of-veterans','cpi','employment','jolts','ppi']);
  assert.equal(events.find(e=>e.id==='employment')?.sourceUrl,'https://www.bls.gov/schedule/news_release/empsit.htm');
  assert.equal(events.find(e=>e.id==='cpi')?.sourceUrl,'https://www.bls.gov/schedule/');
- assert.ok(events.every(e=>Object.keys(e).sort().join(',')==='date,id,source,sourceUrl,title'));
+ assert.ok(events.every(e=>Object.keys(e).sort().join(',')==='date,id,releaseAt,source,sourceUrl,title'));
+ assert.ok(events.every(e=>e.releaseAt===e.date+'T13:30:00.000Z'));
  const info=recessionReleaseInfo('nfp',{events,sources:{bls:{status:'READY',checkedAt:'2026-10-26T10:00:00.000Z'}}},'2026-10-27',Date.parse('2026-10-26T11:00:00Z'));
  assert.equal(info.next,'2026-11-06');
 });
