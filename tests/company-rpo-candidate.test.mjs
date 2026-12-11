@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildCompanyRpoCandidate as build} from '../lib/company-rpo-candidate.mjs';
+const id={status:'RESOLVED',cik:'0000006281',ticker:'ADI',exchange:'NASDAQ',securityKey:'NASDAQ|ADI',issuerKey:'SEC:0000006281'};
+const asOf='2026-12-11';
+const tag='RevenueRemainingPerformanceObligation';
+const row=(o={})=>({val:123,end:'2026-10-31',filed:'2026-11-24',form:'10-K',accn:'0000006281-26-000001',...o});
+const doc=rows=>({cik:6281,facts:{'us-gaap':{[tag]:{units:{USD:rows}}}}});
+test('exact instant RPO with non-calendar period and private contract',()=>{const x=build(doc([row()]),asOf,id);assert.equal(x.latest.value,123);assert.equal(x.latest.end,'2026-10-31');assert.equal(x.latest.source.accession,row().accn);assert.equal(x.publicationAllowed,false);assert.equal(x.providerCalls,0);assert.equal(x.operationalWrites,0);});
+test('identity mismatch fails closed',()=>{assert.throws(()=>build({...doc([]),cik:8670},asOf,id),/IDENTITY/);assert.throws(()=>build(doc([]),asOf,{...id,securityKey:'NYSE|ADI'}),/IDENTITY/);});
+test('missing issuer and exact tag not substituted by deferred revenue',()=>{assert.equal(build(null,asOf,id).reason,'ISSUER_NOT_STORED');assert.equal(build({cik:6281,facts:{'us-gaap':{DeferredRevenueCurrent:{units:{USD:[row()]}}}}},asOf,id).reason,'TAG_NOT_STORED');});
+test('zero is reported; negatives and noninteger values rejected',()=>{assert.equal(build(doc([row({val:0})]),asOf,id).latest.value,0);assert.equal(build(doc([row({val:-1}),row({val:1.5})]),asOf,id).latest,null);});
+test('wrong unit is missing; malformed shape fails closed',()=>{assert.equal(build({cik:6281,facts:{'us-gaap':{[tag]:{units:{EUR:[row()]}}}}},asOf,id).reason,'USD_NOT_STORED');assert.throws(()=>build(doc({}),asOf,id),/ROWS_INVALID/);assert.throws(()=>build(doc(Array(20001).fill(row())),asOf,id),/LIMIT/);});
+test('duration, future filings, invalid dates, nonperiodic forms and invalid accession excluded',()=>{const x=build(doc([row({start:'2026-01-01'}),row({filed:'2026-12-12'}),row({end:'2026-02-30'}),row({form:'8-K'}),row({accn:'invalid'}),row({end:'2026-12-01'})]),asOf,id);assert.equal(x.reason,'NO_VALID_OBSERVATION');assert.throws(()=>build(doc([]),'2026-02-30',id),/INVALID_AS_OF/);});
+test('amendment supersedes older filing, not available before filed',()=>{const rows=[row(),row({val:200,filed:'2026-12-01',form:'10-K/A',accn:'0000006281-26-000002'})];assert.equal(build(doc(rows),asOf,id).latest.value,200);assert.equal(build(doc(rows),'2026-11-30',id).latest.value,123);});
+test('same-date conflict does not fall back to older period',()=>{const x=build(doc([row({end:'2026-07-31',val:50}),row(),row({val:124,accn:'0000006281-26-000003'})]),asOf,id);assert.equal(x.status,'PARTIAL');assert.equal(x.points[0].value,50);assert.equal(x.latest.value,null);assert.equal(x.latest.reason,'CONFLICT');});
+test('duplicate collapse deterministic and input not mutated',()=>{const rows=[row({accn:'0000006281-26-000002'}),row(),row()];const d=doc(rows);const snapshot=JSON.stringify(d);assert.deepEqual(build(d,asOf,id),build(doc([...rows].reverse()),asOf,id));assert.equal(JSON.stringify(d),snapshot);assert.equal(build(d,asOf,id).points.length,1);});
