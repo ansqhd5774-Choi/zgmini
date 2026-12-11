@@ -119,8 +119,8 @@ export async function buildRuntimeProviderEvidence(core,base,now=Date.now(),{tas
  const home=path.basename(base)==='pc-writer'?base:path.join(base,'pc-writer'),store=publicFeedStore(core),jobs={};
  for(const job of MARKET_COLLECTION_JOBS)try{jobs[job]=await core.prepare('SELECT finished_at,status FROM market_collection_jobs_v1 WHERE job=?').bind(job).first();}catch{}
  const calendar=await store.readOutput('release-calendar');
- const storedRoles=[];
- try{storedRoles.push(...(await readStoredProviderProofs(core,home,now)).roles);}catch{}
+ const events=readFunctionalCollectionEvents(home),storedRoles=[];
+ try{storedRoles.push(...(await readStoredProviderProofs(core,home,now,{events})).roles);}catch{}
  const decode=text=>JSON.parse(text.startsWith('gzip:')?gunzipSync(Buffer.from(text.slice(5),'base64'),{maxOutputLength:32000000}).toString('utf8'):text);
  const bindingsByInput={macro:[['api.stlouisfed.org','API','macro']],credit:[['data.financialresearch.gov','API','credit']],supply:[['thedocs.worldbank.org','HTTP','commodity-history'],['www.newyorkfed.org','HTTP','gscpi']],fundFlows:[['www.sec.gov','HTTP','fundflows']],bisDsr:[['data.bis.org','HTTP','bisdsr']],bisTc:[['data.bis.org','HTTP','bistc']],rates:[['markets.newyorkfed.org','API','rates'],['www.federalreserve.gov','HTTP','rates']]};
  for(const [key,bindings] of Object.entries(bindingsByInput))try{
@@ -165,5 +165,5 @@ export async function buildRuntimeProviderEvidence(core,base,now=Date.now(),{tas
    if(s.isFile()&&!s.isSymbolicLink()&&s.size<=8*1024*1024&&sha(fs.readFileSync(file))===item.sha256&&Array.isArray(rows)&&rows.length>=180)sources.push({host:bind[0],role:bind[1],at:item.collectedAt,verified:true});
   }catch{}
  }
- return assembleRuntimeProviderEvidence({events:readFunctionalCollectionEvents(home),jobs,calendar,paid,sources,storedRoles,retirements:configured.retirement?[configured.retirement]:[],tasks:taskReader(),observedHosts,now});
+ return assembleRuntimeProviderEvidence({events,jobs,calendar,paid,sources,storedRoles,retirements:configured.retirement?[configured.retirement]:[],tasks:taskReader(),observedHosts,now});
 }
