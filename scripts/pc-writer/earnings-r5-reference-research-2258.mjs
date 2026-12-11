@@ -3,7 +3,7 @@ import path from 'node:path';
 import {buildEarningsE1R5RawActual} from '../../lib/market-score/earnings-e1-r5-raw.mjs';
 import {scoreEarningsE1R5Raw} from '../../lib/market-score/earnings-e1-r5.mjs';
 import {buildFiscalSecIssuerInputs} from '../../lib/market-score/earnings-e1-r5-fiscal-inputs.mjs';
-import {readLatestEarningsUniverse,parseBeaA051rcQuarterlyWorkbook,parseBlsSatelliteInputWorkbook,parseBlsNetOutputSeries,parseBlsPpiOutputData,validateBlsUnitLaborCostSource,validateApprovedSicNaics3Mapping,buildS10CostPressureCoverage} from './earnings-r5-production-source-helpers.mjs';
+import {readLatestEarningsUniverse,parseBeaA051rcQuarterlyWorkbook,parseBlsSatelliteInputWorkbook,parseBlsNetOutputSeries,parseBlsPpiOutputData,collectBlsSatelliteInputCandidates,selectBlsSatelliteInputCandidates,selectBlsPpiOutputObservations,validateBlsUnitLaborCostSource,validateApprovedSicNaics3Mapping,buildS10CostPressureCoverage} from './earnings-r5-production-source-helpers.mjs';
 import {E1_R5_CFO_PRODUCTION_HISTORY_VERSION,periodOrdinal,readCfoProductionHistory,currentCfoRevision,buildGuidanceTimeline,guidanceAsOf} from './earnings-r5-production-forward.mjs';
 
 
@@ -14,7 +14,7 @@ const keys=['S1','S2','S3','S4','S5','S7','S8','S9','S10'];
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 function sicInfo(sub){const sic=Number(String(sub?.sic??'').replace(/\D/g,''));if(!Number.isInteger(sic)||sic<=0)return {sic:null,financial:null,sectorId:null};if(sic>=100&&sic<=999)return {sic,financial:false,sectorId:'A'};if(sic<=1499)return {sic,financial:false,sectorId:'B'};if(sic<=1799)return {sic,financial:false,sectorId:'C'};if(sic<=3999)return {sic,financial:false,sectorId:'D'};if(sic<=4999)return {sic,financial:false,sectorId:'E'};if(sic<=5199)return {sic,financial:false,sectorId:'F'};if(sic<=5999)return {sic,financial:false,sectorId:'G'};if(sic<=6799)return {sic,financial:true,sectorId:'H'};if(sic<=8999)return {sic,financial:false,sectorId:'I'};return {sic,financial:null,sectorId:null};}
 
-export async function inspectEarningsReference2258({base,dates=[]}={}){
+export async function inspectEarningsReference2258({base,dates=[],reuseBls=false}={}){
  if(!base||!Array.isArray(dates)||dates.length>12||!dates.every(day))throw Error('RESEARCH_ARGUMENT_INVALID');
  const candidate=read(path.join(base,'local-earnings-e1-r5-production-candidate.json'));
  const asOf=candidate.asOfDate;
@@ -39,10 +39,12 @@ export async function inspectEarningsReference2258({base,dates=[]}={}){
  if([bea,ulc,pc,mapping].some(x=>x.status!=='PASS'))throw Error('SOURCE_PARSE_FAILED');
  const input=fs.readFileSync(path.join(incoming,'bls-satellite-input-to-industry-indexes.xlsx')),output=txt('pc.data.0.Current');
  const beaRows=bea.observations.flatMap(x=>{const p=bea.observations.find(y=>y.year===x.year-1&&y.quarter===x.quarter);const den=p?Math.abs(x.value)+Math.abs(p.value):0;return den?[{end:x.end,value:2*(x.value-p.value)/den}]:[]});
+ const inputCandidates=reuseBls?collectBlsSatelliteInputCandidates(input):null;
+ const outputObservations=reuseBls?parseBlsPpiOutputData(output,{series:pc.series}).series:null;
  const baseRows=new Map(),costCache=new Map();
  for(const d of evalDates){
   const month=d.slice(0,7)+'-01';
-  if(!costCache.has(month))costCache.set(month,{input:parseBlsSatelliteInputWorkbook(input,{asOf:d}).series,output:parseBlsPpiOutputData(output,{series:pc.series,asOfMonth:month}).series});
+  if(!costCache.has(month))costCache.set(month,{input:(reuseBls?selectBlsSatelliteInputCandidates(inputCandidates,{asOf:d}):parseBlsSatelliteInputWorkbook(input,{asOf:d})).series,output:(reuseBls?selectBlsPpiOutputObservations(outputObservations,{asOfMonth:month}):parseBlsPpiOutputData(output,{series:pc.series,asOfMonth:month})).series});
   const cost=costCache.get(month),issuerRows=rows.get(d),s10=buildS10CostPressureCoverage({issuerRows,approvedMapping:mapping,inputSeries:cost.input,outputSeries:cost.output});
   const v=buildEarningsE1R5RawActual({issuerRows,s10Raw:s10.raw,s10Coverage:s10.revenueCoverage});
   baseRows.set(d,Object.fromEntries(keys.map(k=>[k,v.components?.[k]?.raw??null])));
