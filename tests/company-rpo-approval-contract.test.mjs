@@ -171,3 +171,120 @@ test('18 malformed JSON rejected',()=>{
     .update(f.manifestBytes).digest('hex');
   check(f,'INVALID_MANIFEST');
 });
+
+function withRaw(raw) {
+  const f = fixture();
+
+  f.manifestBytes = Buffer.isBuffer(raw)
+    ? raw
+    : Buffer.from(raw,'utf8');
+
+  f.expectedManifestSha256 = createHash('sha256')
+    .update(f.manifestBytes).digest('hex');
+
+  return f;
+}
+
+test('19 duplicate root key rejected',()=>{
+  const raw = fixture().manifestBytes.toString();
+
+  check(withRaw(
+    '{"scope":"UNRELATED",'+raw.slice(1)
+  ),'INVALID_MANIFEST');
+});
+
+test('20 duplicate nested identity key rejected',()=>{
+  const raw = fixture().manifestBytes.toString();
+
+  check(withRaw(raw.replace(
+    '"ticker":"TEST"',
+    '"ticker":"OTHER","ticker":"TEST"'
+  )),'INVALID_MANIFEST');
+});
+
+test('21 escaped duplicate key rejected',()=>{
+  const raw = fixture().manifestBytes.toString();
+
+  check(withRaw(raw.replace(
+    '"ticker":"TEST"',
+    '"\\u0074icker":"OTHER","ticker":"TEST"'
+  )),'INVALID_MANIFEST');
+});
+
+test('22 duplicate identical values rejected',()=>{
+  const raw = fixture().manifestBytes.toString();
+
+  check(withRaw(raw.replace(
+    '"ticker":"TEST"',
+    '"ticker":"TEST","ticker":"TEST"'
+  )),'INVALID_MANIFEST');
+});
+
+test('23 invalid UTF8 rejected',()=>{
+  check(withRaw(
+    Buffer.from([0x7b,0xc0,0xaf,0x7d])
+  ),'INVALID_MANIFEST');
+});
+
+test('24 BOM rejected',()=>{
+  const raw = Buffer.concat([
+    Buffer.from([0xef,0xbb,0xbf]),
+    fixture().manifestBytes
+  ]);
+
+  check(withRaw(raw),'INVALID_MANIFEST');
+});
+
+test('25 excessive nesting rejected',()=>{
+  const raw = fixture().manifestBytes.toString();
+
+  const nested =
+    '['.repeat(70)+'0'+']'.repeat(70);
+
+  check(withRaw(raw.replace(
+    '"ticker":"TEST"',
+    '"extra":'+nested+',"ticker":"TEST"'
+  )),'INVALID_MANIFEST');
+});
+
+test('26 separate objects may share field names',()=>{
+  check(fixture([
+    identity(),
+    identity('OTHER','0000000002')
+  ]),'CONTRACT_MATCHED',2);
+});
+
+test('27 JSON whitespace accepted',()=>{
+  const raw = JSON.stringify(
+    JSON.parse(fixture().manifestBytes.toString()),
+    null,2
+  );
+
+  check(withRaw(raw),'CONTRACT_MATCHED',1);
+});
+
+test('28 escaped string punctuation accepted',()=>{
+  const row = identity();
+
+  row.sourceSymbols = [
+    'TEST',
+    'quote"comma,brace}slash\\'
+  ];
+
+  check(fixture([row]),'CONTRACT_MATCHED',1);
+});
+
+test('29 trailing JSON content rejected',()=>{
+  const raw = fixture().manifestBytes.toString();
+
+  check(withRaw(raw+'{}'),'INVALID_MANIFEST');
+});
+
+test('30 duplicate key in nested extra object rejected',()=>{
+  const raw = fixture().manifestBytes.toString();
+
+  check(withRaw(raw.replace(
+    '"ticker":"TEST"',
+    '"extra":{"a":1,"a":2},"ticker":"TEST"'
+  )),'INVALID_MANIFEST');
+});
