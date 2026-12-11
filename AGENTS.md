@@ -321,3 +321,8 @@ candidate -> Production 전환 전 모두 PASS:
 - Core 5분은 **실행 시작 주기**이며 공급자 API 호출 주기가 아니다. 기존 Task/launcher/`local-cycle.lock`/승인 PC source/원자료/D1 계약을 한도 조절 목적으로 변경하지 않는다.
 - 승인된 활성 공급자의 실제 한도·원장·재시도·checkpoint 계약만 적용한다. Alpaca의 2026-11-02 Basic quota·원격 헤더 실측·자연 Core 2회 검사 지시는 12/02 사용 금지로 현행 실행에서 제외한다. 새 호출·재연결·quota 진단을 하지 않는다.
 - [개정 전 원문 (불변 이력)](https://github.com/ansqhd5774-Choi/zgmini/blob/418346dc06368b3ca965ac992109d5c2a2a820fe/AGENTS.md#L312-L317) 및 기존 `docs/ALPACA_SHARED_QUOTA_R1.md`의 원장·실패/보호 증거는 역사적으로 보존한다. 과거 검사 수치가 현재 공급자 이용권 또는 새로운 전역 완료조건이 아니다.
+
+## Community Chat Browser UI Workflow 폐기 — Owner 결정 2026-12-11 (#2233)
+- `.github/workflows/community-chat-browser.yml` (Community Chat Browser UI (Mocked API)) 삭제. 모든 담당자는 해당 Workflow의 자동/수동 실행, 재실행, 재등록, 이름 변경 복원, fixed-workflow-run 및 W06 경유 실행을 금지한다. 이전 W06 성공 이력은 역사 증거만으로 보존하며 해당 Workflow 실행 허용 규정보다 본 결정이 우선한다.
+- 사용자 지적: 유료 플러그인 및 반복 장애 이력. 실제 과금 여부와 별개로 폐기 결정 확정. 기존 [Run 48706311470](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/48706311470) 공통 Production 연결 상태 UNVERIFIED/MATCH 불일치 및 #2223 병목 증거 보존. 기존 실행 이력/시험 원본 삭제 금지.
+- 금지 Workflow를 신규 필수 Gate 또는 우회 유료 도구로 대체하지 않는다. 기존 승인 무료 PC 검증, 영향 범위 Node.js CI/CodeQL/Secret Scan 등을 사용한다. 별도 승인된 다른 검사와 운영 보호 계약은 유지한다. 관련 [#2233](https://github.com/ansqhd5774-Choi/zgmini/issues/2233).
