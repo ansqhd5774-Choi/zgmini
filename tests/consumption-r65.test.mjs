@@ -146,7 +146,7 @@ test('#2168 dashboard and detail share the R65 calendar with actual monthly hist
  assert.ok(dashboard.includes("r55DomainIds[index]==='consumption'?consumptionCalendar:null"));
 });
 
-test('#2223 optional backcast is distinct, actual daily scores win, comparisons remain actual',async()=>{
+test('#2223 optional backcast is distinct, actual daily scores win, display comparisons remain separately identified',async()=>{
  const {calculateConsumptionBackcast}=await import('../lib/market-score/consumption-r65-backcast.mjs');
  const {verifiedConsumptionBackcast}=await import('../lib/economic-consumption-stored-display-r4.mjs');
  const x=fixture(),day='2026-10-31',r=run(x,day),d={...projectConsumptionR5Public(r,x),id:'consumption',freshness:'STORED_MONTHLY_R65'};
@@ -159,7 +159,12 @@ test('#2223 optional backcast is distinct, actual daily scores win, comparisons 
  assert.equal(view.reconstructed,true);
  assert.equal(view.points.find(p=>p.date===prior).score,12.34);
  assert.equal(view.latestPoint.score,r.score);
- assert.equal(view.periods.week,null);
+ assert.equal(view.actualPeriods.week,null);
+ const targets={week:'2026-10-24',month:'2026-09-30',threeMonth:'2026-07-31',sixMonth:'2026-04-30',year:'2025-10-31'};
+ for(const [key,date] of Object.entries(targets)){
+  const point=view.points.find(p=>p.date===date);assert.ok(point&&Number.isFinite(point.score));
+  assert.equal(view.periods[key],Math.round((r.score-point.score)*10)/10);
+ }
  assert.deepEqual(d.trend,actual);
  const corrupt={...d,consumptionBackcast:{...d.consumptionBackcast,lookAheadSafe:true}};
  assert.equal(verifiedConsumptionBackcast(corrupt,day),null);
