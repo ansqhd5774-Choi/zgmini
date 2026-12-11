@@ -18,6 +18,7 @@ import {marketOperationalStore,readStoredMarketInputs} from './market-operationa
 import {writeProjectionMacroSlices} from './projection-input-writer-r60.mjs';
 import {macroCollectionReadiness,mergeSuccessfulMacroCredit,safeMacroDiagnostic} from './macro-result-contract-r61.mjs';
 import {mergeStoredCompositeTrend,oneYearHistoryStart} from './composite-history.mjs';
+import {attachGrowthDailyHistory} from './growth-r2-daily-history.mjs';
 import {attachConsumptionDailyHistory} from './consumption-daily-history.mjs';
 
 import {MARKET_COLLECTION_JOBS} from './market-collection-jobs.mjs';
@@ -61,6 +62,10 @@ export async function calculateStoredMarketScore(env,store,now){
   const day=new Date(now).toISOString().slice(0,10),start=oneYearHistoryStart(now);
   const history=await store.readScoreHistory({sinceDate:start,limit:370});
   attachConsumptionDailyHistory(consumption,history,day,start);
+ }
+ if(body.domains.find(d=>d.id==='growth')?.status==='READY'&&typeof store.readScoreHistory==='function'){
+  const history=await store.readScoreHistory({sinceDate:oneYearHistoryStart(now),limit:370});
+  attachGrowthDailyHistory(body,history);
  }
  assertCompleteMarket(body);
  await store.writeScore(body,now);
