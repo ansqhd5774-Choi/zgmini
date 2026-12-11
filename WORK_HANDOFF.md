@@ -1,6 +1,28 @@
 # ZGMINI 프로세스 총괄 — 현행 작업 시작점
 
-## 2026-12-11 KST — 총괄 현재 상태 (현행 정본, 종결 정정)
+## 2026-12-11 16:16 KST 관측 기준 — #6737 현행 진행 원장
+
+**ACTIVE / R4-05: 8/10 단계 완료 (80%, 해당 하위 작업 기준; 총괄 전체 완료율 아님). Native 등록 및 선택 VERIFIED, 신규 실행·공개 집계 미검증.**
+
+| 범위 | 현행 판정 및 근거 |
+|---|---|
+| R1/R2 모니터·인계 개선 | 기존 설치/실제 상태 행 PASS 유지. 당시 전체 종결 철회 유지. 초기 AI Router/Ollama 주의 2→0→0; 이후 실측 없는 현행 상태는 추정하지 않음. |
+| 폐기 무료 Breadth 2개 | 정확한 두 Task Disabled/readback PASS, 나머지 Task 14개 drift 0. 과거 LastResult 보존. 재활성화 금지. |
+| #2230 Task scope | Main `659a656f6bb000022badde37ac73cd278dc94406`, CI 3/3, A #6758/B #6763 완료; 필수 활성 Task 5개 유지. |
+| #2241 FRED·BEA | Main `6de892de8badeeac8c361c8d172c9019b685523a`, CI 3/3, A #6779/B #6781 완료. 기존 7일 reader 보존 계약, 24h batch 조립 검증, 최근 실패 귀속 및 공식 셧다운 예외 유지. |
+| #2246 MarketParquet | Main `68f721ddb07730ec93a5fac172884cd7857674ff`, CI 3/3, B #6794 SUCCEEDED (Native `037271b7d80fb6fa0f4ce623d4e3bba8b04ea5ff`). 기존 담당자 효과 재요청 금지. 최신 공개 36/36 미확정. |
+| [#2250 R4-05](https://github.com/ansqhd5774-Choi/zgmini/pull/2250) | MERGED; 정확 HEAD `3f83d7f978647562ef8b95a5114d73449fe11a01`, Main `7a9b051be380a484f316f173018ef33082acc2b1`. CI 3/3 PASS: Node 48732563494, CodeQL 48732563408, Secret 48732563810. 운영 코드 4개, 시험 3개. 기존 Job scheduler clock/DB schema/수집·산식·Task 유지, exact jobStartedAt 및 scoped counters 도입, legacy 60초 호환 유지. |
+| [A #6807](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6807#issuecomment-7612907532) | PASS, request `pc-67370000-2250-4c11-8216-202612110001`, result `48733547166-1-seat-5.json`, actualExecutionSha `fd0b6ddaefcf3399efc9f6322f699216ad353bee`. Legacy checkout 2 PRESENT/2 ABSENT, runtimeSourceVerified=false, 보호 hash 동일, provider/D1/operational writes 0. |
+| [B #6809](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6809#issuecomment-7613044957) | SUCCEEDED / WRITER_NATIVE_CORE_REGISTERED, request `67370000-2250-4c11-8216-202612110002`, effect `f9502070b40f8c67dd93c0b788d89f9c9201859c90071acb3e85dd9db4667c57`, manifest `ec5e97c3d61146d92366b55b45eca8d24d39d753d849c9e2c0497f8e7c981441`, Native `d46d447f2a32919d927e034389aac3fe50acd081`, files 4, nativeRegistrationVerified=true/runtimeVerified=false. No retry. |
+| [A #6811](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6811#issuecomment-7613105095) | PASS / CORE_READONLY_DIAGNOSIS; 16:16:20 KST, selected Native/manifest 일치, policyEnabled=true, IDLE, lock=false; completed UNVERIFIED / NATIVE_CORE_COMPLETED_CYCLE_SOURCE_MISMATCH. 보호 hash 동일, writes/calls 0. 설치 성공과 실제 실행 완료 분리. |
+| 잔여 Core/Korea | 이전 15:23:45 수집 COMPLETE, 15:57:30 writer VERIFIED_WITH_GAPS, 15:58:08 cycle PUBLICATION_NOT_VERIFIED. #2250 B 요청 이전 기록이므로 신규 코드 원인으로 귀속 금지. 정확 게시 실패 항목/실행 계보 미확정. Korea 및 Archive 별도 미해결 기록 보존. |
+
+**LAST PASS:** #6811 selected Native 및 보호 상태 조회. **FIRST FAIL/UNVERIFIED:** 이전 게시 검증 실패 및 신규 Native 완료 계보 미확인. #2250 R4-05의 80%는 직전 보고의 하위 단계 관리값이며, R4 전체 6개 후보의 완료율이나 전체 #6737 완료율이 아니다. R4-01/02/03/04/06 추가 후보는 미확정 또는 부분 개선; 실제 계약 결함이 확인되지 않으면 신규 구현하지 않는다.
+
+**NEXT:** 기존 게시 실패 영수증의 정확한 항목·담당자 확인 → 자연 Core 실행의 신규 Native 완료 계보/수집·게시 확인 → 로컬 증거·D1·공개 API 14/14·HTTP 22/22 및 기존 PC/모바일 확인 경로로 검증 → 완료 원장 갱신. 동일 요청 재제출/강제 실행/재현/전역 Gate 금지. #6737 OPEN 유지. 타 담당자 진행률·업무 범위 불변. 이 갱신은 문서와 이슈 기록만 변경한다.
+
+
+## 2026-12-11 KST — 이전 총괄 상태 (역사 증거; 위 현행 원장 우선)
 
 **STATUS: ACTIVE / ACTIVE_ASSIGNMENTS: 1 / ISSUE: [#6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) / RESIDUAL_WARNINGS_UNVERIFIED.**
 
