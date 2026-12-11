@@ -11,6 +11,7 @@ import {TREASURY_DIRECT_HISTORY_URL,fetchTreasuryDirectAuctionHistory,parseTreas
 import {parseTreasuryAuctionHistoryRows,mergeTreasuryHistoryEvents} from '../../lib/treasury-auction-history.mjs';
 import {TIC_RELEASE_DATES_URL,parseTicReleaseDatesHtml} from '../../lib/tic-calendar.mjs';
 import {planHistoricalReleaseTiming,replayHistoricalReleaseTiming} from './release-calendar-history-timing.mjs';
+import {getFomcMonthCollectionPlan} from './fomc-month-collection-plan.mjs';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 import {collectEarningsApiLocal,collectEarningsApiForwardLocal} from './earnings-api-local.mjs';
@@ -288,6 +289,122 @@ async function collectTicSource({store,key,now,fetchImpl,countRequest,previous})
  const events=[...new Map([...older,...observed].map(e=>[e.id+':'+e.date,e])).values()];
  return {events,state:{status:'READY',checkedAt:new Date(now).toISOString(),sourceUrl:url,
   coveredYears:[...coveredYears].sort(),eventCount:observed.length}};
+}
+
+async function collectMissingFomcMonths({
+ db,store,key,events,now,fetchImpl,countRequest
+}){
+ const report={
+  status:'UNCHANGED',
+  planned:[],
+  verified:[],
+  failed:[],
+  providerRequests:0
+ };
+ const prefix=key+':fed_calendar:';
+ const attemptPrefix=key+':fomc-month-attempt-r1:';
+ const cooldownMs=24*3600000;
+
+ try{
+  const inputs=(await db.prepare(
+   "SELECT DISTINCT feed_key FROM public_feed_snapshots_v1 "+
+   "WHERE kind='input' AND feed_key GLOB ?"
+  ).bind(prefix+'20[0-9][0-9]-[0-1][0-9]').all()).results;
+
+  const collectedMonths=new Set(
+   inputs.map(row=>row.feed_key.slice(-7))
+  );
+
+  const cooldowns=(await db.prepare(
+   "SELECT feed_key,stored_at FROM public_feed_snapshots_v1 "+
+   "WHERE kind='input' AND snapshot_key='current' "+
+   "AND feed_key GLOB ?"
+  ).bind(
+   attemptPrefix+'20[0-9][0-9]-[0-1][0-9]'
+  ).all()).results;
+
+  for(const row of cooldowns){
+   const age=now-Number(row.stored_at);
+   if(age<cooldownMs){
+    collectedMonths.add(row.feed_key.slice(-7));
+   }
+  }
+
+  const currentDate=new Intl.DateTimeFormat('en-CA',{
+   timeZone:'America/New_York',
+   year:'numeric',
+   month:'2-digit',
+   day:'2-digit'
+  }).format(new Date(now));
+
+  const months=getFomcMonthCollectionPlan(events,{
+   currentDate,
+   collectedMonths,
+   maxMonths:3,
+   includeFuture:false
+  });
+
+  report.planned=months;
+
+  for(const month of months){
+   const attemptRecordId=attemptPrefix+month;
+
+   try{
+    await store.writeInput(
+     attemptRecordId,
+     {version:1,month},
+     now
+    );
+
+    const savedAttempt=await store.readInput(attemptRecordId);
+
+    if(
+     savedAttempt?.storedAt!==now||
+     savedAttempt?.body?.month!==month||
+     savedAttempt?.body?.version!==1
+    ){
+     throw Error('FOMC_MONTH_ATTEMPT_READBACK_FAILED');
+    }
+
+    const receipt={month,status:null};
+
+    await fetchFedMonth({
+     store,
+     key,
+     source:'fed_calendar',
+     spec:RELEASE_SOURCES.fed_calendar,
+     month,
+     now,
+     fetchImpl,
+     countRequest:()=>{
+      report.providerRequests++;
+      countRequest();
+     },
+     receipt
+    });
+
+    if(receipt.inputVerified!==true){
+     throw Error('FOMC_MONTH_INPUT_READBACK_FAILED');
+    }
+
+    report.verified.push(month);
+
+   }catch{
+    report.failed.push(month);
+   }
+  }
+
+  report.status=report.failed.length
+   ?'PARTIAL'
+   :report.verified.length
+    ?'COLLECTED'
+    :'UNCHANGED';
+
+ }catch{
+  report.status='COLLECTION_PLAN_FAILED';
+ }
+
+ return report;
 }
 
 async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countRequest,receipt}){
@@ -740,6 +857,12 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
     events.push(...(previous?.body?.events??[]).filter(e=>e.source===source));
    }
   }
+  const fomcMonthCollection=!recoverySources.size
+   ?await collectMissingFomcMonths({
+    db,store,key,events,now,fetchImpl,
+    countRequest:()=>requests++
+   })
+   :undefined;
   let body={status:Object.values(sources).every(s=>s.status==='READY')?'READY':'PARTIAL',
    updatedAt:new Date(now).toISOString(),sources,events:events.sort((a,b)=>a.date.localeCompare(b.date))};
   let historicalTiming;
@@ -761,6 +884,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
   if(treasuryFailureCode)try{await store.writeInput(treasuryDiagnosticKey,
    {version:1,code:treasuryFailureCode},now);}catch{}
   return {status:body.status,providerRequests:requests,historicalTiming,
+   ...(fomcMonthCollection?{fomcMonthCollection}:{}),
    sources:Object.fromEntries(Object.entries(sources).map(([k,v])=>[k,v.status])),
    ...(treasuryFailureCode?{treasuryFailureCode}:{}),
    ...(treasuryHistoryFailureCode?{treasuryHistoryFailureCode}:{})};
