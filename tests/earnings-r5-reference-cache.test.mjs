@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {E1_R5_SCORE_KEYS} from '../lib/market-score/earnings-e1-r5.mjs';
+import {buildEarningsReferenceHistory} from '../lib/market-score/earnings-e1-r5-reference-history.mjs';
+import {earningsReferenceCacheIdentity,readEarningsReferenceCache,buildEarningsReferenceCache} from '../scripts/pc-writer/earnings-r5-reference-cache.mjs';
+const input={productionFingerprint:'a'.repeat(64),r3LedgerSha256:'b'.repeat(64),documentCorpusSha256:'c'.repeat(64),calculatorSha256:'d'.repeat(64),asOf:'2026-12-11',dates:['2025-12-11','2026-09-11']};
+const identity=earningsReferenceCacheIdentity(input);
+const point=date=>({date,score:70,status:'READY',components:Object.fromEntries(E1_R5_SCORE_KEYS.map(k=>[k,70])),missing:[],comparableCount:16,cfoDate:'2025-12-01',beaPeriod:'2025-09-30',ulcPeriod:'2025-09-30'});
+const ref=buildEarningsReferenceHistory({...identity,points:input.dates.map(point)});
+test('canonical identity is stable for sorted or duplicate dates',()=>{assert.equal(earningsReferenceCacheIdentity({...input,dates:[...input.dates].reverse().concat(input.dates[0])}).sourceFingerprint,identity.sourceFingerprint)});
+test('each changed source or calculation identity invalidates cache',()=>{const cache=buildEarningsReferenceCache(ref,input);assert.ok(cache);for(const k of ['productionFingerprint','r3LedgerSha256','documentCorpusSha256','calculatorSha256'])assert.equal(readEarningsReferenceCache(cache,{...input,[k]:'f'.repeat(64)}),null);assert.equal(readEarningsReferenceCache(cache,{...input,asOf:'2026-12-12'}),null);assert.equal(readEarningsReferenceCache(cache,{...input,dates:[input.dates[0]]}),null)});
+test('valid cache roundtrip preserves exact reference',()=>{assert.deepEqual(readEarningsReferenceCache(buildEarningsReferenceCache(ref,input),input),ref)});
+test('reject malformed identity and incomplete target coverage',()=>{for(const bad of [{...input,calculatorSha256:'x'},{...input,dates:[]},{...input,dates:[input.asOf]},{...input,dates:['2026-02-30']}])assert.equal(earningsReferenceCacheIdentity(bad),null);assert.equal(buildEarningsReferenceCache({...ref,points:ref.points.slice(0,1)},input),null)});
+test('reject corrupted cached reference even if fingerprint matches',()=>{const cache=buildEarningsReferenceCache(ref,input);const bad=structuredClone(cache);bad.reference.points[0].score=71;assert.equal(readEarningsReferenceCache(bad,input),null)});
