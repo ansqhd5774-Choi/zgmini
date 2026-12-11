@@ -143,7 +143,7 @@ test('#2168 dashboard and detail share the R65 calendar with actual monthly hist
  const dashboard=await readFile(new URL('../app/dashboard-ui.tsx',import.meta.url),'utf8');
  assert.ok(dashboard.includes("consumptionDomain?.status==='READY'?consumptionReadyDisplayWindow:consumptionAcceptedDisplayWindow"));
  assert.ok(dashboard.includes('calendarGeometry={calendar?.mini}'));
- assert.ok(dashboard.includes("r55DomainIds[index]==='consumption'?consumptionCalendar:null"));
+ assert.ok(dashboard.includes("r55DomainIds[index]==='consumption'?consumptionCalendar:r55DomainIds[index]==='growth'?growthCalendar:null"));
 });
 
 test('#2223 optional backcast is distinct, actual daily scores win, display comparisons remain separately identified',async()=>{
