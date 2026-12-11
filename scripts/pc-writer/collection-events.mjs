@@ -2,6 +2,7 @@ import fs from 'node:fs';import path from 'node:path';
 import {safeMacroDiagnostic} from '../../worker/macro-result-contract-r61.mjs';
 import {DIAGNOSTIC_FRED_SERIES} from '../../lib/diagnostic-layer/input-registry.mjs';
 import {safeFeedFailureTargets} from '../../worker/public-feed-input-safety.mjs';
+import {coreCycleIdFromEnv} from './core-cycle-id.mjs';
 import {safeCollectionFailure} from '../../worker/collection-failure-diagnostic.mjs';
 import {safeResourceAssessment} from '../../lib/collection-resource-assessment.mjs';
 const code=value=>typeof value==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(value)?value:null;
@@ -33,6 +34,7 @@ export function marketJobProviderDelta(before,after){
 export function appendCollectionEvent(base,report){
  const at=typeof report.at==='string'&&Number.isFinite(Date.parse(report.at))?report.at:null;
  const providers=safeProviders(report.providers);
+ const coreCycleId=coreCycleIdFromEnv({ZGMINI_CORE_CYCLE_ID:report.coreCycleId});
  const jobEvidence=Object.hasOwn(report,'jobStartedAt')?{
   jobStartedAt:Number.isSafeInteger(report.jobStartedAt)&&report.jobStartedAt>0&&report.jobStartedAt<=Date.parse(at)?report.jobStartedAt:null,
   jobProviders:validMarketJobProviders(report.jobProviders)?safeProviders(report.jobProviders):null
@@ -43,7 +45,7 @@ export function appendCollectionEvent(base,report){
  const assessments=Array.isArray(report.resourceAssessments)?report.resourceAssessments.slice(0,2).map(safeResourceAssessment).filter(Boolean):[];
  const d=report.failureDiagnostic;
  const failureDiagnostic=d?{...safeCollectionFailure({name:d.name,code:d.code}),location:typeof d.location?.module==='string'&&/^(worker|lib|scripts\/pc-writer)\/[A-Za-z0-9_./-]+\.(mjs|js|ts)$/.test(d.location.module)&&!d.location.module.includes('..')&&Number.isInteger(d.location.line)&&Number.isInteger(d.location.column)?{module:d.location.module,line:d.location.line,column:d.location.column}:null}:null;
- fs.appendFileSync(path.join(base,'collection-events.jsonl'),JSON.stringify({at,lane:code(report.lane),job:code(report.job),...jobEvidence,status:code(report.status),reason:code(report.reason),phase:code(report.phase),sourceStatus:code(report.sourceStatus),sourceDiagnostic,...(failureDiagnostic?{failureDiagnostic}:{}),providers,feeds,...(assessments.length?{resourceAssessments:assessments}:{})})+'\n');
+ fs.appendFileSync(path.join(base,'collection-events.jsonl'),JSON.stringify({at,lane:code(report.lane),...(coreCycleId?{coreCycleId}:{}),job:code(report.job),...jobEvidence,status:code(report.status),reason:code(report.reason),phase:code(report.phase),sourceStatus:code(report.sourceStatus),sourceDiagnostic,...(failureDiagnostic?{failureDiagnostic}:{}),providers,feeds,...(assessments.length?{resourceAssessments:assessments}:{})})+'\n');
 }
 export function appendProviderFailure(base,input,{phase,httpStatus=null,error=null,now=Date.now()}={}){
  const url=new URL(typeof input==='string'||input instanceof URL?input:input.url),raw=error?.cause?.code??error?.code;
