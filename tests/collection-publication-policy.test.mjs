@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {collectionPublicationPolicy as policy,validDegradedMarket,runCnnMinuteCycle} from '../scripts/pc-writer/collection-publication-policy.mjs';
+import {collectionPublicationPolicy as policy,validDegradedMarket,runCnnMinuteCycle,currentCollectionReceipt} from '../scripts/pc-writer/collection-publication-policy.mjs';
 test('provider failure does not veto independently validated stored publication',()=>{
  for(const status of ['ERROR','FAILED','SOURCE_FAILED']){
   const result=policy({requested:true,collectionExit:1,collectionStatus:status});
@@ -56,4 +56,32 @@ test('CNN minute cycle does not replay failed or unverified publication',async()
  assert.equal(r.status,'PUBLICATION_OUTCOME_UNKNOWN');assert.equal(calls,1);
  const partial=await runCnnMinuteCycle({collect,publish:async()=>({lane:'cnn-minute',status:'PARTIAL'})});
  assert.equal(partial.status,'PUBLICATION_NOT_VERIFIED');
+});
+
+const cycleId='83a92a15-9dfc-46b5-bfd7-6af97d65e681';
+const at='2026-12-11T06:50:53.969Z';
+const binding={cycleId,lane:'core',startedAt:Date.parse(at)-1000,finishedAt:Date.parse(at)+1000};
+const receipt={at,lane:'core',coreCycleId:cycleId,status:'COMPLETE',quota:{guarded:2}};
+const child=(body=receipt,status=0)=>({status,stdout:Buffer.from('previous log\n'+JSON.stringify(body)+'\n')});
+test('current collection receipt preserves successful result and current quota evidence',()=>{
+ assert.deepEqual(currentCollectionReceipt(child(),binding),receipt);
+ assert.equal(currentCollectionReceipt(child({...receipt,lane:'korea'}),{...binding,lane:'korea'}).status,'COMPLETE');
+});
+test('actual failed child keeps identity and failure even if prior shared receipt was COMPLETE',()=>{
+ const failed={...receipt,status:'FAILED',reason:'LOCAL_COLLECTION_FAILED',failureDiagnostic:{name:'SyntaxError'}};
+ assert.deepEqual(currentCollectionReceipt(child(failed,1),binding),failed);
+ const result=policy({requested:true,collectionExit:1,collectionStatus:'FAILED'});
+ assert.equal(result.publishAllowed,true);assert.equal(result.collectionDegraded,true);
+});
+test('wrong cycle, lane, timestamps, inconsistent exit and missing child evidence never become COMPLETE',()=>{
+ const unknown='COLLECTION_OUTCOME_UNKNOWN';
+ for(const result of [
+  child({...receipt,coreCycleId:null}),child({...receipt,coreCycleId:'8e8f2947-c14d-4acd-b89b-b56ae03b7fc1'}),
+  child({...receipt,lane:'korea'}),child({...receipt,at:'2026-12-11T06:23:45.677Z'}),
+  child({...receipt,at:'2026-12-11T07:21:08.846Z'}),child(receipt,1),
+  {status:0,stdout:'not-json'},{status:null,stdout:''},{...child(),signal:'SIGTERM'},
+  {...child(),error:new Error('timeout')},
+ ])assert.equal(currentCollectionReceipt(result,binding).status,unknown);
+ assert.equal(policy({requested:true,collectionExit:0,collectionStatus:unknown}).collectionDegraded,true);
+ assert.equal(policy({requested:true,collectionExit:0,collectionStatus:unknown}).publishAllowed,true);
 });
