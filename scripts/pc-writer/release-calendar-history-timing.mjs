@@ -5,6 +5,7 @@ import {CFTC_COT_URL,parseCftcCotHtml} from '../../lib/cftc-calendar.mjs';
 import {TIC_RELEASE_DATES_URL,parseTicReleaseDatesHtml} from '../../lib/tic-calendar.mjs';
 import {USDA_WASDE_URL,parseUsdaWasdeHtml} from '../../lib/usda-calendar.mjs';
 import {NASS_CLOCK_URL,parseNassOfficialClocks} from '../../lib/market-calendar-usda-nass.mjs';
+import {parseFomcMonthlyReleaseTimes} from '../../lib/release-calendar.mjs';
 export function historicalReleaseTiming(body,raw,today){
  if(!Array.isArray(body?.events)||!Array.isArray(raw)||!/^20\d\d-\d\d-\d\d$/.test(today))throw Error('HISTORY_TIMING_INPUT_INVALID');
  const key=e=>[e.source,e.id,e.date].join('|');
@@ -45,6 +46,7 @@ export function historicalReleaseTiming(body,raw,today){
    if(parsedInputs.has(identity))continue;
    parsedInputs.add(identity);
    const parsed=nass?parseNassOfficialClocks(b.text):eia?(eia[1]==='wpsr-json'?parseEiaWpsrCalendarJson(b.text):parseEiaScheduleHtml(b.text,eia[1],{fromDate:'2025-01-01'})):source==='cftc'?parseCftcCotHtml(b.text):source==='tic'?parseTicReleaseDatesHtml(b.text):source==='usda'?parseUsdaWasdeHtml(b.text):bed?parseBlsBedNextRelease(b.text,{sourceUrl:b.sourceUrl}):annual?parseBlsAnnualCalendar(b.text,Number(annual[1])):parseReleaseCalendar(b.text,source,fed?{yearMonth:fed[1]+'-'+fed[2],sourceUrl:b.sourceUrl}:{});
+   if(fed)parsed.push(...parseFomcMonthlyReleaseTimes(b.text,fed[1]+'-'+fed[2],{sourceUrl:b.sourceUrl}));
    for(const e of parsed){
     if((e.date>=today&&!eia&&!extra&&!census&&!fed&&source!=='bls')||(census?.[1]&&e.date.slice(0,4)!==census[1]))continue;
     const k=key(e);
