@@ -3,6 +3,8 @@ import path from 'node:path';
 import {buildEarningsE1R5RawActual} from '../../lib/market-score/earnings-e1-r5-raw.mjs';
 import {scoreEarningsE1R5Raw} from '../../lib/market-score/earnings-e1-r5.mjs';
 import {buildFiscalSecIssuerInputs} from '../../lib/market-score/earnings-e1-r5-fiscal-inputs.mjs';
+import {prepareFiscalIssuer2258,buildPreparedFiscalIssuer2258} from '../../lib/market-score/earnings-e1-r5-fiscal-reuse-2258.mjs';
+import {prepareGuidanceReuse2258} from './earnings-r5-guidance-reuse-2258.mjs';
 import {readLatestEarningsUniverse,parseBeaA051rcQuarterlyWorkbook,parseBlsSatelliteInputWorkbook,parseBlsNetOutputSeries,parseBlsPpiOutputData,collectBlsSatelliteInputCandidates,selectBlsSatelliteInputCandidates,selectBlsPpiOutputObservations,validateBlsUnitLaborCostSource,validateApprovedSicNaics3Mapping,buildS10CostPressureCoverage} from './earnings-r5-production-source-helpers.mjs';
 import {E1_R5_CFO_PRODUCTION_HISTORY_VERSION,periodOrdinal,readCfoProductionHistory,currentCfoRevision,buildGuidanceTimeline,guidanceAsOf} from './earnings-r5-production-forward.mjs';
 
@@ -14,7 +16,7 @@ const keys=['S1','S2','S3','S4','S5','S7','S8','S9','S10'];
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 function sicInfo(sub){const sic=Number(String(sub?.sic??'').replace(/\D/g,''));if(!Number.isInteger(sic)||sic<=0)return {sic:null,financial:null,sectorId:null};if(sic>=100&&sic<=999)return {sic,financial:false,sectorId:'A'};if(sic<=1499)return {sic,financial:false,sectorId:'B'};if(sic<=1799)return {sic,financial:false,sectorId:'C'};if(sic<=3999)return {sic,financial:false,sectorId:'D'};if(sic<=4999)return {sic,financial:false,sectorId:'E'};if(sic<=5199)return {sic,financial:false,sectorId:'F'};if(sic<=5999)return {sic,financial:false,sectorId:'G'};if(sic<=6799)return {sic,financial:true,sectorId:'H'};if(sic<=8999)return {sic,financial:false,sectorId:'I'};return {sic,financial:null,sectorId:null};}
 
-export async function inspectEarningsReference2258({base,dates=[],reuseBls=false}={}){
+export async function inspectEarningsReference2258({base,dates=[],reuseBls=false,reuseSec=false,reuseGuidance=false}={}){
  if(!base||!Array.isArray(dates)||dates.length>12||!dates.every(day))throw Error('RESEARCH_ARGUMENT_INVALID');
  const candidate=read(path.join(base,'local-earnings-e1-r5-production-candidate.json'));
  const asOf=candidate.asOfDate;
@@ -30,7 +32,8 @@ export async function inspectEarningsReference2258({base,dates=[],reuseBls=false
  for(const member of universe.members){
   const name='CIK'+String(member.cik).padStart(10,'0')+'.json';
   const facts=safe(path.join(incoming,'companyfacts',name)),sub=safe(path.join(incoming,'submissions',name)),sic=sicInfo(sub);
-  for(const d of evalDates)rows.get(d).push({...buildFiscalSecIssuerInputs({companyFacts:facts,cik:member.cik,asOf:d,isFinancial:sic.financial,sectorId:sic.sectorId}),...sic});
+  const context=reuseSec?prepareFiscalIssuer2258(facts):null;
+  for(const d of evalDates){const opts={companyFacts:facts,cik:member.cik,asOf:d,isFinancial:sic.financial,sectorId:sic.sectorId};rows.get(d).push({... (reuseSec?buildPreparedFiscalIssuer2258(context,opts):buildFiscalSecIssuerInputs(opts)),...sic});}
  }
  const txt=n=>fs.readFileSync(path.join(incoming,n),'utf8');
  const bea=parseBeaA051rcQuarterlyWorkbook(fs.readFileSync(path.join(incoming,'bea-section1-all.xlsx')),{asOf});
@@ -50,7 +53,8 @@ export async function inspectEarningsReference2258({base,dates=[],reuseBls=false
   baseRows.set(d,Object.fromEntries(keys.map(k=>[k,v.components?.[k]?.raw??null])));
  }
  const cp=read(path.join(sec,'checkpoint.json'));
- const timeline=n=>buildGuidanceTimeline({root:sec,checkpoint:cp,ledger:read(path.join(sec,'historical-backfill-r'+n+'.json'))});
+ const guidanceContext=reuseGuidance?prepareGuidanceReuse2258(sec):null;
+ const timeline=n=>{const opts={root:sec,checkpoint:cp,ledger:read(path.join(sec,'historical-backfill-r'+n+'.json'))};return guidanceContext?guidanceContext.timeline(opts):buildGuidanceTimeline(opts);};
  const r1=timeline(1),r3=timeline(3);
  const anchors=historical.filter(x=>x.date>='2025-01-01');
  const referenceAnchors=grid.filter(x=>x.date>='2025-01-01'&&x.date<asOf);
