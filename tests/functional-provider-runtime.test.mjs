@@ -87,12 +87,16 @@ test('R4 exact market job coordinate survives long reporting delay and excludes 
  const after={'api.bls.gov':{requests:1,statuses:{200:1}},'api.census.gov':{requests:2,statuses:{200:2}}};
  const jobProviders=marketJobProviderDelta(before,after);
  assert.deepEqual(jobProviders,{'api.census.gov':{requests:2,statuses:{200:2}}});
- assert.deepEqual(marketJobProviderDelta({}, {'api.census.gov':{requests:2,statuses:{200:1}}}),{});
+ assert.equal(marketJobProviderDelta({}, {'api.census.gov':{requests:2,statuses:{200:1}}}),null);
+ assert.equal(marketJobProviderDelta(before,{}),null);
+ assert.equal(marketJobProviderDelta(before,{'api.bls.gov':{requests:1,statuses:{503:1}}}),null);
  const event={at,job:'growth',status:'COMPLETE',jobStartedAt,jobProviders,providers:after};
  const roles=events=>build({tasks,events,jobs:{growth:{finished_at:jobStartedAt,status:'COMPLETE'}},now}).evidence.filter(e=>e.role==='growth').map(e=>e.host);
  assert.deepEqual(roles([event]),['api.census.gov']);
  assert.deepEqual(roles([{...event,jobStartedAt:jobStartedAt-1}]),[]);
  assert.deepEqual(roles([{...event,jobProviders:{}}]),[]);
+ assert.deepEqual(roles([{...event,jobProviders:null}]),[]);
+ assert.deepEqual(roles([{...event,jobProviders:{'api.census.gov':{requests:2,statuses:{200:1}}}}]),[]);
  assert.deepEqual(roles([{...event,status:'SOURCE_FAILED'}]),[]);
  assert.deepEqual(roles([event,{...event}]),[]);
  const legacy={at:new Date(jobStartedAt+1000).toISOString(),job:'growth',status:'COMPLETE',providers:after};
