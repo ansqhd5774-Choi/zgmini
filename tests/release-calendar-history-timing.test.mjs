@@ -44,3 +44,42 @@ test('local replay persists verified output without provider calls and is idempo
   assert.equal((await store.readOutput('release-calendar')).storedAt,now);
  }finally{db.close();}
 });
+
+const censusRaw=(clock='8:30 AM',note='',url='https://www.census.gov/economic-indicators/calendar-listview-2026.html')=>({feed_key:'release-calendar:census',body:JSON.stringify({sourceUrl:url,text:'<table><tr><td>Advance Monthly Sales for Retail and Food Services</td><td>December 1, 2026</td><td>'+clock+'</td><td>'+note+'</td></tr></table>'})});
+const censusEvent={source:'census',id:'retail',date:'2026-12-01',title:'Advance Monthly Sales for Retail and Food Services'};
+test('Census archived explicit clock; conflicting and tentative vintages preserve missing clocks',()=>{
+ const input={...body,events:[censusEvent,event]};
+ const a=historicalReleaseTiming(input,[censusRaw(),raw()],'2026-12-10');
+ assert.equal(a.updated,2);
+ assert.equal(a.body.events[0].releaseAt,'2026-12-01T13:30:00.000Z');
+ assert.equal(historicalReleaseTiming(input,[censusRaw(),censusRaw('10:00 AM')],'2026-12-10').conflicts,1);
+ assert.equal(historicalReleaseTiming(input,[censusRaw(),censusRaw('8:30 AM','tentative')],'2026-12-10').updated,0);
+ const partial=historicalReleaseTiming(input,[censusRaw('8:30 AM','','https://invalid.example'),raw()],'2026-12-10');
+ assert.equal(partial.updated,1);assert.equal(partial.parseFailures,1);
+ assert.equal(partial.body.events[0].releaseAt,undefined);
+ assert.equal(partial.body.events[1].releaseAt,'2026-12-01T13:30:00.000Z');
+});
+
+const fedRaw=(clock='4:15 p.m.',note='')=>({feed_key:'release-calendar:fed_calendar:2026-10',body:JSON.stringify({sourceUrl:'https://www.federalreserve.gov/newsevents/2026-october.htm?view=calendar',text:'<div id="article" class="cal-nojs"><h4>October 2026</h4><div class="cal-nojs__rowTitle"><h4>Statistical Releases</h4></div><div class="col-xs-2"><p>'+clock+'</p></div><div class="col-xs-7"><p>G.5 - Foreign Exchange Rates</p>'+note+'</div><div class="col-xs-3"><p>1, 2</p></div></div>'})});
+test('Fed monthly clock applies to multiple days in EDT, but tentative vintage blocks replay',()=>{
+ const a={source:'fed_calendar',id:'fed-calendar-g-5-foreign-exchange-rates',date:'2026-10-01'};
+ const input={...body,events:[a,{...a,date:'2026-10-02'}]};
+ const result=historicalReleaseTiming(input,[fedRaw()],'2026-12-10');
+ assert.equal(result.updated,2);
+ assert.equal(result.body.events[0].releaseAt,'2026-10-01T20:15:00.000Z');
+ assert.equal(result.body.events[1].releaseAt,'2026-10-02T20:15:00.000Z');
+ assert.equal(historicalReleaseTiming(input,[fedRaw(),fedRaw('4:15 p.m.','publication date for this release is approximate')],'2026-12-10').updated,0);
+ assert.equal(historicalReleaseTiming(input,[fedRaw('4:15 p.m. EST')],'2026-12-10').updated,0);
+});
+
+test('Census year-key accepts official generic fallback, not wrong annual endpoint',()=>{
+ const fallback={...censusRaw('8:30 AM','','https://www.census.gov/economic-indicators/calendar-listview.html'),feed_key:'release-calendar:census:2026'};
+ const input={...body,events:[censusEvent]};
+ const ok=historicalReleaseTiming(input,[fallback],'2026-12-10');
+ assert.equal(ok.updated,1);assert.equal(ok.parseFailures,0);
+ const wrong={...fallback,feed_key:'release-calendar:census:2025'};
+ assert.equal(historicalReleaseTiming(input,[wrong],'2026-12-10').updated,0);
+ const wrongAnnual={...censusRaw(),feed_key:'release-calendar:census:2025'};
+ const bad=historicalReleaseTiming(input,[wrongAnnual],'2026-12-10');
+ assert.equal(bad.updated,0);assert.equal(bad.failureCounts['census:HISTORY_ORIGIN_INVALID'],1);
+});
