@@ -65,6 +65,18 @@ test('official shutdown absence is a normal source; calculation remains PARTIAL 
    job={status,finished_at:at+25*3600000};
    assert.equal((await readStoredProviderProofs(f.core,f.home,at+38*3600000)).roles.some(x=>x.role==='consumption'),false);
   }
+  for(const [group,host,other] of [['PCE','apps.bea.gov','api.stlouisfed.org'],['CPI','api.stlouisfed.org','apps.bea.gov']]){
+   const failedAt=at+25*3600000;
+   const e={job:'consumption',status:'SOURCE_FAILED',at:new Date(failedAt).toISOString(),reason:'R5_GROUP_'+group+'_PROVIDER_HTTP',providers:{[host]:{requests:1,statuses:{503:1}}}};
+   job={status:'SOURCE_FAILED',finished_at:failedAt-100};
+   let roles=(await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[e]})).roles.filter(x=>x.role==='consumption');
+   assert.deepEqual(roles.map(x=>x.host),[other]);
+   job={status:'COMPLETE',finished_at:at+37*3600000};
+   roles=(await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[e]})).roles.filter(x=>x.role==='consumption');
+   assert.deepEqual(roles.map(x=>x.host),[other],'cache COMPLETE does not erase a later failed acquisition');
+   e.providers[other]={requests:1,statuses:{200:1}};
+   assert.equal((await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[e]})).roles.some(x=>x.role==='consumption'),false);
+  }
   job=null;
   assert.equal((await readStoredProviderProofs(f.core,f.home,at+7*86400000+1)).roles.some(x=>x.role==='consumption'),false);
   storedAt=at+86400000;
