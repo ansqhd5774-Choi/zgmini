@@ -134,3 +134,31 @@ test('Census and Fed current/future clocks recover existing events only',()=>{
  const conflict=censusRaw('10:00 AM');conflict.body=conflict.body.replace('December 1, 2026','December 12, 2026');
  assert.equal(historicalReleaseTiming(input,[c,conflict],'2026-10-01').conflicts,1);
 });
+
+test('BLS official US-Eastern ICS clocks use Eastern DST for past and forward events',()=>{
+ const a={source:'bls',id:'cpi',date:'2025-01-15'};
+ const b={...a,date:'2027-07-14'};
+ const input={...body,events:[a,b]};
+ const text='BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;TZID=US-Eastern:20250115T083000\nSUMMARY:Consumer Price Index\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART;TZID=US-Eastern:20270714T083000\nSUMMARY:Consumer Price Index\nEND:VEVENT\nEND:VCALENDAR';
+ const source={feed_key:'release-calendar:bls',body:JSON.stringify({sourceUrl:'https://www.bls.gov/schedule/news_release/bls.ics',text})};
+ const result=historicalReleaseTiming(input,[source],'2026-12-11');
+ assert.equal(result.updated,2);
+ assert.equal(result.body.events[0].releaseAt,'2025-01-15T13:30:00.000Z');
+ assert.equal(result.body.events[1].releaseAt,'2027-07-14T12:30:00.000Z');
+ assert.equal(historicalReleaseTiming(result.body,[source],'2026-12-11').updated,0);
+ const ambiguous={...source,body:source.body.replace('US-Eastern:20250115T083000','US-Eastern:20251102T013000')};
+ assert.equal(historicalReleaseTiming({...input,events:[{...a,date:'2025-11-02'}]},[ambiguous],'2026-12-11').updated,0);
+});
+test('BLS BED stored official announcement recovers existing forward event only',()=>{
+ const a={source:'bls',id:'bls-business-employment-dynamics',date:'2027-01-27'};
+ const input={...body,events:[a,{...a,date:'2027-01-28'}]};
+ const text='<p>Business Employment Dynamics news release is scheduled to be published on Wednesday, January 27, 2027, at 10:00 a.m. (ET)</p>';
+ const source={feed_key:'release-calendar:bls:bed',body:JSON.stringify({sourceUrl:'https://www.bls.gov/news.release/cewbd.htm',text})};
+ const result=historicalReleaseTiming(input,[source],'2026-12-11');
+ assert.equal(result.updated,1);
+ assert.equal(result.body.events[0].releaseAt,'2027-01-27T15:00:00.000Z');
+ assert.deepEqual(result.body.events[1],input.events[1]);
+ assert.equal(historicalReleaseTiming(result.body,[source],'2026-12-11').updated,0);
+ const bad={...source,body:source.body.replace('www.bls.gov','invalid.example')};
+ assert.equal(historicalReleaseTiming(input,[bad],'2026-12-11').updated,0);
+});
