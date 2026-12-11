@@ -66,7 +66,14 @@ test('known preservation receipt cannot lie about changed target',t=>{
  const m=setup(t);m.store.claim(cik,date,sha);fs.writeFileSync(m.target,next);assert.throws(()=>finish(m.store),/PRESERVATION_UNVERIFIED/);assert.equal(fs.existsSync(path.join(m.state,'active.json')),true);
 });
 test('symlinked source is rejected',t=>{
- const m=setup(t);const other=path.join(m.base,'other.json');fs.writeFileSync(other,old);fs.unlinkSync(m.target);fs.symlinkSync(other,m.target,'file');assert.throws(()=>m.store.read(cik),/FILE_UNSAFE/);
+ const m=setup(t);const other=path.join(m.base,'other.json');fs.writeFileSync(other,old);fs.unlinkSync(m.target);try{fs.symlinkSync(other,m.target,'file');}
+ catch(e){
+  // Windows without Developer Mode / SeCreateSymbolicLinkPrivilege cannot
+  // construct this fixture. Do not skip an actual store assertion failure.
+  if(process.platform==='win32'&&e.code==='EPERM'&&e.syscall==='symlink'){t.skip('Windows file symlink fixture creation privilege unavailable');return;}
+  throw e;
+ }
+ assert.throws(()=>m.store.read(cik),/FILE_UNSAFE/);
 });
 test('hardlinked source is rejected',t=>{
  const m=setup(t);fs.linkSync(m.target,path.join(m.base,'other.json'));assert.throws(()=>m.store.read(cik),/FILE_UNSAFE/);
