@@ -79,3 +79,35 @@ test('paid provider API roles accept verified changed and unchanged publication 
  assert.deepEqual(roles({...theme,...changed},{...breadth,...changed,score:NaN}),['paid-theme']);
  assert.deepEqual(roles({...theme,...changed,storedAt:now+1},{...breadth,...changed,storedAt:now+1}),[]);
 });
+
+import {marketJobProviderDelta,appendCollectionEvent} from '../scripts/pc-writer/collection-events.mjs';
+test('R4 exact market job coordinate survives long reporting delay and excludes unrelated lane requests',()=>{
+ const jobStartedAt=now-11*60000,at=new Date(now-1000).toISOString();
+ const before={'api.bls.gov':{requests:1,statuses:{200:1}}};
+ const after={'api.bls.gov':{requests:1,statuses:{200:1}},'api.census.gov':{requests:2,statuses:{200:2}}};
+ const jobProviders=marketJobProviderDelta(before,after);
+ assert.deepEqual(jobProviders,{'api.census.gov':{requests:2,statuses:{200:2}}});
+ assert.equal(marketJobProviderDelta({}, {'api.census.gov':{requests:2,statuses:{200:1}}}),null);
+ assert.equal(marketJobProviderDelta(before,{}),null);
+ assert.equal(marketJobProviderDelta(before,{'api.bls.gov':{requests:1,statuses:{503:1}}}),null);
+ const event={at,job:'growth',status:'COMPLETE',jobStartedAt,jobProviders,providers:after};
+ const roles=events=>build({tasks,events,jobs:{growth:{finished_at:jobStartedAt,status:'COMPLETE'}},now}).evidence.filter(e=>e.role==='growth').map(e=>e.host);
+ assert.deepEqual(roles([event]),['api.census.gov']);
+ assert.deepEqual(roles([{...event,jobStartedAt:jobStartedAt-1}]),[]);
+ assert.deepEqual(roles([{...event,jobProviders:{}}]),[]);
+ assert.deepEqual(roles([{...event,jobProviders:null}]),[]);
+ assert.deepEqual(roles([{...event,jobProviders:{'api.census.gov':{requests:2,statuses:{200:1}}}}]),[]);
+ assert.deepEqual(roles([{...event,status:'SOURCE_FAILED'}]),[]);
+ assert.deepEqual(roles([event,{...event}]),[]);
+ const legacy={at:new Date(jobStartedAt+1000).toISOString(),job:'growth',status:'COMPLETE',providers:after};
+ assert.deepEqual(roles([legacy,event]),['api.census.gov']);
+ assert.deepEqual(roles([legacy]),['api.bls.gov','api.census.gov']);
+ const home=fs.mkdtempSync(path.join(os.tmpdir(),'market-job-receipt-'));
+ try{
+  appendCollectionEvent(home,event);
+  const stored=JSON.parse(fs.readFileSync(path.join(home,'collection-events.jsonl'),'utf8'));
+  assert.equal(stored.jobStartedAt,jobStartedAt);
+  assert.deepEqual(stored.jobProviders,jobProviders);
+  assert.deepEqual(roles([stored]),['api.census.gov']);
+ }finally{fs.rmSync(home,{recursive:true,force:true});}
+});

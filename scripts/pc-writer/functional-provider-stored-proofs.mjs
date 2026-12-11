@@ -15,6 +15,7 @@ import {reconstructPitUniverses} from '../../lib/market-score/sp500-pit-universe
 import {latestMatureFrame} from '../../lib/market-score/sec-earnings-e1-r2-provider.mjs';
 import {buildEarningsE1R4} from '../../lib/market-score/earnings-e1-r4.mjs';
 import {PUBLIC_DISPLAY_MAX_AGE_MS} from '../../worker/public-display-freshness.mjs';
+import {validMarketJobProviders} from './collection-events.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const decode=x=>JSON.parse(x.startsWith('gzip:')?gunzipSync(Buffer.from(x.slice(5),'base64'),{maxOutputLength:32000000}).toString('utf8'):x);
 const stamp=x=>typeof x==='number'?x:Date.parse(x??'');
@@ -112,10 +113,12 @@ export async function readStoredProviderProofs(core,home,now=Date.now(),{events=
    const m=/^R5_GROUP_(RELEASE|PCE|INCOME|EMPLOYMENTRATIO|PRIVATEEMPLOYMENT|WEEKLYEARNINGS|CPI|CONSUMERDEBTSERVICE|CONSUMERDELINQUENCY)_/.exec(e.reason??'');
    const host=m&&(['PCE','INCOME'].includes(m[1])?'apps.bea.gov':'api.stlouisfed.org');
    const other=host==='apps.bea.gov'?'api.stlouisfed.org':'apps.bea.gov';
-   if(host&&!(e.providers?.[other]?.requests>0))failedHosts.add(host);else both();
+   const scoped=Object.hasOwn(e,'jobStartedAt');
+   const validScope=!scoped||(Number.isSafeInteger(e.jobStartedAt)&&e.jobStartedAt>0&&e.jobStartedAt<=stamp(e.at)&&validMarketJobProviders(e.jobProviders));
+   if(host&&validScope&&!((scoped?e.jobProviders:e.providers)?.[other]?.requests>0))failedHosts.add(host);else both();
   }
   if(job&&Number.isSafeInteger(job.finished_at)&&job.finished_at>r.stored_at&&job.finished_at<=now&&unsuccessful(job.status)&&
-   !failures.some(e=>Math.abs(stamp(e.at)-job.finished_at)<=60000))both();
+   !failures.some(e=>Object.hasOwn(e,'jobStartedAt')?e.jobStartedAt===job.finished_at&&stamp(e.at)>=e.jobStartedAt:Math.abs(stamp(e.at)-job.finished_at)<=60000))both();
   const groups=['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency'];
   if(sourceVersion==='CONSUMPTION_R5:'+hash(payload)&&payload.collectionEvidence?.version==='CONSUMPTION_R5_STAGE_V1'&&Number.isSafeInteger(r.stored_at)&&r.stored_at<=now&&Object.keys(at??{}).length===groups.length&&groups.every(k=>Number.isSafeInteger(at?.[k])&&at[k]>0&&at[k]<=r.stored_at&&r.stored_at-at[k]<86400000&&now-at[k]<=ttl)){
    const result=calculateConsumptionR65(b,{asOfDate:new Date(now).toISOString().slice(0,10)});

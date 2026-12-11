@@ -17,7 +17,10 @@ test("manual local collection can request fundFlows directly without changing sc
   const src=fs.readFileSync(new URL("../scripts/pc-writer/collect-local.mjs",import.meta.url),"utf8");
   assert.match(src,/job=null/);
   assert.match(src,/arg\.startsWith\('--job='\)/);
-  assert.match(src,/runMarketOperationalRefresh\(\{env,job,/);
+  assert.match(src,/if\(job\)result=await runObservedMarket\(\{env,job,now,/);
+  assert.match(src,/const runObservedMarket=async options=>\{/);
+  assert.match(src,/const result=await runMarketOperationalRefresh\(options\);/);
+  assert.match(src,/return result;\s*\};\s*let result,releaseCalendar=/);
   assert.doesNotMatch(src,/MARKET_COLLECTION_JOBS\s*=/);
 });
 
