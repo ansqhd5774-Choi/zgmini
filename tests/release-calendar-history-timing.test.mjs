@@ -69,7 +69,7 @@ const fomcRaw=(clock='2:00 p.m.',pressClock='2:30 p.m.',note='',yearMonth='2025-
   text:'<div id="article" class="cal-nojs"><h4>'+monthName+' '+yearMonth.slice(0,4)+'</h4>'+
    '<div class="cal-nojs__rowTitle"><h4>FOMC Meetings</h4></div>'+
    '<div class="col-xs-2"><p>'+clock+'</p></div>'+
-   '<div class="col-xs-7"><p>FOMC Meeting</p><p>Two-day meeting, '+meetingRange+'</p></div>'+
+   '<div class="col-xs-7"><p>FOMC Meeting</p><p>Two-day meeting, '+meetingRange+' '+note+'</p></div>'+
    '<div class="col-xs-3"><p>'+meetingDay+'</p></div>'+
    '<div class="col-xs-2"><p>'+pressClock+'</p></div>'+
    '<div class="col-xs-7"><p>FOMC Press Conference</p></div>'+
