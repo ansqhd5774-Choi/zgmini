@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions,publishRegisteredCompanySubmissions,collectRegisteredCompanySubmissions,publishRegisteredCompanySubmissionsBatch,resolveCompanySubmissionsCycleWork,collectCompanySubmissionsCycle,publishCompanySubmissionsCycle} from '../scripts/pc-writer/company-submissions-core-bridge.mjs';
+import {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions,publishRegisteredCompanySubmissions,collectRegisteredCompanySubmissions,publishRegisteredCompanySubmissionsBatch,resolveCompanySubmissionsCycleWork,collectCompanySubmissionsCycle,publishCompanySubmissionsCycle,publishCompanyDirectoryCycle} from '../scripts/pc-writer/company-submissions-core-bridge.mjs';
 import {IONQ_SUBMISSIONS_KEY,parseIonqSubmissions} from '../lib/ionq-submissions-public.mjs';
 const [identity]=ACTIVE_COMPANY_SUBMISSIONS;
 const now=Date.parse('2026-12-11T09:30:00Z');
@@ -91,4 +91,16 @@ test('cycle entrypoints preserve pilot operation and refuse unapproved candidate
  assert.equal(result.length,1);assert.equal(result[0].refresh.status,'UPDATED');assert.equal(m.calls,1);
  const pubs=await publishCompanySubmissionsCycle({...m.writer,registry});
  assert.equal(pubs.length,1);assert.equal(pubs[0].publication.status,'VERIFIED');assert.equal(m.writes,1);
+});
+
+test('directory cycle without authenticated scope performs no remote or local effects',async t=>{
+ const m=fixture(t);
+ const a={status:'RESOLVED',ticker:'AAA',exchange:'NASDAQ',cik:'0000000001',securityKey:'NASDAQ|AAA',issuerKey:'SEC:0000000001',sourceSymbols:['AAA'],asOf:'2026-12-10'};
+ const registry={schema:'ZGMINI_STORED_COMPANY_REGISTRY_CANDIDATE_V1',publicationAllowed:false,securities:[{...a,sourceSha256:'a'.repeat(64),evidence:'CURRENT_READBACK_ONLY'}]};
+ const before=fs.readdirSync(m.base);
+ const remote={query:async()=>{throw Error('unexpected query');},request:async()=>{throw Error('unexpected write');}};
+ for(const options of [{},{registry},{approvedPublication:[a]},{registry,approvedCollection:[a]},{registry:{schema:'invalid'},approvedPublication:[a]}]){
+  assert.deepEqual(await publishCompanyDirectoryCycle({base:m.base,remote,coreDb:'fixture',now,...options}),{status:'NO_APPROVED_SCOPE',d1Writes:0,providerCalls:0});
+ }
+ assert.deepEqual(fs.readdirSync(m.base),before);
 });
