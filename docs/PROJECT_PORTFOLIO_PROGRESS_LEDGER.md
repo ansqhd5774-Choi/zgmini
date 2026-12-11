@@ -1,5 +1,15 @@
 # ZGMINI 통합 프로젝트 진행 원장
 
+## 2026-12-11 — #6737 종결 범위 정정 및 최신 증거
+
+**운영 연결 정상 / 신규 구조 개발 중단 / 최종 완료 계보 확인 대기.** 사용자 18:56 KST 화면: API 14/14, HTTP 22/22, 부분 정상 0, 장애 0, 미확인 0. 이는 표시된 연결 상태의 증거이며 모든 데이터 또는 내부 실행의 완전성 보증은 아니다.
+
+- #2259 Main ba3def91bce095674b5706c96bfeccc5f1a164b5, CI 3/3, A #6825 PASS, B #6828 SUCCEEDED, Native 3fe1cf744da7c2d8a42548c0752ae0f168a56c0c. A #6834 [18:32 관측](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6834#issuecomment-7616150616): selected=active=3fe1cf74, taskOriginVerified=true. 직전 완료 006f51f5, collection COMPLETE exit0, writer VERIFIED, publicationExit0, cycle COMPLETE, allBusinessDataVerified=true. 신규 3fe1cf74 완료 영수증은 미확인. 재설치/강제 실행 금지.
+- #2260 Korea 개별 게시 검증 Main 2a0ce3b509641e71f6c81305fa7ff7e90ce380d1, CI 3/3. #6833 Config CAS Main 3e3d8649b2846f30fd98e0353857bad8ea1e4c29, CI 4/4. #6835 Legacy 효과 검증 Main 6a12b2e8cd9328a9d7dbe0ee885787b1ff87cba5, CI 4/4. 모두 소스 병합 완료, 운영 미적용. 신규 Legacy 실행기/권한/Task 변경 없음.
+- Korea/CNN Legacy 독립 설치기는 현행 정상화 필수 조건이 아니다. 예방·구조 개선은 DEFERRED / 현 업무 제외; 추가 개발·운영 설치·재현·전역 Gate 금지. 기존 병합 코드는 보존. 별도 재개는 담당 범위 및 실제 필요 확인 후 결정.
+- 마지막 3개 종결 항목: (1) 신규 Native 자연 완료 영수증 확인 (2) 이 원장/인수인계/Issue 증거 동기화 (3) 관련 완료 Issue/PR 정리. 전체 #6737은 위 검증·정리 완료 전 OPEN 유지. 이전 Legacy 60%는 폐기된 개발 범위의 단계값이며 현행 완료율 아님. 타 담당자 작업, 폐기 무료 Breadth, Archive 및 공개 36/36 미확인 기록 보존.
+
+
 ## 2026-12-11 17:26 KST 관측 기준 — #6737 최신 진행 원장
 
 **ACTIVE / R4-05: 9/10 (90%, 하위 작업 관리값; 총괄 전체 완료율 아님). 기존 Core 게시 복구 VERIFIED, 신규 영수증 개선 Native 등록·선택 VERIFIED, 신규 실행 및 공개 집계 미검증.**
