@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions,publishRegisteredCompanySubmissions} from '../scripts/pc-writer/company-submissions-core-bridge.mjs';
+import {IONQ_SUBMISSIONS_KEY,parseIonqSubmissions} from '../lib/ionq-submissions-public.mjs';
+const [identity]=ACTIVE_COMPANY_SUBMISSIONS;
+const now=Date.parse('2026-12-11T09:30:00Z');
+const guard={flagState:'TRUE',rootStatus:'EXISTS_VERIFIED',ledgerStatus:'VALID'};
+const old={cik:1824920,name:'Fixture',tickers:['IONQ'],exchanges:['NYSE'],filings:{recent:{accessionNumber:['0001193125-26-000001'],filingDate:['2026-12-10'],form:['8-K'],primaryDocument:['filing.htm']},files:[]}};
+const next=structuredClone(old);
+for(const [k,v] of Object.entries({accessionNumber:'0001193125-26-000002',filingDate:'2026-12-11',form:'4',primaryDocument:'xslF345X06/ownership.xml'}))next.filings.recent[k].unshift(v);
+const sha=b=>createHash('sha256').update(b).digest('hex');
+function fixture(t){
+ const base=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'zgmini-company-bridge-'));
+ t.after(()=>fs.rmSync(base,{recursive:true,force:true}));
+ const dir=path.join(base,'ionq-submissions-intake'),target=path.join(dir,'CIK0001824920.json'),firstClaim=path.join(dir,'initial-attempt.json');
+ fs.mkdirSync(dir);const raw=Buffer.from(JSON.stringify(old));fs.writeFileSync(target,raw);fs.writeFileSync(firstClaim,'{"initial":"preserve"}');
+ let calls=0,writes=0,row=null;
+ const args={base,identity,initial:{status:'ALREADY_STORED',providerRequests:0,sha256:sha(raw)},guard,now,fetchImpl:async(url,init)=>{calls++;assert.equal(url,'https://data.sec.gov/submissions/CIK0001824920.json');assert.equal(init.redirect,'error');return new Response(JSON.stringify(next),{status:200,headers:{etag:'"next"'}});}};
+ const writer={base,identity,now,coreDb:'fixture',remote:{query:async(db,sql,p)=>{assert.equal(db,'fixture');assert.match(sql,/^SELECT /);assert.deepEqual(p,[IONQ_SUBMISSIONS_KEY]);return {results:row?[row]:[]};},request:async(db,batch)=>{assert.equal(db,'fixture');assert.equal(batch.length,1);assert.match(batch[0].sql,/^INSERT /);const [key,body,stored_at]=batch[0].params;assert.equal(key,IONQ_SUBMISSIONS_KEY);writes++;row={body,stored_at};return [{}];}}};
+ return {base,dir,target,firstClaim,raw,args,writer,refresh:()=>refreshRegisteredCompanySubmissions(args),publish:()=>publishRegisteredCompanySubmissions(writer),get calls(){return calls;},get writes(){return writes;},get row(){return row;}};
+}
+test('only the verified pilot is active',()=>{assert.equal(ACTIVE_COMPANY_SUBMISSIONS.length,1);assert.equal(identity.securityKey,'NYSE|IONQ');assert.equal(identity.cik,'0001824920');assert.equal(identity.asOf,'2026-12-10');});
+test('initial intake completed or uncertain does not trigger second request',async t=>{const m=fixture(t);for(const status of ['VERIFIED','FAILED_ATTEMPT_PRESERVED','PREVIOUS_ATTEMPT_PRESERVED','EXISTING_PRESERVED']){m.args.initial={status,providerRequests:1};assert.equal((await m.refresh()).status,'INITIAL_INTAKE_NOT_REUSABLE');}assert.equal(m.calls,0);assert.equal(fs.existsSync(path.join(m.dir,'refresh-v1-'+identity.cik)),false);});
+test('before daily boundary leaves source and claim untouched',async t=>{const m=fixture(t);m.args.now=Date.parse('2026-12-11T08:59:59Z');assert.equal((await m.refresh()).status,'BEFORE_KST_18');assert.equal(m.calls,0);assert.deepEqual(fs.readFileSync(m.target),m.raw);assert.equal(fs.existsSync(path.join(m.dir,'refresh-v1-'+identity.cik)),false);});
+test('invalid shared guard leaves source and claim untouched',async t=>{const m=fixture(t);m.args.guard={...guard,ledgerStatus:'INVALID'};assert.equal((await m.refresh()).status,'SEC_SHARED_GUARD_REQUIRED');assert.equal(m.calls,0);assert.deepEqual(fs.readFileSync(m.target),m.raw);});
+test('ordinary cycle refresh, durable replacement, Writer and strict public reader',async t=>{const m=fixture(t);const v=await m.refresh();assert.equal(v.status,'UPDATED');assert.equal(v.providerRequests,1);assert.equal(m.calls,1);assert.equal(v.recentCount,2);assert.equal(v.latestFiling,'2026-12-11');assert.equal(sha(fs.readFileSync(m.target)),v.sha256);assert.equal(fs.readFileSync(m.firstClaim,'utf8'),'{"initial":"preserve"}');const w=await m.publish();assert.equal(w.status,'VERIFIED');assert.equal(m.writes,1);const p=parseIonqSubmissions(JSON.parse(m.row.body),'2026-12-11');assert.equal(p.filings.length,2);assert.equal(p.filings[0].filed,'2026-12-11');assert.equal((await m.refresh()).status,'ALREADY_ATTEMPTED_KST_DATE');assert.equal(m.calls,1);assert.equal((await m.publish()).status,'UNCHANGED');assert.equal(m.writes,1);});
+test('refresh failure preserves prior source and does not prevent independent publication',async t=>{const m=fixture(t);m.args.fetchImpl=async()=>new Response('unavailable',{status:503});assert.equal((await m.refresh()).status,'HTTP_FAILED_PRESERVED');assert.deepEqual(fs.readFileSync(m.target),m.raw);assert.equal((await m.publish()).status,'VERIFIED');assert.equal(m.writes,1);assert.equal(parseIonqSubmissions(JSON.parse(m.row.body),'2026-12-11').filings[0].filed,'2026-12-10');});
+test('invalid input remains local and cannot be published',async t=>{const m=fixture(t);fs.writeFileSync(m.target,JSON.stringify({...old,cik:1}));assert.equal((await m.refresh()).status,'INVALID_EXISTING_PRESERVED');assert.equal(m.calls,0);assert.equal((await m.publish()).status,'SKIPPED_NOT_READY');assert.equal(m.writes,0);});
+test('publication errors return scoped uncertainty and do not throw',async t=>{const m=fixture(t);fs.writeFileSync(m.target,'{');const v=await m.publish();assert.equal(v.status,'SUBMISSIONS_PUBLICATION_UNVERIFIED');assert.equal(v.providerCalls,0);assert.equal(v.d1Writes,null);assert.equal(m.writes,0);});
