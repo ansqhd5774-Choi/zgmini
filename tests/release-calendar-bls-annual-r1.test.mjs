@@ -48,7 +48,7 @@ test('BLS annual page rejects mismatched and partial years before raw storage',(
 });
 
 test('BED official release contributes one distinct 2027 observation',()=>{
- assert.deepEqual(parseBlsBedNextRelease(bedPage),[{id:'bls-business-employment-dynamics',date:'2027-01-27',title:'Business Employment Dynamics',source:'bls',sourceUrl:'https://www.bls.gov/news.release/cewbd.htm'}]);
+ assert.deepEqual(parseBlsBedNextRelease(bedPage),[{id:'bls-business-employment-dynamics',date:'2027-01-27',title:'Business Employment Dynamics',source:'bls',sourceUrl:'https://www.bls.gov/news.release/cewbd.htm',releaseAt:'2027-01-27T15:00:00.000Z'}]);
  assert.throws(()=>parseBlsBedNextRelease('Published results but no next publication announcement'),/BLS_BED_OFFICIAL_DATE_MISSING/);
 });
 
