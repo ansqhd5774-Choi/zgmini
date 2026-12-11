@@ -80,3 +80,31 @@ test('common detail rejects another issuer fallback, stored filing and history',
  assert.match(html,/SEC CIK 0000008670/);assert.match(html,/공개된 재무 자료가 없습니다/);
  assert.doesNotMatch(html,/아이온큐|173,831,000|edgar\/data\/1824920/);
 });
+
+test('generic route reads only issuer-scoped stored filings and renders shared detail',async()=>{
+ const entry={nameKo:'ADP',ticker:'ADP',exchange:'NASDAQ',cik:'0000008670'};
+ const file=new URL('../app/companies/[company]/page.tsx',import.meta.url),mod={exports:{}},req=createRequire(file);
+ const {projectCompanySubmissions,readCompanySubmissions,companySubmissionsNamespace}=await import('../lib/ionq-submissions-public.mjs');
+ const {companyRouteIdentity}=await import('../lib/company-detail-route.mjs');
+ const identity=companyRouteIdentity(entry),asOf='2026-12-04';
+ const raw={cik:8670,tickers:['ADP'],exchanges:['NASDAQ'],filings:{recent:{accessionNumber:['0000008670-26-000001'],filingDate:[asOf],form:['8-K'],primaryDocument:['filing.htm']}}};
+ const body=projectCompanySubmissions(raw,asOf,identity);
+ assert.ok(body);
+ let row={body:JSON.stringify(body),stored_at:Date.parse('2026-12-04T12:00:00Z')},reads=0;
+ const db={prepare(sql){assert.match(sql,/^SELECT /);return {bind(key){assert.equal(key,companySubmissionsNamespace(identity).key);return {first:async()=>{reads++;return row;}};}};}};
+ const mocks={'next/navigation':{notFound(){throw Error('NOT_FOUND');}},'cloudflare:workers':{env:{DB:db}},'../company-data':{companies:[entry]},'../company-detail':detailModule,'../../../lib/ionq-financial-history-public.mjs':{readCompanyHistory:async()=>null},'../../../lib/ionq-submissions-public.mjs':{readCompanySubmissions:(db,i)=>readCompanySubmissions(db,i,Date.parse('2026-12-11T12:00:00Z'))},'../companies.css':{},'../ionq/ionq.css':{}};
+ const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:req(id),mod,mod.exports);
+ const render=async()=>renderToStaticMarkup(await mod.exports.default({params:Promise.resolve({company:'nasdaq-adp-0000008670'})}));
+ const html=await render();
+ assert.match(html,/최근 SEC 공시 목록 \(1건\)/);
+ assert.ok(html.includes(body.filings[0].url));
+ assert.doesNotMatch(html,/edgar\/data\/1824920/);
+ row=null;
+ assert.doesNotMatch(await render(),/최근 SEC 공시 목록/);
+ row={body:JSON.stringify({...body,cik:'0001824920'}),stored_at:Date.parse('2026-12-04T12:00:00Z')};
+ assert.doesNotMatch(await render(),/최근 SEC 공시 목록/);
+ assert.equal(reads,3);
+ await assert.rejects(mod.exports.default({params:Promise.resolve({company:'ionq'})}),/NOT_FOUND/);
+ assert.equal(reads,3);
+});
