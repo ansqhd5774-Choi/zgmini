@@ -88,20 +88,26 @@ export async function readStoredProviderProofs(core,home,now=Date.now()){
  }catch{}
  // A PARTIAL shared consumption job does not imply BEA acquisition failed.
  // Check the original staged batch hash before isolating the missing factors.
+ // Match the existing consumption reader's seven-day stored-input retention,
+ // not the collector's 24-hour reuse window. Preserve acquisition clocks.
+ // A newer unsuccessful shared job cannot authenticate older source evidence.
  try{const r=await one("SELECT body,stored_at FROM market_input_batches_v1 WHERE batch_key LIKE 'consumption-r5-pending:%' ORDER BY stored_at DESC LIMIT 1");
   const b=decode(r.body),{sourceVersion,...payload}=b,at=payload.collectionEvidence?.acquiredAt;
+  const job=await one("SELECT finished_at,status FROM market_collection_jobs_v1 WHERE job='consumption'");
+  const ttl=7*86400000;
+  const newerFailure=job&&Number.isSafeInteger(job.finished_at)&&job.finished_at>r.stored_at&&job.finished_at<=now&&!['COMPLETE','PARTIAL','SKIPPED','RUNNING'].includes(job.status);
   const groups=['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency'];
-  if(sourceVersion==='CONSUMPTION_R5:'+hash(payload)&&payload.collectionEvidence?.version==='CONSUMPTION_R5_STAGE_V1'&&groups.every(k=>Number.isSafeInteger(at?.[k])&&at[k]<=r.stored_at&&now-at[k]<86400000)){
+  if(sourceVersion==='CONSUMPTION_R5:'+hash(payload)&&payload.collectionEvidence?.version==='CONSUMPTION_R5_STAGE_V1'&&!newerFailure&&Number.isSafeInteger(r.stored_at)&&r.stored_at<=now&&Object.keys(at??{}).length===groups.length&&groups.every(k=>Number.isSafeInteger(at?.[k])&&at[k]>0&&at[k]<=r.stored_at&&r.stored_at-at[k]<86400000&&now-at[k]<=ttl)){
    const result=calculateConsumptionR65(b,{asOfDate:new Date(now).toISOString().slice(0,10)});
    const bea=['realPce','realGoods','realServices','realIncome','savingRate','population',...(b.categoryIds??[])];
-   if(bea.length>=22&&bea.every(k=>Array.isArray(b.series[k])&&b.series[k].length>=120&&b.series[k].every(x=>Number.isFinite(x.value))))add('apps.bea.gov','API','consumption',Math.min(at.pce,at.income),86400000);
-   if(result.status==='READY')add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),86400000);
+   if(bea.length>=22&&bea.every(k=>Array.isArray(b.series[k])&&b.series[k].length>=120&&b.series[k].every(x=>Number.isFinite(x.value))))add('apps.bea.gov','API','consumption',Math.min(at.pce,at.income),ttl);
+   if(result.status==='READY')add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),ttl);
    else if(result.status==='PARTIAL'&&result.missingFactors?.length&&result.missingFactors.every(k=>['employment','payroll'].includes(k))&&
     b.series.realPce.at(-1)?.observationDate==='2026-10-01'&&['employmentRatio','cpi'].every(k=>b.series[k]?.some(x=>x.observationDate==='2025-10-01'&&x.value===null))&&
     ['employmentRatio','cpi','realPayroll'].every(k=>b.series[k]?.filter(x=>x.observationDate<='2026-10-01').every(x=>Number.isFinite(x.value)||(x.observationDate==='2025-10-01'&&x.value===null))))
     // Official shutdown non-publication is a verified source condition, not a
     // connection or collector fault. Keep calculation PARTIAL in its own data.
-    add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),86400000,'NORMAL','OFFICIAL_OCT2025_CPS_CPI_NOT_PUBLISHED');
+    add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),ttl,'NORMAL','OFFICIAL_OCT2025_CPS_CPI_NOT_PUBLISHED');
   }
  }catch{}
  // R6 BLS groups have release-scoped successful durable runs. A later SKIPPED
