@@ -41,7 +41,7 @@ export function historicalReleaseTiming(body,raw,today){
    parsedInputs.add(identity);
    const parsed=eia?(eia[1]==='wpsr-json'?parseEiaWpsrCalendarJson(b.text):parseEiaScheduleHtml(b.text,eia[1],{fromDate:'2025-01-01'})):source==='cftc'?parseCftcCotHtml(b.text):source==='tic'?parseTicReleaseDatesHtml(b.text):source==='usda'?parseUsdaWasdeHtml(b.text):annual?parseBlsAnnualCalendar(b.text,Number(annual[1])):parseReleaseCalendar(b.text,source,fed?{yearMonth:fed[1]+'-'+fed[2],sourceUrl:b.sourceUrl}:{});
    for(const e of parsed){
-    if((e.date>=today&&!eia&&!extra)||(census?.[1]&&e.date.slice(0,4)!==census[1]))continue;
+    if((e.date>=today&&!eia&&!extra&&!census&&!fed)||(census?.[1]&&e.date.slice(0,4)!==census[1]))continue;
     const k=key(e);
     // An explicit date without a reliable clock in a Census/Fed observation
     // must not be silently replaced by a different vintage's clock.
