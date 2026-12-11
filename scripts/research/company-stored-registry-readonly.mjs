@@ -48,7 +48,7 @@ export function inspectRetainedCompanyRegistry({base,now=Date.now()}={}){
  const asOf=new Date().toISOString().slice(0,10);
  const registry=buildStoredCompanyRegistry({records,asOf,allowCurrentReadback:true});
  const byExchange={};for(const x of registry.securities)byExchange[x.exchange]=(byExchange[x.exchange]??0)+1;
- return {registry,summary:{schema:'ZGMINI_D248_RETAINED_REGISTRY_READBACK_V1',status:'CANDIDATE_ONLY',asOf,storedFiles:before.length,readFiles:records.length,readErrors,counts:registry.counts,byExchange,historicalReceiptInspectionPerformed:false,providerObservationDateVerified:false,listingStatusVerified:false,publicationAllowed:false,providerCalls:0,operationalWrites:0,d1Writes:0}};
+ return {registry,summary:{schema:'ZGMINI_D248_RETAINED_REGISTRY_READBACK_V1',status:'CANDIDATE_ONLY',asOf,storedFiles:before.length,readFiles:records.length,readErrors,counts:registry.counts,validationRejections:registry.validationRejections,rejectedIssuerCount:registry.rejectedIssuerCount,byExchange,historicalReceiptInspectionPerformed:false,providerObservationDateVerified:false,listingStatusVerified:false,publicationAllowed:false,providerCalls:0,operationalWrites:0,d1Writes:0}};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
  if(process.argv.length!==3)throw Error('Usage: node company-stored-registry-readonly.mjs ABSOLUTE_PC_WRITER_BASE');
