@@ -10,6 +10,10 @@ export async function resolveEarningsReferenceCache({directory,input,calculate,r
  if(!identity||typeof directory!=='string'||!directory||typeof calculate!=='function'||typeof recheck!=='function')throw Error('REFERENCE_CACHE_ARGUMENT_INVALID');
  const file=path.join(directory,CACHE_NAME);
  const started=Date.now();
+ fs.mkdirSync(directory,{recursive:true});
+ const lock=path.join(directory,CACHE_NAME+'.lock');
+ try{fs.mkdirSync(lock)}catch(e){if(e.code==='EEXIST')return {status:'REFERENCE_CACHE_BUSY',reference:null,cacheHit:false};throw e;}
+ try{
  const stable=async()=>{const fresh=earningsReferenceCacheIdentity(await recheck());return fresh?.sourceFingerprint===identity.sourceFingerprint;};
  let cached=null;
  try{cached=readEarningsReferenceCache(JSON.parse(fs.readFileSync(file,'utf8')),input)}catch(e){if(e.code!=='ENOENT'&&!(e instanceof SyntaxError))throw e;}
@@ -30,4 +34,5 @@ export async function resolveEarningsReferenceCache({directory,input,calculate,r
   fs.renameSync(temp,file);
  }finally{if(fs.existsSync(temp))fs.unlinkSync(temp);}
  return {status:'READY',reference,cacheHit:false,elapsedMs:Date.now()-started};
+ }finally{fs.rmdirSync(lock);}
 }
