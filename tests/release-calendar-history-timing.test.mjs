@@ -162,3 +162,13 @@ test('BLS BED stored official announcement recovers existing forward event only'
  const bad={...source,body:source.body.replace('www.bls.gov','invalid.example')};
  assert.equal(historicalReleaseTiming(input,[bad],'2026-12-11').updated,0);
 });
+
+test('BEA explicit UTC DATE-TIME parameter preserves exact instant and rejects incompatible parameters',()=>{
+ const withParam=p=>{const a=raw();const b=JSON.parse(a.body);b.text=b.text.replace('DTSTART:','DTSTART'+p+':');return {...a,body:JSON.stringify(b)};};
+ const result=historicalReleaseTiming(body,[withParam(';VALUE=DATE-TIME')],'2026-12-10');
+ assert.equal(result.updated,1);
+ assert.equal(result.body.events[0].releaseAt,'2026-12-01T13:30:00.000Z');
+ assert.deepEqual(result.body.events.slice(1),body.events.slice(1));
+ assert.equal(historicalReleaseTiming(result.body,[withParam(';VALUE=DATE-TIME')],'2026-12-10').updated,0);
+ for(const p of [';VALUE=DATE',';TZID=America/New_York',';VALUE=DATE-TIME;TZID=America/New_York'])assert.equal(historicalReleaseTiming(body,[withParam(p)],'2026-12-10').updated,0);
+});
