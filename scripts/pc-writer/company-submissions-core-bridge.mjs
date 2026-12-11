@@ -90,3 +90,12 @@ export async function publishCompanySubmissionsCycle({registry,approvedPublicati
  const work=resolveCompanySubmissionsCycleWork({registry,approvedPublication});
  return publishRegisteredCompanySubmissionsBatch({...args,identities:work.publication});
 }
+
+// Shared publication selection: directory never receives unapproved candidates.
+export async function publishCompanyDirectoryCycle({base,registry,approvedPublication,remote,coreDb,now=Date.now()}={}){
+ const work=resolveCompanySubmissionsCycleWork({registry,approvedPublication});
+ const identities=work.publication.filter(i=>!companySubmissionsNamespace(i).legacy);
+ if(!identities.length)return {status:'NO_APPROVED_SCOPE',d1Writes:0,providerCalls:0};
+ const {publishStoredCompanyDirectory}=await import('./company-directory-publication-store.mjs');
+ return publishStoredCompanyDirectory({pcHome:base,approvedPublication:identities,remote,coreDb,now});
+}
