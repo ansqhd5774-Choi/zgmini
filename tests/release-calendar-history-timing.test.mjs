@@ -172,3 +172,18 @@ test('BEA explicit UTC DATE-TIME parameter preserves exact instant and rejects i
  assert.equal(historicalReleaseTiming(result.body,[withParam(';VALUE=DATE-TIME')],'2026-12-10').updated,0);
  for(const p of [';VALUE=DATE',';TZID=America/New_York',';VALUE=DATE-TIME;TZID=America/New_York'])assert.equal(historicalReleaseTiming(body,[withParam(p)],'2026-12-10').updated,0);
 });
+
+test('NASS archived UTC clocks match existing identities only and never resolve conflicting vintages by guessing',()=>{
+ const url='https://data.nass.usda.gov/data-and-statistics/calendar/release-calendar.ics';
+ const event={source:'usda_nass',id:'usda-nass-crop-production',date:'2026-01-12'};
+ const input={...body,events:[event,{...event,date:'2026-01-13'}]};
+ const raw=(clock='170000Z',origin=url)=>({feed_key:'release-calendar:usda_nass:ics',body:JSON.stringify({sourceUrl:origin,text:['BEGIN:VCALENDAR','BEGIN:VEVENT','SUMMARY:Crop Production','DTSTART:20260112T'+clock,'END:VEVENT','END:VCALENDAR'].join('\r\n')})});
+ const result=historicalReleaseTiming(input,[raw(),raw()],'2026-12-11');
+ assert.equal(result.updated,1);
+ assert.equal(result.body.events[0].releaseAt,'2026-01-12T17:00:00.000Z');
+ assert.deepEqual(result.body.events[1],input.events[1]);
+ assert.equal(historicalReleaseTiming(result.body,[raw()],'2026-12-11').updated,0);
+ assert.equal(historicalReleaseTiming(input,[raw(),raw('180000Z')],'2026-12-11').conflicts,1);
+ assert.equal(historicalReleaseTiming(input,[raw('170000Z','https://invalid.example')],'2026-12-11').updated,0);
+ assert.equal(historicalReleaseTiming(input,[raw()],'2026-01-01').updated,0);
+});
