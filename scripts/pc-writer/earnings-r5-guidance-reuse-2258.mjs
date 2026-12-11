@@ -34,47 +34,39 @@ function locateCurrent(root,item){const expected=clean(item?.sourceSha256).toLow
 function parseSources(buffers,metadata){const all=[];for(const bytes of buffers){const parsed=extractSecEpsGuidance(bytes.toString('utf8'),metadata);for(const row of parsed?.candidates??[])all.push(row);}return collapse(all);}
 // Cache lifetime is limited to one immutable corpus evaluation.
 export function prepareGuidanceReuse2258(root){
- const files=new Map(),locations=new Map(),parsed=new Map();
- const readVerified=(file,expected)=>{
-  const key=JSON.stringify([file,expected]);
-  if(!files.has(key)){
-   const bytes=fs.readFileSync(file);
-   files.set(key,sha256(bytes)===expected?bytes:null);
-  }
-  return files.get(key);
- };
- function history(item){
-  const out=[];
-  for(const row of item?.sourceFiles??[]){
-   const file=path.resolve(root,clean(row?.file)),base=path.resolve(root)+path.sep;
-   const expected=clean(row?.sha256).toLowerCase();
-   if(!file.startsWith(base)||!fs.existsSync(file)||!/^[a-f0-9]{64}$/.test(expected))return [];
-   const bytes=readVerified(file,expected);if(!bytes)return [];out.push(bytes);
-  }
-  return out;
- }
- function current(item){
-  const key=JSON.stringify([padCik(item?.cik),clean(item?.accessionNumber),clean(item?.sourceSha256).toLowerCase()]);
-  if(!locations.has(key))locations.set(key,locateCurrent(root,item));
-  return locations.get(key);
+ const parsed=new Map(),requests=new Map();
+ let hits=0,reads=0;
+ function resolve(item,kind,metadata){
+  const descriptor=kind==='history'
+   ? (item?.sourceFiles??[]).map(row=>[clean(row?.file),clean(row?.sha256).toLowerCase()])
+   : [padCik(item?.cik),clean(item?.accessionNumber),clean(item?.sourceSha256).toLowerCase()];
+  const requestKey=JSON.stringify([kind,metadata,descriptor]);
+  if(requests.has(requestKey)){hits++;return requests.get(requestKey);}
+  const buffers=kind==='history'?locateHistory(root,item):locateCurrent(root,item);
+  reads++;
+  if(!buffers.length){requests.set(requestKey,null);return null;}
+  const key=JSON.stringify([metadata,buffers.map(sha256)]);
+  if(!parsed.has(key))parsed.set(key,parseSources(buffers,metadata));
+  const result=parsed.get(key);
+  requests.set(requestKey,result);
+  return result;
  }
  function timeline({checkpoint,ledger}){
   const byCik=new Map();
-  const add=(item,buffers)=>{
-   const at=availableAt(item);if(!at||!buffers.length)return;
+  const add=(item,kind)=>{
+   const at=availableAt(item);if(!at)return;
    const cik=padCik(item?.cik),metadata={cik,accession:item?.accessionNumber,form:item?.form??'8-K',acceptedAt:at};
-   const key=JSON.stringify([metadata,buffers.map(sha256)]);
-   if(!parsed.has(key))parsed.set(key,parseSources(buffers,metadata));
-   const result=structuredClone(parsed.get(key));
+   const cached=resolve(item,kind,metadata);if(!cached)return;
+   const result=structuredClone(cached);
    const row={availableAt:at,accession:clean(item?.accessionNumber),candidates:result.ready,ambiguousKeys:result.ambiguous};
    if(!byCik.has(cik))byCik.set(cik,[]);byCik.get(cik).push(row);
   };
-  for(const item of Object.values(ledger?.completed??{}))add(item,history(item));
-  for(const item of Object.values(checkpoint?.completed??{}))add(item,current(item));
+  for(const item of Object.values(ledger?.completed??{}))add(item,'history');
+  for(const item of Object.values(checkpoint?.completed??{}))add(item,'current');
   for(const rows of byCik.values())rows.sort((a,b)=>Date.parse(a.availableAt)-Date.parse(b.availableAt)||a.accession.localeCompare(b.accession));
   return byCik;
  }
- return {timeline,stats:()=>({verifiedFiles:files.size,currentLocations:locations.size,parsedInputs:parsed.size})};
+ return {timeline,stats:()=>({requestEntries:requests.size,parsedInputs:parsed.size,hits,reads,retainedRawBuffers:0})};
 }
 export function guidanceAsOf(timeline,asOf){
  const cutoff=Date.parse(`${asOf}T23:59:59Z`),pairs=[];
