@@ -5,6 +5,7 @@ import path from 'node:path';
 import {refreshCompanySubmissions} from '../../lib/company-submissions-refresh.mjs';
 import {IONQ_SUBMISSIONS_IDENTITY,companySubmissionsNamespace} from '../../lib/ionq-submissions-public.mjs';
 import {createStoredCompanySubmissionsRefreshStore} from './company-submissions-refresh-store.mjs';
+import {selectRegisteredCompanyWork} from '../../lib/company-registered-work.mjs';
 import {publishStoredCompanySubmissions} from './company-submissions-publication-store.mjs';
 // Only the previously verified and authorized IONQ pilot is registered.
 // #6742 actual UTC observation 2026-12-10; do not fabricate a newer identity date.
@@ -69,4 +70,23 @@ export async function publishRegisteredCompanySubmissionsBatch({base,identities=
   results.push({securityKey:identity?.securityKey??null,publication});
  }
  return results;
+}
+
+// Existing caller supplies authenticated operational scopes. Discovery alone
+// is never authority; a failed candidate registry must not block the pilot.
+export function resolveCompanySubmissionsCycleWork({registry,approvedCollection=[],approvedPublication=[]}={}){
+ const pilot=[...ACTIVE_COMPANY_SUBMISSIONS];
+ if(registry==null)return {collection:pilot,publication:[...pilot],candidateStatus:'NOT_SUPPLIED'};
+ try{
+  const selected=selectRegisteredCompanyWork({registry,approvedCollection,approvedPublication});
+  return {collection:[...pilot,...selected.collection],publication:[...pilot,...selected.publication],candidateStatus:'SELECTED',counts:selected.counts};
+ }catch{return {collection:pilot,publication:[...pilot],candidateStatus:'INVALID_REGISTRY_PRESERVED'};}
+}
+export async function collectCompanySubmissionsCycle({registry,approvedCollection, ...args}={}){
+ const work=resolveCompanySubmissionsCycleWork({registry,approvedCollection});
+ return collectRegisteredCompanySubmissions({...args,identities:work.collection});
+}
+export async function publishCompanySubmissionsCycle({registry,approvedPublication,...args}={}){
+ const work=resolveCompanySubmissionsCycleWork({registry,approvedPublication});
+ return publishRegisteredCompanySubmissionsBatch({...args,identities:work.publication});
 }
