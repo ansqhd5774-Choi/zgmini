@@ -1,5 +1,6 @@
 // #1883 D246-5: reuse existing Core and Writer lanes, no task or network client.
 import fs from 'node:fs';
+import {collectCompanySubmissionsOnce} from './ionq-submissions-intake.mjs';
 import path from 'node:path';
 import {refreshCompanySubmissions} from '../../lib/company-submissions-refresh.mjs';
 import {IONQ_SUBMISSIONS_IDENTITY,companySubmissionsNamespace} from '../../lib/ionq-submissions-public.mjs';
@@ -31,4 +32,30 @@ export async function refreshRegisteredCompanySubmissions({base,identity,initial
 export async function publishRegisteredCompanySubmissions({base,identity,remote,coreDb,now=Date.now()}={}){
  try{return await publishStoredCompanySubmissions({...targetFor(base,identity),identity,remote,coreDb,now});}
  catch{return {status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',d1Writes:null,providerCalls:0};}
+}
+
+ // D247: registry dispatch is sequential so existing shared SEC quota remains
+ // authoritative. The production registry is unchanged; callers may inject
+ // verified fixture identities in isolated tests.
+export async function collectRegisteredCompanySubmissions({base,identities=ACTIVE_COMPANY_SUBMISSIONS,secSharedGuard,guard,fetchImpl,now=Date.now()}={}){
+ const results=[];
+ for(const identity of identities){
+  let initial,refresh;
+  try{
+   initial=await collectCompanySubmissionsOnce({base,identity,secSharedGuard,fetchImpl,now});
+  }catch{initial={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}
+  try{
+   refresh=await refreshRegisteredCompanySubmissions({base,identity,initial,guard,fetchImpl,now});
+  }catch{refresh={status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null};}
+  results.push({securityKey:identity?.securityKey??null,initial,refresh});
+ }
+ return results;
+}
+export async function publishRegisteredCompanySubmissionsBatch({base,identities=ACTIVE_COMPANY_SUBMISSIONS,remote,coreDb,now=Date.now()}={}){
+ const results=[];
+ for(const identity of identities){
+  const publication=await publishRegisteredCompanySubmissions({base,identity,remote,coreDb,now});
+  results.push({securityKey:identity?.securityKey??null,publication});
+ }
+ return results;
 }
