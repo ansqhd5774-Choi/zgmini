@@ -46,3 +46,100 @@ test('Writer entrypoint reports no scope before filesystem or D1 access',async()
   });
  }
 });
+
+
+const ionqRpo={
+ ...a,
+ ticker:'IONQ',
+ exchange:'NYSE',
+ cik:'0001824920',
+ securityKey:'NYSE|IONQ',
+ issuerKey:'SEC:0001824920',
+ sourceSymbols:['IONQ']
+};
+
+test('explicitly approved legacy pilot can select RPO',()=>{
+ const r={...registry,securities:[ionqRpo]};
+ assert.deepEqual(
+  resolveCompanyRpoPublicationWork({
+   registry:r,approvedPublication:[ionqRpo]
+  }).publication,[ionqRpo]
+ );
+});
+
+test('legacy pilot registry alone cannot authorize RPO',()=>{
+ const r={...registry,securities:[ionqRpo]};
+ assert.deepEqual(
+  resolveCompanyRpoPublicationWork({registry:r}).publication,[]
+ );
+});
+
+test('duplicate approval is rejected before effects',async()=>{
+ const r={...registry,securities:[ionqRpo]};
+ let effects=0;
+ const remote={
+  query:async()=>{effects++;throw Error('unexpected read');},
+  request:async()=>{effects++;throw Error('unexpected write');}
+ };
+ const result=await publishCompanyRpoCycle({
+  registry:r,
+  approvedPublication:[ionqRpo,ionqRpo],
+  remote,coreDb:'fixture'
+ });
+ assert.equal(result.status,'NO_APPROVED_SCOPE');
+ assert.equal(result.d1Writes,0);
+ assert.equal(effects,0);
+});
+
+test('conflicting or malformed duplicate registry is blocked',()=>{
+ for(const duplicate of [
+  {...a,cik:'0000000099',issuerKey:'SEC:0000000099'},
+  {securityKey:a.securityKey}
+ ]){
+  assert.deepEqual(
+   resolveCompanyRpoPublicationWork({
+    registry:{...registry,securities:[a,duplicate]},
+    approvedPublication:[a]
+   }).publication,[]
+  );
+ }
+});
+
+test('altered identity fields cannot authorize publication',()=>{
+ for(const patch of [
+  {cik:'0000000099',issuerKey:'SEC:0000000099'},
+  {issuerKey:'SEC:0000000099'},
+  {ticker:'BBB'},
+  {exchange:'NYSE'},
+  {securityKey:'NYSE|AAA'}
+ ]){
+  assert.deepEqual(
+   resolveCompanyRpoPublicationWork({
+    registry,approvedPublication:[{...a,...patch}]
+   }).publication,[]
+  );
+ }
+});
+
+test('duplicate scope does not block independent valid identity',()=>{
+ assert.deepEqual(
+  resolveCompanyRpoPublicationWork({
+   registry,approvedPublication:[a,a,b]
+  }).publication,[b]
+ );
+});
+
+test('existing submissions pilot remains independent of RPO',async()=>{
+ const {
+  resolveCompanySubmissionsCycleWork,
+  ACTIVE_COMPANY_SUBMISSIONS
+ }=await import(
+  '../scripts/pc-writer/company-submissions-core-bridge.mjs'
+ );
+ const r={...registry,securities:[ionqRpo]};
+ const work=resolveCompanySubmissionsCycleWork({
+  registry:r,approvedPublication:[ionqRpo]
+ });
+ assert.deepEqual(work.publication,[...ACTIVE_COMPANY_SUBMISSIONS]);
+ assert.deepEqual(work.collection,[...ACTIVE_COMPANY_SUBMISSIONS]);
+});

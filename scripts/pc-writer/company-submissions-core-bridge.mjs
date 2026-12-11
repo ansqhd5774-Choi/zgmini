@@ -6,6 +6,7 @@ import {refreshCompanySubmissions} from '../../lib/company-submissions-refresh.m
 import {IONQ_SUBMISSIONS_IDENTITY,companySubmissionsNamespace} from '../../lib/ionq-submissions-public.mjs';
 import {createStoredCompanySubmissionsRefreshStore} from './company-submissions-refresh-store.mjs';
 import {selectRegisteredCompanyWork} from '../../lib/company-registered-work.mjs';
+import {selectRpoApprovedWork} from '../../lib/company-rpo-approved-work.mjs';
 import {publishStoredCompanySubmissions} from './company-submissions-publication-store.mjs';
 // Only the previously verified and authorized IONQ pilot is registered.
 // #6742 actual UTC observation 2026-12-10; do not fabricate a newer identity date.
@@ -109,7 +110,7 @@ export function resolveCompanyRpoPublicationWork({registry,approvedPublication=[
  if(registry==null)
   return {publication:[],candidateStatus:'RPO_REGISTRY_NOT_SUPPLIED'};
  try{
-  const selected=selectRegisteredCompanyWork({registry,approvedPublication});
+  const selected=selectRpoApprovedWork({registry,approvedPublication});
   return {publication:selected.publication,candidateStatus:'SELECTED',counts:selected.counts};
  }catch{
   return {publication:[],candidateStatus:'INVALID_RPO_REGISTRY_PRESERVED'};
