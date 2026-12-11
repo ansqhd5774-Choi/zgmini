@@ -324,3 +324,11 @@ test('Accept: UTF-8 멀티바이트 16,384 바이트 정상', () => {
 test('Reject: UTF-8 멀티바이트 16,384 바이트 초과', () => {
   assertRejected(validateDevelopmentRequest({ ...VALID_REQ, instruction: '가'.repeat(5462) }, { ...APPROVED_SPEC }), 'INVALID_INSTRUCTION');
 });
+
+for (const char of ['<', '>', '"', '|', '?', '*']) {
+  test('Reject: Windows forbidden path character ' + char, () => {
+    const file = 'lib/x' + char + '.mjs';
+    assertRejected(validateDevelopmentRequest({ ...VALID_REQ, allowedFiles: [file] }, { ...APPROVED_SPEC, approvedAllowedFiles: [file] }), 'INVALID_SPEC');
+    assertRejected(validateDevelopmentRequest({ ...VALID_REQ, allowedFiles: [file] }, APPROVED_SPEC), 'INVALID_ALLOWED_FILES');
+  });
+}
