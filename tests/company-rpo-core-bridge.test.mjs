@@ -41,7 +41,7 @@ test('Writer entrypoint reports no scope before filesystem or D1 access',async()
  for(const args of [{},{registry},{approvedPublication:[a]},{registry,approvedPublication:[]}]){
   assert.deepEqual(await publishCompanyRpoCycle({...args,remote,coreDb:'fixture'}),{
    status:'NO_APPROVED_SCOPE',
-   candidateStatus:args.registry?'NO_APPROVED_RPO_SCOPE':args.approvedPublication?'RPO_REGISTRY_NOT_SUPPLIED':'NO_APPROVED_RPO_SCOPE',
+   candidateStatus:args.approvedPublication?.length?'RPO_REGISTRY_NOT_SUPPLIED':'NO_APPROVED_RPO_SCOPE',
    eligible:0,d1Writes:0,providerCalls:0
   });
  }
