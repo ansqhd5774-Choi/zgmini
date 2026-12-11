@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 
 const text=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('eight-area standard lists applicable site CI evidence without new workflows',()=>{
@@ -18,8 +18,5 @@ test('eight-area standard lists applicable site CI evidence without new workflow
  assert.match(codeql,/github\/codeql-action\/analyze@/);
  const secret=text('.github/workflows/secret-scan.yml');
  assert.match(secret,/docker:\/\/ghcr\.io\/gitleaks\/gitleaks@sha256:/);
- const browser=text('.github/workflows/community-chat-browser.yml');
- assert.match(browser,/node "\$ZGMINI_BROWSER_TOOLS_DIR\/node_modules\/playwright\/cli\.js" install --with-deps chromium/);
- assert.match(browser,/pull_request:/);
- assert.match(browser,/node tests\/community-chat-browser-r1\.mjs/);
+ assert.equal(existsSync(new URL('../.github/workflows/community-chat-browser.yml',import.meta.url)),false,'#2233 retired workflow must not be restored');
 });
