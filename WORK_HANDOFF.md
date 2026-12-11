@@ -1,5 +1,21 @@
 # ZGMINI 프로세스 총괄 — 현행 작업 시작점
 
+## 2026-12-11 17:26 KST 관측 기준 — #6737 최신 진행 원장
+
+**ACTIVE / R4-05: 9/10 (90%, 하위 작업 관리값; 총괄 전체 완료율 아님). 기존 Core 게시 복구 VERIFIED, 신규 영수증 개선 Native 등록·선택 VERIFIED, 신규 실행 및 공개 집계 미검증.**
+
+- 실제 이전 장애: collection SyntaxError / LOCAL_COLLECTION_FAILED, cycle ID 누락, shared prior COMPLETE 오인, market OUTPUT_STAGE_FAILED. #2237 Growth 의존성 복구 PR #2252 Main 70555059ea63405c08d8ddafe1bb29c80e524aba, B #6812 Native a948dd3b85b59f23908a667892cfe08390f767f9. 타 담당자 효과 반복 금지.
+- [PR #2256](https://github.com/ansqhd5774-Choi/zgmini/pull/2256) MERGED, branch fix/6737-current-collection-receipt-20261211, HEAD a71d3a33c7b438680f34a317078b5a38ddc26345, Main 3329fbe090affbfd2d75eefe0ceb2ebcaef85867, CI 3/3 PASS (48739243244,48739243254,48739243253). M4/test2. Current child receipt cycle/lane/time binding; failure cycle ID; historical collection events preserved; unknown outcome explicit; no new publication veto, schedule, formula or schema change.
+- A #6814 PASS historical fixed checkout. Actual Native 3/4 exact preimage, local-cycle drift due existing CNN dynamic import and other owner changes. User isolated exact 3 edits, reverse parity, protected code 5/5, syntax PASS, AFTER 3e85c94772bd77798a687b7097dcb2ed7fb462c3078cf6d2c1092adb75fd738b. No operational writes.
+- B #6815 BLOCKED WRITER_NATIVE_AFTER_PREVIEW_RECEIPT_STOP: original A missing nativeAfter intent; historical failure preserved, no retry or gate bypass.
+- [A #6816](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6816#issuecomment-7614403481) PASS NATIVE_AFTER_HASH_DERIVED_READONLY, official AFTER exactly matches user PC; scope 36de33553b8fa63d2e847f53da217276b9f3228f03d82566eaff6c52f97954b0, result 48743601356-1-seat-2.json, native a948dd3b manifest 09790ab090a68a5596522f511c27901e45896284ae18fbe200e319ce61ae8b9e. No provider/DB/operational writes.
+- [B #6817](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6817#issuecomment-7614530309) SUCCEEDED WRITER_NATIVE_CORE_REGISTERED, request 67370000-2256-4c11-8216-202612110003, effect 14e24ee8e482e53060377183c1a7de6a6e6988de92814b75f04c0e0c4d6b0da4, Native 1b5e14e3da94ae486a272d85c678ea8243cfcf98, manifest f35e77ece77704d863faaf7af521a03db3921e6f53c641a840ed876b41943700, files 4, nativeRegistrationVerified=true/runtimeVerified=false. JSON/TXT verified. Global protectedStateUnchanged/workflowEnabled UNVERIFIED. No reinstall.
+- [A #6819](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6819#issuecomment-7614582070) PASS at 17:26:32.747 KST, selected 1b5e14e3 VERIFIED, active prior a948dd3b VERIFIED PID44992 taskOriginVerified=true, selectedDiffersFromActive=true (normal transition), policyEnabled=true, lock=true. Completed a948dd3b cycle 33245ee9-3a5a-4c4e-8838-365190a06052 at 17:02:04.385 KST: lineage VERIFIED, collection COMPLETE exit0, writer VERIFIED, cycle COMPLETE publicationExit0, allBusinessDataVerified=true. Original result 906819-1-seat-1.json/.txt verified. OS exit time not verified. New selected source has not completed in this evidence.
+- Shared collection PARTIAL 17:22:00 KST not attributed to completed cycle; exact cause/lane unverified. Korea legacy independent publication and Archive separate. MarketParquet private output historyComplete, lastDate 2026-12-10, publicD1Verified=false; no public 36/36 assertion. D248 #1883 Main 249a7e4345579fe0a41d028500aa4590c7fab650 changes collect-local separately; preserve ownership.
+- Previous R1/R2, retired free Breadth, #2230/#2241/#2246/#2250 evidence below remain valid; no reactivation or replay.
+
+**NEXT:** new natural Native 1b5e14e3 completion/receipt identity; identify current PARTIAL cause, verify actual local/D1/public API 14/14 + HTTP22/22 and PC/mobile via established paths. No repeated successful installs, no forced cycle, no global gate. #6737 OPEN. Receipt improvement 95% (registration complete, natural execution pending), R4-05 90% provisional as above. No other workstream status change.
+
 ## 2026-12-11 16:16 KST 관측 기준 — #6737 현행 진행 원장
 
 **ACTIVE / R4-05: 8/10 단계 완료 (80%, 해당 하위 작업 기준; 총괄 전체 완료율 아님). Native 등록 및 선택 VERIFIED, 신규 실행·공개 집계 미검증.**
