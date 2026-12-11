@@ -1,5 +1,12 @@
 # ZGMINI 프로세스 총괄 — 현행 작업 시작점
 
+## 2026-12-11 19:24 KST — #6737 최종 종결
+
+**DONE — 현행 장애 정상화 및 종결 범위 3/3 완료.** 사용자 18:56 화면 API14/14 HTTP22/22 부분정상0 장애0 미확인0. [최종 A #6836](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6836#issuecomment-7617362910) PASS 19:24:47.953 KST, Native selected=active=completed=3fe1cf744da7c2d8a42548c0752ae0f168a56c0c, manifest b303250d3e4f638837fbdccbfa35aecb7d9decf9b6aad4004bee4e9b6e447c8c, cycle 996d4a0d-5372-44a8-b657-4b7342521590, nativeRunId 3fd8800e-e2c1-45a1-b311-0b3c49353627, collection COMPLETE exit0, writer VERIFIED, publicationExit0, cycle COMPLETE, lineageVerified=true, allBusinessDataVerified=true. 최종 보고 19:03:50.344 KST, OS processExitAt 미확인(별도 종료시각 검증 아님). A read-only writes/calls 0. PARTIAL 개선 정상 자연 실행 완료; 운영 PARTIAL 분기 자체의 자연 재발 시험은 하지 않음.
+
+관련 단회 요청 13건 CLOSED: completed #6807 #6809 #6811 #6814 #6816 #6817 #6819 #6825 #6828 #6830 #6834 #6836; not_planned #6815 (기존 BLOCKED 보존, #6817 후속 성공, 재실행 금지). 관련 PR #2256 #2259 #2260 #6833 #6835 MERGED. #2260/#6833/#6835는 소스 병합만 완료, 운영 미적용; Legacy 독립 갱신 및 예방 개선 DEFERRED, 현행 업무 제외. 신규 개발/설치/강제 실행 없음. Archive, 유료 breadth 공개 36/36, 기타 타 담당자 및 역사적 미검증 항목을 완료로 바꾸지 않음. 현재 관측 범위의 종결이지 전 시스템 무결성 보증이 아니다.
+
+
 ## 2026-12-11 — #6737 종결 범위 정정 및 최신 증거
 
 **운영 연결 정상 / 신규 구조 개발 중단 / 최종 완료 계보 확인 대기.** 사용자 18:56 KST 화면: API 14/14, HTTP 22/22, 부분 정상 0, 장애 0, 미확인 0. 이는 표시된 연결 상태의 증거이며 모든 데이터 또는 내부 실행의 완전성 보증은 아니다.
