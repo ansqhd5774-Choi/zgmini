@@ -104,3 +104,46 @@ test('directory cycle without authenticated scope performs no remote or local ef
  }
  assert.deepEqual(fs.readdirSync(m.base),before);
 });
+
+test('approved stored issuers publish through common cycle and resolve the same public directory without provider calls',async t=>{
+ const m=fixture(t);
+ const {buildStoredCompanyRegistry}=await import('../lib/company-stored-registry.mjs');
+ const {companySubmissionsNamespace,readCompanySubmissions}=await import('../lib/ionq-submissions-public.mjs');
+ const {COMPANY_DIRECTORY_KEY,readCompanyPublicDirectory,mergeCompanyPublicDirectory}=await import('../lib/company-public-directory.mjs');
+ const {resolveCompanyDetailRoute}=await import('../lib/company-detail-route.mjs');
+ const dir=path.join(m.base,'manual-input','e1-r5','incoming','submissions');fs.mkdirSync(dir,{recursive:true});
+ const records=['AAA','BBB','CCC'].map((ticker,n)=>{
+  const cik=String(n+1).padStart(10,'0');
+  const doc={...old,cik,name:ticker,tickers:[ticker],exchanges:['NASDAQ'],filings:{recent:{accessionNumber:[cik+'-26-000001'],filingDate:['2026-12-10'],form:['8-K'],primaryDocument:['filing.htm']},files:[]}};
+  const bytes=Buffer.from(JSON.stringify(doc));fs.writeFileSync(path.join(dir,'CIK'+cik+'.json'),bytes);
+  return {cik,bytes,readback:{cik,sha256:sha(bytes),checkedAt:new Date(now).toISOString()}};
+ });
+ const registry=buildStoredCompanyRegistry({records,asOf:'2026-12-11',allowCurrentReadback:true});
+ assert.equal(registry.securities.length,3);
+ const [a,b,c]=registry.securities;
+ const approvedPublication=[a,b];
+ const rows=new Map();let writes=0;
+ const remote={query:async(db,sql,[key])=>{assert.equal(db,'fixture');assert.match(sql,/^SELECT /);return {results:rows.has(key)?[rows.get(key)]:[]};},request:async(db,[batch])=>{
+  assert.equal(db,'fixture');assert.match(batch.sql,/^INSERT /);const [key,body,stored_at]=batch.params;assert.equal(rows.has(key),false);rows.set(key,{body,stored_at});writes++;
+ }};
+ const args={base:m.base,registry,approvedPublication,remote,coreDb:'fixture',now};
+ const published=await publishCompanySubmissionsCycle(args);
+ assert.equal(published.length,3);assert.ok(published.every(x=>x.publication.status==='VERIFIED'));
+ assert.equal(writes,3);assert.equal(rows.has(companySubmissionsNamespace(c).key),false);
+ assert.equal((await publishCompanyDirectoryCycle(args)).status,'VERIFIED');assert.equal(writes,4);
+ const db={prepare(sql){assert.match(sql,/^SELECT /);return {bind(key){return {first:async()=>rows.get(key)??null};}};}};
+ const directory=await readCompanyPublicDirectory(db,now);
+ assert.equal(directory.entries.length,2);
+ const entries=mergeCompanyPublicDirectory([{ticker:'IONQ',cik:identity.cik,exchange:'NYSE'}],directory);
+ for(const i of [a,b]){
+  const resolved=resolveCompanyDetailRoute(entries,'nasdaq-'+i.ticker.toLowerCase()+'-'+i.cik);
+  assert.equal(resolved.identity.securityKey,i.securityKey);
+  const filing=await readCompanySubmissions(db,resolved.identity,now);
+  assert.equal(filing.cik,i.cik);assert.equal(filing.filings[0].accession,i.cik+'-26-000001');
+ }
+ assert.equal(resolveCompanyDetailRoute(entries,'nasdaq-ccc-'+c.cik),null);
+ assert.ok(rows.has(COMPANY_DIRECTORY_KEY));
+ assert.ok((await publishCompanySubmissionsCycle(args)).every(x=>x.publication.status==='UNCHANGED'));
+ assert.equal((await publishCompanyDirectoryCycle(args)).status,'UNCHANGED');
+ assert.equal(writes,4);assert.equal(m.calls,0);
+});
