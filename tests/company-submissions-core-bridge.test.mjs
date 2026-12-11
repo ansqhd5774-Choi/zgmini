@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions,publishRegisteredCompanySubmissions} from '../scripts/pc-writer/company-submissions-core-bridge.mjs';
+import {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions,publishRegisteredCompanySubmissions,collectRegisteredCompanySubmissions,publishRegisteredCompanySubmissionsBatch} from '../scripts/pc-writer/company-submissions-core-bridge.mjs';
 import {IONQ_SUBMISSIONS_KEY,parseIonqSubmissions} from '../lib/ionq-submissions-public.mjs';
 const [identity]=ACTIVE_COMPANY_SUBMISSIONS;
 const now=Date.parse('2026-12-11T09:30:00Z');
@@ -31,3 +31,30 @@ test('ordinary cycle refresh, durable replacement, Writer and strict public read
 test('refresh failure preserves prior source and does not prevent independent publication',async t=>{const m=fixture(t);m.args.fetchImpl=async()=>new Response('unavailable',{status:503});assert.equal((await m.refresh()).status,'HTTP_FAILED_PRESERVED');assert.deepEqual(fs.readFileSync(m.target),m.raw);assert.equal((await m.publish()).status,'VERIFIED');assert.equal(m.writes,1);assert.equal(parseIonqSubmissions(JSON.parse(m.row.body),'2026-12-11').filings[0].filed,'2026-12-10');});
 test('invalid input remains local and cannot be published',async t=>{const m=fixture(t);fs.writeFileSync(m.target,JSON.stringify({...old,cik:1}));assert.equal((await m.refresh()).status,'INVALID_EXISTING_PRESERVED');assert.equal(m.calls,0);assert.equal((await m.publish()).status,'SKIPPED_NOT_READY');assert.equal(m.writes,0);});
 test('publication errors return scoped uncertainty and do not throw',async t=>{const m=fixture(t);fs.writeFileSync(m.target,'{');const v=await m.publish();assert.equal(v.status,'SUBMISSIONS_PUBLICATION_UNVERIFIED');assert.equal(v.providerCalls,0);assert.equal(v.d1Writes,null);assert.equal(m.writes,0);});
+
+test('registry dispatch preserves legacy outcome and isolates invalid issuer',async t=>{
+ const m=fixture(t);
+ const invalid={...identity,cik:'invalid',securityKey:'NASDAQ|BAD'};
+ const results=await collectRegisteredCompanySubmissions({base:m.base,identities:[invalid,identity],secSharedGuard:true,guard,fetchImpl:m.args.fetchImpl,now});
+ assert.equal(results.length,2);
+ assert.equal(results[0].initial.status,'IDENTITY_UNVERIFIED');
+ assert.equal(results[0].refresh.status,'INITIAL_INTAKE_NOT_REUSABLE');
+ assert.equal(results[1].securityKey,identity.securityKey);
+ assert.equal(results[1].initial.status,'ALREADY_STORED');
+ assert.equal(results[1].refresh.status,'UPDATED');
+ assert.equal(m.calls,1);
+ const pubs=await publishRegisteredCompanySubmissionsBatch({...m.writer,identities:[invalid,identity]});
+ assert.equal(pubs[0].publication.status,'SUBMISSIONS_PUBLICATION_UNVERIFIED');
+ assert.equal(pubs[1].publication.status,'VERIFIED');
+ assert.equal(m.writes,1);
+});
+test('default registry does not expand production scope',async t=>{
+ const m=fixture(t);
+ const results=await collectRegisteredCompanySubmissions({base:m.base,secSharedGuard:true,guard,fetchImpl:m.args.fetchImpl,now});
+ assert.equal(results.length,1);
+ assert.equal(results[0].securityKey,'NYSE|IONQ');
+ assert.equal(m.calls,1);
+ const pubs=await publishRegisteredCompanySubmissionsBatch(m.writer);
+ assert.equal(pubs.length,1);
+ assert.equal(pubs[0].publication.status,'VERIFIED');
+});
