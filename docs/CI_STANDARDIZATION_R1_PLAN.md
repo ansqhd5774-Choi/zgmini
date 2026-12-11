@@ -61,3 +61,6 @@
 - Node.js CI Draft PR #1556, 첫 Run 45431525570 (d81aa4978e2b321f3412c5fdacbe22039923eda7): Build·Type Check 성공, ESLint 625건 (errors 239, warnings 386)으로 실패. 주요 오류 @typescript-eslint/no-explicit-any (175), @next/next/no-html-link-for-pages (25), @next/next/no-assign-module-variable (11). 기존 소스 전체 검사로 인한 신규 PR 차단 위험. 무단 rule 해제/무차별 fix/가짜 PASS 금지.
 - Lint를 현행 regression·publication·Cloudflare 시험 이후로 이동. Draft PR에서 사전 오류 정밀 분류 후 단계적 enforcement 설계. 최초 실패는 해결 완료 아님.
 - 공개 actions/starter-workflows/ci/node.js.yml을 확인했고 이미 기존 npm ci, Build, Test 경로를 재사용; 중복 workflow 불필요.
+
+## 2026-12-11 Owner 폐기 결정 (#2233)
+위 community-chat-browser.yml 실행 계획 및 성공 이력은 역사 기록이다. 해당 Workflow 삭제, 자동/수동/재실행/복원/W06 우회 금지. 승인된 별도 무료 PC 검증과 나머지 CI 유지. AGENTS.md 최신 결정 우선.

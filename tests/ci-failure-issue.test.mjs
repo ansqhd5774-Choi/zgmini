@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import yaml from 'js-yaml';
 import {REPO,WORKFLOWS,triage,markerFor,caseKeyFor,classifyFailureStage,recommendedNextAction,stageKeyFor,stageMarkerFor,boundedRetryEligibility,boundedRetryMarkerFor} from '../scripts/ci-failure-issue.mjs';
 
@@ -351,8 +351,8 @@ function assertWorkflowIsolation(source,{lane,key,issue=false}){
  assert.equal(concurrency.group,lane+'-'+key);
  assert.equal(concurrency['cancel-in-progress'],cancelPR);
 }
-test('read-only browser and candidate workflows supersede only their own PR runs',()=>{
- for(const [name,lane] of [['community-chat-browser.yml','community-browser'],['community-chat-candidate.yml','community-candidate']]){
+test('candidate workflow supersedes only its own PR runs',()=>{
+ for(const [name,lane] of [['community-chat-candidate.yml','community-candidate']]){
   const source=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
   assertWorkflowIsolation(source,{lane,key:communityKey});
  }
@@ -415,38 +415,11 @@ test('open exact bot receipt avoids unnecessary comments API call',async()=>{
 });
 
 
-test('browser checks retain independent outcomes and require only their actual preparation',()=>{
- const yml=readFileSync(new URL('../.github/workflows/community-chat-browser.yml',import.meta.url),'utf8');
- const names=["tests/cnn-current-session-verified-checks-browser-r12.mjs","tests/dashboard-history-browser-r5.mjs","tests/w05-bea-production-readonly-r1.mjs","tests/w06-mobile-touch-local-r1.mjs","tests/w06-production-singlepoint-readonly-r1.mjs","tests/production-assets-network-r1.mjs","tests/inflation-criterion-browser-r1.mjs","tests/earnings-r511-browser-r1.mjs","tests/employment-r6-public-browser-r1.mjs","tests/w04-r54-touch-local-r1.mjs","tests/w04-r54-production-ui-readonly-r1.mjs","tests/theme-visible-asof-browser-r1.mjs","tests/about-intro-bootstrap-browser-r6.mjs","tests/community-chat-browser-r1.mjs","tests/risk-detail-side-rails-browser-r44.mjs","tests/outbreak-scenarios-browser-r51.mjs","tests/dashboard-deferred-ui-browser-r1.mjs","tests/fear-greed-education-browser-r4.mjs","scripts/ci-performance-lab.mjs","scripts/ci-accessibility-axe.mjs","scripts/ci-cross-browser-core.mjs"];
- const live=new Set(["tests/w05-bea-production-readonly-r1.mjs","tests/w06-production-singlepoint-readonly-r1.mjs","tests/production-assets-network-r1.mjs","tests/w04-r54-production-ui-readonly-r1.mjs"]);
- const blocks=yml.split(/^      - name: /m);
- const commands=blocks.flatMap(block=>[...block.matchAll(/^        run: node ((?:tests\/|scripts\/ci-)[^\n]+)$/gm)].map(m=>({block,path:m[1]})));
- assert.deepEqual(commands.map(x=>x.path).sort(),[...names].sort());
- assert.equal(commands.length,21);
- const liveW06="tests/w06-production-singlepoint-readonly-r1.mjs";
- const boundary=yml.indexOf('\n  w06-production-readonly:\n');
- assert.ok(boundary>0);
- const localJob=yml.slice(0,boundary), liveJob=yml.slice(boundary);
- assert.ok(!localJob.includes('run: node '+liveW06));
- assert.match(liveJob,/run: npm ci/);
- assert.match(liveJob,/install --with-deps chromium/);
- assert.ok(liveJob.includes('run: node '+liveW06));
- assert.doesNotMatch(liveJob,/^    needs:/m);
- assert.ok(liveJob.includes("if: "+String.fromCharCode(36)+"{{ github.event_name == 'workflow_dispatch' && inputs.verify_w06_production }}"));
- assert.match(yml,/verify_w06_production:\n[^\n]+\n        type: boolean\n        default: false/);
- assert.match(liveJob,/Upload W06 production evidence\n        if: always\(\)/);
- for(const {block,path} of commands){
-  if(path===liveW06){
-   assert.doesNotMatch(block,/^        if:/m);
-   continue;
-  }
-  const expected="        if: "+String.fromCharCode(36)+"{{ !cancelled() && steps.browsers.outcome == 'success'"+(live.has(path)?'':" && steps.local_ui.outcome == 'success'")+" }}";
-  assert.ok(block.split('\n').includes(expected),path);
- }
- assert.match(yml,/Install browser for offline UI interactions\n        id: browsers\n/);
- assert.match(yml,/Start local dev UI \(no remote bindings and no deployment\)\n        id: local_ui\n/);
- assert.doesNotMatch(yml,/continue-on-error:\s*true/);
- assert.match(yml,/Upload browser UI evidence\n        if: always\(\)/);
+test('retired browser workflow has no failure-intake subscription',()=>{
+ assert.equal(existsSync(new URL('../.github/workflows/community-chat-browser.yml',import.meta.url)),false,'#2233 retired workflow must not be restored');
+ assert.ok(!WORKFLOWS.includes('Community Chat Browser UI (Mocked API)'));
+ const intake=readFileSync(new URL('../.github/workflows/ci-failure-issue-intake.yml',import.meta.url),'utf8');
+ assert.ok(!intake.includes("'Community Chat Browser UI (Mocked API)'"));
 });
 
 test('candidate read contracts preserve every previously covered test without repeating the regression glob',()=>{
