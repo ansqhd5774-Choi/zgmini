@@ -1,6 +1,7 @@
 // Independent reference cache store. Never writes production candidate or snapshot files.
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import {randomUUID} from 'node:crypto';
 import {earningsReferenceCacheIdentity,readEarningsReferenceCache,buildEarningsReferenceCache} from './earnings-r5-reference-cache.mjs';
 import {buildEarningsReferenceHistory} from '../../lib/market-score/earnings-e1-r5-reference-history.mjs';
@@ -13,7 +14,10 @@ export async function resolveEarningsReferenceCache({directory,input,calculate,r
  fs.mkdirSync(directory,{recursive:true});
  const lock=path.join(directory,CACHE_NAME+'.lock');
  try{fs.mkdirSync(lock)}catch(e){if(e.code==='EEXIST')return {status:'REFERENCE_CACHE_BUSY',reference:null,cacheHit:false};throw e;}
+ const owner={version:'E1-R5-REFERENCE-LOCK-R1',pid:process.pid,hostname:os.hostname(),token:randomUUID(),createdAt:new Date().toISOString()};
+ const ownerFile=path.join(lock,'owner.json');
  try{
+ fs.writeFileSync(ownerFile,JSON.stringify(owner),{flag:'wx'});
  const stable=async()=>{const fresh=earningsReferenceCacheIdentity(await recheck());return fresh?.sourceFingerprint===identity.sourceFingerprint;};
  let cached=null;
  try{cached=readEarningsReferenceCache(JSON.parse(fs.readFileSync(file,'utf8')),input)}catch(e){if(e.code!=='ENOENT'&&!(e instanceof SyntaxError))throw e;}
@@ -34,5 +38,23 @@ export async function resolveEarningsReferenceCache({directory,input,calculate,r
   fs.renameSync(temp,file);
  }finally{if(fs.existsSync(temp))fs.unlinkSync(temp);}
  return {status:'READY',reference,cacheHit:false,elapsedMs:Date.now()-started};
- }finally{fs.rmdirSync(lock);}
+ }finally{
+  if(fs.existsSync(ownerFile)){
+   const saved=JSON.parse(fs.readFileSync(ownerFile,'utf8'));
+   if(saved.token!==owner.token)throw Error('REFERENCE_LOCK_OWNER_CHANGED');
+   fs.unlinkSync(ownerFile);
+  }
+  fs.rmdirSync(lock);
+ }
 }
+
+ // Diagnostic only: never remove a lock based on age or an unverified PID.
+ export function inspectEarningsReferenceLock(directory){
+  const lock=path.join(directory,CACHE_NAME+'.lock');
+  if(!fs.existsSync(lock))return {status:'ABSENT'};
+  let owner;
+  try{owner=JSON.parse(fs.readFileSync(path.join(lock,'owner.json'),'utf8'))}catch{return {status:'OWNER_UNVERIFIED',recovery:'REQUIRES_OPERATOR_VERIFICATION'};}
+  if(owner?.version!=='E1-R5-REFERENCE-LOCK-R1'||owner.hostname!==os.hostname()||!Number.isSafeInteger(owner.pid)||owner.pid<1||typeof owner.token!=='string')return {status:'OWNER_UNVERIFIED',recovery:'REQUIRES_OPERATOR_VERIFICATION'};
+  try{process.kill(owner.pid,0);return {status:'PROCESS_EXISTS',pid:owner.pid,createdAt:owner.createdAt,recovery:'DO_NOT_REMOVE'};}
+  catch(e){return {status:e.code==='ESRCH'?'PROCESS_NOT_FOUND':'PROCESS_UNVERIFIED',pid:owner.pid,createdAt:owner.createdAt,recovery:'REQUIRES_OPERATOR_VERIFICATION'};}
+ }
