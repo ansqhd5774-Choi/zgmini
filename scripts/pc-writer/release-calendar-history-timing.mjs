@@ -3,32 +3,49 @@ import {parseReleaseCalendar,parseBlsAnnualCalendar,RELEASE_SOURCES} from '../..
 export function historicalReleaseTiming(body,raw,today){
  if(!Array.isArray(body?.events)||!Array.isArray(raw)||!/^20\d\d-\d\d-\d\d$/.test(today))throw Error('HISTORY_TIMING_INPUT_INVALID');
  const key=e=>[e.source,e.id,e.date].join('|');
- const times=new Map(),parsedInputs=new Map();let parseFailures=0;
+ const times=new Map(),parsedInputs=new Set(),blocked=new Set(),failed=new Set();let parseFailures=0;
+ const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
  for(const row of raw){
+  const annual=/^release-calendar:bls:annual:(20\d\d)$/.exec(row.feed_key);
+  const census=/^release-calendar:census(?::(20\d\d))?$/.exec(row.feed_key);
+  const fed=/^release-calendar:fed_calendar:(20\d\d)-(0[1-9]|1[0-2])$/.exec(row.feed_key);
+  const source=annual||row.feed_key==='release-calendar:bls'?'bls':row.feed_key==='release-calendar:bea'?'bea':census?'census':fed?'fed_calendar':null;
+  if(!source){parseFailures++;continue;}
   try{
-   const b=JSON.parse(row.body),annual=/^release-calendar:bls:annual:(20\d\d)$/.exec(row.feed_key);
-   const source=annual||row.feed_key==='release-calendar:bls'?'bls':row.feed_key==='release-calendar:bea'?'bea':null;
-   if(!source)throw Error('HISTORY_SOURCE_INVALID');
-   const expected=annual?'https://www.bls.gov/schedule/'+annual[1]+'/home.htm':RELEASE_SOURCES[source].url;
+   const b=JSON.parse(row.body);
+   let expected=annual?'https://www.bls.gov/schedule/'+annual[1]+'/home.htm':RELEASE_SOURCES[source].url;
+   if(census){
+    if(!/^https:\/\/www\.census\.gov\/economic-indicators\/calendar-listview(?:-20\d\d)?\.html$/.test(b.sourceUrl))throw Error('HISTORY_ORIGIN_INVALID');
+    if(census[1]&&b.sourceUrl!==expected.replace('{year}',census[1]))throw Error('HISTORY_ORIGIN_INVALID');
+    expected=b.sourceUrl;
+   }
+   if(fed){
+    const base='https://www.federalreserve.gov/newsevents/'+fed[1]+'-'+months[Number(fed[2])-1]+'.htm';
+    if(b.sourceUrl!==base&&b.sourceUrl!==base+'?view=calendar')throw Error('HISTORY_ORIGIN_INVALID');
+    expected=b.sourceUrl;
+   }
    if(b.sourceUrl!==expected||typeof b.text!=='string'||b.text.length>1000000)throw Error('HISTORY_ORIGIN_INVALID');
-   // Identical dated/current source snapshots require only one parse.
-   const identity=row.feed_key+'\\n'+b.text;
+   const identity=row.feed_key+'\n'+b.sourceUrl+'\n'+b.text;
    if(parsedInputs.has(identity))continue;
-   parsedInputs.set(identity,true);
-   const parsed=annual?parseBlsAnnualCalendar(b.text,Number(annual[1])):parseReleaseCalendar(b.text,source);
+   parsedInputs.add(identity);
+   const parsed=annual?parseBlsAnnualCalendar(b.text,Number(annual[1])):parseReleaseCalendar(b.text,source,fed?{yearMonth:fed[1]+'-'+fed[2],sourceUrl:b.sourceUrl}:{});
    for(const e of parsed){
-    if(e.date>=today||!e.releaseAt)continue;
-    const k=key(e);if(!times.has(k))times.set(k,new Set());
+    if(e.date>=today)continue;
+    const k=key(e);
+    // An explicit date without a reliable clock in a Census/Fed observation
+    // must not be silently replaced by a different vintage's clock.
+    if(!e.releaseAt){if(census||fed)blocked.add(k);continue;}
+    if(!times.has(k))times.set(k,new Set());
     times.get(k).add(e.releaseAt);
    }
-  }catch{parseFailures++;}
+  }catch{parseFailures++;failed.add(source);}
  }
- // A partial scan cannot establish absence of conflicts.
- if(parseFailures)return {body,updated:0,conflicts:0,parseFailures,status:'SOURCE_PARSE_FAILED'};
+ if(parseFailures&&failed.size===0)return {body,updated:0,conflicts:0,parseFailures,status:'SOURCE_PARSE_FAILED'};
  let updated=0,conflicts=0,existingMismatch=0;
  const seen=new Set();
  const events=body.events.map(e=>{
   const k=key(e);if(seen.has(k))throw Error('HISTORY_DUPLICATE_EVENT');seen.add(k);
+  if(failed.has(e.source)||blocked.has(k))return e;
   const t=times.get(k);
   if(!t)return e;
   if(t.size!==1){conflicts++;return e;}
@@ -36,11 +53,11 @@ export function historicalReleaseTiming(body,raw,today){
   if(e.releaseAt){if(e.releaseAt!==releaseAt)existingMismatch++;return e;}
   updated++;return {...e,releaseAt};
  });
- return {body:updated?{...body,events}:body,updated,conflicts,existingMismatch,parseFailures,status:updated?'RECOVERABLE':'UNCHANGED'};
+ return {body:updated?{...body,events}:body,updated,conflicts,existingMismatch,parseFailures,status:updated?'RECOVERABLE':parseFailures?'SOURCE_PARSE_FAILED':'UNCHANGED'};
 }
 export async function planHistoricalReleaseTiming(db,body,{now=Date.now()}={}){
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
- const where="kind='input' AND (feed_key IN ('release-calendar:bls','release-calendar:bea') OR feed_key GLOB 'release-calendar:bls:annual:20[0-9][0-9]')";
+ const where="kind='input' AND (feed_key IN ('release-calendar:bls','release-calendar:bea') OR feed_key GLOB 'release-calendar:bls:annual:20[0-9][0-9]' OR feed_key='release-calendar:census' OR feed_key GLOB 'release-calendar:census:20[0-9][0-9]' OR feed_key GLOB 'release-calendar:fed_calendar:20[0-9][0-9]-[0-1][0-9]')";
  const size=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(length(body)),0) AS bytes FROM public_feed_snapshots_v1 WHERE '+where).first();
  if(size.n>2000||size.bytes>128*1024*1024)return {body,updated:0,status:'SOURCE_BOUND_STOP'};
  const raw=(await db.prepare('SELECT feed_key,body FROM public_feed_snapshots_v1 WHERE '+where).all()).results;
