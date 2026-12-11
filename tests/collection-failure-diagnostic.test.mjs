@@ -8,3 +8,15 @@ test('collection errors keep category and repository location without raw messag
 test('untrusted error values and outside code paths are not logged',()=>{
  assert.deepEqual(safeCollectionFailure({name:'private-name',code:'private-code',stack:'at https://provider.example/raw?key=secret:1:2'}),{name:'Error',code:null,location:null});
 });
+
+test('collection events retain only validated cycle identity for failed or successful runs',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'collection-cycle-identity-'));
+ const coreCycleId='83a92a15-9dfc-46b5-bfd7-6af97d65e681';
+ try{
+  for(const [id,status] of [[coreCycleId,'FAILED'],[coreCycleId,'COMPLETE'],['invalid-private-token','FAILED']])
+   appendCollectionEvent(dir,{at:new Date().toISOString(),lane:'core',status,coreCycleId:id});
+  const rows=fs.readFileSync(path.join(dir,'collection-events.jsonl'),'utf8').trim().split(/\r?\n/).map(JSON.parse);
+  assert.deepEqual(rows.map(x=>x.coreCycleId),[coreCycleId,coreCycleId,undefined]);
+  assert.equal(JSON.stringify(rows).includes('invalid-private-token'),false);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
