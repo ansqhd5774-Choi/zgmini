@@ -15,7 +15,7 @@ import {mergeStoredCompositeTrend,oneYearHistoryStart} from '../../worker/compos
 import {attachStoredDomainScoreComparisons,attachStoredEarningsFactorTrends,sameVerifiedLineage} from './market-snapshot-comparisons.mjs';
 import {attachStoredGrowthFactorTrends} from './growth-r2-saved-factor-history.mjs';
 import {publicationCompatibility,recoverPublication,appendPublicationEvent} from './publication-guard.mjs';
-import {koreaPublicationPlan} from './korea-publication.mjs';
+import {verifyKoreaPublication} from './korea-publication.mjs';
 import {readAssetR10Projection} from './asset-r10-projection.mjs';
 import {preservePreviousR10,R10_RECALCULATED_STATUS} from './asset-r10-refresh-gate.mjs';
 import {buildSupplyR10} from './supply-r10.mjs';
@@ -485,17 +485,18 @@ try{
   await attemptOutput(report,'rate-sentiment-publication',async()=>{report.rateSentiment.publication=(await publishPublicRateSentiment(remote,config.core,rateSentiment)).status;});
   try{report.stagflation.publication=(await publishStagflation(remote,config.core,stagflation)).status;}catch(error){report.stagflation.publication='UNVERIFIED';report.stagflation.reason=/^STAGFLATION_[A-Z_]+$/.test(error.message??'')?error.message:'STAGFLATION_PUBLICATION_FAILED';}
   try{report.stagflationLatest.publication=await publishLatestStagflation(remote,config.core,stagflationLatest);}catch{report.stagflationLatest.publication={status:'UNVERIFIED'};}
+  report.koreaPublication={status:'UNVERIFIED',reason:'KOREA_PUBLICATION_NOT_COMPLETED'};
   await attemptOutput(report,'korea-publication',async()=>{
-  const koreaOutput=await history.prepare('SELECT * FROM kfg_rev7_snapshots ORDER BY date DESC LIMIT 1').first();
-  if(koreaOutput){
-   const existing=(await remote.query(config.history,'SELECT * FROM kfg_rev7_snapshots WHERE date=?',[koreaOutput.date])).results[0];
-   if(!existing){
-    const checkpoint=await history.prepare('SELECT * FROM kfg_rev7_market_dates WHERE date=?').bind(koreaOutput.date).first();
-    await remote.request(config.history,koreaPublicationPlan(koreaOutput,checkpoint));
-    const check=(await remote.query(config.history,'SELECT * FROM kfg_rev7_snapshots WHERE date=?',[koreaOutput.date])).results[0];
-    if(check?.composite_json!==koreaOutput.composite_json||check?.factors_json!==koreaOutput.factors_json)throw Error('LOCAL_KOREA_PUBLICATION_MISMATCH');
-   }
-  }
+   const snapshot=await history.prepare('SELECT * FROM kfg_rev7_snapshots ORDER BY date DESC LIMIT 1').first();
+   report.koreaPublication=await verifyKoreaPublication({
+    snapshot,
+    readRemote:async date=>(await remote.query(config.history,'SELECT * FROM kfg_rev7_snapshots WHERE date=?',[date])).results[0],
+    readCheckpoint:date=>history.prepare('SELECT * FROM kfg_rev7_market_dates WHERE date=?').bind(date).first(),
+    publish:plan=>remote.request(config.history,plan),
+   });
+   // Preserve the existing failed-new-write contract, without imposing a new
+   // common Writer exit veto for previously unchecked existing/missing rows.
+   if(report.koreaPublication.action==='INSERT'&&report.koreaPublication.status!=='VERIFIED')throw Error('LOCAL_KOREA_PUBLICATION_MISMATCH');
   });
   const outputs=(await core.prepare("SELECT * FROM public_feed_snapshots_v1 WHERE kind='output' AND snapshot_key='current'").all()).results;
   const er1FeedReadbacks=[];
