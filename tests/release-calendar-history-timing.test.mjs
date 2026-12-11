@@ -83,3 +83,34 @@ test('Census year-key accepts official generic fallback, not wrong annual endpoi
  const bad=historicalReleaseTiming(input,[wrongAnnual],'2026-12-10');
  assert.equal(bad.updated,0);assert.equal(bad.failureCounts['census:HISTORY_ORIGIN_INVALID'],1);
 });
+
+const wpsrUrl='https://www.eia.gov/petroleum/supply/weekly/includes/wpsr-calendar.json';
+const wpsrRow=(date,time)=>({release_date:date,data_for_date:date,holiday_delayed:time==='12:00',release_time:time});
+const wpsrInput=(rows,sourceUrl=wpsrUrl)=>({feed_key:'release-calendar:eia:wpsr-json',body:JSON.stringify({sourceUrl,text:JSON.stringify(rows)})});
+test('EIA official clock replay covers past and future existing dates, never invents rows',()=>{
+ const a={source:'eia',id:'eia-wpsr',date:'2026-01-07'};
+ const b={...a,date:'2027-07-07'};
+ const c={...a,date:'2027-07-08'};
+ const input={...body,events:[a,b,c]};
+ const src=wpsrInput([wpsrRow(a.date,'10:30'),wpsrRow(b.date,'12:00'),wpsrRow(c.date,'13:50')]);
+ const result=historicalReleaseTiming(input,[src],'2026-12-10');
+ assert.equal(result.updated,2);
+ assert.equal(result.body.events[0].releaseAt,'2026-01-07T15:30:00.000Z');
+ assert.equal(result.body.events[1].releaseAt,'2027-07-07T16:00:00.000Z');
+ assert.deepEqual(result.body.events[2],c);
+ assert.equal(historicalReleaseTiming(result.body,[src],'2026-12-10').updated,0);
+ const conflict=historicalReleaseTiming(input,[src,wpsrInput([wpsrRow(a.date,'12:00')])],'2026-12-10');
+ assert.equal(conflict.conflicts,1);assert.equal(conflict.updated,1);
+});
+const fedG17Input=(heading)=>({feed_key:'release-calendar:fed',body:JSON.stringify({sourceUrl:'https://www.federalreserve.gov/releases/g17/',text:'<html><p>'+heading+'</p><p><strong>2026:</strong> January 16, July 17, September 18 annual revision</p></html>'})});
+test('G17 clock requires visible monthly statement, excludes annual revision and comments',()=>{
+ const a={source:'fed',id:'industrial-production',date:'2026-01-16'};
+ const input={...body,events:[a,{...a,date:'2026-07-17'},{...a,date:'2026-09-18'}]};
+ const heading='The G.17 release will be issued on the following dates. The monthly releases are issued at 9:15 a.m. The annual revision is issued at noon.';
+ const result=historicalReleaseTiming(input,[fedG17Input(heading)],'2026-12-10');
+ assert.equal(result.updated,2);
+ assert.equal(result.body.events[0].releaseAt,'2026-01-16T14:15:00.000Z');
+ assert.equal(result.body.events[1].releaseAt,'2026-07-17T13:15:00.000Z');
+ assert.equal(result.body.events[2].releaseAt,undefined);
+ assert.equal(historicalReleaseTiming(input,[fedG17Input('<!-- '+heading+' -->')],'2026-12-10').updated,0);
+});
