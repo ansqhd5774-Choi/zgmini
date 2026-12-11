@@ -54,20 +54,17 @@ fi
  }
 });
 
-test('existing browser workflows use isolated tools and keep application installation only where needed',()=>{
- const browser=readFileSync(new URL('../.github/workflows/community-chat-browser.yml',import.meta.url),'utf8');
+test('remaining viewport workflow retains isolated tools; retired community workflow absent',()=>{
+ assert.equal(existsSync(new URL('../.github/workflows/community-chat-browser.yml',import.meta.url)),false,'#2233 retired workflow must not be restored');
  const viewport=readFileSync(new URL('../.github/workflows/w06-cnn-production-viewport-readonly.yml',import.meta.url),'utf8');
- for(const source of [browser,viewport]){
+ for(const source of [viewport]){
   assert.match(source,/'scripts\/ci-browser-tools\.sh'/);
   assert.doesNotMatch(source,/run: npm install --no-save/);
  }
- assert.match(browser,/node "\$ZGMINI_BROWSER_TOOLS_DIR\/node_modules\/playwright\/cli\.js" install --with-deps chromium/);
  assert.match(viewport,/node "\$cli" install chromium/);
  assert.match(viewport,/if ! probe > /);
  assert.match(viewport,/node "\$cli" install-deps chromium\s+probe/);
  assert.doesNotMatch(viewport,/install --with-deps chromium/);
- assert.match(browser,/run: npm ci/);
- assert.match(browser,/bash scripts\/ci-browser-tools\.sh community/);
  assert.doesNotMatch(viewport,/run: npm ci/);
  assert.match(viewport,/bash scripts\/ci-browser-tools\.sh viewport/);
 });

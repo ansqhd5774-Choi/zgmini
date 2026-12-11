@@ -44,3 +44,17 @@ test('calendar role failure remains explicit and cannot erase another source suc
 });
 
 test('required Task removal and duplicate identities cannot pass subset matching',()=>{assert.equal(matchProviderTaskScope(tasks.slice(1)),false);assert.equal(matchProviderTaskScope([...tasks,tasks[0]]),false);assert.equal(build({tasks:[...tasks,{name:'ZGMINI-VSCode-AI-Router',actionsSha256:'0'.repeat(64)}],now}).inventoryComplete,true);});
+
+test('#6737 retired free Breadth definitions are not required active provider tasks',()=>{
+ const retired=[{"name":"ZGMINI-PC-Breadth-R10V9-Publication","actionsSha256":"9bfda1172732d1ca41660dc05abf51218bdd1479a0b80de3f28870c2c6bd2a59"},{"name":"ZGMINI-PC-Breadth-R10V9-Shadow","actionsSha256":"c1a298904800aa86c07113769cc3e6c2215608d739b46d44d52a6563cfaa1041"}];
+ assert.equal(tasks.length,5);
+ assert.deepEqual(tasks.map(x=>x.name),['ZGMINI-PC-CNN-Minute','ZGMINI-PC-Configured-Themes','ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea','ZGMINI-PC-US-Breadth-R1']);
+ assert.equal(matchProviderTaskScope(tasks,[...retired,...tasks]),false);
+ assert.equal(matchProviderTaskScope(tasks),true);
+ assert.equal(build({tasks,now}).inventoryComplete,true);
+ for(const required of tasks){
+  assert.equal(matchProviderTaskScope(tasks.filter(x=>x.name!==required.name)),false);
+  assert.equal(matchProviderTaskScope(tasks.map(x=>x===required?{...x,actionsSha256:'0'.repeat(64)}:x)),false);
+ }
+ assert.equal(build({tasks,observedHosts:['unregistered.example'],now}).inventoryComplete,false);
+});

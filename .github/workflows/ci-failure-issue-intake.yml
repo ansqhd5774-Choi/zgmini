@@ -6,7 +6,6 @@ on:
       - 'Node.js CI'
       - 'CodeQL JavaScript TypeScript'
       - 'Source Secret Scan'
-      - 'Community Chat Browser UI (Mocked API)'
       - 'Community Chat Candidate Build (Read Only)'
     types: [completed]
 permissions:

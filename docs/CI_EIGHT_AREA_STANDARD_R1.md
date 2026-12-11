@@ -24,7 +24,7 @@
 | Build | 동일 CI `npm ci`, `npm run build`, CSS/JS 아티팩트 | IMPLEMENTED |
 | Unit | 동일 CI `node --test tests/*.test.mjs` | IMPLEMENTED |
 | Integration | 게시 복구·Cloudflare Projection 읽기 계약시험; 일부 모의 DB/서비스 | IMPLEMENTED (격리 계약); 실제 DB/게시 운영 경로는 별개 |
-| E2E | `community-chat-browser.yml` Chromium/Playwright 18개 실제 브라우저 시험, 일부 Production 읽기 | IMPLEMENTED (지정 UI 경로); 전체 사이트·운영 데이터 계보는 별개 |
+| E2E | 기존 지정 UI workflow 폐기 (#2233, 2026-12-11 Owner 결정); 승인된 기능별 무료 PC 검증 사용 | RETIRED_WORKFLOW; 역사 증거 보존, 실제 운영 E2E 별도 |
 | Security | `codeql-source.yml` CodeQL JavaScript/TS + `node.js.yml` production `npm audit` | IMPLEMENTED (현 검사 범위) |
 | Secret | `secret-scan.yml` Gitleaks, PR 관련 소스 | IMPLEMENTED |
 

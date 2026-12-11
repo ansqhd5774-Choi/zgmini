@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {
  LAB_SCHEMA,LAB_FIXTURE,BASE,VIEWPORTS,METRIC_NAMES,
  normalizeRawMetrics,comparePerformanceLab,evaluateApprovedBudget,runLab
@@ -81,14 +81,6 @@ test('local-only lab blocks remote origins, non-CI invoke and mock data inventio
  assert.doesNotMatch(src,/lighthouseScore\s*:/);
 });
 
-test('existing Chromium browser workflow runs the bounded lab and uploads evidence',()=>{
- const y=readFileSync(new URL('../.github/workflows/community-chat-browser.yml',import.meta.url),'utf8');
- const start=y.indexOf('      - name: Start local dev UI');
- const perf=y.indexOf('      - name: Measure isolated Chromium performance laboratory');
- const last=y.indexOf('      - name: Verify CNN actual PC-check 1D curve');
- const upload=y.indexOf('      - name: Upload browser UI evidence');
- assert.ok(start>=0&&last>start&&perf>last&&upload>perf);
- assert.match(y,/run: node scripts\/ci-performance-lab\.mjs/);
- assert.match(y,/artifacts\/performance-lab\//);
- assert.match(y,/runs-on: ubuntu-24\.04/);
+test('owner-retired browser CI must not be restored',()=>{
+ assert.equal(existsSync(new URL('../.github/workflows/community-chat-browser.yml',import.meta.url)),false,'#2233 retired workflow must not be restored');
 });
