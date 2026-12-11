@@ -1,4 +1,5 @@
 import {createProgressiveComputationCache} from './market-score-computation-cache.mjs';
+import {verifiedGrowthBackcast} from '../lib/economic-growth-stored-display-r4.mjs';
 import {verifiedInflationBackcast} from '../lib/economic-inflation-stored-display-r4.mjs';
 import {buildCompositeMarketScore} from "../lib/market-score/composite-model-r1.mjs";
 import {MARKETPARQUET_REMOVED_CODE} from "../lib/marketparquet-retirement.mjs";
@@ -304,7 +305,11 @@ function composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,sto
              const consumptionDisplay=verifiedConsumptionGapDisplay({...d,consumptionDisplay:consumptionDomain?.consumptionDisplay},asOf);
              const consumptionBackcast=verifiedConsumptionBackcast({...d,consumptionBackcast:consumptionDomain?.consumptionBackcast},asOf);
              return {...d,...(consumptionDisplay?{consumptionDisplay}:{}),...(consumptionBackcast?{consumptionBackcast}:{})};})()
-          : domain);
+          : domain.id==='growth'&&growthDomain?.growthBackcast
+            ? (()=>{const d={...domain,inputSnapshotId:growthDomain.inputSnapshotId};
+               const growthBackcast=verifiedGrowthBackcast({...d,growthBackcast:growthDomain.growthBackcast},asOf);
+               return growthBackcast?{...d,growthBackcast}:domain;})()
+            : domain);
 
       const publicResult={
         status:"SUCCESS",

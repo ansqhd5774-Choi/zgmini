@@ -70,7 +70,11 @@ test('stored-only score selection and raw chart values preserve null and zero',(
  // on the validated consumption chart adapter; preserve the global prohibition elsewhere.
  const approved='id==="consumption"&&consumptionWindow&&\'reconstructed\' in consumptionWindow&&consumptionWindow.reconstructed?"발표일 기준 과거 재계산(PIT 아님) · 기간 비교도 재계산 이력 포함":';
  assert.equal(source.split(approved).length,2);
- assert.doesNotMatch(source.replace(approved,''),/과거 재계산.*PIT 아님/);
+ const approvedGrowth='growthReconstructed?"관측기간 기준 과거 재계산(PIT 아님) · 기간 비교도 재계산 이력 포함":';
+ assert.ok(source.includes(approvedGrowth));
+ assert.ok(source.includes("const growthReconstructed=Boolean(growthReferenceComparisons&&readyCalendarWindow.reconstructed);"));
+ assert.ok(source.includes("const growthReferenceComparisons=id==='growth'&&readyCalendarWindow&&'reconstructed' in readyCalendarWindow;"));
+ assert.doesNotMatch(source.replace(approved,'').replace(approvedGrowth,''),/과거 재계산.*PIT 아님/);
  assert.match(source,/inflationDisplayComparisons=id==="inflation"&&inflationDisplay\.policy===INFLATION30_BACKCAST_POLICY/);
  assert.match(source,/const periods=displayPeriods\?\?/);
  assert.ok(source.includes('관측기간 재계산, 당시 저장 점수 아님'));
