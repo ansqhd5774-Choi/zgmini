@@ -21,3 +21,21 @@ test('incomplete reference coverage does not replace valid cache',async t=>{cons
 test('damaged cache is recalculated and replaced',async t=>{const f=fixture(t);fs.writeFileSync(f.file,'{broken');const a=await resolveEarningsReferenceCache(f.opts);assert.equal(a.status,'READY');assert.equal(a.cacheHit,false);assert.equal(f.calls(),1);assert.doesNotThrow(()=>JSON.parse(fs.readFileSync(f.file,'utf8')))});
 test('cache hit still rejects changed source',async t=>{const f=fixture(t);await resolveEarningsReferenceCache(f.opts);const a=await resolveEarningsReferenceCache({...f.opts,recheck:async()=>({...input,r3LedgerSha256:'e'.repeat(64)})});assert.equal(a.status,'INPUT_CHANGED');assert.equal(f.calls(),1)});
 test('calculation error preserves prior cache and leaves no temp files',async t=>{const f=fixture(t);await resolveEarningsReferenceCache(f.opts);const before=fs.readFileSync(f.file);const changed={...input,calculatorSha256:'e'.repeat(64)};await assert.rejects(resolveEarningsReferenceCache({...f.opts,input:changed,calculate:async()=>{throw Error('FIXTURE_FAILURE')},recheck:async()=>changed}),/FIXTURE_FAILURE/);assert.deepEqual(fs.readFileSync(f.file),before);assert.deepEqual(fs.readdirSync(f.opts.directory),['earnings-reference-cache-r1.json'])});
+
+test('overlapping requests do not execute duplicate calculations',async t=>{
+ const f=fixture(t);
+ let release,entered;
+ const gate=new Promise(r=>{release=r});
+ const ready=new Promise(r=>{entered=r});
+ const first=resolveEarningsReferenceCache({...f.opts,calculate:async()=>{entered();await gate;return structuredClone(result)}});
+ try{await ready;const second=await resolveEarningsReferenceCache(f.opts);assert.equal(second.status,'REFERENCE_CACHE_BUSY');assert.equal(f.calls(),0);}
+ finally{release();await first;}
+ assert.equal(fs.existsSync(f.file+'.lock'),false);
+ assert.equal((await resolveEarningsReferenceCache(f.opts)).cacheHit,true);
+});
+test('existing lock is never silently removed or bypassed',async t=>{
+ const f=fixture(t);fs.mkdirSync(f.file+'.lock');
+ const a=await resolveEarningsReferenceCache(f.opts);
+ assert.equal(a.status,'REFERENCE_CACHE_BUSY');assert.equal(f.calls(),0);
+ assert.ok(fs.existsSync(f.file+'.lock'));assert.equal(fs.existsSync(f.file),false);
+});
