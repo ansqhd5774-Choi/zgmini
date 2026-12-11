@@ -66,7 +66,11 @@ test('stored-only score selection and raw chart values preserve null and zero',(
  assert.match(source,/verifiedEconomicRateChart\(domain,payload\?\.asOfDate,score\)/);
  assert.match(source,/verifiedEconomicInflationChart\(domain,payload\?\.asOfDate,score\)/);
  assert.match(source,/const history=useMemo\(\(\)=>normalizeTrend\(id==="inflation"\?inflationChart:/);
- assert.doesNotMatch(source,/과거 재계산.*PIT 아님/);
+ // #2223: the sole newly approved reconstructed display label is conditional
+ // on the validated consumption chart adapter; preserve the global prohibition elsewhere.
+ const approved='id==="consumption"&&consumptionWindow&&\'reconstructed\' in consumptionWindow&&consumptionWindow.reconstructed?"발표일 기준 과거 재계산(PIT 아님) · 기간 비교도 재계산 이력 포함":';
+ assert.equal(source.split(approved).length,2);
+ assert.doesNotMatch(source.replace(approved,''),/과거 재계산.*PIT 아님/);
  assert.match(source,/inflationDisplayComparisons=id==="inflation"&&inflationDisplay\.policy===INFLATION30_BACKCAST_POLICY/);
  assert.match(source,/const periods=displayPeriods\?\?/);
  assert.ok(source.includes('관측기간 재계산, 당시 저장 점수 아님'));
