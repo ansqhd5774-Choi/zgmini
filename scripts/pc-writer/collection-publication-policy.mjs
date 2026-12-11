@@ -21,7 +21,7 @@ export function currentCollectionReceipt(child,{cycleId,lane,startedAt,finishedA
  return receipt;
 }
 export function collectionPublicationPolicy({requested=false,collectionExit,collectionStatus,quotaGuarded=false}){
- const degraded=collectionExit!==0||['ERROR','FAILED','SOURCE_FAILED','COLLECTION_OUTCOME_UNKNOWN'].includes(collectionStatus)||quotaGuarded;
+ const degraded=collectionExit!==0||['PARTIAL','ERROR','FAILED','SOURCE_FAILED','COLLECTION_OUTCOME_UNKNOWN'].includes(collectionStatus)||quotaGuarded;
  return {publishAllowed:requested===true,collectionDegraded:degraded,
   inputPolicy:degraded?'VALID_STORED_INPUTS_ONLY':'NORMAL_STORED_INPUTS',
   collectionReason:quotaGuarded?'QUOTA_GUARD':degraded?'COLLECTION_FAILED':null};
