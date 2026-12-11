@@ -45,7 +45,9 @@ export default function CompanyDetail({company,stored=null,history=null,suppleme
  if(stored&&(stored.cik!==company.cik||stored.ticker!==company.ticker))stored=null;
  if(fallback&&(fallback.cik!==company.cik||fallback.ticker!==company.ticker))fallback=null;
  if(history&&(history.cik!==company.cik||history.ticker!==company.ticker))history=null;
- if(company.cik!=='0001824920'||company.ticker!=='IONQ'){supplemental=null;submissions=null;}
+ if(company.cik!=='0001824920'||company.ticker!=='IONQ')supplemental=null;
+ // Filing-list links are issuer-scoped even if a caller passes the wrong list.
+ if(submissions&&!submissions.every(s=>typeof s.url==='string'&&s.url.startsWith('https://www.sec.gov/Archives/edgar/data/'+company.cik.replace(/^0+/,'')+'/'+s.accession.replace(/-/g,'')+'/')))submissions=null;
  const references=collectCompanyFilingReferences(history,supplemental);
  const form=stored?.form??(fallback?'10-Q':'—');
  const facts=(stored?.fields??[]).map((f:StoredField):Fact=>({label:f.id==='operatingCashFlow'?form.startsWith('10-K')?'영업현금흐름(연간)':'영업현금흐름(누적)':labels[f.id],value:f.value,unit:f.unit==='USD/shares'?'USD/share':f.unit==='shares'?'shares':'USD',period:f.start?f.start+' ~ '+f.end:f.end}));
