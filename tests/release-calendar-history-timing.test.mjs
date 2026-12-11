@@ -71,3 +71,15 @@ test('Fed monthly clock applies to multiple days in EDT, but tentative vintage b
  assert.equal(historicalReleaseTiming(input,[fedRaw(),fedRaw('4:15 p.m.','publication date for this release is approximate')],'2026-12-10').updated,0);
  assert.equal(historicalReleaseTiming(input,[fedRaw('4:15 p.m. EST')],'2026-12-10').updated,0);
 });
+
+test('Census year-key accepts official generic fallback, not wrong annual endpoint',()=>{
+ const fallback={...censusRaw('8:30 AM','','https://www.census.gov/economic-indicators/calendar-listview.html'),feed_key:'release-calendar:census:2026'};
+ const input={...body,events:[censusEvent]};
+ const ok=historicalReleaseTiming(input,[fallback],'2026-12-10');
+ assert.equal(ok.updated,1);assert.equal(ok.parseFailures,0);
+ const wrong={...fallback,feed_key:'release-calendar:census:2025'};
+ assert.equal(historicalReleaseTiming(input,[wrong],'2026-12-10').updated,0);
+ const wrongAnnual={...censusRaw(),feed_key:'release-calendar:census:2025'};
+ const bad=historicalReleaseTiming(input,[wrongAnnual],'2026-12-10');
+ assert.equal(bad.updated,0);assert.equal(bad.failureCounts['census:HISTORY_ORIGIN_INVALID'],1);
+});
