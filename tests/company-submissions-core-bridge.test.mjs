@@ -58,3 +58,19 @@ test('default registry does not expand production scope',async t=>{
  assert.equal(pubs.length,1);
  assert.equal(pubs[0].publication.status,'VERIFIED');
 });
+
+test('multiple share classes dispatch only one issuer collection even after a failed request',async t=>{
+ const m=fixture(t);
+ const a={status:'RESOLVED',ticker:'AAA',exchange:'NASDAQ',cik:'0000000001',securityKey:'NASDAQ|AAA',issuerKey:'SEC:0000000001',sourceSymbols:['AAA'],asOf:'2026-12-10'};
+ const b={...a,ticker:'AAA-B',securityKey:'NASDAQ|AAA-B',sourceSymbols:['AAA.B']};
+ const d=path.join(m.base,'manual-input','e1-r5','incoming','submissions');fs.mkdirSync(d,{recursive:true});
+ const doc={...old,cik:1,tickers:['AAA','AAA.B'],exchanges:['NASDAQ']};
+ fs.writeFileSync(path.join(d,'CIK0000000001.json'),JSON.stringify(doc));
+ let calls=0;
+ const results=await collectRegisteredCompanySubmissions({base:m.base,identities:[a,b],secSharedGuard:true,guard,now,fetchImpl:async()=>{calls++;return new Response('unavailable',{status:503});}});
+ assert.equal(calls,1);
+ assert.equal(results[0].refresh.status,'HTTP_FAILED_PRESERVED');
+ assert.equal(results[1].refresh.status,'ISSUER_COLLECTION_ALREADY_DISPATCHED');
+ assert.equal(results[1].refresh.providerRequests,0);
+ assert.equal(results[1].sharedIssuerSecurityKey,a.securityKey);
+});
