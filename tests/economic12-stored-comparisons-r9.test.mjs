@@ -15,7 +15,7 @@ test('economic12 hero uses original CNN gauge bands; charts and unrelated gauges
  assert.ok(orb.includes('marketScoreBands ? MARKET_SCORE_GAUGE_BANDS : CNN_GAUGE_BANDS'));
  assert.ok(orb.includes('[0, 25, 40, 50, 60, 75, 100]'));
  const hero=panel.match(/<MarketScoreOrb\b[^>]*\/>/)?.[0]??"";
- assert.ok(hero.includes('comparisonAriaLabel={config.name+" 시장 우호점수 기간별 변화"+(inflationDisplayComparisons||consumptionDisplayComparisons?" (재계산 이력 포함, 당시 저장 점수 아님)":"")}'));
+ assert.ok(hero.includes('comparisonAriaLabel={config.name+" 시장 우호점수 기간별 변화"+(inflationDisplayComparisons||consumptionDisplayComparisons||growthReconstructed?" (재계산 이력 포함, 당시 저장 점수 아님)":"")}'));
  assert.ok(panel.includes("const consumptionDisplayComparisons=id==='consumption'&&consumptionWindow&&'reconstructed' in consumptionWindow&&consumptionWindow.reconstructed;"));
  assert.ok(panel.includes('const comparisonPeriods=growthReferenceComparisons?readyCalendarWindow.periods:consumptionDisplayComparisons?consumptionWindow.periods:'));
  assert.ok(panel.includes('inflationDisplayComparisons=id==="inflation"&&inflationDisplay.policy===INFLATION30_BACKCAST_POLICY'));
