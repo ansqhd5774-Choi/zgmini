@@ -38,8 +38,18 @@ export async function publishRegisteredCompanySubmissions({base,identity,remote,
  // authoritative. The production registry is unchanged; callers may inject
  // verified fixture identities in isolated tests.
 export async function collectRegisteredCompanySubmissions({base,identities=ACTIVE_COMPANY_SUBMISSIONS,secSharedGuard,guard,fetchImpl,now=Date.now()}={}){
- const results=[];
+ const results=[],issuerOutcomes=new Map();
  for(const identity of identities){
+  let ns=null;
+  try{ns=companySubmissionsNamespace(identity);}catch{}
+  // Deduplicate transport by issuer, not security. Never retry a failed or
+  // uncertain issuer effect through another share class in the same cycle.
+  const prior=ns?issuerOutcomes.get(identity.cik):null;
+  if(prior){
+   const status=prior.legacy===ns.legacy?'ISSUER_COLLECTION_ALREADY_DISPATCHED':'ISSUER_SOURCE_NAMESPACE_CONFLICT';
+   results.push({securityKey:identity.securityKey,initial:skipped(status),refresh:skipped(status),sharedIssuerSecurityKey:prior.securityKey});
+   continue;
+  }
   let initial,refresh;
   try{
    initial=await collectCompanySubmissionsOnce({base,identity,secSharedGuard,fetchImpl,now});
@@ -47,6 +57,7 @@ export async function collectRegisteredCompanySubmissions({base,identities=ACTIV
   try{
    refresh=await refreshRegisteredCompanySubmissions({base,identity,initial,guard,fetchImpl,now});
   }catch{refresh={status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null};}
+  if(ns&&initial?.status!=='IDENTITY_UNVERIFIED')issuerOutcomes.set(identity.cik,{legacy:ns.legacy,securityKey:identity.securityKey});
   results.push({securityKey:identity?.securityKey??null,initial,refresh});
  }
  return results;
