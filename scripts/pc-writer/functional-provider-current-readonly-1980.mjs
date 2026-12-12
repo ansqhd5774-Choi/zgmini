@@ -78,6 +78,10 @@ export function inspectCurrentFunctionalHealth(base){
     publicCountsAvailable:computed.publicCounts!==null,
     publicCountsSuppressedReason:computed.publicCountsSuppressedReason
    },
+   metricLines:[
+    {method:'API',...counts(computed.api)},
+    {method:'HTTP',...counts(computed.http)}
+   ],
    nonNormalPairs:nonNormal
   };
  }finally{db.close();}
