@@ -62,6 +62,10 @@ test('Legacy fixed entry snapshots and rechecks the fixed config bytes',()=>{
 
 test('Legacy receipt is isolated to the existing launcher last-run file; Task, config and DB are not changed',()=>{
  assert.match(legacyEntrySource,/HOME\+'\/local-core-release-last-run\.json'/);
+ assert.match(legacyEntrySource,/writeFixedCoreLastRunReceipt\(HOME,receipt\)/);
+ assert.match(fixedNativeEntrySource,/export function writeFixedCoreLastRunReceipt/);
+ assert.equal((fixedNativeEntrySource.match(/writeFixedCoreLastRunReceipt\(HOME,receipt\)/g)||[]).length,2);
+ assert.doesNotMatch(fixedNativeEntrySource,/writeFileSync\(HOME\+'\/local-core-release-last-run\.json'/);
  assert.doesNotMatch(legacyEntrySource,/schtasks|Set-ScheduledTask|Register-ScheduledTask|Unregister-ScheduledTask/);
  assert.doesNotMatch(legacyEntrySource,/config\.json.*writeFileSync|writeFileSync.*config\.json/);
  assert.doesNotMatch(legacyEntrySource,/CREATE TABLE|ALTER TABLE|sqlite3|D1/);
