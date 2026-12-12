@@ -16,10 +16,12 @@ const safeRelative=(root,file)=>{
  return {resolved,relative:path.relative(root,resolved).split(path.sep).join('/')};
 };
 function fileState(root,file,expected=''){
- const {resolved,relative}=safeRelative(root,file),ls=fs.lstatSync(resolved);
- if(!ls.isFile()||ls.isSymbolicLink())throw Error('CORPUS_FILE_TYPE_INVALID');
- const s=fs.statSync(resolved,{bigint:true});
- return [relative,expected,String(s.dev),String(s.ino),String(s.size),String(s.mtimeNs),String(s.ctimeNs)].join('|');
+ const {resolved,relative}=safeRelative(root,file),physical=fs.realpathSync(resolved);
+ if(!inside(root,physical))throw Error('CORPUS_REALPATH_ESCAPE');
+ const s=fs.statSync(physical,{bigint:true});
+ if(!s.isFile())throw Error('CORPUS_FILE_TYPE_INVALID');
+ const physicalRelative=path.relative(root,physical).split(path.sep).join('/');
+ return [relative,physicalRelative,expected,String(s.dev),String(s.ino),String(s.size),String(s.mtimeNs),String(s.ctimeNs)].join('|');
 }
 function readRoot(root){
  if(typeof root!=='string'||!root)throw Error('CORPUS_ROOT_INVALID');
