@@ -25,7 +25,14 @@ const cases=[
  ['FED wrong horizon',()=>{const x=fedInput();x.attempts[2].month='2027-03';assert.equal(fed(x),null);}],
  ['FED covered and missing contradiction',()=>{const x=fedInput();x.source.coveredMonths.push('2027-01');assert.equal(fed(x).resource,bad);}],
  ['FED exact missing set',()=>{const x=fedInput();x.source.missingMonths.push('2027-03');assert.equal(fed(x).resource,bad);}],
- ['SEC same-run counts',()=>{const x=sec(secInput());assert.equal(x.resource,good);assert.deepEqual(x.verified,{frame:'CY2026Q2',priorFrame:'CY2025Q2',issuerCount:500,epsCount:420,revenueCount:409,marginCount:319,optional404:2});}],
+ ['SEC same-run counts',()=>{const x=sec(secInput());assert.equal(x.resource,good);assert.deepEqual(x.verified,{frame:'CY2026Q2',priorFrame:'CY2025Q2',missingFrames:['CY2026Q2','CY2025Q2'],issuerCount:500,epsCount:420,revenueCount:409,marginCount:319,optional404:2});}],
+ ['SEC single optional 404 maps only the failed frame',()=>{
+  const x=secInput();
+  x.receipts=x.receipts.map(r=>r.tag==='SalesRevenueNet'&&r.frame===frame.priorFrame?{...r,status:200}:r);
+  const v=safe(sec(x));
+  assert.equal(v.verified.optional404,1);
+  assert.deepEqual(v.optionalUnavailableRoutes,[{host:'data.sec.gov',id:'9e7444da6de02dc7a20566f6b49e9232'}]);
+ }],
  ['SEC raw 404 preserved',()=>assert.equal(sec(secInput()).raw.failed,2)],
  ['SEC duplicate receipt',()=>{const x=secInput();x.receipts=[...receipts.slice(0,8),receipts[0]];assert.equal(sec(x),null);}],
  ['SEC malformed prior frame',()=>assert.equal(sec({...secInput(),frame:{...frame,priorFrame:'CY2025Q1'}}),null)],
