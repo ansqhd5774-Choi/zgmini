@@ -35,8 +35,8 @@ function readRoot(root){
 }
 function collectState(root,rows,current){
  const expectedFiles=new Map(),states=new Map();
- const add=(file,expected='')=>{
-  const state=fileState(root,file,expected),key=state.split('|',1)[0];
+ const add=file=>{
+  const state=fileState(root,file),key=state.split('|',1)[0];
   const prior=states.get(key);
   if(prior&&prior!==state)throw Error('CORPUS_FILE_STATE_CONFLICT');
   states.set(key,state);
@@ -48,7 +48,7 @@ function collectState(root,rows,current){
    const {relative}=safeRelative(root,item.file),prior=expectedFiles.get(relative);
    if(prior&&prior!==item.sha256)throw Error('CORPUS_HASH_CONFLICT');
    expectedFiles.set(relative,item.sha256);
-   add(item.file,item.sha256);
+   add(item.file);
   }
  }
  for(const row of current){
@@ -60,7 +60,7 @@ function collectState(root,rows,current){
   for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
    if(!entry.isFile())continue;
    const relative=path.relative(root,path.join(dir,entry.name));
-   add(relative,row.sourceSha256);
+   add(relative);
    found=true;
   }
   if(!found)throw Error('CHECKPOINT_DOCUMENT_MISSING');
