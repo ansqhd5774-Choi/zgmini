@@ -28,6 +28,7 @@ export async function inspectEarningsReference2258({base,dates=[],reuseBls=false
  const currentCfo=currentCfoRevision(read(path.join(cfo,'releases.json')),asOf+'T23:59:59Z')??grid.at(-1);
  const historical=grid.filter(x=>periodOrdinal(x.period)<periodOrdinal(currentCfo.period));
  const evalDates=[...new Set([...historical.map(x=>x.date),...dates,asOf])].sort();
+ const {beaRows,ulc,baseRows}=(()=>{
  const txt=n=>fs.readFileSync(path.join(incoming,n),'utf8');
  const bea=parseBeaA051rcQuarterlyWorkbook(fs.readFileSync(path.join(incoming,'bea-section1-all.xlsx')),{asOf});
  const ulc=validateBlsUnitLaborCostSource({seriesText:txt('pr.series'),measureText:txt('pr.measure'),durationText:txt('pr.duration'),dataText:txt('pr.data.0.Current')});
@@ -55,6 +56,8 @@ export async function inspectEarningsReference2258({base,dates=[],reuseBls=false
   baseRows.set(d,Object.fromEntries(keys.map(k=>[k,v.components?.[k]?.raw??null])));
  }
  }
+ return {beaRows,ulc,baseRows};
+ })();
  const cp=read(path.join(sec,'checkpoint.json'));
  const guidanceContext=reuseGuidance?prepareGuidanceReuse2258(sec):null;
  const timeline=n=>{const opts={root:sec,checkpoint:cp,ledger:read(path.join(sec,'historical-backfill-r'+n+'.json'))};return guidanceContext?guidanceContext.timeline(opts):buildGuidanceTimeline(opts);};
