@@ -13,11 +13,15 @@ export async function inspectCensusGrowthHistoryProof(base){
  try{
   db.exec('PRAGMA query_only=ON');
   const readonly={
-   prepare(sql){const statement=db.prepare(sql);return {bind(...values){return {
-    async all(){return {results:statement.all(...values)}},
-    async first(){return statement.get(...values)??null},
-    async run(){throw Error('READ_ONLY_SQL_MUTATION_BLOCKED')}
-   }}}}
+   prepare(sql){const statement=db.prepare(sql);return {
+    async all(...values){return {results:statement.all(...values)}},
+    async first(...values){return statement.get(...values)??null},
+    bind(...values){return {
+     async all(){return {results:statement.all(...values)}},
+     async first(){return statement.get(...values)??null},
+     async run(){throw Error('READ_ONLY_SQL_MUTATION_BLOCKED')}
+    }}
+   }}
   };
   const now=Date.now(),asOf=new Date(now).toISOString().slice(0,10);
   const forward=await readGrowthR2VerifiedBfsForwardMonth(readonly,{asOf});
