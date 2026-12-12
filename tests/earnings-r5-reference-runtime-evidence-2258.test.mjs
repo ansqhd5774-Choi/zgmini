@@ -142,7 +142,7 @@ test('read-only runtime evidence import does not load the detached child executo
   "import {registerHooks} from 'node:module';",
   "registerHooks({resolve(specifier,context,next){if(specifier==='node:child_process')throw Error('CHILD_PROCESS_IMPORT_FORBIDDEN');return next(specifier,context);}});",
   `await import(${JSON.stringify(entry)});`,
- ].join('\\n');
+ ].join('\n');
  const result=spawnSync(process.execPath,['--input-type=module','-e',source],{encoding:'utf8',timeout:10000});
  assert.equal(result.status,0,result.stderr||result.stdout||'READ_ONLY_IMPORT_FAILED');
 });
