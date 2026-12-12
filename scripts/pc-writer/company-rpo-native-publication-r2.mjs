@@ -28,7 +28,7 @@ import {
 
 import {
  inspectRetainedCompanyRegistry
-} from '../research/company-stored-registry-readonly.mjs';
+} from './company-stored-registry-readonly.mjs';
 
 const stamp=s=>JSON.stringify([
  s.size,s.mtimeMs,s.ctimeMs,
