@@ -64,3 +64,9 @@ Main pin: 5435f0db174337dc9fc8e3df1f277f7ce753d96e. 기존 12/11 실측 증거 �
 - 동일 시기 Writer preimage 결과 `results/48734902716-1-seat-4.json` 및 seat-6 재사용 결과: `FIXED_CHECKOUT_NOT_LIVE_CORE_PROCESS`, `runtimeSourceVerified=false`, `sourceIdentityConsistent=false`, `coreTaskSourceLinked=false`, `sourceHead/config=72e78ff9fa311840b573973198db2a48fdda76ad`, `checkpointSource=cb54ac19c1221ce8b169ed7fa463b66b5de117ba`. 이는 preimage 조사 PASS이지 Growth 코드의 실제 Writer 설치·실행·게시 PASS가 아님.
 - 최신 상태 확인을 위해 기존 allowlisted `core-status` 독립 읽기 전용 operation으로 PC 제어 Issue [#6900](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6900), requestId `pc-2237-growth-core-status-20261212-01`을 한 번 제출. main source pin `5435f0db174337dc9fc8e3df1f277f7ce753d96e`. 확인 시점 Issue OPEN, comments=0. 접수 확인만 완료; 실제 실행·최종 결과 미확인. 중복 요청·Writer 설치·공급자 호출·D1/SQLite 쓰기 없음.
 - 결론: 앱 코드 PR 네 건은 모두 Main 병합 확인. 최신 웹 초기 HTML에서 0/24·차트 대기 현상 지속. 직전 운영 Core source identity 불일치 및 cycle mismatch는 확인되지만 12/12 최신 실시간 재확인은 아직 대기. 현재 운영 writer source/프로세스 검증과 API JSON·hydrated UI 대조가 남아 있으므로 #2237 OPEN 유지. 본 단계 운영 코드·DB/D1·배포 변경 0.
+## 2026-12-12 후속 Batch 11 — #6900 접수 후 상태 확인
+
+- [PC 제어 #6900](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6900) 재조회: OPEN, updatedAt 2026-12-12T09:38:04Z, comments=2. 원본 Issue에는 requestId `pc-2237-growth-core-status-20261212-01`이 유지됨.
+- Repository search에서 해당 requestId를 포함한 새 결과 artifact를 찾지 못함. comments 증가만으로 실행·결과 PASS를 추정하지 않음. 기존 공통 규칙상 전체 issue 댓글 스레드 조회는 하지 않음.
+- 최신 Core status 결론은 여전히 `요청 접수 후 결과 미확인`. 12/11 Core 상태의 source mismatch를 12/12 현재 상태로 전파하지 않으며, 12/12 결과 원문이 확보되기 전 운영 source/활성 프로세스/완료 cycle 판정 보류.
+- 다음은 동일 #6900 원본의 정식 결과 artifact/requestId readback을 정확히 회수하는 것. 같은 요청을 중복 제출하지 않음. Writer 설치/실행/수집/게시/API 쓰기/배포 0.
