@@ -1,4 +1,6 @@
 // Writer-side, read-only E1-R5 reference display adapter. Never calculates or publishes.
+import fs from 'node:fs';
+import path from 'node:path';
 import {readVerifiedEarningsReferenceCache} from './earnings-r5-reference-cache-store.mjs';
 import {referenceCacheDirectory2258} from './earnings-r5-reference-cycle-2258.mjs';
 import {inspectReferenceConsumerInput2258} from './earnings-r5-reference-refresh-2258.mjs';
