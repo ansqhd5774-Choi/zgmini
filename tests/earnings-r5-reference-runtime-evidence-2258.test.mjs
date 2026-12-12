@@ -118,3 +118,34 @@ test('missing local output fails closed without disclosing private data',async t
  assert.equal(Object.hasOwn(r,'score'),false);
  assert.equal(Object.hasOwn(r,'raw'),false);
 });
+
+
+test('explicit cache-scope omission verifies saved Writer/display metadata without touching cache',async t=>{
+ const f=fixture(t);
+ const beforeWriter=fs.readFileSync(path.join(f.opts.base,'local-writer-last-run.json'));
+ const beforeMarket=fs.readFileSync(path.join(f.opts.base,'local-market-result.json'));
+ f.opts.readCache=async()=>{throw Error('CACHE_MUST_NOT_BE_OPENED');};
+ const r=await inspectEarningsReferenceRuntimeEvidence2258({...f.opts,skipCache:true});
+ assert.equal(r.status,'PARTIAL');
+ assert.equal(r.code,'REFERENCE_CACHE_ACCESS_NOT_CHECKED');
+ assert.equal(r.writerStatus,'VERIFIED');
+ assert.equal(r.writerMode,'PUBLISH');
+ assert.equal(r.writerReferenceStatus,'READY');
+ assert.equal(r.writerReferenceMode,EARNINGS_REFERENCE_MODE);
+ assert.equal(r.writerReportedCacheHit,true);
+ assert.equal(r.currentScoreVerified,true);
+ assert.equal(r.displayMode,EARNINGS_REFERENCE_MODE);
+ assert.equal(r.displayPoints,366);
+ assert.equal(r.actualPoints,2);
+ assert.equal(r.referencePoints,364);
+ assert.equal(r.verifiedChartPoints,366);
+ assert.ok(Object.values(r.gates).every(Boolean));
+ assert.equal(r.cacheRead,'SKIPPED_BY_EXPLICIT_SCOPE');
+ assert.equal(r.cacheHit,null);
+ assert.equal(r.productionWrites,0);
+ assert.equal(r.providerCalls,0);
+ assert.equal(r.d1Writes,0);
+ assert.equal(r.publicApiVerified,false);
+ assert.deepEqual(fs.readFileSync(path.join(f.opts.base,'local-writer-last-run.json')),beforeWriter);
+ assert.deepEqual(fs.readFileSync(path.join(f.opts.base,'local-market-result.json')),beforeMarket);
+});
