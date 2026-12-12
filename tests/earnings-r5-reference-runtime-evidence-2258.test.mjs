@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {spawnSync} from 'node:child_process';
 import {E1_R5_SCORE_KEYS,E1_R5_WEIGHTS} from '../lib/market-score/earnings-e1-r5.mjs';
 import {EARNINGS_REFERENCE_MODE} from '../lib/market-score/earnings-e1-r5-reference-history.mjs';
 import {inspectEarningsReferenceRuntimeEvidence2258} from '../scripts/pc-writer/earnings-r5-reference-display-2258.mjs';
@@ -132,4 +133,16 @@ test('cache path access failure remains PARTIAL after current score and candidat
  assert.equal(r.providerCalls,0);
  assert.equal(r.d1Writes,0);
  assert.equal(r.publicApiVerified,false);
+});
+
+
+test('read-only runtime evidence import does not load the detached child executor',t=>{
+ const entry=new URL('../scripts/pc-writer/earnings-r5-reference-display-2258.mjs',import.meta.url).href;
+ const source=[
+  "import {registerHooks} from 'node:module';",
+  "registerHooks({resolve(specifier,context,next){if(specifier==='node:child_process')throw Error('CHILD_PROCESS_IMPORT_FORBIDDEN');return next(specifier,context);}});",
+  `await import(${JSON.stringify(entry)});`,
+ ].join('\\n');
+ const result=spawnSync(process.execPath,['--input-type=module','-e',source],{encoding:'utf8',timeout:10000});
+ assert.equal(result.status,0,result.stderr||result.stdout||'READ_ONLY_IMPORT_FAILED');
 });
