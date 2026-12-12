@@ -38,3 +38,11 @@ Main pin: 5435f0db174337dc9fc8e3df1f277f7ce753d96e. 기존 12/11 실측 증거 �
 - 현재 공개 상세 URL의 웹 조회 결과는 HTML 초기 상태에서 점수 —, 0/24, 불러오는 중으로 보임. 이는 JS 실행 후 브라우저 상태가 아닌 서버 초기 HTML 추출이므로 데이터 장애로 확정하지 않음. /api/market-score 직접 GET은 사용 가능한 일반 웹 조회에서 URL 접근 불가로 반환; 도구 접근 실패는 운영 서비스 장애 증거가 아님. TinyFish/Browser 자동화·유료 브라우저·외부 작업자 지침 사용하지 않음.
 - 실제 현재 API JSON, hydration 이후 상세/대시보드, CSS 및 렌더 좌표는 이번 세션의 허용된 비자동화 조회 수단으로 확보하지 못함. 기존 12/11 API/화면 증거는 그대로 보존하고 최신 결과로 갱신하지 않음.
 - 결론: 기존 code PR의 전체 변경 파일 대조 완료. 새 코드 수정·새 PR·배포·DB/운영 변경 없음. 기존 장애 미재현. 후속 차트 조사는 API/실제 렌더 증거 확보 전까지 미종결.
+## 2026-12-12 후속 Batch 8 — 기존 PC 읽기 전용 경로 적합성 확인
+
+- 사용자 소유 저장소의 현재 PC 표준 및 설치된 고정 operation dispatch를 확인. 표준은 공개 GET 가능 시 기존 무료 HTTPS/GitHub/승인 PC read-only 경로 우선, 동일 JSON 조회를 위해 유료 브라우저를 추가하거나 실패한 수단을 반복하지 않도록 규정.
+- 현행 controller/operations.mjs에 등록된 공개/D1 readback은 CNN, Consumption R5, W05, Inflation 등 도메인별 고정 operation으로 분리되어 있음. Growth R2 전용 공개 API readback operation은 없음.
+- consumption-r5-d1-api-readback-readonly는 /api/market-score를 호출하지만 D1 current 및 공개 응답을 Consumption comparator로 검증하는 고정 범위. 이를 Growth R2 판정에 재사용하지 않음. writer-publication-evidence-readonly는 로컬 Writer/ER1·W01 evidence이며 publicApiUiVerified=false로 명시; Growth API·화면 검증 대체 불가.
+- 따라서 현행 승인 PC 경로에는 이번 후속 범위의 Growth 전용 public GET/D1/API 대조를 그대로 수행할 고정 operation이 없음. 새 operation/Workflow/Runner, 다른 도메인 operation의 범위 확장, 유료 브라우저, Browser UI 자동화는 만들거나 사용하지 않음.
+- 가능한 소스·PR·현재 HTML 원문 비교는 완료·원장 반영. 실제 최신 JSON과 JS hydration 이후 상세/요약 화면 및 CSS/SVG 좌표는 미확인으로 유지. 공개 GET 접근 실패는 도구 관측 한계이며 서비스 장애가 아님.
+- 다음 허용 경로: 사용자 소유 환경에서 이미 승인·등록된 Growth 전용 read-only operation이 존재하는지 확인되면 그 기존 경로를 재사용. 없는 경우 현재 범위에서는 증거 미확인으로 남기며, 별도 신규 operation 설계로 임의 확대하지 않음. 운영 코드/DB/D1/배포 변경 0.
