@@ -7,6 +7,8 @@ import {readIonqSupplemental} from '../../../lib/ionq-supplemental-public.mjs';
 import {readIonqHistory} from '../../../lib/ionq-financial-history-public.mjs';
 import CompanyDetail,{type StoredFiling} from '../company-detail';
 import type {HistoryData,SupplementalData} from '../company-financial-history';
+import {readCompanyRpo} from '../../../lib/company-rpo-public.mjs';
+import {companyRouteIdentity} from '../../../lib/company-detail-route.mjs';
 import '../companies.css';
 import './ionq.css';
 
@@ -20,6 +22,7 @@ export const metadata:Metadata={
 export const dynamic='force-dynamic';
 
 export default async function IonqPage(){
- const [stored,history,supplemental,submissionsData]=await Promise.all([readIonqPublic(env?.DB),readIonqHistory(env?.DB),readIonqSupplemental(env?.DB),readIonqSubmissions(env?.DB)]);
- return <CompanyDetail company={fallback} fallback={fallback} stored={stored as StoredFiling|null} history={history as unknown as HistoryData|null} supplemental={supplemental as unknown as SupplementalData|null} submissions={submissionsData?.filings??fallback.submissions}/>;
+ const identity=companyRouteIdentity({ticker:fallback.ticker,cik:fallback.cik,exchange:'NYSE'});
+ const [stored,history,supplemental,submissionsData,rpo]=await Promise.all([readIonqPublic(env?.DB),readIonqHistory(env?.DB),readIonqSupplemental(env?.DB),readIonqSubmissions(env?.DB),readCompanyRpo(env?.DB,identity)]);
+ return <CompanyDetail company={fallback} rpo={rpo} fallback={fallback} stored={stored as StoredFiling|null} history={history as unknown as HistoryData|null} supplemental={supplemental as unknown as SupplementalData|null} submissions={submissionsData?.filings??fallback.submissions}/>;
 }
