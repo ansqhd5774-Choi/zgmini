@@ -561,6 +561,11 @@ try{
    });
   }
   await attemptOutput(report,'arrows',async()=>{report.scoreArrows=await publishCoreArrowState(remote,config.core);});
+   // D249: approved retained-only common RPO publication.
+   await attemptOutput(report,'company-rpo-publication',async()=>{
+    const {publishNativeCompanyRpo}=await import('./company-rpo-native-publication-r2.mjs');
+    report.companyRpo=await publishNativeCompanyRpo({base,remote,coreDb:config.core,now,enabled:true});
+   });
   report.remote=remote.stats;
   save(path.join(base,'local-publication-ledger.json'),{status:report.failures?.length?'PARTIAL':'VERIFIED',
    source,at:Date.now(),er1FeedReadbacks,er1VintageReadbacks:er1VintageReadbacks
@@ -569,5 +574,5 @@ try{
  report.status=report.failures?.length?(publish?'VERIFIED_WITH_GAPS':'DRY_RUN_PARTIAL'):publish?'VERIFIED':'DRY_RUN_PASS';
  if(report.failures?.length)process.exitCode=1;
 }catch(error){report.status='FAILED';report.error=/^[A-Z0-9_]+$/.test(error.message??'')?error.message:error.code??'LOCAL_WRITER_FAILED';process.exitCode=1;}
-finally{globalThis.fetch=originalFetch;console.warn=originalWarn;hook.deregister();core.close();history.close();save(path.join(base,'local-writer-last-run.json'),report);if(publish){appendPublicationEvent(base,{at:report.at,source,status:report.status,error:report.error??null,recovery:report.recovery?.outcome??null});try{updateDataAlert(base,{key:'publication',failed:report.status!=='VERIFIED'});}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}}console.log(JSON.stringify(report));}
+finally{globalThis.fetch=originalFetch;console.warn=originalWarn;hook.deregister();core.close();history.close();try{const {preserveRpoRotation}=await import('./company-rpo-native-publication-r2.mjs');preserveRpoRotation(base,report);}catch{report.companyRpoRotationStatus='PRESERVATION_UNVERIFIED';}save(path.join(base,'local-writer-last-run.json'),report);if(publish){appendPublicationEvent(base,{at:report.at,source,status:report.status,error:report.error??null,recovery:report.recovery?.outcome??null});try{updateDataAlert(base,{key:'publication',failed:report.status!=='VERIFIED'});}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}}console.log(JSON.stringify(report));}
 
