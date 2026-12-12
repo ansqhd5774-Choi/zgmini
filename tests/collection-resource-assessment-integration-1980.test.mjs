@@ -71,7 +71,7 @@ test('SEC actual collector uses same-call stored facts, preserves status, and do
  const baseline=await run(false),candidate=await run(true);
  assert.deepEqual(candidate.counts,baseline.counts);assert.deepEqual(candidate.requests,baseline.requests);
  assert.equal(candidate.assessments.length,1);
- assert.deepEqual(candidate.assessments[0],{version:1,scope:'sec_earnings',raw:{ok:7,failed:2,unknown:0,total:9},resource:'OPTIONAL_UNAVAILABLE',verified:{frame:'CY2026Q2',priorFrame:'CY2025Q2',issuerCount:500,epsCount:420,revenueCount:409,marginCount:319,optional404:2}});
+ assert.deepEqual(candidate.assessments[0],{version:1,scope:'sec_earnings',raw:{ok:7,failed:2,unknown:0,total:9},resource:'OPTIONAL_UNAVAILABLE',verified:{frame:'CY2026Q2',priorFrame:'CY2025Q2',missingFrames:['CY2026Q2','CY2025Q2'],issuerCount:500,epsCount:420,revenueCount:409,marginCount:319,optional404:2}});
 });
 
 test('SEC real required failure remains unverified even with optional 404',async()=>{
