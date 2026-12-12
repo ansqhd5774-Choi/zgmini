@@ -21,13 +21,16 @@ export async function readEarningsReferenceDisplay2258({
  let initial;
  try{initial=await inspect({base});}catch{return unavailable('REFERENCE_INPUT_UNVERIFIED');}
  if(initial?.input?.asOf!==currentDate||typeof initial?.candidateSha256!=='string')return unavailable('REFERENCE_CURRENT_DATE_MISMATCH');
- const lookup=await readCache({
-  directory:referenceCacheDirectory2258(base),input:initial.input,
-  recheck:async()=>{
-   const fresh=await inspect({base});
-   return fresh?.candidateSha256===initial.candidateSha256?(fresh.input??{}):{};
-  },
- });
+ let lookup;
+ try{
+  lookup=await readCache({
+   directory:referenceCacheDirectory2258(base),input:initial.input,
+   recheck:async()=>{
+    const fresh=await inspect({base});
+    return fresh?.candidateSha256===initial.candidateSha256?(fresh.input??{}):{};
+   },
+  });
+ }catch{return unavailable('REFERENCE_CACHE_READ_UNVERIFIED');}
  if(lookup?.status!=='READY'||!lookup.reference)return unavailable(lookup?.status??'REFERENCE_CACHE_READ_UNVERIFIED');
  const earliest=dayBefore(currentDate,366),actualByDate=new Map(),conflicts=new Set();
  for(const snapshot of storedHistory){
