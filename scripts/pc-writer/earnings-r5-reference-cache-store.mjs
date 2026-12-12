@@ -58,3 +58,27 @@ export async function resolveEarningsReferenceCache({directory,input,calculate,r
   try{process.kill(owner.pid,0);return {status:'PROCESS_EXISTS',pid:owner.pid,createdAt:owner.createdAt,recovery:'DO_NOT_REMOVE'};}
   catch(e){return {status:e.code==='ESRCH'?'PROCESS_NOT_FOUND':'PROCESS_UNVERIFIED',pid:owner.pid,createdAt:owner.createdAt,recovery:'REQUIRES_OPERATOR_VERIFICATION'};}
  }
+
+ // Read-only consumer: never calculate, create directories, or acquire/remove locks.
+ export async function readVerifiedEarningsReferenceCache({directory,input,recheck}={}){
+  const unavailable=status=>({status,reference:null,cacheHit:false});
+  const identity=earningsReferenceCacheIdentity(input);
+  if(!identity||typeof directory!=='string'||!directory||typeof recheck!=='function')return unavailable('REFERENCE_CACHE_ARGUMENT_INVALID');
+  const file=path.join(directory,CACHE_NAME),lock=file+'.lock';
+  const locked=()=>{try{fs.lstatSync(lock);return true;}catch(e){if(e.code==='ENOENT')return false;throw e;}};
+  try{
+   if(locked())return unavailable('REFERENCE_CACHE_BUSY');
+   let bytes;
+   try{bytes=fs.readFileSync(file);}catch(e){if(e.code==='ENOENT')return unavailable('REFERENCE_CACHE_MISSING');throw e;}
+   let cache;
+   try{cache=JSON.parse(bytes.toString('utf8'));}catch{return unavailable('REFERENCE_CACHE_INVALID');}
+   const reference=readEarningsReferenceCache(cache,identity);
+   if(!reference)return unavailable('REFERENCE_CACHE_INVALID');
+   const fresh=earningsReferenceCacheIdentity(await recheck());
+   if(fresh?.sourceFingerprint!==identity.sourceFingerprint)return unavailable('INPUT_CHANGED');
+   if(locked())return unavailable('REFERENCE_CACHE_BUSY');
+   if(!bytes.equals(fs.readFileSync(file)))return unavailable('REFERENCE_CACHE_CHANGED');
+   if(locked())return unavailable('REFERENCE_CACHE_BUSY');
+   return {status:'READY',reference,cacheHit:true};
+  }catch{return unavailable('REFERENCE_CACHE_READ_UNVERIFIED');}
+ }
