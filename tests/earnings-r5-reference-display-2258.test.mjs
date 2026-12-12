@@ -59,7 +59,7 @@ test('cache missing or busy returns unavailable and leaves domain unchanged',asy
 });
 test('candidate date mismatch and unverified current score fail closed',async t=>{
  const f=fixture(t);
- f.opts.inspect=async()=>({input:{...f.opts.inspect.input,asOf:'2026-12-10',sourceFingerprint:fingerprint},candidateSha256:'b'.repeat(64)});
+ f.opts.inspect=async()=>({input:{sourceFingerprint:fingerprint,asOf:'2026-12-10'},candidateSha256:'b'.repeat(64)});
  assert.equal((await readEarningsReferenceDisplay2258(f.opts)).status,'REFERENCE_CURRENT_DATE_MISMATCH');
  const g=fixture(t);g.current.score+=1;
  assert.equal((await readEarningsReferenceDisplay2258(g.opts)).status,'EARNINGS_CURRENT_SCORE_MISMATCH');
