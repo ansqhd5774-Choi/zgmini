@@ -316,7 +316,7 @@ export async function runNativeCoreEntry(){
   need(live.enabled===true&&live.collectionTarget==='pc'&&coreConfigIdentity(live)===m.executionConfigSha256,'CORE_RELEASE_LAUNCH_CLAIM_STOP');return true;
  },recordLaunchOutcome:(_claim,outcome)=>{
   const receipt={at:new Date().toISOString(),source:m.source,runId,status:outcome.state,...(Number.isInteger(outcome.exitCode)?{exitCode:outcome.exitCode}:{code:outcome.code})};
-  fs.writeFileSync(HOME+'/local-core-release-last-run.json',JSON.stringify(receipt));console.log(JSON.stringify(receipt));
+  writeFixedCoreLastRunReceipt(HOME,receipt);console.log(JSON.stringify(receipt));
  },reconcileUnverifiedClaim:()=>{throw Error('CORE_RELEASE_CLAIM_RESPONSE_UNKNOWN');}};
  const result=launchPinnedCore({authority,spawn:(node,args,options)=>spawnSync(node,args,{...options,env:childEnv}),runtime:{platform:process.platform,projectsRoot:PROJECTS,nodePath:NODE,execPath:process.execPath}});
  process.exitCode=result.state==='CHILD_EXIT_OBSERVED'?result.exitCode:1;
