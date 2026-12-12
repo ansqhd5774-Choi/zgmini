@@ -118,3 +118,18 @@ test('missing local output fails closed without disclosing private data',async t
  assert.equal(Object.hasOwn(r,'score'),false);
  assert.equal(Object.hasOwn(r,'raw'),false);
 });
+
+test('cache path access failure remains PARTIAL after current score and candidate identity verify',async t=>{
+ const f=fixture(t);
+ f.opts.readCache=async()=>{throw Object.assign(Error('scope denied'),{code:'ERR_ACCESS_DENIED'})};
+ const r=await inspectEarningsReferenceRuntimeEvidence2258(f.opts);
+ assert.equal(r.status,'PARTIAL');
+ assert.equal(r.code,'EARNINGS_REFERENCE_CACHE_READ_UNVERIFIED');
+ assert.equal(r.currentScoreVerified,true);
+ assert.equal(r.candidateIdentityVerified,true);
+ assert.equal(r.cacheHit,false);
+ assert.equal(r.productionWrites,0);
+ assert.equal(r.providerCalls,0);
+ assert.equal(r.d1Writes,0);
+ assert.equal(r.publicApiVerified,false);
+});
