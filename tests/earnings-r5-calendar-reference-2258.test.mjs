@@ -35,7 +35,7 @@ test('invalid earnings reference falls back to existing actual saved chart only'
  assert.deepEqual(window.points,[{date:asOf,score:d.score}]);
  assert.equal(window.periods.year,null);
 });
-test('other ready calendar domains retain their existing adapter contract',()=>{
+test('partial earnings score is not promoted into a reference calendar',()=>{
  const d={id:'earnings',status:'READY',methodologyVersion:'E1-R5',score:null,indicators:[]};
  assert.equal(readyEconomicCalendarDisplayWindow(d,'2026-12-11','2026-12-11','1Y'),null);
 });
@@ -43,5 +43,5 @@ test('detail panel routes earnings through the ready calendar and labels NOT PIT
  const fs=await import('node:fs');
  const source=fs.readFileSync('app/economic-indicators/economic-detail-panel.tsx','utf8');
  assert.match(source,/readyEconomicCalendarDisplayWindow\(domain,payload\?\.asOfDate/);
- assert.match(source,/actualHistoryMode:'VERIFIED_STORED_E1_R5_SNAPSHOTS'/);
+ assert.match(source,/earningsReferenceComparisons/);
 });
