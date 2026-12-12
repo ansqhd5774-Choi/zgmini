@@ -8,7 +8,7 @@ import {EARNINGS_REFERENCE_MODE} from '../lib/market-score/earnings-e1-r5-refere
 import {inspectEarningsReferenceRuntimeEvidence2258} from '../scripts/pc-writer/earnings-r5-reference-display-2258.mjs';
 
 const currentDate='2026-12-11',fingerprint='a'.repeat(64);
-const day=date=>new Date(Date.parse(date+'T00:00:00Z')).toISOString().slice(0,10);
+const day=value=>new Date(typeof value==='number'?value:Date.parse(value+'T00:00:00Z')).toISOString().slice(0,10);
 const shift=(date,days)=>day(Date.parse(date+'T00:00:00Z')+days*86400000);
 function makeDomain(){
  const indicators=E1_R5_SCORE_KEYS.map(id=>({id,status:'READY',score:70,asOfDate:currentDate,
