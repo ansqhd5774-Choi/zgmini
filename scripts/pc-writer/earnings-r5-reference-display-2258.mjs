@@ -91,7 +91,7 @@ function readEvidenceJson(base,name,{fileSystem=fs,maxBytes=32*1024*1024}={}){
 const countReferenceKind=(points,kind)=>points.filter(point=>point?.kind===kind).length;
 export async function inspectEarningsReferenceRuntimeEvidence2258({
  base,inspect=inspectReferenceConsumerInput2258,readCache=readVerifiedEarningsReferenceCache,
- skipCache=false,fileSystem=fs,
+ fileSystem=fs,
 }={}){
  const unknown=code=>({status:'STATE_UNKNOWN',code,productionWrites:0,providerCalls:0,d1Writes:0,publicApiVerified:false});
  if(typeof base!=='string'||!base)return unknown('EARNINGS_EVIDENCE_BASE_INVALID');
@@ -111,41 +111,6 @@ export async function inspectEarningsReferenceRuntimeEvidence2258({
  try{identity=await inspect({base});}catch{return unknown('EARNINGS_REFERENCE_INPUT_UNVERIFIED');}
  if(identity?.input?.asOf!==currentDate||typeof identity?.candidateSha256!=='string')
   return unknown('EARNINGS_REFERENCE_CURRENT_CANDIDATE_MISMATCH');
- if(skipCache===true){
-  const history=domain.earningsReferenceHistory,points=Array.isArray(history?.points)?history.points:[];
-  const chart=verifiedEconomicEarningsReferenceChart(domain,body.asOfDate,domain.score);
-  const writerReference=writer.earningsReference;
-  const actualPoints=countReferenceKind(points,'VERIFIED_ACTUAL');
-  const referencePoints=countReferenceKind(points,EARNINGS_REFERENCE_MODE);
-  const last=points.at(-1);
-  const gates={
-   writerCompleted:['VERIFIED','VERIFIED_WITH_GAPS'].includes(writer.status)&&writer.mode==='PUBLISH',
-   writerReferenceReady:writerReference?.status==='READY'&&writerReference.mode===EARNINGS_REFERENCE_MODE,
-   writerCountMatches:writerReference?.points===points.length&&
-    writerReference?.actualPoints===actualPoints&&writerReference?.referencePoints===referencePoints,
-   displayProvenance:history?.mode===EARNINGS_REFERENCE_MODE&&
-    history?.universeMode==='CURRENT_UNIVERSE'&&history?.methodologyVersion==='E1-R5'&&
-    history?.actualHistoryMode==='VERIFIED_STORED_E1_R5_SNAPSHOTS'&&
-    history?.asOf===currentDate&&history?.sourceFingerprint===identity.input.sourceFingerprint,
-   displayDatesValid:chart.length===points.length&&points.length>=365&&points.length<=400,
-   displayLastPoint:last?.date===currentDate&&last?.kind==='VERIFIED_ACTUAL'&&last?.score===domain.score,
-  };
-  return {
-   status:'PARTIAL',code:'REFERENCE_CACHE_ACCESS_NOT_CHECKED',
-   writerAt:typeof writer.at==='string'?writer.at:null,
-   writerSource:typeof writer.source==='string'&&/^[a-f0-9]{40}$/.test(writer.source)?writer.source:null,
-   writerStatus:writer.status??null,writerMode:writer.mode??null,
-   writerReferenceStatus:writerReference?.status??null,
-   writerReferenceMode:writerReference?.mode??null,
-   writerReportedCacheHit:writerReference?.cacheHit===true,
-   writerReportedPoints:writerReference?.points??null,
-   currentDate,currentScoreVerified:true,
-   displayMode:history?.mode??null,displayPoints:points.length,
-   actualPoints,referencePoints,verifiedChartPoints:chart.length,gates,
-   cacheRead:'SKIPPED_BY_EXPLICIT_SCOPE',cacheHit:null,
-   productionWrites:0,providerCalls:0,d1Writes:0,publicApiVerified:false,
-  };
- }
  let lookup;
  try{
   lookup=await readCache({
