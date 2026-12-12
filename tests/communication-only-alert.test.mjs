@@ -26,7 +26,7 @@ function fixture(){
   for(const x of results){if(x instanceof Error)await assert.rejects(observer.fetch(u),e=>e===x);else assert.equal((await observer.fetch(u)).status,x);}
   appendProviderEndpointEvent(base,{at:new Date(at).toISOString(),communicationPaths:observer.paths});
  };
- return {base,refresh,state,record,notify,get warnings(){return warnings},close(){fs.rmSync(base,{recursive:true,force:true});}};
+ return {base,refresh,state,record,notify,setNow(value){now=value;},get warnings(){return warnings},close(){fs.rmSync(base,{recursive:true,force:true});}};
 }
 test('pure communication classifier rejects unknown and incomplete evidence',()=>{
  for(const [requests,statuses,expected] of [
@@ -116,22 +116,22 @@ test('verified same-run optional Fed 404 clears only its exact route fingerprint
   const jan='https://www.federalreserve.gov/newsevents/2027-january.htm?view=calendar';
   const feb='https://www.federalreserve.gov/newsevents/2027-february.htm?view=calendar';
   const unrelated='https://www.federalreserve.gov/newsevents/2027-march.htm?view=calendar';
-  await f.record(jan,[404],time+10);
-  await f.record(feb,[404],time+11);
-  await f.record(unrelated,[404],time+12);
+  await f.record(jan,[404]);
+  await f.record(feb,[404]);
+  await f.record(unrelated,[404]);
   f.refresh();
   assert.equal(Object.keys(f.state().active).length,3);
   const assessment=verifiedFedOptionalAssessment();
   assert.deepEqual(assessment.optionalUnavailableRoutes.map(x=>x.id).sort(),[key(jan).split(':')[1],key(feb).split(':')[1]].sort());
-  appendCollectionEvent(f.base,{at:new Date(time+100).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[assessment]});
-  f.refresh();
+  appendCollectionEvent(f.base,{at:new Date(time+3600_000).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[assessment]});
+  f.setNow(time+3600_000);f.refresh();
   assert.equal(Object.keys(f.state().active).length,1);
   assert(f.state().active[key(unrelated)]);
   assert.equal(f.state().communicationSeen[key(jan)].outcome,'OPTIONAL_UNAVAILABLE');
   assert.equal(f.state().communicationSeen[key(feb)].outcome,'OPTIONAL_UNAVAILABLE');
   assert(f.state().events.some(x=>x.status==='OPTIONAL_UNAVAILABLE_VERIFIED'&&x.scope==='fed_calendar'));
   // A new 404 after that assessment is a new event and must alert again.
-  await f.record(jan,[404],time+200);f.refresh();
+  f.setNow(time+3600_100);await f.record(jan,[404]);f.refresh();
   assert(f.state().active[key(jan)]);
  }finally{f.close();}
 });
@@ -139,12 +139,12 @@ test('old or unverified optional assessments never clear a newer 404',async()=>{
  const f=fixture();try{
   const jan='https://www.federalreserve.gov/newsevents/2027-january.htm?view=calendar';
   const assessment=verifiedFedOptionalAssessment();
-  appendCollectionEvent(f.base,{at:new Date(time+10).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[assessment]});
-  await f.record(jan,[404],time+20);f.refresh();
+  appendCollectionEvent(f.base,{at:new Date(time).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[assessment]});
+  f.setNow(time+10);await f.record(jan,[404]);f.refresh();
   assert(f.state().active[key(jan)]);
   const unverified={...assessment,resource:'UNVERIFIED'};
-  appendCollectionEvent(f.base,{at:new Date(time+30).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[unverified]});
-  f.refresh();
+  appendCollectionEvent(f.base,{at:new Date(time+20).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[unverified]});
+  f.setNow(time+20);f.refresh();
   assert(f.state().active[key(jan)]);
  }finally{f.close();}
 });
