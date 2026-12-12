@@ -117,10 +117,11 @@ export function buildLegacyCoreInvocationReceipt(input={}){
   const {
    source,runId,childExitCode,childPid,parentPid,parentCreatedAtMs,
    parentExecutable,parentCommandLine,startedAtMs,finishedAtMs,
-   headBefore,headAfter,completion,completionFileSha256,
+   headBefore,headAfter,worktreeCleanBefore,worktreeCleanAfter,completion,completionFileSha256,
    previousCompletionFileSha256,
   }=input;
-  need(/^[a-f0-9]{40}$/.test(source??'')&&headBefore===source&&headAfter===source,'LEGACY_CORE_SOURCE_NOT_STABLE');
+  need(/^[a-f0-9]{40}$/.test(source??'')&&headBefore===source&&headAfter===source&&
+   worktreeCleanBefore===true&&worktreeCleanAfter===true,'LEGACY_CORE_SOURCE_NOT_STABLE');
   need(CORE_UUID.test(runId??''),'LEGACY_CORE_RUN_ID_INVALID');
   need(childExitCode===0,'LEGACY_CORE_CHILD_NOT_SUCCESS');
   need(Number.isSafeInteger(childPid)&&childPid>0&&Number.isSafeInteger(parentPid)&&parentPid>0&&
@@ -151,6 +152,7 @@ export function buildLegacyCoreInvocationReceipt(input={}){
    taskOriginVerified:true,
    source,
    runId,
+   worktreeClean:true,
    coreCycleId:completion.coreCycleId,
    parentPid,
    parentCreatedAtMs,
@@ -187,7 +189,8 @@ export async function runNativeCoreEntry(){
   const rootStat=fs.lstatSync(root);
   need(rootStat.isDirectory()&&!rootStat.isSymbolicLink()&&equal(fs.realpathSync.native(root),root),'CORE_RELEASE_LEGACY_ROOT_STOP');
   const headBefore=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();
-  need(headBefore===cfg.source,'CORE_RELEASE_LEGACY_SOURCE_STOP');
+  const worktreeCleanBefore=execFileSync('git',['status','--porcelain','--untracked-files=no'],{cwd:root,encoding:'utf8',windowsHide:true}).trim()==='';
+  need(headBefore===cfg.source&&worktreeCleanBefore,'CORE_RELEASE_LEGACY_SOURCE_STOP');
   const parent=me(nativeProcesses(),process.pid);
   const runId=randomUUID(),startedAtMs=Date.now();
   const completionPath=HOME+'/local-cycle-last-run.json';
@@ -197,9 +200,8 @@ export async function runNativeCoreEntry(){
    need(prior.length>0&&prior.length<=2_000_000,'CORE_RELEASE_LEGACY_PRIOR_REPORT_INVALID');
    previousCompletionFileSha256=digest(prior);
   }
-  const childEnv={...process.env,ZGMINI_PC_HOME:HOME};
   const r=spawnSync(NODE,[root+'/scripts/pc-writer/local-cycle.mjs','--publish'],{
-   cwd:root,windowsHide:true,stdio:'inherit',env:childEnv,
+   cwd:root,windowsHide:true,stdio:'inherit',
   });
   const finishedAtMs=Date.now();
   let legacyInvocation={status:'UNVERIFIED',code:'LEGACY_CORE_COMPLETION_UNAVAILABLE'};
@@ -209,11 +211,13 @@ export async function runNativeCoreEntry(){
     if(bytes.length>0&&bytes.length<=2_000_000){
      const completion=JSON.parse(bytes.toString('utf8'));
      const headAfter=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();
+     const worktreeCleanAfter=execFileSync('git',['status','--porcelain','--untracked-files=no'],{cwd:root,encoding:'utf8',windowsHide:true}).trim()==='';
      legacyInvocation=buildLegacyCoreInvocationReceipt({
       source:cfg.source,runId,childExitCode:r.status,childPid:r.pid,
       parentPid:process.pid,parentCreatedAtMs:Date.parse(parent.created),
       parentExecutable:parent.ExecutablePath,parentCommandLine:parent.CommandLine,
-      startedAtMs,finishedAtMs,headBefore,headAfter,completion,
+      startedAtMs,finishedAtMs,headBefore,headAfter,
+      worktreeCleanBefore,worktreeCleanAfter,completion,
       completionFileSha256:digest(bytes),previousCompletionFileSha256,
      });
     }
