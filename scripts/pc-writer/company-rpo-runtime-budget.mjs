@@ -28,14 +28,16 @@ export function createCompanyRpoRuntimeBudget({
       current<started)
     return 'CLOCK_INVALID';
 
+   const elapsed=current-started;
+
    if(admitted>=maxItems)
     return 'ITEM_LIMIT';
 
-   if(current-started>=maxElapsedMs)
+   if(elapsed>=maxElapsedMs)
     return 'LANE_TIME_LIMIT';
 
-   if(current+reservePerItemMs>
-      maxWriterAgeMs)
+   // Compare elapsed writer age, not process.uptime()'s absolute value.
+   if(elapsed+reservePerItemMs>maxWriterAgeMs)
     return 'WRITER_TIME_RESERVE';
 
    admitted++;
