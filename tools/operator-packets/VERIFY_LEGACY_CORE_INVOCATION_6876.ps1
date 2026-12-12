@@ -8,11 +8,11 @@ $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $Node='E:\ZGmini\runtime\node.exe'
 $Repo='ansqhd5774-Choi/zgmini'
-$Pin='e819d01f0ebfb8ffe7807f46576d0b1442b1d382'
+$Pin='b8bf88e750f13df69bc8b5b7491d2f3ad6bcc26e'
 $Temp=Join-Path $env:TEMP ('ZGMINI-6876-LEGACY-RECEIPT-'+[guid]::NewGuid().ToString('N'))
 $Files=@(
- @{Path='scripts/pc-writer/core-release-native.mjs';Blob='a483af1b2a38bf8744fd885a3ec56e27c47bf646'}
- @{Path='scripts/pc-writer/core-release-native.test.mjs';Blob='a9b20b7a5999f1d4ee0010643ab7b41024f26cfb'}
+ @{Path='scripts/pc-writer/core-release-native.mjs';Blob='9489f6aa6fb0a9a64c20b621d2169618376480b8'}
+ @{Path='scripts/pc-writer/core-release-native.test.mjs';Blob='568fdcde1e1087d3b80be3115333cb91371bf3fa'}
 )
 $Verified=0
 $Syntax=0
@@ -56,7 +56,7 @@ try {
  $Report=$Output -join [Environment]::NewLine
  $Passed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
  $Failed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
- $Success=($Exit -eq 0 -and $Passed -eq '20' -and $Failed -eq '0')
+ $Success=($Exit -eq 0 -and $Passed -eq '22' -and $Failed -eq '0')
  [ordered]@{
   issue=6876
   stage='LEGACY-CORE-INVOCATION-RECEIPT-PROTOTYPE'
@@ -65,7 +65,7 @@ try {
   verifiedBlobs=$Verified
   expectedBlobs=$Files.Count
   syntaxChecks=$Syntax
-  expectedTests=20
+  expectedTests=22
   passedTests=$Passed
   failedTests=$Failed
   testExit=$Exit
