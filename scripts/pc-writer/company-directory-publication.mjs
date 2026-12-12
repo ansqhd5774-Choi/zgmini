@@ -8,7 +8,7 @@ const INSERT='INSERT INTO market_public_snapshots_v1(snapshot_key,body,stored_at
 const UPDATE='UPDATE market_public_snapshots_v1 SET body=?,stored_at=? WHERE snapshot_key=? AND body=? AND stored_at=?';
 const schema='ZGMINI_COMPANY_DIRECTORY_PUBLICATION_LEDGER_V1';
 const result=(status,d1Writes=0)=>({status,d1Writes,providerCalls:0});
-export async function publishCompanyDirectoryEffects({remote,coreDb,now,approvedPublication,readLedger,saveLedger}={}){
+export async function publishCompanyDirectoryEffects({remote,coreDb,now,approvedPublication,readLedger,saveLedger,incremental=false}={}){
  if(!Array.isArray(approvedPublication)||!approvedPublication.length)return result('NO_APPROVED_SCOPE');
  if(approvedPublication.length>10000||!remote?.query||!remote?.request||!coreDb||!Number.isSafeInteger(now)||now<1||typeof readLedger!=='function'||typeof saveLedger!=='function')throw Error('COMPANY_DIRECTORY_ARGUMENTS_INVALID');
  const asOf=new Date(now).toISOString().slice(0,10);
@@ -46,12 +46,36 @@ export async function publishCompanyDirectoryEffects({remote,coreDb,now,approved
  const prior=before?parse(before):null;
  if(before&&!prior)return result('REMOTE_INVALID_PRESERVED');
  const readbacks=[];
- for(const i of scope.values()){
-  const key=companySubmissionsNamespace(i).key;
-  try{const row=await read(key);if(row&&Number(row.stored_at)<=now)readbacks.push({...row,snapshot_key:key});}catch{/* isolate individual unavailable rows */}
+ if(incremental){
+  // Native retained-only batches use one bounded read, not one query per
+  // previously registered company. A failed read cannot authorize additions.
+  const keys=[...scope.values()].map(i=>companySubmissionsNamespace(i).key);
+  if(keys.length>20)return result('INCREMENTAL_SCOPE_LIMIT');
+  try{
+   const q=await remote.query(coreDb,'SELECT snapshot_key,body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key IN ('+keys.map(()=>'?').join(',')+')',keys);
+   if(!Array.isArray(q?.results)||q.results.length>keys.length||q.results.some(r=>!keys.includes(r.snapshot_key)))return result('REMOTE_READ_UNVERIFIED');
+   readbacks.push(...q.results.filter(r=>Number(r.stored_at)<=now));
+  }catch{return result('REMOTE_READ_UNVERIFIED');}
+ }else{
+  for(const i of scope.values()){
+   const key=companySubmissionsNamespace(i).key;
+   try{const row=await read(key);if(row&&Number(row.stored_at)<=now)readbacks.push({...row,snapshot_key:key});}catch{/* isolate individual unavailable rows */}
+  }
  }
- const next=projectCompanyPublicDirectory({approvedPublication:[...scope.values()],readbacks,asOf});
+ let next=projectCompanyPublicDirectory({approvedPublication:[...scope.values()],readbacks,asOf});
  if(!next?.entries.length)return result('SKIPPED_NOT_READY');
+ if(incremental&&prior){
+  // Keep old identities even if no longer in this bounded batch.
+  // A contradictory CIK must not replace the established entry.
+  const merged=new Map(prior.entries.map(e=>[e.exchange+'|'+e.ticker,e]));
+  for(const e of next.entries){
+   const k=e.exchange+'|'+e.ticker;
+   if(!merged.has(k))merged.set(k,e);
+   else if(merged.get(k).cik!==e.cik)return result('DIRECTORY_IDENTITY_CONFLICT_PRESERVED');
+  }
+  next=parseCompanyPublicDirectory({...next,entries:[...merged.values()].sort((a,b)=>(a.exchange+'|'+a.ticker).localeCompare(b.exchange+'|'+b.ticker))},asOf);
+  if(!next)return result('DIRECTORY_MERGE_INVALID_PRESERVED');
+ }
  // Never infer removal or revocation from an incomplete cycle. Removal is a
  // distinct explicitly authorized operation, not part of this additive lane.
  if(prior){
