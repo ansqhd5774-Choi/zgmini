@@ -50,8 +50,23 @@ export async function inspectReferenceConsumerInput2258({base}={}){
 
 // The caller owns the approved execution lane, resource admission and bounded child supervision.
 // There is intentionally no default heavy calculation, detached process or scheduler mutation.
-export async function refreshEarningsReference2258({base,directory,inspect=inspectReferenceRefreshInput2258,admit,execute}={}){
+export async function refreshEarningsReference2258({base,directory,inspect=inspectReferenceRefreshInput2258,inspectFast=inspect===inspectReferenceRefreshInput2258?inspectReferenceConsumerInput2258:null,admit,execute}={}){
  if(typeof base!=='string'||!base||typeof directory!=='string'||!directory||typeof inspect!=='function'||typeof admit!=='function'||typeof execute!=='function')return absent('REFERENCE_REFRESH_ARGUMENT_INVALID');
+ // Fast hit uses the same verified consumer identity as Writer. A miss or
+ // unavailable fast identity still requires the full corpus verification below.
+ if(typeof inspectFast==='function'){
+  try{
+   const fast=await inspectFast({base});
+   const key=earningsReferenceCacheIdentity(fast?.input);
+   if(key&&/^[a-f0-9]{64}$/.test(fast?.candidateSha256??'')&&JSON.stringify(key.dates)===JSON.stringify(referenceDates2258(key.asOf))){
+    const hit=await readVerifiedEarningsReferenceCache({directory,input:key,recheck:async()=>{
+     const fresh=await inspectFast({base});
+     return fresh?.candidateSha256===fast.candidateSha256?(fresh.input??{}):{};
+    }});
+    if(hit.status==='READY'||hit.status==='REFERENCE_CACHE_BUSY')return hit;
+   }
+  }catch{/* Full verification remains authoritative on the slow path. */}
+ }
  let initial,identity;
  try{
   initial=await inspect({base});
