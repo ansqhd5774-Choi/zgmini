@@ -37,7 +37,7 @@ test('FED actual collector optional-404 diagnostic leaves requests, stored outpu
  assert.deepEqual(candidate.saved,baseline.saved);
  assert.deepEqual(candidate.requests,baseline.requests);
  assert.equal(candidate.assessments.length,1);
- assert.deepEqual(candidate.assessments[0],{version:1,scope:'fed_calendar',raw:{ok:1,failed:2,unknown:0,total:3},resource:'OPTIONAL_UNAVAILABLE',verified:{currentEvents:1,optional404:2}});
+ assert.deepEqual(candidate.assessments[0],{version:1,scope:'fed_calendar',raw:{ok:1,failed:2,unknown:0,total:3},resource:'OPTIONAL_UNAVAILABLE',verified:{currentMonth:'2026-12',missingMonths:['2027-01','2027-02'],currentEvents:1,optional404:2}});
 });
 
 const html='<table class="wikitable"><tr><th>Symbol</th><th>Security</th><th>CIK</th></tr>'+Array.from({length:500},(_,i)=>'<tr><td>T'+i+'</td><td>Fixture '+i+'</td><td>'+(i+1)+'</td></tr>').join('')+'</table>';
@@ -71,7 +71,7 @@ test('SEC actual collector uses same-call stored facts, preserves status, and do
  const baseline=await run(false),candidate=await run(true);
  assert.deepEqual(candidate.counts,baseline.counts);assert.deepEqual(candidate.requests,baseline.requests);
  assert.equal(candidate.assessments.length,1);
- assert.deepEqual(candidate.assessments[0],{version:1,scope:'sec_earnings',raw:{ok:7,failed:2,unknown:0,total:9},resource:'OPTIONAL_UNAVAILABLE',verified:{issuerCount:500,epsCount:420,revenueCount:409,marginCount:319,optional404:2}});
+ assert.deepEqual(candidate.assessments[0],{version:1,scope:'sec_earnings',raw:{ok:7,failed:2,unknown:0,total:9},resource:'OPTIONAL_UNAVAILABLE',verified:{frame:'CY2026Q2',priorFrame:'CY2025Q2',issuerCount:500,epsCount:420,revenueCount:409,marginCount:319,optional404:2}});
 });
 
 test('SEC real required failure remains unverified even with optional 404',async()=>{
