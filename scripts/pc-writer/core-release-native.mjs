@@ -185,16 +185,19 @@ export async function runNativeCoreEntry(){
  const cfg=json(HOME+'/config.json');need(cfg.enabled===true&&cfg.collectionTarget==='pc','CORE_RELEASE_LIVE_DISABLED');
  if(!cfg.coreRelease){
   const root=PROJECTS+'/zgmini-earnings-history-pc-release';
+  const rootStat=fs.lstatSync(root);
+  need(rootStat.isDirectory()&&!rootStat.isSymbolicLink()&&equal(fs.realpathSync.native(root),root),'CORE_RELEASE_LEGACY_ROOT_STOP');
   const headBefore=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();
   need(headBefore===cfg.source,'CORE_RELEASE_LEGACY_SOURCE_STOP');
   const parent=me(nativeProcesses(),process.pid);
   const runId=randomUUID(),startedAtMs=Date.now();
   const completionPath=HOME+'/local-cycle-last-run.json';
   let previousCompletionFileSha256=null;
-  try{
+  if(fs.existsSync(completionPath)){
    const prior=fs.readFileSync(fixedFile(completionPath,HOME));
+   need(prior.length>0&&prior.length<=2_000_000,'CORE_RELEASE_LEGACY_PRIOR_REPORT_INVALID');
    previousCompletionFileSha256=digest(prior);
-  }catch{}
+  }
   const childEnv={...process.env,ZGMINI_PC_HOME:HOME};
   const r=spawnSync(NODE,[root+'/scripts/pc-writer/local-cycle.mjs','--publish'],{
    cwd:root,windowsHide:true,stdio:'inherit',env:childEnv,
