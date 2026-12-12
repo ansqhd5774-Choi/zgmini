@@ -1,10 +1,8 @@
 #Requires -Version 5.1
 # #2269 / #6846 R38: read-only inventory of the existing R23 sidecar bridge.
-# This packet does not create files, start processes, contact providers, or access databases.
+# No files are created/changed/deleted; no process, provider, task or database operation is invoked.
 [CmdletBinding()]
-param(
-    [switch]$IncludeSource
-)
+param([switch]$IncludeSource)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -30,6 +28,12 @@ function Read-JsonIfPresent([string]$Path) {
         return [pscustomobject]@{ _readError = 'JSON_PARSE_FAILED' }
     }
 }
+function Value($Object, [string]$Name, $Default = $null) {
+    if ($null -eq $Object) { return $Default }
+    $Property = $Object.PSObject.Properties[$Name]
+    if ($null -eq $Property) { return $Default }
+    return $Property.Value
+}
 function Pick($Object, [string[]]$Names) {
     if ($null -eq $Object) { return $null }
     $Result = [ordered]@{}
@@ -42,17 +46,18 @@ function Pick($Object, [string[]]$Names) {
 
 $ConfigPath = Join-Path $Base 'config.json'
 $Config = Read-JsonIfPresent $ConfigPath
-$ConfigSummary = if ($null -eq $Config) {
-    [ordered]@{ exists = $false }
-} elseif ($Config._readError) {
-    [ordered]@{ exists = $true; parse = 'FAILED' }
+$ConfigError = Value $Config '_readError'
+if ($null -eq $Config) {
+    $ConfigSummary = [ordered]@{ exists = $false }
+} elseif ($null -ne $ConfigError) {
+    $ConfigSummary = [ordered]@{ exists = $true; parse = 'FAILED' }
 } else {
-    $Source = [string]$Config.source
-    [ordered]@{
+    $Source = [string](Value $Config 'source' '')
+    $ConfigSummary = [ordered]@{
         exists = $true
         parse = 'OK'
-        enabled = $Config.enabled
-        collectionTarget = $Config.collectionTarget
+        enabled = Value $Config 'enabled'
+        collectionTarget = Value $Config 'collectionTarget'
         source = if ($Source -match '^[a-f0-9]{40}$') { $Source } else { 'INVALID_OR_ABSENT' }
         secrets = 'REDACTED_NOT_READ'
     }
@@ -64,22 +69,23 @@ $DirectorySummary = [ordered]@{
     exists = $DirExists
     path = $Directory
     attributes = if ($DirItem) { [string]$DirItem.Attributes } else { $null }
-    linkType = if ($DirItem) { $DirItem.LinkType } else { $null }
+    isReparsePoint = if ($DirItem) { [bool]($DirItem.Attributes -band [IO.FileAttributes]::ReparsePoint) } else { $false }
 }
 
 if ($DirExists) {
     $Files = @(Get-ChildItem -LiteralPath $Directory -File -Force)
     foreach ($File in $Files) {
-        $Hash = (Get-FileHash -LiteralPath $File.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        $IsReparse = [bool]($File.Attributes -band [IO.FileAttributes]::ReparsePoint)
+        $Hash = if ($IsReparse) { $null } else { (Get-FileHash -LiteralPath $File.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
         $OutputFiles += [ordered]@{
             name = $File.Name
             length = $File.Length
             sha256 = $Hash
             lastWriteTimeUtc = $File.LastWriteTimeUtc.ToString('o')
             attributes = [string]$File.Attributes
-            linkType = $File.LinkType
+            isReparsePoint = $IsReparse
         }
-        if ($IncludeSource -and $ExpectedFiles -contains $File.Name) {
+        if ($IncludeSource -and !$IsReparse -and $ExpectedFiles -contains $File.Name) {
             $SourceContents += [ordered]@{
                 name = $File.Name
                 content = Get-Content -LiteralPath $File.FullName -Raw -Encoding UTF8
@@ -89,16 +95,16 @@ if ($DirExists) {
 }
 
 $LockPath = Join-Path $Base 'local-earnings-risk-provisional-r22.lock'
-$Lock = if (Test-Path -LiteralPath $LockPath -PathType Leaf) {
-    $Item = Get-Item -LiteralPath $LockPath -Force
-    [ordered]@{
+if (Test-Path -LiteralPath $LockPath -PathType Leaf) {
+    $LockItem = Get-Item -LiteralPath $LockPath -Force
+    $Lock = [ordered]@{
         exists = $true
-        length = $Item.Length
-        lastWriteTimeUtc = $Item.LastWriteTimeUtc.ToString('o')
+        length = $LockItem.Length
+        lastWriteTimeUtc = $LockItem.LastWriteTimeUtc.ToString('o')
         contents = 'NOT_READ'
     }
 } else {
-    [ordered]@{ exists = $false }
+    $Lock = [ordered]@{ exists = $false }
 }
 
 $Cycle = Read-JsonIfPresent (Join-Path $Base 'local-cycle-last-run.json')
@@ -109,13 +115,16 @@ $AllowedRunFields = @(
     'coreNodeCreatedAtMs','coreOriginEvidence','coreOriginCode',
     'publicationExit','collectionExit','collectionStatus'
 )
+$CycleResearch = Value $Cycle 'researchEarningsRiskProvisionalR23'
+$CompletedExecution = Value $Completed 'coreReleaseExecution'
 $RunSummary = [ordered]@{
     localCycle = Pick $Cycle $AllowedRunFields
     coreCompleted = Pick $Completed ($AllowedRunFields + @('runId','coreResultLineage'))
-    researchEarningsRiskProvisionalR23 = Pick $Cycle.researchEarningsRiskProvisionalR23 @('status','pid','reason')
-    coreReleaseExecution = Pick $Completed.coreReleaseExecution @('schema','pid','createdAtMs','runId','nativeOriginVerified','launcher')
+    researchEarningsRiskProvisionalR23 = Pick $CycleResearch @('status','pid','reason')
+    coreReleaseExecution = Pick $CompletedExecution @('schema','pid','createdAtMs','runId','nativeOriginVerified','launcher')
 }
-$Missing = @($ExpectedFiles | Where-Object { $_ -notin @($OutputFiles | ForEach-Object { $_.name }) })
+$PresentNames = @($OutputFiles | ForEach-Object { $_.name })
+$Missing = @($ExpectedFiles | Where-Object { $_ -notin $PresentNames })
 
 [ordered]@{
     schema = 'ZGMINI_R38_R23_SIDECAR_READONLY_INVENTORY_V1'
