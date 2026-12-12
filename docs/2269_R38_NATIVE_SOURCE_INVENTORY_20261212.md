@@ -34,6 +34,15 @@ The parent Core receipt therefore proves that the non-blocking dispatch was atte
 
 The three sidecar payloads are not present as source files in the current `zgmini` Git tree; the hook expects them to be installed in the PC runtime directory. This is not evidence that they are absent on the owner PC. Their exact installed bytes, approved manifests, state/receipt files, ACLs and historical R21 chain require a read-only owner-PC inventory before a compatible Native bridge can be implemented.
 
+### PC_HOME resolution for the read-only inventory
+
+The diagnostic packet follows the existing runtime's path contract rather than assuming one fixed directory:
+- `scripts/pc-writer/local-cycle.mjs` uses `process.env.ZGMINI_PC_HOME` when supplied; otherwise it falls back to `path.join(os.homedir(), '.zgmini', 'pc-writer')`.
+- The Native fixed entry explicitly supplies `ZGMINI_PC_HOME=E:/ZGmini/data/pc-writer` to its child environment.
+- `INSPECT_R38_R23_INSTALLED_SIDECARS_READONLY.ps1` uses the same environment override and the same home-directory fallback. Therefore it inspects the Native fixed path when launched with the Native environment, and the legacy/default path when launched without it. A manual invocation outside the Native launcher must set `ZGMINI_PC_HOME` to the same directory used by the intended Core runtime before interpreting a missing-sidecar result.
+
+This distinction prevents a false conclusion that the sidecars are absent merely because the inventory was run against the wrong PC_HOME. The packet does not guess between both directories or scan the PC for alternatives; it reports exactly the configured runtime scope.
+
 ## 3. Preserved boundaries
 
 - Keep E1-R4 formula, current-quarter rules, existing E1-R3 store and append-only actual-observation history.
