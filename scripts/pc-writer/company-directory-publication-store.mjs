@@ -50,8 +50,8 @@ export function createCompanyDirectoryLedger({pcHome,rename=fs.renameSync}={}){
   }
  });
 }
-export async function publishStoredCompanyDirectory({pcHome,approvedPublication,remote,coreDb,now=Date.now(),rename}={}){
+export async function publishStoredCompanyDirectory({pcHome,approvedPublication,remote,coreDb,now=Date.now(),rename,incremental=false}={}){
  if(!Array.isArray(approvedPublication)||!approvedPublication.length)return {status:'NO_APPROVED_SCOPE',d1Writes:0,providerCalls:0};
  const store=createCompanyDirectoryLedger({pcHome,rename});
- return publishCompanyDirectoryEffects({approvedPublication,remote,coreDb,now,...store});
+ return publishCompanyDirectoryEffects({approvedPublication,remote,coreDb,now,incremental,...store});
 }
