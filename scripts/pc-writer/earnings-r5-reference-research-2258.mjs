@@ -6,7 +6,7 @@ import {buildFiscalSecIssuerInputs} from '../../lib/market-score/earnings-e1-r5-
 import {prepareFiscalIssuer2258,buildPreparedFiscalIssuer2258} from '../../lib/market-score/earnings-e1-r5-fiscal-reuse-2258.mjs';
 import {prepareGuidanceReuse2258} from './earnings-r5-guidance-reuse-2258.mjs';
 import {readLatestEarningsUniverse,parseBeaA051rcQuarterlyWorkbook,parseBlsSatelliteInputWorkbook,parseBlsNetOutputSeries,parseBlsPpiOutputData,collectBlsSatelliteInputCandidates,selectBlsSatelliteInputCandidates,selectBlsPpiOutputObservations,validateBlsUnitLaborCostSource,validateApprovedSicNaics3Mapping,buildS10CostPressureCoverage} from './earnings-r5-production-source-helpers.mjs';
-import {E1_R5_CFO_PRODUCTION_HISTORY_VERSION,periodOrdinal,readCfoProductionHistory,currentCfoRevision,buildGuidanceTimeline,guidanceAsOf} from './earnings-r5-production-forward.mjs';
+import {E1_R5_CFO_PRODUCTION_HISTORY_VERSION,periodOrdinal,readCfoProductionHistory,currentCfoRevision,buildGuidanceTimeline,guidanceAsOf} from './earnings-r5-reference-forward-2258.mjs';
 
 
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
