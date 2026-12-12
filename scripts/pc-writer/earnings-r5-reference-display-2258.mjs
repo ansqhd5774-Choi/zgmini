@@ -120,7 +120,13 @@ export async function inspectEarningsReferenceRuntimeEvidence2258({
     return fresh?.candidateSha256===identity.candidateSha256?(fresh.input??{}):{};
    },
   });
- }catch{return unknown('EARNINGS_REFERENCE_CACHE_READ_UNVERIFIED');}
+ }catch{return {
+  status:'PARTIAL',code:'EARNINGS_REFERENCE_CACHE_READ_UNVERIFIED',
+  writerAt:typeof writer.at==='string'?writer.at:null,currentDate,
+  currentScoreVerified:true,candidateIdentityVerified:true,cacheHit:false,
+  cacheReferencePoints:0,actualPoints:0,displayPoints:0,
+  productionWrites:0,providerCalls:0,d1Writes:0,publicApiVerified:false,
+ };}
  if(lookup?.status!=='READY'||!lookup.reference)
   return {
    status:'PARTIAL',code:lookup?.status??'EARNINGS_REFERENCE_CACHE_UNVERIFIED',
