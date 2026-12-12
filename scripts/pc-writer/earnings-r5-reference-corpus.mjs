@@ -12,7 +12,7 @@ const safeRelative=(root,file)=>{
  const resolved=path.resolve(root,file);
  if(!inside(root,resolved))throw Error('CORPUS_PATH_ESCAPE');
  const physical=fs.realpathSync(resolved);
- if(!inside(root,physical)||physical!==resolved)throw Error('CORPUS_REALPATH_ESCAPE');
+ if(!inside(root,physical))throw Error('CORPUS_REALPATH_ESCAPE');
  return {resolved,relative:path.relative(root,resolved).split(path.sep).join('/')};
 };
 function fileState(root,file,expected=''){
