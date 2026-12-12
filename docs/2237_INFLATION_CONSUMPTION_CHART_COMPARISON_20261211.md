@@ -70,3 +70,10 @@ Main pin: 5435f0db174337dc9fc8e3df1f277f7ce753d96e. 기존 12/11 실측 증거 �
 - Repository search에서 해당 requestId를 포함한 새 결과 artifact를 찾지 못함. comments 증가만으로 실행·결과 PASS를 추정하지 않음. 기존 공통 규칙상 전체 issue 댓글 스레드 조회는 하지 않음.
 - 최신 Core status 결론은 여전히 `요청 접수 후 결과 미확인`. 12/11 Core 상태의 source mismatch를 12/12 현재 상태로 전파하지 않으며, 12/12 결과 원문이 확보되기 전 운영 source/활성 프로세스/완료 cycle 판정 보류.
 - 다음은 동일 #6900 원본의 정식 결과 artifact/requestId readback을 정확히 회수하는 것. 같은 요청을 중복 제출하지 않음. Writer 설치/실행/수집/게시/API 쓰기/배포 0.
+## 2026-12-12 후속 Batch 12 — #6900 실행 결과 재조회
+
+- #6900 현재 상태: OPEN, `updatedAt=2026-12-12T09:38:04Z`, `comments=2`. 본문 requestId `pc-2237-growth-core-status-20261212-01`, operation `core-status`, main SHA `5435f0db174337dc9fc8e3df1f277f7ce753d96e` 확인.
+- 동일 requestId 및 issue number로 repository issue search를 재조회했으나 결과 artifact를 가리키는 별도 issue/결과 기록은 검색되지 않음. 댓글 수만으로 실행을 증명하지 않음. 전체 스레드를 반환하는 API는 공통 지침상 호출하지 않음.
+- 현재 실시간 Native Core selected/active/completed 상태는 미확인. 12/11의 `selectedDiffersFromActive=true`, `NATIVE_CORE_COMPLETED_CYCLE_SOURCE_MISMATCH` 결과를 12/12 현재 상태로 간주하지 않음.
+- 중복 작업 요청·새 Runner/Workflow·Browser/TinyFish 자동화·Writer 설치·provider call·SQLite/D1 쓰기·배포 없음. #6900 원본을 유지하고 결과 도착 전 재제출하지 않음.
+- #2237 코드 PR 네 건 Main 병합 및 관련 38/38 패치 검토 사실은 유지. API JSON, Core 최신 상태, hydration 이후 실제 UI 검증은 미완료. 진행률은 기존 산정 근거를 재평가할 신규 성공 증거가 없어 54.2% 유지.
