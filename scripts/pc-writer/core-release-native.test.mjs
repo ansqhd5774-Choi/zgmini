@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {coreConfigIdentity,readCoreConfig,acceptPinnedCycleLock,buildLegacyCoreInvocationReceipt} from './core-release-native.mjs';
+import {coreConfigIdentity,readCoreConfig,acceptPinnedCycleLock,buildLegacyCoreInvocationReceipt,writeFixedCoreLastRunReceipt} from './core-release-native.mjs';
 test('only DB/account bindings are fixed; source selection and live policy flags remain mutable',()=>{const c={enabled:true,collectionTarget:'pc',source:'a'.repeat(40),account:'one',core:'db1',history:'db2'};for(const x of [{source:'b'.repeat(40),coreRelease:{source:'b'.repeat(40)}},{enabled:false},{dailyQuota:9}])assert.equal(coreConfigIdentity(c),coreConfigIdentity({...c,...x}));for(const x of [{account:'two'},{core:'db3'},{history:'db4'},{collectionTarget:'other'}])assert.notEqual(coreConfigIdentity(c),coreConfigIdentity({...c,...x}));assert.equal(coreConfigIdentity(c),coreConfigIdentity(Object.fromEntries(Object.entries(c).reverse())));});
 test('legacy invocation neither claims a release nor changes configuration semantics',t=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'core-native-legacy-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'config.json'),cfg={enabled:false,source:'legacy'};fs.writeFileSync(file,JSON.stringify(cfg));assert.deepEqual(readCoreConfig(file),cfg);assert.equal(acceptPinnedCycleLock(),false);});
 
@@ -66,6 +66,43 @@ test('Legacy receipt is isolated to the existing launcher last-run file; Task, c
  assert.doesNotMatch(legacyEntrySource,/CREATE TABLE|ALTER TABLE|sqlite3|D1/);
 });
 
+test('fixed last-run receipt atomically replaces and verifies the exact target bytes',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'core-last-run-atomic-'));
+ try{
+  const target=path.join(dir,'local-core-release-last-run.json');
+  fs.writeFileSync(target,'{"old":true}');
+  const receipt={status:'CHILD_EXIT_OBSERVED',runId:'stable-run',legacyInvocationStatus:'UNVERIFIED'};
+  const result=writeFixedCoreLastRunReceipt(dir,receipt);
+  assert.equal(result.status,'WRITTEN_VERIFIED');
+  assert.equal(fs.readFileSync(target,'utf8'),JSON.stringify(receipt));
+  assert.equal(result.sha256,createHashForTest(fs.readFileSync(target)));
+  assert.deepEqual(fs.readdirSync(dir),['local-core-release-last-run.json']);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('fixed last-run receipt refuses a hard-linked destination without changing the external file',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'core-last-run-hardlink-'));
+ try{
+  const external=path.join(dir,'external.json');
+  const target=path.join(dir,'local-core-release-last-run.json');
+  fs.writeFileSync(external,'{"preserve":true}');
+  fs.linkSync(external,target);
+  assert.throws(()=>writeFixedCoreLastRunReceipt(dir,{status:'NEW'}),/CORE_LAST_RUN_FILE_IDENTITY_STOP/);
+  assert.equal(fs.readFileSync(external,'utf8'),'{"preserve":true}');
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('fixed last-run receipt refuses a directory at the target path',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'core-last-run-directory-'));
+ try{
+  const target=path.join(dir,'local-core-release-last-run.json');
+  fs.mkdirSync(target);
+  assert.throws(()=>writeFixedCoreLastRunReceipt(dir,{status:'NEW'}),/CORE_LAST_RUN_FILE_IDENTITY_STOP/);
+  assert.equal(fs.statSync(target).isDirectory(),true);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+const createHashForTest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const legacySource='72e78ff9fa311840b573973198db2a48fdda76ad';
 const legacyRunId='22720000-6912-4e7c-9a51-202612120008';
 const legacyCycleId='8813b946-fcc3-41d8-9095-0066ae117afe';
