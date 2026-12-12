@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {extractSecEpsGuidance,buildGuidanceShadowDiagnostic} from '../../lib/market-score/earnings-e1-r5-guidance-r2.mjs';
+import {extractSecEpsGuidance,buildGuidanceShadowDiagnostic} from '../../lib/market-score/earnings-e1-r5-guidance-native-2258.mjs';
 import {buildCfoSurveyPITRecord,compareCfoSurveyReleases} from '../../lib/market-score/earnings-e1-r5-cfo-survey-r1.mjs';
 
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
