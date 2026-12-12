@@ -25,6 +25,7 @@ test('fixed Legacy branch verifies immutable checkout identity before and after 
 test('fixed Legacy branch retains the original Node/local-cycle command, cwd and inherited stdio',()=>{
  assert.match(legacyEntrySource,/spawnSync\(NODE,\[root\+'\/scripts\/pc-writer\/local-cycle\.mjs','--publish'\]/);
  assert.match(legacyEntrySource,/cwd:root,windowsHide:true,stdio:'inherit'/);
+ assert.doesNotMatch(legacyEntrySource,/ZGMINI_PC_HOME|env:/);
  assert.match(legacyEntrySource,/process\.exitCode=r\.status\?\?1;return/);
 });
 
@@ -68,7 +69,7 @@ function legacyInvocationFixture(overrides={}){
   parentExecutable:'E:/ZGmini/runtime/node.exe',
   parentCommandLine:'"E:\\ZGmini\\runtime\\node.exe" "E:\\ZGmini\\data\\pc-writer\\core-release-entry.mjs" --publish',
   startedAtMs:Date.parse('2026-12-12T22:41:00.000Z'),finishedAtMs:Date.parse('2026-12-12T22:41:06.000Z'),
-  headBefore:legacySource,headAfter:legacySource,
+  headBefore:legacySource,headAfter:legacySource,worktreeCleanBefore:true,worktreeCleanAfter:true,
   completionFileSha256:'a'.repeat(64),previousCompletionFileSha256:'b'.repeat(64),
   completion:{
    at:'2026-12-12T22:41:05.000Z',lane:'core',status:'COMPLETE',
@@ -120,6 +121,11 @@ test('Legacy invocation rejects a stale Core report that was not rewritten by th
  const f=legacyInvocationFixture();
  f.previousCompletionFileSha256=f.completionFileSha256;
  assert.equal(buildLegacyCoreInvocationReceipt(f).code,'LEGACY_CORE_COMPLETION_FILE_NOT_FRESH');
+});
+
+test('Legacy invocation rejects a dirty tracked worktree before or after execution',()=>{
+ assert.equal(buildLegacyCoreInvocationReceipt(legacyInvocationFixture({worktreeCleanBefore:false})).code,'LEGACY_CORE_SOURCE_NOT_STABLE');
+ assert.equal(buildLegacyCoreInvocationReceipt(legacyInvocationFixture({worktreeCleanAfter:false})).code,'LEGACY_CORE_SOURCE_NOT_STABLE');
 });
 
 test('Legacy invocation rejects changed Legacy HEAD before or after execution',()=>{
