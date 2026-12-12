@@ -9,6 +9,54 @@ test('legacy invocation neither claims a release nor changes configuration seman
 
 test('completed Core receipt joins exact child cycle/source and preserves partial business state',async()=>{const {coreCompletionLineage}=await import('./core-release-native.mjs');const id='12345678-1234-4234-8234-123456789abc',source='a'.repeat(40),c=JSON.stringify({coreCycleId:id,at:'2026-12-06T00:00:00.000Z',status:'COMPLETE'}),w=JSON.stringify({coreCycleId:id,source,at:'2026-12-06T00:01:00.000Z',status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'});const r=coreCompletionLineage(c,w,id,source);assert.equal(r.status,'VERIFIED');assert.equal(r.allBusinessDataVerified,false);assert.equal(r.writer.status,'VERIFIED_WITH_GAPS');assert.equal(coreCompletionLineage(c,w,'another-cycle',source).status,'UNVERIFIED');assert.equal(coreCompletionLineage(c,w,id,'b'.repeat(40)).status,'UNVERIFIED');assert.equal(coreCompletionLineage(c,'not-json',id,source).status,'UNVERIFIED');});
 
+const fixedNativeEntrySource=fs.readFileSync(new URL('./core-release-native.mjs',import.meta.url),'utf8');
+const legacyEntryStart=fixedNativeEntrySource.indexOf("if(!cfg.coreRelease){");
+const legacyEntryEnd=fixedNativeEntrySource.indexOf("const selector=cfg.coreRelease",legacyEntryStart);
+const legacyEntrySource=fixedNativeEntrySource.slice(legacyEntryStart,legacyEntryEnd);
+
+test('fixed Legacy branch verifies immutable checkout identity before and after the child',()=>{
+ assert.ok(legacyEntryStart>=0&&legacyEntryEnd>legacyEntryStart);
+ assert.match(legacyEntrySource,/git',\['rev-parse','HEAD'\]/);
+ assert.match(legacyEntrySource,/headBefore===cfg\.source/);
+ assert.match(legacyEntrySource,/headAfter,completion/);
+ assert.match(legacyEntrySource,/CORE_RELEASE_LEGACY_SOURCE_STOP/);
+});
+
+test('fixed Legacy branch retains the original Node/local-cycle command, cwd and inherited stdio',()=>{
+ assert.match(legacyEntrySource,/spawnSync\(NODE,\[root\+'\/scripts\/pc-writer\/local-cycle\.mjs','--publish'\]/);
+ assert.match(legacyEntrySource,/cwd:root,windowsHide:true,stdio:'inherit'/);
+ assert.match(legacyEntrySource,/process\.exitCode=r\.status\?\?1;return/);
+});
+
+test('Legacy invocation parent is independently observed through fixed Node WMI identity',()=>{
+ assert.match(legacyEntrySource,/const parent=me\(nativeProcesses\(\),process\.pid\)/);
+ assert.match(legacyEntrySource,/parentExecutable:parent\.ExecutablePath/);
+ assert.match(legacyEntrySource,/parentCommandLine:parent\.CommandLine/);
+ assert.match(legacyEntrySource,/parentCreatedAtMs:Date\.parse\(parent\.created\)/);
+});
+
+test('Legacy completion report preimage is bounded and fixed-path protected',()=>{
+ assert.match(legacyEntrySource,/const completionPath=HOME\+'\/local-cycle-last-run\.json'/);
+ assert.match(legacyEntrySource,/fixedFile\(completionPath,HOME\)/);
+ assert.match(legacyEntrySource,/prior\.length>0&&prior\.length<=2_000_000/);
+ assert.match(legacyEntrySource,/completionFileSha256:digest\(bytes\)/);
+ assert.match(legacyEntrySource,/previousCompletionFileSha256/);
+});
+
+test('Legacy receipt is emitted only for observed zero child exit and verified completion',()=>{
+ assert.match(legacyEntrySource,/!r\.error&&!r\.signal&&r\.status===0&&Number\.isSafeInteger\(r\.pid\)/);
+ assert.match(legacyEntrySource,/buildLegacyCoreInvocationReceipt\(/);
+ assert.match(legacyEntrySource,/legacyInvocationStatus:legacyInvocation\.status/);
+ assert.match(legacyEntrySource,/legacyInvocation:legacyInvocation\.status==='VERIFIED'\?legacyInvocation\.receipt:null/);
+});
+
+test('Legacy receipt is isolated to the existing launcher last-run file; Task, config and DB are not changed',()=>{
+ assert.match(legacyEntrySource,/HOME\+'\/local-core-release-last-run\.json'/);
+ assert.doesNotMatch(legacyEntrySource,/schtasks|Set-ScheduledTask|Register-ScheduledTask|Unregister-ScheduledTask/);
+ assert.doesNotMatch(legacyEntrySource,/config\.json.*writeFileSync|writeFileSync.*config\.json/);
+ assert.doesNotMatch(legacyEntrySource,/CREATE TABLE|ALTER TABLE|sqlite3|D1/);
+});
+
 const legacySource='72e78ff9fa311840b573973198db2a48fdda76ad';
 const legacyRunId='22720000-6912-4e7c-9a51-202612120008';
 const legacyCycleId='8813b946-fcc3-41d8-9095-0066ae117afe';
