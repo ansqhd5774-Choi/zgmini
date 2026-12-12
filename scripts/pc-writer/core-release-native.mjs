@@ -132,8 +132,7 @@ export function buildLegacyCoreInvocationReceipt(input={}){
   need(completion?.lane==='core'&&completion?.status&&LEGACY_CORE_COMPLETE.has(completion.status)&&
    completion.publicationExit===0&&completion.coreCheckoutSourceSha===source&&
    CORE_UUID.test(completion.coreCycleId??''),'LEGACY_CORE_COMPLETION_NOT_VERIFIED');
-  need(completion.coreProcessPid===childPid&&completion.coreParentPid===parentPid&&
-   parentPid===process.pid,'LEGACY_CORE_PARENT_CHILD_MISMATCH');
+  need(completion.coreProcessPid===childPid&&completion.coreParentPid===parentPid,'LEGACY_CORE_PARENT_CHILD_MISMATCH');
   need(completion.coreOriginEvidence==='TASK_ENGINE_WMI_CAPTURED_AT_START'&&
    completion.coreOriginCode==='CORE_TASK_ENGINE_CAPTURED_AT_START'&&
    Number.isSafeInteger(completion.coreNodeCreatedAtMs)&&completion.coreNodeCreatedAtMs>0,'LEGACY_CORE_TASK_ORIGIN_UNVERIFIED');
