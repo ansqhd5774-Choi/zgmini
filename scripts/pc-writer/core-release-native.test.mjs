@@ -16,10 +16,10 @@ const legacyParentPid=48100,legacyChildPid=48120;
 function legacyInvocationFixture(overrides={}){
  const input={
   source:legacySource,runId:legacyRunId,childExitCode:0,childPid:legacyChildPid,
-  parentPid:legacyParentPid,parentCreatedAtMs:1797072000000,
+  parentPid:legacyParentPid,parentCreatedAtMs:Date.parse('2026-12-12T22:40:00.000Z'),
   parentExecutable:'E:/ZGmini/runtime/node.exe',
   parentCommandLine:'"E:\\ZGmini\\runtime\\node.exe" "E:\\ZGmini\\data\\pc-writer\\core-release-entry.mjs" --publish',
-  startedAtMs:1797072060000,finishedAtMs:1797072065000,
+  startedAtMs:Date.parse('2026-12-12T22:41:00.000Z'),finishedAtMs:Date.parse('2026-12-12T22:41:06.000Z'),
   headBefore:legacySource,headAfter:legacySource,
   completionFileSha256:'a'.repeat(64),previousCompletionFileSha256:'b'.repeat(64),
   completion:{
@@ -29,7 +29,7 @@ function legacyInvocationFixture(overrides={}){
    coreCheckoutSourceSha:legacySource,coreProcessPid:legacyChildPid,
    coreParentPid:legacyParentPid,coreOriginEvidence:'TASK_ENGINE_WMI_CAPTURED_AT_START',
    coreOriginCode:'CORE_TASK_ENGINE_CAPTURED_AT_START',
-   coreNodeCreatedAtMs:1797072060000,
+   coreNodeCreatedAtMs:Date.parse('2026-12-12T22:41:00.000Z'),
    coreEntrypointSha256:'c'.repeat(64),
    coreProofFileSha256:{
     'core-cycle-id.mjs':'d'.repeat(64),
