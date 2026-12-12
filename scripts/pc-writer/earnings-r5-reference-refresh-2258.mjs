@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {isReadyEarningsE1R5} from '../../lib/market-score/earnings-e1-r5-production-domain.mjs';
 import {earningsReferenceCacheIdentity} from './earnings-r5-reference-cache.mjs';
 import {readVerifiedEarningsReferenceCache,resolveEarningsReferenceCache} from './earnings-r5-reference-cache-store.mjs';
-import {inspectEarningsReferenceCorpus} from './earnings-r5-reference-corpus.mjs';
+import {inspectEarningsReferenceCorpus,inspectEarningsReferenceCorpusState} from './earnings-r5-reference-corpus.mjs';
 import {referenceCalculatorIdentity2258} from './earnings-r5-reference-identity-2258.mjs';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
@@ -30,6 +30,24 @@ export async function inspectReferenceRefreshInput2258({base}={}){
  if(!earningsReferenceCacheIdentity(input))throw Error('REFERENCE_IDENTITY_INVALID');
  return {input,candidateSha256};
 }
+// Writer-side consumer identity: same candidate/calculator/manifest, fast file-state recheck.
+// This does not hash or recalculate the 5,997 SEC documents on every Core cycle.
+export async function inspectReferenceConsumerInput2258({base}={}){
+ if(typeof base!=='string'||!base)throw Error('REFERENCE_BASE_INVALID');
+ const {earningsR5InputFingerprint}=await import('./earnings-r5-production-cycle-r1.mjs');
+ const file=path.join(base,'local-earnings-e1-r5-production-candidate.json');
+ const bytes=fs.readFileSync(file),candidate=JSON.parse(bytes.toString('utf8'));
+ const productionFingerprint=earningsR5InputFingerprint(base);
+ if(!isReadyEarningsE1R5(candidate)||!day(candidate.asOfDate)||candidate.inputFingerprint!==productionFingerprint)throw Error('REFERENCE_CANDIDATE_UNVERIFIED');
+ const corpus=inspectEarningsReferenceCorpusState({root:path.join(base,'manual-input','e1-r5','sec-guidance-r17')});
+ const {calculatorSha256}=referenceCalculatorIdentity2258();
+ const candidateSha256=hash(bytes);
+ if(hash(fs.readFileSync(file))!==candidateSha256||earningsR5InputFingerprint(base)!==productionFingerprint)throw Error('REFERENCE_INPUT_CHANGED');
+ const input={productionFingerprint,r3LedgerSha256:corpus.r3LedgerSha256,documentCorpusSha256:corpus.documentCorpusSha256,calculatorSha256,asOf:candidate.asOfDate,dates:referenceDates2258(candidate.asOfDate)};
+ if(!earningsReferenceCacheIdentity(input))throw Error('REFERENCE_IDENTITY_INVALID');
+ return {input,candidateSha256,corpusStateFiles:corpus.stateFiles};
+}
+
 // The caller owns the approved execution lane, resource admission and bounded child supervision.
 // There is intentionally no default heavy calculation, detached process or scheduler mutation.
 export async function refreshEarningsReference2258({base,directory,inspect=inspectReferenceRefreshInput2258,admit,execute}={}){
