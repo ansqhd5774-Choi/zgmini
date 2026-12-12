@@ -14,9 +14,10 @@ const errorStatus=error=>{
  if(error?.code==='ELOOP')return 'SYMLINK';
  return 'READ_FAILED';
 };
-function inspectFilePath(file,name,fileSystem){
+function inspectFilePath(file,name,fileSystem,root=null){
  const suffix=('/pc-writer/'+name).toLowerCase();
- if(typeof file!=='string'||!file||!file.replace(/\\/g,'/').toLowerCase().endsWith(suffix))
+ if(typeof file!=='string'||!file)return {status:'PATH_UNEXPECTED'};
+ if(root===null&&!file.replace(/\\/g,'/').toLowerCase().endsWith(suffix))
   return {status:'PATH_UNEXPECTED'};
  let stat;
  try{stat=fileSystem.lstatSync(file);}
@@ -29,8 +30,14 @@ function inspectFilePath(file,name,fileSystem){
  let real,bytes;
  try{
   real=fileSystem.realpathSync.native(file);
-  if(!real.replace(/\\/g,'/').toLowerCase().endsWith(suffix))
-   return {status:'PATH_ESCAPE'};
+  if(root===null){
+   if(!real.replace(/\\/g,'/').toLowerCase().endsWith(suffix))
+    return {status:'PATH_ESCAPE'};
+  }else{
+   const relative=path.relative(root,real);
+   if(!relative||relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative))
+    return {status:'PATH_ESCAPE'};
+  }
   bytes=fileSystem.readFileSync(real);
  }catch(error){return {status:errorStatus(error)};}
  if(bytes.length!==stat.size)return {status:'CHANGED_DURING_READ'};
@@ -41,7 +48,7 @@ function inspectFilePath(file,name,fileSystem){
  return {status:'READY',size:bytes.length};
 }
 function inspectFile(root,name,fileSystem){
- return inspectFilePath(path.join(root,name),name,fileSystem);
+ return inspectFilePath(path.join(root,name),name,fileSystem,root);
 }
 
 export function inspectEarningsSavedFileState2258({base,writerFile,marketFile,fileSystem=fs}={}){
