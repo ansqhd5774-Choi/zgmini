@@ -54,7 +54,7 @@ test('reject incomplete dates, duplicate dates, out-of-order rows and future dat
  const cases=[
   rows=>rows.splice(12,1),
   rows=>rows.splice(12,0,{...rows[11]}),
-  rows=>[rows[1],rows[0],...rows.slice(2)],
+  rows=>rows.splice(0,2,rows[1],rows[0]),
   rows=>{rows[20].date='2026-12-12';},
  ];
  for(const mutate of cases){
