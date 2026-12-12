@@ -10,12 +10,14 @@ const FILES=Object.freeze({
 const maxBytes=32*1024*1024;
 const errorStatus=error=>{
  if(error?.code==='ENOENT')return 'MISSING';
- if(error?.code==='EACCES'||error?.code==='EPERM')return 'ACCESS_DENIED';
+ if(error?.code==='EACCES'||error?.code==='EPERM'||error?.code==='ERR_ACCESS_DENIED')return 'ACCESS_DENIED';
  if(error?.code==='ELOOP')return 'SYMLINK';
  return 'READ_FAILED';
 };
-function inspectFile(root,name,fileSystem){
- const file=path.join(root,name);
+function inspectFilePath(file,name,fileSystem){
+ const suffix=('/pc-writer/'+name).toLowerCase();
+ if(typeof file!=='string'||!file||!file.replace(/\\/g,'/').toLowerCase().endsWith(suffix))
+  return {status:'PATH_UNEXPECTED'};
  let stat;
  try{stat=fileSystem.lstatSync(file);}
  catch(error){return {status:errorStatus(error)};}
@@ -27,8 +29,7 @@ function inspectFile(root,name,fileSystem){
  let real,bytes;
  try{
   real=fileSystem.realpathSync.native(file);
-  const relative=path.relative(root,real);
-  if(!relative||relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative))
+  if(!real.replace(/\\/g,'/').toLowerCase().endsWith(suffix))
    return {status:'PATH_ESCAPE'};
   bytes=fileSystem.readFileSync(real);
  }catch(error){return {status:errorStatus(error)};}
@@ -39,7 +40,29 @@ function inspectFile(root,name,fileSystem){
  }catch{return {status:'INVALID_JSON'};}
  return {status:'READY',size:bytes.length};
 }
-export function inspectEarningsSavedFileState2258({base,fileSystem=fs}={}){
+function inspectFile(root,name,fileSystem){
+ return inspectFilePath(path.join(root,name),name,fileSystem);
+}
+
+export function inspectEarningsSavedFileState2258({base,writerFile,marketFile,fileSystem=fs}={}){
+ const exactFiles=writerFile!==undefined||marketFile!==undefined;
+ if(exactFiles&&(typeof writerFile!=='string'||typeof marketFile!=='string'))return {
+  status:'STATE_UNKNOWN',code:'EARNINGS_SAVED_EVIDENCE_FILE_ARGS_INVALID',
+  files:{writer:{status:'NOT_CHECKED'},market:{status:'NOT_CHECKED'}},
+  providerCalls:0,productionWrites:0,d1Writes:0,
+ };
+ if(exactFiles){
+  const files={
+   writer:inspectFilePath(writerFile,FILES.writer,fileSystem),
+   market:inspectFilePath(marketFile,FILES.market,fileSystem),
+  };
+  const ready=Object.values(files).every(x=>x.status==='READY');
+  return {
+   status:ready?'READY':'PARTIAL',
+   code:ready?'EARNINGS_SAVED_EVIDENCE_FILES_READABLE':'EARNINGS_SAVED_EVIDENCE_FILE_READ_INCOMPLETE',
+   files,providerCalls:0,productionWrites:0,d1Writes:0,
+  };
+ }
  if(typeof base!=='string'||!base)return {
   status:'STATE_UNKNOWN',code:'EARNINGS_SAVED_EVIDENCE_BASE_INVALID',
   files:{writer:{status:'NOT_CHECKED'},market:{status:'NOT_CHECKED'}},
