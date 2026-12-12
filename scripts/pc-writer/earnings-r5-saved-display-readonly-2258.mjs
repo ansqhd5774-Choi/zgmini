@@ -37,6 +37,26 @@ function readLocalJson(base,name,{fileSystem=fs,maxBytes=32*1024*1024}={}){
  return value;
 }
 
+function readLocalJsonExact(file,name,{fileSystem=fs,maxBytes=32*1024*1024}={}){
+ if(typeof file!=='string'||!file)throw Error('EARNINGS_SAVED_EVIDENCE_FILE_PATH_INVALID');
+ const suffix=('/pc-writer/'+name).toLowerCase();
+ const normalized=file.replace(/\\/g,'/').toLowerCase();
+ if(!normalized.endsWith(suffix))throw Error('EARNINGS_SAVED_EVIDENCE_FILE_PATH_UNEXPECTED');
+ const st=fileSystem.lstatSync(file);
+ if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||
+  !Number.isSafeInteger(st.size)||st.size<2||st.size>maxBytes)
+  throw Error('EARNINGS_SAVED_EVIDENCE_FILE_UNSAFE');
+ const real=fileSystem.realpathSync.native(file);
+ const realNormalized=real.replace(/\\/g,'/').toLowerCase();
+ if(!realNormalized.endsWith(suffix))throw Error('EARNINGS_SAVED_EVIDENCE_PATH_ESCAPE');
+ const bytes=fileSystem.readFileSync(real);
+ if(bytes.length!==st.size)throw Error('EARNINGS_SAVED_EVIDENCE_FILE_CHANGED');
+ const value=JSON.parse(bytes.toString('utf8'));
+ if(!value||typeof value!=='object'||Array.isArray(value))
+  throw Error('EARNINGS_SAVED_EVIDENCE_JSON_INVALID');
+ return value;
+}
+
 const countKind=(rows,kind)=>rows.filter(row=>row?.kind===kind).length;
 const resultUnknown=code=>({
  status:'STATE_UNKNOWN',code,
@@ -45,12 +65,14 @@ const resultUnknown=code=>({
  providerCalls:0,productionWrites:0,d1Writes:0,publicApiVerified:false,
 });
 
-export function inspectEarningsSavedWriterDisplay2258({base,fileSystem=fs}={}){
- if(typeof base!=='string'||!base)return resultUnknown('EARNINGS_SAVED_EVIDENCE_BASE_INVALID');
+export function inspectEarningsSavedWriterDisplay2258({base,writerFile,marketFile,fileSystem=fs}={}){
+ const exactFiles=writerFile!==undefined||marketFile!==undefined;
+ if(exactFiles&&(typeof writerFile!=='string'||typeof marketFile!=='string'))return resultUnknown('EARNINGS_SAVED_EVIDENCE_FILE_ARGS_INVALID');
+ if(!exactFiles&&(typeof base!=='string'||!base))return resultUnknown('EARNINGS_SAVED_EVIDENCE_BASE_INVALID');
  let writer,body;
  try{
-  writer=readLocalJson(base,FILES.writer,{fileSystem});
-  body=readLocalJson(base,FILES.market,{fileSystem});
+  writer=exactFiles?readLocalJsonExact(writerFile,FILES.writer,{fileSystem}):readLocalJson(base,FILES.writer,{fileSystem});
+  body=exactFiles?readLocalJsonExact(marketFile,FILES.market,{fileSystem}):readLocalJson(base,FILES.market,{fileSystem});
  }catch{return resultUnknown('EARNINGS_SAVED_WRITER_OR_MARKET_RESULT_UNAVAILABLE');}
  const matches=Array.isArray(body.domains)?body.domains.filter(row=>row?.id==='earnings'):[];
  const domain=matches.length===1?matches[0]:null;
