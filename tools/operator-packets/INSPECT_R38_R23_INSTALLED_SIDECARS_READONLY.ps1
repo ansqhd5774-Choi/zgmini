@@ -23,9 +23,13 @@ $SourceContents = @()
 function Read-JsonIfPresent([string]$Path) {
     if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
     try {
+        $Item = Get-Item -LiteralPath $Path -Force
+        if ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            return [pscustomobject]@{ _readError = 'REPARSE_POINT_BLOCKED' }
+        }
         return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json)
     } catch {
-        return [pscustomobject]@{ _readError = 'JSON_PARSE_FAILED' }
+        return [pscustomobject]@{ _readError = 'JSON_READ_FAILED' }
     }
 }
 function Value($Object, [string]$Name, $Default = $null) {
@@ -50,7 +54,7 @@ $ConfigError = Value $Config '_readError'
 if ($null -eq $Config) {
     $ConfigSummary = [ordered]@{ exists = $false }
 } elseif ($null -ne $ConfigError) {
-    $ConfigSummary = [ordered]@{ exists = $true; parse = 'FAILED' }
+    $ConfigSummary = [ordered]@{ exists = $true; parse = [string]$ConfigError }
 } else {
     $Source = [string](Value $Config 'source' '')
     $ConfigSummary = [ordered]@{
@@ -65,14 +69,16 @@ if ($null -eq $Config) {
 
 $DirExists = Test-Path -LiteralPath $Directory -PathType Container
 $DirItem = if ($DirExists) { Get-Item -LiteralPath $Directory -Force } else { $null }
+$DirIsReparse = if ($DirItem) { [bool]($DirItem.Attributes -band [IO.FileAttributes]::ReparsePoint) } else { $false }
 $DirectorySummary = [ordered]@{
     exists = $DirExists
     path = $Directory
     attributes = if ($DirItem) { [string]$DirItem.Attributes } else { $null }
-    isReparsePoint = if ($DirItem) { [bool]($DirItem.Attributes -band [IO.FileAttributes]::ReparsePoint) } else { $false }
+    isReparsePoint = $DirIsReparse
+    enumeration = if (!$DirExists) { 'MISSING' } elseif ($DirIsReparse) { 'BLOCKED_REPARSE_POINT' } else { 'READ_ONLY_TOP_LEVEL' }
 }
 
-if ($DirExists) {
+if ($DirExists -and !$DirIsReparse) {
     $Files = @(Get-ChildItem -LiteralPath $Directory -File -Force)
     foreach ($File in $Files) {
         $IsReparse = [bool]($File.Attributes -band [IO.FileAttributes]::ReparsePoint)
@@ -102,6 +108,7 @@ if (Test-Path -LiteralPath $LockPath -PathType Leaf) {
         length = $LockItem.Length
         lastWriteTimeUtc = $LockItem.LastWriteTimeUtc.ToString('o')
         contents = 'NOT_READ'
+        isReparsePoint = [bool]($LockItem.Attributes -band [IO.FileAttributes]::ReparsePoint)
     }
 } else {
     $Lock = [ordered]@{ exists = $false }
