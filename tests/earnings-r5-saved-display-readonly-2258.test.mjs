@@ -134,3 +134,19 @@ test('missing saved outputs fail closed and return no raw values',t=>{
  assert.equal(Object.hasOwn(r,'score'),false);
  assert.equal(Object.hasOwn(r,'raw'),false);
 });
+
+test('saved Writer output can be inspected using only the two exact authorized file paths',t=>{
+ const f=fixture(t);
+ const pc=path.join(f.base,'pc-writer');
+ fs.mkdirSync(pc);
+ const writerFile=path.join(pc,'local-writer-last-run.json');
+ const marketFile=path.join(pc,'local-market-result.json');
+ fs.copyFileSync(path.join(f.base,'local-writer-last-run.json'),writerFile);
+ fs.copyFileSync(path.join(f.base,'local-market-result.json'),marketFile);
+ const r=inspectEarningsSavedWriterDisplay2258({writerFile,marketFile});
+ assert.equal(r.status,'OBSERVED');
+ assert.equal(r.currentScoreVerified,true);
+ assert.equal(r.displayVerified,true);
+ assert.equal(r.cacheRead,'NOT_ATTEMPTED');
+ assert.equal(r.productionWrites,0);
+});
