@@ -476,12 +476,6 @@ try{
    report.companySubmissions=await publishCompanySubmissionsCycle({base,remote,coreDb:config.core,now});
    report.ionqSubmissions=report.companySubmissions.find(x=>x.securityKey==='NYSE|IONQ')?.publication??{status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',providerCalls:0,d1Writes:null};
   }catch{report.ionqSubmissions={status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',providerCalls:0,d1Writes:null};}
-  // #1883: authorized retained-only publication. IONQ collection stays unchanged.
-  await attemptOutput(report,'company-directory-publication',async()=>{
-   const {publishNativeCompanySecRetained}=await import('./company-sec-retained-native-publication.mjs');
-   report.companySecRetained=await publishNativeCompanySecRetained({base,remote,coreDb:config.core,now,enabled:true});
-   report.companyDirectory=report.companySecRetained.directory;
-  });
   // Reuse the existing public snapshot table; publish only the bounded display score.
   await attemptOutput(report,'rate-sentiment-publication',async()=>{report.rateSentiment.publication=(await publishPublicRateSentiment(remote,config.core,rateSentiment)).status;});
   try{report.stagflation.publication=(await publishStagflation(remote,config.core,stagflation)).status;}catch(error){report.stagflation.publication='UNVERIFIED';report.stagflation.reason=/^STAGFLATION_[A-Z_]+$/.test(error.message??'')?error.message:'STAGFLATION_PUBLICATION_FAILED';}
@@ -576,6 +570,12 @@ try{
   await attemptOutput(report,'company-rpo-publication',async()=>{
    const {publishNativeCompanyRpo}=await import('./company-rpo-native-publication-r2.mjs');
    report.companyRpo=await publishNativeCompanyRpo({base,remote,coreDb:config.core,now,enabled:true});
+  });
+  // #1883: authorized retained-only publication. IONQ collection stays unchanged.
+  await attemptOutput(report,'company-directory-publication',async()=>{
+   const {publishNativeCompanySecRetained}=await import('./company-sec-retained-native-publication.mjs');
+   report.companySecRetained=await publishNativeCompanySecRetained({base,remote,coreDb:config.core,now,enabled:true});
+   report.companyDirectory=report.companySecRetained.directory;
   });
   report.remote=remote.stats;
   save(path.join(base,'local-publication-ledger.json'),{status:report.failures?.length?'PARTIAL':'VERIFIED',

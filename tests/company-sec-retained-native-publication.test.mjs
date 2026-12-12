@@ -25,9 +25,9 @@ function fixture(t){
   else if(rows.get(key)?.body===batch.params[3]&&rows.get(key)?.stored_at===batch.params[4])rows.set(key,{body,stored_at});
   return [{}];
  }};
- const run=async(limit=20)=>{
+ const run=async(limit=20,directoryBudget)=>{
   let admitted=0;
-  const report=await publishNativeCompanySecRetained({base,remote,coreDb:'fixture',enabled:true,now:Date.now(),runtimeBudget:{admit:()=>admitted<limit?(admitted++,null):'ITEM_LIMIT',snapshot:()=>({admitted})}});
+  const report=await publishNativeCompanySecRetained({base,remote,coreDb:'fixture',enabled:true,now:Date.now(),...(directoryBudget?{directoryBudget}:{}),runtimeBudget:{admit:()=>admitted<limit?(admitted++,null):'ITEM_LIMIT',snapshot:()=>({admitted})}});
   fs.writeFileSync(path.join(base,'local-writer-last-run.json'),JSON.stringify({companySecRetained:report}));
   return report;
  };
@@ -56,4 +56,16 @@ test('uncertain submission is not replayed on pending recovery',async t=>{
  const b=await f.run(1);assert.equal(b.results.length,1);
  assert.equal(b.results[0].recoveryOnly,true);assert.equal(b.results[0].publication.status,'OUTCOME_UNKNOWN_PRESERVED');
  assert.equal(f.writes.length,1);
+});
+
+test('directory reserve denial retains successful submissions and later registers without replay',async t=>{
+ const f=fixture(t);f.put(1,'AAA','NASDAQ');
+ const a=await f.run(1,{admit:()=> 'WRITER_TIME_RESERVE',snapshot:()=>({admitted:0})});
+ assert.equal(a.directory.status,'DEFERRED_RUNTIME_BUDGET');
+ assert.equal(f.rows.has(COMPANY_DIRECTORY_KEY),false);
+ assert.equal(f.writes.length,1);
+ const b=await f.run(1);
+ assert.equal(b.directory.status,'VERIFIED');
+ assert.equal(f.writes.length,2);
+ assert.ok(f.rows.has(COMPANY_DIRECTORY_KEY));
 });

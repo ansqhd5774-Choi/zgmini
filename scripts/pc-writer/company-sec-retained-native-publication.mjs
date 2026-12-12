@@ -35,7 +35,8 @@ export function preserveSecPublicationRotation(base,report){
 }
 export async function publishNativeCompanySecRetained({
  base,remote,coreDb,now=Date.now(),enabled=false,
- runtimeBudget=createCompanyRpoRuntimeBudget()
+ runtimeBudget=createCompanyRpoRuntimeBudget(),
+ directoryBudget=createCompanyRpoRuntimeBudget({maxItems:1})
 }={}){
  if(enabled!==true)return {status:'DISABLED',d1Writes:0,providerCalls:0};
  let rotation=restoreSecPublicationRotation(readPrevious(base));
@@ -89,8 +90,12 @@ export async function publishNativeCompanySecRetained({
  // reconciliation never loses the registration opportunity.
  let directory={status:'NO_APPROVED_SCOPE',d1Writes:0,providerCalls:0};
  if(ready.length){
-  try{directory=await publishStoredCompanyDirectory({pcHome:base,approvedPublication:ready,remote,coreDb,now,incremental:true});}
-  catch{directory={status:'DIRECTORY_PUBLICATION_UNVERIFIED',d1Writes:null,providerCalls:0};}
+  const denied=directoryBudget.admit();
+  if(denied)directory={status:'DEFERRED_RUNTIME_BUDGET',reason:denied,d1Writes:0,providerCalls:0};
+  else{
+   try{directory=await publishStoredCompanyDirectory({pcHome:base,approvedPublication:ready,remote,coreDb,now,incremental:true});}
+   catch{directory={status:'DIRECTORY_PUBLICATION_UNVERIFIED',d1Writes:null,providerCalls:0};}
+  }
  }
  if(directory.d1Writes===null)unknown=true;else confirmedWrites+=directory.d1Writes;
  const remainingInSweep=pending.length+normal.length-results.length;
@@ -101,6 +106,6 @@ export async function publishNativeCompanySecRetained({
   eligible:approved.length,registryCounts:summary.counts,listingStatusVerified:false,
   selected:selected.length,processed:results.length,remainingInSweep,
   pending:pending.length,blocked,unresolvedLedgerCount,stopped,rotation,
-  directory,results,budget:runtimeBudget.snapshot(),
+  directory,results,budget:runtimeBudget.snapshot(),directoryBudget:directoryBudget.snapshot(),
   d1Writes:unknown?null:confirmedWrites,confirmedWrites,providerCalls:0};
 }
