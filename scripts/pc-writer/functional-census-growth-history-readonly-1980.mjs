@@ -3,6 +3,7 @@ import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {readGrowthR2VerifiedBfsForwardMonth} from '../../lib/market-score/growth-r2-bfs-forward-proof.mjs';
 import {readGrowthR2ChartHistory,normalizeGrowthR2StoreRow} from '../../lib/market-score/growth-r2-d1-store-r1.mjs';
+import {GROWTH_R2_FEATURE_IDS} from '../../lib/market-score/growth-r2-contract.mjs';
 
 export async function inspectCensusGrowthHistoryProof(base){
  const home=path.basename(base)==='pc-writer'?base:path.join(base,'pc-writer');
@@ -25,8 +26,16 @@ export async function inspectCensusGrowthHistoryProof(base){
   };
   const now=Date.now(),asOf=new Date(now).toISOString().slice(0,10);
   const forward=await readGrowthR2VerifiedBfsForwardMonth(readonly,{asOf});
-  const chart=(await readGrowthR2ChartHistory(readonly,{initializeSchema:false}))
-   .filter(r=>['G060','G061','G062'].includes(r.candidateId)&&r.provider==='Census BFS Monthly CSV');
+  const allChart=await readGrowthR2ChartHistory(readonly,{initializeSchema:false});
+  const chart=allChart.filter(r=>['G060','G061','G062'].includes(r.candidateId)&&r.provider==='Census BFS Monthly CSV');
+  const target=new Date(Date.UTC(Number(asOf.slice(0,4)),Number(asOf.slice(5,7))-1-2,1)).toISOString().slice(0,10);
+  const requiredStart=new Date(Date.UTC(Number(asOf.slice(0,4)),Number(asOf.slice(5,7))-1-15,1)).toISOString().slice(0,10);
+  const coverage=GROWTH_R2_FEATURE_IDS.map(id=>{
+   const rows=allChart.filter(r=>r.candidateId===id);
+   return {id,rowCount:rows.length,earliest:rows.reduce((v,r)=>!v||r.observationDate<v?r.observationDate:v,null),
+    latest:rows.reduce((v,r)=>!v||r.observationDate>v?r.observationDate:v,null)};
+  });
+  const missingFeatureIds=coverage.filter(x=>(x.latest??'')<target||(x.earliest??'9999-12-31')>requiredStart).map(x=>x.id);
   const ids=['G060','G061','G062'];
   const perId=[];
   for(const id of ids){
@@ -57,6 +66,11 @@ export async function inspectCensusGrowthHistoryProof(base){
    observedAt:new Date(now).toISOString(),asOf,
    forwardProof:{status:forward.status,latestMonth:forward.latestMonth??null},
    chart:{provider:'Census BFS Monthly CSV',candidateIds:ids,totalRows:chart.length,perId},
+   allGrowthChartCoverage:{requiredFeatureCount:GROWTH_R2_FEATURE_IDS.length,target,requiredStart,coverage,missingFeatureIds},
+   workerBranch:{
+    wouldUseBfsSingleGetPath:missingFeatureIds.length===0&&forward.status==='VERIFIED_STORED_FORWARD'&&perId.some(x=>(x.latestMonth??'')<forward.latestMonth),
+    wouldUseFullGrowthChartCollector:missingFeatureIds.length>0
+   },
    proofConditions:{
     forwardMonthVerified:forwardVerified,
     atLeast16RowsEach:sufficientRows,
