@@ -18,7 +18,7 @@ test('fixed Legacy branch verifies immutable checkout identity before and after 
  assert.ok(legacyEntryStart>=0&&legacyEntryEnd>legacyEntryStart);
  assert.match(legacyEntrySource,/git',\['rev-parse','HEAD'\]/);
  assert.match(legacyEntrySource,/headBefore===cfg\.source/);
- assert.match(legacyEntrySource,/headAfter,completion/);
+ assert.match(legacyEntrySource,/headBefore,headAfter,[\s\S]*?worktreeCleanBefore,worktreeCleanAfter,completion/);
  assert.match(legacyEntrySource,/CORE_RELEASE_LEGACY_SOURCE_STOP/);
 });
 
