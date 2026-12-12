@@ -25,3 +25,16 @@ Main pin: 5435f0db174337dc9fc8e3df1f277f7ce753d96e. 기존 12/11 실측 증거 �
 - dashboard 252–257,354–404: 성장/소비 calendar geometry 공유, 물가 일반 geometry. calendar-score-display-window: 6–214 x, y=57-score*.54, null 경로 분리. 마지막 점 metadata 원래 날짜/값. CSS 및 신규 실브라우저 미검증.
 - PR 파일 목록 확인: #2226 11개, #2243 15개, #2252 1개, #1850 11개. 전체 patch 비교는 미완료. #2223/#1832 CLOSED. #2223 미래 신규 발표 실증은 Owner 유예, 경기에도 임의 신규 Gate 추가하지 않음.
 - 후속 조사 6항목 기준 기존 54.2% 유지: 계산1, 수집0.5, 저장1, 렌더0.75, 판정0, 종료0. 신규 실제 API와 PR patch 비교 미완료. 운영 코드/DB/배포 변경 없음. 신규 장애 확정 없음. 다음: 기존 사용자 PC 공개 GET 및 읽기 전용 표시 함수 대조(필요 시), PR 관련 변경 검토, 실제 불일치 시만 수정. 새 Browser UI workflow 금지.
+## 2026-12-12 후속 Batch 7 — 전체 PR 패치 대조 및 공개 렌더링 제한 확인
+
+- 기존 비교 대상 PR 패치 원문을 다시 회수: #1850 11/11, #2226 11/11, #2243 15/15, #2252 1/1, 총 38/38 변경 파일 패치 비어 있지 않음. 전체 변경 파일·주요 hunk를 대조 완료.
+- 비교 분류:
+  - #1850 물가 전용: V2 mixed-frequency 입력/실제 sourceStoredAt/평가 이력 및 V1 보존 관련. 경기 산식이나 Growth adapter로 복제하지 않음.
+  - #2226 소비 전용: R65 발표일 기준 CURRENT_VINTAGE_RELEASE_DATE_NOT_PIT, 실제 저장 점수 우선, 소비 조건부 상세 비교·표시. 소비 전용 분기이며 경기 장애의 증거가 아님.
+  - #2243 경기 전용: G16 현재 점수 불변, CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT 참조와 STORED_DAILY_GROWTH_R2 실저장 이력 분리, 성장 전용 calendar adapter, 기존 상세/대시보드 연결 및 회귀시험.
+  - #2252 Native BFS dependency closure: 기존 BFS proof reader import 분리. D1 store/DDL·점수 산식·UI 변경 없음.
+- 코드 경로 판정: Growth 24지표 산식/검증기 및 detail/dashboard adapter는 #2237 목적에 맞게 분리되어 있음. 소비·물가 변경은 각 도메인 조건으로 한정되어 경기 계산·공용 차트에 새로운 공통 동작을 강제하지 않음. 이번 패치 대조에서 신규 수정 필요 불일치 미확인.
+- Main/작업 브랜치 관계: compare main...fix/growth-score-history-20261211 결과 status=diverged, Main ahead 23 / 작업 브랜치 ahead 2, merge-base 1bba5adf0896eb919bfb1a7e0a2ca1ab6c55f9bf. 비교 파일 차이는 작업 브랜치에 추가된 원장 문서 1개뿐. Main에는 후속 변경이 있어 작업 브랜치 코드 SHA가 일부 파일에서 다르지만, 이는 Main-only 진행분이며 브랜치 변경분에 의한 덮어쓰기 아님. 작업 브랜치 코드를 Main에 병합/강제 갱신하지 않음.
+- 현재 공개 상세 URL의 웹 조회 결과는 HTML 초기 상태에서 점수 —, 0/24, 불러오는 중으로 보임. 이는 JS 실행 후 브라우저 상태가 아닌 서버 초기 HTML 추출이므로 데이터 장애로 확정하지 않음. /api/market-score 직접 GET은 사용 가능한 일반 웹 조회에서 URL 접근 불가로 반환; 도구 접근 실패는 운영 서비스 장애 증거가 아님. TinyFish/Browser 자동화·유료 브라우저·외부 작업자 지침 사용하지 않음.
+- 실제 현재 API JSON, hydration 이후 상세/대시보드, CSS 및 렌더 좌표는 이번 세션의 허용된 비자동화 조회 수단으로 확보하지 못함. 기존 12/11 API/화면 증거는 그대로 보존하고 최신 결과로 갱신하지 않음.
+- 결론: 기존 code PR의 전체 변경 파일 대조 완료. 새 코드 수정·새 PR·배포·DB/운영 변경 없음. 기존 장애 미재현. 후속 차트 조사는 API/실제 렌더 증거 확보 전까지 미종결.
