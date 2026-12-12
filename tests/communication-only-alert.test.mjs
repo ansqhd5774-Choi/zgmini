@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {observeCommunicationFetch,appendProviderEndpointEvent,providerEndpointFingerprint,readProviderEndpointEvents} from '../scripts/pc-writer/provider-endpoint-fingerprint.mjs';
 import {classifyCommunication,refreshCommunicationAlerts,alertCollectionReport,updateDataAlert} from '../scripts/pc-writer/local-data-alert.mjs';
+import {appendCollectionEvent} from '../scripts/pc-writer/collection-events.mjs';
+import {assessFedResource,safeResourceAssessment} from '../lib/collection-resource-assessment.mjs';
 
 const url='https://apps.bea.gov/api/data?key=fixture-private',other='https://api.stlouisfed.org/fred/series/observations';
 const key=u=>{const x=providerEndpointFingerprint(u);return x.host+':'+x.id};
@@ -94,4 +96,55 @@ test('transport observer stays inside quota and owner-retirement admission; both
  assert.match(source,/createCompatibleSecQuotaFetch\(\{base,originalFetch:communication\.fetch,/);
  assert.match(source,/finally\{\s*globalThis\.fetch=originalFetch;[\s\S]*communicationPaths:communication\.paths/);
  assert.match(source,/if\(!cnnOnly\)try\{refreshCommunicationAlerts\(base\)/);
+});
+
+function verifiedFedOptionalAssessment(){
+ const raw=assessFedResource({
+  currentMonth:'2026-12',
+  attempts:[
+   {month:'2026-12',status:200,inputVerified:true,eventCount:64},
+   {month:'2027-01',status:404},
+   {month:'2027-02',status:404},
+  ],
+  outputVerified:true,
+  source:{status:'READY',coveredMonths:['2026-12'],missingMonths:['2027-01','2027-02']}
+ });
+ return safeResourceAssessment(raw);
+}
+test('verified same-run optional Fed 404 clears only its exact route fingerprints',async()=>{
+ const f=fixture();try{
+  const jan='https://www.federalreserve.gov/newsevents/2027-january.htm?view=calendar';
+  const feb='https://www.federalreserve.gov/newsevents/2027-february.htm?view=calendar';
+  const unrelated='https://www.federalreserve.gov/newsevents/2027-march.htm?view=calendar';
+  await f.record(jan,[404],time+10);
+  await f.record(feb,[404],time+11);
+  await f.record(unrelated,[404],time+12);
+  f.refresh();
+  assert.equal(Object.keys(f.state().active).length,3);
+  const assessment=verifiedFedOptionalAssessment();
+  assert.deepEqual(assessment.optionalUnavailableRoutes.map(x=>x.id).sort(),[key(jan).split(':')[1],key(feb).split(':')[1]].sort());
+  appendCollectionEvent(f.base,{at:new Date(time+100).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[assessment]});
+  f.refresh();
+  assert.equal(Object.keys(f.state().active).length,1);
+  assert(f.state().active[key(unrelated)]);
+  assert.equal(f.state().communicationSeen[key(jan)].outcome,'OPTIONAL_UNAVAILABLE');
+  assert.equal(f.state().communicationSeen[key(feb)].outcome,'OPTIONAL_UNAVAILABLE');
+  assert(f.state().events.some(x=>x.status==='OPTIONAL_UNAVAILABLE_VERIFIED'&&x.scope==='fed_calendar'));
+  // A new 404 after that assessment is a new event and must alert again.
+  await f.record(jan,[404],time+200);f.refresh();
+  assert(f.state().active[key(jan)]);
+ }finally{f.close();}
+});
+test('old or unverified optional assessments never clear a newer 404',async()=>{
+ const f=fixture();try{
+  const jan='https://www.federalreserve.gov/newsevents/2027-january.htm?view=calendar';
+  const assessment=verifiedFedOptionalAssessment();
+  appendCollectionEvent(f.base,{at:new Date(time+10).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[assessment]});
+  await f.record(jan,[404],time+20);f.refresh();
+  assert(f.state().active[key(jan)]);
+  const unverified={...assessment,resource:'UNVERIFIED'};
+  appendCollectionEvent(f.base,{at:new Date(time+30).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[unverified]});
+  f.refresh();
+  assert(f.state().active[key(jan)]);
+ }finally{f.close();}
 });
