@@ -42,7 +42,7 @@ export async function refreshEarningsReference2258({base,directory,inspect=inspe
  }catch{return absent('REFERENCE_INPUT_UNVERIFIED');}
  const recheck=async()=>{
   const fresh=await inspect({base});
-  return fresh?.candidateSha256===initial.candidateSha256?fresh.input:null;
+  return fresh?.candidateSha256===initial.candidateSha256?(fresh.input??{}):{};
  };
  const lookup=await readVerifiedEarningsReferenceCache({directory,input:identity,recheck});
  if(lookup.status==='READY')return lookup;
