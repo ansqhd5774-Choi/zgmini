@@ -42,7 +42,8 @@ function readVerifiedOptionalRoutes(base,now){
      !Array.isArray(event.resourceAssessments)||event.resourceAssessments.length>2)continue;
   for(const rawAssessment of event.resourceAssessments){
    const assessment=safeResourceAssessment(rawAssessment);
-   if(assessment?.resource!=='OPTIONAL_UNAVAILABLE'||!Array.isArray(assessment.optionalUnavailableRoutes))continue;
+   if(assessment?.resource!=='OPTIONAL_UNAVAILABLE'||!Array.isArray(assessment.optionalUnavailableRoutes)||
+      (assessment.scope==='sec_earnings'&&event.job!=='earnings'))continue;
    for(const route of assessment.optionalUnavailableRoutes){
     if(typeof route?.host!=='string'||!/^[a-z0-9.-]{4,180}$/.test(route.host)||
        typeof route.id!=='string'||!/^[a-f0-9]{32}$/.test(route.id))continue;
@@ -120,7 +121,7 @@ export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLoc
   const active=state.active[key],previous=state.communicationSeen[key];
   if(!active)continue;
   const lastSeen=Number.isSafeInteger(active.lastSeen)?active.lastSeen:previous?.at;
-  if(!Number.isSafeInteger(lastSeen)||evidence.at<lastSeen||evidence.at-lastSeen>5*60_000||
+  if(!Number.isSafeInteger(lastSeen)||evidence.at<lastSeen||
      (previous&&previous.at>evidence.at))continue;
   delete state.active[key];
   newlyActive.delete(key);
