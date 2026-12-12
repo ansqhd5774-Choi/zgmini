@@ -17,7 +17,7 @@ const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite
 function sicInfo(sub){const sic=Number(String(sub?.sic??'').replace(/\D/g,''));if(!Number.isInteger(sic)||sic<=0)return {sic:null,financial:null,sectorId:null};if(sic>=100&&sic<=999)return {sic,financial:false,sectorId:'A'};if(sic<=1499)return {sic,financial:false,sectorId:'B'};if(sic<=1799)return {sic,financial:false,sectorId:'C'};if(sic<=3999)return {sic,financial:false,sectorId:'D'};if(sic<=4999)return {sic,financial:false,sectorId:'E'};if(sic<=5199)return {sic,financial:false,sectorId:'F'};if(sic<=5999)return {sic,financial:false,sectorId:'G'};if(sic<=6799)return {sic,financial:true,sectorId:'H'};if(sic<=8999)return {sic,financial:false,sectorId:'I'};return {sic,financial:null,sectorId:null};}
 
 export async function inspectEarningsReference2258({base,dates=[],reuseBls=false,reuseSec=false,reuseGuidance=false}={}){
- if(!base||!Array.isArray(dates)||dates.length>12||!dates.every(day))throw Error('RESEARCH_ARGUMENT_INVALID');
+ if(!base||!Array.isArray(dates)||dates.length>400||!dates.every(day))throw Error('RESEARCH_ARGUMENT_INVALID');
  const candidate=read(path.join(base,'local-earnings-e1-r5-production-candidate.json'));
  const asOf=candidate.asOfDate;
  if(!day(asOf)||dates.some(d=>d>=asOf))throw Error('REFERENCE_DATE_INVALID');
