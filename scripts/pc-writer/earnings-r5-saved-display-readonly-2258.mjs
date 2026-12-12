@@ -12,7 +12,7 @@ const FILES=Object.freeze({
  writer:'local-writer-last-run.json',
  market:'local-market-result.json',
 });
-const validDate=x=>typeof x==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x)&&
+const validDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&
  Number.isFinite(Date.parse(x+'T00:00:00Z'))&&
  new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
 const validHash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
