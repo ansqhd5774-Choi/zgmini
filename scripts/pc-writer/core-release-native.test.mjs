@@ -38,7 +38,7 @@ function legacyInvocationFixture(overrides={}){
    },
   },
  };
- return {...input,...overrides};
+ return {...input,...overrides,completion:{...input.completion,...(overrides.completion??{})}};
 }
 
 test('Legacy invocation receipt binds the actual fixed parent, child, Legacy HEAD and Core Cycle',()=>{
