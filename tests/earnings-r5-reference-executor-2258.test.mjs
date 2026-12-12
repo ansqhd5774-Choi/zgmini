@@ -6,9 +6,9 @@ import path from 'node:path';
 import {superviseReferenceChild2258} from '../scripts/pc-writer/earnings-r5-reference-executor-2258.mjs';
 function fixture(t,body){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'e1-r5-executor-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
- const module=path.join(dir,'child.cjs');
- fs.writeFileSync(module,body);
- return {module,args:[],request:{test:true},timeoutMs:10000};
+ const modulePath=path.join(dir,'child.cjs');
+ fs.writeFileSync(modulePath,body);
+ return {module:modulePath,args:[],request:{test:true},timeoutMs:10000};
 }
 const send="process.send({type:'REFERENCE_RESULT',result:{status:'FIXTURE',value:7}})";
 const onMessage=body=>"process.once('message',()=>{"+body+"});";
