@@ -6,7 +6,8 @@ import {assertCompleteMarket} from './market-publication-validation.mjs';
 import {collectionDisposition} from './collection-result-contract.mjs';
 import {fetchDiagnosticFredSeries} from '../lib/diagnostic-layer/official-macro-adapters.mjs';
 import {collectRateR2Inputs,RATE_R2_PROVIDER_CONTRACT} from '../lib/market-score/rate-r2-provider.mjs';
-import {retiredBreadthPublicDomain} from './market-retired-breadth-domain.mjs';
+import {collectBreadthB1R3StoreOnlyR1} from '../lib/market-score/breadth-b1-r3-worker-domain.mjs';
+import {readBreadthB1R5StoredPublicDomainR1} from '../lib/market-score/breadth-b1-r5-worker-domain.mjs';
 import {collectInflationR2StoreOnly} from './inflation-r2-collector.mjs';
 import {collectEarningsE1R4ToStore} from '../lib/market-score/sec-earnings-e1-r4-provider.mjs';
 import {runEmploymentR4ShadowRuntimeStep} from '../lib/market-score/employment-r4-runtime-trigger.mjs';
@@ -18,7 +19,6 @@ import {marketOperationalStore,readStoredMarketInputs} from './market-operationa
 import {writeProjectionMacroSlices} from './projection-input-writer-r60.mjs';
 import {macroCollectionReadiness,mergeSuccessfulMacroCredit,safeMacroDiagnostic} from './macro-result-contract-r61.mjs';
 import {mergeStoredCompositeTrend,oneYearHistoryStart} from './composite-history.mjs';
-import {attachGrowthDailyHistory} from './growth-r2-daily-history.mjs';
 import {attachConsumptionDailyHistory} from './consumption-daily-history.mjs';
 
 import {MARKET_COLLECTION_JOBS} from './market-collection-jobs.mjs';
@@ -43,7 +43,7 @@ const unavailableFetch=async()=>{throw Error('SCORE_CALCULATION_NETWORK_FORBIDDE
 export async function calculateStoredMarketScore(env,store,now){
  const handler=createMarketScoreR1Handler({env,fetchImpl:unavailableFetch,
   collectInputs:()=>readStoredMarketInputs(store,now),orchestrate:buildStoredDiagnostic,
-  collectBreadthDomain:retiredBreadthPublicDomain,now:()=>new Date(now)});
+  collectBreadthDomain:readBreadthB1R5StoredPublicDomainR1,now:()=>new Date(now)});
  const response=await handler(new Request('https://zgmini.kr/api/market-score'));
  if(!response.ok)throw Error('STORED_CALCULATION_FAILED');
  const body=await response.json();
@@ -63,10 +63,6 @@ export async function calculateStoredMarketScore(env,store,now){
   const history=await store.readScoreHistory({sinceDate:start,limit:370});
   attachConsumptionDailyHistory(consumption,history,day,start);
  }
- if(body.domains.find(d=>d.id==='growth')?.status==='READY'&&typeof store.readScoreHistory==='function'){
-  const history=await store.readScoreHistory({sinceDate:oneYearHistoryStart(now),limit:370});
-  attachGrowthDailyHistory(body,history);
- }
  assertCompleteMarket(body);
  await store.writeScore(body,now);
  return {readyDomains:body.dataQuality?.readyDomains??body.domains.filter(x=>x.status==='READY').length};
@@ -79,7 +75,7 @@ export async function refreshStoredMarketScoreSnapshot({env,store,now=Date.now()
   const result=await calculateStoredMarketScore(env,store,now);
   return {status:'COMPLETE',providerRequests:0,...result};
  }catch(error){
-  const reason=['STORED_CALCULATION_FAILED','SCORE_CONTRACT_FAILED','MARKET_REQUIRED_SCORE_MISSING','MARKET_REQUIRED_TREND_MISSING','MACRO_CREDIT_OBSERVATION_REGRESSION'].includes(error?.message)?error.message:'STORED_PRECOMPUTE_FAILED';
+  const reason=['STORED_CALCULATION_FAILED','SCORE_CONTRACT_FAILED','MARKET_REQUIRED_SCORE_MISSING','MARKET_REQUIRED_TREND_MISSING'].includes(error?.message)?error.message:'STORED_PRECOMPUTE_FAILED';
   return {status:'ERROR',providerRequests:0,reason};
  }
 }
@@ -115,6 +111,7 @@ export async function runMarketOperationalRefresh({env,job,store,now=Date.now(),
    rates:()=>collectRateR2Inputs(args),
    earnings:()=>collectEarningsE1R4ToStore({...args,db:env.DB}),
    consumption:()=>runConsumptionR3OperationalRefresh({...args,maxSourcesPerRun:1}),
+   breadth:()=>collectBreadthB1R3StoreOnlyR1(args),
    inflation:()=>collectInflationR2StoreOnly(args),
    employment:()=>runEmploymentR4ShadowRuntimeStep(args),
    growth:()=>collectGrowthR2StoreOnlyR1(args),
@@ -157,6 +154,7 @@ export async function runMarketOperationalRefresh({env,job,store,now=Date.now(),
    const d=collected?.sourceDiagnostic;
    const sourceDiagnostic=selected==='earnings'&&collected?.failureCode==='WIKIPEDIA_UNIVERSE_REQUEST_FAILED'&&d?.provider==='WIKIPEDIA'&&d.stage==='UNIVERSE_REQUEST'&&Number.isInteger(d.httpStatus)&&d.httpStatus>=100&&d.httpStatus<=599
     ?{provider:'WIKIPEDIA',stage:'UNIVERSE_REQUEST',httpStatus:d.httpStatus}:null;
+   {
    // R5's fixed source group and failure code survive the existing local reason field.
    // Never forward arbitrary provider strings or private source payloads.
    const r5Reasons=new Set(['R5_PROVIDER_HTTP','R5_FRED_SCHEMA','R5_BEA_SCHEMA','R5_BEA_DATE','R5_BEA_VALUE_OR_RELEASE','R5_FRED_RELEASE_MISSING','R5_FRED_VALUE','R5_STAGE_INPUT_INVALID','R5_READBACK','R5_INPUT_INCOMPLETE','R5_PROVIDER_CONFIGURATION_MISSING','R5_COLLECTION_FAILED']);
@@ -164,14 +162,18 @@ export async function runMarketOperationalRefresh({env,job,store,now=Date.now(),
    const first=Array.isArray(collected?.failedGroups)?collected.failedGroups[0]:null;
    const reason=selected==='consumption'&&r5Reasons.has(collected?.reason)
     ?(r5Groups.has(first?.id)&&first.reason===collected.reason?'R5_GROUP_'+first.id.toUpperCase()+'_'+collected.reason.slice(3):collected.reason):null;
-   return {status:'SOURCE_FAILED',job:selected,sourceStatus:collectedStatus,...(reason?{reason}:{}),...(sourceDiagnostic?{sourceDiagnostic}:{})};
+   if(reason)return {status:'SOURCE_FAILED',job:selected,sourceStatus:collectedStatus,reason,...(sourceDiagnostic?{sourceDiagnostic}:{})};
+   }
+   return {status:'SOURCE_FAILED',job:selected,sourceStatus:collectedStatus,...(sourceDiagnostic?{sourceDiagnostic}:{})};
   }
   const disposition=collectionDisposition(selected,collectedStatus);
+  if(selected==='consumption'&&disposition==='PARTIAL'&&collectedStatus==='PARTIAL'&&collected?.reason==='R5_INPUT_INCOMPLETE'){
+   await store.finish(selected,jobLease,now,disposition);
+   return {status:disposition,job:selected,sourceStatus:collectedStatus,reason:'R5_INPUT_INCOMPLETE',phase:'CALCULATE'};
+  }
   if(disposition!=='COMPLETE'){
    await store.finish(selected,jobLease,now,disposition);
-   return {status:disposition,job:selected,sourceStatus:collectedStatus??'UNKNOWN',
-    ...(selected==='consumption'&&disposition==='PARTIAL'&&collectedStatus==='PARTIAL'&&collected?.reason==='R5_INPUT_INCOMPLETE'
-      ?{reason:'R5_INPUT_INCOMPLETE',phase:'CALCULATE'}:{})};
+   return {status:disposition,job:selected,sourceStatus:collectedStatus??'UNKNOWN'};
   }
   if(['macroCredit','macro','rates','credit','supply','fundFlows','bisDsr','bisTc'].includes(selected)){
    phase='STORE';
@@ -187,12 +189,13 @@ export async function runMarketOperationalRefresh({env,job,store,now=Date.now(),
   phase='CALCULATE';profile('calculate-start');const result=await calculate(env,store,now);profile('calculate-complete');
   const sourceStatus=collected?.status??collected?.rateR2?.status??'COLLECTED';
   const failed=/^(FAIL|FAILED|ERROR)$/.test(sourceStatus);
-  const finalStatus=failed?'SOURCE_FAILED':'COMPLETE';
+  const backlog=selected==='breadth'&&sourceStatus==='PARTIAL_BATCH';
+  const finalStatus=failed?'SOURCE_FAILED':backlog?'BACKLOG':'COMPLETE';
   await store.finish(selected,jobLease,now,finalStatus);
   return {status:finalStatus,job:selected,sourceStatus,...result};
  }catch(error){
   if(jobLease)await store.finish(selected,jobLease,now,`${phase}_FAILED`).catch(()=>{});
-  const reason=['INPUT_STORAGE_LIMIT','INPUT_NOT_VALID','MACRO_CREDIT_OBSERVATION_REGRESSION','STORED_CALCULATION_FAILED','SCORE_CONTRACT_FAILED','MARKET_REQUIRED_SCORE_MISSING','MARKET_REQUIRED_TREND_MISSING'].includes(error?.message)?error.message:(String(error?.message??'').match(/^GROWTH_R2_[A-Z0-9_]+/)?.[0]??null);
+  const reason=['INPUT_STORAGE_LIMIT','INPUT_NOT_VALID','STORED_CALCULATION_FAILED','SCORE_CONTRACT_FAILED','MARKET_REQUIRED_SCORE_MISSING','MARKET_REQUIRED_TREND_MISSING'].includes(error?.message)?error.message:(String(error?.message??'').match(/^GROWTH_R2_[A-Z0-9_]+/)?.[0]??null);
   const source=error?.sourceDiagnostic;
   const sourceDiagnostic=source?.provider==='BLS'&&Number.isInteger(source.attempts)&&source.attempts>=1&&source.attempts<=2
    ?{provider:'BLS',httpStatus:Number.isInteger(source.httpStatus)?source.httpStatus:null,attempts:source.attempts,registered:source.registered===true}:null;
