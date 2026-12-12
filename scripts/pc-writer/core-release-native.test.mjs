@@ -51,6 +51,14 @@ test('Legacy receipt is emitted only for observed zero child exit and verified c
  assert.match(legacyEntrySource,/legacyInvocation:legacyInvocation\.status==='VERIFIED'\?legacyInvocation\.receipt:null/);
 });
 
+test('Legacy fixed entry snapshots and rechecks the fixed config bytes',()=>{
+ assert.match(fixedNativeEntrySource,/fixedFile\(HOME\+'\/config\.json',HOME\)/);
+ assert.match(legacyEntrySource,/configSha256=digest\(configBytes\)/);
+ assert.match(legacyEntrySource,/configAfterBytes=fs\.readFileSync\(fixedFile\(HOME\+'\/config\.json',HOME\)\)/);
+ assert.match(legacyEntrySource,/configAfter\.enabled===true/);
+ assert.match(legacyEntrySource,/!configAfter\.coreRelease/);
+});
+
 test('Legacy receipt is isolated to the existing launcher last-run file; Task, config and DB are not changed',()=>{
  assert.match(legacyEntrySource,/HOME\+'\/local-core-release-last-run\.json'/);
  assert.doesNotMatch(legacyEntrySource,/schtasks|Set-ScheduledTask|Register-ScheduledTask|Unregister-ScheduledTask/);
@@ -70,6 +78,7 @@ function legacyInvocationFixture(overrides={}){
   parentCommandLine:'"E:\\ZGmini\\runtime\\node.exe" "E:\\ZGmini\\data\\pc-writer\\core-release-entry.mjs" --publish',
   startedAtMs:Date.parse('2026-12-12T22:41:00.000Z'),finishedAtMs:Date.parse('2026-12-12T22:41:06.000Z'),
   headBefore:legacySource,headAfter:legacySource,worktreeCleanBefore:true,worktreeCleanAfter:true,
+  configSha256:'9'.repeat(64),configStable:true,
   completionFileSha256:'a'.repeat(64),previousCompletionFileSha256:'b'.repeat(64),
   completion:{
    at:'2026-12-12T22:41:05.000Z',lane:'core',status:'COMPLETE',
@@ -121,6 +130,11 @@ test('Legacy invocation rejects a stale Core report that was not rewritten by th
  const f=legacyInvocationFixture();
  f.previousCompletionFileSha256=f.completionFileSha256;
  assert.equal(buildLegacyCoreInvocationReceipt(f).code,'LEGACY_CORE_COMPLETION_FILE_NOT_FRESH');
+});
+
+test('Legacy invocation rejects a PC config changed during the child run',()=>{
+ assert.equal(buildLegacyCoreInvocationReceipt(legacyInvocationFixture({configStable:false})).code,'LEGACY_CORE_CONFIG_NOT_STABLE');
+ assert.equal(buildLegacyCoreInvocationReceipt(legacyInvocationFixture({configSha256:'invalid'})).code,'LEGACY_CORE_CONFIG_NOT_STABLE');
 });
 
 test('Legacy invocation rejects a dirty tracked worktree before or after execution',()=>{
