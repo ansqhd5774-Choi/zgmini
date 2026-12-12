@@ -29,7 +29,7 @@ function readVerifiedOptionalRoutes(base,now){
  }catch{return {}}
  finally{if(fd!==undefined)try{fs.closeSync(fd);}catch{}}
  if(!first||!last||first.size!==last.size||first.mtimeMs!==last.mtimeMs)return {};
- let lines=buffer.toString('utf8').split('\\n');
+ let lines=buffer.toString('utf8').split('\n');
  if(start>0)lines.shift();
  if(lines.at(-1)==='')lines.pop();
  if(lines.length>OPTIONAL_EVIDENCE_MAX_LINES)return {};
