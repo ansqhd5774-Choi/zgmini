@@ -22,6 +22,61 @@ function fixedFile(file,root){
 }
 function hashFile(file){const fd=fs.openSync(file,'r'),h=createHash('sha256'),b=Buffer.allocUnsafe(256*1024);try{for(;;){const n=fs.readSync(fd,b,0,b.length,null);if(!n)break;h.update(b.subarray(0,n));}return h.digest('hex');}finally{fs.closeSync(fd);}}
 const fileStamp=file=>{const s=fs.statSync(file,{bigint:true});return [s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].map(String).join(':');};
+
+/**
+ * Replace only the fixed last-run receipt, rejecting redirected or linked
+ * targets. Stage beside the destination, flush the staged bytes, atomically
+ * rename, then verify the exact bytes and single-link file identity.
+ */
+export function writeFixedCoreLastRunReceipt(home,receipt){
+ const root=path.resolve(home);
+ const rootStat=fs.lstatSync(root);
+ need(rootStat.isDirectory()&&!rootStat.isSymbolicLink()&&equal(fs.realpathSync.native(root),root),
+  'CORE_LAST_RUN_ROOT_IDENTITY_STOP');
+ const target=path.join(root,'local-core-release-last-run.json');
+ need(equal(path.dirname(target),root),'CORE_LAST_RUN_TARGET_PATH_STOP');
+ const bytes=Buffer.from(JSON.stringify(receipt));
+ need(bytes.length>0&&bytes.length<=2_000_000,'CORE_LAST_RUN_RECEIPT_SIZE_STOP');
+ const inspect=file=>{
+  try{
+   const stat=fs.lstatSync(file);
+   need(stat.isFile()&&!stat.isSymbolicLink()&&stat.nlink===1&&equal(fs.realpathSync.native(file),file),
+    'CORE_LAST_RUN_FILE_IDENTITY_STOP');
+   return {stamp:fileStamp(file),dev:String(stat.dev),ino:String(stat.ino)};
+  }catch(e){if(e?.code==='ENOENT')return null;throw e;}
+ };
+ const before=inspect(target);
+ const temp=path.join(root,'.local-core-release-last-run.'+randomUUID()+'.tmp');
+ let fd=null,staged=null;
+ try{
+  fd=fs.openSync(temp,'wx',0o600);
+  fs.writeFileSync(fd,bytes);
+  fs.fsyncSync(fd);
+  const stat=fs.fstatSync(fd);
+  need(stat.isFile()&&stat.nlink===1,'CORE_LAST_RUN_TEMP_IDENTITY_STOP');
+  fs.closeSync(fd);fd=null;
+  staged=inspect(temp);
+  need(staged!==null,'CORE_LAST_RUN_TEMP_MISSING');
+  const current=inspect(target);
+  need((before===null&&current===null)||(before!==null&&current!==null&&before.stamp===current.stamp&&
+   before.dev===current.dev&&before.ino===current.ino),'CORE_LAST_RUN_TARGET_CHANGED');
+  fs.renameSync(temp,target);
+  const after=inspect(target);
+  need(after!==null,'CORE_LAST_RUN_READBACK_MISSING');
+  const readback=fs.readFileSync(target);
+  need(readback.equals(bytes),'CORE_LAST_RUN_READBACK_MISMATCH');
+  return Object.freeze({status:'WRITTEN_VERIFIED',sha256:digest(readback),bytes:readback.length});
+ }finally{
+  if(fd!==null)fs.closeSync(fd);
+  try{
+   const leftover=inspect(temp);
+   if(leftover!==null&&staged!==null&&leftover.stamp===staged.stamp&&leftover.dev===staged.dev&&leftover.ino===staged.ino)
+    fs.unlinkSync(temp);
+  }catch{
+   // Do not delete an object whose identity could not be re-established.
+  }
+ }
+}
 export function readNativeRelease(selector,{verifyFiles=false}={}){
  need(process.platform==='win32'&&/^[a-f0-9]{40}$/.test(selector?.source??'')&&/^[a-f0-9-]{36}$/.test(selector?.requestId??'')&&/^[a-f0-9]{64}$/.test(selector?.manifestSha256??''),'CORE_RELEASE_SELECTOR_STOP');
  const file=HOME+'/writer-b-install-once/'+selector.requestId+'/core-runtime.json';
@@ -242,7 +297,7 @@ export async function runNativeCoreEntry(){
    legacyInvocationStatus:legacyInvocation.status,
    ...(legacyInvocation.status!=='VERIFIED'?{legacyInvocationCode:legacyInvocation.code}:{}),
   };
-  fs.writeFileSync(HOME+'/local-core-release-last-run.json',JSON.stringify(receipt));
+  writeFixedCoreLastRunReceipt(HOME,receipt);
   console.log(JSON.stringify(receipt));
   process.exitCode=r.status??1;return;
  }
