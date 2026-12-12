@@ -1,0 +1,19 @@
+// Reference-only cycle. Explicit caller admission; no implicit scheduler or production writes.
+import path from 'node:path';
+import {refreshEarningsReference2258} from './earnings-r5-reference-refresh-2258.mjs';
+import {createReferenceExecutor2258} from './earnings-r5-reference-executor-2258.mjs';
+export function referenceCacheDirectory2258(base){
+ if(typeof base!=='string'||!base)throw Error('REFERENCE_BASE_INVALID');
+ return path.join(base,'earnings-reference-2258');
+}
+export async function runReferenceCycle2258({base,approved=false,timeoutMs,signal,admit,refresh=refreshEarningsReference2258,makeExecutor=createReferenceExecutor2258}={}){
+ const report=(status,extra={})=>({status,cacheHit:false,productionWrites:0,publication:false,...extra});
+ if(approved!==true)return report('REFERENCE_CYCLE_NOT_APPROVED');
+ if(typeof base!=='string'||!base||!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>2147483647||typeof admit!=='function')return report('REFERENCE_CYCLE_ARGUMENT_INVALID');
+ if(signal?.aborted)return report('REFERENCE_CYCLE_ABORTED');
+ try{
+  const execute=makeExecutor({timeoutMs,signal});
+  const result=await refresh({base,directory:referenceCacheDirectory2258(base),admit:async context=>!signal?.aborted&&await admit(context)===true,execute});
+  return report(result.status,{cacheHit:result.cacheHit===true,referencePoints:result.status==='READY'?result.reference?.points?.length??0:0});
+ }catch{return report('REFERENCE_CYCLE_FAILED');}
+}

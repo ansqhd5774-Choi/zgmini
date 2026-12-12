@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {E1_R5_SCORE_KEYS,E1_R5_WEIGHTS} from '../lib/market-score/earnings-e1-r5.mjs';
+import {
+ EARNINGS_REFERENCE_DISPLAY_MODE,verifiedEconomicEarningsReferenceChart,
+ isEconomicEarningsChartCurrent,
+} from '../lib/economic-earnings-stored-display-r4.mjs';
+const asOf='2026-12-11',fingerprint='a'.repeat(64);
+function currentDomain(){
+ const indicators=E1_R5_SCORE_KEYS.map(id=>({id,status:'READY',score:70,asOfDate:asOf}));
+ const score=indicators.reduce((sum,row)=>sum+E1_R5_WEIGHTS[row.id]*row.score,0);
+ return {id:'earnings',status:'READY',methodologyVersion:'E1-R5',score,missingFactors:[],indicators};
+}
+function dateAt(daysBack){return new Date(Date.parse(asOf+'T00:00:00Z')-daysBack*86400000).toISOString().slice(0,10);}
+function validHistory(){
+ const points=Array.from({length:365},(_,i)=>({
+  date:dateAt(365-i),score:65,status:'READY',kind:EARNINGS_REFERENCE_DISPLAY_MODE,
+ }));
+ const actualDate='2026-12-04';
+ const idx=points.findIndex(p=>p.date===actualDate);
+ points[idx]={date:actualDate,score:55,kind:'VERIFIED_ACTUAL'};
+ const partialDate='2026-11-30';
+ const partial=points.find(p=>p.date===partialDate);
+ partial.score=null;
+ points.push({date:asOf,score:70,kind:'VERIFIED_ACTUAL'});
+ return {mode:EARNINGS_REFERENCE_DISPLAY_MODE,universeMode:'CURRENT_UNIVERSE',
+  methodologyVersion:'E1-R5',asOf,sourceFingerprint:fingerprint,
+  actualHistoryMode:'VERIFIED_STORED_E1_R5_SNAPSHOTS',points};
+}
+function display(){
+ const d=currentDomain();d.earningsReferenceHistory=validHistory();return d;
+}
+test('verified one-year reference display preserves daily dates, PARTIAL gaps and actual priority',()=>{
+ const d=display(),chart=verifiedEconomicEarningsReferenceChart(d,asOf,d.score);
+ assert.equal(chart.length,366);
+ assert.equal(chart.find(p=>p.date==='2026-12-04').score,55);
+ assert.equal(chart.find(p=>p.date==='2026-11-30').score,null);
+ assert.equal(chart.at(-1).date,asOf);
+ assert.equal(chart.at(-1).score,d.score);
+ assert.equal(isEconomicEarningsChartCurrent(chart,d,asOf,d.score),true);
+});
+test('reject wrong mode, vintage, fingerprint or current score',()=>{
+ const d=display();
+ d.earningsReferenceHistory.mode='PIT';
+ assert.deepEqual(verifiedEconomicEarningsReferenceChart(d,asOf,d.score),[]);
+ const e=display();e.earningsReferenceHistory.sourceFingerprint='bad';
+ assert.deepEqual(verifiedEconomicEarningsReferenceChart(e,asOf,e.score),[]);
+ const f=display();f.earningsReferenceHistory.asOf='2026-12-10';
+ assert.deepEqual(verifiedEconomicEarningsReferenceChart(f,asOf,f.score),[]);
+ const g=display();g.score+=1;
+ assert.deepEqual(verifiedEconomicEarningsReferenceChart(g,asOf,g.score),[]);
+});
+test('reject incomplete dates, duplicate dates, out-of-order rows and future dates',()=>{
+ const cases=[
+  rows=>rows.splice(12,1),
+  rows=>rows.splice(12,0,{...rows[11]}),
+  rows=>rows.splice(0,2,rows[1],rows[0]),
+  rows=>{rows[20].date='2026-12-12';},
+ ];
+ for(const mutate of cases){
+  const d=display();mutate(d.earningsReferenceHistory.points);
+  assert.deepEqual(verifiedEconomicEarningsReferenceChart(d,asOf,d.score),[]);
+ }
+});
+test('reject reference series without a verified current actual endpoint',()=>{
+ const d=display();
+ d.earningsReferenceHistory.points.pop();
+ assert.deepEqual(verifiedEconomicEarningsReferenceChart(d,asOf,d.score),[]);
+ const e=display();e.earningsReferenceHistory.points.at(-1).score=69;
+ assert.deepEqual(verifiedEconomicEarningsReferenceChart(e,asOf,e.score),[]);
+});
+test('detail panel selects only the verified reference chart and labels its non-PIT basis',async()=>{
+ const fs=await import('node:fs');
+ const source=fs.readFileSync('app/economic-indicators/economic-detail-panel.tsx','utf8');
+ assert.match(source,/verifiedEconomicEarningsReferenceChart\(domain,payload\?\.asOfDate,score\)/);
+ assert.match(source,/earningsReferenceComparisons\?earningsReferenceChart:verifiedEconomicEarningsChart/);
+ assert.match(source,/현재 빈티지 관측기간 재구성\(NOT PIT\)/);
+});
