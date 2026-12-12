@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {inspectEarningsReferenceCorpus} from '../scripts/pc-writer/earnings-r5-reference-corpus.mjs';
+import {inspectEarningsReferenceCorpus,inspectEarningsReferenceCorpusState} from '../scripts/pc-writer/earnings-r5-reference-corpus.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'earnings-corpus-'));
@@ -21,3 +21,16 @@ test('reject modified or missing source bytes',t=>{const f=fixture(t);fs.writeFi
 test('reject ledger path escape and conflicting reference hash',t=>{const f=fixture(t);const row=f.ledger.completed.a.sourceFiles[0];const original=row.file;row.file='../outside';f.save();assert.throws(()=>inspectEarningsReferenceCorpus(f),/CORPUS_PATH_ESCAPE/);row.file=original;f.ledger.completed.b={sourceFiles:[{file:original,sha256:'a'.repeat(64)}]};f.save();assert.throws(()=>inspectEarningsReferenceCorpus(f),/CORPUS_HASH_CONFLICT/)});
 test('reject checkpoint with unmatched document digest',t=>{const f=fixture(t);f.checkpoint.completed.a.sourceSha256='a'.repeat(64);f.save();assert.throws(()=>inspectEarningsReferenceCorpus(f),/CHECKPOINT_DOCUMENT_HASH_MISMATCH/)});
 test('reject empty or wrong version ledger',t=>{const f=fixture(t);f.ledger.version='wrong';f.save();assert.throws(()=>inspectEarningsReferenceCorpus(f),/CORPUS_CONTRACT_INVALID/);f.ledger.version='E1-R5-SEC-HISTORY-BACKFILL-R3';f.ledger.completed={};f.save();assert.throws(()=>inspectEarningsReferenceCorpus(f),/CORPUS_EMPTY/)});
+
+test('fast writer identity matches fully verified corpus identity without content rehash',t=>{
+ const f=fixture(t),full=inspectEarningsReferenceCorpus(f),fast=inspectEarningsReferenceCorpusState(f);
+ assert.equal(fast.documentCorpusSha256,full.documentCorpusSha256);
+ assert.equal(fast.r3LedgerSha256,full.r3LedgerSha256);
+ assert.equal(fast.stateFiles,full.stateFiles);
+ const before=fast.documentCorpusSha256;
+ const old=fs.statSync(f.file);
+ fs.writeFileSync(f.file,'fixture changed!');
+ fs.utimesSync(f.file,old.atime,old.mtime);
+ const changed=inspectEarningsReferenceCorpusState(f);
+ assert.notEqual(changed.documentCorpusSha256,before,'ctime/inode/size metadata must invalidate the cached corpus identity');
+});
