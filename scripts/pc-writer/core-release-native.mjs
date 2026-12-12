@@ -117,11 +117,12 @@ export function buildLegacyCoreInvocationReceipt(input={}){
   const {
    source,runId,childExitCode,childPid,parentPid,parentCreatedAtMs,
    parentExecutable,parentCommandLine,startedAtMs,finishedAtMs,
-   headBefore,headAfter,worktreeCleanBefore,worktreeCleanAfter,completion,completionFileSha256,
-   previousCompletionFileSha256,
+   headBefore,headAfter,worktreeCleanBefore,worktreeCleanAfter,configSha256,configStable,
+   completion,completionFileSha256,previousCompletionFileSha256,
   }=input;
   need(/^[a-f0-9]{40}$/.test(source??'')&&headBefore===source&&headAfter===source&&
    worktreeCleanBefore===true&&worktreeCleanAfter===true,'LEGACY_CORE_SOURCE_NOT_STABLE');
+  need(CORE_SHA256.test(configSha256??'')&&configStable===true,'LEGACY_CORE_CONFIG_NOT_STABLE');
   need(CORE_UUID.test(runId??''),'LEGACY_CORE_RUN_ID_INVALID');
   need(childExitCode===0,'LEGACY_CORE_CHILD_NOT_SUCCESS');
   need(Number.isSafeInteger(childPid)&&childPid>0&&Number.isSafeInteger(parentPid)&&parentPid>0&&
@@ -153,6 +154,7 @@ export function buildLegacyCoreInvocationReceipt(input={}){
    source,
    runId,
    worktreeClean:true,
+   configSha256,
    coreCycleId:completion.coreCycleId,
    parentPid,
    parentCreatedAtMs,
@@ -183,12 +185,15 @@ export function cycleOwnerAlive(record){
 export async function runNativeCoreEntry(){
  need(process.platform==='win32'&&equal(self,ENTRY)&&equal(process.execPath,NODE)&&process.argv.slice(2).join(' ')==='--publish','CORE_RELEASE_FIXED_ENTRY_STOP');
  assertNativeRootAcl();
- const cfg=json(HOME+'/config.json');need(cfg.enabled===true&&cfg.collectionTarget==='pc','CORE_RELEASE_LIVE_DISABLED');
+ const configBytes=fs.readFileSync(fixedFile(HOME+'/config.json',HOME));
+ const cfg=JSON.parse(configBytes.toString('utf8'));
+ need(cfg.enabled===true&&cfg.collectionTarget==='pc','CORE_RELEASE_LIVE_DISABLED');
  if(!cfg.coreRelease){
   const root=PROJECTS+'/zgmini-earnings-history-pc-release';
   const rootStat=fs.lstatSync(root);
   need(rootStat.isDirectory()&&!rootStat.isSymbolicLink()&&equal(fs.realpathSync.native(root),root),'CORE_RELEASE_LEGACY_ROOT_STOP');
   const headBefore=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();
+  const configSha256=digest(configBytes);
   const worktreeCleanBefore=execFileSync('git',['status','--porcelain','--untracked-files=no'],{cwd:root,encoding:'utf8',windowsHide:true}).trim()==='';
   need(headBefore===cfg.source&&worktreeCleanBefore,'CORE_RELEASE_LEGACY_SOURCE_STOP');
   const parent=me(nativeProcesses(),process.pid);
@@ -212,12 +217,16 @@ export async function runNativeCoreEntry(){
      const completion=JSON.parse(bytes.toString('utf8'));
      const headAfter=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();
      const worktreeCleanAfter=execFileSync('git',['status','--porcelain','--untracked-files=no'],{cwd:root,encoding:'utf8',windowsHide:true}).trim()==='';
+     const configAfterBytes=fs.readFileSync(fixedFile(HOME+'/config.json',HOME));
+     const configAfter=JSON.parse(configAfterBytes.toString('utf8'));
+     const configStable=digest(configAfterBytes)===configSha256&&configAfter.enabled===true&&
+      configAfter.collectionTarget==='pc'&&configAfter.source===cfg.source&&!configAfter.coreRelease;
      legacyInvocation=buildLegacyCoreInvocationReceipt({
       source:cfg.source,runId,childExitCode:r.status,childPid:r.pid,
       parentPid:process.pid,parentCreatedAtMs:Date.parse(parent.created),
       parentExecutable:parent.ExecutablePath,parentCommandLine:parent.CommandLine,
       startedAtMs,finishedAtMs,headBefore,headAfter,
-      worktreeCleanBefore,worktreeCleanAfter,completion,
+      worktreeCleanBefore,worktreeCleanAfter,configSha256,configStable,completion,
       completionFileSha256:digest(bytes),previousCompletionFileSha256,
      });
     }
