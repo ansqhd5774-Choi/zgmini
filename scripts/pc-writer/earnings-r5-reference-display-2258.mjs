@@ -2,11 +2,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {readVerifiedEarningsReferenceCache} from './earnings-r5-reference-cache-store.mjs';
-import {referenceCacheDirectory2258} from './earnings-r5-reference-cycle-2258.mjs';
 import {inspectReferenceConsumerInput2258} from './earnings-r5-reference-refresh-2258.mjs';
 import {mergeEarningsReferenceDisplay,EARNINGS_REFERENCE_MODE} from '../../lib/market-score/earnings-e1-r5-reference-history.mjs';
 import {verifiedEconomicEarningsScore,verifiedEconomicEarningsReferenceChart} from '../../lib/economic-earnings-stored-display-r4.mjs';
 import {sameVerifiedLineage} from './market-snapshot-comparisons.mjs';
+const referenceCacheDirectory2258=base=>path.join(base,'earnings-reference-2258');
 const validDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
 const validScore=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=100;
 const storedAtMatches=(value,date)=>Number.isSafeInteger(value)&&value>=946684800000&&new Date(value).toISOString().slice(0,10)===date;
