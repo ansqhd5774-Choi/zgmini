@@ -28,6 +28,8 @@ export async function inspectCensusGrowthHistoryProof(base){
   const forward=await readGrowthR2VerifiedBfsForwardMonth(readonly,{asOf});
   const allChart=await readGrowthR2ChartHistory(readonly,{initializeSchema:false});
   const chart=allChart.filter(r=>['G060','G061','G062'].includes(r.candidateId)&&r.provider==='Census BFS Monthly CSV');
+  const growthJobRow=db.prepare("SELECT job,finished_at,status FROM market_collection_jobs_v1 WHERE job='growth'").get()??null;
+  const growthJob=growthJobRow?{job:growthJobRow.job,finishedAt:growthJobRow.finished_at,status:growthJobRow.status}:null;
   const target=new Date(Date.UTC(Number(asOf.slice(0,4)),Number(asOf.slice(5,7))-1-2,1)).toISOString().slice(0,10);
   const requiredStart=new Date(Date.UTC(Number(asOf.slice(0,4)),Number(asOf.slice(5,7))-1-15,1)).toISOString().slice(0,10);
   const coverage=GROWTH_R2_FEATURE_IDS.map(id=>{
@@ -67,6 +69,7 @@ export async function inspectCensusGrowthHistoryProof(base){
    forwardProof:{status:forward.status,latestMonth:forward.latestMonth??null},
    chart:{provider:'Census BFS Monthly CSV',candidateIds:ids,totalRows:chart.length,perId},
    allGrowthChartCoverage:{requiredFeatureCount:GROWTH_R2_FEATURE_IDS.length,target,requiredStart,coverage,missingFeatureIds},
+   growthJob,
    workerBranch:{
     wouldUseBfsSingleGetPath:missingFeatureIds.length===0&&forward.status==='VERIFIED_STORED_FORWARD'&&perId.some(x=>(x.latestMonth??'')<forward.latestMonth),
     wouldUseFullGrowthChartCollector:missingFeatureIds.length>0
