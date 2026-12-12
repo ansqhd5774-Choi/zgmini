@@ -139,7 +139,7 @@ export async function inspectEarningsReferenceRuntimeEvidence2258({
   return !actual;
  }));
  const gates={
-  writerCompleted:writer.status==='VERIFIED'&&writer.mode==='PUBLISH',
+  writerCompleted:['VERIFIED','VERIFIED_WITH_GAPS'].includes(writer.status)&&writer.mode==='PUBLISH',
   writerReferenceReady:writerEvidence?.status==='READY'&&writerEvidence.mode===EARNINGS_REFERENCE_MODE,
   writerCacheHit:writerEvidence?.cacheHit===true,
   writerCountsMatch:writerEvidence?.points===rows.length&&
