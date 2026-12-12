@@ -476,10 +476,11 @@ try{
    report.companySubmissions=await publishCompanySubmissionsCycle({base,remote,coreDb:config.core,now});
    report.ionqSubmissions=report.companySubmissions.find(x=>x.securityKey==='NYSE|IONQ')?.publication??{status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',providerCalls:0,d1Writes:null};
   }catch{report.ionqSubmissions={status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',providerCalls:0,d1Writes:null};}
-  // D248: independent directory output; no candidate-only publication authority.
+  // #1883: authorized retained-only publication. IONQ collection stays unchanged.
   await attemptOutput(report,'company-directory-publication',async()=>{
-   const {publishCompanyDirectoryCycle}=await import('./company-submissions-core-bridge.mjs');
-   report.companyDirectory=await publishCompanyDirectoryCycle({base,remote,coreDb:config.core,now});
+   const {publishNativeCompanySecRetained}=await import('./company-sec-retained-native-publication.mjs');
+   report.companySecRetained=await publishNativeCompanySecRetained({base,remote,coreDb:config.core,now,enabled:true});
+   report.companyDirectory=report.companySecRetained.directory;
   });
   // Reuse the existing public snapshot table; publish only the bounded display score.
   await attemptOutput(report,'rate-sentiment-publication',async()=>{report.rateSentiment.publication=(await publishPublicRateSentiment(remote,config.core,rateSentiment)).status;});
@@ -584,7 +585,7 @@ try{
  report.status=report.failures?.length?(publish?'VERIFIED_WITH_GAPS':'DRY_RUN_PARTIAL'):publish?'VERIFIED':'DRY_RUN_PASS';
  if(report.failures?.length)process.exitCode=1;
 }catch(error){report.status='FAILED';report.error=/^[A-Z0-9_]+$/.test(error.message??'')?error.message:error.code??'LOCAL_WRITER_FAILED';process.exitCode=1;}
-finally{globalThis.fetch=originalFetch;console.warn=originalWarn;hook.deregister();core.close();history.close();try{const {preserveRpoRotation}=await import('./company-rpo-native-publication-r2.mjs');preserveRpoRotation(base,report);}catch{report.companyRpoRotationStatus='PRESERVATION_UNVERIFIED';}save(path.join(base,'local-writer-last-run.json'),report);if(publish){appendPublicationEvent(base,{at:report.at,source,status:report.status,error:report.error??null,recovery:report.recovery?.outcome??null});try{updateDataAlert(base,{key:'publication',failed:report.status!=='VERIFIED'});}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}}console.log(JSON.stringify(report));}
+finally{globalThis.fetch=originalFetch;console.warn=originalWarn;hook.deregister();core.close();history.close();try{const {preserveRpoRotation}=await import('./company-rpo-native-publication-r2.mjs');preserveRpoRotation(base,report);}catch{report.companyRpoRotationStatus='PRESERVATION_UNVERIFIED';}try{const {preserveSecPublicationRotation}=await import('./company-sec-retained-native-publication.mjs');preserveSecPublicationRotation(base,report);}catch{report.companySecRotationStatus='PRESERVATION_UNVERIFIED';}save(path.join(base,'local-writer-last-run.json'),report);if(publish){appendPublicationEvent(base,{at:report.at,source,status:report.status,error:report.error??null,recovery:report.recovery?.outcome??null});try{updateDataAlert(base,{key:'publication',failed:report.status!=='VERIFIED'});}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}}console.log(JSON.stringify(report));}
 
 
 }
