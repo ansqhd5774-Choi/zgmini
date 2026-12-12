@@ -16,8 +16,8 @@ const keys=['S1','S2','S3','S4','S5','S7','S8','S9','S10'];
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 function sicInfo(sub){const sic=Number(String(sub?.sic??'').replace(/\D/g,''));if(!Number.isInteger(sic)||sic<=0)return {sic:null,financial:null,sectorId:null};if(sic>=100&&sic<=999)return {sic,financial:false,sectorId:'A'};if(sic<=1499)return {sic,financial:false,sectorId:'B'};if(sic<=1799)return {sic,financial:false,sectorId:'C'};if(sic<=3999)return {sic,financial:false,sectorId:'D'};if(sic<=4999)return {sic,financial:false,sectorId:'E'};if(sic<=5199)return {sic,financial:false,sectorId:'F'};if(sic<=5999)return {sic,financial:false,sectorId:'G'};if(sic<=6799)return {sic,financial:true,sectorId:'H'};if(sic<=8999)return {sic,financial:false,sectorId:'I'};return {sic,financial:null,sectorId:null};}
 
-export async function inspectEarningsReference2258({base,dates=[],reuseBls=false,reuseSec=false,reuseGuidance=false}={}){
- if(!base||!Array.isArray(dates)||dates.length>400||!dates.every(day))throw Error('RESEARCH_ARGUMENT_INVALID');
+export async function inspectEarningsReference2258({base,dates=[],reuseBls=false,reuseSec=false,reuseGuidance=false,batchSize=12}={}){
+ if(!base||!Array.isArray(dates)||dates.length>400||!Number.isInteger(batchSize)||batchSize<1||batchSize>400||!dates.every(day))throw Error('RESEARCH_ARGUMENT_INVALID');
  const candidate=read(path.join(base,'local-earnings-e1-r5-production-candidate.json'));
  const asOf=candidate.asOfDate;
  if(!day(asOf)||dates.some(d=>d>=asOf))throw Error('REFERENCE_DATE_INVALID');
@@ -28,13 +28,6 @@ export async function inspectEarningsReference2258({base,dates=[],reuseBls=false
  const currentCfo=currentCfoRevision(read(path.join(cfo,'releases.json')),asOf+'T23:59:59Z')??grid.at(-1);
  const historical=grid.filter(x=>periodOrdinal(x.period)<periodOrdinal(currentCfo.period));
  const evalDates=[...new Set([...historical.map(x=>x.date),...dates,asOf])].sort();
- const rows=new Map(evalDates.map(d=>[d,[]]));
- for(const member of universe.members){
-  const name='CIK'+String(member.cik).padStart(10,'0')+'.json';
-  const facts=safe(path.join(incoming,'companyfacts',name)),sub=safe(path.join(incoming,'submissions',name)),sic=sicInfo(sub);
-  const context=reuseSec?prepareFiscalIssuer2258(facts):null;
-  for(const d of evalDates){const opts={companyFacts:facts,cik:member.cik,asOf:d,isFinancial:sic.financial,sectorId:sic.sectorId};rows.get(d).push({... (reuseSec?buildPreparedFiscalIssuer2258(context,opts):buildFiscalSecIssuerInputs(opts)),...sic});}
- }
  const txt=n=>fs.readFileSync(path.join(incoming,n),'utf8');
  const bea=parseBeaA051rcQuarterlyWorkbook(fs.readFileSync(path.join(incoming,'bea-section1-all.xlsx')),{asOf});
  const ulc=validateBlsUnitLaborCostSource({seriesText:txt('pr.series'),measureText:txt('pr.measure'),durationText:txt('pr.duration'),dataText:txt('pr.data.0.Current')});
@@ -45,12 +38,22 @@ export async function inspectEarningsReference2258({base,dates=[],reuseBls=false
  const inputCandidates=reuseBls?collectBlsSatelliteInputCandidates(input):null;
  const outputObservations=reuseBls?parseBlsPpiOutputData(output,{series:pc.series}).series:null;
  const baseRows=new Map(),costCache=new Map();
- for(const d of evalDates){
+ for(let offset=0;offset<evalDates.length;offset+=batchSize){
+ const batchDates=evalDates.slice(offset,offset+batchSize);
+ const rows=new Map(batchDates.map(d=>[d,[]]));
+ for(const member of universe.members){
+  const name='CIK'+String(member.cik).padStart(10,'0')+'.json';
+  const facts=safe(path.join(incoming,'companyfacts',name)),sub=safe(path.join(incoming,'submissions',name)),sic=sicInfo(sub);
+  const context=reuseSec?prepareFiscalIssuer2258(facts):null;
+  for(const d of batchDates){const opts={companyFacts:facts,cik:member.cik,asOf:d,isFinancial:sic.financial,sectorId:sic.sectorId};rows.get(d).push({... (reuseSec?buildPreparedFiscalIssuer2258(context,opts):buildFiscalSecIssuerInputs(opts)),...sic});}
+ }
+ for(const d of batchDates){
   const month=d.slice(0,7)+'-01';
   if(!costCache.has(month))costCache.set(month,{input:(reuseBls?selectBlsSatelliteInputCandidates(inputCandidates,{asOf:d}):parseBlsSatelliteInputWorkbook(input,{asOf:d})).series,output:(reuseBls?selectBlsPpiOutputObservations(outputObservations,{asOfMonth:month}):parseBlsPpiOutputData(output,{series:pc.series,asOfMonth:month})).series});
   const cost=costCache.get(month),issuerRows=rows.get(d),s10=buildS10CostPressureCoverage({issuerRows,approvedMapping:mapping,inputSeries:cost.input,outputSeries:cost.output});
   const v=buildEarningsE1R5RawActual({issuerRows,s10Raw:s10.raw,s10Coverage:s10.revenueCoverage});
   baseRows.set(d,Object.fromEntries(keys.map(k=>[k,v.components?.[k]?.raw??null])));
+ }
  }
  const cp=read(path.join(sec,'checkpoint.json'));
  const guidanceContext=reuseGuidance?prepareGuidanceReuse2258(sec):null;
