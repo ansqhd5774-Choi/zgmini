@@ -40,14 +40,14 @@ function readLocalJson(base,name,{fileSystem=fs,maxBytes=32*1024*1024}={}){
 function readLocalJsonExact(file,name,{fileSystem=fs,maxBytes=32*1024*1024}={}){
  if(typeof file!=='string'||!file)throw Error('EARNINGS_SAVED_EVIDENCE_FILE_PATH_INVALID');
  const suffix=('/pc-writer/'+name).toLowerCase();
- const normalized=file.replace(/\\\\/g,'/').toLowerCase();
+ const normalized=file.replace(/\\/g,'/').toLowerCase();
  if(!normalized.endsWith(suffix))throw Error('EARNINGS_SAVED_EVIDENCE_FILE_PATH_UNEXPECTED');
  const st=fileSystem.lstatSync(file);
  if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||
   !Number.isSafeInteger(st.size)||st.size<2||st.size>maxBytes)
   throw Error('EARNINGS_SAVED_EVIDENCE_FILE_UNSAFE');
  const real=fileSystem.realpathSync.native(file);
- const realNormalized=real.replace(/\\\\/g,'/').toLowerCase();
+ const realNormalized=real.replace(/\\/g,'/').toLowerCase();
  if(!realNormalized.endsWith(suffix))throw Error('EARNINGS_SAVED_EVIDENCE_PATH_ESCAPE');
  const bytes=fileSystem.readFileSync(real);
  if(bytes.length!==st.size)throw Error('EARNINGS_SAVED_EVIDENCE_FILE_CHANGED');
