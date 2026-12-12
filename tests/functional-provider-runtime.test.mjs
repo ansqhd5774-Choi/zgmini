@@ -111,3 +111,50 @@ test('R4 exact market job coordinate survives long reporting delay and excludes 
   assert.deepEqual(roles([stored]),['api.census.gov']);
  }finally{fs.rmSync(home,{recursive:true,force:true});}
 });
+
+const NASS_CLOCK_AUXILIARY_HOST='data.nass.usda.gov';
+
+test('USDA NASS official clock auxiliary host does not invalidate inventory or widen provider roster',()=>{
+ const baseline=build({tasks,now});
+ const observed=build({
+  tasks,
+  observedHosts:[NASS_CLOCK_AUXILIARY_HOST],
+  now
+ });
+ assert.equal(observed.inventoryComplete,true);
+ assert.deepEqual(observed.scope.unknownHosts,[]);
+ assert.deepEqual(observed.roster,baseline.roster);
+ const baselineCounts=summarizeFunctionalProviders({...baseline,now});
+ const observedCounts=summarizeFunctionalProviders({...observed,now});
+ assert.deepEqual(observedCounts.api,baselineCounts.api);
+ assert.deepEqual(observedCounts.http,baselineCounts.http);
+ assert.deepEqual(observedCounts.rows,baselineCounts.rows);
+});
+
+test('USDA NASS auxiliary host exemption does not permit any other unknown observed host',()=>{
+ const observed=build({
+  tasks,
+  observedHosts:[NASS_CLOCK_AUXILIARY_HOST,'unknown.example'],
+  now
+ });
+ assert.equal(observed.inventoryComplete,false);
+ assert.deepEqual(observed.scope.unknownHosts,['unknown.example']);
+});
+
+test('USDA NASS auxiliary host in a recent collection event is not treated as an unknown host',()=>{
+ const event={
+  at:new Date(now-1000).toISOString(),
+  job:'release-calendar',
+  status:'COMPLETE',
+  providers:{
+   [NASS_CLOCK_AUXILIARY_HOST]:{requests:1,statuses:{200:1}}
+  }
+ };
+ const observed=build({tasks,events:[event],now});
+ assert.equal(observed.inventoryComplete,true);
+ assert.deepEqual(observed.scope.unknownHosts,[]);
+ assert.deepEqual(
+  observed.roster.map(row=>row.host+'|'+row.method),
+  build({tasks,now}).roster.map(row=>row.host+'|'+row.method)
+ );
+});
