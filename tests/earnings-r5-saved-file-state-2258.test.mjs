@@ -58,3 +58,19 @@ test('invalid base arguments fail closed',()=>{
  assert.equal(r.status,'STATE_UNKNOWN');
  assert.equal(r.code,'EARNINGS_SAVED_EVIDENCE_BASE_INVALID');
 });
+
+test('per-file checks work with exact read grants and no base directory access',t=>{
+ const f=fixture(t);
+ const pc=path.join(f.base,'pc-writer');
+ fs.mkdirSync(pc);
+ const writerFile=path.join(pc,'local-writer-last-run.json');
+ const marketFile=path.join(pc,'local-market-result.json');
+ f.write('local-writer-last-run.json',{status:'VERIFIED'});
+ f.write('local-market-result.json',{status:'SUCCESS'});
+ fs.copyFileSync(path.join(f.base,'local-writer-last-run.json'),writerFile);
+ fs.copyFileSync(path.join(f.base,'local-market-result.json'),marketFile);
+ const r=inspectEarningsSavedFileState2258({writerFile,marketFile});
+ assert.equal(r.status,'READY');
+ assert.equal(r.files.writer.status,'READY');
+ assert.equal(r.files.market.status,'READY');
+});
