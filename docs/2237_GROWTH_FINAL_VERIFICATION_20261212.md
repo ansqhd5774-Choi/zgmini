@@ -67,3 +67,25 @@
 기존 완료 목표의 최종 종단 조건(SQLite/D1/API 원문 일치, 실제 화면 표시, 24개 지표, 실제·참조 이력 구분, 5개 기간 비교, 운영 무쓰기)을 모두 확인했다.
 
 **#2237 최종 진행률: 100% · 완료.**
+
+
+## 6. 이슈·PR 종료 원장 — 2026-12-12
+
+### zgmini 저장소
+- [#2237](https://github.com/ansqhd5774-Choi/zgmini/issues/2237): 완료 100%, `completed`로 종료.
+- [PR #2243](https://github.com/ansqhd5774-Choi/zgmini/pull/2243): 기능 구현 병합, merge `393ccd3e4e5ce09db93c2dd4b105e3250fc1fe8a`.
+- [PR #2252](https://github.com/ansqhd5774-Choi/zgmini/pull/2252): Native dependency closure 수정 병합, merge `70555059ea63405c08d8ddafe1bb29c80e524aba`.
+- [PR #2273](https://github.com/ansqhd5774-Choi/zgmini/pull/2273): 본 최종 검증 원장 병합, merge `0fe5184ae89e569dff12aef6a694bc8168e12d69`.
+
+### PC-Control 저장소
+- [#6937](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6937): 초기 Growth D1/API probe 설계 중복 요청. 후속 구현·실행 #6966/#6995 및 PR #6969/#6993이 동일 범위를 완료했으므로, 대체 근거를 댓글로 보존하고 `duplicate`로 종료.
+- [#6966](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6966): Growth 전용 A probe 구현 완료·종료.
+- [PR #6969](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6969): A probe 구현 병합, merge `f98d92d17639423d415ca179701ff79964e4ddf3`.
+- [PR #6993](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6993): public/local projection parity 수정 병합, merge `f65025120d219784031c80402417ce721b483ca2`.
+- [#6995](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6995): 최종 A-grade 실행 `48973571959`, `PASS / GROWTH_D1_API_LOCAL_PUBLIC_PROJECTION_MATCHED`, 17/17 checks, 완료·종료.
+
+### 범위 및 잔여 항목
+- 관련 기능·문서 PR 5건(#2243, #2252, #2273, PC-Control #6969, #6993)은 모두 병합·종료. 관련 구현·실행 이슈 #6966/#6995 종료, 중복 설계 이슈 #6937 종료. 미해결 관련 PR 0건, 미해결 직접 관련 PC-Control 이슈 0건.
+- 기존 `fix/growth-score-history-20261211` 브랜치는 Main과 분기되어 있고 비교 결과 유일한 미병합 경로는 진행 원장 문서 `docs/2237_INFLATION_CONSUMPTION_CHART_COMPARISON_20261211.md` 1개다. 해당 파일은 별도 조사 기록이며 #2237의 최종 완료 원장에 합치거나 코드와 함께 병합하지 않았다. 브랜치는 증거 이력 보존을 위해 삭제·reset·강제 동기화하지 않는다.
+- #1883(주식 페이지) 및 #2028(공통 차트 설계)은 별도 진행 범위이므로 변경하지 않았다.
+- 본 종료 정리에서 애플리케이션, 산식·가중치, Writer, SQLite/D1 데이터, 배포, Runner/Workflow 변경은 없었다.
