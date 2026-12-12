@@ -1,9 +1,10 @@
 export function createCompanyRpoRuntimeBudget({
  clock=()=>process.uptime()*1000,
+ writerStartedMs=0,
  maxElapsedMs=120000,
  maxItems=20,
  maxWriterAgeMs=1200000,
- reservePerItemMs=300000
+ reservePerItemMs=800000
 }={}){
  for(const value of [
   maxElapsedMs,maxItems,
@@ -15,7 +16,8 @@ export function createCompanyRpoRuntimeBudget({
 
  const started=clock();
 
- if(!Number.isFinite(started)||started<0)
+ if(!Number.isFinite(writerStartedMs)||writerStartedMs<0||
+    !Number.isFinite(started)||started<writerStartedMs)
   throw Error('RPO_CLOCK_INVALID');
 
  let admitted=0;
@@ -36,8 +38,9 @@ export function createCompanyRpoRuntimeBudget({
    if(elapsed>=maxElapsedMs)
     return 'LANE_TIME_LIMIT';
 
-   // Compare elapsed writer age, not process.uptime()'s absolute value.
-   if(elapsed+reservePerItemMs>maxWriterAgeMs)
+   // run-local is a dedicated process; its monotonic uptime starts at zero.
+   const writerAge=current-writerStartedMs;
+   if(writerAge+reservePerItemMs>maxWriterAgeMs)
     return 'WRITER_TIME_RESERVE';
 
    admitted++;

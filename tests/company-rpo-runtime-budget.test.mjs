@@ -2,22 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCompanyRpoRuntimeBudget} from '../scripts/pc-writer/company-rpo-runtime-budget.mjs';
 
-test('RPO budget admits work when process uptime exceeds the writer-age limit',()=>{
+test('RPO budget rejects work when dedicated writer uptime exceeds the limit',()=>{
  let now=10_000_000;
  const budget=createCompanyRpoRuntimeBudget({clock:()=>now});
- assert.equal(budget.admit(),null);
- assert.equal(budget.snapshot().admitted,1);
+ assert.equal(budget.admit(),'WRITER_TIME_RESERVE');
+ assert.equal(budget.snapshot().admitted,0);
 });
 
-test('RPO writer reserve is measured from this lane start',()=>{
- let now=5_000_000;
+test('RPO writer reserve includes time before lane start',()=>{
+ let now=5_100_000;
  const budget=createCompanyRpoRuntimeBudget({
-  clock:()=>now,
+  clock:()=>now,writerStartedMs:5_000_000,
   maxElapsedMs:2_000_000,
   maxWriterAgeMs:1_000_000,
   reservePerItemMs:300_000
  });
- now+=700_000;
+ now+=600_000;
  assert.equal(budget.admit(),null);
  now+=1;
  assert.equal(budget.admit(),'WRITER_TIME_RESERVE');
@@ -48,4 +48,13 @@ test('RPO budget fails closed when the monotonic clock moves backwards',()=>{
  const budget=createCompanyRpoRuntimeBudget({clock:()=>now});
  now=999;
  assert.equal(budget.admit(),'CLOCK_INVALID');
+});
+
+test('RPO default reserve includes retry and credential refresh allowance',()=>{
+ let now=400_000;
+ const budget=createCompanyRpoRuntimeBudget({clock:()=>now});
+ assert.equal(budget.snapshot().reservePerItemMs,800_000);
+ assert.equal(budget.admit(),null);
+ now++;
+ assert.equal(budget.admit(),'WRITER_TIME_RESERVE');
 });
