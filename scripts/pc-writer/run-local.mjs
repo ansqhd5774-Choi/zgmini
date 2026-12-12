@@ -149,6 +149,13 @@ try{
  }
  attachStoredDomainScoreComparisons(body,storedHistory);
  attachStoredEarningsFactorTrends(body,storedHistory);
+ // Read-only reference cache projection. Missing/stale/busy references never fail the market Writer.
+ try{
+  const {readEarningsReferenceDisplay2258}=await import('./earnings-r5-reference-display-2258.mjs');
+  report.earningsReference=await readEarningsReferenceDisplay2258({base,body,storedHistory});
+ }catch{
+  report.earningsReference={status:'REFERENCE_DISPLAY_UNAVAILABLE',productionWrites:0,publication:false};
+ }
  attachStoredGrowthFactorTrends(body,storedHistory);
  const {attachGrowthDailyHistory}=await import('../../worker/growth-r2-daily-history.mjs');
  attachGrowthDailyHistory(body,storedHistory);
