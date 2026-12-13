@@ -15,7 +15,8 @@ export async function runReferenceCycle2258({base,approved=false,timeoutMs,signa
   const execute=makeExecutor({timeoutMs,signal});
   const result=await refresh({base,directory:referenceCacheDirectory2258(base),admit:async context=>{
    if(signal?.aborted)return false;
-   const allowed=await admit(context);
+   let allowed;
+   try{allowed=await admit(context);}catch{return false;}
    return !signal?.aborted&&allowed===true;
   },execute});
   return report(result.status,{cacheHit:result.cacheHit===true,referencePoints:result.status==='READY'?result.reference?.points?.length??0:0});
