@@ -8,11 +8,11 @@ $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $Node='E:\ZGmini\runtime\node.exe'
 $Repo='ansqhd5774-Choi/zgmini'
-$Pin='306625077a1dfd85d9b2861d6b90e78abe7f4538'
+$Pin='672499108a1be6054d56acf59e31cbfb3342a1dd'
 $Temp=Join-Path $env:TEMP ('ZGMINI-6876-LEGACY-RECEIPT-'+[guid]::NewGuid().ToString('N'))
 $Files=@(
  @{Path='scripts/pc-writer/core-release-native.mjs';Blob='6818d035a51933607551da7498b4ce62e47cb3c5'}
- @{Path='scripts/pc-writer/core-release-native.test.mjs';Blob='b8a88f54edb4a06787afa7dbac91e39b366fa711'}
+ @{Path='scripts/pc-writer/core-release-native.test.mjs';Blob='a28eca6fc6ce0cf27b2423fc3bd4fa4b2d35f6df'}
 )
 $Verified=0
 $Syntax=0
