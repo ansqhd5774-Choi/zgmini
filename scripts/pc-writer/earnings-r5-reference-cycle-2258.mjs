@@ -13,7 +13,11 @@ export async function runReferenceCycle2258({base,approved=false,timeoutMs,signa
  if(signal?.aborted)return report('REFERENCE_CYCLE_ABORTED');
  try{
   const execute=makeExecutor({timeoutMs,signal});
-  const result=await refresh({base,directory:referenceCacheDirectory2258(base),admit:async context=>!signal?.aborted&&await admit(context)===true,execute});
+  const result=await refresh({base,directory:referenceCacheDirectory2258(base),admit:async context=>{
+   if(signal?.aborted)return false;
+   const allowed=await admit(context);
+   return !signal?.aborted&&allowed===true;
+  },execute});
   return report(result.status,{cacheHit:result.cacheHit===true,referencePoints:result.status==='READY'?result.reference?.points?.length??0:0});
  }catch{return report('REFERENCE_CYCLE_FAILED');}
 }
