@@ -77,7 +77,7 @@ function acquireControllerHeavyLease(){
 function writeReceipt(base,value){
  const target=path.join(base,'local-earnings-reference-2258-last-run.json');
  const temp=target+'.'+randomUUID()+'.tmp';
- fs.writeFileSync(temp,JSON.stringify(value)+'\\n',{flag:'wx'});
+ fs.writeFileSync(temp,JSON.stringify(value)+'\n',{flag:'wx'});
  try{fs.renameSync(temp,target);}finally{if(fs.existsSync(temp))fs.unlinkSync(temp);}
 }
 export async function runEarningsReferenceAfterNativeCore2258({

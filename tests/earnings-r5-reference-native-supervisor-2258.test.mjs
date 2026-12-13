@@ -75,9 +75,9 @@ test('insufficient remaining Task budget defers miss',async()=>{
 });
 test('Task and Core completion are rechecked immediately before calculator admission',async()=>{
  const f=fixture({runCycle:async p=>{f.setTask(Buffer.from(taskText+' '));const ok=await p.admit();return {status:ok?'READY':'REFERENCE_REFRESH_DEFERRED',cacheHit:false,referencePoints:0};}});
- let r=await runEarningsReferenceAfterNativeCore2258(f.args);assert.equal(r.admission,'TASK_IDENTITY_CHANGED');
+ let r=await runEarningsReferenceAfterNativeCore2258(f.args);assert.equal(r.admission,'TASK_IDENTITY_CHANGED');assert.equal(f.leaseReleases(),1);
  const g=fixture({runCycle:async p=>{g.setCore(coreReceipt({publicationExit:1}));const ok=await p.admit();return {status:ok?'READY':'REFERENCE_REFRESH_DEFERRED',cacheHit:false,referencePoints:0};}});
- r=await runEarningsReferenceAfterNativeCore2258(g.args);assert.equal(r.admission,'CORE_RECEIPT_CHANGED');
+ r=await runEarningsReferenceAfterNativeCore2258(g.args);assert.equal(r.admission,'CORE_RECEIPT_CHANGED');assert.equal(g.leaseReleases(),1);
 });
 test('verified cache hit bypasses heavy memory admission',async()=>{
  const f=fixture({freeMemoryMiB:()=>0,runCycle:async()=>({status:'READY',cacheHit:true,referencePoints:365})});
@@ -99,4 +99,11 @@ test('lease owner release failure is retained as STATE_UNKNOWN',async()=>{
  const f=fixture({acquireResourceLease:()=>()=>{throw Error('lease owner changed');}});
  const r=await runEarningsReferenceAfterNativeCore2258(f.args);
  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'REFERENCE_HEAVY_LEASE_RELEASE_UNVERIFIED');
+});
+
+test('memory is checked again after acquiring the shared Controller lease',async()=>{
+ const samples=[4096,1535],f=fixture({freeMemoryMiB:()=>samples.shift()??1535});
+ const r=await runEarningsReferenceAfterNativeCore2258(f.args);
+ assert.equal(r.status,'DEFERRED');assert.equal(r.admission,'FREE_MEMORY_BELOW_EXISTING_POLICY');
+ assert.equal(f.calculations(),0);assert.equal(f.leaseReleases(),1);
 });
