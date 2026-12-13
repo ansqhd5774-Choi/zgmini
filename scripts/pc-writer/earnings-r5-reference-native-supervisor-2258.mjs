@@ -56,6 +56,24 @@ function locked(base){
  try{fs.lstatSync(path.join(base,'local-cycle.lock'));return true;}
  catch(e){if(e.code==='ENOENT')return false;throw e;}
 }
+function acquireControllerHeavyLease(){
+ const leasesRoot='E:/ZGmini/automation/pc-control/leases';
+ const leaseDir=path.join(leasesRoot,'heavy'),ownerFile=path.join(leaseDir,'owner.json');
+ fs.mkdirSync(leasesRoot,{recursive:true});
+ try{fs.mkdirSync(leaseDir);}
+ catch(e){if(e.code==='EEXIST')return null;throw e;}
+ const nonce=randomUUID();
+ const owner={pid:process.pid,nonce,at:new Date().toISOString(),bootAt:Date.now()-os.uptime()*1000};
+ try{fs.writeFileSync(ownerFile,JSON.stringify(owner),{flag:'wx'});}
+ catch(error){try{fs.rmdirSync(leaseDir);}catch{}throw error;}
+ let released=false;
+ return ()=>{
+  if(released)throw Error('REFERENCE_HEAVY_LEASE_ALREADY_RELEASED');
+  const saved=JSON.parse(fs.readFileSync(ownerFile,'utf8'));
+  if(saved.nonce!==nonce||saved.pid!==process.pid)throw Error('REFERENCE_HEAVY_LEASE_OWNER_CHANGED');
+  fs.unlinkSync(ownerFile);fs.rmdirSync(leaseDir);released=true;
+ };
+};
 function writeReceipt(base,value){
  const target=path.join(base,'local-earnings-reference-2258-last-run.json');
  const temp=target+'.'+randomUUID()+'.tmp';
@@ -65,7 +83,7 @@ function writeReceipt(base,value){
 export async function runEarningsReferenceAfterNativeCore2258({
  base='E:/ZGmini/data/pc-writer',source,manifestSha256,taskSha256,runId,taskStartedAtMs,
  readTaskBytes=readTask,readCoreReceipt=()=>readCore(base),isCoreLocked=()=>locked(base),
- freeMemoryMiB=()=>Math.floor(os.freemem()/MIB),runCycle=runReferenceCycle2258,
+ freeMemoryMiB=()=>Math.floor(os.freemem()/MIB),acquireResourceLease=acquireControllerHeavyLease,runCycle=runReferenceCycle2258,
  now=Date.now,saveReceipt=writeReceipt,
 }={}){
  const finish=(status,code,extra={})=>{
@@ -76,7 +94,7 @@ export async function runEarningsReferenceAfterNativeCore2258({
   !valid(taskSha256,64)||!uuid(runId)||!Number.isSafeInteger(taskStartedAtMs)||
   taskStartedAtMs<946684800000||typeof readTaskBytes!=='function'||
   typeof readCoreReceipt!=='function'||typeof isCoreLocked!=='function'||
-  typeof freeMemoryMiB!=='function'||typeof runCycle!=='function')
+  typeof freeMemoryMiB!=='function'||typeof acquireResourceLease!=='function'||typeof runCycle!=='function')
   return finish('DEFERRED','REFERENCE_NATIVE_ARGUMENT_INVALID');
  let initialTask,core,policy,deadline;
  try{
@@ -96,25 +114,36 @@ export async function runEarningsReferenceAfterNativeCore2258({
  const initialRemaining=remaining();
  if(initialRemaining<=1000)return finish('DEFERRED','REFERENCE_TASK_BUDGET_EXHAUSTED',{remainingMs:initialRemaining});
  const timeoutMs=Math.max(1,Math.min(2147483647,initialRemaining-1000));
- let admission='CACHE_HIT_OR_NOT_ADMITTED';
+ let admission='CACHE_HIT_OR_NOT_ADMITTED',leaseRelease=null,leaseReleaseFailed=false;
+ const dropLease=()=>{if(!leaseRelease)return true;const release=leaseRelease;leaseRelease=null;try{release();return true;}catch{leaseReleaseFailed=true;return false;}};
  const admit=async()=>{
   try{
    if(remaining()<MISS_ESTIMATE_MS+COMPLETION_RESERVE_MS){admission='TASK_BUDGET_INSUFFICIENT';return false;}
    const free=freeMemoryMiB();
    if(!Number.isFinite(free)||free<MIN_FREE_MIB){admission='FREE_MEMORY_BELOW_EXISTING_POLICY';return false;}
-   if(isCoreLocked()){admission='CORE_LOCK_REAPPEARED';return false;}
+   const release=acquireResourceLease();
+   if(typeof release!=='function'){admission='HEAVY_RESOURCE_LEASE_BUSY';return false;}
+   leaseRelease=release;
+   const freeAfterLease=freeMemoryMiB();
+   if(!Number.isFinite(freeAfterLease)||freeAfterLease<MIN_FREE_MIB){
+    admission='FREE_MEMORY_BELOW_EXISTING_POLICY';dropLease();return false;
+   }
+   if(isCoreLocked()){admission='CORE_LOCK_REAPPEARED';dropLease();return false;}
    const taskAgain=Buffer.from(readTaskBytes());
-   if(!taskAgain.equals(initialTask)||sha(taskAgain)!==taskSha256){admission='TASK_IDENTITY_CHANGED';return false;}
+   if(!taskAgain.equals(initialTask)||sha(taskAgain)!==taskSha256){admission='TASK_IDENTITY_CHANGED';dropLease();return false;}
    const coreAgain=readCoreReceipt();
    if(!validCore(coreAgain,{source,manifestSha256,runId})||coreAgain.coreCycleId!==core.coreCycleId){
-    admission='CORE_RECEIPT_CHANGED';return false;
+    admission='CORE_RECEIPT_CHANGED';dropLease();return false;
    }
    admission='ADMITTED';return true;
-  }catch{admission='ADMISSION_READ_UNVERIFIED';return false;}
+  }catch{admission='ADMISSION_READ_UNVERIFIED';dropLease();return false;}
  };
- let result;
+ let result,cycleFailed=false;
  try{result=await runCycle({base,approved:true,timeoutMs,admit});}
- catch{return finish('FAILED','REFERENCE_CYCLE_THROWN',{admission,remainingMs:initialRemaining});}
+ catch{cycleFailed=true;}
+ if(!dropLease()||leaseReleaseFailed)
+  return finish('STATE_UNKNOWN','REFERENCE_HEAVY_LEASE_RELEASE_UNVERIFIED',{admission,remainingMs:remaining()});
+ if(cycleFailed)return finish('FAILED','REFERENCE_CYCLE_THROWN',{admission,remainingMs:initialRemaining});
  const cacheHit=result?.cacheHit===true;
  if(result?.status==='READY')return finish('READY','REFERENCE_CACHE_READY',{
   cacheHit,referencePoints:Number.isSafeInteger(result.referencePoints)?result.referencePoints:0,

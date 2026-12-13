@@ -17,24 +17,25 @@ const coreReceipt=(patch={})=>({
  ...patch,
 });
 function fixture(patch={}){
- let time=started+1000,task=taskBytes,core=coreReceipt(),lock=false,memory=4096;
+ let time=started+1000,task=taskBytes,core=coreReceipt(),lock=false,memory=4096,heavyBusy=false,leaseReleases=0;
  let calculations=0,admissions=0,writes=[];
  const args={
   base:'fixture',source,manifestSha256,taskSha256,runId,taskStartedAtMs:started,
   readTaskBytes:()=>task,readCoreReceipt:()=>core,isCoreLocked:()=>lock,freeMemoryMiB:()=>memory,
+  acquireResourceLease:()=>heavyBusy?null:()=>{leaseReleases++;},
   now:()=>time,saveReceipt:(_base,r)=>writes.push(r),
   runCycle:async p=>{const allowed=await p.admit();admissions++;if(!allowed)return {status:'REFERENCE_REFRESH_DEFERRED',cacheHit:false,referencePoints:0};calculations++;return {status:'READY',cacheHit:false,referencePoints:365};},
   ...patch,
  };
  return {args,writes,calculations:()=>calculations,admissions:()=>admissions,
-  setTime:v=>time=v,setTask:v=>task=v,setCore:v=>core=v,setLock:v=>lock=v,setMemory:v=>memory=v};
+  setTime:v=>time=v,setTask:v=>task=v,setCore:v=>core=v,setLock:v=>lock=v,setMemory:v=>memory=v,setHeavyBusy:v=>heavyBusy=v,leaseReleases:()=>leaseReleases};
 }
 test('verified successful Core completion admits bounded reference work',async()=>{
  const f=fixture(),r=await runEarningsReferenceAfterNativeCore2258(f.args);
  assert.equal(r.status,'READY');assert.equal(r.admission,'ADMITTED');
  assert.equal(r.referencePoints,365);assert.equal(f.calculations(),1);
  assert.equal(f.writes.length,1);assert.equal(f.writes[0].productionWrites,0);
- assert.equal(f.writes[0].d1Writes,0);
+ assert.equal(f.writes[0].d1Writes,0);assert.equal(f.leaseReleases(),1);
 });
 test('failed publication or incomplete lineage prevents calculation',async()=>{
  const cases=[
@@ -82,4 +83,20 @@ test('verified cache hit bypasses heavy memory admission',async()=>{
  const f=fixture({freeMemoryMiB:()=>0,runCycle:async()=>({status:'READY',cacheHit:true,referencePoints:365})});
  const r=await runEarningsReferenceAfterNativeCore2258(f.args);
  assert.equal(r.status,'READY');assert.equal(r.cacheHit,true);assert.equal(f.admissions(),0);assert.equal(f.calculations(),0);
+});
+
+test('existing Controller heavy resource lease serializes reference misses',async()=>{
+ const f=fixture();f.setHeavyBusy(true);
+ const r=await runEarningsReferenceAfterNativeCore2258(f.args);
+ assert.equal(r.status,'DEFERRED');assert.equal(r.admission,'HEAVY_RESOURCE_LEASE_BUSY');
+ assert.equal(f.calculations(),0);assert.equal(f.leaseReleases(),0);
+});
+test('acquired Controller heavy resource lease is released after calculator result',async()=>{
+ const f=fixture();const r=await runEarningsReferenceAfterNativeCore2258(f.args);
+ assert.equal(r.status,'READY');assert.equal(f.leaseReleases(),1);
+});
+test('lease owner release failure is retained as STATE_UNKNOWN',async()=>{
+ const f=fixture({acquireResourceLease:()=>()=>{throw Error('lease owner changed');}});
+ const r=await runEarningsReferenceAfterNativeCore2258(f.args);
+ assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'REFERENCE_HEAVY_LEASE_RELEASE_UNVERIFIED');
 });
