@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {historicalReleaseTiming,replayHistoricalReleaseTiming} from '../scripts/pc-writer/release-calendar-history-timing.mjs';
+import {parseFomcMonthlyReleaseTimes} from '../lib/release-calendar.mjs';
 import {localDatabase} from '../scripts/pc-writer/local-db.mjs';
 import {publicFeedStore} from '../worker/public-feed-store.mjs';
 
@@ -61,6 +62,55 @@ test('Census archived explicit clock; conflicting and tentative vintages preserv
 });
 
 const fedRaw=(clock='4:15 p.m.',note='')=>({feed_key:'release-calendar:fed_calendar:2026-10',body:JSON.stringify({sourceUrl:'https://www.federalreserve.gov/newsevents/2026-october.htm?view=calendar',text:'<div id="article" class="cal-nojs"><h4>October 2026</h4><div class="cal-nojs__rowTitle"><h4>Statistical Releases</h4></div><div class="col-xs-2"><p>'+clock+'</p></div><div class="col-xs-7"><p>G.5 - Foreign Exchange Rates</p>'+note+'</div><div class="col-xs-3"><p>1, 2</p></div></div>'})});
+const fomcRaw=(clock='2:00 p.m.',pressClock='2:30 p.m.',note='',yearMonth='2025-01',monthName='January',meetingRange='January 28 - 29',meetingDay='29')=>({
+ feed_key:'release-calendar:fed_calendar:'+yearMonth,
+ body:JSON.stringify({
+  sourceUrl:'https://www.federalreserve.gov/newsevents/'+yearMonth.slice(0,4)+'-'+monthName.toLowerCase()+'.htm?view=calendar',
+  text:'<div id="article" class="cal-nojs"><h4>'+monthName+' '+yearMonth.slice(0,4)+'</h4>'+
+   '<div class="cal-nojs__rowTitle"><h4>FOMC Meetings</h4></div>'+
+   '<div class="col-xs-2"><p>'+clock+'</p></div>'+
+   '<div class="col-xs-7"><p>FOMC Meeting</p><p>Two-day meeting, '+meetingRange+' '+note+'</p></div>'+
+   '<div class="col-xs-3"><p>'+meetingDay+'</p></div>'+
+   '<div class="col-xs-2"><p>'+pressClock+'</p></div>'+
+   '<div class="col-xs-7"><p>FOMC Press Conference</p></div>'+
+   '<div class="col-xs-3"><p>'+meetingDay+'</p></div>'+
+   '<div class="col-xs-2"><p>2:00 p.m.</p></div>'+
+   '<div class="col-xs-7"><p>FOMC Minutes</p></div>'+
+   '<div class="col-xs-3"><p>8</p></div></div>'
+ })
+});
+test('FOMC monthly calendar binds only the policy meeting clock, not the press conference',()=>{
+ const raw=fomcRaw();
+ const saved=JSON.parse(raw.body);
+ const events=parseFomcMonthlyReleaseTimes(saved.text,'2025-01',{sourceUrl:saved.sourceUrl});
+ assert.equal(events.length,1);
+ assert.equal(events[0].source,'fed_fomc');
+ assert.equal(events[0].id,'fomc');
+ assert.equal(events[0].date,'2025-01-29');
+ assert.equal(events[0].releaseAt,'2025-01-29T19:00:00.000Z');
+});
+test('FOMC historical replay recovers explicit monthly statement clocks and rejects conflicting or tentative vintages',()=>{
+ const target={source:'fed_fomc',id:'fomc',date:'2025-01-29',title:'FOMC Meeting'};
+ const input={...body,events:[target]};
+ const good=historicalReleaseTiming(input,[fomcRaw()],'2026-12-11');
+ assert.equal(good.updated,1);
+ assert.equal(good.body.events[0].releaseAt,'2025-01-29T19:00:00.000Z');
+ const conflict=historicalReleaseTiming(input,[fomcRaw(),fomcRaw('2:15 p.m.')],'2026-12-11');
+ assert.equal(conflict.updated,0);
+ assert.equal(conflict.conflicts,1);
+ const tentative=historicalReleaseTiming(input,[fomcRaw(),fomcRaw('2:00 p.m.','2:30 p.m.','Publication date for this release is approximate')],'2026-12-11');
+ assert.equal(tentative.updated,0);
+});
+test('FOMC September decision clock follows Eastern daylight-saving conversion',()=>{
+ const raw=fomcRaw('2:00 p.m.','2:30 p.m.','',
+  '2025-09','September','September 16 - 17','17');
+ const saved=JSON.parse(raw.body);
+ const events=parseFomcMonthlyReleaseTimes(saved.text,'2025-09',{
+  sourceUrl:saved.sourceUrl
+ });
+ assert.equal(events[0].date,'2025-09-17');
+ assert.equal(events[0].releaseAt,'2025-09-17T18:00:00.000Z');
+});
 test('Fed monthly clock applies to multiple days in EDT, but tentative vintage blocks replay',()=>{
  const a={source:'fed_calendar',id:'fed-calendar-g-5-foreign-exchange-rates',date:'2026-10-01'};
  const input={...body,events:[a,{...a,date:'2026-10-02'}]};
@@ -161,4 +211,29 @@ test('BLS BED stored official announcement recovers existing forward event only'
  assert.equal(historicalReleaseTiming(result.body,[source],'2026-12-11').updated,0);
  const bad={...source,body:source.body.replace('www.bls.gov','invalid.example')};
  assert.equal(historicalReleaseTiming(input,[bad],'2026-12-11').updated,0);
+});
+
+test('BEA explicit UTC DATE-TIME parameter preserves exact instant and rejects incompatible parameters',()=>{
+ const withParam=p=>{const a=raw();const b=JSON.parse(a.body);b.text=b.text.replace('DTSTART:','DTSTART'+p+':');return {...a,body:JSON.stringify(b)};};
+ const result=historicalReleaseTiming(body,[withParam(';VALUE=DATE-TIME')],'2026-12-10');
+ assert.equal(result.updated,1);
+ assert.equal(result.body.events[0].releaseAt,'2026-12-01T13:30:00.000Z');
+ assert.deepEqual(result.body.events.slice(1),body.events.slice(1));
+ assert.equal(historicalReleaseTiming(result.body,[withParam(';VALUE=DATE-TIME')],'2026-12-10').updated,0);
+ for(const p of [';VALUE=DATE',';TZID=America/New_York',';VALUE=DATE-TIME;TZID=America/New_York'])assert.equal(historicalReleaseTiming(body,[withParam(p)],'2026-12-10').updated,0);
+});
+
+test('NASS archived UTC clocks match existing identities only and never resolve conflicting vintages by guessing',()=>{
+ const url='https://data.nass.usda.gov/data-and-statistics/calendar/release-calendar.ics';
+ const event={source:'usda_nass',id:'usda-nass-crop-production',date:'2026-01-12'};
+ const input={...body,events:[event,{...event,date:'2026-01-13'}]};
+ const raw=(clock='170000Z',origin=url)=>({feed_key:'release-calendar:usda_nass:ics',body:JSON.stringify({sourceUrl:origin,text:['BEGIN:VCALENDAR','BEGIN:VEVENT','SUMMARY:Crop Production','DTSTART:20260112T'+clock,'END:VEVENT','END:VCALENDAR'].join('\r\n')})});
+ const result=historicalReleaseTiming(input,[raw(),raw()],'2026-12-11');
+ assert.equal(result.updated,1);
+ assert.equal(result.body.events[0].releaseAt,'2026-01-12T17:00:00.000Z');
+ assert.deepEqual(result.body.events[1],input.events[1]);
+ assert.equal(historicalReleaseTiming(result.body,[raw()],'2026-12-11').updated,0);
+ assert.equal(historicalReleaseTiming(input,[raw(),raw('180000Z')],'2026-12-11').conflicts,1);
+ assert.equal(historicalReleaseTiming(input,[raw('170000Z','https://invalid.example')],'2026-12-11').updated,0);
+ assert.equal(historicalReleaseTiming(input,[raw()],'2026-01-01').updated,0);
 });

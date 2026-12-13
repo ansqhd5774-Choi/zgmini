@@ -181,3 +181,29 @@ test('consumption R5 failure retains only a fixed group and reason without calcu
   }finally{sqlite.close()}
  }
 });
+
+test('PC earnings override receives existing bounded collector arguments',async()=>{
+ const {store,db,sqlite}=fixture();
+ try{
+  const env={DB:db},asOf=new Date(now).toISOString().slice(0,10);
+  let calls=0,requests=0;
+  const fetchImpl=async(input,init)=>{
+   requests++;
+   assert.equal(input,'https://example.invalid/fixture');
+   assert.ok(init.signal instanceof AbortSignal);
+   return new Response('{}',{status:200});
+  };
+  const result=await runMarketOperationalRefresh({env,store,job:'earnings',now,fetchImpl,
+   collectors:{earnings:async args=>{
+    calls++;
+    assert.equal(args.env,env);
+    assert.equal(args.asOf,asOf);
+    assert.notEqual(args.fetchImpl,fetchImpl);
+    assert.equal((await args.fetchImpl('https://example.invalid/fixture')).status,200);
+    return {status:'FAIL',failureCode:'FIXTURE_STOP'};
+   }},calculate:()=>{throw Error('MUST_NOT_CALCULATE')}});
+  assert.equal(result.status,'SOURCE_FAILED');
+  assert.equal(calls,1);
+  assert.equal(requests,1);
+ }finally{sqlite.close();}
+});

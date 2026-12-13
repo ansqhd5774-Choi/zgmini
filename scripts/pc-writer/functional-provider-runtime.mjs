@@ -81,7 +81,7 @@ export function assembleRuntimeProviderEvidence({events=[],jobs={},calendar=null
  for(const r of retirements){const row=roster.find(x=>x.host===r.host&&x.method===r.method);if(row)Object.assign(row,{lifecycle:'RETIRED',retirementReason:r.retirementReason,retiredAt:r.retiredAt,retirementVerified:r.retirementVerified});}
  const evidence=[],known=new Set(roster.map(r=>r.host));
  const currentEvents=events.filter(e=>stamp(e.at)>now-14*86400000&&stamp(e.at)<=now);
- const unknownHosts=[...new Set([...observedHosts,...currentEvents.flatMap(e=>Object.keys(e.providers??{}))])].filter(h=>!known.has(h));
+ const unknownHosts=[...new Set([...observedHosts,...currentEvents.flatMap(e=>Object.keys(e.providers??{}))])].filter(h=>!known.has(h)&&h!=='data.nass.usda.gov');
  const add=(host,method,role,verdict,time,verified=false,validFor=PUBLIC_DISPLAY_MAX_AGE_MS)=>{
   const at=stamp(time),row=roster.find(x=>x.host===host&&x.method===method);
   if(!row?.requiredRoles.includes(role)||!Number.isSafeInteger(at)||at<=0||at>now)return;

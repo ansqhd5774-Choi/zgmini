@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import CompanyRpo from './company-rpo';
 import SiteHeader from '@/components/site-header';
 import {collectCompanyFilingReferences} from '../../lib/ionq-filing-references.mjs';
 import CompanyOverview,{type SnapshotOverviewMetrics} from './company-overview';
@@ -40,7 +41,7 @@ function overviewFromFiling(storedFields:StoredField[]|undefined,fallback:Compan
  };
 }
 
-export default function CompanyDetail({company,stored=null,history=null,supplemental=null,fallback=null,submissions=null}:{company:{name:string;ticker:string;cik:string};stored?:StoredFiling|null;history?:HistoryData|null;supplemental?:SupplementalData|null;fallback?:CompanyFiling|null;submissions?:readonly {accession:string;filed:string;form:string;url:string}[]|null}){
+export default function CompanyDetail({company,stored=null,history=null,supplemental=null,fallback=null,submissions=null,rpo=null}:{rpo?:unknown;company:{name:string;ticker:string;cik:string};stored?:StoredFiling|null;history?:HistoryData|null;supplemental?:SupplementalData|null;fallback?:CompanyFiling|null;submissions?:readonly {accession:string;filed:string;form:string;url:string}[]|null}){
  // Only a caller-provided company-specific fallback is allowed.
  if(stored&&(stored.cik!==company.cik||stored.ticker!==company.ticker))stored=null;
  if(fallback&&(fallback.cik!==company.cik||fallback.ticker!==company.ticker))fallback=null;
@@ -64,6 +65,7 @@ export default function CompanyDetail({company,stored=null,history=null,suppleme
    </section>)}</div>
   </details>}
   {history&&<CompanyFinancialHistory history={history as unknown as HistoryData} supplemental={supplemental as unknown as SupplementalData|null}/> }
+  <CompanyRpo data={rpo} company={company}/>
   {submissions&&<details className="zg-ionq-submissions">
    <summary>최근 SEC 공시 목록 ({submissions.length}건)</summary>
    <p>SEC에 제출된 최근 공시 목록입니다.</p>

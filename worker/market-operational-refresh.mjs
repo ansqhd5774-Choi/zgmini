@@ -120,7 +120,7 @@ export async function runMarketOperationalRefresh({env,job,store,now=Date.now(),
    growth:()=>collectGrowthR2StoreOnlyR1(args),
    ...collectors,
   };
-  phase='COLLECT';profile('collect-start');const collected=await jobs[selected]();
+  phase='COLLECT';profile('collect-start');const collected=await jobs[selected](args);
   profile('collect-complete');
   const macroReadiness=selected==='macro'?macroCollectionReadiness(collected):null;
   if(macroReadiness&&!macroReadiness.complete){

@@ -106,3 +106,316 @@ test('calendar client accepts only official Fed FOMC, keeps KST 2026 snapshot cl
  assert.equal(`${et.year}-${et.month}-${et.day}`,'2026-10-28');
  assert.equal(`${kst.year}-${kst.month}-${kst.day}`,'2026-10-29');
 });
+
+
+function missingFomcMonthUrl(month){
+ const [year,number]=month.split('-');
+ return RELEASE_SOURCES.fed_calendar.url
+  .replace('{year}',year)
+  .replace('{month}',names[Number(number)-1].toLowerCase());
+}
+
+function historicalFomcMonthlyFixture(month){
+ const year=month.slice(0,4);
+ const name=names[Number(month.slice(5))-1];
+
+ const date=meetingDates[Number(year)]
+  .find(value=>value.startsWith(month));
+
+ if(!date)throw Error('TEST_MONTH_INVALID');
+
+ const day=Number(date.slice(-2));
+
+ const row=(clock,title,days,note='')=>
+  '<div class="col-xs-2"><p>'+clock+'</p></div>'+
+  '<div class="col-xs-7"><p>'+title+'</p>'+note+'</div>'+
+  '<div class="col-xs-3"><p>'+days+'</p></div>';
+
+ return '<div id="article" class="cal-nojs">'+
+  '<h4>'+name+' '+year+'</h4>'+
+  '<div class="cal-nojs__rowTitle">'+
+  '<h4>FOMC Meetings</h4></div>'+
+  row('2:00 p.m.','FOMC Meeting',day,
+   '<p>Two-day meeting, '+name+' '+(day-1)+' - '+day+'</p>')+
+  row('2:30 p.m.','FOMC Press Conference',day)+
+  '<div class="cal-nojs__rowTitle">'+
+  '<h4>Statistical Releases</h4></div>'+
+  row('4:15 p.m.','G.5 - Foreign Exchange Rates','1')+
+  '</div>';
+}
+
+test('FOMC historical month collection is bounded, persisted and replayed',async()=>{
+ const db=localDatabase(':memory:');
+ try{
+  const store=publicFeedStore(db);
+  await store.initialize();
+
+  const now=Date.parse('2026-12-11T12:00:00Z');
+
+  // Reproduce the verified production preimage:
+  // October and December official raw inputs already exist.
+  for(const month of ['2026-10','2026-12']){
+   const sourceUrl=missingFomcMonthUrl(month);
+   const text=historicalFomcMonthlyFixture(month);
+
+   await store.writeInput(
+    'release-calendar:fed_calendar:'+month,
+    {text,sourceUrl},
+    now-1000
+   );
+
+   const saved=await store.readInput(
+    'release-calendar:fed_calendar:'+month
+   );
+
+   assert.equal(saved.body.text,text);
+   assert.equal(saved.body.sourceUrl,sourceUrl);
+  }
+
+
+  const targets=[
+   '2026-01','2026-03','2026-04',
+   '2026-06','2026-07','2026-09'
+  ];
+
+  const urls=new Map(
+   targets.map(month=>[
+    missingFomcMonthUrl(month),month
+   ])
+  );
+
+  const requested=[];
+  let totalCalls=0;
+
+  const fetchImpl=async url=>{
+   totalCalls++;
+
+   if(url===RELEASE_SOURCES.fed_fomc.url){
+    return new Response(officialFixture);
+   }
+
+   if(urls.has(url)){
+    const month=urls.get(url);
+    requested.push(month);
+    return new Response(
+     historicalFomcMonthlyFixture(month)
+    );
+   }
+
+   return new Response('Unavailable',{status:503});
+  };
+
+  const first=await collectReleaseCalendar(
+   db,{now,fetchImpl}
+  );
+
+  assert.equal(first.providerRequests,totalCalls);
+  assert.deepEqual(requested,targets.slice(0,3));
+  assert.equal(first.fomcMonthCollection.providerRequests,3);
+  assert.deepEqual(
+   first.fomcMonthCollection.verified,
+   targets.slice(0,3)
+  );
+
+  let output=(await store.readOutput(
+   'release-calendar'
+  )).body;
+
+  let fomc=output.events.filter(
+   event=>event.source==='fed_fomc'
+  );
+
+  assert.equal(
+   fomc.filter(event=>event.releaseAt).length,5
+  );
+
+  assert.equal(
+   fomc.find(event=>event.date==='2026-01-28').releaseAt,
+   '2026-01-28T19:00:00.000Z'
+  );
+
+  assert.equal(
+   fomc.find(event=>event.date==='2026-04-29').releaseAt,
+   '2026-04-29T18:00:00.000Z'
+  );
+
+  for(const month of targets.slice(0,3)){
+   const saved=await store.readInput(
+    'release-calendar:fed_calendar:'+month
+   );
+   assert.equal(
+    saved.body.sourceUrl,missingFomcMonthUrl(month)
+   );
+  }
+
+  const beforeCache=totalCalls;
+
+  const cached=await collectReleaseCalendar(db,{
+   now:now+60000,fetchImpl
+  });
+
+  assert.equal(cached.status,'CACHED');
+  assert.equal(cached.providerRequests,0);
+  assert.equal(totalCalls,beforeCache);
+
+  const second=await collectReleaseCalendar(db,{
+   now:now+7*3600000,fetchImpl
+  });
+
+  assert.deepEqual(requested,targets);
+
+  assert.deepEqual(
+   second.fomcMonthCollection.verified,
+   targets.slice(3)
+  );
+
+  output=(await store.readOutput(
+   'release-calendar'
+  )).body;
+
+  fomc=output.events.filter(
+   event=>event.source==='fed_fomc'
+  );
+
+  assert.equal(fomc.length,16);
+  assert.equal(
+   fomc.filter(event=>event.releaseAt).length,8
+  );
+
+  assert.ok(
+   fomc.filter(event=>event.date.startsWith('2027-'))
+    .every(event=>!event.releaseAt)
+  );
+
+  const third=await collectReleaseCalendar(db,{
+   now:now+14*3600000,fetchImpl
+  });
+
+  assert.equal(
+   third.fomcMonthCollection.providerRequests,
+   0,
+   JSON.stringify(third.fomcMonthCollection)
+  );
+
+  assert.deepEqual(requested,targets);
+
+ }finally{
+  db.close();
+ }
+});
+
+test('failed FOMC historical months yield to later months during cooldown',async()=>{
+ const db=localDatabase(':memory:');
+
+ try{
+  const store=publicFeedStore(db);
+  await store.initialize();
+
+  const now=Date.parse('2026-12-11T12:00:00Z');
+
+  // Reproduce the verified production preimage:
+  // October and December official raw inputs already exist.
+  for(const month of ['2026-10','2026-12']){
+   const sourceUrl=missingFomcMonthUrl(month);
+   const text=historicalFomcMonthlyFixture(month);
+
+   await store.writeInput(
+    'release-calendar:fed_calendar:'+month,
+    {text,sourceUrl},
+    now-1000
+   );
+
+   const saved=await store.readInput(
+    'release-calendar:fed_calendar:'+month
+   );
+
+   assert.equal(saved.body.text,text);
+   assert.equal(saved.body.sourceUrl,sourceUrl);
+  }
+
+
+  const targets=[
+   '2026-01','2026-03','2026-04',
+   '2026-06','2026-07','2026-09'
+  ];
+
+  const urls=new Map(
+   targets.map(month=>[
+    missingFomcMonthUrl(month),month
+   ])
+  );
+
+  const requested=[];
+
+  const fetchImpl=async url=>{
+   if(url===RELEASE_SOURCES.fed_fomc.url){
+    return new Response(officialFixture);
+   }
+
+   if(urls.has(url)){
+    const month=urls.get(url);
+    requested.push(month);
+
+    if(targets.slice(0,3).includes(month)){
+     return new Response('Unavailable',{status:503});
+    }
+
+    return new Response(
+     historicalFomcMonthlyFixture(month)
+    );
+   }
+
+   return new Response('Unavailable',{status:503});
+  };
+
+  const first=await collectReleaseCalendar(
+   db,{now,fetchImpl}
+  );
+
+  assert.deepEqual(
+   first.fomcMonthCollection.failed,
+   targets.slice(0,3)
+  );
+
+  assert.equal(first.fomcMonthCollection.providerRequests,3);
+
+  const second=await collectReleaseCalendar(db,{
+   now:now+7*3600000,fetchImpl
+  });
+
+  assert.deepEqual(
+   second.fomcMonthCollection.verified,
+   targets.slice(3)
+  );
+
+  assert.deepEqual(requested,targets);
+
+  const third=await collectReleaseCalendar(db,{
+   now:now+14*3600000,fetchImpl
+  });
+
+  assert.equal(
+   third.fomcMonthCollection.providerRequests,
+   0,
+   JSON.stringify(third.fomcMonthCollection)
+  );
+
+  assert.deepEqual(requested,targets);
+
+  const fourth=await collectReleaseCalendar(db,{
+   now:now+25*3600000,fetchImpl
+  });
+
+  assert.deepEqual(
+   fourth.fomcMonthCollection.failed,
+   targets.slice(0,3)
+  );
+
+  assert.deepEqual(
+   requested,[...targets,...targets.slice(0,3)]
+  );
+
+ }finally{
+  db.close();
+ }
+});
