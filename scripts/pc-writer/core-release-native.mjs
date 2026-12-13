@@ -22,6 +22,61 @@ function fixedFile(file,root){
 }
 function hashFile(file){const fd=fs.openSync(file,'r'),h=createHash('sha256'),b=Buffer.allocUnsafe(256*1024);try{for(;;){const n=fs.readSync(fd,b,0,b.length,null);if(!n)break;h.update(b.subarray(0,n));}return h.digest('hex');}finally{fs.closeSync(fd);}}
 const fileStamp=file=>{const s=fs.statSync(file,{bigint:true});return [s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].map(String).join(':');};
+
+/**
+ * Replace only the fixed last-run receipt, rejecting redirected or linked
+ * targets. Stage beside the destination, flush the staged bytes, atomically
+ * rename, then verify the exact bytes and single-link file identity.
+ */
+export function writeFixedCoreLastRunReceipt(home,receipt){
+ const root=path.resolve(home);
+ const rootStat=fs.lstatSync(root);
+ need(rootStat.isDirectory()&&!rootStat.isSymbolicLink()&&equal(fs.realpathSync.native(root),root),
+  'CORE_LAST_RUN_ROOT_IDENTITY_STOP');
+ const target=path.join(root,'local-core-release-last-run.json');
+ need(equal(path.dirname(target),root),'CORE_LAST_RUN_TARGET_PATH_STOP');
+ const bytes=Buffer.from(JSON.stringify(receipt));
+ need(bytes.length>0&&bytes.length<=2_000_000,'CORE_LAST_RUN_RECEIPT_SIZE_STOP');
+ const inspect=file=>{
+  try{
+   const stat=fs.lstatSync(file);
+   need(stat.isFile()&&!stat.isSymbolicLink()&&stat.nlink===1&&equal(fs.realpathSync.native(file),file),
+    'CORE_LAST_RUN_FILE_IDENTITY_STOP');
+   return {stamp:fileStamp(file),dev:String(stat.dev),ino:String(stat.ino)};
+  }catch(e){if(e?.code==='ENOENT')return null;throw e;}
+ };
+ const before=inspect(target);
+ const temp=path.join(root,'.local-core-release-last-run.'+randomUUID()+'.tmp');
+ let fd=null,staged=null;
+ try{
+  fd=fs.openSync(temp,'wx',0o600);
+  fs.writeFileSync(fd,bytes);
+  fs.fsyncSync(fd);
+  const stat=fs.fstatSync(fd);
+  need(stat.isFile()&&stat.nlink===1,'CORE_LAST_RUN_TEMP_IDENTITY_STOP');
+  fs.closeSync(fd);fd=null;
+  staged=inspect(temp);
+  need(staged!==null,'CORE_LAST_RUN_TEMP_MISSING');
+  const current=inspect(target);
+  need((before===null&&current===null)||(before!==null&&current!==null&&before.stamp===current.stamp&&
+   before.dev===current.dev&&before.ino===current.ino),'CORE_LAST_RUN_TARGET_CHANGED');
+  fs.renameSync(temp,target);
+  const after=inspect(target);
+  need(after!==null,'CORE_LAST_RUN_READBACK_MISSING');
+  const readback=fs.readFileSync(target);
+  need(readback.equals(bytes),'CORE_LAST_RUN_READBACK_MISMATCH');
+  return Object.freeze({status:'WRITTEN_VERIFIED',sha256:digest(readback),bytes:readback.length});
+ }finally{
+  if(fd!==null)fs.closeSync(fd);
+  try{
+   const leftover=inspect(temp);
+   if(leftover!==null&&staged!==null&&leftover.stamp===staged.stamp&&leftover.dev===staged.dev&&leftover.ino===staged.ino)
+    fs.unlinkSync(temp);
+  }catch{
+   // Do not delete an object whose identity could not be re-established.
+  }
+ }
+}
 export function readNativeRelease(selector,{verifyFiles=false}={}){
  need(process.platform==='win32'&&/^[a-f0-9]{40}$/.test(selector?.source??'')&&/^[a-f0-9-]{36}$/.test(selector?.requestId??'')&&/^[a-f0-9]{64}$/.test(selector?.manifestSha256??''),'CORE_RELEASE_SELECTOR_STOP');
  const file=HOME+'/writer-b-install-once/'+selector.requestId+'/core-runtime.json';
@@ -100,6 +155,80 @@ export function markPinnedCycleOrigin(origin){
  pendingPin.nativeOriginVerified=true;
  fs.writeFileSync(LOCK,JSON.stringify({...record,nativeOriginVerified:true}));
 }
+
+const LEGACY_CORE_COMPLETE=new Set(['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS']);
+const CORE_UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const CORE_SHA256=/^[a-f0-9]{64}$/;
+function normalizedCommand(value){return String(value??'').replaceAll('"','').replaceAll('\\','/').replace(/\s+/g,' ').trim().toLowerCase();}
+
+/**
+ * Convert the real local-cycle-last-run.json report into a fixed-parent
+ * Legacy execution receipt. This is pure: caller must establish the bytes,
+ * actual spawn PID, fixed parent WMI identity, and pre/post source HEAD.
+ */
+export function buildLegacyCoreInvocationReceipt(input={}){
+ const fail=code=>Object.freeze({status:'UNVERIFIED',code});
+ try{
+  const {
+   source,runId,childExitCode,childPid,parentPid,parentCreatedAtMs,
+   parentExecutable,parentCommandLine,startedAtMs,finishedAtMs,
+   headBefore,headAfter,worktreeCleanBefore,worktreeCleanAfter,configSha256,configStable,
+   completion,completionFileSha256,previousCompletionFileSha256,
+  }=input;
+  need(/^[a-f0-9]{40}$/.test(source??'')&&headBefore===source&&headAfter===source&&
+   worktreeCleanBefore===true&&worktreeCleanAfter===true,'LEGACY_CORE_SOURCE_NOT_STABLE');
+  need(CORE_SHA256.test(configSha256??'')&&configStable===true,'LEGACY_CORE_CONFIG_NOT_STABLE');
+  need(CORE_UUID.test(runId??''),'LEGACY_CORE_RUN_ID_INVALID');
+  need(childExitCode===0,'LEGACY_CORE_CHILD_NOT_SUCCESS');
+  need(Number.isSafeInteger(childPid)&&childPid>0&&Number.isSafeInteger(parentPid)&&parentPid>0&&
+   Number.isSafeInteger(parentCreatedAtMs)&&parentCreatedAtMs>0,'LEGACY_CORE_PROCESS_IDENTITY_INVALID');
+  need(equal(parentExecutable,NODE)&&normalizedCommand(parentCommandLine)===normalizedCommand(NODE+' '+ENTRY+' --publish'),'LEGACY_CORE_FIXED_LAUNCHER_IDENTITY_INVALID');
+  need(Number.isSafeInteger(startedAtMs)&&Number.isSafeInteger(finishedAtMs)&&
+   startedAtMs>=parentCreatedAtMs&&finishedAtMs>=startedAtMs,'LEGACY_CORE_LAUNCH_WINDOW_INVALID');
+  need(CORE_SHA256.test(completionFileSha256??'')&&completionFileSha256!==previousCompletionFileSha256,'LEGACY_CORE_COMPLETION_FILE_NOT_FRESH');
+  need(completion?.lane==='core'&&completion?.status&&LEGACY_CORE_COMPLETE.has(completion.status)&&
+   completion.publicationExit===0&&completion.coreCheckoutSourceSha===source&&
+   CORE_UUID.test(completion.coreCycleId??''),'LEGACY_CORE_COMPLETION_NOT_VERIFIED');
+  need(completion.coreProcessPid===childPid&&completion.coreParentPid===parentPid,'LEGACY_CORE_PARENT_CHILD_MISMATCH');
+  need(completion.coreOriginEvidence==='TASK_ENGINE_WMI_CAPTURED_AT_START'&&
+   completion.coreOriginCode==='CORE_TASK_ENGINE_CAPTURED_AT_START'&&
+   Number.isSafeInteger(completion.coreNodeCreatedAtMs)&&completion.coreNodeCreatedAtMs>0,'LEGACY_CORE_TASK_ORIGIN_UNVERIFIED');
+  const cycleStarted=Date.parse(completion.coreCycleStartedAt),completed=Date.parse(completion.at);
+  need(Number.isFinite(cycleStarted)&&Number.isFinite(completed)&&
+   cycleStarted>=startedAtMs-1000&&completed>=cycleStarted&&completed<=finishedAtMs+1000&&
+   Math.abs(cycleStarted-completion.coreNodeCreatedAtMs)<=30000,'LEGACY_CORE_TIMELINE_INVALID');
+  need(CORE_SHA256.test(completion.coreEntrypointSha256??'')&&
+   completion.coreProofFileSha256&&
+   ['core-cycle-id.mjs','core-origin-runtime.mjs','core-origin-wmi.mjs'].every(name=>
+    CORE_SHA256.test(completion.coreProofFileSha256[name]??'')),'LEGACY_CORE_PRODUCER_MANIFEST_INVALID');
+  const receipt={
+   schema:'ZGMINI_LEGACY_CORE_INVOCATION_V1',
+   status:'CHILD_EXIT_OBSERVED',
+   exitCode:0,
+   taskOriginVerified:true,
+   source,
+   runId,
+   worktreeClean:true,
+   configSha256,
+   coreCycleId:completion.coreCycleId,
+   parentPid,
+   parentCreatedAtMs,
+   childPid,
+   childCreatedAtMs:completion.coreNodeCreatedAtMs,
+   childParentPid:completion.coreParentPid,
+   coreCycleStartedAt:completion.coreCycleStartedAt,
+   completedAt:completion.at,
+   coreStatus:completion.status,
+   collectionExit:Number.isInteger(completion.collectionExit)?completion.collectionExit:null,
+   publicationExit:completion.publicationExit,
+   coreEntrypointSha256:completion.coreEntrypointSha256,
+   coreProofFileSha256:completion.coreProofFileSha256,
+   completionFileSha256,
+   parentCommandLineSha256:digest(Buffer.from(parentCommandLine)),
+  };
+  return Object.freeze({status:'VERIFIED',receipt:Object.freeze(receipt)});
+ }catch(e){return fail(/^[A-Z0-9_]+$/.test(e?.code??'')?e.code:'LEGACY_CORE_INVOCATION_UNVERIFIED');}
+}
 export function cycleOwnerAlive(record){
  if(!record?.coreRelease){try{process.kill(record.pid,0);return true;}catch(e){if(e.code==='ESRCH')return false;throw e;}}
  const rows=nativeProcesses(),owner=rows.find(r=>r.ProcessId===record.pid);
@@ -111,11 +240,66 @@ export function cycleOwnerAlive(record){
 export async function runNativeCoreEntry(){
  need(process.platform==='win32'&&equal(self,ENTRY)&&equal(process.execPath,NODE)&&process.argv.slice(2).join(' ')==='--publish','CORE_RELEASE_FIXED_ENTRY_STOP');
  assertNativeRootAcl();
- const cfg=json(HOME+'/config.json');need(cfg.enabled===true&&cfg.collectionTarget==='pc','CORE_RELEASE_LIVE_DISABLED');
+ const configBytes=fs.readFileSync(fixedFile(HOME+'/config.json',HOME));
+ const cfg=JSON.parse(configBytes.toString('utf8'));
+ need(cfg.enabled===true&&cfg.collectionTarget==='pc','CORE_RELEASE_LIVE_DISABLED');
  if(!cfg.coreRelease){
   const root=PROJECTS+'/zgmini-earnings-history-pc-release';
-  need(execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim()===cfg.source,'CORE_RELEASE_LEGACY_SOURCE_STOP');
-  const r=spawnSync(NODE,[root+'/scripts/pc-writer/local-cycle.mjs','--publish'],{cwd:root,windowsHide:true,stdio:'inherit'});process.exitCode=r.status??1;return;
+  const rootStat=fs.lstatSync(root);
+  need(rootStat.isDirectory()&&!rootStat.isSymbolicLink()&&equal(fs.realpathSync.native(root),root),'CORE_RELEASE_LEGACY_ROOT_STOP');
+  const headBefore=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();
+  const configSha256=digest(configBytes);
+  const worktreeCleanBefore=execFileSync('git',['status','--porcelain','--untracked-files=no'],{cwd:root,encoding:'utf8',windowsHide:true}).trim()==='';
+  need(headBefore===cfg.source&&worktreeCleanBefore,'CORE_RELEASE_LEGACY_SOURCE_STOP');
+  const parent=me(nativeProcesses(),process.pid);
+  const runId=randomUUID(),startedAtMs=Date.now();
+  const completionPath=HOME+'/local-cycle-last-run.json';
+  let previousCompletionFileSha256=null;
+  if(fs.existsSync(completionPath)){
+   const prior=fs.readFileSync(fixedFile(completionPath,HOME));
+   need(prior.length>0&&prior.length<=2_000_000,'CORE_RELEASE_LEGACY_PRIOR_REPORT_INVALID');
+   previousCompletionFileSha256=digest(prior);
+  }
+  const r=spawnSync(NODE,[root+'/scripts/pc-writer/local-cycle.mjs','--publish'],{
+   cwd:root,windowsHide:true,stdio:'inherit',
+  });
+  const finishedAtMs=Date.now();
+  let legacyInvocation={status:'UNVERIFIED',code:'LEGACY_CORE_COMPLETION_UNAVAILABLE'};
+  if(!r.error&&!r.signal&&r.status===0&&Number.isSafeInteger(r.pid)&&r.pid>0){
+   try{
+    const bytes=fs.readFileSync(fixedFile(completionPath,HOME));
+    if(bytes.length>0&&bytes.length<=2_000_000){
+     const completion=JSON.parse(bytes.toString('utf8'));
+     const headAfter=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();
+     const worktreeCleanAfter=execFileSync('git',['status','--porcelain','--untracked-files=no'],{cwd:root,encoding:'utf8',windowsHide:true}).trim()==='';
+     const configAfterBytes=fs.readFileSync(fixedFile(HOME+'/config.json',HOME));
+     const configAfter=JSON.parse(configAfterBytes.toString('utf8'));
+     const configStable=digest(configAfterBytes)===configSha256&&configAfter.enabled===true&&
+      configAfter.collectionTarget==='pc'&&configAfter.source===cfg.source&&!configAfter.coreRelease;
+     legacyInvocation=buildLegacyCoreInvocationReceipt({
+      source:cfg.source,runId,childExitCode:r.status,childPid:r.pid,
+      parentPid:process.pid,parentCreatedAtMs:Date.parse(parent.created),
+      parentExecutable:parent.ExecutablePath,parentCommandLine:parent.CommandLine,
+      startedAtMs,finishedAtMs,headBefore,headAfter,
+      worktreeCleanBefore,worktreeCleanAfter,configSha256,configStable,completion,
+      completionFileSha256:digest(bytes),previousCompletionFileSha256,
+     });
+    }
+   }catch(e){legacyInvocation={status:'UNVERIFIED',code:/^[A-Z0-9_]+$/.test(e?.code??'')?e.code:'LEGACY_CORE_COMPLETION_READ_FAILED'};}
+  }else{
+   legacyInvocation={status:'UNVERIFIED',code:'LEGACY_CORE_CHILD_OUTCOME_UNKNOWN'};
+  }
+  const receipt={
+   at:new Date().toISOString(),source:cfg.source,runId,
+   status:r.status===null?'OUTCOME_UNKNOWN':'CHILD_EXIT_OBSERVED',
+   ...(Number.isInteger(r.status)?{exitCode:r.status}:{code:r.error?.code??'LEGACY_CORE_CHILD_OUTCOME_UNKNOWN'}),
+   legacyInvocation:legacyInvocation.status==='VERIFIED'?legacyInvocation.receipt:null,
+   legacyInvocationStatus:legacyInvocation.status,
+   ...(legacyInvocation.status!=='VERIFIED'?{legacyInvocationCode:legacyInvocation.code}:{}),
+  };
+  writeFixedCoreLastRunReceipt(HOME,receipt);
+  console.log(JSON.stringify(receipt));
+  process.exitCode=r.status??1;return;
  }
  const selector=cfg.coreRelease,m=readNativeRelease(selector,{verifyFiles:true});
  const installed=cfg.coreReleaseInstall?readNativeRelease(cfg.coreReleaseInstall):m;
@@ -132,7 +316,7 @@ export async function runNativeCoreEntry(){
   need(live.enabled===true&&live.collectionTarget==='pc'&&coreConfigIdentity(live)===m.executionConfigSha256,'CORE_RELEASE_LAUNCH_CLAIM_STOP');return true;
  },recordLaunchOutcome:(_claim,outcome)=>{
   const receipt={at:new Date().toISOString(),source:m.source,runId,status:outcome.state,...(Number.isInteger(outcome.exitCode)?{exitCode:outcome.exitCode}:{code:outcome.code})};
-  fs.writeFileSync(HOME+'/local-core-release-last-run.json',JSON.stringify(receipt));console.log(JSON.stringify(receipt));
+  writeFixedCoreLastRunReceipt(HOME,receipt);console.log(JSON.stringify(receipt));
  },reconcileUnverifiedClaim:()=>{throw Error('CORE_RELEASE_CLAIM_RESPONSE_UNKNOWN');}};
  const result=launchPinnedCore({authority,spawn:(node,args,options)=>spawnSync(node,args,{...options,env:childEnv}),runtime:{platform:process.platform,projectsRoot:PROJECTS,nodePath:NODE,execPath:process.execPath}});
  process.exitCode=result.state==='CHILD_EXIT_OBSERVED'?result.exitCode:1;
