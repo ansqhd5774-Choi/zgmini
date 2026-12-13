@@ -116,7 +116,9 @@ test('missing or tampered immutable private source fails closed before projectio
 
 const publisher=fileURLToPath(new URL('../scripts/pc-writer/EARNINGS_BEA_UNIT_PROFIT_R1_ONCE.mjs',import.meta.url));
 function runNativePublisher(pcBase,sourceSha,args){
- return spawnSync(process.execPath,[publisher,...args],{
+ // Pin the subprocess clock to the fixture; production freshness remains unchanged.
+ const clock='data:text/javascript,'+encodeURIComponent(`Date.now=()=>${storedAt+2000}`);
+ return spawnSync(process.execPath,['--import',clock,publisher,...args],{
   encoding:'utf8',timeout:15_000,
   env:{...process.env,ZGMINI_PC_HOME:pcBase,
    ZGMINI_EARNINGS_BEA_UNIT_SOURCE_SHA:sourceSha,

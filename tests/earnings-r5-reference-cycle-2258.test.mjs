@@ -5,7 +5,7 @@ import {runReferenceCycle2258,referenceCacheDirectory2258} from '../scripts/pc-w
 function fixture(){
  let calls=0,executors=0,admissions=0;
  const base=path.resolve('fixture-reference-only');
- const opts={base,approved:true,timeoutMs:1200000,admit:async()=>{admissions++;return true},makeExecutor:options=>{executors++;assert.equal(options.timeoutMs,1200000);return async()=>({status:'FIXTURE'})},refresh:async args=>{calls++;assert.equal(args.directory,path.join(base,'earnings-reference-2258'));assert.equal(await args.admit({}),true);assert.deepEqual(await args.execute({}),{status:'FIXTURE'});return {status:'READY',cacheHit:false,reference:{points:[{}]}}}};
+ const opts={base,approved:true,timeoutMs:1200000,admit:async()=>{admissions++;return true},makeExecutor:options=>{executors++;assert.ok(Number.isSafeInteger(options.timeoutMs)&&options.timeoutMs>0&&options.timeoutMs<=1200000);return async()=>({status:'FIXTURE'})},refresh:async args=>{calls++;assert.equal(args.directory,path.join(base,'earnings-reference-2258'));assert.equal(await args.admit({}),true);assert.deepEqual(await args.execute({}),{status:'FIXTURE'});return {status:'READY',cacheHit:false,reference:{points:[{}]}}}};
  return {opts,calls:()=>calls,executors:()=>executors,admissions:()=>admissions};
 }
 test('unapproved cycle never invokes dependencies',async()=>{const f=fixture();const r=await runReferenceCycle2258({...f.opts,approved:false});assert.equal(r.status,'REFERENCE_CYCLE_NOT_APPROVED');assert.equal(f.calls(),0);assert.equal(f.executors(),0)});
