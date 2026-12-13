@@ -12,8 +12,8 @@ const coreReceipt=(patch={})=>({
  status:'COMPLETE',coreCheckoutSourceSha:source,coreCycleId:cycleId,
  collectionExit:0,publicationExit:0,
  coreReleaseExecution:{schema:'ZGMINI_CORE_RELEASE_EXECUTION_V1',runId,coreRelease:{source,manifestSha256}},
- coreResultLineage:{status:'VERIFIED',coreCycleId,allBusinessDataVerified:true,
-  collection:{coreCycleId,status:'COMPLETE'},writer:{coreCycleId,source,status:'VERIFIED'}},
+ coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,allBusinessDataVerified:true,
+  collection:{coreCycleId:cycleId,status:'COMPLETE'},writer:{coreCycleId:cycleId,source,status:'VERIFIED'}},
  ...patch,
 });
 function fixture(patch={}){
@@ -41,8 +41,8 @@ test('failed publication or incomplete lineage prevents calculation',async()=>{
  const cases=[
   coreReceipt({status:'PUBLICATION_NOT_VERIFIED'}),
   coreReceipt({publicationExit:1}),
-  coreReceipt({coreResultLineage:{status:'VERIFIED',coreCycleId,allBusinessDataVerified:false,
-   collection:{coreCycleId,status:'COMPLETE'},writer:{coreCycleId,source,status:'VERIFIED_WITH_GAPS'}}}),
+  coreReceipt({coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,allBusinessDataVerified:false,
+   collection:{coreCycleId:cycleId,status:'COMPLETE'},writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS'}}}),
   coreReceipt({coreReleaseExecution:{schema:'ZGMINI_NATIVE_CORE_RELEASE_V1',runId,coreRelease:{source,manifestSha256}}}),
  ];
  for(const c of cases){const f=fixture();f.setCore(c);const r=await runEarningsReferenceAfterNativeCore2258(f.args);assert.equal(r.status,'DEFERRED');assert.equal(f.calculations(),0);}
