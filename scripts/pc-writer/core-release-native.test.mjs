@@ -19,7 +19,11 @@ test('fixed Legacy branch verifies immutable checkout identity before and after 
  assert.ok(legacyEntryStart>=0&&legacyEntryEnd>legacyEntryStart);
  assert.match(legacyEntrySource,/git',\['rev-parse','HEAD'\]/);
  assert.match(legacyEntrySource,/headBefore===cfg\.source/);
- assert.match(legacyEntrySource,/headBefore,headAfter,[\s\S]*?worktreeCleanBefore,worktreeCleanAfter,completion/);
+ assert.match(legacyEntrySource,/const headBefore=execFileSync\('git',\['rev-parse','HEAD'\]/);
+ assert.match(legacyEntrySource,/const headAfter=execFileSync\('git',\['rev-parse','HEAD'\]/);
+ assert.match(legacyEntrySource,/const worktreeCleanBefore=/);
+ assert.match(legacyEntrySource,/const worktreeCleanAfter=/);
+ assert.match(legacyEntrySource,/headBefore,headAfter,[\s\S]*?worktreeCleanBefore,worktreeCleanAfter,configSha256,configStable,completion/);
  assert.match(legacyEntrySource,/CORE_RELEASE_LEGACY_SOURCE_STOP/);
 });
 
@@ -61,7 +65,7 @@ test('Legacy fixed entry snapshots and rechecks the fixed config bytes',()=>{
 });
 
 test('Legacy receipt is isolated to the existing launcher last-run file; Task, config and DB are not changed',()=>{
- assert.match(legacyEntrySource,/HOME\+'\/local-core-release-last-run\.json'/);
+ assert.match(fixedNativeEntrySource,/const target=path\.join\(root,'local-core-release-last-run\.json'\)/);
  assert.match(legacyEntrySource,/writeFixedCoreLastRunReceipt\(HOME,receipt\)/);
  assert.match(fixedNativeEntrySource,/export function writeFixedCoreLastRunReceipt/);
  assert.equal((fixedNativeEntrySource.match(/writeFixedCoreLastRunReceipt\(HOME,receipt\)/g)||[]).length,2);
