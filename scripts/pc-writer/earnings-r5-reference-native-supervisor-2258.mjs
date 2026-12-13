@@ -112,8 +112,11 @@ export async function runEarningsReferenceAfterNativeCore2258({
  }catch{return finish('DEFERRED','REFERENCE_NATIVE_PRECHECK_UNVERIFIED');}
  const remaining=()=>Math.max(0,deadline-now()-TASK_START_TOLERANCE_MS);
  const initialRemaining=remaining();
- if(initialRemaining<=1000)return finish('DEFERRED','REFERENCE_TASK_BUDGET_EXHAUSTED',{remainingMs:initialRemaining});
- const timeoutMs=Math.max(1,Math.min(2147483647,initialRemaining-1000));
+ if(initialRemaining<=COMPLETION_RESERVE_MS+1000)
+  return finish('DEFERRED','REFERENCE_TASK_BUDGET_EXHAUSTED',{remainingMs:initialRemaining});
+ // The calculator's own deadline is shorter than the Task deadline by the
+ // reserve, so source verification and child shutdown cannot overrun Task.
+ const timeoutMs=Math.max(1,Math.min(2147483647,initialRemaining-COMPLETION_RESERVE_MS));
  let admission='CACHE_HIT_OR_NOT_ADMITTED',leaseRelease=null,leaseReleaseFailed=false;
  const dropLease=()=>{if(!leaseRelease)return true;const release=leaseRelease;leaseRelease=null;try{release();return true;}catch{leaseReleaseFailed=true;return false;}};
  const admit=async()=>{

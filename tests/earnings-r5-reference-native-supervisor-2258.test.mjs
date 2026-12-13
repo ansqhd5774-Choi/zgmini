@@ -107,3 +107,12 @@ test('memory is checked again after acquiring the shared Controller lease',async
  assert.equal(r.status,'DEFERRED');assert.equal(r.admission,'FREE_MEMORY_BELOW_EXISTING_POLICY');
  assert.equal(f.calculations(),0);assert.equal(f.leaseReleases(),1);
 });
+
+test('executor timeout keeps the registered Task completion reserve',async()=>{
+ let captured=null;
+ const f=fixture({runCycle:async p=>{captured=p.timeoutMs;return {status:'READY',cacheHit:true,referencePoints:365};}});
+ const r=await runEarningsReferenceAfterNativeCore2258(f.args);
+ assert.equal(r.status,'READY');
+ const expected=60*60*1000-1000-30*1000-3*60*1000;
+ assert.equal(captured,expected);
+});
