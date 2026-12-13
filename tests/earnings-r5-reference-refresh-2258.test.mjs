@@ -57,3 +57,28 @@ test('valid PARTIAL point remains null after refresh and cache hit',async t=>{
  assert.equal((await refreshEarningsReference2258({...f.opts,execute:async()=>mixed})).status,'READY');
  const b=await refreshEarningsReference2258(f.opts);assert.equal(b.status,'READY');assert.equal(b.reference.points[0].score,null);assert.equal(b.reference.points[0].status,'PARTIAL');assert.equal(f.calls(),0);
 });
+
+test('fast verified hit skips full corpus inspection and heavy execution',async t=>{
+ const f=fixture(t);await refreshEarningsReference2258(f.opts);
+ let fast=0,full=0;
+ const result=await refreshEarningsReference2258({...f.opts,
+  inspectFast:async()=>{fast++;return structuredClone(identity)},
+  inspect:async()=>{full++;throw Error('full scan must not run')}});
+ assert.equal(result.status,'READY');assert.equal(result.cacheHit,true);
+ assert.equal(fast,2);assert.equal(full,0);assert.equal(f.calls(),1);
+});
+test('fast miss still requires full verification before calculation',async t=>{
+ const f=fixture(t);let full=0;
+ const result=await refreshEarningsReference2258({...f.opts,
+  inspectFast:async()=>structuredClone(identity),
+  inspect:async()=>{full++;throw Error('unverified corpus')}});
+ assert.equal(result.status,'REFERENCE_INPUT_UNVERIFIED');
+ assert.equal(full,1);assert.equal(f.calls(),0);
+});
+test('fast busy cache does not start full scan or calculation',async t=>{
+ const f=fixture(t);fs.mkdirSync(f.file+'.lock');let full=0;
+ const result=await refreshEarningsReference2258({...f.opts,
+  inspectFast:async()=>structuredClone(identity),
+  inspect:async()=>{full++;return structuredClone(identity)}});
+ assert.equal(result.status,'REFERENCE_CACHE_BUSY');assert.equal(full,0);assert.equal(f.calls(),0);
+});
