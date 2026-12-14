@@ -158,7 +158,7 @@ async function collectCftcSource({store,key,now,fetchImpl,countRequest,previous}
   (e.date<nowDay||!coveredYears.has(e.date.slice(0,4))));
  const events=[...new Map([...preserved,...observed].map(e=>[e.id+':'+e.date,e])).values()];
  return {events,state:{status:'READY',checkedAt:new Date(now).toISOString(),sourceUrl:url,
-  coveredYears:[...coveredYears].sort(),tableParserVersion:2}};
+  coveredYears:[...coveredYears].sort(),tableParserVersion:3}};
 }
 
 async function collectTreasurySource({store,privateStore,key,now,fetchImpl,countRequest,previous}){
@@ -606,7 +606,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
   nassUrlCurrent&&previous?.body?.sources?.bls?.annualCollectorVersion===1&&annualTreasuryAttempted;
  const recoverNyFedPublicationPolicy=sourceSetComplete&&attempt&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000&&previous?.body?.sources?.nyfed?.status==='SOURCE_FAILED'&&
   previous.body.sources.nyfed.monthPublicationPolicyVersion!==2;
- const recoverCftcTableParser=sourceSetComplete&&attempt&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000&&previous?.body?.sources?.cftc?.status==='SOURCE_FAILED'&&previous.body.sources.cftc.tableParserVersion!==2;
+ const recoverCftcTableParser=sourceSetComplete&&attempt&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000&&previous?.body?.sources?.cftc?.status==='SOURCE_FAILED'&&previous.body.sources.cftc.tableParserVersion!==3;
  const recoverySources=new Set([...(recoverNyFedPublicationPolicy?['nyfed']:[]),...(recoverCftcTableParser?['cftc']:[])]);
  if(attempt&&sourceSetComplete&&!recoverySources.size&&now-attempt.storedAt>=0&&now-attempt.storedAt<6*3600000){
   // The next Core cycle overwrites the PC-local last-run report. Preserve only
@@ -852,7 +852,7 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
     sources[source]={status:'SOURCE_FAILED',checkedAt:previous?.body?.sources?.[source]?.checkedAt??null,
      attemptedAt:new Date(now).toISOString(),sourceUrl:spec.page,
      ...(source==='nyfed'?{monthPublicationPolicyVersion:2}:{}),
-     ...(source==='cftc'?{tableParserVersion:2}:{}),
+     ...(source==='cftc'?{tableParserVersion:3}:{}),
      ...(source==='bls'?{annualCollectorVersion:1,coveredYears:[],missingYears:[year,year+1]}:{})};
     events.push(...(previous?.body?.events??[]).filter(e=>e.source===source));
    }
