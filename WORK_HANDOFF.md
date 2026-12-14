@@ -2,18 +2,18 @@
 
 ## 현행 총괄 상태 — 2026-12-14 KST
 
-**STATUS: ACTIVE / ACTIVE_ASSIGNMENTS: 1 / FOLLOW-UP: #6876 → #7140 / PR: #7162.**
+**STATUS: ACTIVE / ACTIVE_ASSIGNMENTS: 1 / FOLLOW-UP: #6876 → #7140 (merged) → #7202 Windows file-safety hardening.**
 기존 #6846 조사 과제는 CLOSED 상태로 보존한다. 과거 다섯 운영 징후의 조사·종결을 다시 수행하지 않는다. 현행 후속은 #6876 Archive/Legacy 보존 과제의 독립 Legacy receipt 증명 경로이며, 실제 원본 증거와 효과를 분리해 이어간다.
 
 ### 최신 증거
 - #6876의 마지막 확정 단계값은 **8/14 (57.14%)**다. 이번 변경은 소스·CI 검증 진척이므로 실제 Legacy runtime receipt 확인 전에는 단계율을 올리지 않는다.
-- #7140 후속 PR [#7162](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7162): OPEN / DRAFT / UNMERGED. head branch `codex/7140-live-receipt-operation-20261214`, HEAD `9215a5cc64a76259e50d2dd5a5258f0d554cad6e` (mainline merge commit).
+- #7140 후속 PR [#7162](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7162): MERGED; merge commit `b59cc9ad6e151207bf9d6319e9839e1de9c90101`. TEMP 67/67 and hosted Windows 71/71 + 100/100 were completed, but they prove isolated fixtures/source contracts, not live installed receipt readback.
 - workflow 결함: A-operation projection 테스트가 syntax-check에는 포함됐지만 Windows CI TAP 실행 명령에서 빠져 있었다. workflow에 실행 항목을 추가했고 commit `93c7a10f9696fdcdf115af9f9746a2f4701cbfae`, workflow Blob `c27baf6b45966520dd5b0922cc0e7c7dddcbda6e`.
 - Hosted Windows CI run [49230509754](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49230509754): syntax SUCCESS, Reader + Hybrid bridge + A-operation **71/71 PASS**, 기존 public-safe contract/approval suite **100/100 PASS**. 이 검증은 hosted source checkout의 fixture/contract 테스트이며 실제 Owner PC receipt proof가 아니다.
 - Owner PC TEMP packet `tools/operator-packets/VERIFY_LEGACY_CORE_RECEIPT_PROOF_7140.ps1`: Blob `7fc622ee73b639470033c740aa57e6aadfffbe1c`, fixed code pin `2623149363bec19d46d6422eeb3940498d83760e`. 실제 Owner PC 실행 결과: **13/13 input Blob PASS, 12/12 syntax PASS, Reader 11/11, Hybrid 43/43, Adapter 9/9, A-operation 4/4; total 67/67 PASS** (Node v24.19.0). Protection counters: production file changes 0, Task starts 0, database writes 0, provider calls 0, operational writes 0. 이는 TEMP-only fixture/syntax/Blob proof이며 실제 installed Controller/live receipt 판독의 증거는 아니다.
 - Mainline merge commit `b87a3c990a8c0beba2c8e1908fb1a15ac6cc6af8`; current compare **18 ahead / 0 behind**, merge base `33fdb3959adbf56751599c1aa9d1de9f04a4d7a0`. #7169 Main commit의 2개 변경 파일(`controller/core-native-readonly.mjs`, `tests/core-native-manifest-preimage-readonly.test.mjs`)은 PR의 12개 feature 변경 파일과 겹치지 않아 함께 보존했다.
 - Prior reconciled HEAD Hosted Windows run [49231219983](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49231219983): syntax SUCCESS, Reader + Hybrid bridge + A-operation **71/71 PASS**, public-safe suite **100/100 PASS**. Latest merge HEAD `b87a3c990a8c0beba2c8e1908fb1a15ac6cc6af8` exact-head Windows run [49232199928](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49232199928) also completed: syntax SUCCESS, 71/71 + 100/100 PASS, hosted job SUCCESS.
-- PR #7162 is OPEN/READY FOR REVIEW/UNMERGED, mergeable=true, independent review 0건. 운영 설치는 미실시.
+- Merged #7162 received a same-session COMMENT review (not an independent approval) identifying an untested Windows reparse-point swap window in the shared fixed-read helper. Follow-up [Issue/PR #7202](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7202) is OPEN/DRAFT on `codex/7202-reparse-race-hardening-20261214`, current HEAD `3d6682959cef6e687c7eb153db203a341f3cdaeb`, **4 ahead / 0 behind** Main `0f7ec9937c0787d6e3738f625a7641ce23acc517`. Latest Windows CI run `49243325601` is in progress. No live installed receipt evidence or operational installation.
 - 운영 설치·Task start·scheduler·Archive·DB/D1/provider·운영 쓰기 변경은 수행하지 않았다. PR은 소스/CI 작업 상태다.
 
 ### Reconciled-head verification — 2026-12-14 KST
@@ -32,10 +32,10 @@
 - Current gate: independent PR review 0; no installation or production effect.
 
 ### 다음 행동
-1. PR #7162의 independent review를 확보하고 feature 변경·latest-main ancestry·CI 및 Owner PC evidence를 검토한다.
-2. Review approval 후에만 병합 여부를 결정한다. 현재 review count 0이므로 병합하지 않는다.
-3. 병합 후 별도 read-only operation으로 실제 운영 Legacy receipt readback을 증명하고, source/config/receipt/completion identity를 대조한다.
-4. Controller B 설치는 live receipt proof와 별도의 승인된 설치 계약, 정확한 pre/post 결과가 확보된 이후에만 검토한다. 현재 설치·Task·Archive 효과는 금지.
+1. PR #7202 Windows CI `49243325601`에서 실제 junction race test와 8개 기존 helper regressions의 exact-head 결과를 회수한다.
+2. Race test가 Windows file identity 비교로 외부 target bytes를 차단하는지, 미지원 file identity는 `FILE_ID_UNAVAILABLE`로 fail-closed 하는지 확인한다.
+3. CI 통과 후 Owner PC TEMP-only 패킷을 추가해 exact blobs/syntax/tests와 보호 카운터를 확인한다.
+4. 별도 독립 리뷰를 확보한 뒤 #7202 병합 여부를 판단한다. #7162 TEMP 결과를 live receipt proof로 확대하지 않고, 실제 설치/Task/Archive 효과는 별도 증거 및 승인 전까지 금지.
 
 ---
 
