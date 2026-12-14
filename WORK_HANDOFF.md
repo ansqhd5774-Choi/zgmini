@@ -1,5 +1,27 @@
 # ZGMINI 프로세스 총괄 — 현행 작업 시작점
 
+## 현행 총괄 상태 — 2026-12-14 KST
+
+**STATUS: ACTIVE / ACTIVE_ASSIGNMENTS: 1 / FOLLOW-UP: #6876 → #7140 / PR: #7162.**
+기존 #6846 조사 과제는 CLOSED 상태로 보존한다. 과거 다섯 운영 징후의 조사·종결을 다시 수행하지 않는다. 현행 후속은 #6876 Archive/Legacy 보존 과제의 독립 Legacy receipt 증명 경로이며, 실제 원본 증거와 효과를 분리해 이어간다.
+
+### 최신 증거
+- #6876의 마지막 확정 단계값은 **8/14 (57.14%)**다. 이번 변경은 소스·CI 검증 진척이므로 실제 Legacy runtime receipt 확인 전에는 단계율을 올리지 않는다.
+- #7140 후속 PR [#7162](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7162): OPEN / DRAFT / UNMERGED. head branch `codex/7140-live-receipt-operation-20261214`, HEAD `93c7a10f9696fdcdf115af9f9746a2f4701cbfae`.
+- workflow 결함: A-operation projection 테스트가 syntax-check에는 포함됐지만 Windows CI TAP 실행 명령에서 빠져 있었다. workflow에 실행 항목을 추가했고 commit `93c7a10f9696fdcdf115af9f9746a2f4701cbfae`, workflow Blob `c27baf6b45966520dd5b0922cc0e7c7dddcbda6e`.
+- Hosted Windows CI run [49230509754](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49230509754): syntax SUCCESS, Reader + Hybrid bridge + A-operation **71/71 PASS**, 기존 public-safe contract/approval suite **100/100 PASS**. 이 검증은 hosted source checkout의 fixture/contract 테스트이며 실제 Owner PC receipt proof가 아니다.
+- Owner PC TEMP packet `tools/operator-packets/VERIFY_LEGACY_CORE_RECEIPT_PROOF_7140.ps1`: Blob `7fc622ee73b639470033c740aa57e6aadfffbe1c`, fixed code pin `2623149363bec19d46d6422eeb3940498d83760e`. 13 input Blob을 fixed pin 및 현재 PR branch에서 각각 재조회해 **13/13 일치**, 12 JavaScript syntax checks, 67 TAP assertions(Reader 11 + Hybrid 43 + Adapter 9 + A-operation projection 4). **새 packet의 실제 Owner PC 실행 결과는 아직 없다.**
+- PR independent review 0건. 현재 `main` 비교에서 PR branch는 3 commits behind이며, 최신 main과의 변경을 병합 전 대조해야 한다.
+- 운영 설치·Task start·scheduler·Archive·DB/D1/provider·운영 쓰기 변경은 수행하지 않았다. PR은 소스/CI 작업 상태다.
+
+### 다음 행동
+1. 기존 정규 Owner PC 절차로 고정 TEMP packet을 실행하고 전체 TAP/JSON을 회수한다. 운영 파일 변경 0, Task start 0, DB/provider/operational writes 0을 확인한다.
+2. PR head와 최신 main 사이 3 commits를 대조해 변경 파일·보호 파일 영향 및 merge-base를 정합화한다.
+3. 독립 리뷰 결과를 회수한다. 위 세 항목 전에는 PR 병합이나 운영 설치 완료로 선언하지 않는다.
+4. 실제 receipt proof를 통과한 뒤에도 설치·적용은 기존 승인된 Controller B 경로와 정확한 pre/post 증거 범위에서만 진행한다.
+
+---
+
 ## #6737 최종 완료 원장 — 2026-12-11 KST
 
 **STATUS: IDLE / ACTIVE_ASSIGNMENTS: 0 / NEXT: NONE.** [제어 #6737](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6737) CLOSED/completed. 현행 장애 정상화·종결 승인 범위 3/3 (100%). 총괄 전체 프로젝트의 기능 완성률이 아니다. 아래 역사 기록의 ACTIVE/OPEN/NEXT/80~98%는 당시 증거이며 실행 지시가 아니다. 신규 사용자 지시 또는 실제 신규 장애 증거 없이 재개하지 않는다.
