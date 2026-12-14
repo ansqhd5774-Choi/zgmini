@@ -7,12 +7,22 @@
 
 ### 최신 증거
 - #6876의 마지막 확정 단계값은 **8/14 (57.14%)**다. 이번 변경은 소스·CI 검증 진척이므로 실제 Legacy runtime receipt 확인 전에는 단계율을 올리지 않는다.
-- #7140 후속 PR [#7162](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7162): OPEN / DRAFT / UNMERGED. head branch `codex/7140-live-receipt-operation-20261214`, HEAD `93c7a10f9696fdcdf115af9f9746a2f4701cbfae`.
+- #7140 후속 PR [#7162](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7162): OPEN / DRAFT / UNMERGED. head branch `codex/7140-live-receipt-operation-20261214`, HEAD `9215a5cc64a76259e50d2dd5a5258f0d554cad6e` (mainline merge commit).
 - workflow 결함: A-operation projection 테스트가 syntax-check에는 포함됐지만 Windows CI TAP 실행 명령에서 빠져 있었다. workflow에 실행 항목을 추가했고 commit `93c7a10f9696fdcdf115af9f9746a2f4701cbfae`, workflow Blob `c27baf6b45966520dd5b0922cc0e7c7dddcbda6e`.
 - Hosted Windows CI run [49230509754](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49230509754): syntax SUCCESS, Reader + Hybrid bridge + A-operation **71/71 PASS**, 기존 public-safe contract/approval suite **100/100 PASS**. 이 검증은 hosted source checkout의 fixture/contract 테스트이며 실제 Owner PC receipt proof가 아니다.
 - Owner PC TEMP packet `tools/operator-packets/VERIFY_LEGACY_CORE_RECEIPT_PROOF_7140.ps1`: Blob `7fc622ee73b639470033c740aa57e6aadfffbe1c`, fixed code pin `2623149363bec19d46d6422eeb3940498d83760e`. 13 input Blob을 fixed pin 및 현재 PR branch에서 각각 재조회해 **13/13 일치**, 12 JavaScript syntax checks, 67 TAP assertions(Reader 11 + Hybrid 43 + Adapter 9 + A-operation projection 4). **새 packet의 실제 Owner PC 실행 결과는 아직 없다.**
-- PR independent review 0건. 현재 `main` 비교에서 PR branch는 3 commits behind이며, 최신 main과의 변경을 병합 전 대조해야 한다.
+- Mainline merge commit `9215a5cc64a76259e50d2dd5a5258f0d554cad6e`; current compare **17 ahead / 0 behind**, merge base `f864dab49bfd7a31781eef69217c81a72377117b`. Main의 3개 신규 커밋은 PR 변경 경로와 겹치지 않으며 양쪽 ancestry를 보존했다.
+- Reconciled HEAD Hosted Windows run [49231219983](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49231219983): syntax SUCCESS, Reader + Hybrid bridge + A-operation **71/71 PASS**, public-safe suite **100/100 PASS**, hosted job SUCCESS.
+- PR independent review 0건. PR #7162는 OPEN/DRAFT/UNMERGED이며 운영 설치는 미실시.
 - 운영 설치·Task start·scheduler·Archive·DB/D1/provider·운영 쓰기 변경은 수행하지 않았다. PR은 소스/CI 작업 상태다.
+
+### Reconciled-head verification — 2026-12-14 KST
+
+- Mainline merge commit `9215a5cc64a76259e50d2dd5a5258f0d554cad6e` first parent는 latest Main `f864dab49bfd7a31781eef69217c81a72377117b`, second parent는 이전 feature HEAD `93c7a10f9696fdcdf115af9f9746a2f4701cbfae`다.
+- Current compare 17 ahead / 0 behind; 이전 3개 mainline commits와 기존 feature commits 모두 보존했다.
+- 새 HEAD CI run `49231219983`: 71/71 + 100/100 PASS; hosted Windows job SUCCESS.
+- Owner PC TEMP packet은 아직 실행 결과가 없다: Blob `7fc622ee73b639470033c740aa57e6aadfffbe1c`, fixed code pin `2623149363bec19d46d6422eeb3940498d83760e`, 목표 13 input blobs / 12 syntax / 67 TAP.
+- 운영 설치, Task start, scheduler, Archive, DB/D1/provider/operational write 0. #6876 progress 8/14 (57.14%) 유지.
 
 ### 다음 행동
 1. 기존 정규 Owner PC 절차로 고정 TEMP packet을 실행하고 전체 TAP/JSON을 회수한다. 운영 파일 변경 0, Task start 0, DB/provider/operational writes 0을 확인한다.
