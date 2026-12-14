@@ -6,6 +6,7 @@ import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {API_CONNECTION_HEALTH_KEY,FUNCTIONAL_CONNECTION_HEALTH_KEY,MONITORED_CALENDAR_SOURCES,MONITORED_DIRECT_ENDPOINTS,summarizeFunctionalConnectionCounts} from '../../worker/api-connection-health.mjs';
 import {summarizeFunctionalProviders} from '../../lib/diagnostic-layer/functional-provider-counts.mjs';
 import {buildRuntimeProviderEvidence} from './functional-provider-runtime.mjs';
+import {notifyFunctionalProviderFailures} from './local-data-alert.mjs';
 import {readProviderEndpointEvents,providerEndpointFingerprint} from './provider-endpoint-fingerprint.mjs';
 
 const WINDOW_MS=14*24*3600_000;
@@ -423,7 +424,7 @@ export function buildFunctionalConnectionProjection(input,now=Date.now()){
   inventoryComplete:true,observedAt:new Date(now).toISOString(),...result.functionalCounts},now);
 }
 
-export async function storeLocalApiConnectionHealth(core,base,now=Date.now(),{runtimeEvidence=buildRuntimeProviderEvidence}={}){
+export async function storeLocalApiConnectionHealth(core,base,now=Date.now(),{runtimeEvidence=buildRuntimeProviderEvidence,notifyFunctional=notifyFunctionalProviderFailures}={}){
  const state=readCommunicationState(base);
  const transportEvidence=new Map();
  const hostSnapshot=buildApiConnectionHealthFromLog(base,now,{transportEvidence});
@@ -447,6 +448,9 @@ export async function storeLocalApiConnectionHealth(core,base,now=Date.now(),{ru
   await publicFeedStore(core).writeOutput(FUNCTIONAL_CONNECTION_HEALTH_KEY,snapshot.functional??{version:1,source:'PC_FUNCTIONAL_PROVIDER_V1',inventoryComplete:false,observedAt:new Date(now).toISOString()},now);
   const aggregate=await publicFeedStore(core).readOutput(FUNCTIONAL_CONNECTION_HEALTH_KEY);
   if(JSON.stringify(aggregate?.body)!==JSON.stringify(snapshot.functional??{version:1,source:'PC_FUNCTIONAL_PROVIDER_V1',inventoryComplete:false,observedAt:new Date(now).toISOString()}))throw Error('FUNCTIONAL_OUTPUT_READBACK_FAILED');
+  if(snapshot.functional){
+   try{snapshot.diagnostics.functional.notification=notifyFunctional(base,input.body,now);}catch{snapshot.diagnostics.functional.notification={status:'NOTIFICATION_UNAVAILABLE'};}
+  }
  }catch(error){snapshot.diagnostics.functional={status:'UNAVAILABLE',code:error?.message==='FUNCTIONAL_INPUT_READBACK_FAILED'?'FUNCTIONAL_INPUT_READBACK_FAILED':'FUNCTIONAL_EVIDENCE_UNAVAILABLE'};}
  await publicFeedStore(core).writeOutput(API_CONNECTION_HEALTH_KEY,snapshot,now);
  const check=await publicFeedStore(core).readOutput(API_CONNECTION_HEALTH_KEY);

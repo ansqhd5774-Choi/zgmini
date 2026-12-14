@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {saveBeaUnitNipaArchive,beaUnitNipaArchivePaths}
  from '../scripts/pc-writer/EARNINGS_BEA_UNIT_NIPA_ARCHIVE_R1.mjs';
 import {buildBeaUnitNipaPublicProjection,
@@ -116,7 +116,10 @@ test('missing or tampered immutable private source fails closed before projectio
 
 const publisher=fileURLToPath(new URL('../scripts/pc-writer/EARNINGS_BEA_UNIT_PROFIT_R1_ONCE.mjs',import.meta.url));
 function runNativePublisher(pcBase,sourceSha,args){
- return spawnSync(process.execPath,[publisher,...args],{
+ // Pin the child clock to the archived fixture date; production freshness stays enforced.
+ const clock=path.join(pcBase,'fixture-clock.mjs');
+ fs.writeFileSync(clock,'Date.now = () => '+(storedAt+2000)+';');
+ return spawnSync(process.execPath,['--import',pathToFileURL(clock).href,publisher,...args],{
   encoding:'utf8',timeout:15_000,
   env:{...process.env,ZGMINI_PC_HOME:pcBase,
    ZGMINI_EARNINGS_BEA_UNIT_SOURCE_SHA:sourceSha,

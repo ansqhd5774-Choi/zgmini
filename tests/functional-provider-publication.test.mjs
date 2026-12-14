@@ -25,6 +25,24 @@ test('evidence adapter failure leaves transport output available and records onl
  const response=await(await readPublicApiConnectionHealth(db,now)).json();
  assert.equal(response.functional,undefined);assert.equal(JSON.stringify(local).includes('SECRET'),false);
 }));
+
+test('verified functional publication invokes failure policy with exact input; notification failure cannot block publication',async()=>environment(async(db,home)=>{
+ const input={...fixture(),observedAt:new Date(now).toISOString()};
+ let calls=0;
+ await storeLocalApiConnectionHealth(db,home,now,{runtimeEvidence:async()=>input,notifyFunctional:(base,body,at)=>{
+  calls++;assert.equal(base,home);assert.deepEqual(body,input);assert.equal(at,now);throw Error('PRIVATE_NOTIFICATION_ERROR');
+ }});
+ assert.equal(calls,1);
+ const snapshot=(await publicFeedStore(db).readOutput('api-connection-health')).body;
+ assert.deepEqual(snapshot.diagnostics.functional.notification,{status:'NOTIFICATION_UNAVAILABLE'});
+ assert.equal(snapshot.functional.api.normal,1);assert(!JSON.stringify(snapshot).includes('PRIVATE_NOTIFICATION_ERROR'));
+}));
+
+test('failed functional evidence acquisition cannot invoke notification policy',async()=>environment(async(db,home)=>{
+ let calls=0;
+ await storeLocalApiConnectionHealth(db,home,now,{runtimeEvidence:async()=>{throw Error('fixture');},notifyFunctional:()=>{calls++;}});
+ assert.equal(calls,0);
+}));
 test('Legacy transport replacement preserves Native aggregates without refreshing their observation',async()=>environment(async(db,home)=>{
  await storeLocalApiConnectionHealth(db,home,now,{runtimeEvidence:async()=>fixture()});
  const store=publicFeedStore(db),legacy=(await store.readOutput('api-connection-health')).body;
