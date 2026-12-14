@@ -13,7 +13,7 @@
 - Owner PC TEMP packet `tools/operator-packets/VERIFY_LEGACY_CORE_RECEIPT_PROOF_7140.ps1`: Blob `7fc622ee73b639470033c740aa57e6aadfffbe1c`, fixed code pin `2623149363bec19d46d6422eeb3940498d83760e`. 실제 Owner PC 실행 결과: **13/13 input Blob PASS, 12/12 syntax PASS, Reader 11/11, Hybrid 43/43, Adapter 9/9, A-operation 4/4; total 67/67 PASS** (Node v24.19.0). Protection counters: production file changes 0, Task starts 0, database writes 0, provider calls 0, operational writes 0. 이는 TEMP-only fixture/syntax/Blob proof이며 실제 installed Controller/live receipt 판독의 증거는 아니다.
 - Mainline merge commit `b87a3c990a8c0beba2c8e1908fb1a15ac6cc6af8`; current compare **18 ahead / 0 behind**, merge base `33fdb3959adbf56751599c1aa9d1de9f04a4d7a0`. #7169 Main commit의 2개 변경 파일(`controller/core-native-readonly.mjs`, `tests/core-native-manifest-preimage-readonly.test.mjs`)은 PR의 12개 feature 변경 파일과 겹치지 않아 함께 보존했다.
 - Prior reconciled HEAD Hosted Windows run [49231219983](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49231219983): syntax SUCCESS, Reader + Hybrid bridge + A-operation **71/71 PASS**, public-safe suite **100/100 PASS**. Latest merge HEAD `b87a3c990a8c0beba2c8e1908fb1a15ac6cc6af8` exact-head Windows run [49232199928](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49232199928) also completed: syntax SUCCESS, 71/71 + 100/100 PASS, hosted job SUCCESS.
-- Merged #7162 후속 [Issue/PR #7202](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7202): OPEN/DRAFT on `codex/7202-reparse-race-hardening-20261214`, latest Main-synced HEAD `0e3da8bfeee1acbf0d7ee5dc8494eaf4ce4f8bf6`, **20 ahead / 0 behind** Main `b15b10241831d7d9e56b0d095fb7cd3f287ce94d`. Exact-head Windows run `49251262958` SUCCESS: Windows PowerShell 5.1 AST parse PASS for Owner TEMP packet, helper 10/10 (0 skip; `AVAILABLE_BIGINT`; Junction race PASS), Legacy/Hybrid/A-operation 71/71, public-safe 100/100, syntax PASS. Clean packet Blob `db054e99cfe37d8533ee89b3f8b9f9bfa5a42129`, fixed source pin `0a1928c8c2081fabd10e2b87bdf91eadec848d84`, 14 blobs / 13 syntax / 77 TAP. Owner PC must execute only this new packet; prior ParserError came from superseded malformed Blob `4a53955bf7681d3ed9158e17d6aaccbd0cd074ae`. No live installed receipt evidence or operational installation.
+- Merged #7162 후속 [Issue/PR #7202](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7202): OPEN/DRAFT on `codex/7202-reparse-race-hardening-20261214`, latest Main-synced HEAD `6c51dfad034ec79213525fa9d4a42bdf065fcf1a`, **35 ahead / 0 behind** Main `60de9f060d9768bc9b346d679e004c1f027cd97e`. Exact-head Windows run `49254871293` SUCCESS: PowerShell 5.1 packet AST PASS, helper 10/10 (0 skipped; `AVAILABLE_BIGINT`; Junction race PASS), Legacy/Hybrid/A-operation 71/71, public-safe 100/100, syntax PASS. Helper now takes one BigInt lstat snapshot for initial type/size/ID, one BigInt fstat after open, and one BigInt fstat after read; successful-read test asserts 1 lstat + 2 fstat; attack test asserts early fail-closed after 1 lstat + 1 fstat. Owner TEMP packet Blob `e77b2928262ad32c25529a622699dbe2091560a1`, source pin `438a570f25c9bc08105dbf0203db984b78c70f40`, helper Blob `44658aa767e66643b2c4472bceb1dd4c87ee3fee`, helper test Blob `a89f42b9369a191fc9026e49a243ea80c4cf65e1`, targets 14 blobs / 13 syntax / 77 TAP. Owner PC has not executed this latest packet; earlier failures belong to superseded packet revisions. No live installed receipt proof or operational installation.
 - 운영 설치·Task start·scheduler·Archive·DB/D1/provider·운영 쓰기 변경은 수행하지 않았다. PR은 소스/CI 작업 상태다.
 
 ### Reconciled-head verification — 2026-12-14 KST
@@ -32,10 +32,10 @@
 - Current gate: independent PR review 0; no installation or production effect.
 
 ### 다음 행동
-1. Owner PC에서 새 immutable packet Blob `db054e99cfe37d8533ee89b3f8b9f9bfa5a42129`만 실행 대상으로 사용한다. 이전 Blob `4a53955bf7681d3ed9158e17d6aaccbd0cd074ae`는 폐기.
-2. Fixed source pin `0a1928c8c2081fabd10e2b87bdf91eadec848d84`의 14 blobs / 13 syntax / 77 TAP을 TEMP-only 실행한다. Stdout/stderr 분리 보존 후 JSON 결과와 보호 카운터를 확인한다.
-3. Owner PC 결과가 PASS면 independent review를 확보하고 #7202 병합 여부를 판단한다. 실패면 TAP/Parser 로그에서 최초 실패를 확정한 후 최소 수정한다.
-4. 실제 설치·Task·Archive 효과는 live receipt 증거와 별도 승인 확보 전까지 금지.
+1. Owner PC에서 immutable packet Blob `e77b2928262ad32c25529a622699dbe2091560a1`를 내려받고 local Git blob SHA를 확인한다.
+2. Fixed source pin `438a570f25c9bc08105dbf0203db984b78c70f40`의 14 blobs / 13 syntax / 77 TAP을 TEMP-only 실행한다. stdout/stderr를 별도 보존하고 결과 JSON에서 보호 카운터 0을 확인한다.
+3. Owner PC 결과가 PASS면 independent review를 확보한 뒤 #7202 병합 여부를 판단한다. 실패하면 최초 TAP 실패를 고정한 후 최소 수정한다.
+4. 실제 installed Controller receipt readback·설치·Task·Archive 효과는 별도 증거와 승인 확보 전까지 금지.
 ---
 
 ## #6737 최종 완료 원장 — 2026-12-11 KST
