@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process';
 import {save} from './d1.mjs';
 import {readProviderEndpointEvents,safeCommunicationPaths} from './provider-endpoint-fingerprint.mjs';
 import {MARKET_COLLECTION_JOBS} from '../../worker/market-collection-jobs.mjs';
+import {summarizeFunctionalProviders} from '../../lib/diagnostic-layer/functional-provider-counts.mjs';
 
 const names={macro:'거시경제',macroCredit:'거시 신용',credit:'채권·신용',rates:'금리',supply:'공급',fundFlows:'자금흐름',bisDsr:'부채상환',bisTc:'부채 규모',earnings:'기업실적',consumption:'소비',breadth:'시장 폭',inflation:'물가',employment:'고용',growth:'경기',korea:'한국 시장','fear-greed':'미국 공포·탐욕','market-data':'경제 지표','core-pce':'근원 PCE',publication:'시장 점수 게시',collection:'자료 수집'};
 const read=(file,fallback)=>{try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}};
@@ -69,7 +70,8 @@ export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLoc
  }
  writeState(base,state);
  let delivery=null;
- if(newlyActive.size){try{delivery=notify(base);}catch{delivery={status:'WINDOW_FAILED'};}save(path.join(base,'data-alert-delivery.json'),{...delivery,at:now});}
+ // Raw request failures remain diagnostic records. Only the verified Writer
+ // functional output below may produce a user-facing failure notification.
  return {active:Object.keys(state.active).length,changed,delivery,observed:log.status==='OBSERVED'};
 }
 // Legacy process/publication callers remain source-compatible but cannot create
@@ -119,17 +121,52 @@ export function dueCollectionRecovery(base,now=Date.now(),notify=launchLocalWarn
  }
  return null;
 }
+export function notifyFunctionalProviderFailures(base,input,now=Date.now(),{notify=launchLocalWarning}={}){
+ if(input?.publicationEligible!==true||input?.inventoryComplete!==true||input?.historicalAudit===true||Date.parse(input?.observedAt??'')!==now)
+  return {status:'FUNCTIONAL_EVIDENCE_UNVERIFIED'};
+ let result;try{result=summarizeFunctionalProviders({...input,now});}catch{return {status:'FUNCTIONAL_EVIDENCE_UNVERIFIED'};}
+ if(!result.inventoryComplete)return {status:'FUNCTIONAL_EVIDENCE_UNVERIFIED'};
+ const state=loadState(base,now),prior=state.functionalAlerts??{},next={...prior},latest=new Map();
+ for(const e of input.evidence){const k=e.host+'|'+e.method+'|'+e.role,p=latest.get(k);if(!p||e.observedAt>p.observedAt)latest.set(k,e);}
+ const newKeys=[];
+ for(const row of result.rows){
+  if(row.lifecycle!=='ACTIVE')continue;
+  for(const role of row.requiredRoles){
+   const key=row.host+'|'+row.method+'|'+role,e=latest.get(key);
+   if(!e||e.validThrough<now)continue;
+   if(e.verdict==='FAILED'){
+    next[key]={host:row.host,method:row.method,role,observedAt:e.observedAt,validThrough:e.validThrough};
+    if(!prior[key])newKeys.push(key);
+   }else if(e.verdict==='NORMAL'&&e.outputVerified===true)delete next[key];
+  }
+ }
+ state.functionalAlerts=next;state.functionalAlertObservedAt=now;writeState(base,state);
+ const rows=Object.values(next).filter(x=>x.validThrough>=now);
+ const text=[rows.length?'ZGMINI 확인된 기능 실패':'ZGMINI 확인된 기능 실패 없음',...rows.map(x=>`${x.host} | ${x.method} | ${x.role} | 관측 ${new Date(x.observedAt).toISOString()}`)];
+ fs.writeFileSync(path.join(base,'data-alert-functional-status.txt'),'\ufeff'+text.join('\r\n')+'\r\n','utf8');
+ if(!newKeys.length)return {status:rows.length?'FUNCTIONAL_FAILURE_RECORDED':'NO_CONFIRMED_FUNCTIONAL_FAILURE',active:rows.length};
+ let delivery;try{delivery=notify(base);}catch{delivery={status:'WINDOW_FAILED'};}
+ if(!['WINDOW_STARTED','WINDOW_ALREADY_OPEN','TEST_ONLY'].includes(delivery?.status)){
+  for(const key of newKeys)delete state.functionalAlerts[key];writeState(base,state);
+ }
+ save(path.join(base,'data-alert-delivery.json'),{...delivery,scope:'FUNCTIONAL_PROVIDER',at:now});
+ return {status:delivery?.status??'WINDOW_FAILED',active:rows.length};
+}
 // WScript uses a fixed, UTF-16 script, not interpolated shell commands or raw errors.
 export function launchLocalWarning(base){
  if(process.platform!=='win32')return {status:'PLATFORM_UNSUPPORTED'};
+ const now=Date.now(),state=read(path.join(base,'data-alert-state.json'),null);
+ const active=Object.values(state?.functionalAlerts??{}).filter(x=>
+  typeof x.host==='string'&&/^[a-z0-9.-]+$/.test(x.host)&&['API','HTTP'].includes(x.method)&&
+  typeof x.role==='string'&&/^[a-z0-9._:-]+$/.test(x.role)&&Number.isSafeInteger(x.observedAt)&&x.observedAt<=now&&x.validThrough>=now);
+ if(!active.length)return {status:'NO_CONFIRMED_FUNCTIONAL_FAILURE'};
  const pidFile=path.join(base,'data-alert-window.json');
  const prior=read(pidFile,null);
  if(prior?.pid){try{process.kill(prior.pid,0);return {status:'WINDOW_ALREADY_OPEN'};}catch(error){if(error.code!=='ESRCH')return {status:'WINDOW_STATE_UNKNOWN'};}}
  const file=path.join(base,'data-alert-window.vbs');
- const detail=path.join(base,'data-alert-status.txt').replaceAll('"','""');
- const active=Object.values(read(path.join(base,'data-alert-state.json'),{active:{}}).active??{});
- const summary=active.map(x=>`${x.label}: ${x.detail??'실패 감지'}`).join(' / ').replace(/[\r\n]/g,' ').slice(0,600).replaceAll('"','""');
- const script='MsgBox "ZGMINI 공급자 통신 오류가 감지되었습니다." & vbCrLf & "표시 시점의 경고: '+summary+'" & vbCrLf & "현재 상태(복구 포함): '+detail+'", 48, "ZGMINI 통신 경고"\r\n';
+ const detail=path.join(base,'data-alert-functional-status.txt').replaceAll('"','""');
+ const summary=active.map(x=>x.host+' / '+x.method+' / '+x.role).join(' ; ').slice(0,600);
+ const script='MsgBox "ZGMINI 필수 기능의 실패가 확인되었습니다." & vbCrLf & "확인 시각: '+new Date(now).toISOString()+'" & vbCrLf & "'+summary+'" & vbCrLf & "현재 상태(복구 포함): '+detail+'", 48, "ZGMINI 기능 장애"\r\n';
  fs.writeFileSync(file,Buffer.concat([Buffer.from([255,254]),Buffer.from(script,'utf16le')]));
  const child=spawn(path.join(process.env.SystemRoot??'C:\\Windows','System32','wscript.exe'),['//nologo',file],{windowsHide:true,detached:true,stdio:'ignore'});
  child.on('error',()=>{try{save(path.join(base,'data-alert-delivery.json'),{status:'WINDOW_FAILED',at:Date.now()});}catch{}});

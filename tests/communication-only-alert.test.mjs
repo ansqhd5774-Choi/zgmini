@@ -36,21 +36,21 @@ test('pure communication classifier rejects unknown and incomplete evidence',()=
   [1,{200:2,503:-1},'UNKNOWN']
  ])assert.equal(classifyCommunication({requests,statuses}),expected,JSON.stringify(statuses));
 });
-test('actual HTTP responses only: no warning for calculation partial, no fake recovery from cache or unrelated endpoint',async()=>{
+test('raw HTTP failures are record-only; no fake recovery from cache or unrelated endpoint',async()=>{
  const f=fixture();try{
-  await f.record(url,[503]);f.refresh();assert.equal(f.warnings,1);assert(f.state().active[key(url)]);
-  await f.record(url,[503]);f.refresh();assert.equal(f.warnings,1);
+  await f.record(url,[503]);f.refresh();assert.equal(f.warnings,0);assert(f.state().active[key(url)]);
+  await f.record(url,[503]);f.refresh();assert.equal(f.warnings,0);
   alertCollectionReport(f.base,{job:'consumption',status:'SOURCE_FAILED',reason:'R5_INPUT_INCOMPLETE'},f.notify);
   updateDataAlert(f.base,{key:'publication',failed:true},f.notify);
   updateDataAlert(f.base,{key:'collection',failed:false},f.notify);
   await f.record(other,[200]);f.refresh();assert(f.state().active[key(url)]);
-  f.refresh();assert.equal(f.warnings,1);
+  f.refresh();assert.equal(f.warnings,0);
   await f.record(url,[200],time);f.refresh();assert(f.state().active[key(url)]);
   await f.record(url,[200]);f.refresh();assert.deepEqual(f.state().active,{});
   assert.equal(f.state().events.at(-1).status,'COMMUNICATION_RECOVERED');
   alertCollectionReport(f.base,{job:'consumption',status:'SOURCE_FAILED',reason:'R5_INPUT_INCOMPLETE'},f.notify);
-  f.refresh();assert.deepEqual(f.state().active,{});assert.equal(f.warnings,1);
-  await f.record(url,[429]);f.refresh();assert.equal(f.warnings,2);
+  f.refresh();assert.deepEqual(f.state().active,{});assert.equal(f.warnings,0);
+  await f.record(url,[429]);f.refresh();assert.equal(f.warnings,0);
   const log=fs.readFileSync(path.join(f.base,'provider-endpoint-events.jsonl'),'utf8');
   assert(!log.includes('fixture-private'));assert(!log.includes('/api/data'));
  }finally{f.close();}
@@ -61,11 +61,11 @@ test('network rejection evidence is explicit, unknown local error is never trans
   const cancelled=Object.assign(new Error('cancelled'),{name:'AbortError'});
   await f.record(url,[local,cancelled]);f.refresh();assert.equal(f.warnings,0);
   const dns=Object.assign(new TypeError('fixture-private'),{cause:{code:'ENOTFOUND'}});
-  await f.record(url,[dns]);f.refresh();assert.equal(f.warnings,1);assert.equal(f.state().active[key(url)].detail,'NETWORK_ERROR');
+  await f.record(url,[dns]);f.refresh();assert.equal(f.warnings,0);assert.equal(f.state().active[key(url)].detail,'NETWORK_ERROR');
   await f.record(url,[cancelled,200]);f.refresh();assert(f.state().active[key(url)]);
   await f.record(url,[200]);f.refresh();assert.deepEqual(f.state().active,{});
   const timeout=Object.assign(new Error('fixture-private'),{name:'TimeoutError'});
-  await f.record(url,[timeout]);f.refresh();assert.equal(f.warnings,2);assert.equal(f.state().active[key(url)].detail,'TIMEOUT');
+  await f.record(url,[timeout]);f.refresh();assert.equal(f.warnings,0);assert.equal(f.state().active[key(url)].detail,'TIMEOUT');
  }finally{f.close();}
 });
 test('legacy warnings are retired without invented recovery and keep operational recovery history',()=>{
@@ -85,7 +85,7 @@ test('untyped old endpoint evidence and a concurrent/failed log read cannot chan
   f.refresh();assert.deepEqual(f.state().active,{});
   await f.record(url,[503]);f.refresh();
   refreshCommunicationAlerts(f.base,{now:time+100,notify:f.notify,readLog:()=>({status:'LOG_CHANGED',lines:[]})});
-  assert(f.state().active[key(url)]);assert.equal(f.warnings,1);
+  assert(f.state().active[key(url)]);assert.equal(f.warnings,0);
   assert.equal(readProviderEndpointEvents(f.base).status,'OBSERVED');
  }finally{f.close();}
 });
