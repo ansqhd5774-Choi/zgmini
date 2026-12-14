@@ -12,8 +12,8 @@
 - Hosted Windows CI run [49230509754](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49230509754): syntax SUCCESS, Reader + Hybrid bridge + A-operation **71/71 PASS**, 기존 public-safe contract/approval suite **100/100 PASS**. 이 검증은 hosted source checkout의 fixture/contract 테스트이며 실제 Owner PC receipt proof가 아니다.
 - Owner PC TEMP packet `tools/operator-packets/VERIFY_LEGACY_CORE_RECEIPT_PROOF_7140.ps1`: Blob `7fc622ee73b639470033c740aa57e6aadfffbe1c`, fixed code pin `2623149363bec19d46d6422eeb3940498d83760e`. 실제 Owner PC 실행 결과: **13/13 input Blob PASS, 12/12 syntax PASS, Reader 11/11, Hybrid 43/43, Adapter 9/9, A-operation 4/4; total 67/67 PASS** (Node v24.19.0). Protection counters: production file changes 0, Task starts 0, database writes 0, provider calls 0, operational writes 0. 이는 TEMP-only fixture/syntax/Blob proof이며 실제 installed Controller/live receipt 판독의 증거는 아니다.
 - Mainline merge commit `b87a3c990a8c0beba2c8e1908fb1a15ac6cc6af8`; current compare **18 ahead / 0 behind**, merge base `33fdb3959adbf56751599c1aa9d1de9f04a4d7a0`. #7169 Main commit의 2개 변경 파일(`controller/core-native-readonly.mjs`, `tests/core-native-manifest-preimage-readonly.test.mjs`)은 PR의 12개 feature 변경 파일과 겹치지 않아 함께 보존했다.
-- Prior reconciled HEAD Hosted Windows run [49231219983](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49231219983): syntax SUCCESS, Reader + Hybrid bridge + A-operation **71/71 PASS**, public-safe suite **100/100 PASS**. Latest merge HEAD `b87a3c990a8c0beba2c8e1908fb1a15ac6cc6af8` new Windows CI run `49232199928` is executing; do not reuse prior result as its evidence.
-- PR #7162 is OPEN/DRAFT/UNMERGED, independent review 0건. 새 Mainline 정합화 이후 최신 Windows CI가 통과되면 review-ready로 전환할 수 있다. 운영 설치는 미실시.
+- Prior reconciled HEAD Hosted Windows run [49231219983](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49231219983): syntax SUCCESS, Reader + Hybrid bridge + A-operation **71/71 PASS**, public-safe suite **100/100 PASS**. Latest merge HEAD `b87a3c990a8c0beba2c8e1908fb1a15ac6cc6af8` exact-head Windows run [49232199928](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49232199928) also completed: syntax SUCCESS, 71/71 + 100/100 PASS, hosted job SUCCESS.
+- PR #7162 is OPEN/READY FOR REVIEW/UNMERGED, mergeable=true, independent review 0건. 운영 설치는 미실시.
 - 운영 설치·Task start·scheduler·Archive·DB/D1/provider·운영 쓰기 변경은 수행하지 않았다. PR은 소스/CI 작업 상태다.
 
 ### Reconciled-head verification — 2026-12-14 KST
@@ -21,7 +21,7 @@
 - Mainline merge commit `9215a5cc64a76259e50d2dd5a5258f0d554cad6e` first parent는 latest Main `f864dab49bfd7a31781eef69217c81a72377117b`, second parent는 이전 feature HEAD `93c7a10f9696fdcdf115af9f9746a2f4701cbfae`다.
 - Current compare 17 ahead / 0 behind; 이전 3개 mainline commits와 기존 feature commits 모두 보존했다.
 - 새 HEAD CI run `49231219983`: 71/71 + 100/100 PASS; hosted Windows job SUCCESS.
-- Owner PC TEMP packet은 아직 실행 결과가 없다: Blob `7fc622ee73b639470033c740aa57e6aadfffbe1c`, fixed code pin `2623149363bec19d46d6422eeb3940498d83760e`, 목표 13 input blobs / 12 syntax / 67 TAP.
+- Owner PC TEMP packet은 **13/13 Blob + 12/12 syntax + 67/67 tests PASS**로 실행 완료했다. 모든 production write / Task / DB / provider 카운터는 0이며, TEMP fixture 결과로 실제 live receipt readback을 대신하지 않는다.
 - 운영 설치, Task start, scheduler, Archive, DB/D1/provider/operational write 0. #6876 progress 8/14 (57.14%) 유지.
 
 ### Latest Owner-PC verification — 2026-12-14 KST
@@ -32,10 +32,10 @@
 - Current gate: independent PR review 0; no installation or production effect.
 
 ### 다음 행동
-1. 기존 정규 Owner PC 절차로 고정 TEMP packet을 실행하고 전체 TAP/JSON을 회수한다. 운영 파일 변경 0, Task start 0, DB/provider/operational writes 0을 확인한다.
-2. PR head와 최신 main 사이 3 commits를 대조해 변경 파일·보호 파일 영향 및 merge-base를 정합화한다.
-3. 독립 리뷰 결과를 회수한다. 위 세 항목 전에는 PR 병합이나 운영 설치 완료로 선언하지 않는다.
-4. 실제 receipt proof를 통과한 뒤에도 설치·적용은 기존 승인된 Controller B 경로와 정확한 pre/post 증거 범위에서만 진행한다.
+1. PR #7162의 independent review를 확보하고 feature 변경·latest-main ancestry·CI 및 Owner PC evidence를 검토한다.
+2. Review approval 후에만 병합 여부를 결정한다. 현재 review count 0이므로 병합하지 않는다.
+3. 병합 후 별도 read-only operation으로 실제 운영 Legacy receipt readback을 증명하고, source/config/receipt/completion identity를 대조한다.
+4. Controller B 설치는 live receipt proof와 별도의 승인된 설치 계약, 정확한 pre/post 결과가 확보된 이후에만 검토한다. 현재 설치·Task·Archive 효과는 금지.
 
 ---
 
