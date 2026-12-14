@@ -13,7 +13,7 @@
 - Owner PC TEMP packet `tools/operator-packets/VERIFY_LEGACY_CORE_RECEIPT_PROOF_7140.ps1`: Blob `7fc622ee73b639470033c740aa57e6aadfffbe1c`, fixed code pin `2623149363bec19d46d6422eeb3940498d83760e`. 실제 Owner PC 실행 결과: **13/13 input Blob PASS, 12/12 syntax PASS, Reader 11/11, Hybrid 43/43, Adapter 9/9, A-operation 4/4; total 67/67 PASS** (Node v24.19.0). Protection counters: production file changes 0, Task starts 0, database writes 0, provider calls 0, operational writes 0. 이는 TEMP-only fixture/syntax/Blob proof이며 실제 installed Controller/live receipt 판독의 증거는 아니다.
 - Mainline merge commit `b87a3c990a8c0beba2c8e1908fb1a15ac6cc6af8`; current compare **18 ahead / 0 behind**, merge base `33fdb3959adbf56751599c1aa9d1de9f04a4d7a0`. #7169 Main commit의 2개 변경 파일(`controller/core-native-readonly.mjs`, `tests/core-native-manifest-preimage-readonly.test.mjs`)은 PR의 12개 feature 변경 파일과 겹치지 않아 함께 보존했다.
 - Prior reconciled HEAD Hosted Windows run [49231219983](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49231219983): syntax SUCCESS, Reader + Hybrid bridge + A-operation **71/71 PASS**, public-safe suite **100/100 PASS**. Latest merge HEAD `b87a3c990a8c0beba2c8e1908fb1a15ac6cc6af8` exact-head Windows run [49232199928](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49232199928) also completed: syntax SUCCESS, 71/71 + 100/100 PASS, hosted job SUCCESS.
-- Merged #7162 received a same-session COMMENT review (not an independent approval) identifying an untested Windows reparse-point swap window in the shared fixed-read helper. Follow-up [Issue/PR #7202](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7202) is OPEN/DRAFT on `codex/7202-reparse-race-hardening-20261214`, latest Main-synced HEAD `5e8fbdd3eae991cb76607d6dcff242d8488fa176`, **8 ahead / 0 behind** Main `86ae4ff7006c2260db81275479f9b7dc2f8047c9`. Exact-head Windows run `49244292409` SUCCESS: helper race suite 10/10 (0 skipped), Legacy/Hybrid/A-operation 71/71, public-safe 100/100 and syntax PASS. Owner PC TEMP packet is prepared (14 blobs, 13 syntax, 77 TAP) but unexecuted. No live installed receipt evidence or operational installation.
+- Merged #7162 후속 [Issue/PR #7202](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7202): OPEN/DRAFT on `codex/7202-reparse-race-hardening-20261214`, latest HEAD `a1b0cd7a7c826a4cc8ab74c1a2b85c07625f444c`, **14 ahead / 0 behind** Main `e2ef93462cb6030adb9494814b8c3cba6e9ea89b`. BigInt-aware Windows helper and tests use Node `{bigint:true}` lstat/fstat to preserve 64-bit file IDs; identity remains fail-closed if unavailable. Exact-head Windows run `49248332058` SUCCESS: helper 10/10 (0 skip, `WINDOWS_HANDLE_IDENTITY=AVAILABLE_BIGINT`, junction race PASS), Legacy/Hybrid/A-operation 71/71, public-safe 100/100, syntax PASS. Owner TEMP packet latest Blob `4a53955bf7681d3ed9158e17d6aaccbd0cd074ae`, source pin `0a1928c8c2081fabd10e2b87bdf91eadec848d84`, 14 blobs/13 syntax/77 TAP, awaiting rerun. No live installed receipt evidence or operational installation.
 - 운영 설치·Task start·scheduler·Archive·DB/D1/provider·운영 쓰기 변경은 수행하지 않았다. PR은 소스/CI 작업 상태다.
 
 ### Reconciled-head verification — 2026-12-14 KST
@@ -32,9 +32,10 @@
 - Current gate: independent PR review 0; no installation or production effect.
 
 ### 다음 행동
-1. Owner PC에서 `tools/operator-packets/VERIFY_FIXED_READONLY_REPARSE_RACE_7202.ps1`의 정확 Blob `7dc946b80c390960c3f453c38379abff82985b26`를 내려받아 fixed source pin `ec1dda05937c83d92c94eb552ce0fde8229f2d07`의 14 blobs / 13 syntax / 77 TAP을 TEMP-only 실행한다.
-2. Owner packet에서 실제 Windows junction race PASS, 77 테스트, production/task/database/provider/operational writes 0을 확인한다.
-3. Independent review를 확보한 뒤 #7202 병합 여부를 결정한다. #7162 TEMP 결과를 live receipt proof로 확대하지 않고, 실제 설치/Task/Archive 효과는 별도 증거 및 승인 전까지 금지.
+1. Owner PC에서 최신 패킷 Blob `4a53955bf7681d3ed9158e17d6aaccbd0cd074ae`를 immutable Git Blob API로 받아 local Git blob SHA를 확인한다.
+2. 고정 source pin `0a1928c8c2081fabd10e2b87bdf91eadec848d84`의 14 blobs / 13 syntax / 77 TAP을 TEMP-only 실행한다. stdout/stderr는 child PowerShell의 native stderr가 상위 PowerShell 예외로 승격되지 않도록 Start-Process file redirection으로 보존한다.
+3. Owner 결과에서 Windows BigInt identity mode, junction race PASS, helper/reader/hybrid/adapter/A-operation 수치와 모든 운영 보호 카운터 0을 확인한다.
+4. Independent review를 확보한 뒤 #7202 병합 여부를 결정한다. 실제 설치/Task/Archive 효과는 별도 증거 및 승인 전까지 금지.
 ---
 
 ## #6737 최종 완료 원장 — 2026-12-11 KST
