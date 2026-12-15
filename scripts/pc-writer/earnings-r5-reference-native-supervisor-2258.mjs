@@ -43,20 +43,19 @@ function taskPolicy(bytes){
 function readCore(base){return JSON.parse(fs.readFileSync(path.join(base,'local-core-completed-last-run.json'),'utf8'));}
 function validCore(v,p){
  const pin=v?.coreReleaseExecution,line=v?.coreResultLineage,writer=line?.writer;
- const complete=v?.status==='COMPLETE'&&v.collectionExit===0&&v.publicationExit===0&&
-  line?.allBusinessDataVerified===true&&writer?.status==='VERIFIED';
- const publicationPartial=v?.status==='PUBLICATION_NOT_VERIFIED'&&
-  v.collectionExit===0&&v.publicationExit===1&&
-  ['VERIFIED','VERIFIED_WITH_GAPS'].includes(writer?.status);
- const storedCadence=v.collectionStatus==='SKIPPED'&&line?.collection?.status==='SKIPPED'&&
-  line.collection.sourceStatus==='SKIPPED_SUCCESS_CADENCE'&&
-  v.publicationPolicy?.publishAllowed===true&&v.publicationPolicy.collectionDegraded===false&&
-  v.publicationPolicy.inputPolicy==='NORMAL_STORED_INPUTS';
- return (complete||publicationPartial)&&v?.coreCheckoutSourceSha===p.source&&
+ // Authenticate terminal execution, not the health of unrelated providers.
+ // The existing Reference cycle independently validates E1-R5 inputs before
+ // cache access/calculation. A degraded market run never becomes "healthy".
+ const terminal=((v?.status==='COMPLETE'&&v.publicationExit===0)||
+  (v?.status==='PUBLICATION_NOT_VERIFIED'&&v.publicationExit===1))&&
+  [0,1].includes(v?.collectionExit)&&[0,1].includes(v?.publicationExit)&&
+  ['COMPLETE','PARTIAL','SKIPPED','FAILED','ERROR','SOURCE_FAILED','WAITING_PUBLICATION'].includes(line?.collection?.status)&&
+  ['VERIFIED','VERIFIED_WITH_GAPS'].includes(writer?.status)&&v.publicationPolicy?.publishAllowed!==false;
+ return terminal&&v?.coreCheckoutSourceSha===p.source&&
   pin?.schema==='ZGMINI_CORE_RELEASE_EXECUTION_V1'&&pin.runId===p.runId&&
   pin.coreRelease?.source===p.source&&pin.coreRelease?.manifestSha256===p.manifestSha256&&
   uuid(v?.coreCycleId)&&line?.status==='VERIFIED'&&line.coreCycleId===v.coreCycleId&&
-  line.collection?.coreCycleId===v.coreCycleId&&(line.collection?.status==='COMPLETE'||storedCadence)&&
+  line.collection?.coreCycleId===v.coreCycleId&&
   writer?.coreCycleId===v.coreCycleId&&writer?.source===p.source&&writer?.mode==='PUBLISH';
 }
 function locked(base){

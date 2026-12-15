@@ -57,47 +57,40 @@ test('publication-gap Core receipt admits reference work only for complete same-
  assert.equal(f.calculations(),1);
  assert.equal(f.leaseReleases(),1);
 });
-test('verified successful cadence reuse admits stored E1-R5 input without a provider fetch',async()=>{
- const f=fixture();
- const receipt=coreReceipt({status:'PUBLICATION_NOT_VERIFIED',publicationExit:1,collectionStatus:'SKIPPED',
-  publicationPolicy:{publishAllowed:true,collectionDegraded:false,inputPolicy:'NORMAL_STORED_INPUTS'},
-  coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,allBusinessDataVerified:false,
-   collection:{coreCycleId:cycleId,status:'SKIPPED',sourceStatus:'SKIPPED_SUCCESS_CADENCE'},
-   writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}}});
- f.setCore(receipt);
- const r=await runEarningsReferenceAfterNativeCore2258(f.args);
- assert.equal(r.status,'READY');assert.equal(r.collectionStatus,'SKIPPED');
- assert.equal(r.collectionSourceStatus,'SKIPPED_SUCCESS_CADENCE');assert.equal(f.calculations(),1);
- for(const mutate of [r=>delete r.coreResultLineage.collection.sourceStatus,
-  r=>r.coreResultLineage.collection.sourceStatus='QUOTA_GUARD',
-  r=>r.publicationPolicy.collectionDegraded=true,
-  r=>r.publicationPolicy.publishAllowed=false,
-  r=>r.publicationPolicy.inputPolicy='VALID_STORED_INPUTS_ONLY',
-  r=>r.collectionExit=1,
-  r=>r.coreResultLineage.collection.coreCycleId='another-cycle']){
-  const next=structuredClone(receipt);mutate(next);const bad=fixture();bad.setCore(next);
-  const denied=await runEarningsReferenceAfterNativeCore2258(bad.args);
-  assert.equal(denied.status,'DEFERRED');assert.equal(bad.calculations(),0);
+test('unrelated terminal collection states delegate readiness to verified E1-R5 inputs',async()=>{
+ for(const [status,exit] of [['COMPLETE',0],['SKIPPED',0],['PARTIAL',0],['FAILED',1]]){
+  const f=fixture();f.setCore(coreReceipt({status:'PUBLICATION_NOT_VERIFIED',publicationExit:1,collectionExit:exit,
+   publicationPolicy:{publishAllowed:true,collectionDegraded:status==='PARTIAL'||status==='FAILED',inputPolicy:'VALID_STORED_INPUTS_ONLY'},
+   coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,allBusinessDataVerified:false,
+    collection:{coreCycleId:cycleId,status},writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}}}));
+  const r=await runEarningsReferenceAfterNativeCore2258(f.args);
+  assert.equal(r.status,'READY');assert.equal(f.calculations(),1);
+  assert.equal(r.collectionStatus,status);assert.equal(r.collectionExit,exit);
+  assert.equal(r.publicationExit,1);assert.equal(r.allBusinessDataVerified,false);
  }
 });
-test('failed collection, unverified Writer, or invalid Native release still prevents reference calculation',async()=>{
- const cases=[
-  coreReceipt({status:'PUBLICATION_NOT_VERIFIED',publicationExit:1,collectionExit:1}),
-  coreReceipt({status:'PUBLICATION_NOT_VERIFIED',publicationExit:1,
-   coreResultLineage:{status:'UNVERIFIED',coreCycleId:cycleId,allBusinessDataVerified:false,
-    collection:{coreCycleId:cycleId,status:'COMPLETE'},
-    writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}}}),
-  coreReceipt({status:'PUBLICATION_NOT_VERIFIED',publicationExit:1,
-   coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,allBusinessDataVerified:false,
-    collection:{coreCycleId:cycleId,status:'PARTIAL'},
-    writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}}}),
-  coreReceipt({status:'PUBLICATION_NOT_VERIFIED',publicationExit:1,
-   coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,allBusinessDataVerified:false,
-    collection:{coreCycleId:cycleId,status:'COMPLETE'},
-    writer:{coreCycleId:cycleId,source,status:'FAILED',mode:'PUBLISH'}}}),
-  coreReceipt({coreReleaseExecution:{schema:'ZGMINI_NATIVE_CORE_RELEASE_V1',runId,coreRelease:{source,manifestSha256}}}),
- ];
+test('unknown execution, unverified Writer, revoked publication, or invalid Native release prevents calculation',async()=>{
+ const cases=[coreReceipt({collectionExit:null}),coreReceipt({publicationExit:null}),
+  coreReceipt({publicationPolicy:{publishAllowed:false}}),
+  ...['RUNNING','COLLECTION_OUTCOME_UNKNOWN'].map(status=>coreReceipt({coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,
+   collection:{coreCycleId:cycleId,status},writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}}})),
+  coreReceipt({coreResultLineage:{status:'UNVERIFIED',coreCycleId:cycleId,
+   collection:{coreCycleId:cycleId,status:'COMPLETE'},writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}}}),
+  coreReceipt({coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,
+   collection:{coreCycleId:'other',status:'COMPLETE'},writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}}}),
+  coreReceipt({coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,
+   collection:{coreCycleId:cycleId,status:'COMPLETE'},writer:{coreCycleId:cycleId,source,status:'FAILED',mode:'PUBLISH'}}}),
+  coreReceipt({coreReleaseExecution:{schema:'ZGMINI_NATIVE_CORE_RELEASE_V1',runId,coreRelease:{source,manifestSha256}}})];
  for(const c of cases){const f=fixture();f.setCore(c);const r=await runEarningsReferenceAfterNativeCore2258(f.args);assert.equal(r.status,'DEFERRED');assert.equal(f.calculations(),0);}
+});
+test('real Reference cycle refuses invalid E1-R5 inputs even when unrelated collection is terminal',async()=>{
+ const {runReferenceCycle2258}=await import('../scripts/pc-writer/earnings-r5-reference-cycle-2258.mjs');
+ const {refreshEarningsReference2258}=await import('../scripts/pc-writer/earnings-r5-reference-refresh-2258.mjs');
+ let executes=0,leases=0;
+ const f=fixture({acquireResourceLease:()=>{leases++;return()=>{}},runCycle:args=>runReferenceCycle2258({...args,
+  refresh:options=>refreshEarningsReference2258({...options,inspectFast:null,inspect:async()=>{throw Error('REFERENCE_CANDIDATE_UNVERIFIED')},execute:async()=>{executes++;return{}}})})});
+ const r=await runEarningsReferenceAfterNativeCore2258(f.args);
+ assert.equal(r.code,'REFERENCE_INPUT_UNVERIFIED');assert.equal(executes,0);assert.equal(leases,0);
 });
 test('Core lock must be released before reference entry',async()=>{
  const f=fixture();f.setLock(true);const r=await runEarningsReferenceAfterNativeCore2258(f.args);
