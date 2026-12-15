@@ -1,5 +1,7 @@
 # #2258 기업실적 — 최신 잔여 실행 계획
 
+상태: **완료 · 100%** (2026-12-16 KST · [#2258](https://github.com/ansqhd5774-Choi/zgmini/issues/2258) 종결)  
+최종 완료 원장 및 남은 작업: [2258_EARNINGS_FINAL_VERIFICATION_20261216.md](2258_EARNINGS_FINAL_VERIFICATION_20261216.md)  
 작업 이슈: https://github.com/ansqhd5774-Choi/zgmini/issues/2258
 
 ## 최신 잔여 작업지시문 — 실행 연결부터 실제 화면까지
@@ -198,3 +200,14 @@ Regression coverage includes the terminal collection-state matrix, preserved par
 
 ### 유료 Breadth 비율 검산의 수치 오차 정책
 실제 2026-12-14 저장 원본에서 SQL과 JS 거래대금 비율 차이는 약 1.0065826e-10이었다. 기존 1e-10 차단은 이를 실제 집계 불일치로 취급하여 게시를 중단했다. 정규화된 [0,1] 거래대금 비율만 절대 오차 1e-8까지 허용한다. 100점 변환과 볼록 가중·EMA에서 보수적인 점수 영향 상한은 0.000001점이다. 종목 수 기반 비율 검산 1e-12, 98% coverage, PIT·출처·해시·CAS·과거 게시 이력 보존은 유지한다. 이 정책은 산식·가중치·방법론·계산 값을 변경하지 않는다. 실제 저장 원본 500개 pair의 읽기 전용 재현은 260점 이력과 유효한 record 생성에 성공했다. 경계 안팎 양방향 오차 및 실제 count 불일치 차단을 회귀시험한다.
+
+## 2026-12-16 — 최종 완료, 남은 작업 및 완료 원장 요약
+
+- **핵심 구현 및 운영 설치 완료**: [PR #2321](https://github.com/ansqhd5774-Choi/zgmini/pull/2321)(`ce1a060fcc519a94dab27cb0f0c3815a5f501bf8`)으로 Reference 2258 파서를 운영 `earnings-e1-r5-guidance-r2.mjs`와 일치시킨 뒤 [PC-Control #7609](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7609)를 통해 `0c1884f9940027eff6f5f318716bacecfa8b13d5` Native Core로 정식 등록(`SUCCEEDED / WRITER_NATIVE_CORE_REGISTERED`).
+- **실제 캐시 생성 및 정기 Writer·API 반영**: `E:\ZGmini\data\pc-writer\local-earnings-reference-2258-last-run.json`(`2026-12-15T14:45:51.669Z` / `23:45:51 KST`, `status: READY`, `code: REFERENCE_CACHE_READY`, `referencePoints: 365`, `source: 0c1884f9...`) 및 `earnings-reference-cache-r1.json`(`142,782 bytes`, `365`개 포인트: `334 READY` / `31 PARTIAL`) 생성 후 정기 Writer(`local-writer-last-run.json`, `23:59:44 KST`)가 소비해 `https://zgmini.kr/api/market-score`에 `366`개 포인트(`VERIFIED_ACTUAL` `60`개 + `OBSERVATION_PERIOD_REFERENCE_NOT_PIT` `306`개, 유효 `335`개 / 결측 `31`개)로 공개됨.
+- **대시보드 누락 보완 ([PR #2322](https://github.com/ansqhd5774-Choi/zgmini/pull/2322))**: `app/dashboard-ui.tsx`에 빠져 있던 `earningsCalendar`를 `readyEconomicCalendarDisplayWindow`로 연결(`f9bc5245b2cbeb535c4c20456b1ce454e4db0e4b`, 전체 CI 통과 후 `main` 병합).
+- **실제 화면 검증 완료**: 상세(`/economic-indicators/earnings/`), 요약(`/economic-indicators/`), 대시보드(`/`)에서 현재 점수(`74.3` / `74`, `양호`), 5개 기간 비교(`1주 0.0`, `1개월 -1.7`, `3개월 +2.3`, `6개월 +2.2`, `1년 +5.1`), 1월 31일 결측 공백 보존(0·보간·반복값 없음), `NOT PIT` 고지 확인 후 [#2258](https://github.com/ansqhd5774-Choi/zgmini/issues/2258) 종결(`2026-12-15T15:08:43Z`).
+- **남은 작업 / 분리 항목**:
+  - `#2258` 핵심 범위 남은 작업 **0건(완료)**.
+  - `QFR_D1_SOURCE_STALE`은 현재 시장 게시 및 `#2258`과 분리된 별도 원천 신선도 항목으로 유지.
+  - 모바일(`390x844`) 상세 하단 공통 `.cnn-panel-note` 한 줄 고지 양끝 일부 잘림(`(NOT P`), 내장 브라우저 패널 폭(`559px`) 제약 및 구형 대기 PR([#2284](https://github.com/ansqhd5774-Choi/zgmini/pull/2284), [#2293](https://github.com/ansqhd5774-Choi/zgmini/pull/2293)) 상태는 [2258_EARNINGS_FINAL_VERIFICATION_20261216.md](2258_EARNINGS_FINAL_VERIFICATION_20261216.md)에 상세 원장으로 기록.
