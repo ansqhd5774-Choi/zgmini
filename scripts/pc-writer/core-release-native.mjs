@@ -135,7 +135,18 @@ export async function runNativeCoreEntry(){
   fs.writeFileSync(HOME+'/local-core-release-last-run.json',JSON.stringify(receipt));console.log(JSON.stringify(receipt));
  },reconcileUnverifiedClaim:()=>{throw Error('CORE_RELEASE_CLAIM_RESPONSE_UNKNOWN');}};
  const result=launchPinnedCore({authority,spawn:(node,args,options)=>spawnSync(node,args,{...options,env:childEnv}),runtime:{platform:process.platform,projectsRoot:PROJECTS,nodePath:NODE,execPath:process.execPath}});
- process.exitCode=result.state==='CHILD_EXIT_OBSERVED'?result.exitCode:1;
+ if(result.state==='CHILD_EXIT_OBSERVED'&&result.exitCode===0){
+  try{
+   const {runEarningsReferenceAfterNativeCore2258}=await import(pathToFileURL(m.root+'/scripts/pc-writer/earnings-r5-reference-native-supervisor-2258.mjs').href);
+   const reference=await runEarningsReferenceAfterNativeCore2258({
+    base:HOME,source:m.source,manifestSha256:selector.manifestSha256,
+    taskSha256:m.launcherBinding?.taskSha256,runId,taskStartedAtMs:Date.parse(current.created),
+   });
+   console.log('EARNINGS_REFERENCE_2258 '+JSON.stringify(reference));
+  }catch{console.warn('EARNINGS_REFERENCE_2258_OUTCOME_UNVERIFIED');}
+ }
+ // Reference failure is isolated from the already-observed Core child exit.
+process.exitCode=result.state==='CHILD_EXIT_OBSERVED'?result.exitCode:1;
 }
 if(process.argv[1]&&equal(process.argv[1],self)&&equal(self,ENTRY))await runNativeCoreEntry();
 
