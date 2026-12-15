@@ -10,7 +10,7 @@ const css=readFileSync('app/globals.css','utf8');
 test('dashboard retains sector and theme charts without the outbreak summary or menu',()=>{
  assert.doesNotMatch(page,/OutbreakSummary/);
  assert.match(page,/<div className="zg-dashboard-secondary">\s*<DeferredDashboardCharts\/>\s*<\/div>/);
- assert.match(charts,/<SectorSentimentChart showProvisionalNotice=\{false\}\/>/);
+ assert.match(charts,/<SectorSentimentChart showProvisionalNotice=\{false\} inspectionStore=\{inspectionStore\}\/>/);
  assert.match(charts,/<ThemeSentimentDashboardChart\/>/);
  assert.doesNotMatch(header,/href="\/outbreak\/"/);
  assert.match(readFileSync('app/outbreak/page.tsx','utf8'),/<OutbreakEvents\/>/);
