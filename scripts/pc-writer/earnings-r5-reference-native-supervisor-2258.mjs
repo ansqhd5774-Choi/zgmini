@@ -48,11 +48,15 @@ function validCore(v,p){
  const publicationPartial=v?.status==='PUBLICATION_NOT_VERIFIED'&&
   v.collectionExit===0&&v.publicationExit===1&&
   ['VERIFIED','VERIFIED_WITH_GAPS'].includes(writer?.status);
+ const storedCadence=v.collectionStatus==='SKIPPED'&&line?.collection?.status==='SKIPPED'&&
+  line.collection.sourceStatus==='SKIPPED_SUCCESS_CADENCE'&&
+  v.publicationPolicy?.publishAllowed===true&&v.publicationPolicy.collectionDegraded===false&&
+  v.publicationPolicy.inputPolicy==='NORMAL_STORED_INPUTS';
  return (complete||publicationPartial)&&v?.coreCheckoutSourceSha===p.source&&
   pin?.schema==='ZGMINI_CORE_RELEASE_EXECUTION_V1'&&pin.runId===p.runId&&
   pin.coreRelease?.source===p.source&&pin.coreRelease?.manifestSha256===p.manifestSha256&&
   uuid(v?.coreCycleId)&&line?.status==='VERIFIED'&&line.coreCycleId===v.coreCycleId&&
-  line.collection?.coreCycleId===v.coreCycleId&&line.collection?.status==='COMPLETE'&&
+  line.collection?.coreCycleId===v.coreCycleId&&(line.collection?.status==='COMPLETE'||storedCadence)&&
   writer?.coreCycleId===v.coreCycleId&&writer?.source===p.source&&writer?.mode==='PUBLISH';
 }
 function locked(base){
@@ -94,6 +98,7 @@ export async function runEarningsReferenceAfterNativeCore2258({
   coreStatus:core.status,
   coreCycleId:uuid(core.coreCycleId)?core.coreCycleId:null,
   collectionStatus:core.coreResultLineage?.collection?.status??null,
+  collectionSourceStatus:core.coreResultLineage?.collection?.sourceStatus??null,
   writerStatus:core.coreResultLineage?.writer?.status??null,
   collectionExit:Number.isInteger(core.collectionExit)?core.collectionExit:null,
   publicationExit:Number.isInteger(core.publicationExit)?core.publicationExit:null,

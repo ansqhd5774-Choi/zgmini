@@ -162,5 +162,5 @@ export function coreCompletionLineage(collectionOutput,writerOutput,cycleId,sour
  const parse=x=>{try{const text=Buffer.isBuffer(x)?x.toString('utf8'):String(x??'');if(Buffer.byteLength(text)>2_000_000)return null;return JSON.parse(text.trim().split(/\r?\n/).at(-1));}catch{return null;}};
  const collection=parse(collectionOutput),writer=parse(writerOutput);
  const linked=collection?.coreCycleId===cycleId&&writer?.coreCycleId===cycleId&&writer?.source===source;
- return {status:linked?'VERIFIED':'UNVERIFIED',coreCycleId:cycleId,collection:{coreCycleId:collection?.coreCycleId??null,at:collection?.at??null,status:collection?.status??null},writer:{coreCycleId:writer?.coreCycleId??null,at:writer?.at??null,source:writer?.source??null,status:writer?.status??null,mode:writer?.mode??null},allBusinessDataVerified:linked&&collection.status==='COMPLETE'&&writer.status==='VERIFIED'};
+ return {status:linked?'VERIFIED':'UNVERIFIED',coreCycleId:cycleId,collection:{coreCycleId:collection?.coreCycleId??null,at:collection?.at??null,status:collection?.status??null,sourceStatus:collection?.sourceStatus??null},writer:{coreCycleId:writer?.coreCycleId??null,at:writer?.at??null,source:writer?.source??null,status:writer?.status??null,mode:writer?.mode??null},allBusinessDataVerified:linked&&collection.status==='COMPLETE'&&writer.status==='VERIFIED'};
 }
