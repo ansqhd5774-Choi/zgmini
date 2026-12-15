@@ -91,7 +91,7 @@ export async function refreshEarningsReference2258({base,directory,inspect=inspe
    if(await admit({identity})!==true)throw deferred;
    const fresh=earningsReferenceCacheIdentity(await recheck());
    if(fresh?.sourceFingerprint!==identity.sourceFingerprint)throw Error('REFERENCE_INPUT_CHANGED');
-   return await execute({base,dates:[...identity.dates],reuseBls:true,reuseSec:true,reuseGuidance:true,batchSize:12});
+   return await execute({base,dates:[...identity.dates],reuseBls:true,reuseSec:true,reuseGuidance:true,batchSize:24});
   }});
  }catch(error){
   if(error===deferred)return absent('REFERENCE_REFRESH_DEFERRED');
