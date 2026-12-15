@@ -24,10 +24,10 @@ export function MarketHoverAxisDate(props:HoverProps){
   <Text x={hover.placement.x} y={hover.y} textAnchor="middle" verticalAnchor="start" fill="var(--zg-text,#F4F7FB)" fontSize={9} fontWeight={600}>{hover.date}</Text>
  </g>;
 }
-export function MarketHoverAxisTick({formatTick,x,y,payload,...hoverProps}:HoverProps&{formatTick:(value:string)=>string;x?:number;y?:number;payload?:{value?:string|number}}){
+export function MarketHoverAxisTick({formatTick,x,y,payload,fontSize=9,fill="var(--zg-text-meta,#a8bcd0)",...hoverProps}:HoverProps&{formatTick:(value:string)=>string;x?:number;y?:number;fontSize?:number;fill?:string;payload?:{value?:string|number}}){
  const hover=useHoverDate(hoverProps);
  if(typeof x!=='number'||typeof y!=='number'||!payload)return null;
  const text=formatTick(String(payload.value));
  const hidden=overlapsHoverAxisDate(x,text,hover?.placement);
- return <Text className="recharts-cartesian-axis-tick-value" x={x} y={y} textAnchor="middle" verticalAnchor="start" fill="var(--zg-text-meta,#a8bcd0)" fontSize={9} visibility={hidden?'hidden':undefined}>{text}</Text>;
+ return <Text className="recharts-cartesian-axis-tick-value" x={x} y={y} textAnchor="middle" verticalAnchor="start" fill={fill} fontSize={fontSize} visibility={hidden?'hidden':undefined}>{text}</Text>;
 }
