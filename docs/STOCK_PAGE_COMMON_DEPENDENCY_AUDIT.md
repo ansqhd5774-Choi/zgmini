@@ -279,3 +279,34 @@ Actual Main source gaps: collect-local 35e37791025aba5176fcc9cb76f0ce1694171e46 
 Actual existing input scope: common SEC CompanyFacts official refresh 500/500 selected in current earnings universe; existing archive can be reused. Historical D235 #5726/#5779 official directory collection 0/3 withdrawn not_planned, not reauthorized; historical #5815 526/6481 stock ticker mapping limited to its observed input, not current US-listed coverage; D242 later 501/501 stored submissions incl retained pilot, resolved mapping scope only; D245 actual IONQ 259 stored sessions and nine private metrics, no public exact-price outputs. No claim complete all-company data or all dates. D244 8/8 scoped history integration preserved; D245 6/7, public technical output deferred rights and private automation not actual live; D246 4/6, actual Core/Writer/D1/public UI PASS, remaining ordinary SEC refresh after existing KST18 boundary and final ledger (owner elected direct confirmation). This audit does not reset milestones or turn other independent work into waiting.
 Collection reclassification under existing D008/D232/D233: reuse current shared SEC facts/identity/submissions and MarketParquet inputs; first inspect available stored common fields and complete identifier-driven links before proposing new collectors. SEC 13F/13D/G/3/4/5/FTD are structured public candidates, actual existing holdings and common CIK/CUSIP linkage/coverage not proven, not mandatory new acquisition by this audit. RPO/segment/geography/guidance only when common machine extraction of existing or approved structured inputs validated; otherwise omit, no manual or bespoke per-company rule. USPTO/OpenAlex/USAspending not mandatory; defer optional data without reliable automated identity match and eligible coverage. GDELT common match/coverage unproven, defer. BEA/Census industry data not company growth substitute. Unapproved free consensus/target prices/FINRA commercial use remain excluded; paid MarketParquet rights constraints remain per D245. No extra suppliers, schedule, mandatory score field, 5000 live acquisition or fee added. Whole system must allow N/A for genuinely nonapplicable fields; common algorithm, not universal observed values. Historical optional candidate list is not a required acquisition queue.
 Next existing A1–A9 scope: reconcile verified common input registry/identity coverage using retained records without reactivating withdrawn collection; remove fixed first-acquisition and dispatch restrictions via common identifier-driven path as necessary, keep current IONQ only production scope; use existing data for valuation/growth/financial calculations, and evaluate additional common structured sources only if needed and authorized. User asked audit, so no source/runtime changes performed.
+
+
+## D247 — Controller/Watchdog 진단 및 Core 요청 검증 최신 증거 (2026-12-15 KST)
+
+이 기록은 #1883의 공용 Controller·Core 진단 의존성을 갱신한다. 주식 페이지의 수집/추출/공개 완료 증거와 혼합하지 않는다.
+
+### 설치 및 사후검사 증거
+- [Controller B #7534](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7534), Request ID `pc-update-0752b46c-ad51-461b-b6cf-4ccaa6f69bf7`: `SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED`. Target=Actual `2be76cef5a08720a6cc38e674a5ecdc0df8ed97f`; recovery none; protectedStateUnchanged=true; workflowEnabled=true; report upload VERIFIED.
+- [Postcheck #7535](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7535): PASS / CORE_READONLY_DIAGNOSIS. Actual Controller SHA `2be76cef...`; operationalWrites=0, providerCalls=0, d1Writes=0, sqliteOpened=false, protected-before/after hash equal. #7535의 두 번째 seat-5 결과는 이전 동일 Request ID 결과 재사용(`reused=true`)이므로 독립 두 번째 실행으로 중복 집계하지 않는다.
+- [PR #7532](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7532) merged `f4c52ee38bdc29db9c006608de0b7310955dff12`, CI 12/12 PASS. Fixed read-only operating audit adds timestamps `watchdogLeaseCreatedAt`, `watchdogStatusAt` and booleans `watchdogLeasePidMatchesStatus`, `watchdogLeaseOwnerAlive`. No PID/nonce/raw owner record/command line/path is returned.
+- [PR #7533](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7533) merged `afb9c94a9774881d0aa76d9c0930c499e9d6a6e5`; Controller Update Approval Preflight PASS. Exact B overlay parent `97cf5872...`, target `2be76cef...`, one changed file `controller/operations.mjs`, raw SHA256 `45fadbf283f1a4cb7aad88efe08e97c6707b51e1bdc92319e532dd5884d839fd`.
+- [PR #7525](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7525) merged `dd436c9c54ac15ade9ae41855d02aa4d874c8ab5`; exact #7488 9-key payload now has source-level validator regression coverage.
+
+### Runtime Validator 증거
+- #7528 9-key → `BLOCKED / REQUEST_FIELDS`; #7529 base 7-key → `CORE_PUBLICATION_REQUEST_INVALID` (operation에 도달). #7488 exact 9-key도 `REQUEST_FIELDS`.
+- Exact request body와 installed source-level Validator는 9-key를 허용한다는 회귀시험이 있지만 runtime #7528/#7488는 거부했다. 두 결과 간 모순은 확인됐고 root cause는 미확정. Long-lived Watchdog/ESM import cache는 후보 가설일 뿐이다.
+- 아직 #7534로 설치한 네 Watchdog lifecycle 필드를 fresh standard Worker에서 회수하지 않았다. #7535는 `core-status` postcheck이므로 lease/status timestamp 증거로 간주하지 않는다.
+
+### 최신 Core lineage
+- #7535의 latest verified Core snapshot: selected/active/completed Native source `9a6552ce38157fdbf55ef7b893b33f05df23e9ec`, completed cycle `215ea831-04de-4221-b64c-535aa2cd209f`, nativeRun `4c5c1ab3-616b-407b-9806-56118b1b21a2`.
+- 이는 #7486/#7506의 이전 cycle 및 #7522의 `ff2447fe...`보다 최신이다. 이후 상세 A는 이 새로운 cycle ID/source pair로만 구성한다.
+- 동일-source lineage PASS와 업무 완료는 별개. Writer `VERIFIED_WITH_GAPS`, cycle `PUBLICATION_NOT_VERIFIED`, publicationExit=1, processExitAt=null, processExitTimeVerified=false, allBusinessDataVerified=false. Core publication PASS는 아직 아니다.
+
+### 다음 남은 작업 — 실행 순서
+1. 새 standard Worker에서 `controller-operating-audit-readonly` 실행 → Watchdog lease/status timestamps와 두 owner-status booleans 회수.
+2. Watchdog lease 시각과 최근 Controller B 설치 영수증(#7518/#7521/#7534)을 대조; 판별 불가 시 UNKNOWN 유지.
+3. Issue body → Watchdog → Engine.validateRequest 사이 9-key 전달 경계를 read-only로 계측/추적; Validator guard 완화 금지.
+4. 실제 런타임 정합화 이후 새 고유 9-key A 요청을 #7535 최신 cycle `215ea831-04de-4221-b64c-535aa2cd209f`, source `9a6552...`로 제출해 12 boolean evidence 수집.
+5. Writer gap/Publication exit1 및 allBusinessDataVerified=false의 별도 원인 해결 후에만 공개 완료 판정.
+
+D244/D245/D246의 기존 단계 진행률은 변경하지 않는다: D244 8/8, D245 6/7, D246 4/6. 위 D247은 독립 Controller/Watchdog 진단 작업으로, 각 단계 분모에 합산하지 않는다. 전체 #1883 진행률은 검증 가능한 단일 분모가 없어 산출하지 않는다.
