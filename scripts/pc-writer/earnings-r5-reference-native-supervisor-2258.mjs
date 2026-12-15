@@ -42,15 +42,18 @@ function taskPolicy(bytes){
 }
 function readCore(base){return JSON.parse(fs.readFileSync(path.join(base,'local-core-completed-last-run.json'),'utf8'));}
 function validCore(v,p){
- const pin=v?.coreReleaseExecution,line=v?.coreResultLineage;
- return v?.status==='COMPLETE'&&v?.coreCheckoutSourceSha===p.source&&
+ const pin=v?.coreReleaseExecution,line=v?.coreResultLineage,writer=line?.writer;
+ const complete=v?.status==='COMPLETE'&&v.collectionExit===0&&v.publicationExit===0&&
+  line?.allBusinessDataVerified===true&&writer?.status==='VERIFIED';
+ const publicationPartial=v?.status==='PUBLICATION_NOT_VERIFIED'&&
+  v.collectionExit===0&&v.publicationExit===1&&
+  ['VERIFIED','VERIFIED_WITH_GAPS'].includes(writer?.status);
+ return (complete||publicationPartial)&&v?.coreCheckoutSourceSha===p.source&&
   pin?.schema==='ZGMINI_CORE_RELEASE_EXECUTION_V1'&&pin.runId===p.runId&&
   pin.coreRelease?.source===p.source&&pin.coreRelease?.manifestSha256===p.manifestSha256&&
   uuid(v?.coreCycleId)&&line?.status==='VERIFIED'&&line.coreCycleId===v.coreCycleId&&
-  line.allBusinessDataVerified===true&&line.collection?.coreCycleId===v.coreCycleId&&
-  line.collection?.status==='COMPLETE'&&line.writer?.coreCycleId===v.coreCycleId&&
-  line.writer?.source===p.source&&line.writer?.status==='VERIFIED'&&
-  v.collectionExit===0&&v.publicationExit===0;
+  line.collection?.coreCycleId===v.coreCycleId&&line.collection?.status==='COMPLETE'&&
+  writer?.coreCycleId===v.coreCycleId&&writer?.source===p.source&&writer?.mode==='PUBLISH';
 }
 function locked(base){
  try{fs.lstatSync(path.join(base,'local-cycle.lock'));return true;}
@@ -86,8 +89,18 @@ export async function runEarningsReferenceAfterNativeCore2258({
  freeMemoryMiB=()=>Math.floor(os.freemem()/MIB),acquireResourceLease=acquireControllerHeavyLease,runCycle=runReferenceCycle2258,
  now=Date.now,saveReceipt=writeReceipt,
 }={}){
+ let initialTask,core,policy,deadline;
+ const coreEvidence=()=>core?{
+  coreStatus:core.status,
+  coreCycleId:uuid(core.coreCycleId)?core.coreCycleId:null,
+  collectionStatus:core.coreResultLineage?.collection?.status??null,
+  writerStatus:core.coreResultLineage?.writer?.status??null,
+  collectionExit:Number.isInteger(core.collectionExit)?core.collectionExit:null,
+  publicationExit:Number.isInteger(core.publicationExit)?core.publicationExit:null,
+  allBusinessDataVerified:core.coreResultLineage?.allBusinessDataVerified===true,
+ }:{};
  const finish=(status,code,extra={})=>{
-  const r=out(status,code,{source:source??null,runId:runId??null,...extra});
+  const r=out(status,code,{source:source??null,runId:runId??null,...coreEvidence(),...extra});
   try{saveReceipt(base,r);}catch{} return r;
  };
  if(typeof base!=='string'||!base||!valid(source,40)||!valid(manifestSha256,64)||
@@ -96,7 +109,6 @@ export async function runEarningsReferenceAfterNativeCore2258({
   typeof readCoreReceipt!=='function'||typeof isCoreLocked!=='function'||
   typeof freeMemoryMiB!=='function'||typeof acquireResourceLease!=='function'||typeof runCycle!=='function')
   return finish('DEFERRED','REFERENCE_NATIVE_ARGUMENT_INVALID');
- let initialTask,core,policy,deadline;
  try{
   initialTask=Buffer.from(readTaskBytes());
   if(sha(initialTask)!==taskSha256)return finish('DEFERRED','REFERENCE_TASK_IDENTITY_MISMATCH');
