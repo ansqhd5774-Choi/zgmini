@@ -82,3 +82,11 @@ test('fast busy cache does not start full scan or calculation',async t=>{
   inspect:async()=>{full++;return structuredClone(identity)}});
  assert.equal(result.status,'REFERENCE_CACHE_BUSY');assert.equal(full,0);assert.equal(f.calls(),0);
 });
+
+test('bounded child timeout is returned without hiding it behind refresh failure',async t=>{
+ const f=fixture(t);
+ const r=await refreshEarningsReference2258({...f.opts,execute:async()=>{throw Object.assign(Error('private detail'),{code:'REFERENCE_CHILD_TIMEOUT'});}});
+ assert.equal(r.status,'REFERENCE_CHILD_TIMEOUT');
+ assert.equal(r.reference,null);
+ assert.equal(JSON.stringify(r).includes('private detail'),false);
+});

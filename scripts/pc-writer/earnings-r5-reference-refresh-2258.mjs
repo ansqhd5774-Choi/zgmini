@@ -96,6 +96,8 @@ export async function refreshEarningsReference2258({base,directory,inspect=inspe
  }catch(error){
   if(error===deferred)return absent('REFERENCE_REFRESH_DEFERRED');
   if(error?.message==='REFERENCE_INPUT_CHANGED')return absent('INPUT_CHANGED');
+  const childCodes=new Set(['REFERENCE_CHILD_TIMEOUT','REFERENCE_CHILD_ABORTED','REFERENCE_CHILD_START_FAILED','REFERENCE_CHILD_ERROR','REFERENCE_CHILD_EXIT_FAILED','REFERENCE_CHILD_RESULT_MISSING','REFERENCE_CHILD_PROTOCOL_INVALID','REFERENCE_CHILD_SEND_FAILED']);
+  if(childCodes.has(error?.code))return absent(error.code);
   return absent('REFERENCE_REFRESH_FAILED');
  }
 }
