@@ -5,7 +5,7 @@ import {runReferenceCycle2258,referenceCacheDirectory2258} from '../scripts/pc-w
 function fixture(){
  let calls=0,executors=0,admissions=0;
  const base=path.resolve('fixture-reference-only');
- const opts={base,approved:true,timeoutMs:1200000,admit:async()=>{admissions++;return true},makeExecutor:options=>{executors++;assert.equal(options.timeoutMs,1200000);return async()=>({status:'FIXTURE'})},refresh:async args=>{calls++;assert.equal(args.directory,path.join(base,'earnings-reference-2258'));assert.equal(await args.admit({}),true);assert.deepEqual(await args.execute({}),{status:'FIXTURE'});return {status:'READY',cacheHit:false,reference:{points:[{}]}}}};
+ const opts={base,approved:true,timeoutMs:1200000,admit:async()=>{admissions++;return true},makeExecutor:options=>{executors++;assert.ok(Number.isSafeInteger(options.timeoutMs)&&options.timeoutMs>0&&options.timeoutMs<=1200000);return async()=>({status:'FIXTURE'})},refresh:async args=>{calls++;assert.equal(args.directory,path.join(base,'earnings-reference-2258'));assert.equal(await args.admit({}),true);assert.deepEqual(await args.execute({}),{status:'FIXTURE'});return {status:'READY',cacheHit:false,reference:{points:[{}]}}}};
  return {opts,calls:()=>calls,executors:()=>executors,admissions:()=>admissions};
 }
 test('unapproved cycle never invokes dependencies',async()=>{const f=fixture();const r=await runReferenceCycle2258({...f.opts,approved:false});assert.equal(r.status,'REFERENCE_CYCLE_NOT_APPROVED');assert.equal(f.calls(),0);assert.equal(f.executors(),0)});
@@ -26,3 +26,7 @@ test('only literal true approval is accepted before dependencies run', async () 
     assert.equal(f.executors(), 0);
   }
 });
+
+test('abort while asynchronous admission is pending prevents calculation',async()=>{const f=fixture(),controller=new AbortController();let executed=0;const r=await runReferenceCycle2258({...f.opts,signal:controller.signal,admit:async()=>{await Promise.resolve();controller.abort();return true},refresh:async a=>{if(await a.admit({})){executed++;await a.execute({});return {status:'UNEXPECTED'}}return {status:'REFERENCE_REFRESH_DEFERRED'}}});assert.equal(r.status,'REFERENCE_REFRESH_DEFERRED');assert.equal(executed,0);assert.equal(r.productionWrites,0);assert.equal(r.publication,false)});
+
+test('rejected or non-boolean admission defers without calculation',async()=>{for(const admit of [async()=>{throw Error('denied')},async()=>1,async()=>({approved:true})]){const f=fixture();let executed=0;const r=await runReferenceCycle2258({...f.opts,admit,refresh:async a=>{if(await a.admit({})){executed++;await a.execute({});return {status:'UNEXPECTED'}}return {status:'REFERENCE_REFRESH_DEFERRED'}}});assert.equal(r.status,'REFERENCE_REFRESH_DEFERRED');assert.equal(executed,0);assert.equal(r.productionWrites,0);assert.equal(r.publication,false)}});

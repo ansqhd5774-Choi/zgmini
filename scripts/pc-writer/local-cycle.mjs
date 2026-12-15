@@ -12,7 +12,7 @@ import {collectSupplyR10} from './supply-r10.mjs';
 import {refreshSp500ShadowIfDue} from './asset-r10-sp500-refresh.mjs';
 import {dispatchEarningsRiskProvisionalR23} from './earnings-risk-provisional-r23-hook.mjs';
 import {collectionPublicationPolicy,runCnnMinuteCycle,currentCollectionReceipt} from './collection-publication-policy.mjs';
-import {progressivePublication,auxiliaryInputCheckpoint} from './progressive-publication.mjs';
+import {progressivePublication,auxiliaryInputCheckpoint,projectWriterChildOutcome} from './progressive-publication.mjs';
 import {updateDataAlert} from './local-data-alert.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -205,7 +205,10 @@ try{
   enabled:lane==='core'&&publishAllowed,
   publish:async({early})=>{
    const publication=spawnSync(process.execPath,[path.join(here,'run-local.mjs'),...(publishAllowed?['--publish',...((early||publicationPolicy.collectionDegraded)?['--collection-degraded']:[])]:[])],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});
-   return publication;
+   const writerOutcome=projectWriterChildOutcome(publication,{
+    expectedSource:checkoutSourceAtStart,expectedCoreCycleId:coreCycleId,
+   });
+   return {...publication,writerOutcome};
   },
   checkpoint:()=>auxiliaryInputCheckpoint(base),
   collectAuxiliary:async()=>{
