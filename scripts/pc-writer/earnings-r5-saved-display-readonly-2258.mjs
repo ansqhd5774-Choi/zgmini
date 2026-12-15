@@ -46,10 +46,8 @@ function readLocalJsonExact(file,name,{fileSystem=fs,maxBytes=32*1024*1024}={}){
  if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||
   !Number.isSafeInteger(st.size)||st.size<2||st.size>maxBytes)
   throw Error('EARNINGS_SAVED_EVIDENCE_FILE_UNSAFE');
- const real=fileSystem.realpathSync.native(file);
- const realNormalized=real.replace(/\\/g,'/').toLowerCase();
- if(!realNormalized.endsWith(suffix))throw Error('EARNINGS_SAVED_EVIDENCE_PATH_ESCAPE');
- const bytes=fileSystem.readFileSync(real);
+ // The grant is for this exact file only. Do not realpath/stat its parent path.
+ const bytes=fileSystem.readFileSync(file);
  if(bytes.length!==st.size)throw Error('EARNINGS_SAVED_EVIDENCE_FILE_CHANGED');
  const value=JSON.parse(bytes.toString('utf8'));
  if(!value||typeof value!=='object'||Array.isArray(value))
