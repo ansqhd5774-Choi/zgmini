@@ -6,6 +6,8 @@ import path from 'node:path';
 import {E1_R5_SCORE_KEYS,E1_R5_WEIGHTS} from '../lib/market-score/earnings-e1-r5.mjs';
 import {EARNINGS_REFERENCE_MODE} from '../lib/market-score/earnings-e1-r5-reference-history.mjs';
 import {readEarningsReferenceDisplay2258} from '../scripts/pc-writer/earnings-r5-reference-display-2258.mjs';
+import {referenceInspection2258} from '../scripts/pc-writer/earnings-r5-reference-refresh-2258.mjs';
+import {resolveEarningsReferenceCache} from '../scripts/pc-writer/earnings-r5-reference-cache-store.mjs';
 const asOf='2026-12-11',fingerprint='a'.repeat(64);
 function domain(date,value){
  const indicators=E1_R5_SCORE_KEYS.map(id=>({id,status:'READY',score:value,asOfDate:date,
@@ -48,6 +50,27 @@ test('read-only display merges verified actual E1-R5 scores over NOT PIT referen
  assert.equal(points.find(p=>p.date==='2025-12-20').score,35);
  assert.equal(points.find(p=>p.date==='2025-12-20').kind,EARNINGS_REFERENCE_MODE);
  assert.equal(points.at(-1).date,asOf);assert.equal(points.at(-1).score,70);
+ assert.equal(f.current.score,70);
+});
+
+test('real cache store and Writer share the canonical identity returned by production inspection',async t=>{
+ const f=fixture(t);
+ const raw={productionFingerprint:'1'.repeat(64),r3LedgerSha256:'2'.repeat(64),documentCorpusSha256:'3'.repeat(64),
+  calculatorSha256:'4'.repeat(64),asOf,dates:f.reference.points.map(p=>p.date)};
+ assert.equal(raw.sourceFingerprint,undefined);
+ const inspected=referenceInspection2258(raw,'b'.repeat(64));
+ assert.match(inspected.input.sourceFingerprint,/^[a-f0-9]{64}$/);
+ assert.equal(raw.sourceFingerprint,undefined);
+ const reference={...f.reference,sourceFingerprint:inspected.input.sourceFingerprint,
+  points:[...f.reference.points].sort((a,b)=>a.date.localeCompare(b.date))};
+ const saved=await resolveEarningsReferenceCache({directory:path.join(f.opts.base,'earnings-reference-2258'),
+  input:inspected.input,recheck:async()=>inspected.input,calculate:async()=>({status:'RESEARCH_CURRENT_PARITY_PASS',asOf,parity:{score:true,components:true,raw:true,historyCounts:true},reference:reference.points})});
+ assert.equal(saved.status,'READY');
+ const {readCache:unused,...options}=f.opts;
+ void unused;
+ const result=await readEarningsReferenceDisplay2258({...options,inspect:async()=>referenceInspection2258(raw,'b'.repeat(64))});
+ assert.equal(result.status,'READY');assert.equal(result.cacheHit,true);
+ assert.equal(f.current.earningsReferenceHistory.sourceFingerprint,inspected.input.sourceFingerprint);
  assert.equal(f.current.score,70);
 });
 test('cache missing or busy returns unavailable and leaves domain unchanged',async t=>{
