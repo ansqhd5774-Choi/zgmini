@@ -26,19 +26,15 @@ export function inspectQfrStoredR2Preflight(dataRoot,{expectedSourceSha256}={}){
   !SHA.test(expectedSourceSha256??''))return {...result,code:'QFR_R2_RESEARCH_ARGUMENT_INVALID'};
  let db,stage='ROOT_RESOLUTION';
  try{
-  const root=fs.realpathSync(dataRoot);
-  if(path.basename(root).toLowerCase()!=='pc-writer')return {...result,code:'QFR_R2_DATA_ROOT_INVALID'};
-  const storage=path.join(root,'storage');
-  const storageStat=fs.lstatSync(storage);
-  if(storageStat.isSymbolicLink()||!storageStat.isDirectory())
-   return {...result,code:'QFR_R2_STORAGE_PATH_UNSAFE'};
-  const file=path.join(storage,'core.sqlite');
-  const stat=fs.lstatSync(file);
+  stage='SQLITE_FILE_SCOPE_CHECK';
+  const stat=fs.lstatSync(dataRoot);
   if(stat.isSymbolicLink()||!stat.isFile()||stat.nlink!==1||stat.size<100||stat.size>2_000_000_000)
    return {...result,code:'QFR_R2_SQLITE_FILE_UNSAFE'};
-  const real=fs.realpathSync(file),rel=path.relative(root,real);
-  if(!rel||rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel))
-   return {...result,code:'QFR_R2_SQLITE_PATH_ESCAPE'};
+  const real=fs.realpathSync(dataRoot);
+  if(path.basename(real).toLowerCase()!=='core.sqlite'||
+    path.basename(path.dirname(real)).toLowerCase()!=='storage'||
+    path.basename(path.dirname(path.dirname(real))).toLowerCase()!=='pc-writer')
+   return {...result,code:'QFR_R2_SQLITE_PATH_INVALID'};
   stage='SQLITE_OPEN_READ_ONLY';
   db=new DatabaseSync(real,{readOnly:true,timeout:4000});
   stage='EXISTING_R2_ALL_CHUNK_AND_SNAPSHOT_VALIDATION';
