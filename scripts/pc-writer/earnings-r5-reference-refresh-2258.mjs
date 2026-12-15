@@ -91,11 +91,13 @@ export async function refreshEarningsReference2258({base,directory,inspect=inspe
    if(await admit({identity})!==true)throw deferred;
    const fresh=earningsReferenceCacheIdentity(await recheck());
    if(fresh?.sourceFingerprint!==identity.sourceFingerprint)throw Error('REFERENCE_INPUT_CHANGED');
-   return await execute({base,dates:[...identity.dates],reuseBls:true,reuseSec:true,reuseGuidance:true,batchSize:12});
+   return await execute({base,dates:[...identity.dates],reuseBls:true,reuseSec:true,reuseGuidance:true,batchSize:24});
   }});
  }catch(error){
   if(error===deferred)return absent('REFERENCE_REFRESH_DEFERRED');
   if(error?.message==='REFERENCE_INPUT_CHANGED')return absent('INPUT_CHANGED');
+  const childCodes=new Set(['REFERENCE_CHILD_TIMEOUT','REFERENCE_CHILD_ABORTED','REFERENCE_CHILD_START_FAILED','REFERENCE_CHILD_ERROR','REFERENCE_CHILD_EXIT_FAILED','REFERENCE_CHILD_RESULT_MISSING','REFERENCE_CHILD_PROTOCOL_INVALID','REFERENCE_CHILD_SEND_FAILED']);
+  if(childCodes.has(error?.code))return absent(error.code);
   return absent('REFERENCE_REFRESH_FAILED');
  }
 }
