@@ -8,7 +8,7 @@ export const REFERENCE_MODULES=Object.freeze([
   "lib/market-score/earnings-e1-r5-fiscal-inputs.mjs",
   "lib/market-score/earnings-e1-r5-fiscal-reuse-2258.mjs",
   "lib/market-score/earnings-e1-r5-forward-r2.mjs",
-  "lib/market-score/earnings-e1-r5-guidance-native-2258.mjs",
+  "lib/market-score/earnings-e1-r5-guidance-r2.mjs",
   "lib/market-score/earnings-e1-r5-input-contract.mjs",
   "lib/market-score/earnings-e1-r5-raw.mjs",
   "lib/market-score/earnings-e1-r5-reference-history.mjs",
