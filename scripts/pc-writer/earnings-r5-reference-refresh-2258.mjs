@@ -10,6 +10,13 @@ import {referenceCalculatorIdentity2258} from './earnings-r5-reference-identity-
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const absent=status=>({status,reference:null,cacheHit:false});
+// Return the same canonical identity consumed by cache and Writer. Merely
+// validating a temporary identity left sourceFingerprint absent on input.
+export function referenceInspection2258(input,candidateSha256,extra={}){
+ const identity=earningsReferenceCacheIdentity(input);
+ if(!identity)throw Error('REFERENCE_IDENTITY_INVALID');
+ return {...extra,input:identity,candidateSha256};
+}
 export function referenceDates2258(asOf){
  if(!day(asOf))throw Error('REFERENCE_ASOF_INVALID');
  const ms=Date.parse(asOf);
@@ -27,8 +34,7 @@ export async function inspectReferenceRefreshInput2258({base}={}){
  const candidateSha256=hash(bytes);
  if(hash(fs.readFileSync(file))!==candidateSha256||earningsR5InputFingerprint(base)!==productionFingerprint)throw Error('REFERENCE_INPUT_CHANGED');
  const input={productionFingerprint,r3LedgerSha256:corpus.r3LedgerSha256,documentCorpusSha256:corpus.documentCorpusSha256,calculatorSha256,asOf:candidate.asOfDate,dates:referenceDates2258(candidate.asOfDate)};
- if(!earningsReferenceCacheIdentity(input))throw Error('REFERENCE_IDENTITY_INVALID');
- return {input,candidateSha256};
+ return referenceInspection2258(input,candidateSha256);
 }
 // Writer-side consumer identity: same candidate/calculator/manifest, fast file-state recheck.
 // This does not hash or recalculate the 5,997 SEC documents on every Core cycle.
@@ -44,8 +50,7 @@ export async function inspectReferenceConsumerInput2258({base}={}){
  const candidateSha256=hash(bytes);
  if(hash(fs.readFileSync(file))!==candidateSha256||earningsR5InputFingerprint(base)!==productionFingerprint)throw Error('REFERENCE_INPUT_CHANGED');
  const input={productionFingerprint,r3LedgerSha256:corpus.r3LedgerSha256,documentCorpusSha256:corpus.documentCorpusSha256,calculatorSha256,asOf:candidate.asOfDate,dates:referenceDates2258(candidate.asOfDate)};
- if(!earningsReferenceCacheIdentity(input))throw Error('REFERENCE_IDENTITY_INVALID');
- return {input,candidateSha256,corpusStateFiles:corpus.stateFiles};
+ return referenceInspection2258(input,candidateSha256,{corpusStateFiles:corpus.stateFiles});
 }
 
 // The caller owns the approved execution lane, resource admission and bounded child supervision.
