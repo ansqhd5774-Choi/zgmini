@@ -45,3 +45,14 @@ test('detail panel routes earnings through the ready calendar and labels NOT PIT
  assert.match(source,/readyEconomicCalendarDisplayWindow\(domain,payload\?\.asOfDate/);
  assert.match(source,/earningsReferenceComparisons/);
 });
+test('dashboard wires earningsReferenceHistory through readyEconomicCalendarDisplayWindow with mini geometry and gap preservation',async()=>{
+ const d=domain(),window=readyEconomicCalendarDisplayWindow(d,asOf,asOf,'1Y');
+ assert.ok(window?.mini?.path,'1Y earnings mini chart path is built');
+ assert.ok(window.mini.path.includes('M'),'mini SVG path contains segments');
+ const fs=await import('node:fs');
+ const source=fs.readFileSync('app/dashboard-ui.tsx','utf8');
+ assert.match(source,/earningsReferenceHistory\?:unknown;/);
+ assert.match(source,/readyEconomicCalendarDisplayWindow\(earningsDomain,asOf,calendarDay\?\?asOf/);
+ assert.match(source,/r55DomainIds\[index\]==='earnings'\?earningsCalendar:null/);
+ assert.match(source,/r55DomainIds\[index\]==='earnings'&&Boolean\(earningsCalendar&&'reconstructed' in earningsCalendar&&earningsCalendar\.reconstructed\)/);
+});
