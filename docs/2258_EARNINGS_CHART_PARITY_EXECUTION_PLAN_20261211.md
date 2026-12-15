@@ -155,7 +155,7 @@ Cline은 단일 모듈의 제한된 구현/테스트 초안만, PowerShell은 pi
 
 ## 2026-12-15 — Native reference admission correction
 
-A live read-only check confirmed that the Native parent already invokes the E1-R5 reference supervisor after Core child completion. The missing path was not a missing caller: the caller ran only for child exit code 0, and the supervisor admitted only a fully successful publication receipt. A collection-complete Core cycle with a same-cycle Writer receipt marked `VERIFIED_WITH_GAPS` therefore skipped the independent reference lane even when the E1-R5 candidate itself could still be verified.
+The source-level Native parent contained a Reference caller, but that did not prove the registered Task executed it. The registered Task uses the protected bootstrap copy at data/pc-writer/core-release-entry.mjs; that historical copy imports the selected-release Launcher and returns after Core completion without invoking the newer source-level Reference hook. The old caller additionally ran only for child exit code 0, and the supervisor admitted only a fully successful publication receipt. The claim that a live caller had already been verified is withdrawn; the admission correction below remains valid but was insufficient on its own. A collection-complete Core cycle with a same-cycle Writer receipt marked `VERIFIED_WITH_GAPS` therefore skipped the independent reference lane even when the E1-R5 candidate itself could still be verified.
 
 The correction is deliberately narrow:
 
@@ -166,3 +166,11 @@ The correction is deliberately narrow:
 - Core exit and the baseline Writer result remain unchanged. `allBusinessDataVerified=false` remains false for partial Writer receipts.
 
 Regression coverage now includes successful Core admission, partial-publication admission with a same-cycle `VERIFIED_WITH_GAPS` Writer, rejection of incomplete collection/unverified Writer/mismatched Native release, and the Native parent's observed-exit trigger. Installation and live cache execution remain separate approval-gated steps.
+
+## 2026-12-15 — registered bootstrap to selected Launcher connection
+
+The installed protected entry has no `runEarningsReferenceAfterNativeCore2258` call. It already imports `core-release-launcher.mjs` from the pinned, verified release. The selected release contained the admission fix but no Reference receipt was present. This is an execution-path gap, not evidence that another global diagnostic or Controller installation is a prerequisite.
+
+The selected Launcher now records the original Core outcome first, then schedules the existing Reference Supervisor in the same authenticated Native parent. A process-lifetime hold is released when that existing async work settles; no Task, daemon, standalone command or manual Core rerun is added. Parent PID/creation time, run ID, release source, protected manifest digest, closure/config identity and Task digest are joined before delegation. The existing Supervisor retains cycle/input validation, Core-lock release, deadline, memory and shared heavy-resource lease checks. Exit 1 and VERIFIED_WITH_GAPS remain failures/partial evidence; they are never converted into successful publication. A newer bootstrap sees `referenceScheduled` and does not invoke the same follow-up twice.
+
+Runtime overlay: modify `core-release-launcher.mjs` and `core-release-native.mjs`; add `core-reference-completion-2258.mjs`. Do not directly edit the protected bootstrap or its original install manifest. Use the existing A scope and Native ACTIVATE path. The dedicated local Reference receipt is `data/pc-writer/local-earnings-reference-2258-last-run.json`; a cache result, Writer publication and the public chart remain distinct verification stages.

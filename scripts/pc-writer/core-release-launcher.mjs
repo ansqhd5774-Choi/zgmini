@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {validCoreExecutionIdentity} from './core-release-approval.mjs';
-function launchPinnedCore({lane='core',authority,runtime,spawn=spawnSync,fs:io=fs,path:paths=path.win32}){
+import {schedulePinnedCoreReference2258} from './core-reference-completion-2258.mjs';
+function launchPinnedCore({lane='core',authority,runtime,spawn=spawnSync,fs:io=fs,path:paths=path.win32,afterCore=schedulePinnedCoreReference2258}){
  const stop=code=>{throw Object.assign(Error(code),{code})};
  const args={core:['--publish'],korea:['--publish','--korea'],'cnn-minute':['--cnn-minute','--publish']};
  if(!Object.hasOwn(args,lane))stop('CORE_LANE_UNSUPPORTED');
@@ -59,6 +60,10 @@ function launchPinnedCore({lane='core',authority,runtime,spawn=spawnSync,fs:io=f
  // Receipt is not a completion/effect proof and does not authorize retry.
  // The authority must preserve the pin if outcome or descendants are unknown.
  authority.recordLaunchOutcome(claim,outcome);
+ // The installed bootstrap calls this selected-release module even when its
+ // own historical entry copy predates the post-Core Reference hook.
+ try{if(afterCore(claim,outcome)===true)outcome.referenceScheduled=true;}
+ catch{console.warn('EARNINGS_REFERENCE_2258_SCHEDULING_UNVERIFIED');}
  return outcome;
 }
 export {launchPinnedCore};
