@@ -48,3 +48,17 @@ test('axis date cannot reactivate from Recharts retained touch state after relea
  assert.match(comparison,/if\(dateAxis\)setMouseHover\(false\);reportInspection\?\.\(null\)/);
  assert.match(comparison,/dateAxis&&!mouseHover\)\?false:undefined/);
 });
+
+// Dashboard inspect mode uses a non-embedded chart; existing default ticks never
+// subscribed to hover placement and could overlap the full YYYY-MM-DD label.
+test('dashboard hover tick hides overlapping labels while preserving regular 11px x-axis style',()=>{
+ const chart=read('components/sector-sentiment-chart.tsx');
+ const tick=read('components/market-hover-axis-date.tsx');
+ assert.match(chart,/dateAxis\?\{tick:<MarketHoverAxisTick[^\n]*fontSize=\{11\} fill="#9db0c2"/);
+ assert.match(tick,/fontSize=9,fill="var\(--zg-text-meta,#a8bcd0\)"/);
+ assert.match(tick,/fontSize=\{fontSize\} visibility=\{hidden\?'hidden':undefined\}/);
+ const p=hoverAxisDatePlacement(543,680,'2026-10-14');
+ assert.equal(overlapsHoverAxisDate(548,'10-17',p),true);
+ assert.equal(overlapsHoverAxisDate(480,'09-25',p),false);
+ assert.equal(overlapsHoverAxisDate(548,'10-17',null),false);
+});
