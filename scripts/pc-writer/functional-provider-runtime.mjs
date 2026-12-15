@@ -137,11 +137,19 @@ export async function buildRuntimeProviderEvidence(core,base,now=Date.now(),{tas
   const ttl=key.startsWith('bis')?BIS_INPUT_TTL:36*3600000;
   if(input&&now>=input.storedAt&&now-input.storedAt<ttl)for(const [host,method,role] of bindings)storedRoles.push({host,method,role,at:input.storedAt,validFor:ttl,verified:true});
  }catch{}
+ const CNN_CONCURRENT_WRITE_WINDOW_MS=15*60000;
  for(const [key,bindings] of Object.entries({'fear-greed':[['production.dataviz.cnn.io','fear-greed']],'core-pce':[['apps.bea.gov','core-pce']]}))try{
   const input=await store.readInput(key),output=await store.readOutput(key);
-  if(!input||!output||input.storedAt!==output.storedAt||now-output.storedAt>PUBLIC_DISPLAY_MAX_AGE_MS)continue;
-  assertFeedInput(key,input.body,now);assertFeedOutput(key,output.body);
-  for(const [host,role] of bindings)storedRoles.push({host,method:'API',role,at:output.storedAt,verified:true});
+  if(!input||!output||now-output.storedAt>PUBLIC_DISPLAY_MAX_AGE_MS)continue;
+  if(key==='fear-greed'){
+   if(input.storedAt<output.storedAt||input.storedAt>now+CNN_CONCURRENT_WRITE_WINDOW_MS||output.storedAt>now+CNN_CONCURRENT_WRITE_WINDOW_MS)continue;
+   assertFeedInput(key,input.body,Math.max(now,input.storedAt));assertFeedOutput(key,output.body);
+   for(const [host,role] of bindings)storedRoles.push({host,method:'API',role,at:Math.min(output.storedAt,now),verified:true});
+  }else{
+   if(input.storedAt!==output.storedAt||output.storedAt>now)continue;
+   assertFeedInput(key,input.body,now);assertFeedOutput(key,output.body);
+   for(const [host,role] of bindings)storedRoles.push({host,method:'API',role,at:output.storedAt,verified:true});
+  }
  }catch{}
  const paid={theme:readJson(home,'marketparquet-paid/theme-last-run.json'),breadth:readJson(home,'marketparquet-paid/breadth-last-run.json')};
  const sources=[];
