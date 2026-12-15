@@ -51,10 +51,11 @@
  .fg-card.fg-shared-shell.earnings-recession-target-card .fg-analysis-slot :is(.fg-chart-slot,.fg-renderer,.cnn-chart){width:100%;height:132px;min-height:0}
  .fg-card.fg-shared-shell.earnings-recession-target-card .fg-analysis-slot .recharts-responsive-container{height:100%!important;min-height:0!important}
  .fg-card.fg-shared-shell.earnings-recession-target-card .recharts-cartesian-axis-tick-value{font-size:10px}
- .fg-card.fg-shared-shell.earnings-recession-target-card .fg-footer-slot{grid-column:1 / -1;grid-row:3;height:28px;min-height:28px;flex:0 0 28px}
- .fg-card.fg-shared-shell.earnings-recession-target-card .fg-footer-slot .cnn-panel-note{height:28px;min-height:28px;box-sizing:border-box}
- .fg-card.fg-shared-shell.earnings-recession-target-card .cnn-panel-note{padding:5px 10px;gap:6px;font-size:10px;line-height:1.2;flex-wrap:nowrap;justify-content:center}
- .fg-card.fg-shared-shell.earnings-recession-target-card .cnn-panel-note strong{font-size:10px;white-space:nowrap}
+ .fg-card.fg-shared-shell.earnings-recession-target-card .fg-footer-slot{grid-column:1 / -1;grid-row:3;height:auto;min-height:32px;flex:0 0 auto;align-self:stretch}
+ .fg-card.fg-shared-shell.earnings-recession-target-card .fg-footer-slot .cnn-panel-note{height:auto;min-height:32px;box-sizing:border-box}
+ .fg-card.fg-shared-shell.earnings-recession-target-card .cnn-panel-note{padding:6px 10px;gap:4px 6px;font-size:10px;line-height:1.35;flex-wrap:wrap;justify-content:flex-start;align-items:flex-start;white-space:normal;text-align:left}
+ .fg-card.fg-shared-shell.earnings-recession-target-card .cnn-panel-note>span{flex:0 0 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+ .fg-card.fg-shared-shell.earnings-recession-target-card .cnn-panel-note strong{flex:1 1 100%;min-width:0;font-size:10px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:left}
  .earnings-recession-target-card .earnings-r2-chart-identity{right:0;top:0;padding:0;background:transparent;font-size:8px}
  .earnings-r2-mobile-head{gap:10px}
  .earnings-r2-mobile-actions{gap:2px}
