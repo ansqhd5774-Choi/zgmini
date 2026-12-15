@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
-import {progressivePublication,auxiliaryInputCheckpoint} from '../scripts/pc-writer/progressive-publication.mjs';
+import {progressivePublication,auxiliaryInputCheckpoint,projectWriterChildOutcome} from '../scripts/pc-writer/progressive-publication.mjs';
 async function cycle({enabled=true,exit=0,before='a',after='a'}={}){
  const calls=[];let reads=0;
  const result=await progressivePublication({enabled,publish:async({early})=>{calls.push(early?'early':'final');return {status:early?exit:0};},collectAuxiliary:async()=>{calls.push('auxiliary');return {status:'DONE'};},checkpoint:()=>++reads===1?before:after});
@@ -58,4 +59,74 @@ test('Core progressive timing distinguishes early, auxiliary and final Writer wi
  assert.equal(disabled.result.progressive.stageTiming.earlyPublicationMs,null);
  assert.ok(disabled.result.progressive.stageTiming.finalPublicationMs>=0);
  assert.deepEqual(disabled.calls,['auxiliary','final']);
+});
+
+
+test('preserves separate early and final Writer receipts in the Core progressive receipt',async()=>{
+ const early={schema:'CORE_WRITER_CHILD_OUTCOME_V1',receiptState:'READY',
+  receiptStatus:'VERIFIED_WITH_GAPS',coreCycleMatches:true,sourceMatches:true,
+  failureCount:1,failures:[{id:'market-publication',reason:'D1_READBACK_FAILED'}]};
+ const final={schema:'CORE_WRITER_CHILD_OUTCOME_V1',receiptState:'READY',
+  receiptStatus:'VERIFIED',coreCycleMatches:true,sourceMatches:true,
+  failureCount:0,failures:[]};
+ const result=await progressivePublication({
+  enabled:true,
+  publish:async({early:initial})=>({status:initial?1:0,writerOutcome:initial?early:final}),
+  collectAuxiliary:async()=>({status:'DONE'}),
+  checkpoint:()=>null,
+ });
+ assert.deepEqual(result.progressive.earlyWriterOutcome,early);
+ assert.deepEqual(result.progressive.finalWriterOutcome,final);
+ assert.equal(result.progressive.earlyExit,1);
+ assert.equal(result.publication.status,0);
+});
+
+test('projects only bound Writer receipt fields and strips raw failure text',()=>{
+ const secret='PRIVATE_TOKEN_VALUE_DO_NOT_RETURN';
+ const stdout=Buffer.from([
+  'Writer log line',
+  JSON.stringify({source:'a'.repeat(40),coreCycleId:'12345678-1234-4234-8234-123456789012',
+   status:'VERIFIED_WITH_GAPS',error:'LOCAL_PUBLICATION_FAILED',
+   failures:[{id:'market-publication',reason:'D1_READBACK_FAILED',message:secret}],
+   message:secret}),
+  '',
+ ].join('\n'));
+ const result=projectWriterChildOutcome({status:1,signal:null,stdout,stderr:secret},{
+  expectedSource:'a'.repeat(40),expectedCoreCycleId:'12345678-1234-4234-8234-123456789012',
+ });
+ assert.equal(result.receiptState,'READY');
+ assert.equal(result.receiptStatus,'VERIFIED_WITH_GAPS');
+ assert.equal(result.coreCycleMatches,true);
+ assert.equal(result.sourceMatches,true);
+ assert.equal(result.failureCount,1);
+ assert.deepEqual(result.failures,[{id:'market-publication',reason:'D1_READBACK_FAILED'}]);
+ assert.equal(result.processExitCode,1);
+ assert.equal(JSON.stringify(result).includes(secret),false);
+ assert.equal(JSON.stringify(result).includes('message'),false);
+});
+
+test('marks Writer receipt identity mismatch and hashes unknown failure tokens',()=>{
+ const unknown='PRIVATE_FAILURE_TOKEN_VALUE';
+ const stdout=Buffer.from(JSON.stringify({
+  source:'b'.repeat(40),coreCycleId:'22345678-1234-4234-8234-123456789012',
+  status:'FAILED',failures:[{id:'market-publication',reason:unknown}],
+ }));
+ const result=projectWriterChildOutcome({status:1,stdout},{
+  expectedSource:'a'.repeat(40),expectedCoreCycleId:'12345678-1234-4234-8234-123456789012',
+ });
+ assert.equal(result.sourceMatches,false);
+ assert.equal(result.coreCycleMatches,false);
+ assert.deepEqual(result.failures[0],{
+  id:'market-publication',reason:'UNCLASSIFIED_FAILURE',
+  reasonSha256:createHash('sha256').update(unknown,'utf8').digest('hex')
+ });
+ assert.equal(JSON.stringify(result).includes(unknown),false);
+});
+
+test('unavailable or oversized Writer stdout is classified without exposing bytes',()=>{
+ const missing=projectWriterChildOutcome({status:1,stdout:null});
+ assert.equal(missing.receiptState,'UNAVAILABLE');
+ const oversized=projectWriterChildOutcome({status:1,stdout:Buffer.alloc(8*1024*1024+1,0x61)});
+ assert.equal(oversized.receiptState,'OVERSIZED');
+ assert.equal(Object.hasOwn(oversized,'stdoutSha256'),false);
 });
