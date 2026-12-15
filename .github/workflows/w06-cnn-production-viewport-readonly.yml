@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - 'tests/w06-cnn-production-1d-viewport-readonly-r1.mjs'
+      - 'tests/earnings-2258-viewport-readonly-r1.mjs'
       - 'scripts/fixed-workflow-issue-bridge.cjs'
       - 'tests/fixed-workflow-issue-bridge.test.cjs'
       - 'scripts/ci-browser-tools.sh'
@@ -34,6 +35,11 @@ on:
         type: string
         required: false
         default: ''
+      earnings_pages:
+        description: 'Read-only viewport verification for earnings detail and summary pages'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -107,7 +113,9 @@ jobs:
             probe
           fi
       - name: Check test syntax
-        run: node --check tests/w06-cnn-production-1d-viewport-readonly-r1.mjs
+        run: |
+          node --check tests/w06-cnn-production-1d-viewport-readonly-r1.mjs
+          node --check tests/earnings-2258-viewport-readonly-r1.mjs
       - name: Verify actual CNN current point in 1D and 1W at 390 and 1440
         if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'current-point') || (github.event_name == 'issues' && needs.admit-issue.outputs.mode == 'current-point')
         env:
@@ -117,12 +125,17 @@ jobs:
       - name: Verify actual CNN 1D render and live 60s polling at 390 and 1440
         if: github.event_name == 'pull_request' || inputs.mode == 'full' || (github.event_name == 'issues' && needs.admit-issue.outputs.mode == 'full')
         run: node tests/w06-cnn-production-1d-viewport-readonly-r1.mjs
+      - name: Verify earnings detail and summary at actual 320/375/390/1280/1440 viewports
+        if: github.event_name == 'workflow_dispatch' && inputs.earnings_pages == true
+        run: node tests/earnings-2258-viewport-readonly-r1.mjs
       - name: Upload read-only production UI screenshots and result
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: w06-cnn-production-1d-readonly
-          path: artifacts/w06-cnn-production-1d/
+          path: |
+            artifacts/w06-cnn-production-1d/
+            artifacts/earnings-2258-viewport/
           if-no-files-found: warn
           retention-days: 7
 
