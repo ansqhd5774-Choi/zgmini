@@ -16,3 +16,12 @@ test('reference sidecar considers only observed Core exits 0 or 1; Supervisor st
  assert.equal(shouldAttemptEarningsReferenceAfterNativeCore({state:'CHILD_EXIT_UNCERTAIN',exitCode:1}),false);
  assert.equal(shouldAttemptEarningsReferenceAfterNativeCore({state:'CLAIM_UNVERIFIED',exitCode:0}),false);
 });
+
+test('Core lineage preserves exact same-cycle successful-cadence source status',async()=>{
+ const {coreCompletionLineage}=await import('./core-release-native.mjs');
+ const id='12345678-1234-4234-8234-123456789abc',source='a'.repeat(40);
+ const r=coreCompletionLineage(JSON.stringify({coreCycleId:id,status:'SKIPPED',sourceStatus:'SKIPPED_SUCCESS_CADENCE'}),
+  JSON.stringify({coreCycleId:id,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}),id,source);
+ assert.equal(r.status,'VERIFIED');assert.equal(r.collection.sourceStatus,'SKIPPED_SUCCESS_CADENCE');
+ assert.equal(r.allBusinessDataVerified,false);
+});

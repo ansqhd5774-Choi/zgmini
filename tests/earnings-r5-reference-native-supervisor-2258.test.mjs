@@ -57,6 +57,29 @@ test('publication-gap Core receipt admits reference work only for complete same-
  assert.equal(f.calculations(),1);
  assert.equal(f.leaseReleases(),1);
 });
+test('verified successful cadence reuse admits stored E1-R5 input without a provider fetch',async()=>{
+ const f=fixture();
+ const receipt=coreReceipt({status:'PUBLICATION_NOT_VERIFIED',publicationExit:1,collectionStatus:'SKIPPED',
+  publicationPolicy:{publishAllowed:true,collectionDegraded:false,inputPolicy:'NORMAL_STORED_INPUTS'},
+  coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,allBusinessDataVerified:false,
+   collection:{coreCycleId:cycleId,status:'SKIPPED',sourceStatus:'SKIPPED_SUCCESS_CADENCE'},
+   writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}}});
+ f.setCore(receipt);
+ const r=await runEarningsReferenceAfterNativeCore2258(f.args);
+ assert.equal(r.status,'READY');assert.equal(r.collectionStatus,'SKIPPED');
+ assert.equal(r.collectionSourceStatus,'SKIPPED_SUCCESS_CADENCE');assert.equal(f.calculations(),1);
+ for(const mutate of [r=>delete r.coreResultLineage.collection.sourceStatus,
+  r=>r.coreResultLineage.collection.sourceStatus='QUOTA_GUARD',
+  r=>r.publicationPolicy.collectionDegraded=true,
+  r=>r.publicationPolicy.publishAllowed=false,
+  r=>r.publicationPolicy.inputPolicy='VALID_STORED_INPUTS_ONLY',
+  r=>r.collectionExit=1,
+  r=>r.coreResultLineage.collection.coreCycleId='another-cycle']){
+  const next=structuredClone(receipt);mutate(next);const bad=fixture();bad.setCore(next);
+  const denied=await runEarningsReferenceAfterNativeCore2258(bad.args);
+  assert.equal(denied.status,'DEFERRED');assert.equal(bad.calculations(),0);
+ }
+});
 test('failed collection, unverified Writer, or invalid Native release still prevents reference calculation',async()=>{
  const cases=[
   coreReceipt({status:'PUBLICATION_NOT_VERIFIED',publicationExit:1,collectionExit:1}),
