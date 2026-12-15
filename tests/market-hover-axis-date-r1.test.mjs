@@ -28,9 +28,9 @@ test('only opted-in market charts suppress duplicated value cards, retaining ins
  assert.match(renderer,/axisDateOnly=false/);
  assert.match(renderer,/!dateAxis&&<div className="cnn-history-tooltip">/);
  assert.match(renderer,/onInspectPoint&&!touchInspecting&&<ChartInspectionObserver/);
- assert.match(comparison,/const dateAxis=embeddedMarket&&Boolean\(onInspectPoint\)/);
+ assert.match(comparison,/const dateAxis=Boolean\(reportInspection\)&&\(embeddedMarket\|\|Boolean\(inspectionStore\)\)/);
  assert.match(comparison,/!dateAxis&&date!==null&&payload\?\.length/);
- assert.match(comparison,/onInspectPoint&&!heldRow&&<ChartInspectionObserver/);
+ assert.match(comparison,/reportInspection&&!heldRow&&<ChartInspectionObserver/);
  assert.match(panel,/axisDateOnly=\{!showEducation&&selectedPeriod!=="1D"\}/);
  assert.match(label,/plot\.y\+plot\.height\+5/);
  assert.match(label,/!suppressHover&&active/);
@@ -45,6 +45,6 @@ test('axis date cannot reactivate from Recharts retained touch state after relea
  assert.match(renderer,/if\(dateAxis\)\{setTouchReleased\(true\);setMouseHover\(false\);\}/);
  assert.match(renderer,/source\?\.firesTouchEvents\|\|inspectionPointer\.current!==null\|\|touchOrigin\.current/);
  assert.match(comparison,/suppressHover:touchTooltip===false\|\|!mouseHover/);
- assert.match(comparison,/if\(dateAxis\)setMouseHover\(false\);onInspectPoint\?\.\(null\)/);
+ assert.match(comparison,/if\(dateAxis\)setMouseHover\(false\);reportInspection\?\.\(null\)/);
  assert.match(comparison,/dateAxis&&!mouseHover\)\?false:undefined/);
 });

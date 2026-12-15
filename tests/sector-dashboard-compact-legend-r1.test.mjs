@@ -27,7 +27,9 @@ test('sector score is a rounded display of the latest stored observation, with h
  assert.match(chart,/const latestSectorRow=rows\.at\(-1\);/);
  assert.match(chart,/const compactSectorScores=!themePicker&&series===SECTORS;/);
  assert.match(chart,/const value=latestSectorRow\?\.\[sector\.id\]/);
- assert.match(chart,/typeof value==='number'&&Number\.isFinite\(value\)\?String\(Math\.round\(value\)\):'—'/);
+ assert.match(chart,/const score=valid\?String\(Math\.round\(value\)\):'—'/);
+ assert.match(chart,/const selected=point\?visibleRows\.find\(row=>row\.date===point\.date\):null/);
+ assert.match(chart,/const row=selected\?\?latestRow/);
  assert.match(chart,/\.map\(\(row,i\)=>\(\{/);
  assert.match(chart,/v=typeof value==='number'&&Number\.isFinite\(value\)&&value>=0&&value<=100\?value:null/);
 });
@@ -46,7 +48,7 @@ test('sector legend dynamically ranks displayed integer scores high to low witho
  assert.match(chart,/score:typeof value==='number'&&Number\.isFinite\(value\)\?Math\.round\(value\):-1/);
  assert.match(chart,/\.sort\(\(a,b\)=>b\.score-a\.score\|\|a\.index-b\.index\)/);
  assert.match(chart,/\.map\(\(\{sector\}\)=>sector\):series;/);
- assert.match(chart,/\{legendSeries\.map\(sector=>\{/);
+ assert.match(chart,/\{legendSeries\.map\(sector=><button/);
  assert.match(chart,/const latestSectorRow=rows\.at\(-1\);/);
  assert.match(chart,/\{series\.map\(sector=>hasProvisional\?\[/);
 });
@@ -133,4 +135,17 @@ test('compact sector labels do not clip their outermost glyphs in 1060px cards',
  assert.match(guard,/\.zg-sector-chart-legend\.zg-sector-compact-legend button\{overflow:visible\}/);
  assert.match(guard,/\.zg-sector-chart-legend\.zg-sector-compact-legend \.zg-sector-legend-name\{letter-spacing:-\.85px\}/);
  assert.doesNotMatch(guard,/grid-template-columns|height:|\.zg-sector-chart-plot\{/);
+});
+
+
+test('dashboard hover opts in without changing other chart rendering or latest ordering',()=>{
+ const deferred=readFileSync('components/deferred-dashboard-charts.tsx','utf8');
+ assert.match(deferred,/<SectorSentimentChart showProvisionalNotice=\{false\} inspectionStore=\{inspectionStore\}\/>/);
+ assert.match(chart,/const dateAxis=Boolean\(reportInspection\)&&\(embeddedMarket\|\|Boolean\(inspectionStore\)\)/);
+ assert.match(chart,/useSyncExternalStore\(inspectionStore\?\.subscribe/);
+ assert.match(chart,/selected\?\?latestRow/);
+ assert.match(chart,/visibleDatesKey=visibleRows\.map\(row=>row\.date\)\.join/);
+ assert.match(chart,/\[inspectionStore,period,hidden,visibleDatesKey\]/);
+ assert.match(chart,/const legendSeries=compactSectorScores\?series\.map/);
+ assert.match(chart,/const extrema=shownSeries\.length===1\?/);
 });
