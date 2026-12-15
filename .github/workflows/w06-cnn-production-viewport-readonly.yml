@@ -149,8 +149,8 @@ jobs:
     permissions:
       contents: read
     outputs:
-      accepted: \${{ steps.admit.outputs.accepted }}
-      requestId: \${{ steps.admit.outputs.requestId }}
+      accepted: ${{ steps.admit.outputs.accepted }}
+      requestId: ${{ steps.admit.outputs.requestId }}
     steps:
       - uses: actions/github-script@v7
         id: admit
@@ -181,7 +181,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -228,8 +228,8 @@ jobs:
     steps:
       - uses: actions/github-script@v7
         env:
-          REQUEST_ID: \${{ needs.admit-earnings.outputs.requestId }}
-          EXECUTION_RESULT: \${{ needs.earnings-live-ui.result }}
+          REQUEST_ID: ${{ needs.admit-earnings.outputs.requestId }}
+          EXECUTION_RESULT: ${{ needs.earnings-live-ui.result }}
         with:
           script: |
             await github.rest.issues.createComment({
