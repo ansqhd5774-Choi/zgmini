@@ -90,3 +90,15 @@ test('bounded child timeout is returned without hiding it behind refresh failure
  assert.equal(r.reference,null);
  assert.equal(JSON.stringify(r).includes('private detail'),false);
 });
+test('reference 2258 forward and identity pin the production earnings-e1-r5-guidance-r2 parser',()=>{
+ const repoRoot=path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1')),'..');
+ const refTarget='../../lib/market-score/earnings-e1-r5-guidance-r2.mjs';
+ for(const rel of ['scripts/pc-writer/earnings-r5-production-forward.mjs','scripts/pc-writer/earnings-r5-reference-forward-2258.mjs','scripts/pc-writer/earnings-r5-guidance-reuse-2258.mjs']){
+  const text=fs.readFileSync(path.join(repoRoot,rel),'utf8');
+  assert.ok(text.includes(refTarget),`${rel} must import ${refTarget}`);
+  assert.equal(text.includes('earnings-e1-r5-guidance-native-2258.mjs'),false,`${rel} must not use stale guidance-native-2258 copy`);
+ }
+ const idText=fs.readFileSync(path.join(repoRoot,'scripts/pc-writer/earnings-r5-reference-identity-2258.mjs'),'utf8');
+ assert.ok(idText.includes('"lib/market-score/earnings-e1-r5-guidance-r2.mjs"'));
+ assert.equal(idText.includes('earnings-e1-r5-guidance-native-2258.mjs'),false);
+});
