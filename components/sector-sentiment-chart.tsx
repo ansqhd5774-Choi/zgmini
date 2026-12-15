@@ -143,7 +143,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
  }
  const latestSectorRow=rows.at(-1);
  const visibleDatesKey=visibleRows.map(row=>row.date).join('|');
- useEffect(()=>{if(inspectionStore){inspectionStore.publish(null);setMouseHover(false);}},[inspectionStore,period,hidden,visibleDatesKey]);
+ useEffect(()=>{if(!inspectionStore)return;inspectionStore.publish(null);let cancelled=false;queueMicrotask(()=>{if(!cancelled)setMouseHover(false)});return ()=>{cancelled=true};},[inspectionStore,period,hidden,visibleDatesKey]);
  const compactSectorScores=!themePicker&&series===SECTORS;
  const showDashboardThemeScores=themePicker&&dashboardThemeScores;
  const legendSeries=compactSectorScores?series.map((sector,index)=>{
