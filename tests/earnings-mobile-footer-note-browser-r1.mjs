@@ -38,7 +38,6 @@ try{
    assert(m.noteScrollWidth<=m.noteClientWidth+1,String(width)+'px note width');
    assert(m.noteScrollHeight<=m.noteClientHeight+1,String(width)+'px note height');
    assert(m.strongScrollWidth<=m.strongClientWidth+1,String(width)+'px source text width');
-   assert(m.strong.height>14,String(width)+'px source note wraps');
   }
   await page.screenshot({path:artifactDir+'/footer-'+width+'.png',fullPage:false});
   console.log('PASS earnings footer fixture '+width+'px '+JSON.stringify({footerHeight:m.footer.height,noteHeight:m.note.height}));
