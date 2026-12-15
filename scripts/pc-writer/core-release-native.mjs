@@ -109,7 +109,7 @@ export function cycleOwnerAlive(record){
  return rows.some(r=>r.ProcessId!==process.pid&&String(r.CommandLine).replaceAll('\\','/').toLowerCase().includes(root.toLowerCase()+'/'));
 }
 export function shouldAttemptEarningsReferenceAfterNativeCore(result){
- return result?.state==='CHILD_EXIT_OBSERVED'&&(result.exitCode===0||result.exitCode===1);
+ return result?.referenceScheduled!==true&&result?.state==='CHILD_EXIT_OBSERVED'&&(result.exitCode===0||result.exitCode===1);
 }
 export async function runNativeCoreEntry(){
  need(process.platform==='win32'&&equal(self,ENTRY)&&equal(process.execPath,NODE)&&process.argv.slice(2).join(' ')==='--publish','CORE_RELEASE_FIXED_ENTRY_STOP');
