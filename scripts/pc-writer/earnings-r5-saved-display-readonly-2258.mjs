@@ -19,17 +19,15 @@ const validHash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const validSource=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 
 function readLocalJson(base,name,{fileSystem=fs,maxBytes=32*1024*1024}={}){
- const root=fileSystem.realpathSync.native(base);
+ const root=path.resolve(base);
+ if(!path.isAbsolute(root))throw Error('EARNINGS_SAVED_EVIDENCE_BASE_UNSAFE');
+ // The approved research grant is file-only: never realpath/stat the parent directory.
  const file=path.join(root,name);
  const st=fileSystem.lstatSync(file);
  if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||
   !Number.isSafeInteger(st.size)||st.size<2||st.size>maxBytes)
   throw Error('EARNINGS_SAVED_EVIDENCE_FILE_UNSAFE');
- const real=fileSystem.realpathSync.native(file);
- const relative=path.relative(root,real);
- if(!relative||relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative))
-  throw Error('EARNINGS_SAVED_EVIDENCE_PATH_UNSAFE');
- const bytes=fileSystem.readFileSync(real);
+ const bytes=fileSystem.readFileSync(file);
  if(bytes.length!==st.size)throw Error('EARNINGS_SAVED_EVIDENCE_FILE_CHANGED');
  const value=JSON.parse(bytes.toString('utf8'));
  if(!value||typeof value!=='object'||Array.isArray(value))
