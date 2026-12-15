@@ -8,7 +8,7 @@ const ThemeSentimentDashboardChart=lazy(()=>import('./theme-sentiment-dashboard-
 export default function DeferredDashboardCharts(){
  const chartReady=useDashboardChartStartup();
  const ref=useRef<HTMLDivElement>(null),[ready,setReady]=useState(false);
- const inspectionStore=useRef(createChartInspectionStore()).current;
+ const [inspectionStore]=useState(createChartInspectionStore);
  useEffect(()=>{
   if(!chartReady||!ref.current)return;
   if(!('IntersectionObserver' in window)){setReady(true);return;}
