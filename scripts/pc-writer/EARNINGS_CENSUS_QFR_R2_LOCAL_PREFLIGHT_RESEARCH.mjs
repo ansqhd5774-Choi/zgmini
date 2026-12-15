@@ -24,7 +24,7 @@ export function inspectQfrStoredR2Preflight(dataRoot,{expectedSourceSha256}={}){
   scoreWrites:0,operationalWrites:0,rawPayloadExposed:false};
  if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot)||
   !SHA.test(expectedSourceSha256??''))return {...result,code:'QFR_R2_RESEARCH_ARGUMENT_INVALID'};
- let db;
+ let db,stage='ROOT_RESOLUTION';
  try{
   const root=fs.realpathSync(dataRoot);
   if(path.basename(root).toLowerCase()!=='pc-writer')return {...result,code:'QFR_R2_DATA_ROOT_INVALID'};
@@ -39,9 +39,11 @@ export function inspectQfrStoredR2Preflight(dataRoot,{expectedSourceSha256}={}){
   const real=fs.realpathSync(file),rel=path.relative(root,real);
   if(!rel||rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel))
    return {...result,code:'QFR_R2_SQLITE_PATH_ESCAPE'};
+  stage='SQLITE_OPEN_READ_ONLY';
   db=new DatabaseSync(real,{readOnly:true,timeout:4000});
-  db.exec('PRAGMA query_only=ON');
+  stage='EXISTING_R2_ALL_CHUNK_AND_SNAPSHOT_VALIDATION';
   const counts=checkQfrSchema(db);
+  stage='LATEST_QFR_SNAPSHOT_PROJECTION';
   const rows=db.prepare(`SELECT snapshot_sha256,retrieved_at,latest_observation_date,
     row_count,chunk_hashes_json,provenance_json,status,history_mode
     FROM api_history_snapshots_v1 WHERE provider=? AND dataset=?
@@ -95,6 +97,8 @@ export function inspectQfrStoredR2Preflight(dataRoot,{expectedSourceSha256}={}){
    note:'Existing R2 checkQfrSchema validated every stored chunk and snapshot. This is a local stored-state preflight only; it does not re-fetch Census or append the new R1 archive.'};
  }catch(error){
   const code=String(error?.code??error?.message??'');
-  return {...result,code:/^QFR_[A-Z0-9_]+$/.test(code)?code:'QFR_R2_SQLITE_READ_FAILED'};
+  return {...result,code:/^QFR_[A-Z0-9_]+$/.test(code)?code:'QFR_R2_SQLITE_READ_FAILED',
+   stage,errorType:['Error','TypeError','RangeError'].includes(error?.name)?error.name:null,
+   diagnosticCode:['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ERR_INVALID_ARG_TYPE','ERR_INVALID_STATE'].includes(code)?code:null};
  }finally{try{db?.close();}catch{}}
 }
