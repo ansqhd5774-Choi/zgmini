@@ -1,12 +1,12 @@
 "use client";
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {useStoredIndex} from './use-stored-index';
 import {ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
 import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import ChartExtremumPoint from './chart-extremum-point';
-import ChartInspectionObserver,{type ChartInspectionHandler} from './chart-inspection-observer';
+import ChartInspectionObserver,{type ChartInspectionHandler,type ChartInspectionStore} from './chart-inspection-observer';
 import {MarketHoverAxisDate,MarketHoverAxisTick} from './market-hover-axis-date';
 import './sector-sentiment-chart.css';
 import ChartAxisLabels from './chart-axis-labels';
@@ -52,10 +52,23 @@ function SectorTooltipCard({date,entries}:{date:string;entries:SectorTooltipEntr
  </div>;
 }
 
-export default function SectorSentimentChart({data=[],series=SECTORS,title='섹터별 공포·탐욕',draggable=false,themePicker=false,dashboardThemeScores=false,linkToDetail=true,showProvisionalNotice=true,snapshot,provisionalBySeries,embeddedDays,onInspectPoint}:{data?:ChartInputRow[];series?:readonly SentimentSeries[];title?:string;draggable?:boolean;themePicker?:boolean;dashboardThemeScores?:boolean;linkToDetail?:boolean;showProvisionalNotice?:boolean;snapshot?:SectorSnapshotMeta;provisionalBySeries?:Record<string,string>;embeddedDays?:number;onInspectPoint?:ChartInspectionHandler}){
+const emptyInspectionSubscribe=()=>()=>{};
+const emptyInspectionSnapshot=()=>null;
+function SectorLegendScore({sector,latestRow,visibleRows,inspectionStore}:{sector:SentimentSeries;latestRow?:ChartInputRow;visibleRows:ChartInputRow[];inspectionStore?:ChartInspectionStore}){
+ const point=useSyncExternalStore(inspectionStore?.subscribe??emptyInspectionSubscribe,inspectionStore?.getSnapshot??emptyInspectionSnapshot,inspectionStore?.getServerSnapshot??emptyInspectionSnapshot);
+ const selected=point?visibleRows.find(row=>row.date===point.date):null;
+ const row=selected??latestRow;
+ const value=row?.[sector.id];
+ const valid=typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100;
+ const score=valid?String(Math.round(value)):'—';
+ return <strong className="zg-sector-legend-score" data-score-band={scoreBand(valid?value:undefined)} aria-label={score==='—'?'점수 결측':`${score}점`}>{score}</strong>;
+}
+
+export default function SectorSentimentChart({data=[],series=SECTORS,title='섹터별 공포·탐욕',draggable=false,themePicker=false,dashboardThemeScores=false,linkToDetail=true,showProvisionalNotice=true,snapshot,provisionalBySeries,embeddedDays,onInspectPoint,inspectionStore}:{data?:ChartInputRow[];series?:readonly SentimentSeries[];title?:string;draggable?:boolean;themePicker?:boolean;dashboardThemeScores?:boolean;linkToDetail?:boolean;showProvisionalNotice?:boolean;snapshot?:SectorSnapshotMeta;provisionalBySeries?:Record<string,string>;embeddedDays?:number;onInspectPoint?:ChartInspectionHandler;inspectionStore?:ChartInspectionStore}){
  const mobileAxisRight=useDashboardMobileAxis();
  const embeddedMarket=embeddedDays!==undefined;
- const dateAxis=embeddedMarket&&Boolean(onInspectPoint);
+ const reportInspection=inspectionStore?.publish??onInspectPoint;
+ const dateAxis=Boolean(reportInspection)&&(embeddedMarket||Boolean(inspectionStore));
  const [mouseHover,setMouseHover]=useState(false);
  const plotMargin=embeddedMarket?(mobileAxisRight?{top:10,right:6,left:8,bottom:0}:{top:6,right:14,left:0,bottom:4}):{top:6,right:12,bottom:0,left:0};
  const axisWidth=embeddedMarket?28:32;
@@ -80,7 +93,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  const [heldIndex,setHeldIndex]=useState<number|null>(null);
  const [heldPosition,setHeldPosition]=useState({x:4,y:4});
  const heldTooltipRef=useRef<HTMLDivElement>(null);
- const releasePlot=useCallback(()=>{heldPointer.current=null;setHeldIndex(null);setTouchTooltip(false);if(dateAxis)setMouseHover(false);onInspectPoint?.(null)},[onInspectPoint,dateAxis]);
+ const releasePlot=useCallback(()=>{heldPointer.current=null;setHeldIndex(null);setTouchTooltip(false);if(dateAxis)setMouseHover(false);reportInspection?.(null)},[reportInspection,dateAxis]);
  useEffect(()=>{window.addEventListener('blur',releasePlot);return()=>window.removeEventListener('blur',releasePlot)},[releasePlot]);
  const autoStored=data.length===0&&series===SECTORS&&title==='섹터별 공포·탐욕'&&!draggable;
  const {payload}=useStoredIndex<SectorFearGreedStoredPayload>('/api/sector-fear-greed',null,autoStored);
@@ -129,6 +142,8 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   visibleRows=rows.slice(anchorIndex);
  }
  const latestSectorRow=rows.at(-1);
+ const visibleDatesKey=visibleRows.map(row=>row.date).join('|');
+ useEffect(()=>{if(inspectionStore){inspectionStore.publish(null);setMouseHover(false);}},[inspectionStore,period,hidden,visibleDatesKey]);
  const compactSectorScores=!themePicker&&series===SECTORS;
  const showDashboardThemeScores=themePicker&&dashboardThemeScores;
  const legendSeries=compactSectorScores?series.map((sector,index)=>{
@@ -177,13 +192,13 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   const index=clampedChartIndex(clientX,rect.left+plotMargin.left+(mobileAxisRight?0:axisWidth),rect.width-plotMargin.left-plotMargin.right-axisWidth,visibleRows.length);
   setHeldIndex(index);
   const date=index===null?null:visibleRows[index]?.date??null;
-  onInspectPoint?.(date===null?null:{date});
+  reportInspection?.(date===null?null:{date});
   const width=heldTooltipRef.current?.offsetWidth||(shownSeries.length>1?Math.min(320,rect.width-8):112);
   const height=heldTooltipRef.current?.offsetHeight||(shownSeries.length>1?112:56);
   setHeldPosition(placeSectorHeldTooltip({pointerX:clientX-rect.left,pointerY:clientY-rect.top,
    plotWidth:rect.width,plotHeight:rect.height,tooltipWidth:width,tooltipHeight:height}));
  };
- const plot=<div className="zg-sector-chart-plot" style={embeddedDays===undefined?undefined:{height:"100%",width:"100%"}} onPointerDownCapture={event=>{if(event.pointerType==='mouse'&&event.button!==0)return;heldPointer.current=event.pointerId;if(dateAxis)setMouseHover(false);if(event.pointerType==='mouse')event.currentTarget.setPointerCapture(event.pointerId);moveHeld(event.clientX,event.clientY,event.currentTarget);setTouchTooltip(event.pointerType!=='mouse');if(event.pointerType==='mouse')event.preventDefault()}} onPointerUpCapture={releasePlot} onPointerCancelCapture={releasePlot} onLostPointerCapture={releasePlot} onPointerLeave={onInspectPoint?()=>{if(heldPointer.current===null){if(dateAxis)setMouseHover(false);onInspectPoint(null)}}:undefined} onPointerMoveCapture={event=>{if(heldPointer.current===event.pointerId){moveHeld(event.clientX,event.clientY,event.currentTarget)}else if(event.pointerType==='mouse'){if(dateAxis){const source=(event.nativeEvent as PointerEvent&{sourceCapabilities?:{firesTouchEvents?:boolean}}).sourceCapabilities;if(source?.firesTouchEvents)return;setMouseHover(true)}setTouchTooltip(null)}}}>
+ const plot=<div className="zg-sector-chart-plot" style={embeddedDays===undefined?undefined:{height:"100%",width:"100%"}} onPointerDownCapture={event=>{if(event.pointerType==='mouse'&&event.button!==0)return;heldPointer.current=event.pointerId;if(dateAxis)setMouseHover(false);if(event.pointerType==='mouse')event.currentTarget.setPointerCapture(event.pointerId);moveHeld(event.clientX,event.clientY,event.currentTarget);setTouchTooltip(event.pointerType!=='mouse');if(event.pointerType==='mouse')event.preventDefault()}} onPointerUpCapture={releasePlot} onPointerCancelCapture={releasePlot} onLostPointerCapture={releasePlot} onPointerLeave={reportInspection?()=>{if(heldPointer.current===null){if(dateAxis)setMouseHover(false);reportInspection(null)}}:undefined} onPointerMoveCapture={event=>{if(heldPointer.current===event.pointerId){moveHeld(event.clientX,event.clientY,event.currentTarget)}else if(event.pointerType==='mouse'){if(dateAxis){const source=(event.nativeEvent as PointerEvent&{sourceCapabilities?:{firesTouchEvents?:boolean}}).sourceCapabilities;if(source?.firesTouchEvents)return;setMouseHover(true)}setTouchTooltip(null)}}}>
    {heldRow&&!dateAxis&&<div ref={heldTooltipRef} className="zg-sector-held-tooltip" style={{left:heldPosition.x,top:heldPosition.y}}><SectorTooltipCard date={heldRow.date} entries={shownSeries.flatMap(item=>typeof heldRow[item.id]==='number'&&Number.isFinite(heldRow[item.id])?[{id:item.id,name:item.name,color:item.color,score:Number(heldRow[item.id])}]:[])}/></div>}
    {!rows.length&&<ChartAxisLabels ticks={[0,25,50,75,100]} top={2.15} bottom={97.85} left={4.67}/>}
    {!rows.length?<svg className="zg-chart-empty-svg" width="100%" height="100%" viewBox="0 0 600 280" preserveAspectRatio="none" role="img" aria-label={`${title} 차트, 0부터 100점 축`}><rect x="36" y="6" width="552" height="268" fill="#071a27"/>{[0,25,50,75,100].map(value=>{const y=274-value*2.68;return <g key={value}><line x1="36" x2="588" y1={y} y2={y} stroke={value===50?'#64748b':'#25465a'} strokeDasharray="3 5"/><text x="28" y={y+4} textAnchor="end" fontSize="11" fill="#9db0c2">{value}</text></g>})}</svg>:<ResponsiveContainer width="100%" height="100%">
@@ -194,7 +209,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
      <ReferenceLine y={50} stroke="#64748b" strokeDasharray="3 5"/>
      <Tooltip active={heldRow||touchTooltip===false||(dateAxis&&!mouseHover)?false:undefined} offset={12} allowEscapeViewBox={{x:false,y:false}} wrapperStyle={{zIndex:20,pointerEvents:'none'}} isAnimationActive={false} cursor={{stroke:'#cbd5e1',strokeWidth:1,strokeDasharray:'3 3'}} content={({active,payload,label})=>{
        const date=active&&payload?.length&&(!dateAxis||mouseHover)?String(label):null;
-       return <>{onInspectPoint&&!heldRow&&<ChartInspectionObserver date={date} onInspectPoint={onInspectPoint}/>}
+       return <>{reportInspection&&!heldRow&&<ChartInspectionObserver date={date} onInspectPoint={reportInspection}/>}
         {!dateAxis&&date!==null&&payload?.length?<SectorTooltipCard date={String(label)} entries={uniqueChartTooltipEntries(payload).flatMap(entry=>{const score=Number(entry.value);return Number.isFinite(score)&&score>=0&&score<=100?[{id:String(entry.dataKey),name:String(entry.name),color:String(entry.color??'#94a3b8'),score}]:[]})}/>:null}</>;
       }}/>
      {dateAxis&&<MarketHoverAxisDate {...hoverAxisProps}/>}
@@ -235,6 +250,6 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
      {pickerOpen?<ChevronDown size={16} aria-hidden="true"/>:<ChevronUp size={16} aria-hidden="true"/>}
     </button>
    </div>
-  </>:  <div className={`zg-legend-row${draggable?' has-next':''}`}><div ref={legendRef} className={`zg-sector-chart-legend${draggable?' is-draggable':''}${compactSectorScores?' zg-sector-compact-legend':''}`} aria-label={draggable?'표시할 테마 선택':'표시할 섹터 선택'} onScroll={event=>{const list=event.currentTarget;setAtEnd(list.scrollLeft+list.clientWidth>=list.scrollWidth-2)}} onPointerDown={event=>{if(!draggable||event.pointerType!=='mouse'||event.button!==0)return;drag.current={x:event.clientX,left:event.currentTarget.scrollLeft,active:true,moved:false}}} onPointerMove={event=>{if(!drag.current.active)return;const dx=event.clientX-drag.current.x;if(Math.abs(dx)>5){drag.current.moved=true;event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.scrollLeft=drag.current.left-dx;event.preventDefault()}}} onPointerUp={()=>{drag.current.active=false}} onPointerCancel={()=>{drag.current.active=false}} onLostPointerCapture={()=>{drag.current.active=false}} onClickCapture={event=>{if(drag.current.moved){event.preventDefault();event.stopPropagation();drag.current.moved=false}}}>{legendSeries.map(sector=>{const value=latestSectorRow?.[sector.id];const score=typeof value==='number'&&Number.isFinite(value)?String(Math.round(value)):'—';return <button key={sector.id} type="button" title={sector.name} aria-label={sector.name} aria-pressed={!hidden.has(sector.id)} onClick={()=>toggle(sector.id)} style={compactSectorScores?undefined:{borderBottomColor:sector.color}}>{compactSectorScores?<><span className="zg-sector-legend-name">{sector.shortName??SHORT_NAMES[sector.id as SectorId]??sector.name}</span><span className="zg-sector-legend-color" style={{backgroundColor:sector.color}} aria-hidden="true"/><strong className="zg-sector-legend-score" data-score-band={scoreBand(typeof value==='number'?value:undefined)} aria-label={score==='—'?'점수 결측':`${score}점`}>{score}</strong></>:sector.shortName??SHORT_NAMES[sector.id as SectorId]??sector.name}</button>})}</div>{draggable&&<button type="button" className="zg-theme-next" aria-label="다음 테마로 이동" onClick={nextKeyword} disabled={atEnd}><ChevronRight size={16} aria-hidden="true"/></button>}</div>}
+  </>:  <div className={`zg-legend-row${draggable?' has-next':''}`}><div ref={legendRef} className={`zg-sector-chart-legend${draggable?' is-draggable':''}${compactSectorScores?' zg-sector-compact-legend':''}`} aria-label={draggable?'표시할 테마 선택':'표시할 섹터 선택'} onScroll={event=>{const list=event.currentTarget;setAtEnd(list.scrollLeft+list.clientWidth>=list.scrollWidth-2)}} onPointerDown={event=>{if(!draggable||event.pointerType!=='mouse'||event.button!==0)return;drag.current={x:event.clientX,left:event.currentTarget.scrollLeft,active:true,moved:false}}} onPointerMove={event=>{if(!drag.current.active)return;const dx=event.clientX-drag.current.x;if(Math.abs(dx)>5){drag.current.moved=true;event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.scrollLeft=drag.current.left-dx;event.preventDefault()}}} onPointerUp={()=>{drag.current.active=false}} onPointerCancel={()=>{drag.current.active=false}} onLostPointerCapture={()=>{drag.current.active=false}} onClickCapture={event=>{if(drag.current.moved){event.preventDefault();event.stopPropagation();drag.current.moved=false}}}>{legendSeries.map(sector=><button key={sector.id} type="button" title={sector.name} aria-label={sector.name} aria-pressed={!hidden.has(sector.id)} onClick={()=>toggle(sector.id)} style={compactSectorScores?undefined:{borderBottomColor:sector.color}}>{compactSectorScores?<><span className="zg-sector-legend-name">{sector.shortName??SHORT_NAMES[sector.id as SectorId]??sector.name}</span><span className="zg-sector-legend-color" style={{backgroundColor:sector.color}} aria-hidden="true"/><SectorLegendScore sector={sector} latestRow={latestSectorRow} visibleRows={visibleRows} inspectionStore={inspectionStore}/></>:sector.shortName??SHORT_NAMES[sector.id as SectorId]??sector.name}</button>)}</div>{draggable&&<button type="button" className="zg-theme-next" aria-label="다음 테마로 이동" onClick={nextKeyword} disabled={atEnd}><ChevronRight size={16} aria-hidden="true"/></button>}</div>}
  </section>;
 }
