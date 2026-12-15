@@ -176,3 +176,35 @@ D246-5 사용자 실제 UI 검증 2026-12-11 13:21 KST: 원본 verifier hash 일
 
 ## D008/D232/D233 공통 수집 원칙 재확인 — 전체 이력 점검 (2026-12-11 KST)
 사용자 재확인: 특정 한 종목만 적용되는 자료/수집 경로 및 수동 조사·전사를 공통 운영 자료로 채택하지 않는다. IONQ는 최초 검증 표본이다. #1883 댓글 331/331, Timeline 676/676, 전용 브랜치 고유 커밋 메타데이터 333/333, 변경 파일 108/108 원본 blob, 직접 연결 PR 23/23 병합 상태 대조. 상세 [감사 원장](STOCK_PAGE_COMMON_DEPENDENCY_AUDIT.md), commit 9d55a88cbd5356be9d025620d4418ad8ed224922. 기존 D008에서 특허/논문/정부계약/산업통계는 보조 후보이며, 수동 연구 자료는 D232에서 자동 수집 실적 제외 확정. 기존 후보표는 필수 수집 대기열이 아니다. 공통 SEC/MarketParquet 기존 입력 우선, 기존 최초 IONQ 고정 수집기·Core/Writer [0] 호출·일부 reader/registry 제한은 실제 범용 연결 미완료로 유지. 공통 13F/소유공시/FTD 및 기계 추출 가능한 기존 공시 세부항목은 필요성/범용성·자동 식별·권리 검증 범위에서만 후보, USPTO/OpenAlex/USAspending/GDELT는 자동 공통화 미입증 시 보류/제외. D244/D245/D246 기존 완료 증거 및 18시 이후 사용자 확인 보존, 강제 호출/재설치/새 예약 없음. 이번은 이력·소스 조사만 수행, 새 운영 변경 없음. 전체 역사적 patch 재실행이나 실PC 현재 수집 전수조사 완료로 확대하지 않는다.
+
+
+## D247 — Controller 요청 검증·Watchdog 실행세대 진단 갱신 (2026-12-15 KST)
+
+이 항목은 #1883의 Core/Controller 진단 의존성을 갱신한 별도 추적 단계다. D244 금융 이력 통합, D245 기술적 분석 권리 판정, D246 SEC 공시 자동 갱신의 기존 단계 수치를 소급 변경하지 않는다.
+
+### 현재 확인된 실행 기준
+- Controller B [#7534](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7534) SUCCEEDED. Target=Actual `2be76cef5a08720a6cc38e674a5ecdc0df8ed97f`; recovery 없음, protected state unchanged=true, workflow enabled=true, report upload VERIFIED.
+- [#7535 postcheck](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7535) PASS / CORE_READONLY_DIAGNOSIS. Read-only 검증에서 operationalWrites=0, providerCalls=0, d1Writes=0, sqliteOpened=false, 보호 해시 전후 일치.
+- Watchdog 수명주기 관측 필드를 추가한 [PR #7532](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7532)은 Main 병합(`f4c52ee38bdc29db9c006608de0b7310955dff12`), CI 12/12 PASS. 노출 필드: `watchdogLeaseCreatedAt`, `watchdogStatusAt`, `watchdogLeasePidMatchesStatus`, `watchdogLeaseOwnerAlive`. PID·nonce·원문 레코드·명령행·로컬 경로는 반환하지 않는다.
+- 정확 승인 Pin/Manifest 및 단일 파일 overlay [PR #7533](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7533)은 Main 병합(`afb9c94a9774881d0aa76d9c0930c499e9d6a6e5)), Controller Update Approval Preflight PASS. 설치 변경은 `controller/operations.mjs` 한 파일로 제한했고 설치 후 실제 결과는 #7534/#7535에서 별도 확인했다.
+- [#7525](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7525) exact 9-key Validator 회귀시험도 Main 병합(`dd436c9c54ac15ade9ae41855d02aa4d874c8ab5`). 그러나 소스 회귀시험 PASS가 Independent Watchdog의 실시간 요청 처리까지 증명하지는 않는다.
+
+### REQUEST_FIELDS 현재 판정
+- [#7528](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7528) 및 [#7488](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7488): 9-key 요청이 `REQUEST_FIELDS`로 차단된 런타임 증거.
+- [#7529](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7529): 기본 7-key 요청은 Validator를 지나 `CORE_PUBLICATION_REQUEST_INVALID`까지 도달.
+- exact #7488 9-key 본문은 현재 소스의 `corePublicationScoped` 계약에서 허용된다는 테스트가 #7525에 반영되어 있다. 7-key/9-key 실시간 결과 차이와 정적 소스 검증 사이 모순은 재현됐지만 실제 런타임 차단 원인은 아직 확정되지 않았다. ESM cache/Watchdog 장수 프로세스는 조사 가설이지 확정 원인이 아니다. Validator 완화, 필수 cycle/source 필드 제거, 기존 요청 재실행은 금지한다.
+
+### 최신 Core 증거
+- #7535 사후검사에서 선택 Native source와 완료 Native source가 모두 `9a6552ce38157fdbf55ef7b893b33f05df23e9ec`로 일치한다.
+- 최신 완료 cycle: `215ea831-04de-4221-b64c-535aa2cd209f`. 이전 `79873962...`, `8ec76b91...`, `ff2447fe...` cycle을 새 진단의 current ID로 재사용하지 않는다.
+- 선택/활성 Native source와 완료 cycle의 동일성은 확인됐지만 업무 완료 상태는 아니다: Writer `VERIFIED_WITH_GAPS`, `publicationExit=1`, `processExitAt=null`, `processExitTimeVerified=false`, `allBusinessDataVerified=false`. Core Publication은 계속 `PUBLICATION_NOT_VERIFIED`.
+- 12개 Boolean binding evidence는 아직 회수되지 않았다. 이제 cycle/source 불일치가 선행 차단 사유는 아니며, 9-key 요청의 런타임 Validator 모순을 먼저 해결해야 한다.
+
+### 다음 실행 계획
+1. #7534 이후 설치된 고정 감사 기능을 **새 standard PC Worker 프로세스**에서 `controller-operating-audit-readonly`로 한 번 읽는다. Watchdog lease 생성시각/STATUS 시각/소유자-PID 일치/소유자 생존만 회수하고 민감한 식별자는 공개하지 않는다. #7535의 `core-status` postcheck는 이 네 필드의 실행 결과가 아니므로 대체 증거로 취급하지 않는다.
+2. 회수한 시각을 #7518/#7521/#7534의 설치 시각과 대조해 Watchdog 실행 세대 가설을 판정한다. 정보가 부족하면 `UNKNOWN`으로 남기고 무리한 재시작이나 cache-busting을 하지 않는다.
+3. 9-key 차단의 실제 입력 경계(이슈 본문 파싱→Watchdog handoff→Engine Validator)를 읽기 전용으로 추적한다. 최소 7-key 대조의 기존 #7529, 실패한 9-key #7528/#7488은 재생하지 않는다.
+4. Validator 동작이 정합화된 뒤에만 새 고유 A 요청을 만든다. 입력은 최신 완료 cycle `215ea831-04de-4221-b64c-535aa2cd209f`와 selected source `9a6552...`를 정확히 짝지으며 12 Boolean을 모두 반환하는지 확인한다.
+5. 12개 binding 결과를 확보해도 Writer/Publication 완료로 간주하지 않는다. `VERIFIED_WITH_GAPS` 원인, exit code, 업무 데이터 완전성, 실제 공개 projection 및 same-cycle 계보를 별도 증거로 확인한다.
+
+기존 D245 공개 기술 분석 보류 및 D246 SEC 자동 갱신 범위는 독립적으로 유지한다. D244 8/8(해당 금융 이력 통합 범위), D245 6/7(기술 분석 단계), D246 4/6(SEC 자동 갱신 단계)는 각자의 분모 안에서만 보고한다. #1883 전체 단일 진행률은 분모가 정규화되지 않았으므로 계산하지 않는다.
