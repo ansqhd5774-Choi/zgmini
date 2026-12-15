@@ -11,7 +11,7 @@ export default function DeferredDashboardCharts(){
  const [inspectionStore]=useState(createChartInspectionStore);
  useEffect(()=>{
   if(!chartReady||!ref.current)return;
-  if(!('IntersectionObserver' in window)){setReady(true);return;}
+  if(!('IntersectionObserver' in window)){queueMicrotask(()=>setReady(true));return;}
   const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setReady(true);observer.disconnect();}},{rootMargin:'200px'});
   observer.observe(ref.current);return()=>observer.disconnect();
  },[chartReady]);
