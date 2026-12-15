@@ -17,3 +17,12 @@ test('pre-aborted cycle does not launch',async()=>{const f=fixture(),controller=
 test('abort during refresh blocks subsequent admission',async()=>{const f=fixture(),controller=new AbortController();const r=await runReferenceCycle2258({...f.opts,signal:controller.signal,refresh:async a=>{controller.abort();return {status:await a.admit({})?'UNEXPECTED':'REFERENCE_REFRESH_DEFERRED'}}});assert.equal(r.status,'REFERENCE_REFRESH_DEFERRED');assert.equal(f.admissions(),0)});
 test('refresh exception is isolated',async()=>{const f=fixture();const r=await runReferenceCycle2258({...f.opts,refresh:async()=>{throw Error('fixture')}});assert.equal(r.status,'REFERENCE_CYCLE_FAILED');assert.equal(r.productionWrites,0);assert.equal(r.publication,false)});
 test('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});
+test('only literal true approval is accepted before dependencies run', async () => {
+  for (const approved of [1, 'true', {}, []]) {
+    const f = fixture();
+    const out = await runReferenceCycle2258({ ...f.opts, approved });
+    assert.equal(out.status, 'REFERENCE_CYCLE_NOT_APPROVED');
+    assert.equal(f.calls(), 0);
+    assert.equal(f.executors(), 0);
+  }
+});
