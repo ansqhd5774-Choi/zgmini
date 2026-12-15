@@ -166,3 +166,40 @@ test('public Census route fails closed on stale, corrupt and inaccessible checkp
   assert.equal((await unavailable.json()).reason,'PROJECTION_READ_UNAVAILABLE');
   assert.equal(db.queries.filter(x=>x.kind==='WRITE').length,1);
 });
+
+
+test('QFR 2026 Q2 becomes observation-stale by 2026-12-16 without any freshness-policy relaxation',()=>{
+  const p=fixture();
+  const now=Date.parse('2026-12-16T00:00:00.000Z');
+  const freshness=qfrCompanionFreshness(p.rows[0],{now});
+  assert.equal(freshness.status,'STALE');
+  assert.equal(freshness.reason,'OBSERVATION_EXPIRED');
+  assert.equal(freshness.observedPeriodEnd,'2026-07-01T00:00:00.000Z');
+  assert.deepEqual(freshness.policyDays,{observation:165,retrieval:165});
+});
+
+test('officially released QFR 2026 Q3 can be fresh on 2026-12-16 when retrieved after its 2026-12-07 release',()=>{
+  const p=fixture();
+  const retrievedAt=Date.parse('2026-12-07T15:00:00.000Z');
+  p.sourceStoredAt=retrievedAt;
+  p.generatedAt='2026-12-07T15:10:00.000Z';
+  p.observedThrough='2026-Q3';
+  p.rows[0].retrievedAt=new Date(retrievedAt).toISOString();
+  p.rows[0].observationPeriod='2026-Q3';
+  p.rows[0].previousPeriod='2026-Q2';
+  p.rows[0].history=[
+    {period:'2025-Q3',value:11},
+    {period:'2025-Q4',value:12},
+    {period:'2026-Q1',value:14},
+    {period:'2026-Q2',value:15},
+    {period:'2026-Q3',value:16},
+  ];
+  p.rows[0].previousValue=15;
+  p.rows[0].value=16;
+  p.rows[0].change=1;
+  assert.equal(validateQfrCompanionPayload(p,{now:Date.parse('2026-12-16T00:00:00.000Z')}),p);
+  const freshness=qfrCompanionFreshness(p.rows[0],{now:Date.parse('2026-12-16T00:00:00.000Z')});
+  assert.equal(freshness.status,'FRESH');
+  assert.equal(freshness.reason,null);
+  assert.equal(freshness.observedPeriodEnd,'2026-10-01T00:00:00.000Z');
+});
