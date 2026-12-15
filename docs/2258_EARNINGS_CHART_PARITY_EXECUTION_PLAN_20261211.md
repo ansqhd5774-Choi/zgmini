@@ -151,3 +151,18 @@ Cline은 단일 모듈의 제한된 구현/테스트 초안만, PowerShell은 pi
 
 ### 완료 판정
 현재 #2258은 83/100이며 운영 통합과 종단 검증 전이다. Native 등록/실행, Writer 계산, SQLite 저장, D1 게시, API 제공, 사용자 화면은 단계별 증거로 분리한다. 실제 정상 동작을 확인하기 전에는 100% 또는 완료로 보고하지 않는다. 미래 신규 SEC filing 이후 자동 갱신은 실제 새 입력 발생 및 자연 실행 증거가 확보되기 전까지 NOT_VERIFIED로 남긴다.
+
+
+## 2026-12-15 — Native reference admission correction
+
+A live read-only check confirmed that the Native parent already invokes the E1-R5 reference supervisor after Core child completion. The missing path was not a missing caller: the caller ran only for child exit code 0, and the supervisor admitted only a fully successful publication receipt. A collection-complete Core cycle with a same-cycle Writer receipt marked `VERIFIED_WITH_GAPS` therefore skipped the independent reference lane even when the E1-R5 candidate itself could still be verified.
+
+The correction is deliberately narrow:
+
+- The Native parent may attempt the reference supervisor after an observed child exit of 0 or 1. It preserves the original Core child exit code and never upgrades Writer or publication status.
+- The supervisor still requires the exact Native release/run/manifest, same-cycle source-bound completion lineage, completed collection, released Core lock, identical registered Task XML and IgnoreNew policy, sufficient remaining Task budget, the existing memory threshold, and the shared heavy-resource lease.
+- A partial-publication receipt is eligible only when collection exit is 0, collection status is COMPLETE, publication exit is 1, and the same-cycle Writer receipt is PUBLISH with status VERIFIED or VERIFIED_WITH_GAPS.
+- The reference cycle still independently verifies the E1-R5 production candidate and its inputs before computing or updating the dedicated local reference cache. An invalid/missing candidate remains deferred; the sidecar performs no Provider, D1, SQLite, production-output, or public-publication writes.
+- Core exit and the baseline Writer result remain unchanged. `allBusinessDataVerified=false` remains false for partial Writer receipts.
+
+Regression coverage now includes successful Core admission, partial-publication admission with a same-cycle `VERIFIED_WITH_GAPS` Writer, rejection of incomplete collection/unverified Writer/mismatched Native release, and the Native parent's observed-exit trigger. Installation and live cache execution remain separate approval-gated steps.

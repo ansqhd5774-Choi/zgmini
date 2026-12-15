@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {runEarningsReferenceAfterNativeCore2258} from '../scripts/pc-writer/earnings-r5-reference-native-supervisor-2258.mjs';
+import {shouldAttemptEarningsReferenceAfterNativeCore} from '../scripts/pc-writer/core-release-native.mjs';
 const source='a'.repeat(40),manifestSha256='b'.repeat(64);
 const taskText='<Task><Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><ExecutionTimeLimit>PT1H</ExecutionTimeLimit></Settings></Task>';
 const taskBytes=Buffer.from(taskText),taskSha256=createHash('sha256').update(taskBytes).digest('hex');
@@ -13,7 +14,7 @@ const coreReceipt=(patch={})=>({
  collectionExit:0,publicationExit:0,
  coreReleaseExecution:{schema:'ZGMINI_CORE_RELEASE_EXECUTION_V1',runId,coreRelease:{source,manifestSha256}},
  coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,allBusinessDataVerified:true,
-  collection:{coreCycleId:cycleId,status:'COMPLETE'},writer:{coreCycleId:cycleId,source,status:'VERIFIED'}},
+  collection:{coreCycleId:cycleId,status:'COMPLETE'},writer:{coreCycleId:cycleId,source,status:'VERIFIED',mode:'PUBLISH'}},
  ...patch,
 });
 function fixture(patch={}){
@@ -37,12 +38,40 @@ test('verified successful Core completion admits bounded reference work',async()
  assert.equal(f.writes.length,1);assert.equal(f.writes[0].productionWrites,0);
  assert.equal(f.writes[0].d1Writes,0);assert.equal(f.leaseReleases(),1);
 });
-test('failed publication or incomplete lineage prevents calculation',async()=>{
+test('publication-gap Core receipt admits reference work only for complete same-cycle collection and Writer',async()=>{
+ const f=fixture();
+ f.setCore(coreReceipt({
+  status:'PUBLICATION_NOT_VERIFIED',
+  publicationExit:1,
+  coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,allBusinessDataVerified:false,
+   collection:{coreCycleId:cycleId,status:'COMPLETE'},
+   writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}},
+ }));
+ const r=await runEarningsReferenceAfterNativeCore2258(f.args);
+ assert.equal(r.status,'READY');
+ assert.equal(r.admission,'ADMITTED');
+ assert.equal(r.coreStatus,'PUBLICATION_NOT_VERIFIED');
+ assert.equal(r.writerStatus,'VERIFIED_WITH_GAPS');
+ assert.equal(r.publicationExit,1);
+ assert.equal(r.allBusinessDataVerified,false);
+ assert.equal(f.calculations(),1);
+ assert.equal(f.leaseReleases(),1);
+});
+test('failed collection, unverified Writer, or invalid Native release still prevents reference calculation',async()=>{
  const cases=[
-  coreReceipt({status:'PUBLICATION_NOT_VERIFIED'}),
-  coreReceipt({publicationExit:1}),
-  coreReceipt({coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,allBusinessDataVerified:false,
-   collection:{coreCycleId:cycleId,status:'COMPLETE'},writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS'}}}),
+  coreReceipt({status:'PUBLICATION_NOT_VERIFIED',publicationExit:1,collectionExit:1}),
+  coreReceipt({status:'PUBLICATION_NOT_VERIFIED',publicationExit:1,
+   coreResultLineage:{status:'UNVERIFIED',coreCycleId:cycleId,allBusinessDataVerified:false,
+    collection:{coreCycleId:cycleId,status:'COMPLETE'},
+    writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}}}),
+  coreReceipt({status:'PUBLICATION_NOT_VERIFIED',publicationExit:1,
+   coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,allBusinessDataVerified:false,
+    collection:{coreCycleId:cycleId,status:'PARTIAL'},
+    writer:{coreCycleId:cycleId,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}}}),
+  coreReceipt({status:'PUBLICATION_NOT_VERIFIED',publicationExit:1,
+   coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,allBusinessDataVerified:false,
+    collection:{coreCycleId:cycleId,status:'COMPLETE'},
+    writer:{coreCycleId:cycleId,source,status:'FAILED',mode:'PUBLISH'}}}),
   coreReceipt({coreReleaseExecution:{schema:'ZGMINI_NATIVE_CORE_RELEASE_V1',runId,coreRelease:{source,manifestSha256}}}),
  ];
  for(const c of cases){const f=fixture();f.setCore(c);const r=await runEarningsReferenceAfterNativeCore2258(f.args);assert.equal(r.status,'DEFERRED');assert.equal(f.calculations(),0);}
@@ -115,4 +144,12 @@ test('executor timeout keeps the registered Task completion reserve',async()=>{
  assert.equal(r.status,'READY');
  const expected=60*60*1000-1000-30*1000-3*60*1000;
  assert.equal(captured,expected);
+});
+
+test('Native parent only offers reference admission after observed Core child exit 0 or 1',()=>{
+ assert.equal(shouldAttemptEarningsReferenceAfterNativeCore({state:'CHILD_EXIT_OBSERVED',exitCode:0}),true);
+ assert.equal(shouldAttemptEarningsReferenceAfterNativeCore({state:'CHILD_EXIT_OBSERVED',exitCode:1}),true);
+ assert.equal(shouldAttemptEarningsReferenceAfterNativeCore({state:'CHILD_EXIT_OBSERVED',exitCode:2}),false);
+ assert.equal(shouldAttemptEarningsReferenceAfterNativeCore({state:'CHILD_EXIT_UNCERTAIN',exitCode:1}),false);
+ assert.equal(shouldAttemptEarningsReferenceAfterNativeCore({state:'CLAIM_UNVERIFIED',exitCode:0}),false);
 });
