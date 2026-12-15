@@ -184,3 +184,11 @@ The Core completion lineage now preserves the collector sourceStatus. Reference 
 ## 2026-12-15 — inspection to Writer identity contract
 
 The actual inspectors validated a temporary canonical cache identity but returned the raw input without sourceFingerprint. The Writer adapter and saved-result observer consume that fingerprint. Earlier display fixtures supplied it directly and did not cover the real producer shape. Both inspectors now return the existing earningsReferenceCacheIdentity result through one shared formatter. A real temporary cache store/read/display integration test starts with raw input without a fingerprint and verifies READY consumption and unchanged current score. The fingerprint algorithm, calculator identity module list, stored cache format, dates and production inputs are unchanged; an already running calculation and its resulting cache remain reusable.
+
+## 2026-12-15 — current Reference readiness: E1-R5 input isolation
+
+This supersedes the earlier COMPLETE-only and successful-cadence-only collection gates above. Actual later runs also deferred on an unrelated PARTIAL collection despite valid saved E1-R5 inputs; adding more provider-status exceptions would repeat the same bottleneck.
+
+The Supervisor authenticates terminal Core execution, exact run/source/manifest and same-cycle collection/Writer linkage. It rejects unknown/running collection outcomes, unobserved child exit codes, contradictory completion status, unverified/failed Writer receipts, revoked publication authority, changed Task, Core lock, insufficient time/memory and occupied heavy lease. Known terminal collection outcomes, including PARTIAL or a failed fetch with an observed exit, are not E1-R5 readiness verdicts. The existing Reference cycle independently verifies the actual E1-R5 candidate, all current input fingerprints, corpus and cache identity before calculation; invalid Reference inputs never acquire the calculation lease or execute. Original collection/publication failures and allBusinessDataVerified=false remain unchanged. No failed source or market publication is relabeled healthy.
+
+Regression coverage includes the terminal collection-state matrix, preserved partial/failure fields, unknown-execution refusal and a real cycle/refresh integration where invalid E1-R5 input prevents both resource acquisition and calculation.
