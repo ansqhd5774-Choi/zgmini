@@ -133,7 +133,9 @@ export async function inspectMarketParquetSectorEtfCoverage(basePath){
   discoveryEnd:DISCOVERY_END,
   inventory:{auditFiles:auditFiles.length,eligibleFiles:selected.length,verifiedFiles:ok.length,
    failedFiles:fileChecks.length-ok.length,firstVerified:ok[0]?.date??null,lastVerified:ok.at(-1)?.date??null},
+  inventorySummary:[{auditFiles:auditFiles.length,eligibleFiles:selected.length,verifiedFiles:ok.length,failedFiles:fileChecks.length-ok.length}],
   summary,
+  coverageSummary:[{sessionCount:summary.sessionCount,completeSessions:summary.completeSessions}],
   sectorCoverage:summary.sectorCoverage,
   fileChecks,
   interpretation:{
