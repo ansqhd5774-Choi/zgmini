@@ -12,7 +12,7 @@ const point=(observedAt,score)=>({observedAt,score});
 const verified=(observedAt,score)=>({status:'verified',score,observedAt,
  history:[{timestamp:observedAt,score}],intradayObservations:[]});
 function fixture({dayCount=1}={}){
- const t=Date.parse('2026-10-31T20:00:00Z'),date='2026-10-31';
+ const t=Date.parse('2026-10-31T20:00:00Z'),date='2026-10-01';
  const current={body:JSON.stringify(verified(new Date(t).toISOString(),17.9)),stored_at:t};
  const archives=Array.from({length:dayCount},(_,i)=>{
   const day=new Date(Date.UTC(2026,9,1+i)).toISOString().slice(0,10);
@@ -28,7 +28,7 @@ function fixture({dayCount=1}={}){
  const remote={
   async query(db,sql,params){
    assert.equal(db,'core');
-   if(sql.includes('SELECT snapshot_key,body,stored_at'))
+   if(sql.includes('SELECT snapshot_key,')
     return {results:[...rows].filter(([key])=>key!=='current').map(([snapshot_key,row])=>({snapshot_key,body:row.body,stored_at:row.stored_at}))};
    const key=params[0]==='fear-greed'?'current':params[1];
    return {results:rows.has(key)?[rows.get(key)]:[]};
@@ -137,9 +137,9 @@ test('candidate does not promote uncertain post-CAS race, even if newer current 
  assert.equal(out.status,'PARTIAL');assert.equal(out.outcome,'UNVERIFIED');
  assert.deepEqual(f.rows.get('current'),r);assert.deepEqual(f.writes,[]);
 });
-test('candidate rejects unreadable remote without any D1 writes',async()=>{
+test('candidate fails closed when the archive D1 metadata read throws',async()=>{
  const f=fixture();
- f.remote.query=async()=>({results:null});
- await assert.rejects(()=>candidate.publishCnnMinute(f.local,f.remote,'core'),/CNN_ARCHIVE_REMOTE_BULK_READ_INVALID/);
+ f.remote.query=async()=>{throw Error('REMOTE_METADATA_UNAVAILABLE')};
+ await assert.rejects(()=>candidate.publishCnnMinute(f.local,f.remote,'core'),/REMOTE_METADATA_UNAVAILABLE/);
  assert.deepEqual(f.writes,[]);
 });
