@@ -389,6 +389,12 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
    readyR2Scores:canonicalR2.filter(x=>x.status==='READY').length,
    forwardDiagnosticsScope:'full available ETF/SPY price history; R3 parity and target snapshot comparison remain limited to frozen R3 dates.',
   },
+  priceHistorySummary:[{
+   calendarDates:calculationDates.length,completeCommonDates:common.length,
+   readyR2Scores:canonicalR2.filter(x=>x.status==='READY').length,
+   incompletePriceDates:calculationDates.filter(d=>!BENCHMARKS.every(t=>maps[t]?.has(d))).length,
+   forwardSampleCount:forwardDiagnostics.sampleCount,
+  }],
   priceDataQuality:{missingFixedDates:absent,calendarDates:calculationDates.length,invalidLookbackRows:Object.fromEntries(lookbacks.map(k=>[k,buildRelativeRanks(maps,calculationDates,k).filter(x=>x.valid!==true).length]))},
   postTargetCoverage:{
    requested:'2026-10-12 to 2026-10-23',
