@@ -54,3 +54,12 @@ test('rejects collisions, inconsistent axes, out-of-range dates and fabricated v
  assert.equal(composeMarketCalendarWindows([n]),null);
  assert.equal(composeMarketCalendarWindows([n,d,d,d,d]),null);
 });
+
+test('missing market observation at another market session splits that market line',()=>{
+ const n=make('nasdaq',[{date:'2026-12-10',score:50},{date:'2026-12-14',score:60}]);
+ const d=make('dow',[{date:'2026-12-10',score:20},{date:'2026-12-11',score:21},{date:'2026-12-14',score:22}]);
+ const combined=composeMarketCalendarWindows([n,d]);
+ assert.ok(combined);
+ assert.equal(marketObservedSegments(combined.rows,'nasdaq').length,0);
+ assert.equal(marketObservedSegments(combined.rows,'dow').length,2);
+});
