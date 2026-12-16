@@ -27,7 +27,8 @@ export function inspectR2MarketParquetProspective(base,{throughDate=DEFAULT_THRO
  const etfDates=paidDates(base,'etf_daily');
  const stockDates=paidDates(base,'stock_daily');
  const stockSet=new Set(stockDates),etfSet=new Set(etfDates);
- const eligibilityStart=connection.sectorContinuationAfter>DISCOVERY_END?connection.sectorContinuationAfter:DISCOVERY_END;\n const paidPostLockDates=etfDates.filter(d=>d>eligibilityStart&&d<=throughDate);
+ const eligibilityStart=connection.sectorContinuationAfter>DISCOVERY_END?connection.sectorContinuationAfter:DISCOVERY_END;
+ const paidPostLockDates=etfDates.filter(d=>d>eligibilityStart&&d<=throughDate);
  const completePaidPostLockDates=[];
  const paidCoverage=[];
  for(const date of paidPostLockDates){
@@ -57,12 +58,12 @@ export function inspectR2MarketParquetProspective(base,{throughDate=DEFAULT_THRO
  const scores=buildR2(ranked,{roll:10});
  const scoreMap=new Map(scores.map(x=>[x.date,x]));
  const postLockCalendar=firstPaid?calendar.filter(d=>d>=firstPaid&&d<=throughDate):[];
- const paidPostLockSet=new Set(completePaidPostLockDates);\n const postLockScores=postLockCalendar.filter(date=>paidPostLockSet.has(date)).map(date=>scoreMap.get(date)).filter(x=>x?.status==='READY');
+ const paidPostLockSet=new Set(completePaidPostLockDates);
+ const postLockScores=postLockCalendar.filter(date=>paidPostLockSet.has(date)).map(date=>scoreMap.get(date)).filter(x=>x?.status==='READY');
  const pre=postLockScores.filter(x=>x.date<='2026-10-01');
  const target=postLockScores.filter(x=>x.date>='2026-10-02'&&x.date<='2026-10-09');
  const post=postLockScores.filter(x=>x.date>='2026-10-12');
  const forward=evaluateForwardDiagnostics(postLockCalendar,scores,ranked);
- const sampleByDate=new Map(forward?[]:[]);
  const purePaidScoreRows=postLockScores.filter(x=>x.date>=firstPaid&&x.date<=throughDate);
  const sourceBoundarySkipped=firstPaid?2:0;
  const dailyLatest=purePaidScoreRows.slice(-10).map(x=>({date:x.date,score:round(x.score)}));
