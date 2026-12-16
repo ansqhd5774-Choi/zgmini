@@ -63,3 +63,15 @@ function compare(local,remote,stable){
 
 const inspectPages=(local,remote)=>inspect(()=>readPages(local,{size:5}),()=>readPages(remote,{size:5}));
 export {index,compare,inspect,PAGE_SQL,readPages,d1ReadAdapter,verifyArchive};
+
+ // Fixed aggregate preflight; no payload or credentials returned.
+ export const CAPACITY_SQL="SELECT COUNT(*) AS row_count, COALESCE(SUM(length(CAST(body AS BLOB))),0) AS total_bytes, COALESCE(MAX(length(CAST(body AS BLOB))),0) AS max_bytes FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key='fear-greed-observed'";
+ export async function inspectCapacity(query){
+  try{
+   const rows=await query(CAPACITY_SQL,[]);
+   if(!Array.isArray(rows)||rows.length!==1)return {status:'UNKNOWN'};
+   const {row_count,total_bytes,max_bytes}=rows[0];
+   if(![row_count,total_bytes,max_bytes].every(v=>Number.isSafeInteger(v)&&v>=0)||max_bytes>total_bytes||(!row_count&&total_bytes))return {status:'UNKNOWN'};
+   return {status:row_count>499||total_bytes>64*1024*1024||max_bytes>750000?'LIMIT_EXCEEDED':'WITHIN_LIMIT',rowCount:row_count,totalBytes:total_bytes,maxBytes:max_bytes};
+  }catch{return {status:'UNKNOWN'};}
+ }
