@@ -9,6 +9,7 @@ import {consumptionAcceptedDisplayWindow,consumptionReadyDisplayWindow} from "..
 import {useChartCalendarDay} from "../../hooks/use-chart-calendar-day";
 import {isEconomicCalendarReadyId,readyEconomicCalendarDisplayWindow} from "../../lib/economic-ready-calendar-display-r1.mjs";
 import {economicCreditCalendarDisplayWindow} from "../../lib/economic-credit-calendar-display-r1.mjs";
+import {breadthCalendarDisplayWindow} from "../../lib/economic-breadth-calendar-display-r1.mjs";
 import {verifiedEconomicInflationScore,verifiedEconomicInflationChart,inflationChartDisplay} from '../../lib/economic-inflation-stored-display-r4.mjs';
 import {INFLATION30_BACKCAST_POLICY} from '../../lib/market-score/inflation30-v1.mjs';
 import {verifiedEconomicEmploymentScore,verifiedEconomicEmploymentChart,isEconomicEmploymentChartCurrent} from '../../lib/economic-employment-stored-display-r4.mjs';
@@ -192,9 +193,11 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const fundFlowChartCurrent=isEconomicFundFlowChartCurrent(fundFlowChart,domain,payload?.asOfDate,score);
  const readyCalendarWindow=useMemo(()=>isEconomicCalendarReadyId(id)?readyEconomicCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error),liquidityDiagnostic):null,[id,domain,payload?.asOfDate,calendarDay,error,liquidityDiagnostic]);
   const creditCalendarWindow=useMemo(()=>id==="credit"?economicCreditCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error)):null,[id,domain,payload?.asOfDate,calendarDay,error]);
-  const calendarWindow=consumptionWindow??creditCalendarWindow??readyCalendarWindow;
  const breadthChart=useMemo(()=>verifiedEconomicBreadthChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const breadthChartCurrent=isEconomicBreadthChartCurrent(breadthChart,domain,payload?.asOfDate,score);
+ const breadthCalendarWindow=useMemo(()=>id==="breadth"&&breadthChartCurrent?breadthCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error)):null,[id,domain,payload?.asOfDate,breadthChartCurrent,calendarDay,error]);
+const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWindow??readyCalendarWindow;
+
  const dollarFxChart=useMemo(()=>verifiedEconomicDollarFxChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const dollarFxChartCurrent=isEconomicDollarFxChartCurrent(dollarFxChart,domain,payload?.asOfDate,score);
  const commodityChart=useMemo(()=>verifiedEconomicCommodityChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
