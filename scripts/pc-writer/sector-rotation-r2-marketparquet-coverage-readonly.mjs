@@ -87,7 +87,9 @@ export async function inspectMarketParquetSectorEtfCoverage(basePath){
  const rawDir=safeJoin(root,'marketparquet-r165');
  const auditDir=safeJoin(root,'marketparquet-r167');
  if(!fs.statSync(rawDir).isDirectory()||!fs.statSync(auditDir).isDirectory())fail('R2362_MARKETPARQUET_DIR_MISSING');
- const auditFiles=fs.readdirSync(auditDir).filter(x=>/^etf_daily_\\d{4}-\\d{2}-\\d{2}\\.audit\\.json$/.test(x)).sort();
+ const rawDirectoryEntries=fs.readdirSync(rawDir).sort();
+ const auditDirectoryEntries=fs.readdirSync(auditDir).sort();
+ const auditFiles=auditDirectoryEntries.filter(x=>/^etf_daily_\\d{4}-\\d{2}-\\d{2}\\.audit\\.json$/.test(x)).sort();
  const selected=[];
  for(const name of auditFiles){
   const date=name.slice('etf_daily_'.length,-'.audit.json'.length);
@@ -131,6 +133,12 @@ export async function inspectMarketParquetSectorEtfCoverage(basePath){
   status:'READ_ONLY_COVERAGE_COMPLETE',
   source:SOURCE,
   discoveryEnd:DISCOVERY_END,
+  pathInventory:{
+   baseName:path.basename(root),rawDirectoryName:path.basename(rawDir),auditDirectoryName:path.basename(auditDir),
+   rawEntryCount:rawDirectoryEntries.length,auditEntryCount:auditDirectoryEntries.length,
+   rawParquetNames:rawDirectoryEntries.filter(x=>x.endsWith('.parquet')).slice(-30),
+   auditCandidateNames:auditDirectoryEntries.filter(x=>x.toLowerCase().includes('etf')).slice(-50),
+  },
   inventory:{auditFiles:auditFiles.length,eligibleFiles:selected.length,verifiedFiles:ok.length,
    failedFiles:fileChecks.length-ok.length,firstVerified:ok[0]?.date??null,lastVerified:ok.at(-1)?.date??null},
   inventorySummary:[{auditFiles:auditFiles.length,eligibleFiles:selected.length,verifiedFiles:ok.length,failedFiles:fileChecks.length-ok.length}],
