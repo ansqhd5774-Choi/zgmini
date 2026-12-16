@@ -740,3 +740,83 @@ This is a very small, late-source sample. The correlation swings are unstable at
 ### Updated decision
 
 The local PC now has a later 23-session MarketParquet ETF history, so the earlier claim that no post-2026-10-09 ETF history existed is superseded. It does not provide enough observations for a robust independent validation. R2-C remains a current ETF relative-leadership activity descriptor; future likelihood/ending probability remains unvalidated. Delta3 is not promoted. R1/UI/API/deployment remain unchanged.
+
+
+## Full independent MarketParquet 763-session ETF history — completed #7905
+
+The whole paid ETF daily archive was recalculated independently, without mixing the IEX history into the MarketParquet price series.
+- Controller: [#7905](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7905)
+- Request ID: `pc-r2362-marketparquet-full-history-20261217-11`
+- Source SHA: `ed6c4b074fca73e315329f47f21f89f6eb62a1ff`
+- Result: PASS, all seven result checks; operational writes=0, publicationAllowed=false.
+- Private result: `ansqhd5774-Choi/zgmini-private-results/research/7905/57de4f0f4a2c3fed769f12187327805b71ebcce02bdf9452b806e92796105e90.json`.
+
+### Data coverage
+- 763 paid ETF sessions, 2023-11-30 through 2026-12-15.
+- All 763 dates had SPY and all 11 sector ETF rows; incomplete dates = 0.
+- 713 ready R2-C scores after rolling warm-up.
+- This is split-adjusted MarketParquet ETF price data only. IEX and MarketParquet are not blended. No interpolation, carry-forward, provider call, stock inputs, DB/D1 mutation, or publication occurred.
+
+### User target episode reproduces on the independent source
+
+| Window | Sessions | MarketParquet R2-C mean |
+|---|---:|---:|
+| 2026-09-21 to 2026-10-01 | 9 | 56.8475 |
+| 2026-10-02 to 2026-10-09 | 6 | 68.0630 |
+| 2026-10-12 to 2026-10-23 | 10 | 64.2853 |
+| 2026-11-12 to 2026-12-15 | 23 | 61.6215 |
+
+The target daily values:
+- 10/02 63.2447
+- 10/05 64.8861
+- 10/06 70.6083
+- 10/07 70.8608
+- 10/08 70.5180
+- 10/09 68.2604
+
+This independently reproduces the 10/02–10/09 elevation seen in IEX (68.2105 target mean vs. 59.9781 preceding). The target episode is therefore not unique to the IEX collection. MarketParquet prices show the target above both the preceding and following windows. This supports the narrower claim that **ETF-relative leadership activity was elevated during the user's chosen October episode**.
+
+### Full MarketParquet future-event diagnostics (708 samples)
+
+- High-churn event base rate: 42.80%.
+- Current R2-C vs current Top3 turnover: r=0.624.
+- Current R2-C vs current leader entropy: r=0.733.
+- Current R2-C vs current rank movement: r=0.497.
+- R2-C level vs future Top3 turnover: r=0.096.
+- R2-C level vs future leader entropy: r=-0.004.
+- R2-C top quintile high-churn event rate: 40.56%; bottom quintile 37.32%.
+- Score >=70: n=58; high-churn event rate 37.93%, below the 42.80% base rate.
+
+The full source supports current activity measurement, not future event prediction.
+
+### Acceleration diagnostics
+
+Across the full source, score-change correlations remain small:
+- Delta3 vs future turnover / entropy: r=0.041 / 0.028.
+- Delta5 vs future turnover / entropy: r=0.043 / 0.029.
+- Delta3 top vs bottom quintile high-churn rates: 45.77% vs 39.01%.
+- Delta5 top vs bottom quintile: 45.07% vs 38.30%.
+
+The 60-prior-session, five-offset non-overlapping-stream test gives mixed results:
+- Delta3: upper/lower high-churn rates (offsets 0..4) = 48.28/30.43%, 58.33/42.86%, 57.14/28.00%, 38.10/33.33%, 39.47/48.00%. Last two offsets weaken/reverse.
+- Delta5: upper/lower = 42.86/34.78%, 62.50/46.15%, 57.14/20.83%, 39.29/34.78%, 36.36/33.33%. Upper is higher in all five offsets in this one source, but stream samples are small and interlaced; they are not five independent datasets. The full 708-sample linear correlations remain close to zero.
+- Neither acceleration variable is calibrated or sufficiently robust to be represented as a probability.
+
+### Later post-discovery window
+The 2026-10-12 to 2026-12-15 period has 46 ready activity scores and 32 forward samples:
+- High-churn base rate: 37.5%.
+- R2-C vs future turnover / leader entropy: r=0.126 / -0.393.
+- Delta3 vs future turnover / entropy: r=-0.088 / -0.358.
+- Delta5 vs future turnover / entropy: r=0.191 / -0.351.
+- Prior-60-session walk-forward streams are empty because the post-discovery segment does not contain enough history for the prescribed 60-session threshold.
+
+This post-discovery segment does not validate the acceleration hypothesis. It is a small later period, not a full independent-year holdout.
+
+### Updated research conclusion
+
+1. The user's 10/02–10/09 high-activity episode is reproduced across two distinct stored ETF data sources: IEX target mean 68.2105 and MarketParquet target mean 68.0630; both are above their preceding and following windows.
+2. R2-C is supportable as a **descriptive ETF relative-leadership activity** measure.
+3. R2-C level is not a useful future rotation-onset/ending probability. Future correlation remains weak on both sources.
+4. Delta3/Delta5 acceleration is not sufficiently stable or calibrated for a predictive label. The earlier 252-day delta3 separation weakens in longer histories and later data.
+5. This still is not direct fund-flow proof. ETF price leadership changes can be called relative rotation/activity, not confirmed cash movement.
+6. Keep R1, UI, API, bands, labels, and production untouched. Do not deploy a future probability indicator on this evidence.
