@@ -14,6 +14,7 @@ export async function stageRotationActivityCandidate(store,body,now){
  const old=await store.readOutput(ROTATION_ACTIVITY_CANDIDATE_KEY);
  if(old&&(old.storedAt>now||!validateRotationActivityCandidate(old.body)||old.body.observationDate>body.observationDate))throw Error('ROTATION_CANDIDATE_REGRESSION');
  if(old&&JSON.stringify(old.body)===JSON.stringify(body))return {status:'UNCHANGED',publicationAllowed:false};
+ if(old&&old.body.observationDate===body.observationDate)throw Error('ROTATION_CANDIDATE_SAME_DAY_CONFLICT');
  await store.writeOutput(ROTATION_ACTIVITY_CANDIDATE_KEY,body,now);
  const saved=await store.readOutput(ROTATION_ACTIVITY_CANDIDATE_KEY);
  if(saved?.storedAt!==now||JSON.stringify(saved.body)!==JSON.stringify(body))throw Error('ROTATION_CANDIDATE_READBACK_FAILED');
