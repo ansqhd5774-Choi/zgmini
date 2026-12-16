@@ -231,7 +231,7 @@ export function prospectiveWalkForward(samples,key){
  return phases;
 }
 export async function compareRotationActivityWindows(basePath,{activityOnly=false,historyStart=HISTORY_START}={}){
- let stage='VALIDATE_INPUT';
+ let stage='VALIDATE_INPUT', diagnosticDate=null, operation=null;
  try{
  if(typeof basePath!=='string'||!basePath)fail('R2362_MARKETPARQUET_BASE_PATH_INVALID');
  if(!validDate(historyStart))fail('R2362_HISTORY_START_INVALID');
@@ -249,20 +249,25 @@ export async function compareRotationActivityWindows(basePath,{activityOnly=fals
  for(const name of auditFiles){
   const date=name.slice('etf_daily_'.length,-'.audit.json'.length);
   if(!validDate(date)||date<historyStart)continue;
+  diagnosticDate=date;operation='READ_AUDIT';
   const audit=JSON.parse(fs.readFileSync(path.join(auditDir,name),'utf8'));
   if(!isValidMarketParquetAuditMetadata(date,audit)||audit.complete!==true)continue;
   allDates.push(date);
   const rawPath=safeJoin(rawDir,'etf_daily_'+date+'.parquet');
   if(!fs.existsSync(rawPath)){fileStates.push({date,status:'RAW_FILE_MISSING'});continue;}
+  operation='STAT_RAW';
   const stat=fs.statSync(rawPath);
   if(!stat.isFile()||stat.size>20*1024*1024)fail('R2362_MARKETPARQUET_FILE_SIZE_INVALID');
+  operation='READ_RAW';
   const bytes=fs.readFileSync(rawPath);
   if(sha256(bytes)!==audit.sha256){fileStates.push({date,status:'HASH_MISMATCH'});continue;}
   if(bytes.length<12||bytes.subarray(0,4).toString('ascii')!=='PAR1'||bytes.subarray(-4).toString('ascii')!=='PAR1'){
    fileStates.push({date,status:'PARQUET_MAGIC_INVALID'});continue;
   }
   const file=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+  operation='DECODE_PARQUET';
   const rows=await decoder.parquetReadObjects({file,columns:['date','symbol','asset_type','close']});
+  operation='NORMALIZE_ROWS';
   const seen=new Map();
   for(const row of rows){
    const symbol=String(row?.symbol??'').toUpperCase();
@@ -278,6 +283,7 @@ export async function compareRotationActivityWindows(basePath,{activityOnly=fals
   for(const [symbol,close] of seen)maps[symbol].set(date,close);
   fileStates.push({date,status:'HASH_AND_DECODE_PASS',symbols:seen.size});
  }
+ diagnosticDate=null;operation=null;
  stage='IMPORT_FROZEN_R2_HELPERS';
  const helpers=await import('./sector-rotation-r2-frozen-validation-readonly.mjs');
  const {buildRelativeRanks,buildR2,evaluateForwardDiagnostics}=helpers;
@@ -304,5 +310,5 @@ export async function compareRotationActivityWindows(basePath,{activityOnly=fals
  }
  }
  return {status:'COMPLETE',candidates,diagnostic:[{stage:'COMPLETED',code:'NONE'}],operationalWrites:0,publicationAllowed:false};
- }catch(error){return {status:'DIAGNOSTIC_BLOCKED',diagnostic:[{stage,code:'UNEXPECTED_ERROR',errorName:String(error?.name??'Error')}],operationalWrites:0,publicationAllowed:false};}
+ }catch(error){return {status:'DIAGNOSTIC_BLOCKED',diagnostic:[{stage,code:/^R2362_[A-Z0-9_]+$/.test(String(error?.message))?String(error.message):'UNEXPECTED_ERROR',errorName:String(error?.name??'Error'),date:diagnosticDate,operation,systemCode:/^[A-Z][A-Z0-9_]{1,40}$/.test(String(error?.code))?String(error.code):null}],operationalWrites:0,publicationAllowed:false};}
 }
