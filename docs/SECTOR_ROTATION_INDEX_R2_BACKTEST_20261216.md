@@ -820,3 +820,39 @@ This post-discovery segment does not validate the acceleration hypothesis. It is
 4. Delta3/Delta5 acceleration is not sufficiently stable or calibrated for a predictive label. The earlier 252-day delta3 separation weakens in longer histories and later data.
 5. This still is not direct fund-flow proof. ETF price leadership changes can be called relative rotation/activity, not confirmed cash movement.
 6. Keep R1, UI, API, bands, labels, and production untouched. Do not deploy a future probability indicator on this evidence.
+
+
+## Frozen prospective R2-C signal — 2026-12-15 MarketParquet close (#7909)
+
+A forward-only checkpoint has now been frozen on the latest complete stored MarketParquet session. The formula and event definition are fixed before any subsequent daily price observation is admitted.
+- Controller request: [#7909](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7909)
+- Request ID: pc-r2362-marketparquet-prospective-lock-20261217-13
+- Source SHA: 6bf978a031e74cda86fb7b471ac4e1a6ca515d88
+- Result: PASS, 8/8 checks; operational writes=0; publicationAllowed=false.
+- Private result: ansqhd5774-Choi/zgmini-private-results/research/7909/ec1dacad4bf2c43d757bc4c0e0febb23f18998798477e605da67dd47aedce5c3.json.
+
+### Frozen signal
+
+- Signal date: 2026-12-15.
+- R2-C level: 61.0189.
+- Components: E10=76.4993; T10=70.3704; D10=37.3737; P60=18.3333.
+- Delta3=+2.5635; Delta5=+8.2641.
+- Historical threshold sample: exactly 60 prior valid trading sessions, 2026-09-21 through 2026-12-14.
+- Delta3 20th/80th thresholds: -4.7046 / +6.0152.
+- Delta5 20th/80th thresholds: -4.0330 / +5.9949.
+- Signal flags: Delta3 upper20=false, lower20=false; Delta5 upper20=true, lower20=false.
+- Lock contract SHA-256: 3f39b8b88fefacc8fc31e0ecc0e3eff33d320ea69d6e7f7ab845c7c73d4d7851.
+- Signal snapshot SHA-256: f1cb5f56add7c598955de1b531968e6f62b3682b5e4fd58f8f072ba525ec41c4.
+
+### Fixed future outcome contract
+
+The next-five-session high-churn event is frozen as:
+- Mean daily Top3 replacement >=66.6667%.
+- At least four distinct daily #1 relative-return leaders among the five sessions.
+- Price source remains MarketParquet paid split-adjusted ETF/SPY daily close.
+- No interpolation or forward filling; an incomplete 12-ticker session invalidates the corresponding daily return.
+- No retuning after the lock; the 60-session Delta3/Delta5 thresholds remain the values above.
+
+At lock time there were zero post-signal price observations in the saved data. State is FROZEN_WAITING_FUTURE_5D; the next five outcome dates are not present yet. This is a prospective checkpoint, not a result. No probability is calibrated and no success/failure outcome is claimed.
+
+This lock is separate from the retrospective discovery/robustness runs above. It exists to prevent retrospective threshold adjustment; future evaluation must consume this exact snapshot and must not alter the formula, threshold, or event definition.
