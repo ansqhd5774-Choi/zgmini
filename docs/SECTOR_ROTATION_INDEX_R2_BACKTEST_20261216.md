@@ -330,3 +330,62 @@ The original Controller request #7852 was not a PC/controller outage. It returne
 - Added regression tests for positional arity, missing-current-date, missing-lookback-date, invalid rolling windows and multi-session endpoint handling.
 
 This policy preserves data provenance and avoids invented prices. It can reduce available R2 observation counts and must be reported rather than concealed.
+
+
+## Corrected PC original-data run — completed 2026-12-17
+
+The first request #7852 remains failed and was not replayed. After both defects were fixed, a new request with a new requestId and correct positional arguments completed successfully on the existing independent Controller.
+
+- Controller request: [#7858](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7858)
+- Request ID: `pc-r2362-r2c-frozen-20261217-02`
+- Executable source SHA: `f588d18cd447be5d869faeeaca8741cc9a74103c`
+- Correct argument shape: two direct positional `$dataPath` arguments (not one object containing named keys).
+- Result: `PASS / RESEARCH_COMPLETED`, operational writes 0, publication allowed false.
+- Private result: `ansqhd5774-Choi/zgmini-private-results/research/7858/919560da7c90c476412aff74d7f72ad97118a92f5eaadc65ca3460b512147ce2.json`
+- Result SHA256: `919560da7c90c476412aff74d7f72ad97118a92f5eaadc65ca3460b512147ce2`
+- All four checks passed: target 6 dates/30 finite component values; sensitivity grid 15 rows/30 finite key values; R3 target 6 dates/18 finite values; period summary 3 entries.
+
+### Actual frozen data result
+
+- Frozen R3 file: 252 trading dates, 2025-10-09 through 2026-10-09, all 11 sectors.
+- Complete price intersection: 539 dates, 2024-08-15 through 2026-10-09.
+- Exactly one missing fixed price date: `2026-08-27`.
+- The missing date is reported, not imputed. The following one-day return is also invalid due its missing previous fixed session. R2 rolling windows resume only after the required complete price/rank/turnover window is available.
+- Invalid ranked rows (includes initial lookback warm-up): 1D=3, 2D=4, 3D=5, 5D=7, 10D=12.
+
+### Canonical R2-C activity candidate (1D relative return, 10-session rolling window)
+
+| Period | Valid score observations | R2-C mean |
+|---|---:|---:|
+| 2026-09-21 to 2026-10-01 | 9 | 59.9781 |
+| 2026-10-02 to 2026-10-09 | 6 | 68.2105 |
+| 2026-10-12 to 2026-10-23 | 0 | Not covered by the frozen R3 snapshot |
+
+Target daily:
+| Date | R2-C |
+|---|---:|
+| 2026-10-02 | 63.3312 |
+| 2026-10-05 | 65.0700 |
+| 2026-10-06 | 71.2403 |
+| 2026-10-07 | 71.0275 |
+| 2026-10-08 | 70.2305 |
+| 2026-10-09 | 68.3635 |
+
+For the target period, component means were E10=82.5356, T10=78.3951, D10=38.4175, P60=39.9425. The preceding period mean was 59.9781 and the target mean was 68.2105. This confirms the target window scores higher on the frozen source than the preceding comparison window, subject to the one-source price-gap N/A policy. No following-window conclusion is possible from a snapshot that ends on 2026-10-09.
+
+### Frozen R3 target comparison
+
+The approved five-axis completed R3 composite (fiveRaw × 20/17) for 10/02–10/09 had target daily sector-score means:
+- 10/02 31.0712
+- 10/05 35.9149
+- 10/06 39.9436
+- 10/07 38.6774
+- 10/08 43.8685
+- 10/09 43.4489
+
+The R3 composite top-three daily replacement was 0%, 0%, 0%, 33.3333%, 33.3333%, 33.3333% respectively. This separates high daily ETF relative-leadership entropy in R2-C from the more stable top-three ranks in the composite R3 score.
+
+### Remaining validation gates
+- Unit regression tests were added in PR #2374; Node.js CI and CodeQL were still running when this note was written. Source Secret Scan had passed.
+- The following-window comparison (10/12–10/23) requires a later dated frozen source or another approved point-in-time snapshot; it must not be backfilled from a present-day history and treated as the 2026-10-09 freeze.
+- R2-C is still an activity-state candidate, not a probability and not a production-selected formula. R1/UI/API remain unchanged.
