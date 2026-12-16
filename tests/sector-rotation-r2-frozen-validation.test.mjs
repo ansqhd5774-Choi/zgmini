@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildRelativeRanks,buildR2,validateSectorRotationR2FrozenSources} from '../scripts/pc-writer/sector-rotation-r2-frozen-validation-readonly.mjs';
+import {buildRelativeRanks,buildR2,evaluateForwardDiagnostics,validateSectorRotationR2FrozenSources} from '../scripts/pc-writer/sector-rotation-r2-frozen-validation-readonly.mjs';
 
 const tickers=['SPY','XLK','XLC','XLY','XLI','XLF','XLU','XLV','XLB','XLE','XLP','XLRE'];
 const dates=['2026-08-26','2026-08-27','2026-08-28','2026-08-31','2026-09-01'];
@@ -59,4 +59,23 @@ test('a multi-session return may use valid endpoints but does not invent daily t
  assert.equal(rows[2].top3Replacement,undefined);
  assert.equal(rows[3].valid,false);
  assert.equal(rows[3].reason,'LOOKBACK_PRICE_DATE_MISSING');
+});
+
+test('forward diagnostics separates moderate and high churn events from current activity score',()=>{
+ const dates=['2026-10-01','2026-10-02','2026-10-05','2026-10-06','2026-10-07','2026-10-08'];
+ const scoreRows=[{date:dates[0],status:'READY',score:75}];
+ const leaders=['technology','financials','energy','utilities','healthcare'];
+ const rankRows=dates.slice(1).map((date,i)=>({
+  date,valid:true,leader:leaders[i],
+  top3Replacement:66.6667,
+  top3:new Set(['technology','financials','energy']),
+  rank:new Map(),dispersion:1
+ }));
+ const result=evaluateForwardDiagnostics(dates,scoreRows,rankRows);
+ assert.equal(result.sampleCount,1);
+ assert.equal(result.eventBaseRates.highChurnEventRate,100);
+ assert.equal(result.scoreBands.ge70.n,1);
+ assert.equal(result.scoreBands.ge70.highChurnEventRate,100);
+ assert.equal(result.scoreBands.lt40.n,0);
+ assert.match(result.definitions.note,/not independent trials/);
 });
