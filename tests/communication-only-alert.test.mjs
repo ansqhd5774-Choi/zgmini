@@ -148,3 +148,23 @@ test('old or unverified optional assessments never clear a newer 404',async()=>{
   assert(f.state().active[key(jan)]);
  }finally{f.close();}
 });
+
+test('optional 404 evidence cannot retire hard or mixed HTTP transport failures',async()=>{
+ const jan='https://www.federalreserve.gov/newsevents/2027-january.htm?view=calendar';
+ for(const statuses of [[500],[403],[404,500],[404,403]]){
+  const f=fixture();try{
+   await f.record(jan,statuses);
+   f.refresh();
+   const current=f.state().active[key(jan)];
+   assert(current,`active HTTP ${statuses.join(',')} alert must exist`);
+   assert.notEqual(current.detail,'404');
+   const assessment=verifiedFedOptionalAssessment();
+   appendCollectionEvent(f.base,{at:new Date(time+3600_000).toISOString(),lane:'core',
+    status:'COMPLETE',resourceAssessments:[assessment]});
+   f.setNow(time+3600_000);f.refresh();
+   assert(f.state().active[key(jan)],`HTTP ${statuses.join(',')} must survive optional 404 evidence`);
+   assert.notEqual(f.state().communicationSeen[key(jan)]?.outcome,'OPTIONAL_UNAVAILABLE');
+   assert(!f.state().events.some(x=>x.key===key(jan)&&x.status==='OPTIONAL_UNAVAILABLE_VERIFIED'));
+  }finally{f.close();}
+ }
+});
