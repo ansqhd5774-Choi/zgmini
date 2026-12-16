@@ -119,6 +119,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   ?buildSectorRotationIndexR1(rotationHistory,{sectorIds:SECTORS.map(({id})=>id)})
   :[];
  const latestRotation=rotationRows.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score));
+ const latestRotationScore=typeof latestRotation?.score==='number'&&Number.isFinite(latestRotation.score)?latestRotation.score:null;
  const rotationEnabled=autoStored&&!themePicker;
  const firstProvisional=datedRows.findIndex(row=>row.provisional===true||row.date===provisionalDate);
  // Theme-only override: one calendar day can be confirmed for one ETF pair
@@ -241,7 +242,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
       <Line key={sector.id+'-solid'} dataKey={sector.id+'__solid'} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>,
       <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={sector.name} stroke={sector.color} strokeDasharray="4 5" hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>
      ]:<Line key={sector.id} dataKey={sector.id} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={embeddedMarket&&!calendarMode} isAnimationActive={false}/>)}
-     {rotationEnabled&&<Line key="sector-rotation-index-r1" dataKey="rotationScore" name="순환매" stroke="#f5d34f" hide={!rotationVisible||!latestRotation} strokeWidth={2.5} dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>}
+     {rotationEnabled&&<Line key="sector-rotation-index-r1" dataKey="rotationScore" name="순환매" stroke="#f5d34f" hide={!rotationVisible||latestRotationScore===null} strokeWidth={2.5} dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>}
      {!calendarMode&&extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={point.date} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={visibleRows.map(p=>({x:p.date,value:typeof p[shownSeries[0].id]==='number'?Number(p[shownSeries[0].id]):null}))} count={visibleRows.length} color={shownSeries[0].color}/>}/>)}
      {calendarMode&&shownSeries.flatMap(item=>(calendarRetentionBySeries?.[item.id]??[]).map((segment,i)=><ReferenceLine key={'etf-retained-'+item.id+'-'+i} segment={[{x:Date.parse(segment.from.date),y:segment.from.score},{x:Date.parse(segment.to.date),y:segment.to.score}]} stroke={item.color} strokeWidth={2} strokeDasharray={segment.kind==='VERIFIED_HOLD'?undefined:'4 5'} ifOverflow="hidden"/>))}
      {heldRow&&<ReferenceLine x={calendarMode?Date.parse(heldRow.date):heldRow.date} stroke="#cbd5e1" strokeDasharray="3 3"/>}
@@ -254,9 +255,9 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   <div className="zg-sector-chart-heading">
    <h2>{draggable?<Sparkles size={18} aria-hidden="true"/>:<Layers3 size={18} aria-hidden="true"/>}{showDashboardThemeScores?<a href="/theme-fear-greed/">{title}</a>:autoStored&&linkToDetail?<a href="/sector-fear-greed/">{title}</a>:title}</h2>
    {rotationEnabled&&<div className={`${marketSelectorStyles.row} zg-sector-rotation-row`}>
-    <button type="button" className={`${marketSelectorStyles.tab} zg-sector-rotation-tab`} aria-pressed={rotationVisible} aria-label={`순환매 ${latestRotation?latestRotation.score.toFixed(1):'점수 없음'}점 차트 선 ${rotationVisible?'표시':'숨김'}`} disabled={!latestRotation} onClick={()=>setRotationVisible(value=>!value)}>
+    <button type="button" className={`${marketSelectorStyles.tab} zg-sector-rotation-tab`} aria-pressed={rotationVisible} aria-label={`순환매 ${latestRotation?latestRotation.score.toFixed(1):'점수 없음'}점 차트 선 ${rotationVisible?'표시':'숨김'}`} disabled={latestRotationScore===null} onClick={()=>setRotationVisible(value=>!value)}>
      <span className={marketSelectorStyles.dot} aria-hidden="true" style={{'--market-dot':'#fbbf24'} as CSSProperties}/>
-     <span className={marketSelectorStyles.label}><span data-market-label>순환매</span><span className={marketSelectorStyles.score} data-market-score><span>{latestRotation?latestRotation.score.toFixed(1):'—'}</span></span></span>
+     <span className={marketSelectorStyles.label}><span data-market-label>순환매</span><span className={marketSelectorStyles.score} data-market-score><span>{latestRotationScore===null?'—':latestRotationScore.toFixed(1)}</span></span></span>
     </button>
    </div>}
    <div className="zg-sector-period" aria-label={`${title} 기간`}>{[[7,'1W'],[30,'1M'],[90,'3M'],[180,'6M'],[365,'1Y']].map(([days,label])=><button key={days} type="button" aria-pressed={period===days} onClick={()=>setPeriod(Number(days))}>{label}</button>)}</div>
