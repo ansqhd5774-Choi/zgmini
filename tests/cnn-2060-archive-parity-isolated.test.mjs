@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compare,inspect,PAGE_SQL,readPages,d1ReadAdapter,verifyArchive,CAPACITY_SQL,inspectCapacity} from './fixtures/2060/cnn-archive-parity-readonly.mjs';
+import {compare,inspect,PAGE_SQL,readPages,d1ReadAdapter,verifyArchive,CAPACITY_SQL,inspectCapacity,verifyArchiveWithPreflight} from './fixtures/2060/cnn-archive-parity-readonly.mjs';
 const row=(day='2026-12-16',stamp=100,score=20)=>({snapshot_key:day,stored_at:stamp,body:JSON.stringify({version:'CNN_OBSERVED_ARCHIVE_R1',date:day,observations:[{observedAt:day+'T00:00:00.000Z',score}]})});
 for(const [name,a,b,stable,expected] of [
  ['exact',[row()],[row()],true,'PASS'],
@@ -92,3 +92,12 @@ test('2060 capacity real SQLite aggregate',async()=>{
  assert.deepEqual(await inspectCapacity(async(sql,args)=>db.prepare(sql).all(...args)),{status:'WITHIN_LIMIT',rowCount:1,totalBytes:3,maxBytes:3});
  }finally{db.close();}
 });
+
+for(const [name,localCount,remoteCount,expected] of [['pass',1,1,'PASS'],['local limit',500,1,'LIMIT_EXCEEDED'],['remote limit',1,500,'LIMIT_EXCEEDED'],['invalid',-1,1,'UNKNOWN']]){
+ test('2060 integrated preflight '+name,async()=>{
+  let scans=0;const rows=[row()];
+  const query=count=>async(sql,args)=>{if(sql===CAPACITY_SQL)return [{row_count:count,total_bytes:200,max_bytes:200}];scans++;return fixtureQuery(rows)(sql,args);};
+  const result=await verifyArchiveWithPreflight({localQuery:query(localCount),d1Client:{query:async(_core,sql,args)=>({results:await query(remoteCount)(sql,args)})},core:'fixture'});
+  assert.equal(result.status,expected);assert.equal(scans,expected==='PASS'?4:0);
+ });
+}
