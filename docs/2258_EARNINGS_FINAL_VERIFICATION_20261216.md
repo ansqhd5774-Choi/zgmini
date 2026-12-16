@@ -194,6 +194,8 @@ Cache 생성 receipt에는 `productionWrites=0`, `providerCalls=0`, `d1Writes=0`
 | PR | 최종 상태 | 요약 / 병합 SHA |
 |---|---|---|
 | [#7592](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7592) | MERGED | Native Writer reference 입력 격리·소비 설치 명세 · `43bdae3c9a5a062edd330513e7c8c7aca12f630a` |
+| [#7604](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7604) | MERGED | guidance-r2 정렬용 read-only preimage 범위 승인 · `c9c32d97bd3112eaf8feedcb2fa086d2bbdd8842` |
+| [#7608](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7608) | MERGED | guidance-r2 운영 효과 승인 · `18fceb9887e9b3e0764289fb8261f39d6ae4b7be` |
 | [#7635](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7635) | MERGED | QFR local/D1 freshness read-only 증거 · `1dbfa934a294f3d7b6b3af95962a7ea9e6d9f337` |
 | [#7671](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7671) | MERGED → REVERTED | 기존 private-only Writer B 재사용 시도. 공개 저장소에서 workflow가 SKIPPED되어 #7674로 비활성 경로 제거 · `81bea2659ee6d0851525bb629aead1a4b5715e1d` |
 | [#7674](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7674) | MERGED | private-only 보호를 유지하고 불가능한 Writer B 경로 제거 · `4520b79e5fc99f4a9544c98078e72e4ab6b7b89b` |
@@ -291,8 +293,8 @@ PR #2355는 전수조사 문서의 이전판을 Main에 병합한 commit `bd38e9
 | 구분 | 전체 | 병합 | 병합 없이 대체·종결 |
 |---|---:|---:|---:|
 | zgmini 제품 구현·운영 검증 PR | 27 | 23 | 4 |
-| PC-control 직접 연관 PR | 10 | 9 | 1 |
-| **제품·운영 PR 합계** | **37** | **32** | **5** |
+| PC-control 직접 연관 PR | 12 | 11 | 1 |
+| **제품·운영 PR 합계** | **39** | **34** | **5** |
 | 감사 문서 전용 PR | 1 merged (#2355) | 본 정본 개정 PR은 제품 구현 집계에서 별도 추적 |
 
 주의: PC PR #7671은 병합 이력에는 포함되지만 private-only 보호조건 때문에 사용할 수 없었던 경로이며 #7674로 되돌렸다. 따라서 “병합 32건”은 제품·운영 PR의 Git 병합 건수이고, 현재 운영 활성 기능 32개를 의미하지 않는다.
