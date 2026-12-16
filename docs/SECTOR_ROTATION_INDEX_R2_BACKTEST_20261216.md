@@ -284,3 +284,19 @@ The read-only runner was aligned with the existing IEX serializer's accepted clo
 - Runner commit: `5bcc3cbe72399125b817a08f8c1f28b958734922`
 - Research report before this note: updated below on the current branch.
 - The final CMD must pin the current report commit SHA, not the earlier 7366a5d commit.
+
+
+## Independent Controller execution request — 2026-12-17 KST
+
+The frozen local validation was dispatched through the already-installed independent Controller research lane (not a user CMD and not a new PC Job operation).
+- Controller repository: `ansqhd5774-Choi/zgmini-pc-control`
+- Request Issue: [#7852](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7852)
+- Request ID: `pc-r2362-r2c-frozen-20261217-01`
+- Exact source SHA: `19f7adcc5433058454cd7385ed457b4c26fde69c`
+- Export: `validateSectorRotationR2FrozenSources`
+- Read scope: only the exact frozen R21332 JSON and IEX price-history JSON under `pc-writer/`.
+- No provider/network calls, writes, installs, PC source modifications, DB/D1 mutations or publication are requested.
+- The Issue body is compact single-line `ZGMINI_INDEPENDENT_RESEARCH_V1` JSON and uses the pre-existing `pc-independent-research` contract.
+- At dispatch, the request was created and open; the Controller result comment had not yet arrived. Do not resubmit the same requestId/body. Recover its original receipt/result first.
+
+The research source SHA is pinned at dispatch; this later documentation commit does not change the request's executable source.
