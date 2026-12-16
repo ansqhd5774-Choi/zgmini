@@ -54,7 +54,7 @@ function validateFixed(fixed){
  return dates;
 }
 function loadPrices(iex){
- if(iex?.methodologyVersion!=='SECTOR-FEAR-GREED-R1-IEX-ETF-SHADOW-V1'||!iex?.series)
+ if(!iex?.series||(iex.methodologyVersion&&iex.methodologyVersion!=='SECTOR-FEAR-GREED-R1-IEX-ETF-SHADOW-V1'))
   throw Error('R2362_IEX_SOURCE_INVALID');
  const maps={};
  for(const ticker of BENCHMARKS){
@@ -62,7 +62,7 @@ function loadPrices(iex){
   if(!Array.isArray(rows)||rows.length<100)throw Error('R2362_IEX_SERIES_MISSING:'+ticker);
   const map=new Map();
   for(const row of rows){
-   const date=String(row?.date??'').slice(0,10),close=Number(row?.close);
+   const date=String(row?.date??row?.t??'').slice(0,10),close=Number(row?.close??row?.c);
    if(!validDate(date)||!finite(close)||close<=0)continue;
    if(map.has(date)&&map.get(date)!==close)throw Error('R2362_IEX_DUPLICATE_CONFLICT:'+ticker+':'+date);
    map.set(date,close);
