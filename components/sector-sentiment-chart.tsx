@@ -34,6 +34,7 @@ export type SectorSentimentPoint={date:string}&Partial<Record<SectorId,number|nu
 export type SentimentSeries={id:string;name:string;color:string;shortName?:string};
 type ChartInputRow={date:string;provisional?:boolean}&Record<string,string|number|boolean|null|undefined>;
 type EtfCalendarAxis={domain:[number,number];ticks:number[];labels:ReadonlyMap<number,string>};
+type EtfCalendarRetention=Record<string,Array<{from:{date:string;score:number};to:{date:string;score:number};sourceAt:number;kind:'VERIFIED_HOLD'|'OFFICIAL_GAP_RETAINED'|'UNVERIFIED_RETAINED'}>>;
 export type SectorSnapshotMeta={confirmedObservationDate?:string;phase?:string;provisional?:{date:string;asOf:string;delayMinutes:number|null}};
 type SectorFearGreedStoredPayload=SectorSnapshotMeta&{status?:string;history?:ChartInputRow[]};
 // Use the published fear/greed 25/45/55/75 boundaries for numeric text only.
@@ -65,7 +66,7 @@ function SectorLegendScore({sector,latestRow,visibleRows,inspectionStore}:{secto
  return <strong className="zg-sector-legend-score" data-score-band={scoreBand(valid?value:undefined)} aria-label={score==='—'?'점수 결측':`${score}점`}>{score}</strong>;
 }
 
-export default function SectorSentimentChart({data=[],series=SECTORS,title='섹터별 공포·탐욕',draggable=false,themePicker=false,dashboardThemeScores=false,linkToDetail=true,showProvisionalNotice=true,snapshot,provisionalBySeries,embeddedDays,calendarTimeAxis,onInspectPoint,inspectionStore}:{data?:ChartInputRow[];series?:readonly SentimentSeries[];title?:string;draggable?:boolean;themePicker?:boolean;dashboardThemeScores?:boolean;linkToDetail?:boolean;showProvisionalNotice?:boolean;snapshot?:SectorSnapshotMeta;provisionalBySeries?:Record<string,string>;embeddedDays?:number;calendarTimeAxis?:EtfCalendarAxis;onInspectPoint?:ChartInspectionHandler;inspectionStore?:ChartInspectionStore}){
+export default function SectorSentimentChart({data=[],series=SECTORS,title='섹터별 공포·탐욕',draggable=false,themePicker=false,dashboardThemeScores=false,linkToDetail=true,showProvisionalNotice=true,snapshot,provisionalBySeries,embeddedDays,calendarTimeAxis,calendarRetentionBySeries,onInspectPoint,inspectionStore}:{data?:ChartInputRow[];series?:readonly SentimentSeries[];title?:string;draggable?:boolean;themePicker?:boolean;dashboardThemeScores?:boolean;linkToDetail?:boolean;showProvisionalNotice?:boolean;snapshot?:SectorSnapshotMeta;provisionalBySeries?:Record<string,string>;embeddedDays?:number;calendarTimeAxis?:EtfCalendarAxis;calendarRetentionBySeries?:EtfCalendarRetention;onInspectPoint?:ChartInspectionHandler;inspectionStore?:ChartInspectionStore}){
  const mobileAxisRight=useDashboardMobileAxis();
  const embeddedMarket=embeddedDays!==undefined;
  const calendarMode=embeddedMarket&&calendarTimeAxis!==undefined;
@@ -196,7 +197,8 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   const fraction=chartWidth>0?(clientX-chartLeft)/chartWidth:-1;
   const target=calendarMode?calendarTimeAxis.domain[0]+fraction*(calendarTimeAxis.domain[1]-calendarTimeAxis.domain[0]):null;
   const closest=target!==null&&fraction>=0&&fraction<=1&&visibleRows.length?visibleRows.reduce((best,row,i)=>Math.abs(Date.parse(row.date)-target)<Math.abs(Date.parse(visibleRows[best].date)-target)?i:best,0):null;
-  const index=calendarMode?(closest!==null&&target!==null&&Math.abs(Date.parse(visibleRows[closest].date)-target)<=43200000?closest:null):clampedChartIndex(clientX,chartLeft,chartWidth,visibleRows.length);
+  const heldTail=calendarMode&&target!==null&&shownSeries.some(item=>(calendarRetentionBySeries?.[item.id]??[]).some(segment=>target>Date.parse(segment.from.date)&&target<=Date.parse(segment.to.date)));
+  const index=calendarMode?(heldTail?null:closest!==null&&target!==null&&Math.abs(Date.parse(visibleRows[closest].date)-target)<=43200000?closest:null):clampedChartIndex(clientX,chartLeft,chartWidth,visibleRows.length);
   setHeldIndex(index);
   const date=index===null?null:visibleRows[index]?.date??null;
   reportInspection?.(date===null?null:{date});
@@ -226,6 +228,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
       <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={sector.name} stroke={sector.color} strokeDasharray="4 5" hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>
      ]:<Line key={sector.id} dataKey={sector.id} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={embeddedMarket&&!calendarMode} isAnimationActive={false}/>)}
      {!calendarMode&&extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={point.date} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={visibleRows.map(p=>({x:p.date,value:typeof p[shownSeries[0].id]==='number'?Number(p[shownSeries[0].id]):null}))} count={visibleRows.length} color={shownSeries[0].color}/>}/>)}
+     {calendarMode&&shownSeries.flatMap(item=>(calendarRetentionBySeries?.[item.id]??[]).map((segment,i)=><ReferenceLine key={'etf-retained-'+item.id+'-'+i} segment={[{x:Date.parse(segment.from.date),y:segment.from.score},{x:Date.parse(segment.to.date),y:segment.to.score}]} stroke={item.color} strokeWidth={2} strokeDasharray={segment.kind==='VERIFIED_HOLD'?undefined:'4 5'} ifOverflow="hidden"/>))}
      {heldRow&&<ReferenceLine x={calendarMode?Date.parse(heldRow.date):heldRow.date} stroke="#cbd5e1" strokeDasharray="3 3"/>}
      {heldRow&&shownSeries.map(s=>typeof heldRow[s.id]==='number'?<ReferenceDot key={'held-'+s.id} x={calendarMode?Date.parse(heldRow.date):heldRow.date} y={Number(heldRow[s.id])} r={4} fill={s.color} stroke="#fff" ifOverflow="visible"/>:null)}
     </LineChart>
