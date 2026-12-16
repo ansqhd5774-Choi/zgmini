@@ -889,7 +889,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const calendarComparison=etfOnlyComparison&&validInputs.length===activeMarkets.length?composeMarketCalendarWindows(validInputs):null;
   // A partial or mismatched ETF calendar cannot be reinterpreted as complete history.
   const overlayRows=etfOnlyComparison?calendarComparison?.rows??[]:[...comparisonRows.values()];
-  const overlay=comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={overlayRows} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(dailyPeriod).days} calendarTimeAxis={calendarComparison?.timeAxis} onInspectPoint={onInspectPoint}/></Suspense>:null;
+  const overlay=comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={overlayRows} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(dailyPeriod).days} calendarTimeAxis={calendarComparison?.timeAxis} calendarRetentionBySeries={calendarComparison?.retentionBySeries} onInspectPoint={onInspectPoint}/></Suspense>:null;
   const etfPayload=activeMarket==="nasdaq"&&nasdaqReady?nasdaqPayload:activeMarket==="dow"&&dowReady?dowPayload:activeMarket==="russell"&&russellReady?russellPayload:null;
   // Stable gauge: USA when selected; otherwise Nasdaq, Dow, then Russell.
   if(etfPayload)return <EtfMarketView payload={etfPayload} period={dailyPeriod} onPeriodChange={changePeriod} selector={selector} showBreadth={showBreadth} comparisonChart={overlay} onInspectPoint={onInspectPoint}/>;
