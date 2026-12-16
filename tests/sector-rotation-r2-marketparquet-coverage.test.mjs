@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {isValidMarketParquetAuditMetadata,prospectiveWalkForward,summarizeMarketParquetSectorRows} from '../scripts/pc-writer/sector-rotation-r2-marketparquet-coverage-readonly.mjs';
+import {isValidMarketParquetAuditMetadata,prospectiveWalkForward,summarizeMarketParquetSectorRows,calculateMarketParquetOnlyR2C} from '../scripts/pc-writer/sector-rotation-r2-marketparquet-coverage-readonly.mjs';
 import {buildRelativeRanks,buildR2} from '../scripts/pc-writer/sector-rotation-r2-frozen-validation-readonly.mjs';
 
 const symbols=['XLK','XLC','XLY','XLI','XLF','XLU','XLV','XLB','XLE','XLP','XLRE'];
@@ -74,4 +74,14 @@ test('post-lock walk-forward uses the prior 60 pre-lock samples for thresholds',
  assert.ok(result.every(x=>x.base.n>0));
  assert.ok(result.every(x=>x.upper.n>0));
  assert.ok(result.every(x=>x.lower.n>0));
+});
+
+test('MarketParquet-only calculation returns a bounded diagnostic instead of leaking a filesystem exception',async()=>{
+ const result=await calculateMarketParquetOnlyR2C('/this/path/does/not/exist');
+ assert.equal(result.status,'DIAGNOSTIC_BLOCKED');
+ assert.equal(result.diagnostic.length,1);
+ assert.equal(result.diagnostic[0].stage,'RESOLVE_LOCAL_PATHS');
+ assert.equal(result.diagnostic[0].code,'ENOENT');
+ assert.equal(result.rawPricesReturned,false);
+ assert.equal(result.writes,0);
 });
