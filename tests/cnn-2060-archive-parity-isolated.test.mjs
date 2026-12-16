@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compare,inspect,PAGE_SQL,readPages,d1ReadAdapter,verifyArchive} from './fixtures/2060/cnn-archive-parity-readonly.mjs';
+import {compare,inspect,PAGE_SQL,readPages,d1ReadAdapter,verifyArchive,CAPACITY_SQL,inspectCapacity} from './fixtures/2060/cnn-archive-parity-readonly.mjs';
 const row=(day='2026-12-16',stamp=100,score=20)=>({snapshot_key:day,stored_at:stamp,body:JSON.stringify({version:'CNN_OBSERVED_ARCHIVE_R1',date:day,observations:[{observedAt:day+'T00:00:00.000Z',score}]})});
 for(const [name,a,b,stable,expected] of [
  ['exact',[row()],[row()],true,'PASS'],
@@ -77,3 +77,18 @@ for(const [name,a,b,stable,expected] of [
 
 test('2060 rejects oversized individual body',()=>{const r={...row(),body:' '.repeat(750001)};assert.equal(compare([r],[r],true).status,'INVALID');});
 test('2060 rejects aggregate byte budget',async()=>{let n=0;const body=' '.repeat(749999);await assert.rejects(readPages(async()=>Array.from({length:5},()=>({snapshot_key:String(++n).padStart(8,'0'),body,stored_at:100})),{size:5}),/BYTE_LIMIT/);});
+
+for(const [name,rows,expected] of [
+ ['within',[{row_count:499,total_bytes:1000,max_bytes:100}],'WITHIN_LIMIT'],
+ ['row limit',[{row_count:500,total_bytes:1000,max_bytes:100}],'LIMIT_EXCEEDED'],
+ ['byte limit',[{row_count:100,total_bytes:67108865,max_bytes:700000}],'LIMIT_EXCEEDED'],
+ ['body limit',[{row_count:1,total_bytes:750001,max_bytes:750001}],'LIMIT_EXCEEDED'],
+ ['invalid',[{row_count:-1,total_bytes:0,max_bytes:0}],'UNKNOWN'],
+ ['empty response',[],'UNKNOWN']
+])test('2060 capacity '+name,async()=>assert.equal((await inspectCapacity(async(sql,args)=>{assert.equal(sql,CAPACITY_SQL);assert.deepEqual(args,[]);return rows;})).status,expected));
+test('2060 capacity real SQLite aggregate',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');const db=new DatabaseSync(':memory:');
+ try{db.exec("CREATE TABLE public_feed_snapshots_v1(kind TEXT,feed_key TEXT,body TEXT); INSERT INTO public_feed_snapshots_v1 VALUES('output','fear-greed-observed','abc'),('output','other','ignored'); PRAGMA query_only=ON");
+ assert.deepEqual(await inspectCapacity(async(sql,args)=>db.prepare(sql).all(...args)),{status:'WITHIN_LIMIT',rowCount:1,totalBytes:3,maxBytes:3});
+ }finally{db.close();}
+});
