@@ -1,0 +1,158 @@
+# Sector Rotation Index R2 — historical validation (2026-12-16)
+
+## Status
+
+Research only. No production formula, UI, API, or deployment change.
+
+The purpose is to validate a successor to R1 against the owner-defined interpretation:
+- A high index should indicate that sector rotation is likely to become active / is becoming active.
+- A falling, low index should indicate that rotation is cooling or ending.
+- The index is not a probability until an explicit future event is defined and calibrated out-of-sample.
+
+## Sources and observed coverage
+
+### Existing public R3 history
+Live GET: `https://zgmini.kr/api/sector-fear-greed`
+- HTTP status: 200
+- Payload: `SECTOR-FEAR-GREED-R3-PUBLIC-V1`, `status=READY`
+- Observation date: 2026-12-15
+- 252 daily aligned observations: 2025-12-15 through 2026-12-15
+- 11 GICS sectors, daily composite values 0–100.
+
+This public feed exposes the final R3 score only. The R3 calculation internally has five axes — trend, breadth, demand, relative strength, volatility — but the historical public payload does not expose the separate daily axis histories. R3 is a percentile-normalized, weighted composite; it can smooth/aggregate short-term sector leadership changes.
+
+### Independent market-price cross-check
+Yahoo Finance chart API, adjusted closes and daily volume, for SPY and the 11 Select Sector SPDR ETFs:
+`XLK, XLC, XLY, XLI, XLF, XLU, XLV, XLB, XLE, XLP, XLRE`.
+- Each symbol returned 282 daily observations from 2025-11-03 through 2026-12-16.
+- For comparison, sector relative return is each ETF adjusted return minus SPY adjusted return over the same window.
+- Daily ETF volume is used only as a relative-volume activity proxy. It is not fund net inflow/outflow, creations/redemptions, or proven capital flow.
+
+## User-designated episode
+
+The inclusive calendar window 2026-10-02 through 2026-10-10 contained six trading observations because 2026-10-10 was Saturday:
+2026-10-02, 10-05, 10-06, 10-07, 10-08, 10-09.
+
+The comparison windows are:
+- preceding: 2026-09-21 through 2026-10-01
+- target: 2026-10-02 through 2026-10-09
+- following: 2026-10-12 through 2026-10-23
+
+These periods were specified before looking at candidate scores. No weights or thresholds were fitted to force the target window higher.
+
+## Candidate R2 A — R3 composite relative-momentum model
+
+Exploratory candidate:
+1. Cross-sectional dispersion of each sector's 5-session score change after subtracting the cross-sector mean; convert to trailing 60-session empirical percentile.
+2. Top-three relative-momentum leadership turnover, using 5-session sector score change versus the 11-sector mean.
+3. Active breadth: share of sectors whose 5-session relative score change magnitude is at least 2 points.
+4. Top-three participation breadth over the trailing 10 sessions.
+5. Unique leader diversity over the trailing 10 sessions.
+
+Candidate weights:
+`0.35 * dispersionPercentile + 0.30 * top3Turnover + 0.20 * activeBreadth + 0.10 * top3Participation + 0.05 * leaderDiversity`.
+
+All components are 0–100. This is an activity score, not a probability.
+
+### Results across momentum lookbacks
+
+A separate window-length test used 3, 5, 10, and 20 observations for relative-momentum rankings. Candidate daily series uses only past and current data; the forward test uses the following five sessions.
+
+| Momentum window | Preceding average | Target average | Following average |
+|---:|---:|---:|---:|
+| 3 sessions | 51.1 | 46.5 | 57.7 |
+| 5 sessions | 48.3 | 47.3 | 61.6 |
+| 10 sessions | 51.2 | 34.9 | 59.6 |
+| 20 sessions | 57.4 | 42.0 | 59.7 |
+
+Five-session candidate daily values during the target:
+- 2026-10-02: 54.8
+- 2026-10-05: 49.8
+- 2026-10-06: 44.4
+- 2026-10-07: 36.3
+- 2026-10-08: 46.9
+- 2026-10-09: 51.5
+
+The candidate does not classify the full target interval as stronger than the preceding period. The following interval is materially higher.
+
+## Candidate R2 B — ETF relative-return and volume proxy
+
+Exploratory formula:
+1. 35% — trailing 60-session percentile of cross-sectional dispersion of 5-session adjusted ETF relative returns versus SPY.
+2. 30% — 5-session average daily turnover of the top three sectors ranked by 5-session relative return versus SPY.
+3. 15% — 5-session average share of sectors whose 5-session relative return magnitude is at least 0.5%.
+4. 10% — 5-session average share of ETFs whose 5-day average volume / 20-day average volume is at least 1.20.
+5. 10% — breadth of distinct top-three relative-return leaders across the preceding 10 sessions.
+
+This uses price/volume proxies, not measured net fund flows. It was run as a research cross-check only and does not introduce a production provider.
+
+### Results
+
+| Window | Average candidate score |
+|---|---:|
+| 2026-09-21 to 2026-10-01 | 41.9 |
+| 2026-10-02 to 2026-10-09 | 32.5 |
+| 2026-10-12 to 2026-10-23 | 49.8 |
+
+Target daily values:
+| Date | R2 B |
+|---|---:|
+| 2026-10-02 | 36.3 |
+| 2026-10-05 | 39.1 |
+| 2026-10-06 | 38.1 |
+| 2026-10-07 | 26.7 |
+| 2026-10-08 | 24.8 |
+| 2026-10-09 | 29.8 |
+
+Five-session relative-return leadership:
+- Leader: XLK on 10-02, 10-05, 10-06
+- Leader: XLU on 10-07
+- Leader: XLE on 10-08
+- Leader: XLU on 10-09
+- Top-three set turnover: 0% on 10-02, 10-05, 10-06, 10-07; 33.3% on 10-08; 0% on 10-09.
+
+The ETF price/volume proxy also does not classify this window as a broad, high-intensity sector rotation event. The following 10-12 to 10-23 period scores higher.
+
+## Forward-event test for Candidate R2 A
+
+Define a provisional, observable event (not an investment outcome):
+`next5Top3TurnoverEvent = true` when the mean daily replacement ratio of the next five sessions' score-based top-three sector sets is at least 33.3%.
+
+Across 187 chronological samples:
+- Event base rate: 17.1%.
+- 3-session model: score / forward top-three turnover correlation 0.059; / forward rank movement 0.177.
+- 5-session model: 0.030; / forward rank movement 0.041.
+- 10-session model: 0.122; / forward rank movement 0.022.
+- 20-session model: 0.107; / forward rank movement -0.142.
+
+High-score event rates were only modestly higher and have unequal/sometimes small sample counts:
+- 3-session, score >=60: 18.7% (n=91)
+- 5-session, score >=60: 22.2% (n=81)
+- 10-session, score >=60: 31.5% (n=54); score <30 sample n=4
+- 20-session, score >=60: 32.0% (n=50); score <30 sample n=1
+
+This is weak evidence, not a reliable predictive model. None of these rates should be displayed as a probability. The target 2026-10-02 to 2026-10-09 was not supported as a high forward-turnover interval by the available published scores.
+
+## Finding
+
+Neither the public R3 composite-only candidates nor the independent 5-session ETF price/volume proxy validate the hypothesis that 2026-10-02 through 2026-10-09 was a high-intensity, broad top-three sector rotation period.
+
+This does not prove the user's visual reading is wrong. It means the current data representation/operational definition may differ from the phenomenon being described. In particular:
+- R3 history publishes a weighted composite; the underlying five-axis histories are not in the public API.
+- Daily trading volume is not net ETF flow.
+- A high rotation index cannot be called a probability without a future event definition, adequate sample sizes, and walk-forward calibration.
+
+## Required next research step
+
+Before selecting R2 weights or modifying production:
+1. Obtain the existing R3 raw per-sector axis histories (trend, breadth, demand, relative strength, volatility) from their already-approved source/artefact. Do not create a new PC Controller request, provider, API, DB, or workflow.
+2. Confirm what the owner means by the 2026-10-02 to 2026-10-09 episode: absolute sector momentum shift, relative leadership turnover, ETF trading activity, or actual fund-flow rotation. Keep these concepts separate.
+3. Test short-window (1/3/5/10 sessions) leadership and volume/demand features against the target and a full-year chronological holdout. Do not fit weights to a single selected episode.
+4. Define a future 5-session rotation event and perform walk-forward calibration before labeling the score as likelihood/probability.
+5. Preserve R1, the existing UI, API and overlay until R2 has passed these tests and is explicitly approved.
+
+## Change control
+
+- No production code, R1 calculation, page UI, public API, D1, PC writer or deployment changed.
+- No new PR was created for an unvalidated formula.
+- Research-only branch and this report document the observed result.
