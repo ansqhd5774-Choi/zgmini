@@ -1,6 +1,7 @@
 // One-way identity of an HTTP METHOD + hostname + pathname.
 // No URL, query parameters, credentials or raw paths are persisted.
 import {createHash} from 'node:crypto';
+import {coreCycleIdFromEnv} from './core-cycle-id.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 const METHODS=new Set(['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS']);
@@ -99,7 +100,8 @@ export function appendProviderEndpointEvent(base,report,{fileSystem=fs}={}){
  const omitted=numeric(report.endpointTrackingOmitted)?report.endpointTrackingOmitted:0;
  const collector=INDEPENDENT_COLLECTORS.has(report.collector)?report.collector:null;
  const communicationPaths=safeCommunicationPaths(report.communicationPaths);
- const record={at,...(collector?{collector}:{}),endpointPaths:endpoints,endpointTrackingOmitted:omitted,...(Object.keys(communicationPaths).length?{communicationPaths}:{})};
+ const coreCycleId=coreCycleIdFromEnv({ZGMINI_CORE_CYCLE_ID:report.coreCycleId});
+ const record={at,...(coreCycleId?{coreCycleId}:{}),...(collector?{collector}:{}),endpointPaths:endpoints,endpointTrackingOmitted:omitted,...(Object.keys(communicationPaths).length?{communicationPaths}:{})};
  fileSystem.appendFileSync(path.join(base,PROVIDER_ENDPOINT_LOG),JSON.stringify(record)+'\n');
  return {observedHosts:Object.keys(endpoints).length,omitted};
 }
