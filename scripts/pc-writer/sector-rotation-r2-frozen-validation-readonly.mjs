@@ -1,0 +1,217 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const BASE=process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer');
+const FIXED_FILE='local-sector-fear-greed-r21332-full-252-historical-validation.json';
+const IEX_FILE='local-sector-fear-greed-r1-iex-price-history.json';
+const IDS=Object.freeze([
+ {id:'technology',ticker:'XLK'},
+ {id:'communication',ticker:'XLC'},
+ {id:'discretionary',ticker:'XLY'},
+ {id:'industrials',ticker:'XLI'},
+ {id:'financials',ticker:'XLF'},
+ {id:'utilities',ticker:'XLU'},
+ {id:'healthcare',ticker:'XLV'},
+ {id:'materials',ticker:'XLB'},
+ {id:'energy',ticker:'XLE'},
+ {id:'staples',ticker:'XLP'},
+ {id:'realEstate',ticker:'XLRE'},
+]);
+const BENCHMARKS=['SPY',...IDS.map(x=>x.ticker)];
+const PERIODS=[
+ {name:'preceding',from:'2026-09-21',to:'2026-10-01'},
+ {name:'target',from:'2026-10-02',to:'2026-10-09'},
+ {name:'following',from:'2026-10-12',to:'2026-10-23'},
+];
+const finite=x=>typeof x==='number'&&Number.isFinite(x);
+const validDate=x=>typeof x==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x)&&
+ Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
+const mean=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
+const round=x=>finite(x)?Math.round(x*10000)/10000:null;
+const json=(name)=>{
+ const file=path.join(BASE,name);
+ if(!fs.existsSync(file))throw Error('R2362_INPUT_MISSING:'+name);
+ let value;try{value=JSON.parse(fs.readFileSync(file,'utf8'));}catch{throw Error('R2362_INPUT_JSON_INVALID:'+name);}
+ return value;
+};
+function validateFixed(fixed){
+ if(fixed?.status!=='SHADOW_R21332_FULL_252_HISTORICAL_VALIDATION_COMPLETE')
+  throw Error('R2362_FIXED_SOURCE_STATUS_INVALID');
+ const dates=[];
+ for(const item of IDS){
+  const rows=fixed?.sectors?.[item.id]?.fiveRaw;
+  if(!Array.isArray(rows)||rows.length!==252)throw Error('R2362_FIXED_HISTORY_COUNT:'+item.id);
+  const d=rows.map(x=>x?.date);
+  if(d.some(x=>!validDate(x))||new Set(d).size!==252)throw Error('R2362_FIXED_HISTORY_INVALID:'+item.id);
+  for(const row of rows){
+   const score=Number(row?.score);
+   if(!finite(score)||score<0||score>85+Number.EPSILON*85)throw Error('R2362_FIXED_SCORE_INVALID:'+item.id);
+  }
+  if(!dates.length)dates.push(...d);
+  else if(d.some((x,i)=>x!==dates[i]))throw Error('R2362_FIXED_DATE_ALIGNMENT:'+item.id);
+ }
+ return dates;
+}
+function loadPrices(iex){
+ if(iex?.methodologyVersion!=='SECTOR-FEAR-GREED-R1-IEX-ETF-SHADOW-V1'||!iex?.series)
+  throw Error('R2362_IEX_SOURCE_INVALID');
+ const maps={};
+ for(const ticker of BENCHMARKS){
+  const rows=iex.series[ticker];
+  if(!Array.isArray(rows)||rows.length<100)throw Error('R2362_IEX_SERIES_MISSING:'+ticker);
+  const map=new Map();
+  for(const row of rows){
+   const date=String(row?.date??'').slice(0,10),close=Number(row?.close);
+   if(!validDate(date)||!finite(close)||close<=0)continue;
+   if(map.has(date)&&map.get(date)!==close)throw Error('R2362_IEX_DUPLICATE_CONFLICT:'+ticker+':'+date);
+   map.set(date,close);
+  }
+  maps[ticker]=map;
+ }
+ const common=[...maps.SPY.keys()].filter(d=>BENCHMARKS.every(t=>maps[t].has(d))).sort();
+ if(common.length<252)throw Error('R2362_IEX_COMMON_HISTORY_SHORT:'+common.length);
+ return {maps,common};
+}
+function leaderEntropy(leaders){
+ if(!leaders.length)return null;
+ const counts=new Map();
+ for(const x of leaders)counts.set(x,(counts.get(x)??0)+1);
+ let h=0;
+ for(const n of counts.values()){const p=n/leaders.length;h-=p*Math.log(p);}
+ return 100*h/Math.log(11);
+}
+function buildRelativeRanks(maps,dates,lookback){
+ const rows=[];
+ for(let i=lookback;i<dates.length;i++){
+  const date=dates[i],previous=dates[i-lookback];
+  const spy=maps.SPY.get(date)/maps.SPY.get(previous)-1;
+  const values=IDS.map((item,index)=>({
+   id:item.id,ticker:item.ticker,index,
+   relativeReturn:maps[item.ticker].get(date)/maps[item.ticker].get(previous)-1-spy,
+  })).sort((a,b)=>b.relativeReturn-a.relativeReturn||a.index-b.index);
+  const mu=mean(values.map(x=>x.relativeReturn));
+  const dispersion=Math.sqrt(mean(values.map(x=>(x.relativeReturn-mu)**2)));
+  rows.push({
+   date,leader:values[0].id,top3:new Set(values.slice(0,3).map(x=>x.id)),
+   rank:new Map(values.map((x,i)=>[x.id,i+1])),dispersion,
+  });
+ }
+ for(let i=1;i<rows.length;i++){
+  const a=rows[i-1],b=rows[i];
+  b.top3Replacement=100*(1-[...b.top3].filter(id=>a.top3.has(id)).length/3);
+  b.rankMovement=100*IDS.reduce((sum,x)=>sum+Math.abs(b.rank.get(x.id)-a.rank.get(x.id)),0)/110;
+ }
+ return rows;
+}
+function buildR2(rows,{roll=10}={}){
+ const out=[];
+ for(let i=roll-1;i<rows.length;i++){
+  const win=rows.slice(i-roll+1,i+1),current=win.at(-1);
+  const E=leaderEntropy(win.map(x=>x.leader));
+  const T=mean(win.slice(1).map(x=>x.top3Replacement));
+  const D=mean(win.slice(1).map(x=>x.rankMovement));
+  const history=rows.slice(Math.max(0,i-59),i+1).map(x=>x.dispersion).sort((a,b)=>a-b);
+  const P=100*history.filter(x=>x<=current.dispersion).length/history.length;
+  out.push({date:current.date,E,T,D,P,score:.4*E+.3*T+.2*D+.1*P});
+ }
+ return out;
+}
+function r3Daily(fixed,dates){
+ const byDate=new Map();
+ for(const date of dates){
+  const scores={};
+  for(const item of IDS){
+   const row=fixed.sectors[item.id].fiveRaw.find(x=>x.date===date);
+   scores[item.id]=Number(row.score)*20/17;
+  }
+  const ordered=IDS.map((x,i)=>({id:x.id,i,score:scores[x.id]})).sort((a,b)=>b.score-a.score||a.i-b.i);
+  byDate.set(date,{scores,mean:mean(Object.values(scores)),dispersion:Math.sqrt(mean(Object.values(scores).map(x=>(x-mean(Object.values(scores)))**2))),top3:new Set(ordered.slice(0,3).map(x=>x.id))});
+ }
+ const rows=dates.map(d=>({date:d,...byDate.get(d)}));
+ for(let i=1;i<rows.length;i++)rows[i].top3Replacement=100*(1-[...rows[i].top3].filter(x=>rows[i-1].top3.has(x)).length/3);
+ return rows;
+}
+function periodStats(rows,scoreKey){
+ return PERIODS.map(period=>{
+  const selected=rows.filter(x=>x.date>=period.from&&x.date<=period.to);
+  const out={name:period.name,from:period.from,to:period.to,n:selected.length};
+  for(const key of ['score','E','T','D','P','mean','dispersion','top3Replacement']){
+   const values=selected.map(x=>x[key]).filter(finite);
+   if(values.length)out[key]=round(mean(values));
+  }
+  return out;
+ });
+}
+function main(){
+ const fixed=json(FIXED_FILE),iex=json(IEX_FILE);
+ const fixedDates=validateFixed(fixed);
+ const {maps,common}=loadPrices(iex);
+ const commonSet=new Set(common);
+ const absent=fixedDates.filter(d=>!commonSet.has(d));
+ if(absent.length)throw Error('R2362_PRICE_FIXED_DATE_GAP:'+absent.length+':'+absent.slice(0,5).join(','));
+ const firstIndex=common.indexOf(fixedDates[0]);
+ if(firstIndex<10)throw Error('R2362_PRIOR_PRICE_HISTORY_MISSING');
+ const lookbacks=[1,2,3,5,10],sensitivity=[];
+ let canonicalRows=null,canonicalR2=null;
+ for(const lookback of lookbacks){
+  const ranked=buildRelativeRanks(maps,common,lookback);
+  for(const roll of [5,10,15]){
+   const scoreRows=buildR2(ranked,{roll});
+   const filtered=scoreRows.filter(x=>fixedDates.includes(x.date));
+   sensitivity.push({lookback,rollingWindow:roll,periods:periodStats(filtered,'score')});
+   if(lookback===1&&roll===10){canonicalRows=ranked;canonicalR2=scoreRows;}
+  }
+ }
+ if(!canonicalRows||!canonicalR2)throw Error('R2362_CANONICAL_CANDIDATE_MISSING');
+ const scoreMap=new Map(canonicalR2.map(x=>[x.date,x]));
+ const targetDaily=fixedDates.filter(d=>d>='2026-10-02'&&d<='2026-10-09').map(date=>{
+  const row=scoreMap.get(date);
+  return row?{date,score:round(row.score),E:round(row.E),T:round(row.T),D:round(row.D),P:round(row.P)}:{date,status:'NOT_CALCULABLE'};
+ });
+ const r3=r3Daily(fixed,fixedDates);
+ const combined=fixedDates.map(date=>({date,...(scoreMap.get(date)??{}),...(r3.find(x=>x.date===date)??{})}));
+ const result={
+  version:'ZGMINI-SECTOR-ROTATION-R2-FROZEN-VALIDATION-R1',
+  status:'READ_ONLY_VALIDATION_COMPLETE',
+  generatedAt:new Date().toISOString(),
+  mode:'LOCAL_STORED_FILES_ONLY',
+  providerCalls:0,networkCalls:0,dbWrites:0,d1Writes:0,sourceWrites:0,
+  productionFormulaChanged:false,productionUiChanged:false,productionApiChanged:false,
+  inputs:{
+   fixedFile:FIXED_FILE,iexFile:IEX_FILE,
+   fixedStatus:fixed.status,
+   fixedDates:{count:fixedDates.length,first:fixedDates[0],last:fixedDates.at(-1)},
+   commonPriceDates:{count:common.length,first:common[0],last:common.at(-1)},
+   fixedDateGaps:absent.length,
+   r3ReferenceObservations:fixed.referenceObservations??756,
+  },
+  methodology:{
+   r2Candidate:'R2-C activity-state, not a forward probability',
+   canonical:{relativeReturnLookback:1,rollingWindow:10,weights:{leaderEntropy:0.4,top3Turnover:0.3,rankMovement:0.2,relativeReturnDispersionPercentile:0.1}},
+   r3:'fiveRaw multiplied by 20/17, preserving the approved five-axis proportional completion',
+   priceDefinition:'sector ETF close return minus SPY close return',
+   note:'No ETF net fund-flow data are used.',
+  },
+  canonicalPeriods:periodStats(combined,'score'),
+  targetDaily,
+  r3TargetDaily:r3.filter(x=>x.date>='2026-10-02'&&x.date<='2026-10-09').map(x=>({date:x.date,mean:round(x.mean),dispersion:round(x.dispersion),top3Replacement:round(x.top3Replacement)})),
+  lookbackSensitivity:sensitivity,
+  postTargetCoverage:{
+   requested:'2026-10-12 to 2026-10-23',
+   available:fixedDates.filter(d=>d>='2026-10-12'&&d<='2026-10-23').length,
+   limitation:'R21332 fixed artifact ends on 2026-10-09; following-window parity cannot be computed from this snapshot.',
+  },
+ };
+ console.log(JSON.stringify(result,null,2));
+}
+try{main();}catch(error){
+ const code=String(error?.message??'R2362_VALIDATION_FAILED');
+ console.log(JSON.stringify({
+  version:'ZGMINI-SECTOR-ROTATION-R2-FROZEN-VALIDATION-R1',
+  status:'BLOCKED',mode:'LOCAL_STORED_FILES_ONLY',
+  providerCalls:0,networkCalls:0,dbWrites:0,d1Writes:0,sourceWrites:0,
+  code:/^[A-Z0-9_:.,-]+$/.test(code)?code:'R2362_VALIDATION_FAILED',
+ },null,2));
+ process.exitCode=1;
+}
