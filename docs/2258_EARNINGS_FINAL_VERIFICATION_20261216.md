@@ -73,8 +73,8 @@ Cache 생성 receipt에는 `productionWrites=0`, `providerCalls=0`, `d1Writes=0`
 
 | 화면 | URL | 검증 결과 |
 |---|---|---|
-| 기업실적 상세 | [/ economic-indicators/earnings/](https://zgmini.kr/economic-indicators/earnings/) | 점수·5개 기간 비교·1년 차트·결측 공백·NOT PIT 고지 |
-| 경제지표 요약 | [/ economic-indicators/](https://zgmini.kr/economic-indicators/) | 12개 도메인 중 기업실적 행·확장 상세·저장 추이 |
+| 기업실적 상세 | [/economic-indicators/earnings/](https://zgmini.kr/economic-indicators/earnings/) | 점수·5개 기간 비교·1년 차트·결측 공백·NOT PIT 고지 |
+| 경제지표 요약 | [/economic-indicators/](https://zgmini.kr/economic-indicators/) | 12개 도메인 중 기업실적 행·확장 상세·저장 추이 |
 | 대시보드 | [/](https://zgmini.kr/) | 기업실적 카드 미니차트·마지막 관측일·NOT PIT 접근성 라벨 |
 
 상세 화면 비교값은 1주 0.0, 1개월 -1.7, 3개월 +2.3, 6개월 +2.2, 1년 +5.1이다. 기준일은 각 실제 관측 포인트에 연결되며, 비교 기준일과 차트의 마지막 관측일을 혼동하지 않는다.
@@ -209,7 +209,6 @@ Cache 생성 receipt에는 `productionWrites=0`, `providerCalls=0`, `d1Writes=0`
 | PR | 최종 상태 | 범위 |
 |---|---|---|
 | [#2355](https://github.com/ansqhd5774-Choi/zgmini/pull/2355) | MERGED | 이전 전수조사 부록. 병합 SHA `bd38e91a5ff17b7d61a7dee4c549353c1f645dbf` |
-| [#2358](https://github.com/ansqhd5774-Choi/zgmini/pull/2358) | 현재 정본 갱신 PR | 이 문서와 실행 계획 보관본만 변경. 제품 소스·데이터·배포에는 영향 없음 |
 
 ## 6. 이슈·실행 요청 원장
 
@@ -328,7 +327,7 @@ PR #2355는 전수조사 문서의 이전판을 Main에 병합한 commit `bd38e9
 - PR #2287은 read-only export module graph에서 차단된 child-process 의존성을 제거했다. #2288은 saved evidence 파일별 실패 상태를 분리했다. #2289 및 #2331은 승인된 두 파일만 정확히 읽도록 realpath/parent directory 접근을 제거했다.
 - #7027/#7028/#7032는 exact file input 경로·저장 Writer 표시·cache 파일 검사 후속 기록이다. 이 단계의 read-only PASS는 실제 cache 계산/게시 완료를 대신하지 않는다.
 
-### 11.2 Native Core·리소스·설치 전후 증거 (27건)
+### 11.2 Native Core·리소스·설치 전후 증거 (23건)
 
 | 목적 | 요청 issue |
 |---|---|
@@ -355,7 +354,7 @@ PR #2355는 전수조사 문서의 이전판을 Main에 병합한 commit `bd38e9
 
 이 요청들은 Writer publication 결과·QFR freshness에 필요한 저장 증거를 읽기 전용으로 관측했다. 이 요청의 CLOSED 상태 자체를 QFR D1 update 완료로 해석하지 않는다. QFR의 실제 저장·게시 수락은 §3 및 11.4의 #7680/#7708 결과에 의해 판정한다.
 
-### 11.4 QFR R1–R4 원천·SQLite·D1 단계별 요청 (18건)
+### 11.4 QFR R1–R4 원천·SQLite·D1 단계별 요청 (16건)
 
 | 단계 | 요청 issue | 결과 |
 |---|---|---|
