@@ -19,7 +19,7 @@ const SECTORS=Object.freeze([
 const SOURCE='MARKETPARQUET_ETF_DAILY_SPLIT_ADJUSTED';
 const DISCOVERY_END='2026-10-09';
 const sha256=b=>crypto.createHash('sha256').update(b).digest('hex');
-const validDate=x=>typeof x==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x)&&
+const validDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&
  Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 function fail(code){throw Error(code);}
@@ -89,7 +89,7 @@ export async function inspectMarketParquetSectorEtfCoverage(basePath){
  if(!fs.statSync(rawDir).isDirectory()||!fs.statSync(auditDir).isDirectory())fail('R2362_MARKETPARQUET_DIR_MISSING');
  const rawDirectoryEntries=fs.readdirSync(rawDir).sort();
  const auditDirectoryEntries=fs.readdirSync(auditDir).sort();
- const auditFiles=auditDirectoryEntries.filter(x=>/^etf_daily_\\d{4}-\\d{2}-\\d{2}\\.audit\\.json$/.test(x)).sort();
+ const auditFiles=auditDirectoryEntries.filter(x=>/^etf_daily_\d{4}-\d{2}-\d{2}\.audit\.json$/.test(x)).sort();
  const selected=[];
  for(const name of auditFiles){
   const date=name.slice('etf_daily_'.length,-'.audit.json'.length);
