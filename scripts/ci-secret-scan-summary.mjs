@@ -1,6 +1,6 @@
 // Manual diagnostic for the fixed #2090 Gitleaks range. Never log report contents.
 import {createHash} from 'node:crypto';
-import {readFileSync,statSync,unlinkSync} from 'node:fs';
+import {readFileSync,lstatSync,unlinkSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
@@ -9,7 +9,7 @@ function fail(){throw Error('SECRET_DIAGNOSTIC_UNAVAILABLE');}
 export function summarizeRedactedReport(json){
  if(typeof json!=='string'||Buffer.byteLength(json)>1024*1024)fail();
  let items;try{items=JSON.parse(json)}catch{fail()}
- if(!Array.isArray(items)||items.length>5000)fail();
+ if(!Array.isArray(items)||items.length>100)fail();
  const byRule=new Map();
  for(const item of items){
   if(!item||typeof item!=='object'||Array.isArray(item))fail();
@@ -27,7 +27,8 @@ export function main(env=process.env,output=console.log){
  const name=env.ZGMINI_SECRET_REPORT_PATH;
  if(!name||!name.endsWith('/.zgmini-secret-2090-report.json'))fail();
  try{
-  if(statSync(name).size>1024*1024)fail();
+  const file=lstatSync(name);
+  if(!file.isFile()||file.isSymbolicLink()||file.nlink!==1||file.size>1024*1024)fail();
   const summary=summarizeRedactedReport(readFileSync(name,'utf8'));
   const outcome=env.ZGMINI_SCAN_OUTCOME;
   if(!['success','failure'].includes(outcome))fail();
