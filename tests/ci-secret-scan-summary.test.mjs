@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,writeFileSync,rmSync,mkdtempSync} from 'node:fs';
+import {readFileSync,writeFileSync,rmSync,mkdtempSync,symlinkSync,linkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {summarizeRedactedReport,main} from '../scripts/ci-secret-scan-summary.mjs';
@@ -35,6 +35,23 @@ test('manual-run projection deletes ephemeral report and preserves finding failu
   writeFileSync(path,'[]');
   assert.throws(()=>main({ZGMINI_SECRET_REPORT_PATH:path,ZGMINI_SCAN_OUTCOME:'failure'}),/SECRET_DIAGNOSTIC_UNAVAILABLE/);
   assert.throws(()=>readFileSync(path),/ENOENT/);
+ }finally{rmSync(d,{recursive:true,force:true})}
+});
+test('report volume is bounded and no implicit truncation is accepted',()=>{
+ assert.equal(summarizeRedactedReport(JSON.stringify(Array.from({length:100},()=>finding))).findingCount,100);
+ assert.throws(()=>summarizeRedactedReport(JSON.stringify(Array.from({length:101},()=>finding))),/SECRET_DIAGNOSTIC_UNAVAILABLE/);
+});
+test('symbolic and multiple-link report files fail closed without revealing the target',t=>{
+ const d=mkdtempSync(join(tmpdir(),'zgmini-secret-2090-links-'));
+ try{
+  const original=join(d,'not-a-report.json');
+  const report=join(d,'.zgmini-secret-2090-report.json');
+  writeFileSync(original,JSON.stringify([finding]));
+  try{symlinkSync(original,report)}catch(e){if(['EPERM','EACCES','ENOSYS'].includes(e.code)){t.skip('symlinks unavailable');return}throw e}
+  assert.throws(()=>main({ZGMINI_SECRET_REPORT_PATH:report,ZGMINI_SCAN_OUTCOME:'failure'}),/SECRET_DIAGNOSTIC_UNAVAILABLE/);
+  assert.equal(readFileSync(original,'utf8').includes(exposed),true);
+  linkSync(original,report);
+  assert.throws(()=>main({ZGMINI_SECRET_REPORT_PATH:report,ZGMINI_SCAN_OUTCOME:'failure'}),/SECRET_DIAGNOSTIC_UNAVAILABLE/);
  }finally{rmSync(d,{recursive:true,force:true})}
 });
 test('manual-only workflow holds Gitleaks enforcement and excludes artifact publishing',()=>{
