@@ -81,10 +81,16 @@ function leaderEntropy(leaders){
  for(const n of counts.values()){const p=n/leaders.length;h-=p*Math.log(p);}
  return 100*h/Math.log(11);
 }
-function buildRelativeRanks(maps,dates,lookback){
+export function buildRelativeRanks(maps,dates,lookback){
  const rows=[];
- for(let i=lookback;i<dates.length;i++){
-  const date=dates[i],previous=dates[i-lookback];
+ for(let i=0;i<dates.length;i++){
+  const date=dates[i],previous=i>=lookback?dates[i-lookback]:null;
+  const currentAvailable=previous!==null&&BENCHMARKS.every(t=>maps[t]?.has(date));
+  const previousAvailable=previous!==null&&BENCHMARKS.every(t=>maps[t]?.has(previous));
+  if(!currentAvailable||!previousAvailable){
+   rows.push({date,valid:false,reason:previous===null?'INSUFFICIENT_LOOKBACK':!currentAvailable?'CURRENT_PRICE_DATE_MISSING':'LOOKBACK_PRICE_DATE_MISSING'});
+   continue;
+  }
   const spy=maps.SPY.get(date)/maps.SPY.get(previous)-1;
   const values=IDS.map((item,index)=>({
    id:item.id,ticker:item.ticker,index,
@@ -93,27 +99,40 @@ function buildRelativeRanks(maps,dates,lookback){
   const mu=mean(values.map(x=>x.relativeReturn));
   const dispersion=Math.sqrt(mean(values.map(x=>(x.relativeReturn-mu)**2)));
   rows.push({
-   date,leader:values[0].id,top3:new Set(values.slice(0,3).map(x=>x.id)),
+   date,valid:true,leader:values[0].id,top3:new Set(values.slice(0,3).map(x=>x.id)),
    rank:new Map(values.map((x,i)=>[x.id,i+1])),dispersion,
+   priceWindowStart:previous,priceWindowEnd:date,
   });
  }
  for(let i=1;i<rows.length;i++){
   const a=rows[i-1],b=rows[i];
+  if(!a.valid||!b.valid)continue;
   b.top3Replacement=100*(1-[...b.top3].filter(id=>a.top3.has(id)).length/3);
   b.rankMovement=100*IDS.reduce((sum,x)=>sum+Math.abs(b.rank.get(x.id)-a.rank.get(x.id)),0)/110;
  }
  return rows;
 }
-function buildR2(rows,{roll=10}={}){
+export function buildR2(rows,{roll=10}={}){
  const out=[];
- for(let i=roll-1;i<rows.length;i++){
+ for(let i=0;i<rows.length;i++){
+  if(i<roll-1)continue;
   const win=rows.slice(i-roll+1,i+1),current=win.at(-1);
+  const validWindow=win.every(x=>x.valid===true&&finite(x.dispersion)&&typeof x.leader==='string'&&x.top3 instanceof Set&&x.rank instanceof Map)&&
+   win.slice(1).every(x=>finite(x.top3Replacement)&&finite(x.rankMovement));
+  if(!validWindow){
+   out.push({date:current.date,status:'N/A',reason:'INCOMPLETE_PRICE_WINDOW'});
+   continue;
+  }
   const E=leaderEntropy(win.map(x=>x.leader));
   const T=mean(win.slice(1).map(x=>x.top3Replacement));
   const D=mean(win.slice(1).map(x=>x.rankMovement));
-  const history=rows.slice(Math.max(0,i-59),i+1).map(x=>x.dispersion).sort((a,b)=>a-b);
+  const history=rows.slice(Math.max(0,i-59),i+1).filter(x=>x.valid===true&&finite(x.dispersion)).map(x=>x.dispersion).sort((a,b)=>a-b);
+  if(history.length<Math.min(50,roll)){
+   out.push({date:current.date,status:'N/A',reason:'INSUFFICIENT_DISPERSION_HISTORY'});
+   continue;
+  }
   const P=100*history.filter(x=>x<=current.dispersion).length/history.length;
-  out.push({date:current.date,E,T,D,P,score:.4*E+.3*T+.2*D+.1*P});
+  out.push({date:current.date,status:'READY',E,T,D,P,score:.4*E+.3*T+.2*D+.1*P,p60SampleSize:history.length});
  }
  return out;
 }
@@ -149,13 +168,13 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
  const {maps,common}=loadPrices(iex);
  const commonSet=new Set(common);
  const absent=fixedDates.filter(d=>!commonSet.has(d));
- if(absent.length)throw Error('R2362_PRICE_FIXED_DATE_GAP:'+absent.length+':'+absent.slice(0,5).join(','));
- const firstIndex=common.indexOf(fixedDates[0]);
+ const calculationDates=[...new Set([...common,...fixedDates])].sort();
+ const firstIndex=calculationDates.indexOf(fixedDates[0]);
  if(firstIndex<10)throw Error('R2362_PRIOR_PRICE_HISTORY_MISSING');
  const lookbacks=[1,2,3,5,10],sensitivity=[];
  let canonicalRows=null,canonicalR2=null;
  for(const lookback of lookbacks){
-  const ranked=buildRelativeRanks(maps,common,lookback);
+  const ranked=buildRelativeRanks(maps,calculationDates,lookback);
   for(const roll of [5,10,15]){
    const scoreRows=buildR2(ranked,{roll});
    const filtered=scoreRows.filter(x=>fixedDates.includes(x.date));
@@ -183,7 +202,7 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
    fixedStatus:fixed.status,
    fixedDates:{count:fixedDates.length,first:fixedDates[0],last:fixedDates.at(-1)},
    commonPriceDates:{count:common.length,first:common[0],last:common.at(-1)},
-   fixedDateGaps:absent.length,
+   fixedDateGaps:absent.length,\n   fixedDateGapDates:absent,\n   gapPolicy:'NO_INTERPOLATION_OR_FORWARD_FILL; a missing current price date invalidates that session, the next one-day return is also invalid because its prior fixed session is missing, and each rolling R2 window is N/A until it contains consecutive complete daily observations.',
    r3ReferenceObservations:fixed.referenceObservations??756,
   },
   methodology:{
@@ -196,7 +215,7 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
   canonicalPeriods:periodStats(combined,'score'),
   targetDaily,
   r3TargetDaily:r3.filter(x=>x.date>='2026-10-02'&&x.date<='2026-10-09').map(x=>({date:x.date,mean:round(x.mean),dispersion:round(x.dispersion),top3Replacement:round(x.top3Replacement)})),
-  lookbackSensitivity:sensitivity,
+  lookbackSensitivity:sensitivity,\n  priceDataQuality:{missingFixedDates:absent,calendarDates:calculationDates.length,invalidLookbackRows:Object.fromEntries(lookbacks.map(k=>[k,buildRelativeRanks(maps,calculationDates,k).filter(x=>x.valid!==true).length]))},
   postTargetCoverage:{
    requested:'2026-10-12 to 2026-10-23',
    available:fixedDates.filter(d=>d>='2026-10-12'&&d<='2026-10-23').length,
