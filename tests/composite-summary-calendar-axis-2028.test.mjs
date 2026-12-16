@@ -44,7 +44,7 @@ test('only composite dashboard passes display clock; tooltip, old data, axis and
  assert.match(dashboard,/<SummaryTrend data=\{overallTrend\} calendarEndDay=\{calendarDay\}/);
  assert.match(chart,/function timeScaledTrend\(data:DashboardPoint\[\],periodDays:number\)/);
  assert.match(chart,/const window=compositeSummaryCalendarWindow\(calendarEndDay,periodDays\)/);
- assert.match(chart,/const permitted=window\?compositeSummaryCalendarPoints\(data,window\)\?\?\[\]:data/);
+ assert.match(chart,/const permitted=compositeSummaryCalendarPoints\(data,window\)\?\?\[\]/);
  assert.match(chart,/return \{points,start:window\.start,end:window\.end\}/);
  assert.match(chart,/<Area type="linear" dataKey="value"[^>]*connectNulls=\{false\}/);
  assert.doesNotMatch(chart,/retentionSegments=|verifiedHold=|chartRows\.push\(/);
