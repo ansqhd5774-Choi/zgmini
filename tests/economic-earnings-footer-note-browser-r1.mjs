@@ -49,4 +49,61 @@ try{
   console.log('PASS economic earnings footer '+width+'px '+JSON.stringify({footerHeight:m.footer.height,noteHeight:m.note.height}));
   await page.close();
  }
+
+ // Verify the deployed public pages at the same real browser viewport widths.
+ const publicBase='https://zgmini.kr';
+ for(const route of [
+  {name:'earnings-detail',path:'/economic-indicators/earnings/',detail:true},
+  {name:'economic-summary',path:'/economic-indicators/',detail:false},
+ ]){
+  for(const width of [320,375,390,1280,1440]){
+   const page=await browser.newPage({viewport:{width,height:900},deviceScaleFactor:1,locale:'ko-KR',reducedMotion:'reduce'});
+   const errors=[];
+   page.on('pageerror',error=>errors.push(error.message));
+   const response=await page.goto(publicBase+route.path,{waitUntil:'domcontentloaded',timeout:60000});
+   assert.equal(response?.status(),200,route.name+' '+width+'px HTTP');
+   if(route.detail){
+    await page.locator('[data-testid="economic-earnings-hero"]').waitFor({state:'visible',timeout:30000});
+    await page.waitForFunction(()=>document.querySelector('[data-testid="economic-earnings-hero"] .cnn-panel-note strong')?.innerText.includes('NOT PIT')===true,null,{timeout:20000});
+   }else{
+    await page.locator('main').first().waitFor({state:'visible',timeout:30000});
+    await page.waitForTimeout(500);
+   }
+   const metrics=await page.evaluate(({width,detail})=>{
+    const root=document.documentElement;
+    const card=document.querySelector('[data-testid="economic-earnings-hero"]');
+    const note=detail?card?.querySelector('.cnn-panel-note'):null;
+    const strong=note?.querySelector('strong');
+    const rect=element=>{if(!element)return null;const r=element.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height};};
+    return {innerWidth:window.innerWidth,clientWidth:root.clientWidth,scrollWidth:root.scrollWidth,
+     mainWidth:document.querySelector('main')?.getBoundingClientRect().width??0,
+     card:rect(card),note:rect(note),strong:rect(strong),
+     noteText:note?.innerText??null,noteClientWidth:note?.clientWidth??null,noteScrollWidth:note?.scrollWidth??null,
+     noteClientHeight:note?.clientHeight??null,noteScrollHeight:note?.scrollHeight??null,
+     strongClientWidth:strong?.clientWidth??null,strongScrollWidth:strong?.scrollWidth??null,
+     strongWhiteSpace:strong?getComputedStyle(strong).whiteSpace:null,
+     noteFlexWrap:note?getComputedStyle(note).flexWrap:null};
+   },{width,detail:route.detail});
+   assert.equal(metrics.innerWidth,width,route.name+' actual innerWidth');
+   assert(Math.abs(metrics.clientWidth-width)<=1,route.name+' actual document width '+JSON.stringify(metrics));
+   assert(metrics.scrollWidth<=width+1,route.name+' horizontal overflow '+JSON.stringify(metrics));
+   assert(metrics.mainWidth>0,route.name+' main content loaded');
+   if(route.detail){
+    assert(metrics.noteText?.includes('NOT PIT'),'complete NOT PIT disclosure present');
+    if(width<=767){
+     assert.equal(metrics.strongWhiteSpace,'normal','mobile source notice wraps');
+     assert.equal(metrics.noteFlexWrap,'wrap','mobile footer uses wrapping');
+     assert(metrics.noteScrollWidth<=metrics.noteClientWidth+1,'mobile note horizontal clipping '+JSON.stringify(metrics));
+     assert(metrics.noteScrollHeight<=metrics.noteClientHeight+1,'mobile note vertical clipping '+JSON.stringify(metrics));
+     assert(metrics.strongScrollWidth<=metrics.strongClientWidth+1,'mobile source text clipping '+JSON.stringify(metrics));
+     assert(metrics.note.left>=0&&metrics.note.right<=width+1,'mobile note remains within viewport');
+    }
+   }
+   assert.deepEqual(errors,[],route.name+' browser page errors');
+   await page.screenshot({path:artifactDir+'/live-'+route.name+'-'+width+'.png',fullPage:true});
+   console.log('PASS live production '+route.name+' '+width+'px '+JSON.stringify(metrics));
+   await page.close();
+  }
+ }
+
 }finally{await browser.close();}
