@@ -253,21 +253,22 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
  const score=valid?c!.displayScore!:null;
  // Match the USA detail card's 52-week statistics without inventing values
  // when the stored Korean series does not cover the comparison window.
+ const extremaObservationDate=c?.observationDate;
  const extrema52Week=useMemo(()=>{
-  if(!detail||score===null||!c?.observationDate||observedTime===null||!Number.isFinite(observedTime))return null;
+  if(!detail||score===null||!extremaObservationDate||observedTime===null||!Number.isFinite(observedTime))return null;
   const start=observedTime-364*86400000;
   const historyInWindow=validHistory(allHistory).filter(point=>point.time>=start&&point.time<=observedTime);
   if(historyInWindow.length<180||!allHistory.length||
    historyInWindow[0].time>start+7*86400000||
    historyInWindow[historyInWindow.length-1].time<observedTime-7*86400000)return null;
-  const points=[...historyInWindow,{date:c.observationDate,time:observedTime,score}];
+  const points=[...historyInWindow,{date:extremaObservationDate,time:observedTime,score}];
   let highest=points[0],lowest=points[0];
   for(const point of points){
    if(point.score>=highest.score)highest=point;
    if(point.score<=lowest.score)lowest=point;
   }
   return {highest,lowest};
- },[allHistory,c?.observationDate,detail,observedTime,score]);
+ },[allHistory,extremaObservationDate,detail,observedTime,score]);
  const fixedPeriodChanges=useMemo(
   ()=>!detail?[]:(["1W","1M","3M","6M","1Y"] as const).map((period,index)=>{
    const labels=["1주","1개월","3개월","6개월","1년"];
