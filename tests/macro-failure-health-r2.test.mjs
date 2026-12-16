@@ -59,13 +59,13 @@ test('Core feed collection passes original diagnostic fields only to sanitized e
  assert.ok(statement,'Core collection must pass original feed evidence to the event boundary');
  const result={feeds:[{key:'market-data',status:'FAILED',reason:'FEED_REQUIRED_INPUT_MISSING',targets:['corePce','private-token-example'],raw:'private-token-example'}]};
  const report={at:new Date(now).toISOString(),feeds:result.feeds.map(({key,status})=>({key,status}))};
- const resourceAssessments={fed_calendar:{version:1,scope:'fed_calendar',raw:{ok:1,failed:2,unknown:0,total:3},resource:'OPTIONAL_UNAVAILABLE',verified:{currentEvents:64,optional404:2,raw:'private-token-example'}}};
+ const resourceAssessments={fed_calendar:{version:1,scope:'fed_calendar',raw:{ok:1,failed:2,unknown:0,total:3},resource:'OPTIONAL_UNAVAILABLE',verified:{currentMonth:'2026-12',missingMonths:['2027-01','2027-02'],currentEvents:64,optional404:2,raw:'private-token-example'}}};
  new Function('base','report','result','appendCollectionEvent','resourceAssessments',statement)(base,report,result,appendCollectionEvent,resourceAssessments);
  const raw=fs.readFileSync(path.join(base,'collection-events.jsonl'),'utf8');
  assert.deepEqual(JSON.parse(raw).feeds,[{key:'market-data',status:'FAILED',reason:'FEED_REQUIRED_INPUT_MISSING',targets:['corePce']}]);
  assert(!raw.includes('private-token-example'));
  assert.deepEqual(report.feeds,[{key:'market-data',status:'FAILED'}]);
  assert.equal(Object.hasOwn(report,'resourceAssessments'),false,'diagnostics stay outside process report');
- assert.deepEqual(JSON.parse(raw).resourceAssessments,[{version:1,scope:'fed_calendar',raw:{ok:1,failed:2,unknown:0,total:3},resource:'OPTIONAL_UNAVAILABLE',verified:{currentEvents:64,optional404:2}}]);
+ assert.deepEqual(JSON.parse(raw).resourceAssessments,[{version:1,scope:'fed_calendar',raw:{ok:1,failed:2,unknown:0,total:3},resource:'OPTIONAL_UNAVAILABLE',verified:{currentEvents:64,optional404:2,currentMonth:'2026-12',missingMonths:['2027-01','2027-02']},optionalUnavailableRoutes:[{host:'www.federalreserve.gov',id:'5af71b87cd6102fb491e32d4085c4170'},{host:'www.federalreserve.gov',id:'76ddec75f019e019b76e9e5f6b8342a4'}]}]);
  }finally{fs.rmSync(base,{recursive:true,force:true})}
 });

@@ -37,7 +37,7 @@ test('FED actual collector optional-404 diagnostic leaves requests, stored outpu
  assert.deepEqual(candidate.saved,baseline.saved);
  assert.deepEqual(candidate.requests,baseline.requests);
  assert.equal(candidate.assessments.length,1);
- assert.deepEqual(candidate.assessments[0],{version:1,scope:'fed_calendar',raw:{ok:1,failed:2,unknown:0,total:3},resource:'OPTIONAL_UNAVAILABLE',verified:{currentEvents:1,optional404:2}});
+ assert.deepEqual(candidate.assessments[0],{version:1,scope:'fed_calendar',raw:{ok:1,failed:2,unknown:0,total:3},resource:'OPTIONAL_UNAVAILABLE',verified:{currentMonth:'2026-12',missingMonths:['2027-01','2027-02'],currentEvents:1,optional404:2},optionalUnavailableRoutes:[{host:'www.federalreserve.gov',id:'5af71b87cd6102fb491e32d4085c4170'},{host:'www.federalreserve.gov',id:'76ddec75f019e019b76e9e5f6b8342a4'}]});
 });
 
 const html='<table class="wikitable"><tr><th>Symbol</th><th>Security</th><th>CIK</th></tr>'+Array.from({length:500},(_,i)=>'<tr><td>T'+i+'</td><td>Fixture '+i+'</td><td>'+(i+1)+'</td></tr>').join('')+'</table>';
@@ -71,7 +71,7 @@ test('SEC actual collector uses same-call stored facts, preserves status, and do
  const baseline=await run(false),candidate=await run(true);
  assert.deepEqual(candidate.counts,baseline.counts);assert.deepEqual(candidate.requests,baseline.requests);
  assert.equal(candidate.assessments.length,1);
- assert.deepEqual(candidate.assessments[0],{version:1,scope:'sec_earnings',raw:{ok:7,failed:2,unknown:0,total:9},resource:'OPTIONAL_UNAVAILABLE',verified:{issuerCount:500,epsCount:420,revenueCount:409,marginCount:319,optional404:2}});
+ assert.deepEqual(candidate.assessments[0],{version:1,scope:'sec_earnings',raw:{ok:7,failed:2,unknown:0,total:9},resource:'OPTIONAL_UNAVAILABLE',verified:{frame:'CY2026Q2',priorFrame:'CY2025Q2',missingFrames:['CY2026Q2','CY2025Q2'],issuerCount:500,epsCount:420,revenueCount:409,marginCount:319,optional404:2},optionalUnavailableRoutes:[{host:'data.sec.gov',id:'9e7444da6de02dc7a20566f6b49e9232'},{host:'data.sec.gov',id:'48220ed8f7add1c47ff3336b2827ffb6'}]});
 });
 
 test('SEC real required failure remains unverified even with optional 404',async()=>{
@@ -87,7 +87,7 @@ test('existing collection event append preserves original transport fields and a
  try{
   const common={at:new Date(now).toISOString(),lane:'core',job:'earnings',status:'COMPLETE',providers:{'data.sec.gov':{requests:9,statuses:{200:7,404:2}}}};
   appendCollectionEvent(dir,common);
-  appendCollectionEvent(dir,{...common,resourceAssessments:[{version:1,scope:'sec_earnings',raw:{ok:7,failed:2,unknown:0,total:9},resource:'OPTIONAL_UNAVAILABLE',verified:{issuerCount:500,epsCount:420,revenueCount:409,marginCount:319,optional404:2,secret:'PRIVATE'},secret:'PRIVATE'}]});
+  appendCollectionEvent(dir,{...common,resourceAssessments:[{version:1,scope:'sec_earnings',raw:{ok:7,failed:2,unknown:0,total:9},resource:'OPTIONAL_UNAVAILABLE',verified:{frame:'CY2026Q2',priorFrame:'CY2025Q2',missingFrames:['CY2026Q2','CY2025Q2'],issuerCount:500,epsCount:420,revenueCount:409,marginCount:319,optional404:2,secret:'PRIVATE'},secret:'PRIVATE'}]});
   const rows=readFileSync(path.join(dir,'collection-events.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
   const {resourceAssessments,...original}=rows[1];assert.deepEqual(original,rows[0]);assert.equal(resourceAssessments.length,1);assert.ok(!JSON.stringify(resourceAssessments).includes('PRIVATE'));
  }finally{rmSync(dir,{recursive:true,force:true});}

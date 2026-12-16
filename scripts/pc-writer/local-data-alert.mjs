@@ -3,12 +3,67 @@ import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {save} from './d1.mjs';
 import {readProviderEndpointEvents,safeCommunicationPaths} from './provider-endpoint-fingerprint.mjs';
+import {safeResourceAssessment} from '../../lib/collection-resource-assessment.mjs';
+import {coreCycleIdFromEnv} from './core-cycle-id.mjs';
 import {MARKET_COLLECTION_JOBS} from '../../worker/market-collection-jobs.mjs';
 import {summarizeFunctionalProviders} from '../../lib/diagnostic-layer/functional-provider-counts.mjs';
 
 const names={macro:'거시경제',macroCredit:'거시 신용',credit:'채권·신용',rates:'금리',supply:'공급',fundFlows:'자금흐름',bisDsr:'부채상환',bisTc:'부채 규모',earnings:'기업실적',consumption:'소비',breadth:'시장 폭',inflation:'물가',employment:'고용',growth:'경기',korea:'한국 시장','fear-greed':'미국 공포·탐욕','market-data':'경제 지표','core-pce':'근원 PCE',publication:'시장 점수 게시',collection:'자료 수집'};
 const read=(file,fallback)=>{try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}};
 export const COLLECTION_RECOVERY_POLICY=Object.freeze({intervalMs:5*60000,maxFailures:3,maxAgeMs:15*60000,healthyPublicationAgeMs:10*60000});
+const OPTIONAL_EVIDENCE_TAIL_BYTES=8*1024*1024;
+const OPTIONAL_EVIDENCE_MAX_LINES=16_000;
+// Read only the existing sanitized collection-event ledger. This is called
+// only while a transport alert is active; a verified assessment is valid for
+// the exact route fingerprints and exact same-run output proof it carries.
+function readVerifiedOptionalRoutes(base,now){
+ const file=path.join(base,'collection-events.jsonl');
+ let fd,first,last,buffer,start=0;
+ try{
+  const dir=fs.lstatSync(base),st=fs.lstatSync(file);
+  if(!dir.isDirectory()||dir.isSymbolicLink()||!st.isFile()||st.isSymbolicLink()||
+     st.size<1||st.size>64*1024*1024)return {};
+  // Bind the opened file to the pre-open lstat; never trust a swapped path.
+  fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0));
+  first=fs.fstatSync(fd);
+  if(!first.isFile()||first.nlink!==1||st.nlink!==1||
+     first.dev!==st.dev||first.ino!==st.ino||first.size!==st.size||
+     first.mtimeMs!==st.mtimeMs||first.ctimeMs!==st.ctimeMs)return {};
+  const length=Math.min(first.size,OPTIONAL_EVIDENCE_TAIL_BYTES);
+  start=first.size-length;buffer=Buffer.alloc(length);let used=0;
+  while(used<length){const n=fs.readSync(fd,buffer,used,length-used,start+used);if(n<=0)throw Error('INCOMPLETE_READ');used+=n;}
+  last=fs.fstatSync(fd);
+ }catch{return {}}
+ finally{if(fd!==undefined)try{fs.closeSync(fd);}catch{}}
+ if(!first||!last||last.nlink!==1||first.dev!==last.dev||
+    first.ino!==last.ino||first.size!==last.size||
+    first.mtimeMs!==last.mtimeMs||first.ctimeMs!==last.ctimeMs)return {};
+ let lines=buffer.toString('utf8').split('\n');
+ if(start>0)lines.shift();
+ if(lines.at(-1)==='')lines.pop();
+ if(lines.length>OPTIONAL_EVIDENCE_MAX_LINES)return {};
+ const routes={};
+ for(const raw of lines){
+  if(!raw||raw.length>262144)continue;
+  let event;try{event=JSON.parse(raw);}catch{continue;}
+  const at=Date.parse(event?.at??'');
+  const coreCycleId=coreCycleIdFromEnv({ZGMINI_CORE_CYCLE_ID:event?.coreCycleId});
+  if(!coreCycleId||event?.lane!=='core'||!Number.isFinite(at)||at>now||now-at>24*3600_000||
+     !Array.isArray(event.resourceAssessments)||event.resourceAssessments.length>2)continue;
+  for(const rawAssessment of event.resourceAssessments){
+   const assessment=safeResourceAssessment(rawAssessment);
+   if(assessment?.resource!=='OPTIONAL_UNAVAILABLE'||!Array.isArray(assessment.optionalUnavailableRoutes)||
+      (assessment.scope==='sec_earnings'&&event.job!=='earnings'))continue;
+   for(const route of assessment.optionalUnavailableRoutes){
+    if(typeof route?.host!=='string'||!/^[a-z0-9.-]{4,180}$/.test(route.host)||
+       typeof route.id!=='string'||!/^[a-f0-9]{32}$/.test(route.id))continue;
+    const key=route.host+':'+route.id,prior=routes[key];
+    if(!prior||prior.at<at)routes[key]={at,scope:assessment.scope,coreCycleId};
+   }
+  }
+ }
+ return routes;
+}
 function loadState(base,now=Date.now()){
  const state=read(path.join(base,'data-alert-state.json'),{version:2,active:{},pending:{},events:[]});
  state.pending??={};state.events??=[];
@@ -44,29 +99,49 @@ export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLoc
  const observations=[];
  if(log.status==='OBSERVED')for(const line of log.lines){
   let event;try{event=JSON.parse(line)}catch{continue;}
+  const coreCycleId=coreCycleIdFromEnv({ZGMINI_CORE_CYCLE_ID:event?.coreCycleId});
   for(const [host,routes] of Object.entries(safeCommunicationPaths(event?.communicationPaths))){
    for(const [id,row] of Object.entries(routes)){
     if(row.observedAt>now)continue;
     const outcome=classifyCommunication(row);
-    if(outcome!=='UNKNOWN')observations.push({host,id,row,outcome});
+    if(outcome!=='UNKNOWN')observations.push({host,id,row,outcome,coreCycleId});
    }
   }
  }
  observations.sort((a,b)=>a.row.observedAt-b.row.observedAt||Number(a.outcome==='FAILED')-Number(b.outcome==='FAILED'));
  let changed=false;const newlyActive=new Set();
- for(const {host,id,row,outcome} of observations){
+ for(const {host,id,row,outcome,coreCycleId} of observations){
   const key=host+':'+id,at=row.observedAt,previous=state.communicationSeen[key];
   if(previous&&(at<previous.at||at===previous.at&&(previous.outcome==='FAILED'||previous.outcome===outcome)))continue;
   state.communicationSeen[key]={at,outcome};
   if(outcome==='FAILED'){
    const detail=Object.entries(row.statuses).filter(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))).map(([code])=>code).join(', ');
    const old=state.active[key];
-   state.active[key]={label:host,since:old?.since??at,lastSeen:at,detail};
+   state.active[key]={label:host,since:old?.since??at,lastSeen:at,detail,coreCycleId};
    if(!old){state.events.push({key,at,status:'COMMUNICATION_FAILED'});newlyActive.add(key);changed=true;}
   }else if(state.active[key]){
    delete state.active[key];newlyActive.delete(key);
    state.events.push({key,at,status:'COMMUNICATION_RECOVERED'});changed=true;
   }
+ }
+ // A verified same-run optional-resource assessment can retire only the exact
+ // GET+host+path fingerprints it proves. Raw HTTP 404 receipts remain untouched.
+ // An older assessment, unverified assessment, or unrelated route cannot clear an alert.
+ const optionalRoutes=Object.keys(state.active).length?readVerifiedOptionalRoutes(base,now):{};
+ for(const [key,evidence] of Object.entries(optionalRoutes)){
+  const active=state.active[key],previous=state.communicationSeen[key];
+  // Only an active, exclusively HTTP 404 transport failure may be retired.
+  // A later 500/403/TIMEOUT (or mixed failures) must remain actionable.
+  if(!active||active.detail!=='404'||!active.coreCycleId||
+     active.coreCycleId!==evidence.coreCycleId)continue;
+  const lastSeen=Number.isSafeInteger(active.lastSeen)?active.lastSeen:previous?.at;
+  if(!Number.isSafeInteger(lastSeen)||evidence.at<lastSeen||
+     (previous&&previous.at>evidence.at))continue;
+  delete state.active[key];
+  newlyActive.delete(key);
+  state.communicationSeen[key]={at:evidence.at,outcome:'OPTIONAL_UNAVAILABLE'};
+  state.events.push({key,at:evidence.at,status:'OPTIONAL_UNAVAILABLE_VERIFIED',scope:evidence.scope});
+  changed=true;
  }
  writeState(base,state);
  let delivery=null;
