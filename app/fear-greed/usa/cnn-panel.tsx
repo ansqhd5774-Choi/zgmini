@@ -10,6 +10,8 @@ import { FearGreedCardShell } from "../../fear-greed-card-shell";
 import { PaidUsBreadthR2Panel } from "../../market-breadth-paid-r2-panel";
 import { MarketCardInsight } from "../../market-card-insight";
 import { MarketFearGreedChart } from "../../market-fear-greed-chart";
+import {useChartCalendarDay} from "../../../hooks/use-chart-calendar-day";
+import {etfMarketCalendarDisplayWindow} from "../../../lib/etf-market-calendar-display-r1.mjs";
 import {createChartInspectionStore,type ChartInspectionHandler,type ChartInspectionPoint} from "../../../components/chart-inspection-observer";
 import {marketInspectionDateIndex,inspectedMarketScores} from "../../../lib/us-market-inspection-r1.mjs";
 import {fearGreedStateColor} from '../../../lib/fear-greed-state-color.mjs';
@@ -505,10 +507,13 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
 }){
   const marketName=payload.market==='russell'?'러셀':payload.market==='dow'?'다우':'나스닥';
   const marketTitle=payload.market==='russell'?'RUSSELL 2000':payload.market==='dow'?'DOW JONES':'NASDAQ';
+  const displayDay=useChartCalendarDay();
+  const calendarWindow=useMemo(()=>etfMarketCalendarDisplayWindow(payload,displayDay??payload.observationDate,period),[payload,displayDay,period]);
   const end=Date.parse(payload.observationDate);
   const start=end-getMarketPeriodConfig(period).days*86400000;
   const data=useMemo(()=>payload.history.filter(point=>Date.parse(point.date)>=start&&Date.parse(point.date)<=end),[payload.history,start,end]);
-  const valid=data.flatMap(point=>typeof point.score==="number"?[{date:point.date,time:Date.parse(point.date),score:point.score}]:[]);
+  const displayData=calendarWindow?.points??data;
+  const valid=displayData.flatMap(point=>typeof point.score==="number"?[{date:point.date,time:Date.parse(point.date),score:point.score}]:[]);
   const axis=buildChartAxisTicks(valid,period);
   const stage=payload.score<25?"극단적 공포":payload.score<45?"공포":payload.score<=55?"중립":payload.score<=75?"탐욕":"극단적 탐욕";
   const prior=payload.history.at(-2)?.score;
@@ -520,7 +525,7 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
     if(Date.parse(point.date)>periodTarget)break;
     baseline=point.score;
   }
-  const periodDelta=baseline===null?null:payload.score-baseline;
+  const periodDelta=calendarWindow?calendarWindow.periodDelta:baseline===null?null:payload.score-baseline;
   return <FearGreedCardShell
     className="usa-target-card"
     layoutVariant="shared"
@@ -543,10 +548,13 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
           showIsolatedPoints
           showLatestPointTouchTooltip
           color={fearGreedStateColor(stage)}
-          data={data}
-          axisTicks={axis.ticks}
-          axisLabels={axis.labels}
-          latestPoint={valid.at(-1)??null}
+          data={displayData}
+          axisTicks={calendarWindow?.timeAxis.ticks??axis.ticks}
+          axisLabels={calendarWindow?.timeAxis.labels??axis.labels}
+          latestPoint={calendarWindow?calendarWindow.latestPoint:valid.at(-1)??null}
+          timeAxis={calendarWindow?.timeAxis}
+          retentionSegments={calendarWindow?.retentionSegments as import('../../market-fear-greed-chart').MarketRetentionSegment[]|undefined}
+          calendarAxisInspection={Boolean(calendarWindow)}
           instanceKey={payload.market+"-"+period}
           gradientId={`${payload.market}-fg-fill`}
           formatTooltipLabel={cnnUsMultiDayTooltipDate}
