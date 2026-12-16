@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildRelativeRanks,buildR2,evaluateForwardDiagnostics,validateSectorRotationR2FrozenSources} from '../scripts/pc-writer/sector-rotation-r2-frozen-validation-readonly.mjs';
+import {buildRelativeRanks,buildR2,compareEtfRelativeLeadershipToR3Change,evaluateForwardDiagnostics,validateSectorRotationR2FrozenSources} from '../scripts/pc-writer/sector-rotation-r2-frozen-validation-readonly.mjs';
 
 const tickers=['SPY','XLK','XLC','XLY','XLI','XLF','XLU','XLV','XLB','XLE','XLP','XLRE'];
 const dates=['2026-08-26','2026-08-27','2026-08-28','2026-08-31','2026-09-01'];
@@ -79,4 +79,21 @@ test('forward diagnostics separates current activity fit from future churn event
  assert.equal(result.scoreBands.lt40.n,0);
  assert.match(result.definitions.note,/not independent trials/);
  assert.equal(result.currentActivityCorrelation.currentTop3Turnover10,null);
+});
+
+test('ETF relative leadership parity is measured against R3 composite change without claiming fund flow',()=>{
+ const ids=['technology','communication','discretionary','industrials','financials','utilities','healthcare','materials','energy','staples','realEstate'];
+ const dates=['2026-10-01','2026-10-02'];
+ const values=Object.fromEntries(ids.map((id,i)=>[id,11-i]));
+ const prices=[{date:dates[1],valid:true,relativeReturns:values}];
+ const r3=[
+  {date:dates[0],scores:Object.fromEntries(ids.map(id=>[id,0]))},
+  {date:dates[1],scores:values}
+ ];
+ const result=compareEtfRelativeLeadershipToR3Change(dates,prices,r3);
+ assert.equal(result.all.n,1);
+ assert.ok(Math.abs(result.all.meanPearson-1)<1e-12);
+ assert.ok(Math.abs(result.all.meanSpearman-1)<1e-12);
+ assert.equal(result.all.top3OverlapPct,100);
+ assert.match(result.definition,/Not direct fund-flow measurement/);
 });
