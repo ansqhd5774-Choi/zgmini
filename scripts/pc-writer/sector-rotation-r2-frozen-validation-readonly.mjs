@@ -160,6 +160,10 @@ export function evaluateForwardDiagnostics(fixedDates,scoreRows,rankRows){
  for(let i=0;i<fixedDates.length-5;i++){
   const date=fixedDates[i],score=scores.get(date);
   if(score?.status!=='READY'||!finite(score.score))continue;
+  const prior3=scores.get(fixedDates[i-3]);
+  const prior5=scores.get(fixedDates[i-5]);
+  const scoreChange3=prior3?.status==='READY'&&finite(prior3.score)?score.score-prior3.score:null;
+  const scoreChange5=prior5?.status==='READY'&&finite(prior5.score)?score.score-prior5.score:null;
   const future=fixedDates.slice(i+1,i+6).map(d=>ranks.get(d));
   if(future.length!==5||future.some(x=>x?.valid!==true||!finite(x.top3Replacement)||typeof x.leader!=='string'))continue;
   const currentWindow=fixedDates.slice(Math.max(0,i-9),i+1).map(d=>ranks.get(d));
@@ -172,7 +176,7 @@ export function evaluateForwardDiagnostics(fixedDates,scoreRows,rankRows){
   const futureLeaderEntropy=entropyNormalized(future.map(x=>x.leader),5);
   const moderateEvent=futureTurnover>=33.3333&&uniqueLeaders>=3;
   const highChurnEvent=futureTurnover>=66.6667&&uniqueLeaders>=4;
-  samples.push({date,score:score.score,currentTurnover,currentLeaderEntropy,currentRankMovement,futureTurnover,futureLeaderEntropy,uniqueLeaders,moderateEvent,highChurnEvent});
+  samples.push({date,score:score.score,scoreChange3,scoreChange5,currentTurnover,currentLeaderEntropy,currentRankMovement,futureTurnover,futureLeaderEntropy,uniqueLeaders,moderateEvent,highChurnEvent});
  }
  const group=items=>({
   n:items.length,
@@ -187,6 +191,17 @@ export function evaluateForwardDiagnostics(fixedDates,scoreRows,rankRows){
  const high=samples.filter(x=>x.score>=70),low=samples.filter(x=>x.score<40);
  const top=samples.filter(x=>q80!==null&&x.score>=q80);
  const bottom=samples.filter(x=>q20!==null&&x.score<=q20);
+ const momentumBand=key=>{
+  const valid=samples.filter(x=>finite(x[key])).sort((a,b)=>a[key]-b[key]);
+  if(valid.length<5)return {n:valid.length,topQuintile:group([]),bottomQuintile:group([])};
+  const lowCut=valid[Math.floor((valid.length-1)*.2)][key];
+  const highCut=valid[Math.floor((valid.length-1)*.8)][key];
+  return {
+   n:valid.length,lowThreshold:lowCut,highThreshold:highCut,
+   topQuintile:group(valid.filter(x=>x[key]>=highCut)),
+   bottomQuintile:group(valid.filter(x=>x[key]<=lowCut)),
+  };
+ };
  return {
   sampleCount:samples.length,
   futureHorizonSessions:5,
@@ -205,6 +220,13 @@ export function evaluateForwardDiagnostics(fixedDates,scoreRows,rankRows){
    futureTop3Turnover:pearson(samples.map(x=>x.score),samples.map(x=>x.futureTurnover)),
    futureLeaderEntropy:pearson(samples.map(x=>x.score),samples.map(x=>x.futureLeaderEntropy)),
   },
+  scoreChangeCorrelation:{
+   delta3FutureTop3Turnover:pearson(samples.map(x=>x.scoreChange3),samples.map(x=>x.futureTurnover)),
+   delta3FutureLeaderEntropy:pearson(samples.map(x=>x.scoreChange3),samples.map(x=>x.futureLeaderEntropy)),
+   delta5FutureTop3Turnover:pearson(samples.map(x=>x.scoreChange5),samples.map(x=>x.futureTurnover)),
+   delta5FutureLeaderEntropy:pearson(samples.map(x=>x.scoreChange5),samples.map(x=>x.futureLeaderEntropy)),
+  },
+  momentumBands:{delta3:momentumBand('scoreChange3'),delta5:momentumBand('scoreChange5')},
   scoreBands:{ge70:group(high),lt40:group(low),topQuintile:{threshold:q80,...group(top)},bottomQuintile:{threshold:q20,...group(bottom)}},
  };
 }
