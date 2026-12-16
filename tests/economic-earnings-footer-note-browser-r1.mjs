@@ -96,7 +96,6 @@ try{
     }
    }
    assert.deepEqual(errors,[],route.name+' browser page errors');
-   records.push({route:route.name,kind:'live-production',...metrics});
    await page.screenshot({path:artifactDir+'/live-'+route.name+'-'+width+'.png',fullPage:true});
    console.log('PASS live production '+route.name+' '+width+'px '+JSON.stringify(metrics));
    await page.close();
