@@ -48,7 +48,6 @@ export function inspectR2MarketParquetFullHistory(base,{throughDate=DEFAULT_THRO
  const incomplete=dayCoverage.filter(x=>x.benchmarkCount!==SECTOR_FEAR_GREED_R3_BENCHMARKS.length);
  const ranked=buildRelativeRanks(maps,calendar,1);
  const scores=buildR2(ranked,{roll:10});
- const scoreMap=new Map(scores.map(x=>[x.date,x]));
  const ready=scores.filter(x=>x.status==='READY');
  const periodSummaries=WINDOWS.map(w=>({
   id:w.id,start:w.start,end:w.end,
