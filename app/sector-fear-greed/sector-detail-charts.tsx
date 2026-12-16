@@ -1,5 +1,7 @@
 'use client';
 import {type CSSProperties,useEffect,useMemo,useState} from 'react';
+import marketSelectorStyles from '../fear-greed/usa/market-selector.module.css';
+import {buildSectorRotationIndexR1} from '../../lib/market-score/sector-rotation-index-r1.mjs';
 import {CartesianGrid,Line,LineChart,ReferenceArea,ReferenceDot,ReferenceLine,ResponsiveContainer,Tooltip,XAxis,YAxis,usePlotArea,useXAxisScale,useYAxisScale} from 'recharts';
 import {SECTORS,type SectorId,type SectorSentimentPoint,type SectorSnapshotMeta} from '../../components/sector-sentiment-chart';
 import {extremaLeader,placeExtremaLabels} from '../../lib/chart-extrema.mjs';
@@ -88,6 +90,7 @@ export default function SectorDetailCharts(){
  const [failed,setFailed]=useState(false);
  const [compareDays,setCompareDays]=useState(90);
  const [comparisonPinned,setComparisonPinned]=useState(false);
+ const [rotationVisible,setRotationVisible]=useState(false);
  const [visible,setVisible]=useState<Set<SectorId>>(()=>new Set());
  useEffect(()=>{const controller=new AbortController();fetch('/api/sector-fear-greed',{cache:'no-store',signal:controller.signal}).then(async response=>{
   if(!response.ok)throw new Error('Unavailable');
@@ -97,11 +100,21 @@ export default function SectorDetailCharts(){
   if(!history.length)throw new Error('Unavailable');setVisible(new Set(rankedSectors(history).slice(0,1).map(sector=>sector.id)));setRows(history);setSnapshot(body);
  }).catch(()=>{if(!controller.signal.aborted)setFailed(true)});return()=>controller.abort();},[]);
  const sorted=useMemo(()=>rows?rankedSectors(rows):[],[rows]);
+ const rotationRows=useMemo(()=>{
+  if(!rows)return [];
+  const confirmedDate=snapshot?.confirmedObservationDate;
+  const provisionalDate=snapshot?.phase==='PROVISIONAL'?snapshot.provisional?.date:undefined;
+  const confirmedHistory=rows.filter(row=>(!confirmedDate||row.date<=confirmedDate)&&row.date!==provisionalDate);
+  return buildSectorRotationIndexR1(confirmedHistory,{sectorIds:SECTORS.map(({id})=>id)});
+ },[rows,snapshot]);
+ const rotationByDate=useMemo(()=>new Map(rotationRows.map(point=>[point.date,point.score] as const)),[rotationRows]);
+ const latestRotation=rotationRows.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score));
+ const latestRotationScore=typeof latestRotation?.score==='number'&&Number.isFinite(latestRotation.score)?latestRotation.score:null;
  if(!rows)return <p className="zg-sfg-state" role="status">{failed?'저장 데이터를 불러오지 못했습니다. 잠시 후 다시 방문해 주세요.':'저장 데이터를 불러오는 중입니다.'}</p>;
  const latest=rows[rows.length-1];
  const provisionalDate=snapshot?.phase==='PROVISIONAL'?snapshot.provisional?.date:undefined;
  const provisional=Boolean(provisionalDate&&latest.date===provisionalDate&&rows.length>1);
- const compareRows=periodRows(rows,compareDays).map((row,index,array)=>({...row,...Object.fromEntries(SECTORS.flatMap(({id})=>[[id+'__solid',provisional&&index===array.length-1?null:row[id]],[id+'__dash',provisional&&index>=array.length-2?row[id]:null]]))}));
+ const compareRows=periodRows(rows,compareDays).map((row,index,array)=>({...row,rotationScore:rotationByDate.get(row.date)??null,...Object.fromEntries(SECTORS.flatMap(({id})=>[[id+'__solid',provisional&&index===array.length-1?null:row[id]],[id+'__dash',provisional&&index>=array.length-2?row[id]:null]]))}));
  const soloId=visible.size===1?Array.from(visible)[0]:null;
  const soloPoints=soloId?periodRows(rows,compareDays).flatMap(row=>{
   const value=row[soloId];return typeof value==='number'?[{date:row.date,score:value}]:[];
@@ -127,12 +140,22 @@ export default function SectorDetailCharts(){
   </section>
   <div className="zg-sfg-lower">
    <section className="zg-sfg-comparison" aria-label="섹터별 심리 지수 비교">
-    <div className="zg-sfg-panel-head"><div><h2>섹터별 1년 심리 지수 비교</h2><p>선택한 섹터의 공포·탐욕 지수를 비교합니다.</p></div><PeriodButtons value={compareDays} onChange={days=>{setCompareDays(days);setComparisonPinned(false);}} items={PERIODS} label="섹터 비교 기간"/></div>
+    <div className="zg-sfg-panel-head">
+     <div><h2>섹터별 1년 심리 지수 비교</h2><p>선택한 섹터의 공포·탐욕 지수를 비교합니다.</p></div>
+     <div className={marketSelectorStyles.row+' zg-sfg-rotation-row'}>
+      <button type="button" className={marketSelectorStyles.tab} aria-pressed={rotationVisible} aria-label={`순환매 ${latestRotationScore===null?'점수 없음':latestRotationScore.toFixed(1)}점 차트 선 ${rotationVisible?'표시':'숨김'}`} disabled={latestRotationScore===null} onClick={()=>setRotationVisible(value=>!value)}>
+       <span className={marketSelectorStyles.dot} aria-hidden="true" style={{'--market-dot':'#f5d34f'} as CSSProperties}/>
+       <span className={marketSelectorStyles.label}><span data-market-label>순환매</span><span className={marketSelectorStyles.score} data-market-score><span>{latestRotationScore===null?'—':latestRotationScore.toFixed(1)}</span></span></span>
+      </button>
+     </div>
+     <PeriodButtons value={compareDays} onChange={days=>{setCompareDays(days);setComparisonPinned(false);}} items={PERIODS} label="섹터 비교 기간"/>
+    </div>
     <div className="zg-sfg-legend" role="group" aria-label="비교할 섹터 선택">{SECTORS.map(sector=>{const value=latest[sector.id],current=typeof value==='number'?value:null;return <button type="button" key={sector.id} aria-pressed={visible.has(sector.id)} onClick={()=>toggle(sector.id)} style={{'--zg-mobile-order':sorted.findIndex(item=>item.id===sector.id)} as CSSProperties}><i style={{background:COLORS[sector.id]}}/><span className="zg-sfg-legend-name">{nameOf(sector.id)}</span><strong className="zg-sfg-legend-score" style={{color:scoreColor(current)}}>{current===null?'—':current.toFixed(1)}</strong></button>;})}</div>
     <div className="zg-sfg-comparison-plot"><ResponsiveContainer width="100%" height="100%"><LineChart data={compareRows} margin={{top:8,right:10,bottom:0,left:0}} onMouseDown={()=>setComparisonPinned(true)} onMouseUp={()=>setComparisonPinned(false)} onMouseLeave={()=>setComparisonPinned(false)}>
      <Zones/><CartesianGrid stroke="#23485b" strokeDasharray="2 4" vertical={true}/>
      <XAxis dataKey="date" stroke="#a9bccd" fontSize={11} axisLine={false} tickLine={false} tickFormatter={date=>String(date).slice(5)} minTickGap={42}/><YAxis domain={[0,100]} ticks={[0,25,50,75,100]} interval={0} stroke="#a9bccd" axisLine={false} tickLine={false} fontSize={11} width={34}/><ReferenceLine y={50} stroke="#92a3b0" strokeDasharray="3 4"/>
      <Tooltip active={comparisonPinned||undefined} isAnimationActive={false} wrapperStyle={{pointerEvents:'none'}} content={({active:show,payload,label})=>!show||!payload?.length?null:<div className="zg-sfg-tooltip"><strong>{String(label)}</strong>{payload.filter(item=>typeof item.value==='number').map(item=><div key={String(item.dataKey)}><span style={{color:item.color}}>{item.name}</span><b>{Number(item.value).toFixed(1)}점</b></div>)}</div>}/>
+     <Line key="sector-rotation-overlay" dataKey="rotationScore" name="순환매" stroke="#f5d34f" hide={!rotationVisible||latestRotationScore===null} strokeWidth={2.3} dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>
      {SECTORS.map(sector=>provisional?[
       <Line key={sector.id} dataKey={sector.id+'__solid'} name={nameOf(sector.id)} stroke={COLORS[sector.id]} hide={!visible.has(sector.id)} strokeWidth={1.9} dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>,
       <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={nameOf(sector.id)} stroke={COLORS[sector.id]} hide={!visible.has(sector.id)} strokeWidth={1.9} strokeDasharray="4 4" dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>,
