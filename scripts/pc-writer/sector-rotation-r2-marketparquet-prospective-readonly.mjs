@@ -27,7 +27,7 @@ export function inspectR2MarketParquetProspective(base,{throughDate=DEFAULT_THRO
  const etfDates=paidDates(base,'etf_daily');
  const stockDates=paidDates(base,'stock_daily');
  const stockSet=new Set(stockDates),etfSet=new Set(etfDates);
- const paidPostLockDates=etfDates.filter(d=>d>DISCOVERY_END&&d<=throughDate);
+ const eligibilityStart=connection.sectorContinuationAfter>DISCOVERY_END?connection.sectorContinuationAfter:DISCOVERY_END;\n const paidPostLockDates=etfDates.filter(d=>d>eligibilityStart&&d<=throughDate);
  const completePaidPostLockDates=[];
  const paidCoverage=[];
  for(const date of paidPostLockDates){
@@ -56,14 +56,14 @@ export function inspectR2MarketParquetProspective(base,{throughDate=DEFAULT_THRO
  }
  const scores=buildR2(ranked,{roll:10});
  const scoreMap=new Map(scores.map(x=>[x.date,x]));
- const postLockCalendar=calendar.filter(d=>d>DISCOVERY_END&&d<=throughDate);
- const postLockScores=postLockCalendar.map(date=>scoreMap.get(date)).filter(x=>x?.status==='READY');
+ const postLockCalendar=firstPaid?calendar.filter(d=>d>=firstPaid&&d<=throughDate):[];
+ const paidPostLockSet=new Set(completePaidPostLockDates);\n const postLockScores=postLockCalendar.filter(date=>paidPostLockSet.has(date)).map(date=>scoreMap.get(date)).filter(x=>x?.status==='READY');
  const pre=postLockScores.filter(x=>x.date<='2026-10-01');
  const target=postLockScores.filter(x=>x.date>='2026-10-02'&&x.date<='2026-10-09');
  const post=postLockScores.filter(x=>x.date>='2026-10-12');
  const forward=evaluateForwardDiagnostics(postLockCalendar,scores,ranked);
  const sampleByDate=new Map(forward?[]:[]);
- const purePaidScoreRows=postLockScores.filter(x=>x.date>firstPaid&&x.date<=throughDate);
+ const purePaidScoreRows=postLockScores.filter(x=>x.date>=firstPaid&&x.date<=throughDate);
  const sourceBoundarySkipped=firstPaid?2:0;
  const dailyLatest=purePaidScoreRows.slice(-10).map(x=>({date:x.date,score:round(x.score)}));
  const iexFile=readJson(path.join(base,'local-sector-fear-greed-r1-iex-price-history.json'));
@@ -82,7 +82,7 @@ export function inspectR2MarketParquetProspective(base,{throughDate=DEFAULT_THRO
   mode:'LOCAL_STORED_ONLY_READ_ONLY',
   providerCalls:0,networkCalls:0,operationalWrites:0,dbWrites:0,d1Writes:0,publicationAllowed:false,
   methodology:{
-   discoveryEnd:DISCOVERY_END,throughDate,
+   discoveryEnd:DISCOVERY_END,eligibilityStart,throughDate,
    source:'R3 existing loader: IEX historical ETF prices + identified local corrections/incremental + paid MarketParquet stock/ETF daily projections',
    paidPriceMode:'SPLIT_ADJUSTED_DAILY_CLOSE',
    r2:'same R2-C formula: 1D relative returns, E10/T10/D10/P60, 10-session score window',
