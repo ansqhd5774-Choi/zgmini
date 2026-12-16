@@ -17,6 +17,12 @@ import {buildEarningsE1R4} from '../../lib/market-score/earnings-e1-r4.mjs';
 import {PUBLIC_DISPLAY_MAX_AGE_MS} from '../../worker/public-display-freshness.mjs';
 import {validMarketJobProviders} from './collection-events.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+export const CONSUMPTION_TRANSIENT_HTTP_FAILURE_THRESHOLD=4;
+const TRANSIENT_HTTP_STATUSES=new Set(['429','500','502','503','504','NETWORK_ERROR','TIMEOUT','ABORTED']);
+const positiveStatusEntries=statuses=>(statuses&&typeof statuses==='object'&&!Array.isArray(statuses))?Object.entries(statuses).filter(([,n])=>Number.isSafeInteger(n)&&n>0):[];
+const isOkStatus=code=>/^2\d\d$/.test(code)||code==='304';
+const isTransientStatuses=statuses=>{const e=positiveStatusEntries(statuses);return e.length>0&&e.some(([k])=>TRANSIENT_HTTP_STATUSES.has(k))&&e.every(([k])=>isOkStatus(k)||TRANSIENT_HTTP_STATUSES.has(k));};
+const isAllOkStatuses=statuses=>{const e=positiveStatusEntries(statuses);return e.length>0&&e.every(([k])=>isOkStatus(k));};
 const decode=x=>JSON.parse(x.startsWith('gzip:')?gunzipSync(Buffer.from(x.slice(5),'base64'),{maxOutputLength:32000000}).toString('utf8'):x);
 const stamp=x=>typeof x==='number'?x:Date.parse(x??'');
 function json(home,name){try{const f=path.join(home,name),s=fs.lstatSync(f);if(!s.isFile()||s.isSymbolicLink()||s.size>16000000)return null;const bytes=fs.readFileSync(f),after=fs.statSync(f);return s.size===after.size&&s.mtimeMs===after.mtimeMs?JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,'')):null;}catch{return null;}}
@@ -104,33 +110,46 @@ export async function readStoredProviderProofs(core,home,now=Date.now(),{events=
   const ttl=7*86400000;
   const unsuccessful=status=>!['COMPLETE','PARTIAL','SKIPPED','RUNNING'].includes(status);
   const failedHosts=new Set();
+  const transientCounts=new Map([['apps.bea.gov',0],['api.stlouisfed.org',0]]);
   const both=()=>{failedHosts.add('api.stlouisfed.org');failedHosts.add('apps.bea.gov');};
-  const failures=events.filter(e=>e.job==='consumption'&&stamp(e.at)>r.stored_at&&stamp(e.at)<=now&&unsuccessful(e.status));
+  const failures=events.filter(e=>e.job==='consumption'&&stamp(e.at)>r.stored_at&&stamp(e.at)<=now&&unsuccessful(e.status)).sort((a,b)=>stamp(a.at)-stamp(b.at));
   for(const e of failures){
-   // The shared collector preserves the first failed group. Other failures
-   // in the same run may be unknown, so only isolate a host if transport
-   // evidence identifies all failures and the other host was not attempted.
-   const m=/^R5_GROUP_(RELEASE|PCE|INCOME|EMPLOYMENTRATIO|PRIVATEEMPLOYMENT|WEEKLYEARNINGS|CPI|CONSUMERDEBTSERVICE|CONSUMERDELINQUENCY)_/.exec(e.reason??'');
+   // The shared collector preserves the first failed group. Isolate a host when
+   // the other host was unattempted OR had only HTTP 2xx/304 responses during a
+   // transient HTTP failure; apply a 4-run grace threshold before escalating.
+   const m=/^R5_GROUP_(RELEASE|PCE|INCOME|EMPLOYMENTRATIO|PRIVATEEMPLOYMENT|WEEKLYEARNINGS|CPI|CONSUMERDEBTSERVICE|CONSUMERDELINQUENCY)_(.+)$/.exec(e.reason??'');
    const host=m&&(['PCE','INCOME'].includes(m[1])?'apps.bea.gov':'api.stlouisfed.org');
    const other=host==='apps.bea.gov'?'api.stlouisfed.org':'apps.bea.gov';
    const scoped=Object.hasOwn(e,'jobStartedAt');
    const validScope=!scoped||(Number.isSafeInteger(e.jobStartedAt)&&e.jobStartedAt>0&&e.jobStartedAt<=stamp(e.at)&&validMarketJobProviders(e.jobProviders));
-   if(host&&validScope&&!((scoped?e.jobProviders:e.providers)?.[other]?.requests>0))failedHosts.add(host);else both();
+   const provMap=scoped?e.jobProviders:e.providers;
+   const hostProv=host?provMap?.[host]:null,otherProv=host?provMap?.[other]:null;
+   const hostTransient=m?.[2]==='PROVIDER_HTTP'&&hostProv?.requests>0&&isTransientStatuses(hostProv.statuses);
+   const otherUnattempted=!(otherProv?.requests>0);
+   const otherAllOk=otherProv?.requests>0&&isAllOkStatuses(otherProv.statuses);
+   if(host&&validScope&&(otherUnattempted||(hostTransient&&otherAllOk))){
+    if(hostTransient)transientCounts.set(host,(transientCounts.get(host)??0)+1);
+    else failedHosts.add(host);
+   }else both();
   }
+  for(const [h,count] of transientCounts)if(count>=CONSUMPTION_TRANSIENT_HTTP_FAILURE_THRESHOLD)failedHosts.add(h);
   if(job&&Number.isSafeInteger(job.finished_at)&&job.finished_at>r.stored_at&&job.finished_at<=now&&unsuccessful(job.status)&&
    !failures.some(e=>Object.hasOwn(e,'jobStartedAt')?e.jobStartedAt===job.finished_at&&stamp(e.at)>=e.jobStartedAt:Math.abs(stamp(e.at)-job.finished_at)<=60000))both();
   const groups=['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency'];
   if(sourceVersion==='CONSUMPTION_R5:'+hash(payload)&&payload.collectionEvidence?.version==='CONSUMPTION_R5_STAGE_V1'&&Number.isSafeInteger(r.stored_at)&&r.stored_at<=now&&Object.keys(at??{}).length===groups.length&&groups.every(k=>Number.isSafeInteger(at?.[k])&&at[k]>0&&at[k]<=r.stored_at&&r.stored_at-at[k]<86400000&&now-at[k]<=ttl)){
    const result=calculateConsumptionR65(b,{asOfDate:new Date(now).toISOString().slice(0,10)});
    const bea=['realPce','realGoods','realServices','realIncome','savingRate','population',...(b.categoryIds??[])];
-   if(!failedHosts.has('apps.bea.gov')&&bea.length>=22&&bea.every(k=>Array.isArray(b.series[k])&&b.series[k].length>=120&&b.series[k].every(x=>Number.isFinite(x.value))))add('apps.bea.gov','API','consumption',Math.min(at.pce,at.income),ttl);
-   if(!failedHosts.has('api.stlouisfed.org')&&result.status==='READY')add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),ttl);
+   const beaGrace=transientCounts.get('apps.bea.gov')??0;
+   const fredGrace=transientCounts.get('api.stlouisfed.org')??0;
+   const graceCode=(count,fallback)=>count>0?`TRANSIENT_HTTP_GRACE_${count}_OF_${CONSUMPTION_TRANSIENT_HTTP_FAILURE_THRESHOLD}`:fallback;
+   if(!failedHosts.has('apps.bea.gov')&&bea.length>=22&&bea.every(k=>Array.isArray(b.series[k])&&b.series[k].length>=120&&b.series[k].every(x=>Number.isFinite(x.value))))add('apps.bea.gov','API','consumption',Math.min(at.pce,at.income),ttl,'NORMAL',graceCode(beaGrace,'STORED_LINEAGE_VERIFIED'));
+   if(!failedHosts.has('api.stlouisfed.org')&&result.status==='READY')add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),ttl,'NORMAL',graceCode(fredGrace,'STORED_LINEAGE_VERIFIED'));
    else if(!failedHosts.has('api.stlouisfed.org')&&result.status==='PARTIAL'&&result.missingFactors?.length&&result.missingFactors.every(k=>['employment','payroll'].includes(k))&&
     b.series.realPce.at(-1)?.observationDate==='2026-10-01'&&['employmentRatio','cpi'].every(k=>b.series[k]?.some(x=>x.observationDate==='2025-10-01'&&x.value===null))&&
     ['employmentRatio','cpi','realPayroll'].every(k=>b.series[k]?.filter(x=>x.observationDate<='2026-10-01').every(x=>Number.isFinite(x.value)||(x.observationDate==='2025-10-01'&&x.value===null))))
     // Official shutdown non-publication is a verified source condition, not a
     // connection or collector fault. Keep calculation PARTIAL in its own data.
-    add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),ttl,'NORMAL','OFFICIAL_OCT2025_CPS_CPI_NOT_PUBLISHED');
+    add('api.stlouisfed.org','API','consumption',Math.min(...groups.map(k=>at[k])),ttl,'NORMAL',graceCode(fredGrace,'OFFICIAL_OCT2025_CPS_CPI_NOT_PUBLISHED'));
   }
  }catch{}
  // R6 BLS groups have release-scoped successful durable runs. A later SKIPPED
