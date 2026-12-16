@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {composeMarketCalendarWindows} from '../lib/multi-market-calendar-display-r1.mjs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const ms=d=>Date.parse(d+'T00:00:00Z');
+const axis={domain:[ms('2026-12-09'),ms('2026-12-16')],ticks:[ms('2026-12-09'),ms('2026-12-16')],labels:new Map()};
+test('per-market retention remains metadata and never fabricates an observed row',()=>{
+ const hold={from:{date:'2026-12-14',score:60},to:{date:'2026-12-16',score:60},sourceAt:ms('2026-12-14'),kind:'UNVERIFIED_RETAINED'};
+ const a={id:'nasdaq',window:{timeAxis:axis,points:[{date:'2026-12-14',score:60}],retentionSegments:[hold]}};
+ const b={id:'dow',window:{timeAxis:axis,points:[{date:'2026-12-14',score:45}],retentionSegments:[]}};
+ const r=composeMarketCalendarWindows([a,b]);
+ assert.ok(r);
+ assert.equal(r.rows.length,1);
+ assert.deepEqual(r.rows[0],{date:'2026-12-14',nasdaq:60,dow:45});
+ assert.deepEqual(r.retentionBySeries.nasdaq,[hold]);
+ assert.deepEqual(r.retentionBySeries.dow,[]);
+});
+test('ETF-only numeric render receives safe retention metadata without appending chart samples or new copy',()=>{
+ const panel=read('app/fear-greed/usa/cnn-panel.tsx');
+ const chart=read('components/sector-sentiment-chart.tsx');
+ assert.match(panel,/calendarRetentionBySeries=\{calendarComparison\?\.retentionBySeries\}/);
+ assert.match(chart,/const calendarMode=embeddedMarket&&calendarTimeAxis!==undefined/);
+ assert.match(chart,/calendarMode&&shownSeries\.flatMap\(item=>\(calendarRetentionBySeries\?\.\[item\.id\]\?\?\[\]\)\.map/);
+ assert.match(chart,/segment=\{\[\{x:Date\.parse\(segment\.from\.date\),y:segment\.from\.score\}/);
+ assert.match(chart,/strokeDasharray=\{segment\.kind==='VERIFIED_HOLD'\?undefined:'4 5'\}/);
+ assert.match(chart,/heldTail\?null:closest!==null/);
+ assert.match(chart,/connectNulls=\{embeddedMarket&&!calendarMode\}/);
+ assert.doesNotMatch(chart,/chartRows\.push\(/);
+ const added=chart.slice(chart.indexOf('calendarMode&&shownSeries.flatMap'),chart.indexOf('{heldRow&&<ReferenceLine x={calendarMode'));
+ assert.doesNotMatch(added,/<(?:span|p|button|label|small)\b/);
+});
