@@ -230,10 +230,11 @@ export function prospectiveWalkForward(samples,key){
  }
  return phases;
 }
-export async function compareRotationActivityWindows(basePath,{activityOnly=false}={}){
+export async function compareRotationActivityWindows(basePath,{activityOnly=false,historyStart=HISTORY_START}={}){
  let stage='VALIDATE_INPUT';
  try{
  if(typeof basePath!=='string'||!basePath)fail('R2362_MARKETPARQUET_BASE_PATH_INVALID');
+ if(!validDate(historyStart))fail('R2362_HISTORY_START_INVALID');
  stage='RESOLVE_LOCAL_PATHS';
  const root=fs.realpathSync(basePath);
  const rawDir=safeJoin(root,'marketparquet-r165');
@@ -247,7 +248,7 @@ export async function compareRotationActivityWindows(basePath,{activityOnly=fals
  stage='DECODE_AUDITED_PARQUET_FILES';
  for(const name of auditFiles){
   const date=name.slice('etf_daily_'.length,-'.audit.json'.length);
-  if(!validDate(date)||date<HISTORY_START)continue;
+  if(!validDate(date)||date<historyStart)continue;
   const audit=JSON.parse(fs.readFileSync(path.join(auditDir,name),'utf8'));
   if(!isValidMarketParquetAuditMetadata(date,audit)||audit.complete!==true)continue;
   allDates.push(date);
@@ -298,7 +299,7 @@ export async function compareRotationActivityWindows(basePath,{activityOnly=fals
    const scored=rows.map(x=>({...x,score:w[0]*(normalization==='attainable'?Math.min(100,x.E*Math.log(11)/maxEntropy):x.E)+w[1]*x.T+w[2]*x.D+w[3]*x.P}));
    const period=(from,to)=>{const a=scored.filter(x=>x.date>=from&&x.date<=to);return {n:a.length,mean:meanPrivate(a.map(x=>x.score))};};
    const before=period('2026-09-21','2026-10-01'),target=period('2026-10-02','2026-10-09'),after=period('2026-10-12','2026-10-23');
-   candidates.push({roll,normalization,weightIndex:index,weights:w,before,target,after,full:period('2026-05-01','2026-12-15'),daily:scored.map(x=>({date:x.date,score:x.score,E:x.E,T:x.T,D:x.D,P:x.P}))});
+   candidates.push({roll,normalization,weightIndex:index,weights:w,before,target,after,full:period(historyStart,'9999-12-31'),daily:scored.map(x=>({date:x.date,score:x.score,E:x.E,T:x.T,D:x.D,P:x.P}))});
   }
  }
  }
