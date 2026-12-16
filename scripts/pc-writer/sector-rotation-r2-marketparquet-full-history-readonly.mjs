@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {paidDates,readPaidProjection} from './marketparquet-paid-store.mjs';
 import {SECTOR_FEAR_GREED_R3_BENCHMARKS} from '../../lib/market-score/sector-fear-greed-r3-rolling.mjs';
@@ -25,6 +26,103 @@ function summarizeScores(rows){
   meanD10:round(mean(rows.map(x=>x.D))),
   meanP60:round(mean(rows.map(x=>x.P))),
   daily:rows.map(x=>({date:x.date,score:round(x.score)})),
+ };
+}
+
+const R2_PROSPECTIVE_LOCK_CONTRACT=Object.freeze({
+ schema:'ZGMINI_R2362_R2C_PROSPECTIVE_LOCK_V1',
+ formula:{
+  version:'R2-C-MARKETPARQUET-1D-RELATIVE-LEADERSHIP',
+  rankLookbackSessions:1,
+  rollingWindowSessions:10,
+  components:{E10:0.4,T10:0.3,D10:0.2,P60:0.1},
+  p60ReferenceSessions:60,
+  delta3Sessions:3,
+  delta5Sessions:5,
+  thresholdQuantiles:{lower:0.2,upper:0.8},
+  quantileMethod:'sorted[Math.floor((n-1)*q)]',
+ },
+ futureEvent:{
+  horizonSessions:5,
+  id:'HIGH_CHURN',
+  meanDailyTop3ReplacementAtLeast:66.6667,
+  distinctDailyTopRankLeadersAtLeast:4,
+ },
+ outcomePolicy:{
+  priceSource:'MarketParquet paid etf_daily, split-adjusted daily close',
+  requiredTickers:['SPY','XLK','XLC','XLY','XLI','XLF','XLU','XLV','XLB','XLE','XLP','XLRE'],
+  noInterpolation:true,
+  incompleteSessionInvalidatesDailyReturn:true,
+  noRetuningAfterLock:true,
+ },
+});
+const sha256=value=>createHash('sha256').update(typeof value==='string'?value:JSON.stringify(value)).digest('hex');
+const quantileThreshold=values=>{
+ const ordered=values.slice().sort((a,b)=>a-b);
+ if(ordered.length!==60)return null;
+ return {
+  n:ordered.length,
+  lower20:ordered[Math.floor((ordered.length-1)*0.2)],
+  upper80:ordered[Math.floor((ordered.length-1)*0.8)],
+  min:ordered[0],max:ordered.at(-1),
+ };
+};
+export function buildR2ProspectiveLock(readyScores,{calendar=[],throughDate=null}={}){
+ if(!Array.isArray(readyScores)||readyScores.length<66)throw Error('R2362_PROSPECTIVE_LOCK_HISTORY_SHORT');
+ const dates=calendar.length?calendar:readyScores.map(x=>x.date);
+ const dateIndex=new Map(dates.map((d,i)=>[d,i]));
+ const scoreIndex=new Map(readyScores.map((x,i)=>[x.date,i]));
+ const signal=readyScores.at(-1);
+ if(throughDate&&signal.date>throughDate)throw Error('R2362_PROSPECTIVE_LOCK_SIGNAL_AFTER_CUTOFF');
+ const signalCalendarIndex=dateIndex.get(signal.date);
+ if(!Number.isInteger(signalCalendarIndex))throw Error('R2362_PROSPECTIVE_LOCK_SIGNAL_DATE_MISSING');
+ const deltaAt=(row,window)=>{
+  const idx=scoreIndex.get(row.date);
+  if(!Number.isInteger(idx)||idx<window)return null;
+  const prior=readyScores[idx-window];
+  const previousCalendarIndex=dateIndex.get(prior.date);
+  if(previousCalendarIndex!==signalCalendarIndex-(readyScores.length-1-idx)-window)return null;
+  return row.score-prior.score;
+ };
+ const historyRows=readyScores.slice(-61,-1);
+ if(historyRows.length!==60)throw Error('R2362_PROSPECTIVE_LOCK_HISTORY_60_REQUIRED');
+ const priorDelta3=historyRows.map(row=>deltaAt(row,3));
+ const priorDelta5=historyRows.map(row=>deltaAt(row,5));
+ if(priorDelta3.some(x=>!finite(x))||priorDelta5.some(x=>!finite(x)))throw Error('R2362_PROSPECTIVE_LOCK_HISTORY_GAP');
+ const threshold3=quantileThreshold(priorDelta3),threshold5=quantileThreshold(priorDelta5);
+ const delta3=deltaAt(signal,3),delta5=deltaAt(signal,5);
+ if(!threshold3||!threshold5||!finite(signal.score)||!finite(delta3)||!finite(delta5))throw Error('R2362_PROSPECTIVE_LOCK_SIGNAL_INVALID');
+ const signalIndex=scoreIndex.get(signal.date);
+ const futureDates=dates.slice(signalCalendarIndex+1,signalCalendarIndex+6);
+ const formulaHash=sha256(R2_PROSPECTIVE_LOCK_CONTRACT);
+ const lockedSnapshot={
+  signalDate:signal.date,
+  signalScore:round(signal.score),
+  components:{E10:round(signal.E),T10:round(signal.T),D10:round(signal.D),P60:round(signal.P)},
+  delta3:round(delta3),delta5:round(delta5),
+  historical60:{
+   firstDate:historyRows[0].date,lastDate:historyRows.at(-1).date,
+   delta3Thresholds:threshold3,delta5Thresholds:threshold5,
+  },
+  signals:{
+   delta3Upper20:delta3>=threshold3.upper80,
+   delta3Lower20:delta3<=threshold3.lower20,
+   delta5Upper20:delta5>=threshold5.upper80,
+   delta5Lower20:delta5<=threshold5.lower20,
+  },
+  nextFiveExpectedCalendarDates:futureDates,
+  futureOutcomeObservationsAvailable:0,
+  outcomeStatus:'WAITING_FOR_FIVE_POST_LOCK_SESSIONS',
+ };
+ const snapshotHash=sha256({contractHash:formulaHash,lockedSnapshot});
+ return {
+  status:'FROZEN_WAITING_FUTURE_5D',
+  contract:R2_PROSPECTIVE_LOCK_CONTRACT,
+  contractHash:formulaHash,
+  snapshotHash,
+  lockedSnapshot,
+  noRetuning:true,
+  probabilityCalibrated:false,
  };
 }
 
@@ -56,6 +154,7 @@ export function inspectR2MarketParquetFullHistory(base,{throughDate=DEFAULT_THRO
  const targetDaily=ready.filter(x=>x.date>='2026-10-02'&&x.date<='2026-10-09')
   .map(x=>({date:x.date,score:round(x.score),E:round(x.E),T:round(x.T),D:round(x.D),P:round(x.P)}));
  const forwardAll=evaluateForwardDiagnostics(calendar,scores,ranked);
+ const prospectiveLock=buildR2ProspectiveLock(ready,{calendar,throughDate});
  const postDiscoveryDates=calendar.filter(d=>d>DISCOVERY_END);
  const forwardPostDiscovery=evaluateForwardDiagnostics(postDiscoveryDates,scores,ranked);
  const postDiscoveryScores=ready.filter(x=>x.date>DISCOVERY_END);
@@ -89,6 +188,16 @@ export function inspectR2MarketParquetFullHistory(base,{throughDate=DEFAULT_THRO
   coverageSummary:[summary],
   periodSummary:periodSummaries,
   targetDaily,
+  prospectiveLock,
+  prospectiveLockSummary:[{
+   signalDate:prospectiveLock.lockedSnapshot.signalDate,
+   signalScore:prospectiveLock.lockedSnapshot.signalScore,
+   delta3:prospectiveLock.lockedSnapshot.delta3,
+   delta5:prospectiveLock.lockedSnapshot.delta5,
+   delta3Upper20:prospectiveLock.lockedSnapshot.signals.delta3Upper20,
+   delta5Upper20:prospectiveLock.lockedSnapshot.signals.delta5Upper20,
+   futureOutcomeObservationsAvailable:prospectiveLock.lockedSnapshot.futureOutcomeObservationsAvailable,
+  }],
   forwardFullSummary:[{
    sampleCount:forwardAll.sampleCount,
    highChurnBaseRate:round(forwardAll.eventBaseRates.highChurnEventRate),
