@@ -898,3 +898,10 @@ This does not yet establish that Parquet file hashes match the audit metadata or
 Controller #7941 completed the research but its array-only check contract failed on five object pointers. The original FAIL is preserved. #7942 was blocked by invalid camelCase check IDs; no execution occurred. Corrected successor #7943 officially returned RESEARCH_COMPLETED, 10/10 checks PASS, private delivery DELIVERED, operationalWrites=0, publicationAllowed=false. Source f4e68ece561a1b23e04c04d6ec8f6a53df46f1a8; private blob b302c7162ce150f018a5173462fd63dda442b7be independently retrieved and matched. No original price calculation was repeated.
 
 The research result establishes coverage and execution integrity, not predictive validity. The frozen five-session prospective checkpoint remains pending. No formula promotion, UI change, or deployment is authorized by this receipt.
+
+
+## Activity window and blend research — 2026-12-17
+
+#7944 completed PASS 2/2, 40 combinations, 108 derived daily scores each, audited MarketParquet only. Seven-session attainable entropy candidate weights E/T/D/P = 60/20/15/5. Target mean 78.6109, preceding 67.9145, following 66.3241. Five-session candidate is more volatile (6.1475 daily absolute change vs 4.7353); ten-session candidate is smoother (3.2362). Exploratory preference: seven sessions, not a production selection.
+
+Retained-score causal blend: 70% absolute activity plus 30% midrank percentile against previous up to 60 scores, minimum 40. On 68 eligible dates, target 80.5984, preceding 64.3105, following 59.9269. Same discovery episode used for candidate comparison; no independent confirmation of superiority. Missing history returns N/A. Research implementation ba3cc3f439224cfae91f1e9e14eaad032f809ec7; tests 97765e0649165bb97e8690b3a08d4b7e6eeb5ac5. Frozen prospective checkpoint unchanged. No production formula, UI, API, DB or deployment change.
