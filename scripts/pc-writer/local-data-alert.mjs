@@ -119,7 +119,9 @@ export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLoc
  const optionalRoutes=Object.keys(state.active).length?readVerifiedOptionalRoutes(base,now):{};
  for(const [key,evidence] of Object.entries(optionalRoutes)){
   const active=state.active[key],previous=state.communicationSeen[key];
-  if(!active)continue;
+  // Only an active, exclusively HTTP 404 transport failure may be retired.
+  // A later 500/403/TIMEOUT (or mixed failures) must remain actionable.
+  if(!active||active.detail!=='404')continue;
   const lastSeen=Number.isSafeInteger(active.lastSeen)?active.lastSeen:previous?.at;
   if(!Number.isSafeInteger(lastSeen)||evidence.at<lastSeen||
      (previous&&previous.at>evidence.at))continue;
