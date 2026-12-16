@@ -119,7 +119,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
   ?buildSectorRotationIndexR1(rotationHistory,{sectorIds:SECTORS.map(({id})=>id)})
   :[];
  const latestRotation=rotationRows.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score));
- const rotationByDate=new Map(rotationRows.map(point=>[point.date,point.score]));
+ const rotationByDate=new Map(rotationRows.map(point=>[point.date,point.score] as const));
  const rotationEnabled=autoStored&&!themePicker;
  const firstProvisional=datedRows.findIndex(row=>row.provisional===true||row.date===provisionalDate);
  // Theme-only override: one calendar day can be confirmed for one ETF pair
