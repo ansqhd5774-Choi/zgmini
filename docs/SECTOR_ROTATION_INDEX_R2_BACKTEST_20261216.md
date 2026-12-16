@@ -300,3 +300,33 @@ The frozen local validation was dispatched through the already-installed indepen
 - At dispatch, the request was created and open; the Controller result comment had not yet arrived. Do not resubmit the same requestId/body. Recover its original receipt/result first.
 
 The research source SHA is pinned at dispatch; this later documentation commit does not change the request's executable source.
+
+
+## #7852 failure analysis and corrective policy — 2026-12-17
+
+The original Controller request #7852 was not a PC/controller outage. It returned `RESEARCH_FUNCTION_FAILED`. Root causes were separated into two request/validator defects:
+
+1. **Argument-shape mismatch:** the exported function signature is `validateSectorRotationR2FrozenSources(fixedPath, iexPath)`, but #7852 passed one object containing `fixedPath` and `iexPath`. The research runner invokes the export using positional argument spreading, so the first parameter received the object and the second was undefined. Correct request form is two direct positional `$dataPath` arguments:
+   `args:[{"$dataPath":"pc-writer/local-sector-fear-greed-r21332-full-252-historical-validation.json"},{"$dataPath":"pc-writer/local-sector-fear-greed-r1-iex-price-history.json"}]`.
+   #7852 remains the original failed record and must not be replayed or edited into a second execution.
+
+2. **One missing expected price session:** 2026-08-27 is present in the frozen 252-session R3 date series but absent from the complete intersection of all 12 IEX close series. The validator previously required every frozen date to be present and aborted with `R2362_PRICE_FIXED_DATE_GAP:1:2026-08-27`. This was overly strict for a read-only historical comparison, but silently bridging the gap would corrupt daily return semantics.
+
+### Adopted missing-price policy (no imputation)
+- Never interpolate, forward-fill, backfill, or convert a two-session return into a one-session return.
+- Retain the frozen R3 trading calendar and create the calculation calendar from the union of all observed benchmark/sector price dates plus all frozen R3 dates. This preserves incomplete expected sessions even if only one of the 12 price series is missing.
+- A relative-return ranking is `N/A` when the current date or the required lookback endpoint lacks any of the 12 prices.
+- The first following one-day observation is also `N/A` if its immediately preceding frozen trading session was missing.
+- Top-three turnover / rank movement are not calculated across invalid rows.
+- A 5/10/15-session R2 window is `N/A` whenever its required daily ranks or intervening turnover/movement are incomplete. Scores resume only after a complete uninterrupted window is available.
+- Multi-session total returns may use valid start/end prices across an intermediate missing session, but the gap remains explicitly represented in the calendar, and daily turnover is not fabricated across that gap.
+- The output records the exact missing fixed dates, invalid-row counts, and the `NO_INTERPOLATION_OR_FORWARD_FILL` policy. The R3 fixed values themselves remain intact; only price-derived R2 observations/windows are marked N/A.
+
+### Code corrections
+- Preserve the two-position export signature.
+- Added an import-safe module guard so unit tests can import exported pure functions without running the standalone local-file entrypoint.
+- Exposed `buildRelativeRanks` and `buildR2` for focused regression tests.
+- Relaxed the all-date intersection minimum from 252 to 100 observations; exact per-date coverage and no-gap calculation rules are enforced separately.
+- Added regression tests for positional arity, missing-current-date, missing-lookback-date, invalid rolling windows and multi-session endpoint handling.
+
+This policy preserves data provenance and avoids invented prices. It can reduce available R2 observation counts and must be reported rather than concealed.
