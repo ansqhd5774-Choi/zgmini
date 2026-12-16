@@ -631,3 +631,64 @@ Pooled across the interlaced streams: upper signal 35/81 = 43.21%, lower signal 
 4. The 2026-10-02 to 2026-10-09 high score result is source-specific; the later R3 composite-change proxy does not reproduce it, and daily ETF/R3 leadership agreement declined during the target.
 5. The defensible product semantics, if separately approved, are an activity descriptor for ETF relative leadership churn. The user's requested future likelihood/rotation-ending interpretation is not yet supported by a robust out-of-sample model.
 6. Do not change R1, UI, API, labels, bands, or deploy. Continue seeking a genuinely independent calendar-year or later point-in-time ETF/fund-flow holdout before reconsidering a probability model.
+
+
+## Post-lock temporal holdout using Yahoo Finance adjusted closes — 2026-12-17
+
+A live Yahoo Finance Spark retrieval was run on 2026-12-17 for SPY and all 11 Select Sector SPDR ETFs, using the adjusted-close series. This is a different vendor data extract from the local IEX file; it is not independent of the underlying market itself. It provides a post-discovery temporal holdout that the stored IEX file did not contain.
+
+Source:
+`https://query1.finance.yahoo.com/v7/finance/spark?symbols=SPY,XLK,XLC,XLY,XLI,XLF,XU,XLV,XLB,XLE,XLP,XLRE&range=1y&interval=1d`
+(Actual symbol list used: SPY, XLK, XLC, XLY, XLI, XLF, XLU, XLV, XLB, XLE, XLP, XLRE.)
+- 12 synchronized series, 250 common sessions, 2025-12-16 through 2026-12-16.
+- 46 common post-lock sessions after the 2026-10-09 cutoff, 2026-10-12 through 2026-12-16.
+- Daily adjusted closes; relative return = sector adjusted-close return minus SPY adjusted-close return.
+- Same frozen R2-C definition and weights: 0.40 E10 + 0.30 T10 + 0.20 D10 + 0.10 P60.
+- No weights, thresholds, windows, or event definitions were retuned using post-lock outcomes.
+
+### Cross-provider reproduction of the October target episode
+
+| Window | Sessions | Mean R2-C |
+|---|---:|---:|
+| 2026-09-21 to 2026-10-01 | 9 | 56.85 |
+| 2026-10-02 to 2026-10-09 | 6 | 68.06 |
+| 2026-10-12 to 2026-10-23 | 10 | 64.29 |
+
+The Yahoo adjusted-close reconstruction reproduces the target episode's higher activity score versus the preceding window. Its six target-day scores were:
+- 10/02 63.24
+- 10/05 64.89
+- 10/06 70.61
+- 10/07 70.86
+- 10/08 70.52
+- 10/09 68.26
+
+The following 10/12–10/23 interval was lower than the target average, but it was not uniformly quiet; it includes a subsequent 10/22 rebound to 70.84. Therefore this alone does not establish a clean rotation-ending signal.
+
+### Post-lock forward test
+
+Prospective sample: 40 dates, 2026-10-12 through 2026-12-08, each with five subsequent sessions available through 2026-12-16.
+
+Predeclared high-churn event:
+next-five-session mean daily Top3 replacement >=66.6667% AND at least four distinct daily #1 sector leaders.
+
+- Holdout event base rate: 37.5%.
+- R2-C level vs. future Top3 turnover: r=0.062.
+- 3-session R2-C change vs. future Top3 turnover: r=-0.171.
+- 5-session R2-C change vs. future Top3 turnover: r=-0.206.
+- R2-C level vs. current 10-session leader entropy: r=0.372.
+- R2-C level vs. current 10-session Top3 turnover: r=0.158.
+
+For a strictly frozen-threshold comparison, the 20th/80th percentile cutoffs were derived only from pre-cutoff observations through 2026-10-09:
+- R2-C level q20=53.94, q80=66.64. Holdout upper group n=7, high-churn event rate 42.9%; lower group n=1 (too small).
+- Delta3 q20=-5.01, q80=5.42. Holdout upper group n=6, event rate 16.7%; lower group n=9, event rate 44.4%.
+- Delta5 q20=-6.24, q80=7.12. Holdout upper group n=2, event rate 50.0%; lower group n=4, event rate 25.0% (both too small).
+
+### Holdout decision
+
+1. **R2-C level:** The cross-provider reconstruction reproduces the October 2–9 high-activity episode and is still positively related to current leader entropy. However, the small holdout upper/lower groups do not demonstrate useful future discrimination. Keep it as a descriptive current ETF relative-leadership activity measure only.
+2. **Delta3:** The post-lock holdout reverses the earlier exploratory direction: high acceleration was associated with a lower subsequent high-churn rate (16.7%) than low acceleration (44.4%), with small samples. Reject it as a forecast/setup signal.
+3. **Delta5:** Too few high/low observations and no useful correlation. Reject.
+4. Do not label R2-C as a future rotation probability or an impending-end probability. Do not show a fixed 0–100 probability scale.
+5. No production UI, API, R1 formula, deployment, or PC source file was modified.
+
+This is a vendor-separated price-data reconstruction and a short temporal holdout (46 post-lock sessions), not a second independent market universe or a full independent calendar-year validation. Direct fund-flow data would still be required to claim actual capital rotation.
