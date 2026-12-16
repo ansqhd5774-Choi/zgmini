@@ -22,10 +22,10 @@ test('unchanged sector ranks produce a zero rotation index',()=>{
  assert.deepEqual(result[0],{date:dateAt(21),score:0,rankMovement:0,leadershipReplacement:0});
 });
 
-test('complete rank reversal produces the maximum 100 rotation index',()=>{
+test('complete rank reversal uses the documented 11x10 rank-movement denominator',()=>{
  const history=[...Array.from({length:20},(_,i)=>row(i+1,descending())),row(21,reversed())];
  const result=buildSectorRotationIndexR1(history,{sectorIds:ids});
- assert.deepEqual(result[0],{date:dateAt(21),score:100,rankMovement:100,leadershipReplacement:100});
+ assert.deepEqual(result[0],{date:dateAt(21),score:77.3,rankMovement:54.5,leadershipReplacement:100});
 });
 
 test('top-three replacement contributes to the score when other ranks move less',()=>{
@@ -51,6 +51,25 @@ test('duplicate dates and invalid configurations fail closed',()=>{
  assert.deepEqual(buildSectorRotationIndexR1([...history,history.at(-1)],{sectorIds:ids}),[]);
  assert.deepEqual(buildSectorRotationIndexR1(history,{sectorIds:ids,lookback:0}),[]);
  assert.deepEqual(buildSectorRotationIndexR1(history,{sectorIds:['only-one']}),[]);
+});
+
+test('252 complete daily observations produce 232 valid 20-session rotation points',()=>{
+ const history=Array.from({length:252},(_,day)=>{
+  const values=ids.map((_,index)=>(day*7+index*(13+(day%9)))%101);
+  return row(day+1,values);
+ });
+ const result=buildSectorRotationIndexR1(history,{sectorIds:ids});
+ assert.equal(result.length,232);
+ assert.equal(result[0].date,dateAt(21));
+ assert.equal(result.at(-1).date,dateAt(252));
+ assert.ok(result.every(point=>typeof point.score==='number'&&point.score>=0&&point.score<=100));
+});
+
+test('invalid calendar dates are excluded rather than normalized into a different day',()=>{
+ const history=[...Array.from({length:20},(_,i)=>row(i+1,descending())),row(21,descending()),{...row(22,descending()),date:'2026-02-31'}];
+ const result=buildSectorRotationIndexR1(history,{sectorIds:ids});
+ assert.equal(result.length,1);
+ assert.equal(result[0].date,dateAt(21));
 });
 
 test('the default lookback remains twenty observations',()=>{
