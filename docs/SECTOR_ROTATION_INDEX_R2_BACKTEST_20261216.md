@@ -156,3 +156,35 @@ Before selecting R2 weights or modifying production:
 - No production code, R1 calculation, page UI, public API, D1, PC writer or deployment changed.
 - No new PR was created for an unvalidated formula.
 - Research-only branch and this report document the observed result.
+
+## Existing ZGMINI research history reviewed (do not repeat or misapply)
+
+Library records show that prior R2.13 research already tested several adjacent feature families. These studies were about adding a sixth fear/greed axis, not the same target as this rotation index, so their scores are not directly transferable. They are still important evidence against reusing an unvalidated label or bypassing established validation gates.
+
+### R2.13.35 directional validation
+- Existing candidate direction was defined as a higher greed score having negative forward-return / deeper-drawdown association.
+- Across 132 raw/smoothed sector time-series cells, only 19 were stronger-negative and 113 weaker-negative.
+- This was diagnostic only; no candidate, weight, or production formula was selected.
+
+### R2.13.37–R2.13.39 candidate/leadership checks
+- R2.13.37 maxLottery orthogonalized against tailBalance: 5D/20D/60D partial-IC signs and three contiguous folds were not consistently negative; no selection.
+- R2.13.38 speculativeLeadership and speculativeVolume were tested against the existing five raw axes. Neither satisfied all six horizon/metric cells or all period folds; no selection.
+- R2.13.39 speculativeLeadership persistence showed return and drawdown directions mixed across horizons. It remained diagnostic only.
+
+### R2.13.42–R2.13.55 internal-correlation work
+- The only locally ready extra feature was internalCorrelationShock (20D average pairwise within-sector stock correlation minus 60D average, inverted percentile).
+- R2.13.42: only candidate READY 252; 5D/20D/60D return IC had the opposite sign to the intended downside direction, while drawdown had the desired sign.
+- R2.13.45 pre-discovery holdout: common pre-discovery dates = 0, so no independent historical holdout could be claimed.
+- R2.13.52: HAC/Newey-West, exact 21-session block sign-flip, purged contiguous folds, and Holm correction yielded drawdownStrongCells=0/3, returnStrongCells=0/3, ROBUSTNESS_INCONCLUSIVE.
+- R2.13.55 kept it only as downside-risk research, rejected it as a general sixth axis, and left production weight 0.
+- These results are not a rotation-index validation; do not use them as proof either for or against the R2 hypotheses.
+
+### Original R3 252-day artifact availability
+- Historical runtime logs confirm a local-only file existed on the user's PC: local-sector-fear-greed-r21332-full-252-historical-validation.json, 1,020,554 bytes, 252 observations from 2025-10-09 to 2026-10-09, with all 11 sectors.
+- The logs identify its location as the local PC writer directory, not as a Library attachment. A full Library search/list did not find the JSON artifact itself; only its runtime logs and related text reports were discoverable here.
+- Consequently, the separate daily five-axis arrays and frozen 2026-10-09 score snapshot have not been directly recalculated in this chat. The live public 2026-12-15 API history and Yahoo ETF price/volume series were used for the numerical experiments above.
+- Do not claim those current public histories are identical to the historical 2026-10-09 frozen artifact.
+
+## Research decision
+
+R2 remains unselected. No weights or thresholds are promoted, and no PR is opened for formula code. The existing R1 calculation, UI, API and overlay remain unchanged. The next analytically valid step is to compare the frozen local 2026-10-09 artifact against the live public history and inspect the daily five-axis component traces around 2026-10-02 through 2026-10-09. The source file itself is not currently available in the Library; its existence is evidenced only by the dated local runtime logs.
