@@ -4,7 +4,7 @@ function index(rows){
  if(!Array.isArray(rows))throw Error('INVALID');
  const m=new Map();
  for(const r of rows){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(r?.snapshot_key??'')||m.has(r.snapshot_key)||typeof r.body!=='string'||!Number.isSafeInteger(r.stored_at)||r.stored_at<=0)throw Error('INVALID');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(r?.snapshot_key??'')||m.has(r.snapshot_key)||typeof r.body!=='string'||Buffer.byteLength(r.body,'utf8')>750000||!Number.isSafeInteger(r.stored_at)||r.stored_at<=0)throw Error('INVALID');
   const b=JSON.parse(r.body), seen=new Set();
   if(b?.version!=='CNN_OBSERVED_ARCHIVE_R1'||b.date!==r.snapshot_key||!Array.isArray(b.observations)||!b.observations.length||b.observations.length>1500||Object.keys(b).some(k=>!['version','date','observations'].includes(k)))throw Error('INVALID');
   for(const p of b.observations){
@@ -37,11 +37,11 @@ function compare(local,remote,stable){
  const PAGE_SQL="SELECT snapshot_key,body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key='fear-greed-observed' AND snapshot_key>? ORDER BY snapshot_key LIMIT ?";
  async function readPages(query,{size=100,maxPages=100}={}){
   if(!Number.isSafeInteger(size)||size<1||size>100||!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>100)throw Error('LIMIT');
-  let cursor='';const all=[];
+  let cursor='',bytes=0;const all=[];
   for(let i=0;i<maxPages;i++){
    const rows=await query(PAGE_SQL,[cursor,size]);
    if(!Array.isArray(rows)||rows.length>size)throw Error('SHAPE');
-   for(const r of rows){if(typeof r?.snapshot_key!=='string'||r.snapshot_key<=cursor)throw Error('ORDER');cursor=r.snapshot_key;all.push(r);}
+   for(const r of rows){if(typeof r?.snapshot_key!=='string'||r.snapshot_key<=cursor)throw Error('ORDER');if(typeof r.body!=='string')throw Error('SHAPE');bytes+=Buffer.byteLength(r.body,'utf8');if(bytes>64*1024*1024)throw Error('BYTE_LIMIT');cursor=r.snapshot_key;all.push(r);}
    if(rows.length<size){index(all);return all;}
   }
   throw Error('INCOMPLETE');
@@ -61,5 +61,5 @@ function compare(local,remote,stable){
   return {...result,evidenceScope:'OBSERVED_ARCHIVE_TWO_SAMPLE_NOT_ATOMIC',providerCalls:0,d1Writes:0,operationalWrites:0};
  }
 
-const inspectPages=(local,remote)=>inspect(()=>readPages(local,{size:100}),()=>readPages(remote,{size:100}));
+const inspectPages=(local,remote)=>inspect(()=>readPages(local,{size:5}),()=>readPages(remote,{size:5}));
 export {index,compare,inspect,PAGE_SQL,readPages,d1ReadAdapter,verifyArchive};
