@@ -343,8 +343,22 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
  const leadershipParity=compareEtfRelativeLeadershipToR3Change(fixedDates,canonicalRows,r3);
  const forwardDiagnostics=evaluateForwardDiagnostics(calculationDates,canonicalR2,canonicalRows);
  const combined=fixedDates.map(date=>({date,...(scoreMap.get(date)??{}),...(r3.find(x=>x.date===date)??{})}));
+ const seriesCoverage=Object.fromEntries(BENCHMARKS.map(ticker=>{
+  const dates=[...maps[ticker].keys()].sort();
+  const post=dates.filter(d=>d>'2026-10-09');
+  return [ticker,{count:dates.length,first:dates[0]??null,last:dates.at(-1)??null,postLockCount:post.length,firstPostLock:post[0]??null,lastPostLock:post.at(-1)??null}];
+ }));
+ const postLockCommonDates=common.filter(d=>d>'2026-10-09');
+ const iexFileStat=fs.statSync(iexPath);
+ const priceSourceMetadata={
+  fileName:IEX_FILE,fileMtime:iexFileStat.mtime.toISOString(),
+  version:iex.version??null,methodologyVersion:iex.methodologyVersion??null,
+  generatedAt:iex.generatedAt??null,source:iex.source??null,feed:iex.feed??null,
+  series:seriesCoverage,postLockCommonDates,
+  postLockCommonSessionCount:postLockCommonDates.length,
+ };
  const result={
-  version:'ZGMINI-SECTOR-ROTATION-R2-FROZEN-VALIDATION-R2',
+  version:'ZGMINI-SECTOR-ROTATION-R2-FROZEN-VALIDATION-R3',
   status:'READ_ONLY_VALIDATION_COMPLETE',
   generatedAt:new Date().toISOString(),
   mode:'LOCAL_STORED_FILES_ONLY',
@@ -382,6 +396,14 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
    lt40SampleCount:forwardDiagnostics.scoreBands.lt40.n,
   }],
   lookbackSensitivity:sensitivity,
+  priceSourceMetadata,
+  prospectiveCoverageSummary:[{
+   fileMtime:iexFileStat.mtime.toISOString(),
+   latestCommonDate:common.at(-1)??null,
+   postLockCommonSessionCount:postLockCommonDates.length,
+   firstPostLockCommonDate:postLockCommonDates[0]??null,
+   lastPostLockCommonDate:postLockCommonDates.at(-1)??null,
+  }],
   priceHistoryCoverage:{
    calendarDates:calculationDates.length,firstDate:calculationDates[0],lastDate:calculationDates.at(-1),
    completeCommonDates:common.length,firstCommonDate:common[0],lastCommonDate:common.at(-1),
