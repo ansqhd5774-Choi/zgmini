@@ -20,7 +20,7 @@ test('all five multi-day periods anchor to KST current display calendar day, not
 test('no unknown or future archive data becomes an observation, zero remains valid',()=>{
  const w=compositeSummaryCalendarWindow('2026-12-16',7);
  const input=[
-  {label:'2026-12-09',value:0},
+  {label:'2026-12-10',value:0},
   {label:'2026-12-12T12:30:00.000Z',value:57},
   {label:'2026-12-16T06:30:00.000Z',value:64},
   {label:'2026-12-16T15:00:00.000Z',value:88},
