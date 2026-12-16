@@ -369,6 +369,7 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
   targetDaily,
   r3TargetDaily:r3.filter(x=>x.date>='2026-10-02'&&x.date<='2026-10-09').map(x=>({date:x.date,mean:round(x.mean),dispersion:round(x.dispersion),top3Replacement:round(x.top3Replacement)})),
   leadershipParity,
+  leadershipParitySummary:['all','preceding','target','following'].map(period=>({period,...leadershipParity[period]})),
   forwardDiagnostics,
   forwardSummary:[{
    sampleCount:forwardDiagnostics.sampleCount,
