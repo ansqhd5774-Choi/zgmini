@@ -537,3 +537,68 @@ test('CNN archive validates later local days before publishing any earlier day',
  await assert.rejects(()=>publishCnnObservedArchive(local,remote,'core',{maxDaysPerRun:1}),/CNN_ARCHIVE_LOCAL_INVALID/);
  assert.equal(calls,0);
 });
+
+// #2060: successful preservation is an accepted no-write result only after
+// the archive was verified; a race with unknown write outcome remains partial.
+test('CNN minute accepts a verified newer D1 current row with exact stored archive',async()=>{
+ const f=minutePublicationFixture();
+ const newer={body:JSON.stringify(verified(new Date(f.t+60000).toISOString(),18.1)),stored_at:f.t+60000};
+ f.rows.set(f.date,{body:f.archive.body,stored_at:f.archive.stored_at});
+ f.rows.set('current',newer);
+ const result=await publishCnnMinute(f.local,f.remote,'core');
+ assert.equal(result.status,'VERIFIED');
+ assert.equal(result.outcome,'REMOTE_NEWER_PRESERVED');
+ assert.equal(result.archive.status,'VERIFIED');
+ assert.deepEqual(result.current,{status:'REMOTE_NEWER_PRESERVED',storedAt:newer.stored_at,writes:0});
+ assert.deepEqual(f.writes,[]);
+ assert.deepEqual(f.rows.get('current'),newer);
+});
+
+test('CNN minute preserves a newer current but refuses archive backlog success',async()=>{
+ const f=minutePublicationFixture();
+ const newer={body:JSON.stringify(verified(new Date(f.t+60000).toISOString(),18.1)),stored_at:f.t+60000};
+ f.rows.set('current',newer);
+ const originalPrepare=f.local.prepare.bind(f.local);
+ const manyDays=Array.from({length:25},(_,i)=>{
+  const date=new Date(Date.UTC(2026,9,1+i)).toISOString().slice(0,10);
+  const at=Date.parse(date+'T20:00:00.000Z');
+  return {snapshot_key:date,stored_at:at,
+   body:JSON.stringify(mergeCnnArchivedDay(null,date,[point(date+'T20:00:00.000Z',17.9)],at).body)};
+ });
+ f.local.prepare=sql=>sql.includes('ORDER BY snapshot_key ASC')?{
+  bind:()=>({all:async()=>({results:manyDays})})
+ }:originalPrepare(sql);
+ const result=await publishCnnMinute(f.local,f.remote,'core');
+ assert.equal(result.archive.status,'BACKLOG');
+ assert.equal(result.archive.deferredDays,1);
+ assert.equal(result.current.status,'REMOTE_NEWER_PRESERVED');
+ assert.equal(result.status,'PARTIAL');
+ assert.equal(result.outcome,'UNVERIFIED');
+ assert.deepEqual(f.rows.get('current'),newer);
+ assert(!f.writes.includes('current'));
+});
+
+test('CNN minute never accepts a newer malformed D1 current as preservation',async()=>{
+ const f=minutePublicationFixture();
+ f.rows.set(f.date,{body:f.archive.body,stored_at:f.archive.stored_at});
+ const invalid={body:JSON.stringify({...verified(new Date(f.t+60000).toISOString(),18.1),score:101}),stored_at:f.t+60000};
+ f.rows.set('current',invalid);
+ await assert.rejects(()=>publishCnnMinute(f.local,f.remote,'core'),/CNN_CURRENT_REMOTE_NEWER_INVALID/);
+ assert.deepEqual(f.writes,[]);
+ assert.deepEqual(f.rows.get('current'),invalid);
+});
+
+test('CNN minute keeps an unknown post-CAS write outcome partial even if remote wins',async()=>{
+ const f=minutePublicationFixture();
+ f.rows.set(f.date,{body:f.archive.body,stored_at:f.archive.stored_at});
+ const newer={body:JSON.stringify(verified(new Date(f.t+60000).toISOString(),18.1)),stored_at:f.t+60000};
+ const request=f.remote.request.bind(f.remote);
+ f.remote.request=async(...args)=>{f.rows.set('current',newer);return request(...args)};
+ const result=await publishCnnMinute(f.local,f.remote,'core');
+ assert.equal(result.archive.status,'VERIFIED');
+ assert.equal(result.current.status,'REMOTE_NEWER_PRESERVED');
+ assert.equal(result.current.writes,null);
+ assert.equal(result.status,'PARTIAL');
+ assert.equal(result.outcome,'UNVERIFIED');
+ assert.deepEqual(f.writes,[]);
+});
