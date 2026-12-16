@@ -11,6 +11,7 @@ import {assessFedResource,safeResourceAssessment} from '../lib/collection-resour
 const url='https://apps.bea.gov/api/data?key=fixture-private',other='https://api.stlouisfed.org/fred/series/observations';
 const key=u=>{const x=providerEndpointFingerprint(u);return x.host+':'+x.id};
 const time=1800000000000;
+const coreCycleId='123e4567-e89b-42d3-a456-426614174000';
 function fixture(){
  const base=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-comm-only-'));
  let now=time,warnings=0;
@@ -24,7 +25,7 @@ function fixture(){
    return {status:x};
   },{now:()=>at});
   for(const x of results){if(x instanceof Error)await assert.rejects(observer.fetch(u),e=>e===x);else assert.equal((await observer.fetch(u)).status,x);}
-  appendProviderEndpointEvent(base,{at:new Date(at).toISOString(),communicationPaths:observer.paths});
+  appendProviderEndpointEvent(base,{at:new Date(at).toISOString(),coreCycleId,communicationPaths:observer.paths});
  };
  return {base,refresh,state,record,notify,setNow(value){now=value;},get warnings(){return warnings},close(){fs.rmSync(base,{recursive:true,force:true});}};
 }
@@ -123,7 +124,7 @@ test('verified same-run optional Fed 404 clears only its exact route fingerprint
   assert.equal(Object.keys(f.state().active).length,3);
   const assessment=verifiedFedOptionalAssessment();
   assert.deepEqual(assessment.optionalUnavailableRoutes.map(x=>x.id).sort(),[key(jan).split(':')[1],key(feb).split(':')[1]].sort());
-  appendCollectionEvent(f.base,{at:new Date(time+3600_000).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[assessment]});
+  appendCollectionEvent(f.base,{coreCycleId,at:new Date(time+3600_000).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[assessment]});
   f.setNow(time+3600_000);f.refresh();
   assert.equal(Object.keys(f.state().active).length,1);
   assert(f.state().active[key(unrelated)]);
@@ -139,11 +140,11 @@ test('old or unverified optional assessments never clear a newer 404',async()=>{
  const f=fixture();try{
   const jan='https://www.federalreserve.gov/newsevents/2027-january.htm?view=calendar';
   const assessment=verifiedFedOptionalAssessment();
-  appendCollectionEvent(f.base,{at:new Date(time).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[assessment]});
+  appendCollectionEvent(f.base,{coreCycleId,at:new Date(time).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[assessment]});
   f.setNow(time+10);await f.record(jan,[404]);f.refresh();
   assert(f.state().active[key(jan)]);
   const unverified={...assessment,resource:'UNVERIFIED'};
-  appendCollectionEvent(f.base,{at:new Date(time+20).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[unverified]});
+  appendCollectionEvent(f.base,{coreCycleId,at:new Date(time+20).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[unverified]});
   f.setNow(time+20);f.refresh();
   assert(f.state().active[key(jan)]);
  }finally{f.close();}
@@ -159,7 +160,7 @@ test('optional 404 evidence cannot retire hard or mixed HTTP transport failures'
    assert(current,`active HTTP ${statuses.join(',')} alert must exist`);
    assert.notEqual(current.detail,'404');
    const assessment=verifiedFedOptionalAssessment();
-   appendCollectionEvent(f.base,{at:new Date(time+3600_000).toISOString(),lane:'core',
+   appendCollectionEvent(f.base,{coreCycleId,at:new Date(time+3600_000).toISOString(),lane:'core',
     status:'COMPLETE',resourceAssessments:[assessment]});
    f.setNow(time+3600_000);f.refresh();
    assert(f.state().active[key(jan)],`HTTP ${statuses.join(',')} must survive optional 404 evidence`);
@@ -174,7 +175,7 @@ test('optional evidence reader refuses a multiply linked ledger without clearing
   const jan='https://www.federalreserve.gov/newsevents/2027-january.htm?view=calendar';
   await f.record(jan,[404]);f.refresh();
   const at=time+3600_000;
-  appendCollectionEvent(f.base,{at:new Date(at).toISOString(),lane:'core',
+  appendCollectionEvent(f.base,{coreCycleId,at:new Date(at).toISOString(),lane:'core',
    status:'COMPLETE',resourceAssessments:[verifiedFedOptionalAssessment()]});
   const ledger=path.join(f.base,'collection-events.jsonl');
   const alias=path.join(f.base,'collection-events-hardlink-fixture.jsonl');
@@ -184,5 +185,22 @@ test('optional evidence reader refuses a multiply linked ledger without clearing
   fs.unlinkSync(alias);
   f.refresh();
   assert(!f.state().active[key(jan)],'single-link stable exact 404 evidence remains accepted');
+ }finally{f.close();}
+});
+
+test('matching route with different Core cycle cannot suppress a 404 alert',async()=>{
+ const f=fixture();try{
+  const jan='https://www.federalreserve.gov/newsevents/2027-january.htm?view=calendar';
+  await f.record(jan,[404]);f.refresh();
+  const assessment=verifiedFedOptionalAssessment();
+  const at=time+3600_000;
+  appendCollectionEvent(f.base,{coreCycleId:'123e4567-e89b-42d3-a456-426614174001',
+   at:new Date(at).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[assessment]});
+  f.setNow(at);f.refresh();
+  assert(f.state().active[key(jan)],'cross-cycle assessment must not clear 404');
+  appendCollectionEvent(f.base,{coreCycleId,at:new Date(at+1).toISOString(),
+   lane:'core',status:'COMPLETE',resourceAssessments:[assessment]});
+  f.setNow(at+1);f.refresh();
+  assert(!f.state().active[key(jan)],'same-cycle bounded evidence is accepted');
  }finally{f.close();}
 });
