@@ -230,7 +230,7 @@ export function prospectiveWalkForward(samples,key){
  }
  return phases;
 }
-export async function compareRotationActivityWindows(basePath){
+export async function compareRotationActivityWindows(basePath,{activityOnly=false}={}){
  let stage='VALIDATE_INPUT';
  try{
  if(typeof basePath!=='string'||!basePath)fail('R2362_MARKETPARQUET_BASE_PATH_INVALID');
@@ -286,14 +286,15 @@ export async function compareRotationActivityWindows(basePath){
  const rankRows=buildRelativeRanks(maps,dates,1);
  stage='COMPARE_ACTIVITY_WINDOWS';
  const weights=[[.4,.3,.2,.1],[.5,.25,.15,.1],[.6,.2,.15,.05],[.45,.35,.15,.05]];
- const windows=[5,7,10,15,20];
+ const windows=activityOnly?[7]:[5,7,10,15,20];
  const candidates=[];
  for(const roll of windows){
   const rows=buildR2(rankRows,{roll}).filter(x=>x.status==='READY');
-  for(const normalization of ['fixed11','attainable']){
+  for(const normalization of (activityOnly?['attainable']:['fixed11','attainable'])){
   const counts=Array.from({length:Math.min(roll,11)},(_,i)=>Math.floor(roll/Math.min(roll,11))+(i<roll%Math.min(roll,11)?1:0));
   const maxEntropy=-counts.reduce((sum,n)=>sum+(n/roll)*Math.log(n/roll),0);
   for(const [index,w] of weights.entries()){
+   if(activityOnly&&index!==2)continue;
    const scored=rows.map(x=>({...x,score:w[0]*(normalization==='attainable'?Math.min(100,x.E*Math.log(11)/maxEntropy):x.E)+w[1]*x.T+w[2]*x.D+w[3]*x.P}));
    const period=(from,to)=>{const a=scored.filter(x=>x.date>=from&&x.date<=to);return {n:a.length,mean:meanPrivate(a.map(x=>x.score))};};
    const before=period('2026-09-21','2026-10-01'),target=period('2026-10-02','2026-10-09'),after=period('2026-10-12','2026-10-23');
