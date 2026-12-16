@@ -74,3 +74,6 @@ for(const [name,a,b,stable,expected] of [
   const result=await verifyArchive({localQuery:fixtureQuery([row()]),d1Client:{query:async()=>{throw Error('private failure');}},core:'fixture'});
   assert.equal(result.status,'UNKNOWN');assert.equal(JSON.stringify(result).includes('private failure'),false);
  });
+
+test('2060 rejects oversized individual body',()=>{const r={...row(),body:' '.repeat(750001)};assert.equal(compare([r],[r],true).status,'INVALID');});
+test('2060 rejects aggregate byte budget',async()=>{let n=0;const body=' '.repeat(749999);await assert.rejects(readPages(async()=>Array.from({length:5},()=>({snapshot_key:String(++n).padStart(8,'0'),body,stored_at:100})),{size:5}),/BYTE_LIMIT/);});
