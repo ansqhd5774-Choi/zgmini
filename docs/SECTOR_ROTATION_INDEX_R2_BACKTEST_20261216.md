@@ -389,3 +389,48 @@ The R3 composite top-three daily replacement was 0%, 0%, 0%, 33.3333%, 33.3333%,
 - Unit regression tests were added in PR #2374; Node.js CI and CodeQL were still running when this note was written. Source Secret Scan had passed.
 - The following-window comparison (10/12–10/23) requires a later dated frozen source or another approved point-in-time snapshot; it must not be backfilled from a present-day history and treated as the 2026-10-09 freeze.
 - R2-C is still an activity-state candidate, not a probability and not a production-selected formula. R1/UI/API remain unchanged.
+
+
+## Full frozen-history current-state vs. forward-event diagnostics — completed #7862
+
+The full 252-session frozen PC source was recalculated with an import-safe current-state vs. forward metric separation.
+- Controller request: [#7862](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7862)
+- Request ID: `pc-r2362-r2c-current-vs-forward-20261217-04`
+- Source SHA: `ed1fa69f4c27fde51caeb166c35da12fafa7f4d0`
+- Result: PASS, five response checks; operational writes=0; publication disallowed.
+- Private result: `ansqhd5774-Choi/zgmini-private-results/research/7862/eeab806912f9ecacaecee10676ee8281d5378a7459615769a4daaf08607da365.json`.
+
+### Current activity fit
+
+Across 221 valid chronological samples after requiring a complete ten-session current window and five future sessions:
+- R2-C vs. current ten-session Top3 turnover: Pearson r = 0.665.
+- R2-C vs. current ten-session leader entropy: r = 0.719.
+- R2-C vs. current ten-session rank movement: r = 0.504.
+
+This supports describing R2-C as a **current rotation activity / leadership-churn measure**.
+
+### Future five-session prediction
+
+Provisional forward events:
+- Moderate: next five-session mean Top3 replacement >=33.3333 and at least three distinct #1 leaders.
+- High churn: next five-session mean Top3 replacement >=66.6667 and at least four distinct #1 leaders.
+
+Observed results across 221 samples:
+- Moderate event base rate: 97.74% (too common to discriminate).
+- High-churn event base rate: 42.08%.
+- R2-C score vs. future Top3 turnover: r = 0.026.
+- R2-C score vs. future five-session leader entropy: r = -0.066.
+- Score >=70: n=11; high-churn rate 27.27%, below the 42.08% base rate.
+- Top quintile (score >=67.19): n=45; high-churn rate 35.56%.
+- Bottom quintile (score <=56.01): n=45; high-churn rate 40.00%.
+- Scores below 40: n=0.
+
+Therefore R2-C does not provide a reliable signal that future rotation will begin. High current activity does not imply a higher next-five-session event rate. The current score distribution also does not support the original fixed 0–20/20–40/40–60/60–80/80–100 labels; empirical regime thresholds need separate normalization and validation.
+
+### Final research classification
+
+- **Supported (provisional):** R2-C is a descriptive current-activity index for daily relative sector leadership churn, and the frozen 2026-10-02 to 2026-10-09 interval scores above the preceding 2026-09-21 to 2026-10-01 interval.
+- **Not supported:** R2-C as a probability or leading indicator of future sector rotation. Do not use “순환매 발생 확률” or imply that low score predicts the end of an imminent rotation.
+- **Still unresolved:** frozen source ends on 2026-10-09, so no following-period parity check can be done from that source. A later, independently frozen point-in-time source is needed to test the post-event decline.
+- **Product implications:** the correct next design is to separate (1) current rotation activity and (2) future rotation setup/likelihood into distinct outputs. The latter needs a different predeclared event and walk-forward evidence; do not force it into the current R2-C.
+- No production score, bands, API, UI or R1 calculation selected or changed.
