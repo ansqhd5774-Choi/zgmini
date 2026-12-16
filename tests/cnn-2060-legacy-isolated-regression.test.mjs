@@ -28,7 +28,7 @@ function fixture({dayCount=1}={}){
  const remote={
   async query(db,sql,params){
    assert.equal(db,'core');
-   if(sql.includes('SELECT snapshot_key,')
+   if(sql.includes('SELECT snapshot_key,'))
     return {results:[...rows].filter(([key])=>key!=='current').map(([snapshot_key,row])=>({snapshot_key,body:row.body,stored_at:row.stored_at}))};
    const key=params[0]==='fear-greed'?'current':params[1];
    return {results:rows.has(key)?[rows.get(key)]:[]};
