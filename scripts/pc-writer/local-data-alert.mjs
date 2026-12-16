@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process';
 import {save} from './d1.mjs';
 import {readProviderEndpointEvents,safeCommunicationPaths} from './provider-endpoint-fingerprint.mjs';
 import {safeResourceAssessment} from '../../lib/collection-resource-assessment.mjs';
+import {coreCycleIdFromEnv} from './core-cycle-id.mjs';
 import {MARKET_COLLECTION_JOBS} from '../../worker/market-collection-jobs.mjs';
 
 const names={macro:'거시경제',macroCredit:'거시 신용',credit:'채권·신용',rates:'금리',supply:'공급',fundFlows:'자금흐름',bisDsr:'부채상환',bisTc:'부채 규모',earnings:'기업실적',consumption:'소비',breadth:'시장 폭',inflation:'물가',employment:'고용',growth:'경기',korea:'한국 시장','fear-greed':'미국 공포·탐욕','market-data':'경제 지표','core-pce':'근원 PCE',publication:'시장 점수 게시',collection:'자료 수집'};
@@ -45,7 +46,8 @@ function readVerifiedOptionalRoutes(base,now){
   if(!raw||raw.length>262144)continue;
   let event;try{event=JSON.parse(raw);}catch{continue;}
   const at=Date.parse(event?.at??'');
-  if(event?.lane!=='core'||!Number.isFinite(at)||at>now||now-at>24*3600_000||
+  const coreCycleId=coreCycleIdFromEnv({ZGMINI_CORE_CYCLE_ID:event?.coreCycleId});
+  if(!coreCycleId||event?.lane!=='core'||!Number.isFinite(at)||at>now||now-at>24*3600_000||
      !Array.isArray(event.resourceAssessments)||event.resourceAssessments.length>2)continue;
   for(const rawAssessment of event.resourceAssessments){
    const assessment=safeResourceAssessment(rawAssessment);
@@ -55,7 +57,7 @@ function readVerifiedOptionalRoutes(base,now){
     if(typeof route?.host!=='string'||!/^[a-z0-9.-]{4,180}$/.test(route.host)||
        typeof route.id!=='string'||!/^[a-f0-9]{32}$/.test(route.id))continue;
     const key=route.host+':'+route.id,prior=routes[key];
-    if(!prior||prior.at<at)routes[key]={at,scope:assessment.scope};
+    if(!prior||prior.at<at)routes[key]={at,scope:assessment.scope,coreCycleId};
    }
   }
  }
@@ -96,24 +98,25 @@ export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLoc
  const observations=[];
  if(log.status==='OBSERVED')for(const line of log.lines){
   let event;try{event=JSON.parse(line)}catch{continue;}
+  const coreCycleId=coreCycleIdFromEnv({ZGMINI_CORE_CYCLE_ID:event?.coreCycleId});
   for(const [host,routes] of Object.entries(safeCommunicationPaths(event?.communicationPaths))){
    for(const [id,row] of Object.entries(routes)){
     if(row.observedAt>now)continue;
     const outcome=classifyCommunication(row);
-    if(outcome!=='UNKNOWN')observations.push({host,id,row,outcome});
+    if(outcome!=='UNKNOWN')observations.push({host,id,row,outcome,coreCycleId});
    }
   }
  }
  observations.sort((a,b)=>a.row.observedAt-b.row.observedAt||Number(a.outcome==='FAILED')-Number(b.outcome==='FAILED'));
  let changed=false;const newlyActive=new Set();
- for(const {host,id,row,outcome} of observations){
+ for(const {host,id,row,outcome,coreCycleId} of observations){
   const key=host+':'+id,at=row.observedAt,previous=state.communicationSeen[key];
   if(previous&&(at<previous.at||at===previous.at&&(previous.outcome==='FAILED'||previous.outcome===outcome)))continue;
   state.communicationSeen[key]={at,outcome};
   if(outcome==='FAILED'){
    const detail=Object.entries(row.statuses).filter(([code,n])=>n>0&&(/^[45][0-9]{2}$/.test(code)||['NETWORK_ERROR','TIMEOUT'].includes(code))).map(([code])=>code).join(', ');
    const old=state.active[key];
-   state.active[key]={label:host,since:old?.since??at,lastSeen:at,detail};
+   state.active[key]={label:host,since:old?.since??at,lastSeen:at,detail,coreCycleId};
    if(!old){state.events.push({key,at,status:'COMMUNICATION_FAILED'});newlyActive.add(key);changed=true;}
   }else if(state.active[key]){
    delete state.active[key];newlyActive.delete(key);
@@ -128,7 +131,8 @@ export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLoc
   const active=state.active[key],previous=state.communicationSeen[key];
   // Only an active, exclusively HTTP 404 transport failure may be retired.
   // A later 500/403/TIMEOUT (or mixed failures) must remain actionable.
-  if(!active||active.detail!=='404')continue;
+  if(!active||active.detail!=='404'||!active.coreCycleId||
+     active.coreCycleId!==evidence.coreCycleId)continue;
   const lastSeen=Number.isSafeInteger(active.lastSeen)?active.lastSeen:previous?.at;
   if(!Number.isSafeInteger(lastSeen)||evidence.at<lastSeen||
      (previous&&previous.at>evidence.at))continue;
