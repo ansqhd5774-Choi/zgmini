@@ -101,4 +101,5 @@ try{
    await page.close();
   }
  }
-\n}finally{await browser.close();}
+
+}finally{await browser.close();}
