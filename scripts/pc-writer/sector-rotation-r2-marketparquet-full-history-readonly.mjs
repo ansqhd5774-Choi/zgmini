@@ -79,9 +79,12 @@ export function buildR2ProspectiveLock(readyScores,{calendar=[],throughDate=null
  const deltaAt=(row,window)=>{
   const idx=scoreIndex.get(row.date);
   if(!Number.isInteger(idx)||idx<window)return null;
+  const rowCalendarIndex=dateIndex.get(row.date);
+  const expectedRowCalendarIndex=signalCalendarIndex-(readyScores.length-1-idx);
+  if(rowCalendarIndex!==expectedRowCalendarIndex)return null;
   const prior=readyScores[idx-window];
   const previousCalendarIndex=dateIndex.get(prior.date);
-  if(previousCalendarIndex!==signalCalendarIndex-(readyScores.length-1-idx)-window)return null;
+  if(previousCalendarIndex!==rowCalendarIndex-window)return null;
   return row.score-prior.score;
  };
  const historyRows=readyScores.slice(-61,-1);
@@ -92,7 +95,6 @@ export function buildR2ProspectiveLock(readyScores,{calendar=[],throughDate=null
  const threshold3=quantileThreshold(priorDelta3),threshold5=quantileThreshold(priorDelta5);
  const delta3=deltaAt(signal,3),delta5=deltaAt(signal,5);
  if(!threshold3||!threshold5||!finite(signal.score)||!finite(delta3)||!finite(delta5))throw Error('R2362_PROSPECTIVE_LOCK_SIGNAL_INVALID');
- const signalIndex=scoreIndex.get(signal.date);
  const futureDates=dates.slice(signalCalendarIndex+1,signalCalendarIndex+6);
  const formulaHash=sha256(R2_PROSPECTIVE_LOCK_CONTRACT);
  const lockedSnapshot={
@@ -111,7 +113,7 @@ export function buildR2ProspectiveLock(readyScores,{calendar=[],throughDate=null
    delta5Lower20:delta5<=threshold5.lower20,
   },
   nextFiveExpectedCalendarDates:futureDates,
-  futureOutcomeObservationsAvailable:0,
+  futureOutcomeObservationsAvailable:dates.slice(signalCalendarIndex+1,signalCalendarIndex+6).length,
   outcomeStatus:'WAITING_FOR_FIVE_POST_LOCK_SESSIONS',
  };
  const snapshotHash=sha256({contractHash:formulaHash,lockedSnapshot});
