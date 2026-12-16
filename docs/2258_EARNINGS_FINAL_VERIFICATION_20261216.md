@@ -155,7 +155,7 @@ Cache 생성 receipt에는 `productionWrites=0`, `providerCalls=0`, `d1Writes=0`
 
 ### 5.1 제품 저장소 — `ansqhd5774-Choi/zgmini`
 
-**총 28건: 병합 24건, 병합 없이 대체·종결 4건.**
+**제품 구현·운영 검증 PR 총 27건: 병합 23건, 병합 없이 대체·종결 4건.** 완료원장 자체를 갱신한 문서 전용 PR #2355 및 현재 정본 문서 PR #2358은 제품 구현 PR 수에서 제외하고 5.3절에 별도 기록한다.
 
 | PR | 최종 상태 | 요약 / 병합 SHA |
 |---|---|---|
@@ -186,7 +186,6 @@ Cache 생성 receipt에는 `productionWrites=0`, `providerCalls=0`, `d1Writes=0`
 | [#2334](https://github.com/ansqhd5774-Choi/zgmini/pull/2334) | CLOSED / UNMERGED | 실제 페이지에 없는 hero selector를 사용한 검증 초안, #2350으로 대체 |
 | [#2347](https://github.com/ansqhd5774-Choi/zgmini/pull/2347) | MERGED | 실제 기업실적 상세 페이지 mobile note wrap · `96d0c5f2a7e8197dd3276fa1d84def98518a5c2b` |
 | [#2350](https://github.com/ansqhd5774-Choi/zgmini/pull/2350) | MERGED | 실제 상세/요약 live viewport proof · `fc8d93e5e2eda448c0915318ca533a18685cc0ef` |
-| [#2355](https://github.com/ansqhd5774-Choi/zgmini/pull/2355) | MERGED | 이슈·PR 상호참조 감사 부록(본 문서 이전판) · `bd38e91a5ff17b7d61a7dee4c549353c1f645dbf` |
 
 ### 5.2 PC Controller 저장소 — `ansqhd5774-Choi/zgmini-pc-control`
 
@@ -204,6 +203,13 @@ Cache 생성 receipt에는 `productionWrites=0`, `providerCalls=0`, `d1Writes=0`
 | [#7694](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7694) | MERGED | approved Publisher SHA를 R4 read-only gate에 전달 · `f8ad0303242b999fe65d04320a33813a498b030c` |
 | [#7697](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7697) | MERGED | QFR 전용 단일키·one-shot·0 retry·exact readback workflow · `3db80e998e411edfbf90cfd7d23e8f0e39328615` |
 | [#7707](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7707) | MERGED | QFR manifest의 잘못된 63자리 SHA-256을 64자리로 수정 · `c99c230660cd3aac3d1c7b77adfcea6325fd4da2` |
+
+### 5.3 감사 문서 전용 PR (제품 구현 PR 집계 제외)
+
+| PR | 최종 상태 | 범위 |
+|---|---|---|
+| [#2355](https://github.com/ansqhd5774-Choi/zgmini/pull/2355) | MERGED | 이전 전수조사 부록. 병합 SHA `bd38e91a5ff17b7d61a7dee4c549353c1f645dbf` |
+| [#2358](https://github.com/ansqhd5774-Choi/zgmini/pull/2358) | 현재 정본 갱신 PR | 이 문서와 실행 계획 보관본만 변경. 제품 소스·데이터·배포에는 영향 없음 |
 
 ## 6. 이슈·실행 요청 원장
 
@@ -285,11 +291,12 @@ PR #2355는 전수조사 문서의 이전판을 Main에 병합한 commit `bd38e9
 
 | 구분 | 전체 | 병합 | 병합 없이 대체·종결 |
 |---|---:|---:|---:|
-| zgmini 직접 연관 PR | 28 | 24 | 4 |
+| zgmini 제품 구현·운영 검증 PR | 27 | 23 | 4 |
 | PC-control 직접 연관 PR | 10 | 9 | 1 |
-| **합계** | **38** | **33** | **5** |
+| **제품·운영 PR 합계** | **37** | **32** | **5** |
+| 감사 문서 전용 PR | 2 | 1 merged (#2355) | #2358 현재 제출 중 |
 
-주의: PC PR #7671은 병합 이력에는 포함되지만 private-only 보호조건 때문에 사용할 수 없었던 경로이며 #7674로 되돌렸다. 따라서 “병합 33건”은 Git 병합 건수이고, 현재 운영 활성 기능 33개를 의미하지 않는다.
+주의: PC PR #7671은 병합 이력에는 포함되지만 private-only 보호조건 때문에 사용할 수 없었던 경로이며 #7674로 되돌렸다. 따라서 “병합 32건”은 제품·운영 PR의 Git 병합 건수이고, 현재 운영 활성 기능 32개를 의미하지 않는다.
 
 - 제품 이슈: #2258, #2326, #2327, #2328 — 모두 CLOSED.
 - 필수 제품 잔여 작업: **0건**.
