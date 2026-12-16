@@ -224,6 +224,8 @@ export function evaluateForwardDiagnostics(fixedDates,scoreRows,rankRows){
  };
  return {
   sampleCount:samples.length,
+  firstSampleDate:samples[0]?.date??null,
+  lastSampleDate:samples.at(-1)?.date??null,
   futureHorizonSessions:5,
   definitions:{
    moderate:'next five sessions mean daily Top3 replacement >=33.3333 and at least 3 distinct #1 leaders',
@@ -339,10 +341,10 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
  });
  const r3=r3Daily(fixed,fixedDates);
  const leadershipParity=compareEtfRelativeLeadershipToR3Change(fixedDates,canonicalRows,r3);
- const forwardDiagnostics=evaluateForwardDiagnostics(fixedDates,canonicalR2,canonicalRows);
+ const forwardDiagnostics=evaluateForwardDiagnostics(calculationDates,canonicalR2,canonicalRows);
  const combined=fixedDates.map(date=>({date,...(scoreMap.get(date)??{}),...(r3.find(x=>x.date===date)??{})}));
  const result={
-  version:'ZGMINI-SECTOR-ROTATION-R2-FROZEN-VALIDATION-R1',
+  version:'ZGMINI-SECTOR-ROTATION-R2-FROZEN-VALIDATION-R2',
   status:'READ_ONLY_VALIDATION_COMPLETE',
   generatedAt:new Date().toISOString(),
   mode:'LOCAL_STORED_FILES_ONLY',
@@ -380,6 +382,13 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
    lt40SampleCount:forwardDiagnostics.scoreBands.lt40.n,
   }],
   lookbackSensitivity:sensitivity,
+  priceHistoryCoverage:{
+   calendarDates:calculationDates.length,firstDate:calculationDates[0],lastDate:calculationDates.at(-1),
+   completeCommonDates:common.length,firstCommonDate:common[0],lastCommonDate:common.at(-1),
+   incompleteDates:calculationDates.filter(d=>!BENCHMARKS.every(t=>maps[t]?.has(d))),
+   readyR2Scores:canonicalR2.filter(x=>x.status==='READY').length,
+   forwardDiagnosticsScope:'full available ETF/SPY price history; R3 parity and target snapshot comparison remain limited to frozen R3 dates.',
+  },
   priceDataQuality:{missingFixedDates:absent,calendarDates:calculationDates.length,invalidLookbackRows:Object.fromEntries(lookbacks.map(k=>[k,buildRelativeRanks(maps,calculationDates,k).filter(x=>x.valid!==true).length]))},
   postTargetCoverage:{
    requested:'2026-10-12 to 2026-10-23',
