@@ -101,7 +101,8 @@ export function buildRelativeRanks(maps,dates,lookback){
   const dispersion=Math.sqrt(mean(values.map(x=>(x.relativeReturn-mu)**2)));
   rows.push({
    date,valid:true,leader:values[0].id,top3:new Set(values.slice(0,3).map(x=>x.id)),
-   rank:new Map(values.map((x,i)=>[x.id,i+1])),dispersion,
+   rank:new Map(values.map((x,i)=>[x.id,i+1])),
+   relativeReturns:Object.fromEntries(values.map(x=>[x.id,x.relativeReturn])),dispersion,
    priceWindowStart:previous,priceWindowEnd:date,
   });
  }
@@ -266,6 +267,39 @@ function r3Daily(fixed,dates){
  for(let i=1;i<rows.length;i++)rows[i].top3Replacement=100*(1-[...rows[i].top3].filter(x=>rows[i-1].top3.has(x)).length/3);
  return rows;
 }
+function rankValues(values){
+ return new Map(Object.entries(values).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([id],i)=>[id,i+1]));
+}
+export function compareEtfRelativeLeadershipToR3Change(fixedDates,priceRankRows,r3Rows){
+ const prices=new Map(priceRankRows.map(x=>[x.date,x]));
+ const r3=new Map(r3Rows.map(x=>[x.date,x]));
+ const records=[];
+ for(let i=1;i<fixedDates.length;i++){
+  const date=fixedDates[i],prevDate=fixedDates[i-1];
+  const price=prices.get(date),r3Now=r3.get(date),r3Prev=r3.get(prevDate);
+  if(price?.valid!==true||!r3Now||!r3Prev)continue;
+  const etf=price.relativeReturns;
+  const r3Delta=Object.fromEntries(IDS.map(x=>[x.id,r3Now.scores[x.id]-r3Prev.scores[x.id]]));
+  const etfRank=rankValues(etf),r3Rank=rankValues(r3Delta);
+  const commonTop3=[...new Set([...etfRank.entries()].filter(([,r])=>r<=3).map(([id])=>id))].filter(id=>r3Rank.get(id)<=3).length;
+  const a=IDS.map(x=>etf[x.id]),b=IDS.map(x=>r3Delta[x.id]);
+  records.push({date,pearson:pearson(a,b),spearman:pearson(IDS.map(x=>etfRank.get(x.id)),IDS.map(x=>r3Rank.get(x.id))),top3Overlap:commonTop3/3*100});
+ }
+ const summarize=rows=>({
+  n:rows.length,
+  meanPearson:mean(rows.map(x=>x.pearson)),
+  meanSpearman:mean(rows.map(x=>x.spearman)),
+  top3OverlapPct:mean(rows.map(x=>x.top3Overlap)),
+ });
+ return {
+  definition:'Daily ETF sector adjusted-return minus SPY return ranked against daily change in completed R3 composite score (fiveRaw * 20/17). Not direct fund-flow measurement.',
+  all:summarize(records),
+  preceding:summarize(records.filter(x=>x.date>='2026-09-21'&&x.date<='2026-10-01')),
+  target:summarize(records.filter(x=>x.date>='2026-10-02'&&x.date<='2026-10-09')),
+  following:summarize(records.filter(x=>x.date>='2026-10-12'&&x.date<='2026-10-21')),
+ };
+}
+
 function periodStats(rows,scoreKey){
  return PERIODS.map(period=>{
   const selected=rows.filter(x=>x.date>=period.from&&x.date<=period.to);
@@ -304,6 +338,7 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
   return row?.status==='READY'?{date,score:round(row.score),E:round(row.E),T:round(row.T),D:round(row.D),P:round(row.P)}:{date,status:'N/A',reason:row?.reason??'NO_SCORE_ROW'};
  });
  const r3=r3Daily(fixed,fixedDates);
+ const leadershipParity=compareEtfRelativeLeadershipToR3Change(fixedDates,canonicalRows,r3);
  const forwardDiagnostics=evaluateForwardDiagnostics(fixedDates,canonicalR2,canonicalRows);
  const combined=fixedDates.map(date=>({date,...(scoreMap.get(date)??{}),...(r3.find(x=>x.date===date)??{})}));
  const result={
@@ -333,6 +368,7 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
   canonicalPeriods:periodStats(combined,'score'),
   targetDaily,
   r3TargetDaily:r3.filter(x=>x.date>='2026-10-02'&&x.date<='2026-10-09').map(x=>({date:x.date,mean:round(x.mean),dispersion:round(x.dispersion),top3Replacement:round(x.top3Replacement)})),
+  leadershipParity,
   forwardDiagnostics,
   forwardSummary:[{
    sampleCount:forwardDiagnostics.sampleCount,
