@@ -290,12 +290,16 @@ export async function compareRotationActivityWindows(basePath){
  const candidates=[];
  for(const roll of windows){
   const rows=buildR2(rankRows,{roll}).filter(x=>x.status==='READY');
+  for(const normalization of ['fixed11','attainable']){
+  const counts=Array.from({length:Math.min(roll,11)},(_,i)=>Math.floor(roll/Math.min(roll,11))+(i<roll%Math.min(roll,11)?1:0));
+  const maxEntropy=-counts.reduce((sum,n)=>sum+(n/roll)*Math.log(n/roll),0);
   for(const [index,w] of weights.entries()){
-   const scored=rows.map(x=>({...x,score:w[0]*x.E+w[1]*x.T+w[2]*x.D+w[3]*x.P}));
+   const scored=rows.map(x=>({...x,score:w[0]*(normalization==='attainable'?Math.min(100,x.E*Math.log(11)/maxEntropy):x.E)+w[1]*x.T+w[2]*x.D+w[3]*x.P}));
    const period=(from,to)=>{const a=scored.filter(x=>x.date>=from&&x.date<=to);return {n:a.length,mean:meanPrivate(a.map(x=>x.score))};};
    const before=period('2026-09-21','2026-10-01'),target=period('2026-10-02','2026-10-09'),after=period('2026-10-12','2026-10-23');
-   candidates.push({roll,weightIndex:index,weights:w,before,target,after,full:period('2026-05-01','2026-12-15'),daily:scored.map(x=>({date:x.date,score:x.score,E:x.E,T:x.T,D:x.D,P:x.P}))});
+   candidates.push({roll,normalization,weightIndex:index,weights:w,before,target,after,full:period('2026-05-01','2026-12-15'),daily:scored.map(x=>({date:x.date,score:x.score,E:x.E,T:x.T,D:x.D,P:x.P}))});
   }
+ }
  }
  return {status:'COMPLETE',candidates,diagnostic:[{stage:'COMPLETED',code:'NONE'}],operationalWrites:0,publicationAllowed:false};
  }catch(error){return {status:'DIAGNOSTIC_BLOCKED',diagnostic:[{stage,code:'UNEXPECTED_ERROR',errorName:String(error?.name??'Error')}],operationalWrites:0,publicationAllowed:false};}
