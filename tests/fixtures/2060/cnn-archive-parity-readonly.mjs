@@ -49,6 +49,7 @@ function compare(local,remote,stable){
 
  function d1ReadAdapter(client,core){
   return async(sql,args)=>{
+   if(sql===CAPACITY_SQL&&Array.isArray(args)&&args.length===0){const response=await client.query(core,CAPACITY_SQL,[]);if(!Array.isArray(response?.results))throw Error('D1_SHAPE');return response.results;}
    if(sql!==PAGE_SQL||!Array.isArray(args)||args.length!==2||typeof args[0]!=='string'||!Number.isSafeInteger(args[1])||args[1]<1||args[1]>100)throw Error('QUERY_DENIED');
    const response=await client.query(core,PAGE_SQL,args);
    if(!Array.isArray(response?.results))throw Error('D1_SHAPE');
@@ -75,3 +76,10 @@ export {index,compare,inspect,PAGE_SQL,readPages,d1ReadAdapter,verifyArchive};
    return {status:row_count>499||total_bytes>64*1024*1024||max_bytes>750000?'LIMIT_EXCEEDED':'WITHIN_LIMIT',rowCount:row_count,totalBytes:total_bytes,maxBytes:max_bytes};
   }catch{return {status:'UNKNOWN'};}
  }
+
+export async function verifyArchiveWithPreflight({localQuery,d1Client,core}){
+ const remote=d1ReadAdapter(d1Client,core);
+ const [localCapacity,remoteCapacity]=await Promise.all([inspectCapacity(localQuery),inspectCapacity(remote)]);
+ if(localCapacity.status!=='WITHIN_LIMIT'||remoteCapacity.status!=='WITHIN_LIMIT')return {status:[localCapacity,remoteCapacity].some(x=>x.status==='UNKNOWN')?'UNKNOWN':'LIMIT_EXCEEDED',localCapacity,remoteCapacity,evidenceScope:'CAPACITY_ONLY'};
+ return {...await verifyArchive({localQuery,d1Client,core}),localCapacity,remoteCapacity};
+}
