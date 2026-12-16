@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {isValidMarketParquetAuditMetadata,summarizeMarketParquetSectorRows} from '../scripts/pc-writer/sector-rotation-r2-marketparquet-coverage-readonly.mjs';
+import {isValidMarketParquetAuditMetadata,prospectiveWalkForward,summarizeMarketParquetSectorRows} from '../scripts/pc-writer/sector-rotation-r2-marketparquet-coverage-readonly.mjs';
 import {buildRelativeRanks,buildR2} from '../scripts/pc-writer/sector-rotation-r2-frozen-validation-readonly.mjs';
 
 const symbols=['XLK','XLC','XLY','XLI','XLF','XLU','XLV','XLB','XLE','XLP','XLRE'];
@@ -59,4 +59,19 @@ test('MarketParquet-only source uses the frozen R2-C 10-session formula without 
  assert.equal(last.D,0);
  assert.equal(last.P,100);
  assert.equal(last.score,10);
+});
+
+test('post-lock walk-forward uses the prior 60 pre-lock samples for thresholds',()=>{
+ const samples=Array.from({length:100},(_,i)=>({
+  date:i<=79?'2026-10-09':'2026-10-12',
+  sessionIndex:i,
+  delta3:i,
+  delta5:i/2,
+  highChurn:i>=80,
+ }));
+ const result=prospectiveWalkForward(samples,'delta3');
+ assert.equal(result.length,5);
+ assert.ok(result.every(x=>x.base.n>0));
+ assert.ok(result.every(x=>x.upper.n>0));
+ assert.ok(result.every(x=>x.lower.n>0));
 });
