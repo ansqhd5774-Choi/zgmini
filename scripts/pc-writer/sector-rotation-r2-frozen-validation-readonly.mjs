@@ -397,6 +397,7 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
   }],
   lookbackSensitivity:sensitivity,
   priceSourceMetadata,
+  sectorPriceCoverageSummary:Object.entries(seriesCoverage).map(([ticker,value])=>({ticker,...value})),
   prospectiveCoverageSummary:[{
    fileMtime:iexFileStat.mtime.toISOString(),
    latestCommonDate:common.at(-1)??null,
