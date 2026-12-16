@@ -7,13 +7,11 @@ import {summarizeRedactedReport,main} from '../scripts/ci-secret-scan-summary.mj
 
 const exposed='FAKE_PRIVATE_CREDENTIAL_MUST_NOT_PRINT_0987654321';
 const finding={RuleID:'generic-api-key',Fingerprint:'secret/source:rule:44',Secret:exposed,Match:exposed,File:'private/secret/path'};
-test('returns only sanitized rule and opaque digests, never secrets or paths',()=>{
+test('returns only boolean finding presence, never rules, digests, paths or counts',()=>{
  const result=summarizeRedactedReport(JSON.stringify([finding]));
+ assert.deepEqual(result,{hasFinding:true});
  const visible=JSON.stringify(result);
- assert.equal(result.findingCount,1);
- assert.equal(result.groups[0].ruleId,'generic-api-key');
- assert.match(result.groups[0].fingerprintDigests[0],/^[a-f0-9]{64}$/);
- for(const secret of [exposed,'private/secret/path','secret/source:rule:44'])assert.equal(visible.includes(secret),false);
+ for(const secret of [exposed,'private/secret/path','secret/source:rule:44','generic-api-key'])assert.equal(visible.includes(secret),false);
 });
 test('malformed, oversized or unstructured reports fail closed without echo',()=>{
  for(const item of ['bad',JSON.stringify({findings:[finding]}),JSON.stringify([{...finding,RuleID:'unsafe\n::error'}]),JSON.stringify([{...finding,Fingerprint:null}])]){
@@ -29,16 +27,18 @@ test('manual-run projection deletes ephemeral report and preserves finding failu
   const logs=[];
   assert.equal(main({ZGMINI_SECRET_REPORT_PATH:path,ZGMINI_SCAN_OUTCOME:'failure'},s=>logs.push(s)),1);
   assert.throws(()=>readFileSync(path),/ENOENT/);
-  for(const secret of [exposed,'private/secret/path'])assert.equal(logs.join('').includes(secret),false);
+  assert.deepEqual(logs,['SECRET_DIAGNOSTIC_FINDING_PRESENT']);
+  for(const secret of [exposed,'private/secret/path','generic-api-key'])assert.equal(logs.join('').includes(secret),false);
   writeFileSync(path,'[]');
   assert.equal(main({ZGMINI_SECRET_REPORT_PATH:path,ZGMINI_SCAN_OUTCOME:'success'},s=>logs.push(s)),0);
+  assert.equal(logs[1],'SECRET_DIAGNOSTIC_NO_FINDING');
   writeFileSync(path,'[]');
   assert.throws(()=>main({ZGMINI_SECRET_REPORT_PATH:path,ZGMINI_SCAN_OUTCOME:'failure'}),/SECRET_DIAGNOSTIC_UNAVAILABLE/);
   assert.throws(()=>readFileSync(path),/ENOENT/);
  }finally{rmSync(d,{recursive:true,force:true})}
 });
 test('report volume is bounded and no implicit truncation is accepted',()=>{
- assert.equal(summarizeRedactedReport(JSON.stringify(Array.from({length:100},()=>finding))).findingCount,100);
+ assert.deepEqual(summarizeRedactedReport(JSON.stringify(Array.from({length:100},()=>finding))),{hasFinding:true});
  assert.throws(()=>summarizeRedactedReport(JSON.stringify(Array.from({length:101},()=>finding))),/SECRET_DIAGNOSTIC_UNAVAILABLE/);
 });
 test('symbolic and multiple-link report files fail closed without revealing the target',t=>{
