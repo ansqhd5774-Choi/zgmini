@@ -638,7 +638,7 @@ Pooled across the interlaced streams: upper signal 35/81 = 43.21%, lower signal 
 A live Yahoo Finance Spark retrieval was run on 2026-12-17 for SPY and all 11 Select Sector SPDR ETFs, using the adjusted-close series. This is a different vendor data extract from the local IEX file; it is not independent of the underlying market itself. It provides a post-discovery temporal holdout that the stored IEX file did not contain.
 
 Source:
-`https://query1.finance.yahoo.com/v7/finance/spark?symbols=SPY,XLK,XLC,XLY,XLI,XLF,XU,XLV,XLB,XLE,XLP,XLRE&range=1y&interval=1d`
+`https://query1.finance.yahoo.com/v7/finance/spark?symbols=SPY,XLK,XLC,XLY,XLI,XLF,XLU,XLV,XLB,XLE,XLP,XLRE&range=1y&interval=1d`
 (Actual symbol list used: SPY, XLK, XLC, XLY, XLI, XLF, XLU, XLV, XLB, XLE, XLP, XLRE.)
 - 12 synchronized series, 250 common sessions, 2025-12-16 through 2026-12-16.
 - 46 common post-lock sessions after the 2026-10-09 cutoff, 2026-10-12 through 2026-12-16.
@@ -692,3 +692,13 @@ For a strictly frozen-threshold comparison, the 20th/80th percentile cutoffs wer
 5. No production UI, API, R1 formula, deployment, or PC source file was modified.
 
 This is a vendor-separated price-data reconstruction and a short temporal holdout (46 post-lock sessions), not a second independent market universe or a full independent calendar-year validation. Direct fund-flow data would still be required to claim actual capital rotation.
+
+
+### Current PC source freshness confirmation (#7894)
+
+The existing independent Controller was used to reread the current local PC files (read-only):
+- Request [#7894](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7894): PASS, 10/10 result checks, operational writes=0, publication disallowed.
+- Existing IEX file mtime: 2026-10-12T13:15:11.785Z; source generatedAt: 2026-10-12T13:15:08.247Z.
+- All 12 SPY/sector series still contain 539 observations from 2024-08-15 through 2026-10-09.
+- Post-lock common ETF dates after 2026-10-09: 0.
+Thus no newer post-lock ETF prices were present in the local PC file at the time of the read. Yahoo Finance was used only as a separate vendor extract for the external post-lock test; the local source was not modified.
