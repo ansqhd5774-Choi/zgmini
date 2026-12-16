@@ -82,7 +82,7 @@ function leaderEntropy(leaders){
  for(const n of counts.values()){const p=n/leaders.length;h-=p*Math.log(p);}
  return 100*h/Math.log(11);
 }
-export export function buildRelativeRanks(maps,dates,lookback){
+export function buildRelativeRanks(maps,dates,lookback){
  const rows=[];
  for(let i=0;i<dates.length;i++){
   const date=dates[i],previous=i>=lookback?dates[i-lookback]:null;
@@ -114,7 +114,7 @@ export export function buildRelativeRanks(maps,dates,lookback){
  }
  return rows;
 }
-export export function buildR2(rows,{roll=10}={}){
+export function buildR2(rows,{roll=10}={}){
  const out=[];
  for(let i=0;i<rows.length;i++){
   if(i<roll-1)continue;
