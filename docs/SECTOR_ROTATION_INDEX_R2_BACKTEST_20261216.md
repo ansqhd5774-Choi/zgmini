@@ -702,3 +702,41 @@ The existing independent Controller was used to reread the current local PC file
 - All 12 SPY/sector series still contain 539 observations from 2024-08-15 through 2026-10-09.
 - Post-lock common ETF dates after 2026-10-09: 0.
 Thus no newer post-lock ETF prices were present in the local PC file at the time of the read. Yahoo Finance was used only as a separate vendor extract for the external post-lock test; the local source was not modified.
+
+## Later paid MarketParquet ETF history — read-only PC validation #7902
+
+A later stored ETF source was present on the PC and had not been part of the earlier 539-session IEX-only calculation. The existing marketparquet-paid/etf_daily store was inspected through the approved independent Controller, using only its connection receipt, daily ETF receipts/projections, and the four existing historical price/repair JSON files. No stock batches, provider/network calls, database writes, or data collection were used.
+
+- Controller request: [#7902](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7902)
+- Request ID: pc-r2362-marketparquet-postlock-etf-20261217-10
+- Executable SHA:  bd8e55c557d6ddbda9e677b658c872eb63965501
+- Private result: ansqhd5774-Choi/zgmini-private-results/research/7902/d55efdf1fb1a529aea41ef6872d96d4fc06bac088a3e790078db88c461fca203.json
+- Function completed and the complete private result was delivered. The Controller wrapper's three result checks failed only because the check contract expected arrays at object pointers (/sourceCoverage, /postLockR2, /postLockForwardDiagnostics). The result itself contains those objects and valid observations; this was a response-check shape error, not a PC or calculation failure. The research code now emits explicit one-row summary arrays for future response checks. Do not replay #7902.
+
+### Stored coverage and source seam
+
+- MarketParquet plan: full; sectorContinuationAfter=2026-11-11.
+- Paid ETF files: 763; overall dates 2023-11-30 to 2026-12-15.
+- Post-continuation dates through 2026-12-16: 23; all 23 contain SPY plus all 11 sector ETFs.
+- First complete post-continuation session: 2026-11-12. Last: 2026-12-15.
+- Thus this PC dataset does not cover 2026-10-12 to 2026-11-11; it begins again on 2026-11-12. Do not interpolate this missing period.
+- Existing IEX vs. MarketParquet close overlap on 2026-10-09: all 12 tickers matched; maximum absolute relative close difference 0.0004 (0.04%).
+- Historical 2026-08-27 repair was backed by explicit MarketParquet evidence; no price interpolation or carry-forward was applied.
+- To avoid interpreting the gap from the last pre-continuation IEX date to the first paid MarketParquet session as a one-day return, the first complete paid session and its following daily turnover/rank-movement observation were invalidated. No source file was changed.
+
+### Later paid-source R2-C observations
+
+After the ten-session window and 60-session P60 warm-up, 13 valid R2-C observations were available from 2026-11-27 to 2026-12-15:
+- Mean R2-C: 61.5785.
+- Score bands: below 40 = 0; 40–60 = 4; 60–80 = 9; 80+ = 0.
+- Current score vs current activity correlations: Top3 turnover r=0.440; leader entropy r=0.830; rank movement r=0.856.
+- Forward diagnostic sample: n=7; future high-churn event base rate 42.86%.
+- R2-C level vs future Top3 turnover r=0.517; vs future leader entropy r=-0.827.
+- 3D score change vs future Top3 turnover r=0.296; vs future leader entropy r=-0.751.
+- No five-offset 60-prior-session walk-forward stream had enough post-continuation samples (all offsets n=0).
+
+This is a very small, late-source sample. The correlation swings are unstable at n=7 and are not evidence of probability calibration or a confirmed predictive edge. The missing 2026-10-12 to 2026-11-11 interval and the source transition mean it is a later stored-source cross-check, not a complete contiguous out-of-sample holdout. Keep all post-lock values descriptive only.
+
+### Updated decision
+
+The local PC now has a later 23-session MarketParquet ETF history, so the earlier claim that no post-2026-10-09 ETF history existed is superseded. It does not provide enough observations for a robust independent validation. R2-C remains a current ETF relative-leadership activity descriptor; future likelihood/ending probability remains unvalidated. Delta3 is not promoted. R1/UI/API/deployment remain unchanged.
