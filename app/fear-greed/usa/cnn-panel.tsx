@@ -513,7 +513,7 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
   const start=end-getMarketPeriodConfig(period).days*86400000;
   const data=useMemo(()=>payload.history.filter(point=>Date.parse(point.date)>=start&&Date.parse(point.date)<=end),[payload.history,start,end]);
   const displayData=calendarWindow?.points??data;
-  const valid=displayData.flatMap(point=>typeof point.score==="number"?[{date:point.date,time:Date.parse(point.date),score:point.score}]:[]);
+  const valid=displayData.flatMap((point:{date:string;score:number|null})=>typeof point.score==="number"?[{date:point.date,time:Date.parse(point.date),score:point.score}]:[]);
   const axis=buildChartAxisTicks(valid,period);
   const stage=payload.score<25?"극단적 공포":payload.score<45?"공포":payload.score<=55?"중립":payload.score<=75?"탐욕":"극단적 탐욕";
   const prior=payload.history.at(-2)?.score;
@@ -549,8 +549,8 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
           showLatestPointTouchTooltip
           color={fearGreedStateColor(stage)}
           data={displayData}
-          axisTicks={calendarWindow?.timeAxis.ticks??axis.ticks}
-          axisLabels={calendarWindow?.timeAxis.labels??axis.labels}
+          axisTicks={axis.ticks}
+          axisLabels={axis.labels}
           latestPoint={calendarWindow?calendarWindow.latestPoint:valid.at(-1)??null}
           timeAxis={calendarWindow?.timeAxis}
           retentionSegments={calendarWindow?.retentionSegments as import('../../market-fear-greed-chart').MarketRetentionSegment[]|undefined}
