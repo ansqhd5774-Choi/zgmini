@@ -192,12 +192,14 @@ export function inspectR2MarketParquetFullHistory(base,{throughDate=DEFAULT_THRO
   targetDaily,
   prospectiveLock,
   prospectiveLockSummary:[{
-   signalDate:prospectiveLock.lockedSnapshot.signalDate,
    signalScore:prospectiveLock.lockedSnapshot.signalScore,
    delta3:prospectiveLock.lockedSnapshot.delta3,
    delta5:prospectiveLock.lockedSnapshot.delta5,
-   delta3Upper20:prospectiveLock.lockedSnapshot.signals.delta3Upper20,
-   delta5Upper20:prospectiveLock.lockedSnapshot.signals.delta5Upper20,
+   delta3LowerThreshold:round(prospectiveLock.lockedSnapshot.historical60.delta3Thresholds.lower20),
+   delta3UpperThreshold:round(prospectiveLock.lockedSnapshot.historical60.delta3Thresholds.upper80),
+   delta5LowerThreshold:round(prospectiveLock.lockedSnapshot.historical60.delta5Thresholds.lower20),
+   delta5UpperThreshold:round(prospectiveLock.lockedSnapshot.historical60.delta5Thresholds.upper80),
+   historicalSessionCount:prospectiveLock.lockedSnapshot.historical60.delta3Thresholds.n,
    futureOutcomeObservationsAvailable:prospectiveLock.lockedSnapshot.futureOutcomeObservationsAvailable,
   }],
   forwardFullSummary:[{
