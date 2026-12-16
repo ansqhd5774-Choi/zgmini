@@ -83,3 +83,20 @@ for(const [name,a,b,stable,expected] of [
  test('2060 integrated remote only date',async()=>assert.equal((await inspectPages(fixtureQuery([row()]),fixtureQuery([row('2026-12-15'),row()]))).status,'REMOTE_ONLY'));
  test('2060 integrated later page failure',async()=>{const rows=[row('2026-12-14'),row('2026-12-15'),row()];const q=fixtureQuery(rows);assert.equal((await inspectPages(q,async(sql,args)=>{if(args[0])throw Error('unavailable');return q(sql,args);})).status,'UNKNOWN');});
  test('2060 integrated second scan drift',async()=>{let scans=0;const q=async(sql,args)=>{if(!args[0])scans++;return fixtureQuery([row(undefined,scans===1?100:101)])(sql,args);};assert.equal((await inspectPages(fixtureQuery([row()]),q)).status,'UNKNOWN');});
+
+ // Real SQLite engine, isolated temporary in-memory database only.
+ test('2060 actual SQLite fixed SELECT and query-only guard',async()=>{
+  const {DatabaseSync}=await import('node:sqlite');
+  const db=new DatabaseSync(':memory:');
+  try{
+   db.exec("CREATE TABLE public_feed_snapshots_v1(kind TEXT,feed_key TEXT,snapshot_key TEXT,body TEXT,stored_at INTEGER,PRIMARY KEY(kind,feed_key,snapshot_key))");
+   const rows=[row('2026-12-14'),row('2026-12-15'),row()];
+   const insert=db.prepare("INSERT INTO public_feed_snapshots_v1 VALUES(?,?,?,?,?)");
+   for(const r of rows)insert.run('output','fear-greed-observed',r.snapshot_key,r.body,r.stored_at);
+   insert.run('output','other-feed','2026-12-13','{}',100);
+   db.exec('PRAGMA query_only=ON');
+   const query=async(sql,args)=>db.prepare(sql).all(...args);
+   assert.equal((await inspectPages(query,fixtureQuery(rows))).status,'PASS');
+   assert.throws(()=>db.exec('DELETE FROM public_feed_snapshots_v1'));
+  }finally{db.close();}
+ });
