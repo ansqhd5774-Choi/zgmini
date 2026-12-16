@@ -282,6 +282,13 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
   targetDaily,
   r3TargetDaily:r3.filter(x=>x.date>='2026-10-02'&&x.date<='2026-10-09').map(x=>({date:x.date,mean:round(x.mean),dispersion:round(x.dispersion),top3Replacement:round(x.top3Replacement)})),
   forwardDiagnostics,
+  forwardSummary:[{
+   sampleCount:forwardDiagnostics.sampleCount,
+   moderateEventRate:round(forwardDiagnostics.eventBaseRates.moderateEventRate),
+   highChurnEventRate:round(forwardDiagnostics.eventBaseRates.highChurnEventRate),
+   ge70SampleCount:forwardDiagnostics.scoreBands.ge70.n,
+   lt40SampleCount:forwardDiagnostics.scoreBands.lt40.n,
+  }],
   lookbackSensitivity:sensitivity,
   priceDataQuality:{missingFixedDates:absent,calendarDates:calculationDates.length,invalidLookbackRows:Object.fromEntries(lookbacks.map(k=>[k,buildRelativeRanks(maps,calculationDates,k).filter(x=>x.valid!==true).length]))},
   postTargetCoverage:{
