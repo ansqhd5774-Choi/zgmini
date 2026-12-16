@@ -168,3 +168,21 @@ test('optional 404 evidence cannot retire hard or mixed HTTP transport failures'
   }finally{f.close();}
  }
 });
+
+test('optional evidence reader refuses a multiply linked ledger without clearing an active 404',async()=>{
+ const f=fixture();try{
+  const jan='https://www.federalreserve.gov/newsevents/2027-january.htm?view=calendar';
+  await f.record(jan,[404]);f.refresh();
+  const at=time+3600_000;
+  appendCollectionEvent(f.base,{at:new Date(at).toISOString(),lane:'core',
+   status:'COMPLETE',resourceAssessments:[verifiedFedOptionalAssessment()]});
+  const ledger=path.join(f.base,'collection-events.jsonl');
+  const alias=path.join(f.base,'collection-events-hardlink-fixture.jsonl');
+  fs.linkSync(ledger,alias);
+  f.setNow(at);f.refresh();
+  assert(f.state().active[key(jan)],'hardlinked ledger must not clear an alert');
+  fs.unlinkSync(alias);
+  f.refresh();
+  assert(!f.state().active[key(jan)],'single-link stable exact 404 evidence remains accepted');
+ }finally{f.close();}
+});
