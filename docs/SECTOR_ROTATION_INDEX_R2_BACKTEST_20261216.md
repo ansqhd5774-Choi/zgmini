@@ -243,3 +243,22 @@ This is not predictive evidence. The event definition and sample are exploratory
 - Not validated as a leading probability / future rotation likelihood indicator.
 - Does not use direct money flows and must not be described as cash moving between ETFs.
 - Before product approval, compare against the exact frozen R2.13.32 2026-10-09 history and conduct purged, walk-forward evaluation with a predeclared future event and multiple-time-window stability. Candidate weights are provisional; no production use.
+
+## Lookback-window sensitivity — R2-C fragility
+
+A predeclared sensitivity grid was run on the same synchronized 250-session source (2025-12-16 to 2026-12-16). The 10-session rolling activity window was kept fixed while the underlying relative-return ranking lookback varied.
+
+| Relative-return rank lookback | Preceding 09-21~10-01 | Target 10-02~10-09 | Following 10-12~10-23 |
+|---:|---:|---:|---:|
+| 1 session | 56.8 | 68.1 | 64.3 |
+| 2 sessions | 46.9 | 50.1 | 52.1 |
+| 3 sessions | 38.5 | 42.3 | 46.1 |
+| 5 sessions | 33.9 | 27.2 | 40.0 |
+| 10 sessions | 22.4 | 16.8 | 34.0 |
+
+Only the 1-session ranking lookback makes the entire target mean higher than both adjacent comparison windows. With a 5-session score rolling window, the 1-session lookback target mean is 60.7 (pre 56.4, post 59.4); with a 15-session rolling window it is 66.8 (pre 56.8, post 69.6). Thus the target is elevated versus the preceding window across 1D lookback, but not consistently versus the following window when the smoothing horizon changes.
+
+This materially weakens a broad R2-C adoption case. The strongest signal is **very short-horizon daily leadership churn**; the 5D+ leadership ranks do not show the same episode. Do not generalize this into a robust medium-term sector-rotation measure.
+
+### Revised decision
+R2-C is now a narrowly defined **daily leadership-churn research candidate**, not a confirmed general sector-rotation index. It may be useful as one subcomponent or an explicitly short-horizon diagnostic, but it is not ready to replace R1 or to be shown as an official score. The 2026-10-09 frozen artifact parity test is still required before any product decision.
