@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {pathToFileURL} from 'node:url';
-import {buildRelativeRanks,buildR2,evaluateForwardDiagnostics} from './sector-rotation-r2-frozen-validation-readonly.mjs';
 
 const SECTORS=Object.freeze([
  {id:'technology',ticker:'XLK'},
@@ -232,15 +231,20 @@ export function prospectiveWalkForward(samples,key){
  return phases;
 }
 export async function calculateMarketParquetOnlyR2C(basePath){
+ let stage='VALIDATE_INPUT';
+ try{
  if(typeof basePath!=='string'||!basePath)fail('R2362_MARKETPARQUET_BASE_PATH_INVALID');
+ stage='RESOLVE_LOCAL_PATHS';
  const root=fs.realpathSync(basePath);
  const rawDir=safeJoin(root,'marketparquet-r165');
  const auditDir=safeJoin(root,'marketparquet-r167');
  const auditEntries=fs.readdirSync(auditDir).sort();
  const auditFiles=auditEntries.filter(x=>/^etf_daily_\d{4}-\d{2}-\d{2}\.audit\.json$/.test(x)).sort();
+ stage='LOAD_EXISTING_PARQUET_DECODER';
  const decoder=await loadExistingHyparquet(root);
  const maps=Object.fromEntries(ALL_SYMBOLS.map(s=>[s,new Map()]));
  const allDates=[],fileStates=[];
+ stage='DECODE_AUDITED_PARQUET_FILES';
  for(const name of auditFiles){
   const date=name.slice('etf_daily_'.length,-'.audit.json'.length);
   if(!validDate(date)||date<HISTORY_START)continue;
@@ -273,8 +277,14 @@ export async function calculateMarketParquetOnlyR2C(basePath){
   for(const [symbol,close] of seen)maps[symbol].set(date,close);
   fileStates.push({date,status:'HASH_AND_DECODE_PASS',symbols:seen.size});
  }
+ stage='IMPORT_FROZEN_R2_HELPERS';
+ const helpers=await import('./sector-rotation-r2-frozen-validation-readonly.mjs');
+ const {buildRelativeRanks,buildR2,evaluateForwardDiagnostics}=helpers;
+ if(typeof buildRelativeRanks!=='function'||typeof buildR2!=='function'||typeof evaluateForwardDiagnostics!=='function')fail('R2362_FROZEN_R2_HELPER_EXPORT_INVALID');
+ stage='CALCULATE_RELATIVE_SECTOR_RANKS';
  const dates=[...new Set(allDates)].sort();
  const rankRows=buildRelativeRanks(maps,dates,1);
+ stage='CALCULATE_FROZEN_R2C_SCORES';
  const scoreRows=buildR2(rankRows,{roll:10});
  const ready=scoreRows.filter(x=>x.status==='READY');
  const postScores=ready.filter(x=>x.date>DISCOVERY_END);
@@ -338,5 +348,14 @@ export async function calculateMarketParquetOnlyR2C(basePath){
    writes:0,publicationAllowed:false,noImputation:true,
    note:'MarketParquet-only split-adjusted EOD series. Pre-lock and post-lock dates are not mixed with IEX prices. Derived summaries only; not direct fund-flow data.',
   },
+  diagnostic:[{stage:'COMPLETED',code:'NONE'}],
  };
+ }catch(error){
+  const message=String(error?.message??'');
+  const code=/^[A-Z0-9_:-]{1,100}$/.test(message)?message:
+   (/^[A-Z0-9_]{1,40}$/.test(String(error?.code??''))?String(error.code):'UNEXPECTED_ERROR');
+  return {version:'ZGMINI-SECTOR-ROTATION-R2-MARKETPARQUET-ONLY-VALIDATION-R1',
+   status:'DIAGNOSTIC_BLOCKED',diagnostic:[{stage,code,errorName:String(error?.name??'Error')}],
+   rawPricesReturned:false,rawRowsReturned:false,providerCalls:0,networkCalls:0,writes:0,publicationAllowed:false};
+ }
 }
