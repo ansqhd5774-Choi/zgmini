@@ -8,7 +8,7 @@ test('all five multi-day periods anchor to KST current display calendar day, not
  for(const days of [7,30,90,180,365]){
   const w=compositeSummaryCalendarWindow('2026-12-16',days);
   assert.ok(w);
-  assert.equal(w.end,Date.parse('2026-12-16T00:00:00.000Z'));
+  assert.equal(w.end,Date.parse('2026-12-16T14:59:59.999Z'));
   assert.equal(w.end-w.start,days*86400000);
   const input=[{label:'2026-12-09',value:40},{label:'2026-12-12T12:00:00.000Z',value:44}];
   const before=structuredClone(input);
@@ -22,6 +22,8 @@ test('no unknown or future archive data becomes an observation, zero remains val
  const input=[
   {label:'2026-12-09',value:0},
   {label:'2026-12-12T12:30:00.000Z',value:57},
+  {label:'2026-12-16T06:30:00.000Z',value:64},
+  {label:'2026-12-16T15:00:00.000Z',value:88},
   {label:'2026-12-17',value:88},
   {label:'2026-02-30',value:22},
   {label:'2026-12-15',value:null},
@@ -29,7 +31,7 @@ test('no unknown or future archive data becomes an observation, zero remains val
   {label:'2026-12-15',value:NaN},
   {label:'2026-12-01',value:33},
  ];
- assert.deepEqual(compositeSummaryCalendarPoints(input,w),input.slice(0,2));
+ assert.deepEqual(compositeSummaryCalendarPoints(input,w),input.slice(0,3));
 });
 test('bad display clock and 1D/session mode never receive a calendar-axis override',()=>{
  for(const day of ['2026-02-30','2026-13-01','2026-12-16T14:20:00Z',null,undefined,'2026-12-16/'])
