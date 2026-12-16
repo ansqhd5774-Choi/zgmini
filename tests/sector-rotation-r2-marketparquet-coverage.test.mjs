@@ -57,8 +57,15 @@ test('MarketParquet-only source uses the frozen R2-C 10-session formula without 
  assert.equal(last.E,0);
  assert.equal(last.T,0);
  assert.equal(last.D,0);
- assert.equal(last.P,100);
- assert.equal(last.score,10);
+ const history=ranks.slice(-60).filter(x=>x.valid===true&&Number.isFinite(x.dispersion));
+ const expectedP=100*history.filter(x=>x.dispersion<=ranks.at(-1).dispersion).length/history.length;
+ assert.equal(last.p60SampleSize,60);
+ assert.equal(last.P,expectedP);
+ assert.equal(last.score,.1*expectedP);
+ // Exact ties must receive the inclusive percentile of 100.
+ const tied=buildR2(ranks.map(x=>({...x,dispersion:1})),{roll:10}).at(-1);
+ assert.equal(tied.P,100);
+ assert.equal(tied.score,10);
 });
 
 test('post-lock walk-forward uses the prior 60 pre-lock samples for thresholds',()=>{
@@ -73,7 +80,10 @@ test('post-lock walk-forward uses the prior 60 pre-lock samples for thresholds',
  assert.equal(result.length,5);
  assert.ok(result.every(x=>x.base.n>0));
  assert.ok(result.every(x=>x.upper.n>0));
- assert.ok(result.every(x=>x.lower.n>0));
+ assert.ok(result.every(x=>x.lower.n===0&&x.lower.highChurnEventRate===null));
+ const descending=prospectiveWalkForward(samples.map(x=>({...x,delta3:-x.delta3})),'delta3');
+ assert.ok(descending.every(x=>x.lower.n===x.base.n&&x.lower.n>0));
+ assert.ok(descending.every(x=>x.upper.n===0&&x.upper.highChurnEventRate===null));
 });
 
 test('MarketParquet-only calculation returns a bounded diagnostic instead of leaking a filesystem exception',async()=>{
