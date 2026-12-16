@@ -255,7 +255,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   <div className="zg-sector-chart-heading">
    <h2>{draggable?<Sparkles size={18} aria-hidden="true"/>:<Layers3 size={18} aria-hidden="true"/>}{showDashboardThemeScores?<a href="/theme-fear-greed/">{title}</a>:autoStored&&linkToDetail?<a href="/sector-fear-greed/">{title}</a>:title}</h2>
    {rotationEnabled&&<div className={`${marketSelectorStyles.row} zg-sector-rotation-row`}>
-    <button type="button" className={`${marketSelectorStyles.tab} zg-sector-rotation-tab`} aria-pressed={rotationVisible} aria-label={`순환매 ${latestRotation?latestRotation.score.toFixed(1):'점수 없음'}점 차트 선 ${rotationVisible?'표시':'숨김'}`} disabled={latestRotationScore===null} onClick={()=>setRotationVisible(value=>!value)}>
+    <button type="button" className={`${marketSelectorStyles.tab} zg-sector-rotation-tab`} aria-pressed={rotationVisible} aria-label={`순환매 ${latestRotationScore===null?'점수 없음':latestRotationScore.toFixed(1)}점 차트 선 ${rotationVisible?'표시':'숨김'}`} disabled={latestRotationScore===null} onClick={()=>setRotationVisible(value=>!value)}>
      <span className={marketSelectorStyles.dot} aria-hidden="true" style={{'--market-dot':'#fbbf24'} as CSSProperties}/>
      <span className={marketSelectorStyles.label}><span data-market-label>순환매</span><span className={marketSelectorStyles.score} data-market-score><span>{latestRotationScore===null?'—':latestRotationScore.toFixed(1)}</span></span></span>
     </button>
