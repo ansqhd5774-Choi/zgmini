@@ -55,3 +55,22 @@ for(const [name,a,b,stable,expected] of [
  test('2060 remote drift detected',async()=>{let n=0;assert.equal((await inspect(async()=>[row()],async()=>[row(undefined,100+n++)])).status,'UNKNOWN');});
  test('2060 failed read is unknown',async()=>assert.equal((await inspect(async()=>{throw Error('unavailable')},async()=>[row()])).status,'UNKNOWN'));
  test('2060 reordered dates are stable',async()=>{let n=0;const rows=[row(),row('2026-12-15')];assert.equal((await inspect(async()=>n++?rows.slice().reverse():rows,async()=>rows)).status,'PASS');});
+
+ // Fixed observed-feed pagination contract; injected query only, no live connection.
+ const PAGE_SQL="SELECT snapshot_key,body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key='fear-greed-observed' AND snapshot_key>? ORDER BY snapshot_key LIMIT ?";
+ async function readPages(query,{size=100,maxPages=100}={}){
+  if(!Number.isSafeInteger(size)||size<1||size>100||!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>100)throw Error('LIMIT');
+  let cursor='';const all=[];
+  for(let i=0;i<maxPages;i++){
+   const rows=await query(PAGE_SQL,[cursor,size]);
+   if(!Array.isArray(rows)||rows.length>size)throw Error('SHAPE');
+   for(const r of rows){if(typeof r?.snapshot_key!=='string'||r.snapshot_key<=cursor)throw Error('ORDER');cursor=r.snapshot_key;all.push(r);}
+   if(rows.length<size){index(all);return all;}
+  }
+  throw Error('INCOMPLETE');
+ }
+ test('2060 fixed pagination complete',async()=>{const rows=[row('2026-12-14'),row('2026-12-15'),row()];const out=await readPages(async(sql,[cursor,size])=>{assert.equal(sql,PAGE_SQL);return rows.filter(r=>r.snapshot_key>cursor).slice(0,size)},{size:2});assert.deepEqual(out,rows);});
+ test('2060 pagination rejects duplicate cursor',async()=>assert.rejects(readPages(async()=>[row()],{size:1}),/ORDER/));
+ test('2060 pagination rejects truncated scan',async()=>assert.rejects(readPages(async()=>[row()],{size:1,maxPages:1}),/INCOMPLETE/));
+ test('2060 pagination rejects oversized page',async()=>assert.rejects(readPages(async()=>[row(),row()],{size:1}),/SHAPE/));
+ test('2060 pagination exact boundary requires terminal page',async()=>{let n=0;assert.equal((await readPages(async()=>n++?[]:[row()],{size:1})).length,1);assert.equal(n,2);});
