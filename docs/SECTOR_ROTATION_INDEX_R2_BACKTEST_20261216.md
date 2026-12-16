@@ -529,3 +529,36 @@ The current evidence supports a **narrow ETF relative-price leadership-churn des
 3. measured fund flow / capital rotation.
 
 These are different phenomena and should not be silently substituted for one another. The R2-C candidate and its 3-session acceleration remain research-only.
+
+
+## Direct ETF-vs-R3 daily leadership parity — local PC source
+
+The October 22 public snapshot comparison showed that R3 score-change rotation and ETF relative-price rotation were not interchangeable. A direct day-by-day comparison was then run over the common frozen PC history:
+- ETF side: daily sector adjusted return minus SPY daily adjusted return, ranked across 11 sectors.
+- R3 side: daily change in each sector's completed five-axis score (`fiveRaw * 20/17`), ranked across the same 11 sectors.
+- Compared 249 valid common daily observations. The 2026-08-27 price gap and invalid next-day one-day return were excluded under the no-imputation rule.
+
+### Cross-sectional leadership agreement
+
+| Window | n | Mean Pearson | Mean Spearman | Daily top-three overlap |
+|---|---:|---:|---:|---:|
+| Entire common history | 249 | 0.773 | 0.747 | 67.87% |
+| 2026-09-21 to 2026-10-01 | 9 | 0.844 | 0.811 | 70.37% |
+| 2026-10-02 to 2026-10-09 | 6 | 0.558 | 0.582 | 55.56% |
+| 2026-10-12 to 2026-10-23 | 0 | N/A | N/A | N/A |
+
+This shows that the ETF and R3 composite-change rankings usually agree reasonably well across the full overlap, but agreement weakened materially during the user's 2026-10-02 to 2026-10-09 episode. The ETF leadership signal was less aligned with the R3 composite's daily change ranking exactly in the target interval.
+
+Interpretation:
+- The R2-C / R3 target-window score disagreement is not just a different global weight scale. The underlying daily cross-sectional leadership rankings diverged in the target period.
+- This supports treating ETF relative-price leadership churn as a distinct observable from changes in the R3 fear/greed composite.
+- It does not prove actual capital rotation or net fund flow.
+- Later-window direct parity cannot be measured from the R21332 frozen artifact because it ends on 2026-10-09.
+
+### Controller result-check correction
+
+First parity execution #7871 calculated and delivered all results but its automated response check failed because the requested 2026-10-12 to 2026-10-23 window had zero rows in the frozen artifact and therefore null metrics. This was data coverage, not a calculation failure. The output contract now separates:
+- three numeric parity summaries (all, preceding, target); and
+- a four-window coverage list that explicitly reports the following window as unavailable.
+
+The rerun request is #7873 with new requestId and no change to the two read-only source paths.
