@@ -169,7 +169,7 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
  const {maps,common}=loadPrices(iex);
  const commonSet=new Set(common);
  const absent=fixedDates.filter(d=>!commonSet.has(d));
- const calculationDates=[...new Set([...common,...fixedDates])].sort();
+ const calculationDates=[...new Set([...BENCHMARKS.flatMap(t=>[...maps[t].keys()]),...fixedDates])].sort();
  const firstIndex=calculationDates.indexOf(fixedDates[0]);
  if(firstIndex<10)throw Error('R2362_PRIOR_PRICE_HISTORY_MISSING');
  const lookbacks=[1,2,3,5,10],sensitivity=[];
