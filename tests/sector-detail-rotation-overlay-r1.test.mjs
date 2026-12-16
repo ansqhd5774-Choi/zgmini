@@ -35,7 +35,7 @@ test('sector detail score uses confirmed published rows and leaves provisional t
 });
 
 test('mobile rotation button occupies the existing title-to-period header gap without changing chart size',()=>{
- assert.match(css,/\.zg-sfg-comparison \.zg-sfg-rotation-row\{width:auto;min-width:0;max-width:100%;height:24px/);
+ assert.match(css,/\.zg-sfg-comparison \.zg-sfg-rotation-row\{(?:container-type:normal;)?width:auto;min-width:0;max-width:100%;height:24px/);
  assert.match(css,/\.zg-sfg-comparison \.zg-sfg-panel-head>\.zg-sfg-rotation-row\{position:absolute;top:-35px/);
  assert.match(css,/left:clamp\(128px,calc\(100vw - 250px\),160px\)/);
  const rotationRules=css.split('\n').filter(line=>line.includes('zg-sfg-rotation')).join('\n');
