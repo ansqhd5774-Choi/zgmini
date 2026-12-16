@@ -892,3 +892,9 @@ The reason #7915 reported zero eligible audits was in our source, not missing PC
 - #7926: new execution with supported checks and fixed source SHA `d977818d256a70455b5ed55266dfd1212a1dfe0e`; pending at time of this update.
 
 This does not yet establish that Parquet file hashes match the audit metadata or that all 11 ETF rows exist on a given session. Only the corrected #7926 decode/hash result can establish that. No price values are exposed; no provider call, raw-data publication, or operational write occurs.
+
+## Retained-result verification — 2026-12-17
+
+Controller #7941 completed the research but its array-only check contract failed on five object pointers. The original FAIL is preserved. #7942 was blocked by invalid camelCase check IDs; no execution occurred. Corrected successor #7943 officially returned RESEARCH_COMPLETED, 10/10 checks PASS, private delivery DELIVERED, operationalWrites=0, publicationAllowed=false. Source f4e68ece561a1b23e04c04d6ec8f6a53df46f1a8; private blob b302c7162ce150f018a5173462fd63dda442b7be independently retrieved and matched. No original price calculation was repeated.
+
+The research result establishes coverage and execution integrity, not predictive validity. The frozen five-session prospective checkpoint remains pending. No formula promotion, UI change, or deployment is authorized by this receipt.
