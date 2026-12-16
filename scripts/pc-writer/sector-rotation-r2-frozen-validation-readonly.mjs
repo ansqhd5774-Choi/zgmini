@@ -162,12 +162,17 @@ export function evaluateForwardDiagnostics(fixedDates,scoreRows,rankRows){
   if(score?.status!=='READY'||!finite(score.score))continue;
   const future=fixedDates.slice(i+1,i+6).map(d=>ranks.get(d));
   if(future.length!==5||future.some(x=>x?.valid!==true||!finite(x.top3Replacement)||typeof x.leader!=='string'))continue;
+  const currentWindow=fixedDates.slice(Math.max(0,i-9),i+1).map(d=>ranks.get(d));
+  if(currentWindow.length!==10||currentWindow.some(x=>x?.valid!==true||!finite(x.top3Replacement)||!finite(x.rankMovement)))continue;
+  const currentTurnover=mean(currentWindow.slice(1).map(x=>x.top3Replacement));
+  const currentLeaderEntropy=entropyNormalized(currentWindow.map(x=>x.leader),11);
+  const currentRankMovement=mean(currentWindow.slice(1).map(x=>x.rankMovement));
   const futureTurnover=mean(future.map(x=>x.top3Replacement));
   const uniqueLeaders=new Set(future.map(x=>x.leader)).size;
   const futureLeaderEntropy=entropyNormalized(future.map(x=>x.leader),5);
   const moderateEvent=futureTurnover>=33.3333&&uniqueLeaders>=3;
   const highChurnEvent=futureTurnover>=66.6667&&uniqueLeaders>=4;
-  samples.push({date,score:score.score,futureTurnover,futureLeaderEntropy,uniqueLeaders,moderateEvent,highChurnEvent});
+  samples.push({date,score:score.score,currentTurnover,currentLeaderEntropy,currentRankMovement,futureTurnover,futureLeaderEntropy,uniqueLeaders,moderateEvent,highChurnEvent});
  }
  const group=items=>({
   n:items.length,
@@ -191,6 +196,11 @@ export function evaluateForwardDiagnostics(fixedDates,scoreRows,rankRows){
    note:'Overlapping rolling windows; descriptive only, not independent trials or probability calibration.',
   },
   eventBaseRates:group(samples),
+  currentActivityCorrelation:{
+   currentTop3Turnover10:pearson(samples.map(x=>x.score),samples.map(x=>x.currentTurnover)),
+   currentLeaderEntropy10:pearson(samples.map(x=>x.score),samples.map(x=>x.currentLeaderEntropy)),
+   currentRankMovement10:pearson(samples.map(x=>x.score),samples.map(x=>x.currentRankMovement)),
+  },
   scoreCorrelation:{
    futureTop3Turnover:pearson(samples.map(x=>x.score),samples.map(x=>x.futureTurnover)),
    futureLeaderEntropy:pearson(samples.map(x=>x.score),samples.map(x=>x.futureLeaderEntropy)),
