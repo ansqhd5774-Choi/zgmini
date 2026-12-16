@@ -137,6 +137,68 @@ export function buildR2(rows,{roll=10}={}){
  }
  return out;
 }
+function pearson(xs,ys){
+ const pairs=xs.map((x,i)=>[x,ys[i]]).filter(([x,y])=>finite(x)&&finite(y));
+ if(pairs.length<3)return null;
+ const mx=mean(pairs.map(x=>x[0])),my=mean(pairs.map(x=>x[1]));
+ let cov=0,vx=0,vy=0;
+ for(const [x,y] of pairs){cov+=(x-mx)*(y-my);vx+=(x-mx)**2;vy+=(y-my)**2;}
+ return vx>0&&vy>0?cov/Math.sqrt(vx*vy):null;
+}
+function entropyNormalized(values,maximum){
+ if(!values.length||maximum<2)return null;
+ const counts=new Map();
+ for(const value of values)counts.set(value,(counts.get(value)??0)+1);
+ let h=0;
+ for(const n of counts.values()){const p=n/values.length;h-=p*Math.log(p);}
+ return 100*h/Math.log(maximum);
+}
+export function evaluateForwardDiagnostics(fixedDates,scoreRows,rankRows){
+ const scores=new Map(scoreRows.map(x=>[x.date,x]));
+ const ranks=new Map(rankRows.map(x=>[x.date,x]));
+ const samples=[];
+ for(let i=0;i<fixedDates.length-5;i++){
+  const date=fixedDates[i],score=scores.get(date);
+  if(score?.status!=='READY'||!finite(score.score))continue;
+  const future=fixedDates.slice(i+1,i+6).map(d=>ranks.get(d));
+  if(future.length!==5||future.some(x=>x?.valid!==true||!finite(x.top3Replacement)||typeof x.leader!=='string'))continue;
+  const futureTurnover=mean(future.map(x=>x.top3Replacement));
+  const uniqueLeaders=new Set(future.map(x=>x.leader)).size;
+  const futureLeaderEntropy=entropyNormalized(future.map(x=>x.leader),5);
+  const moderateEvent=futureTurnover>=33.3333&&uniqueLeaders>=3;
+  const highChurnEvent=futureTurnover>=66.6667&&uniqueLeaders>=4;
+  samples.push({date,score:score.score,futureTurnover,futureLeaderEntropy,uniqueLeaders,moderateEvent,highChurnEvent});
+ }
+ const group=items=>({
+  n:items.length,
+  moderateEventRate:items.length?100*mean(items.map(x=>x.moderateEvent?1:0)):null,
+  highChurnEventRate:items.length?100*mean(items.map(x=>x.highChurnEvent?1:0)):null,
+  meanFutureTurnover:mean(items.map(x=>x.futureTurnover)),
+  meanFutureLeaderEntropy:mean(items.map(x=>x.futureLeaderEntropy)),
+ });
+ const scoresOnly=samples.map(x=>x.score).sort((a,b)=>a-b);
+ const q20=scoresOnly.length?scoresOnly[Math.floor((scoresOnly.length-1)*.2)]:null;
+ const q80=scoresOnly.length?scoresOnly[Math.floor((scoresOnly.length-1)*.8)]:null;
+ const high=samples.filter(x=>x.score>=70),low=samples.filter(x=>x.score<40);
+ const top=samples.filter(x=>q80!==null&&x.score>=q80);
+ const bottom=samples.filter(x=>q20!==null&&x.score<=q20);
+ return {
+  sampleCount:samples.length,
+  futureHorizonSessions:5,
+  definitions:{
+   moderate:'next five sessions mean daily Top3 replacement >=33.3333 and at least 3 distinct #1 leaders',
+   highChurn:'next five sessions mean daily Top3 replacement >=66.6667 and at least 4 distinct #1 leaders',
+   note:'Overlapping rolling windows; descriptive only, not independent trials or probability calibration.',
+  },
+  eventBaseRates:group(samples),
+  scoreCorrelation:{
+   futureTop3Turnover:pearson(samples.map(x=>x.score),samples.map(x=>x.futureTurnover)),
+   futureLeaderEntropy:pearson(samples.map(x=>x.score),samples.map(x=>x.futureLeaderEntropy)),
+  },
+  scoreBands:{ge70:group(high),lt40:group(low),topQuintile:{threshold:q80,...group(top)},bottomQuintile:{threshold:q20,...group(bottom)}},
+ };
+}
+
 function r3Daily(fixed,dates){
  const byDate=new Map();
  for(const date of dates){
@@ -190,6 +252,7 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
   return row?.status==='READY'?{date,score:round(row.score),E:round(row.E),T:round(row.T),D:round(row.D),P:round(row.P)}:{date,status:'N/A',reason:row?.reason??'NO_SCORE_ROW'};
  });
  const r3=r3Daily(fixed,fixedDates);
+ const forwardDiagnostics=evaluateForwardDiagnostics(fixedDates,canonicalR2,canonicalRows);
  const combined=fixedDates.map(date=>({date,...(scoreMap.get(date)??{}),...(r3.find(x=>x.date===date)??{})}));
  const result={
   version:'ZGMINI-SECTOR-ROTATION-R2-FROZEN-VALIDATION-R1',
@@ -218,6 +281,7 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
   canonicalPeriods:periodStats(combined,'score'),
   targetDaily,
   r3TargetDaily:r3.filter(x=>x.date>='2026-10-02'&&x.date<='2026-10-09').map(x=>({date:x.date,mean:round(x.mean),dispersion:round(x.dispersion),top3Replacement:round(x.top3Replacement)})),
+  forwardDiagnostics,
   lookbackSensitivity:sensitivity,
   priceDataQuality:{missingFixedDates:absent,calendarDates:calculationDates.length,invalidLookbackRows:Object.fromEntries(lookbacks.map(k=>[k,buildRelativeRanks(maps,calculationDates,k).filter(x=>x.valid!==true).length]))},
   postTargetCoverage:{
