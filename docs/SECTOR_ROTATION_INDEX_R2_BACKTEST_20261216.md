@@ -188,3 +188,58 @@ Library records show that prior R2.13 research already tested several adjacent f
 ## Research decision
 
 R2 remains unselected. No weights or thresholds are promoted, and no PR is opened for formula code. The existing R1 calculation, UI, API and overlay remain unchanged. The next analytically valid step is to compare the frozen local 2026-10-09 artifact against the live public history and inspect the daily five-axis component traces around 2026-10-02 through 2026-10-09. The source file itself is not currently available in the Library; its existence is evidenced only by the dated local runtime logs.
+
+## Candidate R2-C — daily relative leadership entropy (best current-state candidate; not selected)
+
+The 5D and 10D score-change variants above did not distinguish the target episode. A separate one-day relative-return analysis gives a more useful activity signal.
+
+### Data
+- Yahoo Finance Spark endpoint, synchronized daily adjusted close for SPY and 11 Select Sector SPDR ETFs.
+- 250 common sessions from 2025-12-16 through 2026-12-16.
+- Relative return = sector ETF 1D adjusted return minus SPY 1D adjusted return.
+- Each session, rank the 11 sector ETFs by that relative return.
+- This is a price-leadership proxy, not an ETF net-flow measure. The Spark response did not provide usable volume observations, so volume is excluded.
+
+### Proposed activity components
+- E10: Shannon entropy of the daily #1 relative-return sector over the last 10 sessions, normalized by ln(11), on a 0–100 scale.
+- T10: mean daily top-three set replacement over the last 10 sessions: 100 * (1 - overlap(Top3_t, Top3_(t-1)) / 3).
+- D10: mean daily normalized rank movement over the last 10 sessions: 100 * sum(abs(rank_i,t - rank_i,t-1)) / 110.
+- P60: trailing 60-session empirical percentile of the current session's cross-sectional standard deviation of 1D sector-relative returns.
+
+Exploratory score:
+R2-C Activity = 0.40*E10 + 0.30*T10 + 0.20*D10 + 0.10*P60.
+
+This is explicitly a current activity-state score, not a future event probability.
+
+### User target episode comparison
+
+| Window | Sessions | R2-C mean | E10 | T10 | D10 | P60 |
+|---|---:|---:|---:|---:|---:|---:|
+| 2026-09-21 to 2026-10-01 | 9 | 56.5 | 63.4 | 68.5 | 35.7 | 34.8 |
+| 2026-10-02 to 2026-10-09 | 6 | 68.0 | 82.5 | 78.3 | 38.2 | 38.3 |
+| 2026-10-12 to 2026-10-23 | 10 | 64.3 | 64.0 | 79.3 | 40.7 | 67.7 |
+
+Target daily scores:
+- 2026-10-02: 62.9
+- 2026-10-05: 64.5
+- 2026-10-06: 70.1
+- 2026-10-07: 70.4
+- 2026-10-08: 71.3
+- 2026-10-09: 68.8
+
+Interpretation: the 10-session leader entropy is the strongest differentiator for the target episode. Five consecutive sessions in the target window had five different daily relative-return leaders at the end of the rolling 5-session window; the target's 10-session entropy remained elevated. The preceding period also had a build-up (R2-C 66–79 by Oct 1), so this is not a clean onset detector; it detects an active multi-leader rotation state.
+
+### Forward event sanity check (not calibration)
+Provisional event: over the following five sessions, mean daily top-three replacement >=66.7% AND #1 sector entropy across the five days >=65.
+- 184 chronological samples.
+- Event base rate: 13.0%.
+- R2-C score correlation with future mean top-three turnover: 0.135.
+- Correlation with future five-session leader entropy: -0.012.
+- In the score >=70 subset, n=9 and event rate was 0%.
+This is not predictive evidence. The event definition and sample are exploratory, and a small one-year sample with overlapping windows is inadequate for probability calibration.
+
+### Decision on R2-C
+- Best current candidate for an activity-state score that makes the user's 2026-10-02 to 2026-10-09 interval visibly elevated.
+- Not validated as a leading probability / future rotation likelihood indicator.
+- Does not use direct money flows and must not be described as cash moving between ETFs.
+- Before product approval, compare against the exact frozen R2.13.32 2026-10-09 history and conduct purged, walk-forward evaluation with a predeclared future event and multiple-time-window stability. Candidate weights are provisional; no production use.
