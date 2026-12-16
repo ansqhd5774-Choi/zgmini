@@ -262,3 +262,17 @@ This materially weakens a broad R2-C adoption case. The strongest signal is **ve
 
 ### Revised decision
 R2-C is now a narrowly defined **daily leadership-churn research candidate**, not a confirmed general sector-rotation index. It may be useful as one subcomponent or an explicitly short-horizon diagnostic, but it is not ready to replace R1 or to be shown as an official score. The 2026-10-09 frozen artifact parity test is still required before any product decision.
+
+
+## Frozen-artifact parity runner prepared
+
+A separate local-only read-only runner was added:
+`scripts/pc-writer/sector-rotation-r2-frozen-validation-readonly.mjs`.
+
+It reads only:
+- `local-sector-fear-greed-r21332-full-252-historical-validation.json`
+- `local-sector-fear-greed-r1-iex-price-history.json`
+
+It checks 252-date alignment for all 11 sectors, uses only existing SPY/sector ETF closes, rebuilds R2-C lookback/rolling-window sensitivity, and reconstructs each date's five-axis R3 completed composite as `fiveRaw * 20/17`. It writes nothing to the PC Writer data store, DB, D1, production API, UI, or scheduler. The target fixed artifact ends on 2026-10-09, so the following-period comparison (10-12 to 10-23) is explicitly reported unavailable from this frozen artifact; no extrapolation is attempted.
+
+A Windows CMD wrapper will pin the exact research commit and create a fresh detached worktree before running the diagnostic once. This is necessary because the original JSON is on the user's local PC and is not present in the Library or Git repository.
