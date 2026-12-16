@@ -562,3 +562,72 @@ First parity execution #7871 calculated and delivered all results but its automa
 - a four-window coverage list that explicitly reports the following window as unavailable.
 
 The rerun request is #7873 with new requestId and no change to the two read-only source paths.
+
+
+## Full 539-session ETF history forward validation — completed #7874
+
+The forward predictor validation was expanded beyond the 252-day R3 freeze, using the entire existing local IEX file. This is the same existing approved input file, not a new provider or fresh data pull.
+- Controller: [#7874](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7874)
+- Request ID: `pc-r2362-r2c-full-539-session-forward-20261217-09`
+- Source SHA: `f22ffa1e3e5da2ecb7116c6482e39919e3d1276e`
+- Result: PASS, all 8 checks; operational writes 0, publication disallowed.
+- Private result: `ansqhd5774-Choi/zgmini-private-results/research/7874/cc87ba472e15718d2a3aa9e69eed525298f090d588016060de473c1ca0663300.json`.
+
+### Full input coverage
+- Calendar union: 540 dates, 2024-08-15 to 2026-10-09.
+- Complete common SPY + 11 sector ETF dates: 539, 2024-08-15 to 2026-10-09.
+- Incomplete date: 2026-08-27 (no interpolation/forward fill).
+- Ready R2-C scores after warm-up and gap exclusion: 479.
+- Future five-session evaluation samples: 468, 2024-10-25 to 2026-10-02.
+
+### R2-C current activity vs. future events
+
+Current-state correlations across the full price history:
+- Current 10-session top-three turnover: r=0.646.
+- Current 10-session leader entropy: r=0.703.
+- Current 10-session rank movement: r=0.515.
+
+This further supports R2-C as a **descriptive current ETF relative-leadership activity measure**.
+
+Future five-session results:
+- High-churn event base rate: 42.74%.
+- R2-C level vs. future top-three turnover: r=0.056.
+- R2-C level vs. future leader entropy: r=-0.027.
+- R2-C score >=70: n=37, high-churn event rate 24.32%, below base rate.
+- Full-history score top quintile: n=95, high-churn rate 40.00%.
+- Bottom quintile: n=94, high-churn rate 38.30%.
+
+The R2-C level still does not provide useful forward discrimination.
+
+### Three-session acceleration over the full price history
+
+Broad full-history top/bottom quintile:
+- 3D score change top quintile: n=94, high-churn rate 46.81%.
+- 3D score change bottom quintile: n=93, high-churn rate 38.71%.
+- Delta3 vs. future turnover correlation: r=0.087.
+- Delta3 vs. future leader entropy correlation: r=0.035.
+
+The 60-prior-session / five-offset walk-forward signal was also expanded:
+- Offset 0 upper/lower: 53.85% (n=13) vs. 33.33% (n=21).
+- Offset 1: 38.46% (n=13) vs. 33.33% (n=18).
+- Offset 2: 33.33% (n=21) vs. 50.00% (n=16) — inverted.
+- Offset 3: 50.00% (n=18) vs. 27.27% (n=11).
+- Offset 4: 43.75% (n=16) vs. 37.50% (n=16).
+
+Pooled across the interlaced streams: upper signal 35/81 = 43.21%, lower signal 30/82 = 36.59%, against a 42.74% base rate. This is only a 6.62 percentage point difference; one stream reverses, and the streams are time offsets in the same price series, not independent annual samples.
+
+### Five-session acceleration
+
+- Delta5 vs. future top-three turnover: r=0.057.
+- Delta5 vs. future leader entropy: r=0.035.
+- Full history top quintile vs. bottom quintile high-churn event rates: 40.86% vs. 41.30%.
+- Walk-forward streams are mixed; no stable separation.
+
+### Updated research decision
+
+1. R2-C **level** is reasonably aligned with current ETF leadership churn, not future rotation onset or end probability.
+2. R2-C **3-session acceleration** showed a small directional spread in the 539-session history, but only 6.6pp in the stricter walk-forward streams; one stream reverses and the overall relationship is weak. Do not promote it as a probability or confirmed forecast signal.
+3. R2-C **5-session acceleration** is not useful in the current evidence.
+4. The 2026-10-02 to 2026-10-09 high score result is source-specific; the later R3 composite-change proxy does not reproduce it, and daily ETF/R3 leadership agreement declined during the target.
+5. The defensible product semantics, if separately approved, are an activity descriptor for ETF relative leadership churn. The user's requested future likelihood/rotation-ending interpretation is not yet supported by a robust out-of-sample model.
+6. Do not change R1, UI, API, labels, bands, or deploy. Continue seeking a genuinely independent calendar-year or later point-in-time ETF/fund-flow holdout before reconsidering a probability model.
