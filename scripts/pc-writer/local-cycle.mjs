@@ -252,7 +252,8 @@ try{
   earningsR5OfficialRefreshReport=fs.existsSync(earningsR5OfficialRefreshFile)?read(earningsR5OfficialRefreshFile):null;
   // Research-only sidecar: independently observes changed local SEC inputs.
   // Detached dispatch cannot block the existing Core score/publication lane.
-  researchEarningsRiskProvisionalR23=dispatchEarningsRiskProvisionalR23({base,here});
+  const nativeCoreReleaseSource=pinnedCycleMetadata()?.coreRelease?.source??null;
+  researchEarningsRiskProvisionalR23=dispatchEarningsRiskProvisionalR23({base,here,nativeCoreReleaseSource});
   const earningsR5ProspectiveStartedAt=Date.now();
   earningsR5Prospective=spawnSync(process.execPath,[path.join(here,'earnings-r5-forward-prospective-cycle-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
   const earningsR5ProspectiveFile=path.join(base,'local-earnings-r5-forward-prospective-last-run.json');

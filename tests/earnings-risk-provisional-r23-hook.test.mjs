@@ -23,7 +23,7 @@ test("R23 dispatches only with exact approved runtime SHA and all three installe
   fs.mkdirSync(here,{recursive:true});fs.mkdirSync(dir,{recursive:true});
   const sha="a".repeat(40);
   fs.writeFileSync(path.join(base,"config.json"),JSON.stringify({source:sha,collectionTarget:"pc",enabled:true}));
-  for(const name of ["ZGMINI_EARNINGS_R20_PROVISIONAL_SHADOW_READONLY.mjs","ZGMINI_EARNINGS_R21_OBSERVATION_LEDGER.mjs","ZGMINI_EARNINGS_R22_CHANGE_GATE.mjs"])
+  for(const name of ["ZGMINI_EARNINGS_R20_PROVISIONAL_SHADOW_READONLY.mjs","ZGMINI_EARNINGS_R21_OBSERVATION_LEDGER.mjs","ZGMINI_EARNINGS_R22_CHANGE_GATE.mjs","ZGMINI_EARNINGS_R23_SOURCE_IDENTITY.mjs"])
    fs.writeFileSync(path.join(dir,name),"// fixture\n");
   let calls=0,options=null;
   const gitImpl=(_cmd,args)=>args[0]==="rev-parse"?sha:"";
@@ -47,7 +47,7 @@ test("R23 dispatches only with exact approved runtime SHA and all three installe
 test("Core-only integration does not add a new scheduler or publish branch",()=>{
  const local=fs.readFileSync("scripts/pc-writer/local-cycle.mjs","utf8");
  const hook=fs.readFileSync("scripts/pc-writer/earnings-risk-provisional-r23-hook.mjs","utf8");
- assert.match(local,/dispatchEarningsRiskProvisionalR23\(\{base,here\}\)/);
+ assert.match(local,/dispatchEarningsRiskProvisionalR23\(\{base,here,nativeCoreReleaseSource\}\)/);
  assert.match(local,/if\(lane==='core'\)/);
  assert.match(local,/researchEarningsRiskProvisionalR23/);
  assert.doesNotMatch(hook,/schtasks|createTask|publishMarket\(|DB\.prepare\(|fetch\(/);
