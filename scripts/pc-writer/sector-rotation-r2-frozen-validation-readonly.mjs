@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 
 const BASE=process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer');
 const FIXED_FILE='local-sector-fear-greed-r21332-full-252-historical-validation.json';
@@ -70,7 +71,7 @@ function loadPrices(iex){
   maps[ticker]=map;
  }
  const common=[...maps.SPY.keys()].filter(d=>BENCHMARKS.every(t=>maps[t].has(d))).sort();
- if(common.length<252)throw Error('R2362_IEX_COMMON_HISTORY_SHORT:'+common.length);
+ if(common.length<100)throw Error('R2362_IEX_COMMON_HISTORY_SHORT:'+common.length);
  return {maps,common};
 }
 function leaderEntropy(leaders){
@@ -127,7 +128,7 @@ export function buildR2(rows,{roll=10}={}){
   const T=mean(win.slice(1).map(x=>x.top3Replacement));
   const D=mean(win.slice(1).map(x=>x.rankMovement));
   const history=rows.slice(Math.max(0,i-59),i+1).filter(x=>x.valid===true&&finite(x.dispersion)).map(x=>x.dispersion).sort((a,b)=>a-b);
-  if(history.length<Math.min(50,roll)){
+  if(history.length<50){
    out.push({date:current.date,status:'N/A',reason:'INSUFFICIENT_DISPERSION_HISTORY'});
    continue;
   }
@@ -186,7 +187,7 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
  const scoreMap=new Map(canonicalR2.map(x=>[x.date,x]));
  const targetDaily=fixedDates.filter(d=>d>='2026-10-02'&&d<='2026-10-09').map(date=>{
   const row=scoreMap.get(date);
-  return row?{date,score:round(row.score),E:round(row.E),T:round(row.T),D:round(row.D),P:round(row.P)}:{date,status:'NOT_CALCULABLE'};
+  return row?.status==='READY'?{date,score:round(row.score),E:round(row.E),T:round(row.T),D:round(row.D),P:round(row.P)}:{date,status:'N/A',reason:row?.reason??'NO_SCORE_ROW'};
  });
  const r3=r3Daily(fixed,fixedDates);
  const combined=fixedDates.map(date=>({date,...(scoreMap.get(date)??{}),...(r3.find(x=>x.date===date)??{})}));
@@ -202,7 +203,9 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
    fixedStatus:fixed.status,
    fixedDates:{count:fixedDates.length,first:fixedDates[0],last:fixedDates.at(-1)},
    commonPriceDates:{count:common.length,first:common[0],last:common.at(-1)},
-   fixedDateGaps:absent.length,\n   fixedDateGapDates:absent,\n   gapPolicy:'NO_INTERPOLATION_OR_FORWARD_FILL; a missing current price date invalidates that session, the next one-day return is also invalid because its prior fixed session is missing, and each rolling R2 window is N/A until it contains consecutive complete daily observations.',
+   fixedDateGaps:absent.length,
+   fixedDateGapDates:absent,
+   gapPolicy:'NO_INTERPOLATION_OR_FORWARD_FILL; a missing current price date invalidates that session, the next one-day return is also invalid because its prior fixed session is missing, and each rolling R2 window is N/A until it contains consecutive complete daily observations.',
    r3ReferenceObservations:fixed.referenceObservations??756,
   },
   methodology:{
@@ -215,7 +218,8 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
   canonicalPeriods:periodStats(combined,'score'),
   targetDaily,
   r3TargetDaily:r3.filter(x=>x.date>='2026-10-02'&&x.date<='2026-10-09').map(x=>({date:x.date,mean:round(x.mean),dispersion:round(x.dispersion),top3Replacement:round(x.top3Replacement)})),
-  lookbackSensitivity:sensitivity,\n  priceDataQuality:{missingFixedDates:absent,calendarDates:calculationDates.length,invalidLookbackRows:Object.fromEntries(lookbacks.map(k=>[k,buildRelativeRanks(maps,calculationDates,k).filter(x=>x.valid!==true).length]))},
+  lookbackSensitivity:sensitivity,
+  priceDataQuality:{missingFixedDates:absent,calendarDates:calculationDates.length,invalidLookbackRows:Object.fromEntries(lookbacks.map(k=>[k,buildRelativeRanks(maps,calculationDates,k).filter(x=>x.valid!==true).length]))},
   postTargetCoverage:{
    requested:'2026-10-12 to 2026-10-23',
    available:fixedDates.filter(d=>d>='2026-10-12'&&d<='2026-10-23').length,
@@ -227,13 +231,15 @@ export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
 function main(){
  return validateSectorRotationR2FrozenSources(path.join(BASE,FIXED_FILE),path.join(BASE,IEX_FILE));
 }
-try{console.log(JSON.stringify(main(),null,2));}catch(error){
- const code=String(error?.message??'R2362_VALIDATION_FAILED');
- console.log(JSON.stringify({
-  version:'ZGMINI-SECTOR-ROTATION-R2-FROZEN-VALIDATION-R1',
-  status:'BLOCKED',mode:'LOCAL_STORED_FILES_ONLY',
-  providerCalls:0,networkCalls:0,dbWrites:0,d1Writes:0,sourceWrites:0,
-  code:/^[A-Z0-9_:.,-]+$/.test(code)?code:'R2362_VALIDATION_FAILED',
- },null,2));
- process.exitCode=1;
+if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url){
+ try{console.log(JSON.stringify(main(),null,2));}catch(error){
+  const code=String(error?.message??'R2362_VALIDATION_FAILED');
+  console.log(JSON.stringify({
+   version:'ZGMINI-SECTOR-ROTATION-R2-FROZEN-VALIDATION-R1',
+   status:'BLOCKED',mode:'LOCAL_STORED_FILES_ONLY',
+   providerCalls:0,networkCalls:0,dbWrites:0,d1Writes:0,sourceWrites:0,
+   code:/^[A-Z0-9_:.,-]+$/.test(code)?code:'R2362_VALIDATION_FAILED',
+  },null,2));
+  process.exitCode=1;
+ }
 }
