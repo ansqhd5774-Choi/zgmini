@@ -479,3 +479,53 @@ This is materially less consistent and is not selected.
 - 5-session change = not selected.
 - Neither the level nor the 3-session change is a calibrated event probability. The 3-session result is preliminary, based on small groups in one fixed year, and requires another independent year / forward period and a purged out-of-sample holdout.
 - Future product design should keep current activity and setup/acceleration as separate outputs. If a probability is required, it must be trained and calibrated separately, not relabeled from either raw score.
+
+
+## Independent point-in-time public snapshot check — 2026-10-22
+
+A second historical point-in-time dataset was found in Library:
+- `zgmini-public-snapshot.json`
+- Collected at `2026-10-22T10:22:08.868Z`
+- Sector API HTTP 200; stored snapshot `2026-10-22T00:02:55.596Z`
+- `observationDate=2026-10-21`, confirmed through 2026-10-21
+- `sourceVersion=SECTOR-FEAR-GREED-R3-ROLLING-252-V1`
+- 252 aligned daily observations from 2025-10-21 through 2026-10-21 for all 11 sectors.
+
+This is a genuine later point-in-time snapshot, but it contains the public **R3 composite sector-score history**, not the ETF adjusted-close series used in the frozen R2-C. To avoid false equivalence, the same component structure was re-run as a sensitivity check using the **daily change in R3 sector composite scores minus the cross-sector mean change** as the relative-leadership proxy. It is not an ETF-price replication.
+
+### R3 score-change proxy results
+
+| Window | Sessions | Mean R2-shaped activity score |
+|---|---:|---:|
+| 2026-09-21 to 2026-10-01 | 9 | 61.89 |
+| 2026-10-02 to 2026-10-09 | 6 | 59.48 |
+| 2026-10-12 to 2026-10-21 | 8 | 64.46 |
+
+Target daily values:
+- 10/02 57.00
+- 10/05 57.05
+- 10/06 57.09
+- 10/07 56.44
+- 10/08 62.26
+- 10/09 67.05
+
+The target period is **not elevated** relative to the preceding period when leadership is ranked by the daily change in the composite R3 sector scores. The following 10/12–10/21 period scores higher. This is counter-evidence to generalizing the ETF-price R2-C result across data representations.
+
+### Forward check in the later snapshot
+
+Using 177 valid samples with five future observations:
+- R3 score-change proxy current activity score vs. future Top3 turnover: r=0.079.
+- vs. future leader entropy: r=0.014.
+- 3-session change in the proxy activity score vs. future Top3 turnover: r=-0.046.
+- vs. future leader entropy: r=-0.096.
+
+This later snapshot does not reproduce the 3-session acceleration lead observed in the frozen IEX/ETF data. It is a separate price-vs-composite diagnostic, not an independent calendar-year test.
+
+### Implication
+
+The current evidence supports a **narrow ETF relative-price leadership-churn descriptor** only. It does not yet support a general cross-source sector-rotation indicator or a robust future-acceleration signal. The mismatch must not be fixed by retuning weights to the October target. Before any production decision, identify which data definition the product should represent:
+1. ETF relative-price leadership rotation;
+2. changes in the R3 five-axis composite scores; or
+3. measured fund flow / capital rotation.
+
+These are different phenomena and should not be silently substituted for one another. The R2-C candidate and its 3-session acceleration remain research-only.
