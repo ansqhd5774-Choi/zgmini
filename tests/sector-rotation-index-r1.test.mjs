@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildSectorRotationIndexR1,SECTOR_ROTATION_INDEX_R1_LOOKBACK_SESSIONS} from '../lib/market-score/sector-rotation-index-r1.mjs';
+import {buildSectorRotationIndexR1,mergeSectorRotationScoresByDate,SECTOR_ROTATION_INDEX_R1_LOOKBACK_SESSIONS} from '../lib/market-score/sector-rotation-index-r1.mjs';
 
 const ids=Array.from({length:11},(_,i)=>'s'+i);
 const dateAt=day=>new Date(Date.UTC(2026,0,day)).toISOString().slice(0,10);
@@ -70,6 +70,21 @@ test('invalid calendar dates are excluded rather than normalized into a differen
  const result=buildSectorRotationIndexR1(history,{sectorIds:ids});
  assert.equal(result.length,1);
  assert.equal(result[0].date,dateAt(21));
+});
+
+test('overlay values align by exact date and missing dates remain null without mutating either input',()=>{
+ const rows=[{date:'2026-01-01',s0:10},{date:'2026-01-02',s0:20},{date:'2026-01-03',s0:30}];
+ const rotation=[{date:'2026-01-02',score:63.6},{date:'2026-01-04',score:40}];
+ const beforeRows=structuredClone(rows),beforeRotation=structuredClone(rotation);
+ const merged=mergeSectorRotationScoresByDate(rows,rotation);
+ assert.deepEqual(merged.map(item=>item.rotationScore),[null,63.6,null]);
+ assert.deepEqual(rows,beforeRows);
+ assert.deepEqual(rotation,beforeRotation);
+});
+
+test('overlay alignment fails closed for non-array inputs',()=>{
+ assert.deepEqual(mergeSectorRotationScoresByDate(null,[]),[]);
+ assert.deepEqual(mergeSectorRotationScoresByDate([],null),[]);
 });
 
 test('the default lookback remains twenty observations',()=>{
