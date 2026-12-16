@@ -25,12 +25,12 @@ const PERIODS=[
  {name:'following',from:'2026-10-12',to:'2026-10-23'},
 ];
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
-const validDate=x=>typeof x==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x)&&
+const validDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&
  Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
 const mean=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
 const round=x=>finite(x)?Math.round(x*10000)/10000:null;
-const json=(name)=>{
- const file=path.join(BASE,name);
+const jsonFile=(file,name)=>{
+ if(typeof file!=='string'||!file)throw Error('R2362_INPUT_PATH_INVALID:'+name);
  if(!fs.existsSync(file))throw Error('R2362_INPUT_MISSING:'+name);
  let value;try{value=JSON.parse(fs.readFileSync(file,'utf8'));}catch{throw Error('R2362_INPUT_JSON_INVALID:'+name);}
  return value;
@@ -143,8 +143,8 @@ function periodStats(rows,scoreKey){
   return out;
  });
 }
-function main(){
- const fixed=json(FIXED_FILE),iex=json(IEX_FILE);
+export function validateSectorRotationR2FrozenSources(fixedPath,iexPath){
+ const fixed=jsonFile(fixedPath,FIXED_FILE),iex=jsonFile(iexPath,IEX_FILE);
  const fixedDates=validateFixed(fixed);
  const {maps,common}=loadPrices(iex);
  const commonSet=new Set(common);
@@ -203,9 +203,12 @@ function main(){
    limitation:'R21332 fixed artifact ends on 2026-10-09; following-window parity cannot be computed from this snapshot.',
   },
  };
- console.log(JSON.stringify(result,null,2));
+ return result;
 }
-try{main();}catch(error){
+function main(){
+ return validateSectorRotationR2FrozenSources(path.join(BASE,FIXED_FILE),path.join(BASE,IEX_FILE));
+}
+try{console.log(JSON.stringify(main(),null,2));}catch(error){
  const code=String(error?.message??'R2362_VALIDATION_FAILED');
  console.log(JSON.stringify({
   version:'ZGMINI-SECTOR-ROTATION-R2-FROZEN-VALIDATION-R1',
