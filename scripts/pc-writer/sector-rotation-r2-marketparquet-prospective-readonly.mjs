@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {loadSectorFearGreedR3RollingInputs} from './sector-fear-greed-r3-rolling-local.mjs';
 import {paidDates,readPaidProjection} from './marketparquet-paid-store.mjs';
-import {SECTOR_FEAR_GREED_R3_BENCHMARKS,SECTOR_FEAR_GREED_R3_ETFS} from '../../lib/market-score/sector-fear-greed-r3-rolling.mjs';
+import {SECTOR_FEAR_GREED_R3_BENCHMARKS} from '../../lib/market-score/sector-fear-greed-r3-rolling.mjs';
 import {buildRelativeRanks,buildR2,evaluateForwardDiagnostics} from './sector-rotation-r2-frozen-validation-readonly.mjs';
 
 const DISCOVERY_END='2026-10-09';
@@ -11,15 +11,6 @@ const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const mean=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
 const round=x=>finite(x)?Math.round(x*10000)/10000:null;
 const readJson=file=>JSON.parse(fs.readFileSync(file,'utf8'));
-const average=rows=>({
- n:rows.length,
- meanScore:round(mean(rows.map(x=>x.score))),
- meanE10:round(mean(rows.map(x=>x.E))),
- meanT10:round(mean(rows.map(x=>x.T))),
- meanD10:round(mean(rows.map(x=>x.D))),
- meanP60:round(mean(rows.map(x=>x.P))),
-});
-
 export function inspectR2MarketParquetProspective(base,{throughDate=DEFAULT_THROUGH}={}){
  const connection=readJson(path.join(base,'marketparquet-paid','connection.json'));
  if(connection?.plan!=='full'||typeof connection.sectorContinuationAfter!=='string')throw Error('R2362_MARKETPARQUET_FULL_CONNECTION_REQUIRED');
@@ -60,13 +51,9 @@ export function inspectR2MarketParquetProspective(base,{throughDate=DEFAULT_THRO
  const postLockCalendar=firstPaid?calendar.filter(d=>d>=firstPaid&&d<=throughDate):[];
  const paidPostLockSet=new Set(completePaidPostLockDates);
  const postLockScores=postLockCalendar.filter(date=>paidPostLockSet.has(date)).map(date=>scoreMap.get(date)).filter(x=>x?.status==='READY');
- const pre=postLockScores.filter(x=>x.date<='2026-10-01');
- const target=postLockScores.filter(x=>x.date>='2026-10-02'&&x.date<='2026-10-09');
- const post=postLockScores.filter(x=>x.date>='2026-10-12');
  const forward=evaluateForwardDiagnostics(postLockCalendar,scores,ranked);
  const purePaidScoreRows=postLockScores.filter(x=>x.date>=firstPaid&&x.date<=throughDate);
  const sourceBoundarySkipped=firstPaid?2:0;
- const dailyLatest=purePaidScoreRows.slice(-10).map(x=>({date:x.date,score:round(x.score)}));
  const iexFile=readJson(path.join(base,'local-sector-fear-greed-r1-iex-price-history.json'));
  const iex=iexFile.series??{};
  const overlapDate='2026-10-09';
@@ -139,9 +126,6 @@ export function inspectR2MarketParquetProspective(base,{throughDate=DEFAULT_THRO
    scoreChangeCorrelation:forward.scoreChangeCorrelation,
    momentumBands:forward.momentumBands,
    momentumWalkForward:forward.momentumWalkForward,
-  },
-  comparisonWindows:{
-   preceding:average(pre),target:average(target),post:average(post),
   },
  };
 }
