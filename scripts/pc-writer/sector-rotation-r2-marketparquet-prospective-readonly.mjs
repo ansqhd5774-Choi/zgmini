@@ -105,7 +105,7 @@ export function inspectR2MarketParquetProspective(base,{throughDate=DEFAULT_THRO
    mergedCommonDates:common.length,mergedFirstDate:common[0]??null,mergedLastDate:common.at(-1)??null,
    mergedIncompleteDates:incomplete.length,mergedIncompleteSample:incomplete.slice(0,10),
    historicalRepairApplied:SECTOR_FEAR_GREED_R3_BENCHMARKS.every(t=>selected[t]?.marketParquetEvidence===true&&String(selected[t]?.date)==='2026-08-27'),
-   sourceBoundary:seamCheck,sourceBoundaryScoringRowsSkipped:firstPaid?2:0,
+   sourceBoundary:seamCheck,sourceBoundaryInvalidRankRows:firstPaid?2:0,
   },
   postLockR2:{
    readySessions:postLockScores.length,firstReadyDate:postLockScores[0]?.date??null,lastReadyDate:postLockScores.at(-1)?.date??null,
