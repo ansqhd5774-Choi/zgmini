@@ -1,7 +1,9 @@
 "use client";
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
-import {useCallback,useEffect,useRef,useState,useSyncExternalStore} from 'react';
+import {useCallback,useEffect,useRef,useState,useSyncExternalStore,type CSSProperties} from 'react';
 import {useStoredIndex} from './use-stored-index';
+import marketSelectorStyles from '../app/fear-greed/usa/market-selector.module.css';
+import {buildSectorRotationIndexR1,mergeSectorRotationScoresByDate} from '../lib/market-score/sector-rotation-index-r1.mjs';
 import {ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
 import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
@@ -103,10 +105,22 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  const storedData=autoStored&&payload?.status==='READY'&&Array.isArray(payload.history)?payload.history:[];
  const nextKeyword=()=>{const list=legendRef.current;if(!list)return;const next=Array.from(list.children).find(child=>(child as HTMLElement).offsetLeft>list.scrollLeft+2) as HTMLElement|undefined;const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;list.scrollTo({left:next?next.offsetLeft:list.scrollWidth-list.clientWidth,behavior:reduce?'auto':'smooth'});};
  const [period,setPeriod]=useState(90);
+ const [rotationVisible,setRotationVisible]=useState(false);
  const sourceData:ChartInputRow[]=data.length?data:storedData;
  const datedRows=sourceData.filter(row=>/^\d{4}-\d{2}-\d{2}$/.test(row.date)&&Number.isFinite(Date.parse(row.date))).sort((a,b)=>a.date.localeCompare(b.date));
  const activeSnapshot=snapshot??(autoStored?payload:undefined);
  const provisionalDate=activeSnapshot?.phase==='PROVISIONAL'?activeSnapshot.provisional?.date:undefined;
+ const rotationHistory=datedRows.filter(row=>{
+  const confirmedDate=activeSnapshot?.confirmedObservationDate;
+  if(confirmedDate&&row.date>confirmedDate)return false;
+  return row.provisional!==true&&row.date!==provisionalDate;
+ });
+ const rotationRows=autoStored&&payload?.status==='READY'
+  ?buildSectorRotationIndexR1(rotationHistory,{sectorIds:SECTORS.map(({id})=>id)})
+  :[];
+ const latestRotation=rotationRows.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score));
+ const latestRotationScore=typeof latestRotation?.score==='number'&&Number.isFinite(latestRotation.score)?latestRotation.score:null;
+ const rotationEnabled=autoStored&&!themePicker;
  const firstProvisional=datedRows.findIndex(row=>row.provisional===true||row.date===provisionalDate);
  // Theme-only override: one calendar day can be confirmed for one ETF pair
  // and provisional for another. The sector chart keeps its original boundary.
@@ -207,9 +221,13 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   setHeldPosition(placeSectorHeldTooltip({pointerX:clientX-rect.left,pointerY:clientY-rect.top,
    plotWidth:rect.width,plotHeight:rect.height,tooltipWidth:width,tooltipHeight:height}));
  };
- const chartRows=calendarMode?visibleRows.map(row=>({...row,calendarTimestamp:Date.parse(row.date)})):visibleRows;
+ const rotationAlignedRows=rotationEnabled?mergeSectorRotationScoresByDate(visibleRows,rotationRows):visibleRows;
+ const chartRows=calendarMode?rotationAlignedRows.map(row=>({...row,calendarTimestamp:Date.parse(row.date)})):rotationAlignedRows;
  const plot=<div className="zg-sector-chart-plot" style={embeddedDays===undefined?undefined:{height:"100%",width:"100%"}} onPointerDownCapture={event=>{if(event.pointerType==='mouse'&&event.button!==0)return;heldPointer.current=event.pointerId;if(dateAxis)setMouseHover(false);if(event.pointerType==='mouse')event.currentTarget.setPointerCapture(event.pointerId);moveHeld(event.clientX,event.clientY,event.currentTarget);setTouchTooltip(event.pointerType!=='mouse');if(event.pointerType==='mouse')event.preventDefault()}} onPointerUpCapture={releasePlot} onPointerCancelCapture={releasePlot} onLostPointerCapture={releasePlot} onPointerLeave={reportInspection?()=>{if(heldPointer.current===null){if(dateAxis)setMouseHover(false);reportInspection(null)}}:undefined} onPointerMoveCapture={event=>{if(heldPointer.current===event.pointerId){moveHeld(event.clientX,event.clientY,event.currentTarget)}else if(event.pointerType==='mouse'){if(dateAxis){const source=(event.nativeEvent as PointerEvent&{sourceCapabilities?:{firesTouchEvents?:boolean}}).sourceCapabilities;if(source?.firesTouchEvents)return;setMouseHover(true)}setTouchTooltip(null)}}}>
-   {heldRow&&!dateAxis&&<div ref={heldTooltipRef} className="zg-sector-held-tooltip" style={{left:heldPosition.x,top:heldPosition.y}}><SectorTooltipCard date={heldRow.date} entries={shownSeries.flatMap(item=>typeof heldRow[item.id]==='number'&&Number.isFinite(heldRow[item.id])?[{id:item.id,name:item.name,color:item.color,score:Number(heldRow[item.id])}]:[])}/></div>}
+   {heldRow&&!dateAxis&&<div ref={heldTooltipRef} className="zg-sector-held-tooltip" style={{left:heldPosition.x,top:heldPosition.y}}><SectorTooltipCard date={heldRow.date} entries={[
+    ...shownSeries.flatMap(item=>typeof heldRow[item.id]==='number'&&Number.isFinite(heldRow[item.id])?[{id:item.id,name:item.name,color:item.color,score:Number(heldRow[item.id])}]:[]),
+    ...(rotationVisible&&typeof heldRow.rotationScore==='number'&&Number.isFinite(heldRow.rotationScore)?[{id:'rotationScore',name:'순환매',color:'#f5d34f',score:heldRow.rotationScore}]:[]),
+   ]}/></div>}
    {!rows.length&&<ChartAxisLabels ticks={[0,25,50,75,100]} top={2.15} bottom={97.85} left={4.67}/>}
    {!rows.length?<svg className="zg-chart-empty-svg" width="100%" height="100%" viewBox="0 0 600 280" preserveAspectRatio="none" role="img" aria-label={`${title} 차트, 0부터 100점 축`}><rect x="36" y="6" width="552" height="268" fill="#071a27"/>{[0,25,50,75,100].map(value=>{const y=274-value*2.68;return <g key={value}><line x1="36" x2="588" y1={y} y2={y} stroke={value===50?'#64748b':'#25465a'} strokeDasharray="3 5"/><text x="28" y={y+4} textAnchor="end" fontSize="11" fill="#9db0c2">{value}</text></g>})}</svg>:<ResponsiveContainer width="100%" height="100%">
     <LineChart data={chartRows} margin={plotMargin}>
@@ -227,6 +245,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
       <Line key={sector.id+'-solid'} dataKey={sector.id+'__solid'} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>,
       <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={sector.name} stroke={sector.color} strokeDasharray="4 5" hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>
      ]:<Line key={sector.id} dataKey={sector.id} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={embeddedMarket&&!calendarMode} isAnimationActive={false}/>)}
+     {rotationEnabled&&<Line key="sector-rotation-index-r1" dataKey="rotationScore" name="순환매" stroke="#f5d34f" hide={!rotationVisible||latestRotationScore===null} strokeWidth={2.5} dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>}
      {!calendarMode&&extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={point.date} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={visibleRows.map(p=>({x:p.date,value:typeof p[shownSeries[0].id]==='number'?Number(p[shownSeries[0].id]):null}))} count={visibleRows.length} color={shownSeries[0].color}/>}/>)}
      {calendarMode&&shownSeries.flatMap(item=>(calendarRetentionBySeries?.[item.id]??[]).map((segment,i)=><ReferenceLine key={'etf-retained-'+item.id+'-'+i} segment={[{x:Date.parse(segment.from.date),y:segment.from.score},{x:Date.parse(segment.to.date),y:segment.to.score}]} stroke={item.color} strokeWidth={2} strokeDasharray={segment.kind==='VERIFIED_HOLD'?undefined:'4 5'} ifOverflow="hidden"/>))}
      {heldRow&&<ReferenceLine x={calendarMode?Date.parse(heldRow.date):heldRow.date} stroke="#cbd5e1" strokeDasharray="3 3"/>}
@@ -236,7 +255,16 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   </div>;
  if(embeddedDays!==undefined)return plot;
  return <section className={`zg-sector-chart${compactSectorScores?' zg-sector-score-card':''}${themePicker?" zg-theme-picker-enabled":""}${showDashboardThemeScores?' zg-theme-score-card':''}`} aria-label={`${series.length}개 ${title} 비교 차트`}>
-  <div className="zg-sector-chart-heading"><h2>{draggable?<Sparkles size={18} aria-hidden="true"/>:<Layers3 size={18} aria-hidden="true"/>}{showDashboardThemeScores?<a href="/theme-fear-greed/">{title}</a>:autoStored&&linkToDetail?<a href="/sector-fear-greed/">{title}</a>:title}</h2><div className="zg-sector-period" aria-label={`${title} 기간`}>{[[7,'1W'],[30,'1M'],[90,'3M'],[180,'6M'],[365,'1Y']].map(([days,label])=><button key={days} type="button" aria-pressed={period===days} onClick={()=>setPeriod(Number(days))}>{label}</button>)}</div></div>
+  <div className="zg-sector-chart-heading">
+   <h2>{draggable?<Sparkles size={18} aria-hidden="true"/>:<Layers3 size={18} aria-hidden="true"/>}{showDashboardThemeScores?<a href="/theme-fear-greed/">{title}</a>:autoStored&&linkToDetail?<a href="/sector-fear-greed/">{title}</a>:title}</h2>
+   {rotationEnabled&&<div className={`${marketSelectorStyles.row} zg-sector-rotation-row`}>
+    <button type="button" className={`${marketSelectorStyles.tab} zg-sector-rotation-tab`} aria-pressed={rotationVisible} aria-label={`순환매 ${latestRotationScore===null?'점수 없음':latestRotationScore.toFixed(1)}점 차트 선 ${rotationVisible?'표시':'숨김'}`} disabled={latestRotationScore===null} onClick={()=>setRotationVisible(value=>!value)}>
+     <span className={marketSelectorStyles.dot} aria-hidden="true" style={{'--market-dot':'#fbbf24'} as CSSProperties}/>
+     <span className={marketSelectorStyles.label}><span data-market-label>순환매</span><span className={marketSelectorStyles.score} data-market-score><span>{latestRotationScore===null?'—':latestRotationScore.toFixed(1)}</span></span></span>
+    </button>
+   </div>}
+   <div className="zg-sector-period" aria-label={`${title} 기간`}>{[[7,'1W'],[30,'1M'],[90,'3M'],[180,'6M'],[365,'1Y']].map(([days,label])=><button key={days} type="button" aria-pressed={period===days} onClick={()=>setPeriod(Number(days))}>{label}</button>)}</div>
+  </div>
   {showProvisionalNotice&&hasProvisional&&<small className="zg-provisional-label" role="status">{datedRows.at(-1)?.date} 잠정 · 점선 구간</small>}
   {plot}
   {themePicker?<>
