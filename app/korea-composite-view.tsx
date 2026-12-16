@@ -253,7 +253,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
  const score=valid?c!.displayScore!:null;
  // Match the USA detail card's 52-week statistics without inventing values
  // when the stored Korean series does not cover the comparison window.
- const extremaObservationDate=extremaObservationDate;
+ const extremaObservationDate=c?.observationDate;
  const extrema52Week=useMemo(()=>{
   if(!detail||score===null||!extremaObservationDate||observedTime===null||!Number.isFinite(observedTime))return null;
   const start=observedTime-364*86400000;
