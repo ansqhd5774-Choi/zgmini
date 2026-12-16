@@ -1,0 +1,30 @@
+name: Isolated diagnostic 2092
+on:
+  push:
+    branches: [codex/issues-lifecycle-manager-20261123]
+    paths: ['.github/workflows/diagnostic-2092.yml']
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: 10aee515652dc56ecb84b1e5744654757a229592
+      - name: Scan original range and emit metadata only
+        shell: bash
+        run: |
+          set -euo pipefail
+          report=$(mktemp -d)
+          trap 'rm -rf "$report"' EXIT
+          set +e
+          docker run --rm -v "$PWD:/repo:ro" -v "$report:/report" -w /repo ghcr.io/gitleaks/gitleaks@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055 git --redact=100 --report-format=json --report-path=/report/result.json --log-opts=fd05de86d1dd86e5ab072e622702552dcc221028..10aee515652dc56ecb84b1e5744654757a229592 . >"$report/scan.log" 2>&1
+          rc=$?
+          set -e
+          echo "Scanner exit: $rc"
+          test -f "$report/result.json"
+          jq '[.[] | {RuleID,Commit,File,StartLine,EndLine}]' "$report/result.json"
+          test "$rc" -le 1
