@@ -114,3 +114,20 @@ for(const [name,a,b,stable,expected] of [
  test('2060 D1 client response adapter',async()=>{const rows=[row('2026-12-14'),row('2026-12-15'),row()];const q=fixtureQuery(rows);const adapter=d1ReadAdapter({query:async(core,sql,args)=>{assert.equal(core,'fixture');return {results:await q(sql,args)};}},'fixture');assert.equal((await inspectPages(q,adapter)).status,'PASS');});
  test('2060 D1 malformed response stays unknown',async()=>assert.equal((await inspectPages(fixtureQuery([row()]),d1ReadAdapter({query:async()=>({})},'fixture'))).status,'UNKNOWN'));
  test('2060 D1 adapter denies non-fixed SQL',async()=>{let calls=0;const adapter=d1ReadAdapter({query:async()=>{calls++;}},'fixture');await assert.rejects(adapter('DELETE FROM public_feed_snapshots_v1',['',1]),/QUERY_DENIED/);assert.equal(calls,0);});
+
+ // Standalone verification entry contract. No operational registration.
+ async function verifyArchive({localQuery,d1Client,core}){
+  const result=await inspectPages(localQuery,d1ReadAdapter(d1Client,core));
+  return {...result,evidenceScope:'OBSERVED_ARCHIVE_TWO_SAMPLE_NOT_ATOMIC',providerCalls:0,d1Writes:0,operationalWrites:0};
+ }
+ test('2060 standalone receipt excludes raw payload',async()=>{
+  const rows=[row()],q=fixtureQuery(rows);
+  const result=await verifyArchive({localQuery:q,d1Client:{query:async(_core,sql,args)=>({results:await q(sql,args)})},core:'fixture'});
+  assert.equal(result.status,'PASS');assert.equal(result.counts.matched,1);
+  assert.equal(result.d1Writes,0);assert.equal(result.operationalWrites,0);
+  assert.equal(JSON.stringify(result).includes(rows[0].body),false);
+ });
+ test('2060 standalone unavailable client fails closed',async()=>{
+  const result=await verifyArchive({localQuery:fixtureQuery([row()]),d1Client:{query:async()=>{throw Error('private failure');}},core:'fixture'});
+  assert.equal(result.status,'UNKNOWN');assert.equal(JSON.stringify(result).includes('private failure'),false);
+ });
