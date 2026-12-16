@@ -62,9 +62,13 @@ try{
    page.on('pageerror',error=>errors.push(error.message));
    const response=await page.goto(publicBase+route.path,{waitUntil:'domcontentloaded',timeout:60000});
    assert.equal(response?.status(),200,route.name+' '+width+'px HTTP');
-   if(route.detail) await page.locator('[data-testid="economic-earnings-hero"]').waitFor({state:'visible',timeout:30000});
-   else await page.locator('main').first().waitFor({state:'visible',timeout:30000});
-   await page.waitForTimeout(500);
+   if(route.detail){
+    await page.locator('[data-testid="economic-earnings-hero"]').waitFor({state:'visible',timeout:30000});
+    await page.waitForFunction(()=>document.querySelector('[data-testid="economic-earnings-hero"] .cnn-panel-note strong')?.innerText.includes('NOT PIT')===true,null,{timeout:20000});
+   }else{
+    await page.locator('main').first().waitFor({state:'visible',timeout:30000});
+    await page.waitForTimeout(500);
+   }
    const metrics=await page.evaluate(({width,detail})=>{
     const root=document.documentElement;
     const card=document.querySelector('[data-testid="economic-earnings-hero"]');
