@@ -21,14 +21,21 @@ function readVerifiedOptionalRoutes(base,now){
   const dir=fs.lstatSync(base),st=fs.lstatSync(file);
   if(!dir.isDirectory()||dir.isSymbolicLink()||!st.isFile()||st.isSymbolicLink()||
      st.size<1||st.size>64*1024*1024)return {};
-  fd=fs.openSync(file,'r');first=fs.fstatSync(fd);
+  // Bind the opened file to the pre-open lstat; never trust a swapped path.
+  fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0));
+  first=fs.fstatSync(fd);
+  if(!first.isFile()||first.nlink!==1||st.nlink!==1||
+     first.dev!==st.dev||first.ino!==st.ino||first.size!==st.size||
+     first.mtimeMs!==st.mtimeMs||first.ctimeMs!==st.ctimeMs)return {};
   const length=Math.min(first.size,OPTIONAL_EVIDENCE_TAIL_BYTES);
   start=first.size-length;buffer=Buffer.alloc(length);let used=0;
   while(used<length){const n=fs.readSync(fd,buffer,used,length-used,start+used);if(n<=0)throw Error('INCOMPLETE_READ');used+=n;}
   last=fs.fstatSync(fd);
  }catch{return {}}
  finally{if(fd!==undefined)try{fs.closeSync(fd);}catch{}}
- if(!first||!last||first.size!==last.size||first.mtimeMs!==last.mtimeMs)return {};
+ if(!first||!last||last.nlink!==1||first.dev!==last.dev||
+    first.ino!==last.ino||first.size!==last.size||
+    first.mtimeMs!==last.mtimeMs||first.ctimeMs!==last.ctimeMs)return {};
  let lines=buffer.toString('utf8').split('\n');
  if(start>0)lines.shift();
  if(lines.at(-1)==='')lines.pop();
