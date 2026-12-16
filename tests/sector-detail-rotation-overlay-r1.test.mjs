@@ -38,6 +38,6 @@ test('mobile rotation button occupies the existing title-to-period header gap wi
  assert.match(css,/\.zg-sfg-comparison \.zg-sfg-rotation-row\{width:auto;min-width:0;max-width:100%;height:24px/);
  assert.match(css,/\.zg-sfg-comparison \.zg-sfg-panel-head>\.zg-sfg-rotation-row\{position:absolute;top:-35px/);
  assert.match(css,/left:clamp\(128px,calc\(100vw - 250px\),160px\)/);
- const rotationRules=css.slice(css.indexOf('/* Rotation toggle reuses'));
+ const rotationRules=css.split('\n').filter(line=>line.includes('zg-sfg-rotation')).join('\n');
  assert.doesNotMatch(rotationRules,/\.zg-sfg-comparison-plot|grid-template-columns/);
 });
