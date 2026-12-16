@@ -141,5 +141,10 @@ export async function publishCnnCurrent(local,remote,db){
 export async function publishCnnMinute(local,remote,db){
  const archive=await publishCnnObservedArchive(local,remote,db);
  const current=await publishCnnCurrent(local,remote,db);
- return {status:archive.status==='VERIFIED'&&current.status==='VERIFIED'?'VERIFIED':'PARTIAL',archive,current,providerCalls:0};
+ const safelyPreserved=current.status==='REMOTE_NEWER_PRESERVED'&&current.writes===0;
+ const accepted=archive.status==='VERIFIED'&&
+  (current.status==='VERIFIED'||safelyPreserved);
+ return {status:accepted?'VERIFIED':'PARTIAL',
+  outcome:accepted?(safelyPreserved?'REMOTE_NEWER_PRESERVED':'VERIFIED'):'UNVERIFIED',
+  archive,current,providerCalls:0};
 }
