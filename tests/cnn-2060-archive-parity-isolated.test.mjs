@@ -38,3 +38,20 @@ for(const [name,a,b,stable,expected] of [
  ['drift',[row()],[row()],false,'UNKNOWN'],
  ['empty',[],[],true,'PENDING']
 ])test('2060 archive parity '+name,()=>assert.equal(compare(a,b,stable).status,expected));
+
+ // Read-only adapter contract: two complete samples from each store.
+ // No live adapter, credentials, writes or network calls in this fixture.
+ const fingerprint=rows=>JSON.stringify([...index(rows)].sort(([a],[b])=>a.localeCompare(b)));
+ async function inspect(readLocal,readRemote){
+  try{
+   const a=await readLocal(), b=await readRemote();
+   const firstA=fingerprint(a),firstB=fingerprint(b);
+   const a2=await readLocal(),b2=await readRemote();
+   return compare(a2,b2,firstA===fingerprint(a2)&&firstB===fingerprint(b2));
+  }catch{return {status:'UNKNOWN'};}
+ }
+ test('2060 stable read-only adapter',async()=>assert.equal((await inspect(async()=>[row()],async()=>[row()])).status,'PASS'));
+ test('2060 local drift detected',async()=>{let n=0;assert.equal((await inspect(async()=>[row(undefined,100+n++)],async()=>[row()])).status,'UNKNOWN');});
+ test('2060 remote drift detected',async()=>{let n=0;assert.equal((await inspect(async()=>[row()],async()=>[row(undefined,100+n++)])).status,'UNKNOWN');});
+ test('2060 failed read is unknown',async()=>assert.equal((await inspect(async()=>{throw Error('unavailable')},async()=>[row()])).status,'UNKNOWN'));
+ test('2060 reordered dates are stable',async()=>{let n=0;const rows=[row(),row('2026-12-15')];assert.equal((await inspect(async()=>n++?rows.slice().reverse():rows,async()=>rows)).status,'PASS');});
