@@ -61,15 +61,15 @@ test('a multi-session return may use valid endpoints but does not invent daily t
  assert.equal(rows[3].reason,'LOOKBACK_PRICE_DATE_MISSING');
 });
 
-test('forward diagnostics separates moderate and high churn events from current activity score',()=>{
- const dates=['2026-10-01','2026-10-02','2026-10-05','2026-10-06','2026-10-07','2026-10-08'];
- const scoreRows=[{date:dates[0],status:'READY',score:75}];
+test('forward diagnostics separates current activity fit from future churn events',()=>{
+ const dates=Array.from({length:15},(_,i)=>'2026-10-'+String(i+1).padStart(2,'0'));
+ const scoreRows=[{date:dates[9],status:'READY',score:75}];
  const leaders=['technology','financials','energy','utilities','healthcare'];
- const rankRows=dates.slice(1).map((date,i)=>({
-  date,valid:true,leader:leaders[i],
+ const rankRows=dates.map((date,i)=>({
+  date,valid:true,leader:i>=10?leaders[i-10]:'technology',
   top3Replacement:66.6667,
   top3:new Set(['technology','financials','energy']),
-  rank:new Map(),dispersion:1
+  rank:new Map(),rankMovement:22.2222,dispersion:1
  }));
  const result=evaluateForwardDiagnostics(dates,scoreRows,rankRows);
  assert.equal(result.sampleCount,1);
@@ -78,4 +78,5 @@ test('forward diagnostics separates moderate and high churn events from current 
  assert.equal(result.scoreBands.ge70.highChurnEventRate,100);
  assert.equal(result.scoreBands.lt40.n,0);
  assert.match(result.definitions.note,/not independent trials/);
+ assert.equal(result.currentActivityCorrelation.currentTop3Turnover10,null);
 });
