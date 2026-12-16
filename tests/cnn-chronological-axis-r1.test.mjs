@@ -11,7 +11,10 @@ const korea=read('app/korea-composite-view.tsx');
 const live=read('tests/w06-cnn-production-1d-viewport-readonly-r1.mjs');
 
 test('USA CNN uses existing categorical observation slots across six periods; shared and Korea contracts remain',()=>{
- assert.doesNotMatch(usa,/timeAxis=|buildChartTimeAxis|chartTimeAxis/);
+ // USA CNN categorical plots remain unchanged; ETF single-market has its own opt-in timeline.
+ const cnnOnly=usa.slice(usa.indexOf('export default function CnnPanel('));
+ assert.ok(cnnOnly.length>0);
+ assert.doesNotMatch(cnnOnly,/timeAxis=|buildChartTimeAxis|chartTimeAxis/);
  assert.match(usa,/data=\{chartData\}/);
  assert.match(usa,/axisTicks=\{chartAxis\.ticks\}/);
  assert.match(usa,/axisLabels=\{chartAxis\.labels\}/);
