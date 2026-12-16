@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {mergeCnnArchivedDay} from '../lib/cnn-observed-archive-r1.mjs';
 import * as legacy from './fixtures/2060/cnn-legacy-72e78ff9.mjs';
 import * as candidate from './fixtures/2060/cnn-candidate-guarded-72e78ff9.mjs';
@@ -59,6 +60,13 @@ test('pinned legacy and candidate are complete different source snapshots; runti
  const guarded=readFileSync(new URL('../'+p+'cnn-candidate-guarded-72e78ff9.mjs',import.meta.url),'utf8');
  assert.match(original,/return \{status:archive.status==='VERIFIED'&&current.status==='VERIFIED'/);
  assert.doesNotMatch(original,/CNN_CURRENT_REMOTE_NEWER_INVALID/);
+ // Restore only the test-relative import before verifying the exact operating
+ // checkout byte identity (read-only PC A receipt #7914).
+ const originalBytes=original.replace('../../../lib/cnn-observed-archive-r1.mjs','../../lib/cnn-observed-archive-r1.mjs');
+ const baselineSha256=createHash('sha256').update(originalBytes,'utf8').digest('hex');
+ assert.equal(baselineSha256,'e93914393007cc674bd890f3f7aef09a9d77796186c6ce9ff12d708f6e6ec1fb',
+  'Operating readback and pinned historical fixture must be byte-identical');
+
  assert.match(guarded,/CNN_CURRENT_REMOTE_NEWER_INVALID/);
  assert.match(guarded,/safelyPreserved=current.status==='REMOTE_NEWER_PRESERVED'&&current.writes===0/);
  assert.doesNotMatch(original,/outcome:accepted/);
