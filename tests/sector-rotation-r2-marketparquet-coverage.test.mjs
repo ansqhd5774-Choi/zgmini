@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {summarizeMarketParquetSectorRows} from '../scripts/pc-writer/sector-rotation-r2-marketparquet-coverage-readonly.mjs';
+import {isValidMarketParquetAuditMetadata,summarizeMarketParquetSectorRows} from '../scripts/pc-writer/sector-rotation-r2-marketparquet-coverage-readonly.mjs';
 
 const symbols=['XLK','XLC','XLY','XLI','XLF','XLU','XLV','XLB','XLE','XLP','XLRE'];
 
@@ -29,4 +29,12 @@ test('coverage summary deduplicates repeated sector rows',()=>{
 
 test('coverage summary rejects invalid dates',()=>{
  assert.throws(()=>summarizeMarketParquetSectorRows([{date:'2026-02-31',symbols}]),/R2362_MARKETPARQUET_DATE_INVALID/);
+});
+
+test('audit metadata accepts a 64-character hexadecimal SHA and rejects malformed digests',()=>{
+ const valid={date:'2026-10-16',source:'MARKETPARQUET_ETF_DAILY_SPLIT_ADJUSTED',sha256:'a'.repeat(64)};
+ assert.equal(isValidMarketParquetAuditMetadata('2026-10-16',valid),true);
+ assert.equal(isValidMarketParquetAuditMetadata('2026-10-17',valid),false);
+ assert.equal(isValidMarketParquetAuditMetadata('2026-10-16',{...valid,sha256:'g'.repeat(64)}),false);
+ assert.equal(isValidMarketParquetAuditMetadata('2026-10-16',{...valid,sha256:'a'.repeat(63)}),false);
 });
