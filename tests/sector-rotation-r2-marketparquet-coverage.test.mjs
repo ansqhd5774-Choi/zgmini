@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {isValidMarketParquetAuditMetadata,summarizeMarketParquetSectorRows} from '../scripts/pc-writer/sector-rotation-r2-marketparquet-coverage-readonly.mjs';
+import {buildRelativeRanks,buildR2} from '../scripts/pc-writer/sector-rotation-r2-frozen-validation-readonly.mjs';
 
 const symbols=['XLK','XLC','XLY','XLI','XLF','XLU','XLV','XLB','XLE','XLP','XLRE'];
 
@@ -37,4 +38,25 @@ test('audit metadata accepts a 64-character hexadecimal SHA and rejects malforme
  assert.equal(isValidMarketParquetAuditMetadata('2026-10-17',valid),false);
  assert.equal(isValidMarketParquetAuditMetadata('2026-10-16',{...valid,sha256:'g'.repeat(64)}),false);
  assert.equal(isValidMarketParquetAuditMetadata('2026-10-16',{...valid,sha256:'a'.repeat(63)}),false);
+});
+
+test('MarketParquet-only source uses the frozen R2-C 10-session formula without changing weights',()=>{
+ const ids=['technology','communication','discretionary','industrials','financials','utilities','healthcare','materials','energy','staples','realEstate'];
+ const tickers=['XLK','XLC','XLY','XLI','XLF','XLU','XLV','XLB','XLE','XLP','XLRE'];
+ const maps={SPY:new Map()};
+ for(let i=0;i<tickers.length;i++)maps[tickers[i]]=new Map();
+ const dates=Array.from({length:70},(_,i)=>new Date(Date.UTC(2026,0,1+i)).toISOString().slice(0,10));
+ for(let i=0;i<dates.length;i++){
+  maps.SPY.set(dates[i],100*Math.pow(1.001,i));
+  for(let j=0;j<tickers.length;j++)maps[tickers[j]].set(dates[i],100*Math.pow(1+0.002+(j*.0002),i));
+ }
+ const ranks=buildRelativeRanks(maps,dates,1);
+ const scores=buildR2(ranks,{roll:10});
+ const last=scores.at(-1);
+ assert.equal(last.status,'READY');
+ assert.equal(last.E,0);
+ assert.equal(last.T,0);
+ assert.equal(last.D,0);
+ assert.equal(last.P,100);
+ assert.equal(last.score,10);
 });
