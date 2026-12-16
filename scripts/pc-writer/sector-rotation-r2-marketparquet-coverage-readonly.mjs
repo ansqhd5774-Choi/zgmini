@@ -57,6 +57,10 @@ function normalizeRows(rows,date){
  }
  return out;
 }
+export function isValidMarketParquetAuditMetadata(date,audit){
+ return validDate(date)&&audit?.date===date&&audit?.source===SOURCE&&
+  typeof audit?.sha256==='string'&&/^[a-f0-9]{64}$/i.test(audit.sha256);
+}
 export function summarizeMarketParquetSectorRows(records){
  const byDate=new Map();
  for(const rec of records){
@@ -96,7 +100,7 @@ export async function inspectMarketParquetSectorEtfCoverage(basePath){
   if(!validDate(date)||date<=DISCOVERY_END)continue;
   const auditPath=path.join(auditDir,name);
   const audit=JSON.parse(fs.readFileSync(auditPath,'utf8'));
-  if(audit.date!==date||audit.source!==SOURCE||typeof audit.sha256!=='string'||!/^\\w{64}$/.test(audit.sha256))continue;
+  if(!isValidMarketParquetAuditMetadata(date,audit))continue;
   const parquetName=`etf_daily_${date}.parquet`;
   const parquetPath=safeJoin(rawDir,parquetName);
   if(!fs.existsSync(parquetPath))continue;
