@@ -434,3 +434,48 @@ Therefore R2-C does not provide a reliable signal that future rotation will begi
 - **Still unresolved:** frozen source ends on 2026-10-09, so no following-period parity check can be done from that source. A later, independently frozen point-in-time source is needed to test the post-event decline.
 - **Product implications:** the correct next design is to separate (1) current rotation activity and (2) future rotation setup/likelihood into distinct outputs. The latter needs a different predeclared event and walk-forward evidence; do not force it into the current R2-C.
 - No production score, bands, API, UI or R1 calculation selected or changed.
+
+
+## Acceleration signal — 60-session walk-forward, five non-overlapping streams (#7865)
+
+A further diagnostic tested whether the 3-session / 5-session change in R2-C could provide an early setup signal even though the R2-C level itself does not predict the next five sessions well.
+
+Method:
+- Historical thresholds use only the previous 60 consecutive valid observations.
+- For evaluation, each of five streams samples every fifth session (offsets 0–4), so future five-session windows do not overlap within a stream.
+- Event remains the predeclared high-churn event: next-five-session mean Top3 replacement >=66.6667 and at least four distinct leaders.
+- The five streams interlace; they are not five independent datasets. Each signal group is small.
+
+### 3-session R2-C change
+
+| Stream offset | Base high-churn rate | Upper 20% acceleration | Lower 20% acceleration |
+|---:|---:|---:|---:|
+| 0 | 36.7% (n=30) | 50.0% (n=6) | 40.0% (n=5) |
+| 1 | 43.3% (n=30) | 60.0% (n=5) | 0.0% (n=3) |
+| 2 | 41.4% (n=29) | 57.1% (n=7) | 14.3% (n=7) |
+| 3 | 34.5% (n=29) | 66.7% (n=6) | 33.3% (n=6) |
+| 4 | 27.6% (n=29) | 50.0% (n=6) | 42.9% (n=7) |
+
+Across the five streams:
+- Upper acceleration: 17/30 = 56.7% high-churn events.
+- Lower acceleration: 8/28 = 28.6%.
+- Stream-specific upper-acceleration rate was above each stream's base rate in all five offsets, but this does not make the five offsets independent folds.
+
+### 5-session R2-C change
+
+Upper 20% vs lower 20% high-churn rates by stream:
+- offset 0: 44.4% (n=9) vs 0.0% (n=5)
+- offset 1: 40.0% (n=5) vs 25.0% (n=4)
+- offset 2: 60.0% (n=5) vs 50.0% (n=6)
+- offset 3: 57.1% (n=7) vs 33.3% (n=6)
+- offset 4: 22.2% (n=9) vs 44.4% (n=9)
+
+This is materially less consistent and is not selected.
+
+### Updated classification
+
+- R2-C level = **current activity** (supported by current-state correlations).
+- Positive 3-session R2-C change = **preliminary setup/acceleration candidate** (upper vs. lower quantile event rates separate in this one-year frozen sample).
+- 5-session change = not selected.
+- Neither the level nor the 3-session change is a calibrated event probability. The 3-session result is preliminary, based on small groups in one fixed year, and requires another independent year / forward period and a purged out-of-sample holdout.
+- Future product design should keep current activity and setup/acceleration as separate outputs. If a probability is required, it must be trained and calibrated separately, not relabeled from either raw score.
