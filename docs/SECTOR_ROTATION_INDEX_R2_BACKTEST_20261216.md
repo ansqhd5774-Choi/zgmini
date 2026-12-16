@@ -856,3 +856,21 @@ The next-five-session high-churn event is frozen as:
 At lock time there were zero post-signal price observations in the saved data. State is FROZEN_WAITING_FUTURE_5D; the next five outcome dates are not present yet. This is a prospective checkpoint, not a result. No probability is calibrated and no success/failure outcome is claimed.
 
 This lock is separate from the retrospective discovery/robustness runs above. It exists to prevent retrospective threshold adjustment; future evaluation must consume this exact snapshot and must not alter the formula, threshold, or event definition.
+
+
+## MarketParquet coverage inspection — path resolution follow-up
+
+A first read-only request (#7915) executed successfully but returned:
+- auditFiles=0, eligibleFiles=0, verifiedFiles=0;
+- no coverage sessions;
+- sector coverage all 0/0.
+
+This output is **not evidence that no Parquet data exists**. The saved local audit/runtime inventory separately records date-named files under `theme-market-history-r131/marketparquet-r165` and `theme-market-history-r131/marketparquet-r167`; the first request did not expose the actual directory entries, so the path/root mapping remains unverified.
+
+A bounded directory-name diagnostic was added to the same research-only inspector and submitted as Controller #7924:
+- requestId: `pc-r2362-marketparquet-path-diagnostic-20261217-11`
+- source SHA: `03fda446e9f052e930e45b75233e06576d0438fd`
+- exact readPaths remain only `theme-market-history-r131/marketparquet-r165` and `theme-market-history-r131/marketparquet-r167`.
+- output includes at most 30 raw filenames and 50 ETF audit candidate names; no price values, rows, or raw data are returned.
+
+The original #7915 result is preserved and not rerun. No source data or operational state was modified.
