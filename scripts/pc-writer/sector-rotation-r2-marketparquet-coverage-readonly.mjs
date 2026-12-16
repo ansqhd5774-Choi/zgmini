@@ -19,6 +19,7 @@ const SECTORS=Object.freeze([
 ]);
 const SOURCE='MARKETPARQUET_ETF_DAILY_SPLIT_ADJUSTED';
 const DISCOVERY_END='2026-10-09';
+const HISTORY_START='2026-05-01';
 const sha256=b=>crypto.createHash('sha256').update(b).digest('hex');
 const validDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&
  Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
@@ -191,7 +192,6 @@ function buildProspectiveSamples(dates,scoreRows,rankRows){
  const samples=[];
  for(let i=9;i<dates.length-5;i++){
   const date=dates[i];
-  if(date<=DISCOVERY_END)continue;
   const current=scores.get(date);
   if(current?.status!=='READY'||!finite(current.score))continue;
   const currentWindow=dates.slice(i-9,i+1).map(d=>ranks.get(d));
@@ -211,10 +211,10 @@ function buildProspectiveSamples(dates,scoreRows,rankRows){
  }
  return samples;
 }
-function prospectiveWalkForward(samples,key){
+export function prospectiveWalkForward(samples,key){
  const phases=[];
  for(let offset=0;offset<5;offset++){
-  const candidates=samples.filter(x=>x.sessionIndex%5===offset);
+  const candidates=samples.filter(x=>x.date>DISCOVERY_END&&x.sessionIndex%5===offset);
   const eligible=[];
   for(const current of candidates){
    const history=samples.filter(x=>x.sessionIndex<current.sessionIndex&&x.sessionIndex>=current.sessionIndex-60&&finite(x[key]));
@@ -243,7 +243,7 @@ export async function calculateMarketParquetOnlyR2C(basePath){
  const allDates=[],fileStates=[];
  for(const name of auditFiles){
   const date=name.slice('etf_daily_'.length,-'.audit.json'.length);
-  if(!validDate(date))continue;
+  if(!validDate(date)||date<HISTORY_START)continue;
   const audit=JSON.parse(fs.readFileSync(path.join(auditDir,name),'utf8'));
   if(!isValidMarketParquetAuditMetadata(date,audit)||audit.complete!==true)continue;
   allDates.push(date);
@@ -278,7 +278,8 @@ export async function calculateMarketParquetOnlyR2C(basePath){
  const scoreRows=buildR2(rankRows,{roll:10});
  const ready=scoreRows.filter(x=>x.status==='READY');
  const postScores=ready.filter(x=>x.date>DISCOVERY_END);
- const prospective=buildProspectiveSamples(dates,scoreRows,rankRows);
+ const allForwardSamples=buildProspectiveSamples(dates,scoreRows,rankRows);
+ const prospective=allForwardSamples.filter(x=>x.date>DISCOVERY_END);
  const evalAll=evaluateForwardDiagnostics(dates,scoreRows,rankRows);
  const fullCompleteDates=dates.filter(d=>ALL_SYMBOLS.every(s=>maps[s].has(d)));
  const postCompleteDates=fullCompleteDates.filter(d=>d>DISCOVERY_END);
@@ -301,7 +302,7 @@ export async function calculateMarketParquetOnlyR2C(basePath){
   source:SOURCE,priceMode:'SPLIT_ADJUSTED_EOD_CLOSE',
   formula:{relativeReturnLookback:1,rollingWindow:10,dispersionPercentileWindow:60,
    weights:{leaderEntropy:.4,top3Turnover:.3,rankMovement:.2,relativeReturnDispersionPercentile:.1}},
-  inventory:{auditFiles:auditFiles.length,validAuditDates:dates.length,hashDecodePass:fileStates.filter(x=>x.status==='HASH_AND_DECODE_PASS').length,
+  inventory:{historyStart:HISTORY_START,auditFiles:auditFiles.length,validAuditDates:dates.length,hashDecodePass:fileStates.filter(x=>x.status==='HASH_AND_DECODE_PASS').length,
    hashDecodeFailed:fileStates.filter(x=>x.status!=='HASH_AND_DECODE_PASS').length,
    allSymbolsCompleteDates:fullCompleteDates.length,first:dates[0]??null,last:dates.at(-1)??null,
    firstComplete:fullCompleteDates[0]??null,lastComplete:fullCompleteDates.at(-1)??null},
@@ -329,8 +330,8 @@ export async function calculateMarketParquetOnlyR2C(basePath){
   prospectiveForward:{
    ...summarizeForwardSamples(prospective),
    firstSample:prospective[0]?.date??null,lastSample:prospective.at(-1)?.date??null,
-   delta3WalkForward:prospectiveWalkForward(prospective,'delta3'),
-   delta5WalkForward:prospectiveWalkForward(prospective,'delta5'),
+   delta3WalkForward:prospectiveWalkForward(allForwardSamples,'delta3'),
+   delta5WalkForward:prospectiveWalkForward(allForwardSamples,'delta5'),
   },
   interpretation:{
    rawPricesReturned:false,rawRowsReturned:false,providerCalls:0,networkCalls:0,
