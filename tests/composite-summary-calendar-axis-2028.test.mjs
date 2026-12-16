@@ -42,9 +42,10 @@ test('bad display clock and 1D/session mode never receive a calendar-axis overri
 test('only composite dashboard passes display clock; tooltip, old data, axis and arrows untouched',()=>{
  const dashboard=read('app/dashboard-ui.tsx'),chart=read('components/dashboard-summary-chart.tsx');
  assert.match(dashboard,/<SummaryTrend data=\{overallTrend\} calendarEndDay=\{calendarDay\}/);
+ assert.match(chart,/function timeScaledTrend\(data:DashboardPoint\[\],periodDays:number\)/);
  assert.match(chart,/const window=compositeSummaryCalendarWindow\(calendarEndDay,periodDays\)/);
  assert.match(chart,/const permitted=window\?compositeSummaryCalendarPoints\(data,window\)\?\?\[\]:data/);
- assert.match(chart,/const end=window\?\.end\?\?\(points\.length/);
+ assert.match(chart,/return \{points,start:window\.start,end:window\.end\}/);
  assert.match(chart,/<Area type="linear" dataKey="value"[^>]*connectNulls=\{false\}/);
  assert.doesNotMatch(chart,/retentionSegments=|verifiedHold=|chartRows\.push\(/);
  assert.match(dashboard,/const overallDayChange=compositeDayDelta\(verifiedOverallHistory,overallRawScore\)/);
