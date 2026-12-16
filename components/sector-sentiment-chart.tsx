@@ -3,7 +3,7 @@ import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import {useCallback,useEffect,useRef,useState,useSyncExternalStore,type CSSProperties} from 'react';
 import {useStoredIndex} from './use-stored-index';
 import marketSelectorStyles from '../app/fear-greed/usa/market-selector.module.css';
-import {buildSectorRotationIndexR1} from '../lib/market-score/sector-rotation-index-r1.mjs';
+import {buildSectorRotationIndexR1,mergeSectorRotationScoresByDate} from '../lib/market-score/sector-rotation-index-r1.mjs';
 import {ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
 import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
@@ -119,7 +119,6 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
   ?buildSectorRotationIndexR1(rotationHistory,{sectorIds:SECTORS.map(({id})=>id)})
   :[];
  const latestRotation=rotationRows.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score));
- const rotationByDate=new Map(rotationRows.map(point=>[point.date,point.score] as const));
  const rotationEnabled=autoStored&&!themePicker;
  const firstProvisional=datedRows.findIndex(row=>row.provisional===true||row.date===provisionalDate);
  // Theme-only override: one calendar day can be confirmed for one ETF pair
@@ -221,9 +220,8 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
   setHeldPosition(placeSectorHeldTooltip({pointerX:clientX-rect.left,pointerY:clientY-rect.top,
    plotWidth:rect.width,plotHeight:rect.height,tooltipWidth:width,tooltipHeight:height}));
  };
- const chartRows=calendarMode
-  ?visibleRows.map(row=>({...row,calendarTimestamp:Date.parse(row.date),...(rotationEnabled?{rotationScore:rotationByDate.get(row.date)??null}:{})}))
-  :rotationEnabled?visibleRows.map(row=>({...row,rotationScore:rotationByDate.get(row.date)??null})):visibleRows;
+ const rotationAlignedRows=rotationEnabled?mergeSectorRotationScoresByDate(visibleRows,rotationRows):visibleRows;
+ const chartRows=calendarMode?rotationAlignedRows.map(row=>({...row,calendarTimestamp:Date.parse(row.date)})):rotationAlignedRows;
  const plot=<div className="zg-sector-chart-plot" style={embeddedDays===undefined?undefined:{height:"100%",width:"100%"}} onPointerDownCapture={event=>{if(event.pointerType==='mouse'&&event.button!==0)return;heldPointer.current=event.pointerId;if(dateAxis)setMouseHover(false);if(event.pointerType==='mouse')event.currentTarget.setPointerCapture(event.pointerId);moveHeld(event.clientX,event.clientY,event.currentTarget);setTouchTooltip(event.pointerType!=='mouse');if(event.pointerType==='mouse')event.preventDefault()}} onPointerUpCapture={releasePlot} onPointerCancelCapture={releasePlot} onLostPointerCapture={releasePlot} onPointerLeave={reportInspection?()=>{if(heldPointer.current===null){if(dateAxis)setMouseHover(false);reportInspection(null)}}:undefined} onPointerMoveCapture={event=>{if(heldPointer.current===event.pointerId){moveHeld(event.clientX,event.clientY,event.currentTarget)}else if(event.pointerType==='mouse'){if(dateAxis){const source=(event.nativeEvent as PointerEvent&{sourceCapabilities?:{firesTouchEvents?:boolean}}).sourceCapabilities;if(source?.firesTouchEvents)return;setMouseHover(true)}setTouchTooltip(null)}}}>
    {heldRow&&!dateAxis&&<div ref={heldTooltipRef} className="zg-sector-held-tooltip" style={{left:heldPosition.x,top:heldPosition.y}}><SectorTooltipCard date={heldRow.date} entries={shownSeries.flatMap(item=>typeof heldRow[item.id]==='number'&&Number.isFinite(heldRow[item.id])?[{id:item.id,name:item.name,color:item.color,score:Number(heldRow[item.id])}]:[])}/></div>}
    {!rows.length&&<ChartAxisLabels ticks={[0,25,50,75,100]} top={2.15} bottom={97.85} left={4.67}/>}
