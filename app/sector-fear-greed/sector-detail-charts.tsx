@@ -108,7 +108,7 @@ export default function SectorDetailCharts(){
   return buildSectorRotationIndexR1(confirmedHistory,{sectorIds:SECTORS.map(({id})=>id)});
  },[rows,snapshot]);
  const rotationByDate=useMemo(()=>new Map(rotationRows.map(point=>[point.date,point.score] as const)),[rotationRows]);
- const latestRotation=rotationRows.at(-1);
+ const latestRotation=rotationRows.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score));
  const latestRotationScore=typeof latestRotation?.score==='number'&&Number.isFinite(latestRotation.score)?latestRotation.score:null;
  if(!rows)return <p className="zg-sfg-state" role="status">{failed?'저장 데이터를 불러오지 못했습니다. 잠시 후 다시 방문해 주세요.':'저장 데이터를 불러오는 중입니다.'}</p>;
  const latest=rows[rows.length-1];
