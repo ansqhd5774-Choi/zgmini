@@ -74,3 +74,12 @@ for(const [name,a,b,stable,expected] of [
  test('2060 pagination rejects truncated scan',async()=>assert.rejects(readPages(async()=>[row()],{size:1,maxPages:1}),/INCOMPLETE/));
  test('2060 pagination rejects oversized page',async()=>assert.rejects(readPages(async()=>[row(),row()],{size:1}),/SHAPE/));
  test('2060 pagination exact boundary requires terminal page',async()=>{let n=0;assert.equal((await readPages(async()=>n++?[]:[row()],{size:1})).length,1);assert.equal(n,2);});
+
+ // Integrate complete bounded scans with the two-sample comparison.
+ const fixtureQuery=rows=>async(sql,[cursor,size])=>{assert.equal(sql,PAGE_SQL);return rows.filter(r=>r.snapshot_key>cursor).slice(0,size);};
+ const inspectPages=(local,remote)=>inspect(()=>readPages(local,{size:2}),()=>readPages(remote,{size:2}));
+ test('2060 integrated multipage exact',async()=>{const rows=[row('2026-12-14'),row('2026-12-15'),row()];assert.equal((await inspectPages(fixtureQuery(rows),fixtureQuery(rows))).status,'PASS');});
+ test('2060 integrated missing middle date',async()=>{const rows=[row('2026-12-14'),row('2026-12-15'),row()];assert.equal((await inspectPages(fixtureQuery(rows),fixtureQuery([rows[0],rows[2]]))).status,'BACKLOG');});
+ test('2060 integrated remote only date',async()=>assert.equal((await inspectPages(fixtureQuery([row()]),fixtureQuery([row('2026-12-15'),row()]))).status,'REMOTE_ONLY'));
+ test('2060 integrated later page failure',async()=>{const rows=[row('2026-12-14'),row('2026-12-15'),row()];const q=fixtureQuery(rows);assert.equal((await inspectPages(q,async(sql,args)=>{if(args[0])throw Error('unavailable');return q(sql,args);})).status,'UNKNOWN');});
+ test('2060 integrated second scan drift',async()=>{let scans=0;const q=async(sql,args)=>{if(!args[0])scans++;return fixtureQuery([row(undefined,scans===1?100:101)])(sql,args);};assert.equal((await inspectPages(fixtureQuery([row()]),q)).status,'UNKNOWN');});
