@@ -176,7 +176,7 @@ export function evaluateForwardDiagnostics(fixedDates,scoreRows,rankRows){
   const futureLeaderEntropy=entropyNormalized(future.map(x=>x.leader),5);
   const moderateEvent=futureTurnover>=33.3333&&uniqueLeaders>=3;
   const highChurnEvent=futureTurnover>=66.6667&&uniqueLeaders>=4;
-  samples.push({date,score:score.score,scoreChange3,scoreChange5,currentTurnover,currentLeaderEntropy,currentRankMovement,futureTurnover,futureLeaderEntropy,uniqueLeaders,moderateEvent,highChurnEvent});
+  samples.push({date,sessionIndex:i,score:score.score,scoreChange3,scoreChange5,currentTurnover,currentLeaderEntropy,currentRankMovement,futureTurnover,futureLeaderEntropy,uniqueLeaders,moderateEvent,highChurnEvent});
  }
  const group=items=>({
   n:items.length,
@@ -185,6 +185,25 @@ export function evaluateForwardDiagnostics(fixedDates,scoreRows,rankRows){
   meanFutureTurnover:mean(items.map(x=>x.futureTurnover)),
   meanFutureLeaderEntropy:mean(items.map(x=>x.futureLeaderEntropy)),
  });
+ const momentumWalkForward={};
+ for(const key of ['scoreChange3','scoreChange5']){
+  const phases=[];
+  for(let offset=0;offset<5;offset++){
+   const selected=[];
+   for(let i=60+offset;i<samples.length;i+=5){
+    const current=samples[i];
+    const history=samples.slice(i-60,i);
+    if(history.length!==60||history.some((x,j)=>!finite(x[key])||(j>0&&x.sessionIndex!==history[j-1].sessionIndex+1))||current.sessionIndex!==history.at(-1).sessionIndex+1)continue;
+    const ordered=history.map(x=>x[key]).sort((a,b)=>a-b);
+    const lo=ordered[Math.floor((ordered.length-1)*.2)];
+    const hi=ordered[Math.floor((ordered.length-1)*.8)];
+    selected.push({ ...current,highSignal:current[key]>=hi,lowSignal:current[key]<=lo,lowThreshold:lo,highThreshold:hi });
+   }
+   const highSignal=selected.filter(x=>x.highSignal),lowSignal=selected.filter(x=>x.lowSignal);
+   phases.push({offset,thresholdMethod:'prior 60 consecutive valid sessions; no future observations in threshold',sampleCount:selected.length,base:group(selected),upperSignal:{thresholdSampleCount:highSignal.length,...group(highSignal)},lowerSignal:{thresholdSampleCount:lowSignal.length,...group(lowSignal)}});
+  }
+  momentumWalkForward[key]=phases;
+ }
  const scoresOnly=samples.map(x=>x.score).sort((a,b)=>a-b);
  const q20=scoresOnly.length?scoresOnly[Math.floor((scoresOnly.length-1)*.2)]:null;
  const q80=scoresOnly.length?scoresOnly[Math.floor((scoresOnly.length-1)*.8)]:null;
@@ -227,6 +246,7 @@ export function evaluateForwardDiagnostics(fixedDates,scoreRows,rankRows){
    delta5FutureLeaderEntropy:pearson(samples.map(x=>x.scoreChange5),samples.map(x=>x.futureLeaderEntropy)),
   },
   momentumBands:{delta3:momentumBand('scoreChange3'),delta5:momentumBand('scoreChange5')},
+  momentumWalkForward,
   scoreBands:{ge70:group(high),lt40:group(low),topQuintile:{threshold:q80,...group(top)},bottomQuintile:{threshold:q20,...group(bottom)}},
  };
 }
