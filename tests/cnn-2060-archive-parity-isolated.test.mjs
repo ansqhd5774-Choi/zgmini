@@ -100,3 +100,17 @@ for(const [name,a,b,stable,expected] of [
    assert.throws(()=>db.exec('DELETE FROM public_feed_snapshots_v1'));
   }finally{db.close();}
  });
+
+ // Adapter for the existing authenticated D1 client query response contract.
+ // Client and database are injected by an approved caller; no credentials here.
+ function d1ReadAdapter(client,core){
+  return async(sql,args)=>{
+   if(sql!==PAGE_SQL||!Array.isArray(args)||args.length!==2||typeof args[0]!=='string'||!Number.isSafeInteger(args[1])||args[1]<1||args[1]>100)throw Error('QUERY_DENIED');
+   const response=await client.query(core,PAGE_SQL,args);
+   if(!Array.isArray(response?.results))throw Error('D1_SHAPE');
+   return response.results;
+  };
+ }
+ test('2060 D1 client response adapter',async()=>{const rows=[row('2026-12-14'),row('2026-12-15'),row()];const q=fixtureQuery(rows);const adapter=d1ReadAdapter({query:async(core,sql,args)=>{assert.equal(core,'fixture');return {results:await q(sql,args)};}},'fixture');assert.equal((await inspectPages(q,adapter)).status,'PASS');});
+ test('2060 D1 malformed response stays unknown',async()=>assert.equal((await inspectPages(fixtureQuery([row()]),d1ReadAdapter({query:async()=>({})},'fixture'))).status,'UNKNOWN'));
+ test('2060 D1 adapter denies non-fixed SQL',async()=>{let calls=0;const adapter=d1ReadAdapter({query:async()=>{calls++;}},'fixture');await assert.rejects(adapter('DELETE FROM public_feed_snapshots_v1',['',1]),/QUERY_DENIED/);assert.equal(calls,0);});
