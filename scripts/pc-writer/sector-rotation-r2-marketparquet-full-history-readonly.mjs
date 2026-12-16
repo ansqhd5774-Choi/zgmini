@@ -7,6 +7,7 @@ import {buildRelativeRanks,buildR2,evaluateForwardDiagnostics} from './sector-ro
 
 const DISCOVERY_END='2026-10-09';
 const DEFAULT_THROUGH='2026-12-16';
+const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const mean=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
 const round=x=>typeof x==='number'&&Number.isFinite(x)?Math.round(x*10000)/10000:null;
 const readJson=file=>JSON.parse(fs.readFileSync(file,'utf8'));
