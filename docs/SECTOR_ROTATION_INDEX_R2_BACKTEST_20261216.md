@@ -874,3 +874,21 @@ A bounded directory-name diagnostic was added to the same research-only inspecto
 - output includes at most 30 raw filenames and 50 ETF audit candidate names; no price values, rows, or raw data are returned.
 
 The original #7915 result is preserved and not rerun. No source data or operational state was modified.
+
+
+## MarketParquet directory mapping and audit-filter defect isolated
+
+Controller #7924's private result established that the data-root mapping is correct:
+- base directory name: `theme-market-history-r131`
+- raw Parquet directory: `marketparquet-r165`, 763 entries
+- audit directory: `marketparquet-r167`, 818 entries
+- raw Parquet filenames are present through 2026-12-15.
+- audit candidate filenames include date-named files after the 2026-10-09 discovery lock, through 2026-12-15.
+
+The reason #7915 reported zero eligible audits was in our source, not missing PC files: its 64-hex-character SHA predicate was accidentally double-escaped (`\\w` in a regex literal), so it did not match hexadecimal digests. The predicate is now explicitly `/^[a-f0-9]{64}$/i` in `isValidMarketParquetAuditMetadata`, with a regression test for valid hex, invalid hex, and wrong digest lengths.
+
+- #7924: completed with a response-check failure only because nested `pathInventory` was checked at the wrong JSON pointer; private result confirms the path contents above. Not rerun.
+- #7925: BLOCKED before execution due unsupported `minLength` property in request check; closed without source execution.
+- #7926: new execution with supported checks and fixed source SHA `d977818d256a70455b5ed55266dfd1212a1dfe0e`; pending at time of this update.
+
+This does not yet establish that Parquet file hashes match the audit metadata or that all 11 ETF rows exist on a given session. Only the corrected #7926 decode/hash result can establish that. No price values are exposed; no provider call, raw-data publication, or operational write occurs.
