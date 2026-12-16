@@ -211,6 +211,7 @@ Cache 생성 receipt에는 `productionWrites=0`, `providerCalls=0`, `d1Writes=0`
 | PR | 최종 상태 | 범위 |
 |---|---|---|
 | [#2355](https://github.com/ansqhd5774-Choi/zgmini/pull/2355) | MERGED | 이전 전수조사 부록. 병합 SHA `bd38e91a5ff17b7d61a7dee4c549353c1f645dbf` |
+| [#2358](https://github.com/ansqhd5774-Choi/zgmini/pull/2358) | MERGED | 최종 검증 원장·실행 계획서 갱신. 병합 SHA `effd66b2cebfead408ede1d438ece1c52988a9c3` |
 
 ## 6. 이슈·실행 요청 원장
 
@@ -295,9 +296,9 @@ PR #2355는 전수조사 문서의 이전판을 Main에 병합한 commit `bd38e9
 | zgmini 제품 구현·운영 검증 PR | 27 | 23 | 4 |
 | PC-control 직접 연관 PR | 12 | 11 | 1 |
 | **제품·운영 PR 합계** | **39** | **34** | **5** |
-| 감사 문서 전용 PR | 1 merged (#2355) | 본 정본 개정 PR은 제품 구현 집계에서 별도 추적 |
+| 감사 문서 전용 PR | 2 | 2 merged (#2355, #2358) |
 
-주의: PC PR #7671은 병합 이력에는 포함되지만 private-only 보호조건 때문에 사용할 수 없었던 경로이며 #7674로 되돌렸다. 따라서 “병합 32건”은 제품·운영 PR의 Git 병합 건수이고, 현재 운영 활성 기능 32개를 의미하지 않는다.
+주의: PC PR #7671은 병합 이력에는 포함되지만 private-only 보호조건 때문에 사용할 수 없었던 경로이며 #7674로 되돌렸다. 따라서 “병합 34건”은 제품·운영 PR의 Git 병합 건수이고, 현재 운영 활성 기능 34개를 의미하지 않는다.
 
 - 제품 이슈: #2258, #2326, #2327, #2328 — 모두 CLOSED.
 - 필수 제품 잔여 작업: **0건**.
