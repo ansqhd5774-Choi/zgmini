@@ -13,7 +13,7 @@ try{
  for(const width of [320,375,390,1280,1440]){
   const page=await browser.newPage({viewport:{width,height:900},deviceScaleFactor:1});
   const html='<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+
-   globalCss+'\\n'+detailCss+
+   globalCss+'\n'+detailCss+
    '</style><style>html,body{width:100%;min-width:0;margin:0;padding:0}'+
    '.economic-detail-page{width:100%;min-width:0;padding:0}'+
    '.economic-target-card{width:100%;min-width:0;container-type:inline-size}'+
@@ -36,7 +36,7 @@ try{
   assert.equal(m.innerWidth,width,String(width)+'px viewport width');
   assert.equal(m.clientWidth,width,String(width)+'px document width');
   assert(m.scrollWidth<=width,String(width)+'px document horizontal overflow');
-  assert.equal(m.noteText,'차트 원칙\\n'+disclosure,String(width)+'px complete E1-R5 disclosure');
+  assert.equal(m.noteText.replace(/\s+/g,' ').trim(),'차트 원칙 '+disclosure,String(width)+'px complete E1-R5 disclosure');
   if(width<=767){
    assert(m.footer.height>=40,String(width)+'px footer auto height');
    assert.equal(m.whiteSpace,'normal',String(width)+'px disclosure wrapping');
