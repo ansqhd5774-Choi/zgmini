@@ -481,9 +481,9 @@ This is materially less consistent and is not selected.
 - Future product design should keep current activity and setup/acceleration as separate outputs. If a probability is required, it must be trained and calibrated separately, not relabeled from either raw score.
 
 
-## Independent point-in-time public snapshot check — 2026-10-22
+## Later point-in-time public snapshot cross-check — 2026-10-22
 
-A second historical point-in-time dataset was found in Library:
+A later timestamped R3 public snapshot was found in Library. It is a different API snapshot, but not an independent underlying source or separate dataset:
 - `zgmini-public-snapshot.json`
 - Collected at `2026-10-22T10:22:08.868Z`
 - Sector API HTTP 200; stored snapshot `2026-10-22T00:02:55.596Z`
@@ -491,7 +491,7 @@ A second historical point-in-time dataset was found in Library:
 - `sourceVersion=SECTOR-FEAR-GREED-R3-ROLLING-252-V1`
 - 252 aligned daily observations from 2025-10-21 through 2026-10-21 for all 11 sectors.
 
-This is a genuine later point-in-time snapshot, but it contains the public **R3 composite sector-score history**, not the ETF adjusted-close series used in the frozen R2-C. To avoid false equivalence, the same component structure was re-run as a sensitivity check using the **daily change in R3 sector composite scores minus the cross-sector mean change** as the relative-leadership proxy. It is not an ETF-price replication.
+This is a genuine later point-in-time snapshot, but it contains the public **R3 composite sector-score history**, not the ETF adjusted-close series used in the frozen R2-C. It is not an independent underlying market dataset; the source methodologies may share upstream market inputs. To avoid false equivalence, the same component structure was re-run as a sensitivity check using the **daily change in R3 sector composite scores minus the cross-sector mean change** as the relative-leadership proxy. It is not an ETF-price replication.
 
 ### R3 score-change proxy results
 
