@@ -276,3 +276,11 @@ It reads only:
 It checks 252-date alignment for all 11 sectors, uses only existing SPY/sector ETF closes, rebuilds R2-C lookback/rolling-window sensitivity, and reconstructs each date's five-axis R3 completed composite as `fiveRaw * 20/17`. It writes nothing to the PC Writer data store, DB, D1, production API, UI, or scheduler. The target fixed artifact ends on 2026-10-09, so the following-period comparison (10-12 to 10-23) is explicitly reported unavailable from this frozen artifact; no extrapolation is attempted.
 
 A Windows CMD wrapper will pin the exact research commit and create a fresh detached worktree before running the diagnostic once. This is necessary because the original JSON is on the user's local PC and is not present in the Library or Git repository.
+
+
+## Final runner compatibility and current research HEAD
+
+The read-only runner was aligned with the existing IEX serializer's accepted close aliases (`close`/`c`) and permits a missing optional IEX methodologyVersion while rejecting a conflicting declared version. It still requires the exact stored IEX filename and all 12 aligned series.
+- Runner commit: `5bcc3cbe72399125b817a08f8c1f28b958734922`
+- Research report before this note: updated below on the current branch.
+- The final CMD must pin the current report commit SHA, not the earlier 7366a5d commit.
