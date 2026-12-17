@@ -19,6 +19,7 @@ export function dispatchEarningsRiskProvisionalR23({
  spawnImpl=spawn,
  gitImpl=execFileSync,
  fsImpl=fs,
+ readConfigImpl=readCoreConfig,
  node=process.execPath,
 }={}){
  if(platform!=="win32")return {status:"SKIPPED_NON_WINDOWS"};
@@ -41,7 +42,7 @@ export function dispatchEarningsRiskProvisionalR23({
    const stat=fsImpl.lstatSync(path.join(directory,name));
    if(!stat.isFile()||stat.isSymbolicLink())return {status:"BLOCKED_SIDECAR_FILE_UNSAFE"};
   }
-  const cfg=fsImpl===fs?readCoreConfig(cfgFile):JSON.parse(fsImpl.readFileSync(cfgFile,"utf8"));
+  const cfg=readConfigImpl(cfgFile);
   const expected=cfg?.source;
   if(!SHA40.test(expected??"")||cfg.collectionTarget!=="pc"||cfg.enabled!==true)
    return {status:"BLOCKED_APPROVAL_CONFIG"};
