@@ -231,6 +231,16 @@ try{
   sectorFearGreedR3=spawnSync(process.execPath,[path.join(here,'sector-fear-greed-r3-local-cycle.mjs'),'--write-local'],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
   const sectorFearGreedR3File=path.join(base,'local-sector-fear-greed-r3-last-run.json');
   sectorFearGreedR3Report=fs.existsSync(sectorFearGreedR3File)?read(sectorFearGreedR3File):null;
+  // Independent rotation candidate: never publish from this calculation lane.
+  if(publishAllowed){
+   try{
+    const {runLocalRotationActivity}=await import('./sector-rotation-r2-activity-local-cycle.mjs');
+    const rotation=await runLocalRotationActivity(base);
+    console.log('SECTOR_ROTATION_ACTIVITY '+JSON.stringify(rotation));
+   }catch(error){
+    console.warn('SECTOR_ROTATION_ACTIVITY '+JSON.stringify({status:'FAILED_PREVIOUS_INPUTS_PRESERVED',code:/^[A-Z_]+$/.test(String(error?.message))?error.message:'ROTATION_LOCAL_FAILED'}));
+   }
+  }
  }
 
   },
