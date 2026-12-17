@@ -420,9 +420,8 @@ try{
    if(!check||hash(JSON.parse(check.body).payload)!==hash(envelope.payload))throw Error('LOCAL_PROJECTION_PUBLICATION_MISMATCH');
    });
   }
-  // #2362: candidate wiring only; activation requires approved public release.
-  const rotationActivityPublicationApproved=false;
-  if(rotationActivityPublicationApproved)await attemptOutput(report,'rotation-activity-publication',async()=>{
+  // #2362: publish only validated derived rotation scores; preserve other feeds.
+  await attemptOutput(report,'rotation-activity-publication',async()=>{
    const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
    const {publishRotationActivity}=await import('./sector-rotation-r2-activity-publication.mjs');
    report.rotationActivity=await publishRotationActivity(publicFeedStore(core),remote,config.core,{now});
