@@ -1,0 +1,2 @@
+import fs from 'node:fs';
+export function inspectFlow(...paths){return {files:paths.map((p,index)=>{const s=fs.lstatSync(p);if(!s.isFile()||s.isSymbolicLink()||s.size>100000)throw Error('INVALID_SOURCE');const lines=fs.readFileSync(p,'utf8').split(/\r?\n/);return {index,lines:lines.map((text,i)=>({line:i+1,text})).filter(x=>index===0?x.line>=20:x.line>=20&&x.line<=110)};}),operationalWrites:0,providerCalls:0};}
