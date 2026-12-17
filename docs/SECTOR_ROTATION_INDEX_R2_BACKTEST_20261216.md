@@ -1,3 +1,5 @@
+> **2026-12-18 PR 정리:** 이 문서는 날짜별 연구·실행 증거의 역사 기록입니다. 아래의 "R2 미선택" 등은 해당 절 작성 시점의 상태이며 현재 제품 판정이 아닙니다. 현재 Main의 R2 공개 reader·Writer·UI는 보존했습니다. 이번 PR의 잔여 변경은 읽기 전용 연구 도구·격리 테스트·이 기록뿐이며, 산식 선택·가중치·운영 게시·Task·DB·UI를 변경하지 않습니다. 공개 API는 별도 PR #2388의 고정 검증 함수로 실제 READY/714개 이력을 확인했습니다. 연구 자료의 가정·과거 수치가 현재 가격·공식 상장 전수·Production 전체 검증을 의미하지 않습니다.
+
 # Sector Rotation Index R2 — historical validation (2026-12-16)
 
 ## Status
@@ -918,5 +920,3 @@ Controller PASS 2/2; private blob `dd5d51927609665b721bf10f40b82d04a277d5b3`, so
 ### Retained parity replay
 
 All 68 overlapping READY rows compared against #7944 base scores and #7952 full archive. Short reference count 40–59 explains the observed pattern; 48 rows with 60 prior observations agree within 2.85e-14. Implied full-reference percentiles lie on the 60-observation midrank grid within 1.71e-13. This supports, but does not independently prove, early component parity. Candidate weights E7/T7/D7/P60 = 60/20/15/5, then 85% absolute + 15% prior-score percentile. Keep existing production R1 and frozen R2-C unchanged. No publication approval inferred.
-> **2026-12-18 PR 정리:** 이 문서는 날짜별 연구·실행 증거의 역사 기록입니다. 아래의 "R2 미선택" 등은 해당 절 작성 시점의 상태이며 현재 제품 판정이 아닙니다. 현재 Main의 R2 공개 reader·Writer·UI는 보존했습니다. 이번 PR의 잔여 변경은 읽기 전용 연구 도구·격리 테스트·이 기록뿐이며, 산식 선택·가중치·운영 게시·Task·DB·UI를 변경하지 않습니다. 공개 API는 별도 PR #2388의 고정 검증 함수로 실제 READY/714개 이력을 확인했습니다. 연구 자료의 가정·과거 수치가 현재 가격·공식 상장 전수·Production 전체 검증을 의미하지 않습니다.
-
