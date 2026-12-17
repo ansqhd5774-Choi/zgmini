@@ -1,0 +1,2 @@
+import fs from 'node:fs';
+export function inspectChain(...paths){return {files:paths.map((p,index)=>{const s=fs.lstatSync(p);if(!s.isFile()||s.isSymbolicLink()||s.size>2000000)throw Error('INVALID_SOURCE');const lines=fs.readFileSync(p,'utf8').split(/\r?\n/);return {index,lines:lines.flatMap((text,i)=>/\bSOURCE\b|sourceGuard|coreRelease|spawnSync|execFile|APPROVED_CONFIG|EXECUTING_GIT|process\.argv|ZGMINI_EARNINGS_R23_SOURCE|requireTrue\(|sourceSha/.test(text)?[{line:i+1,text}]:[]).slice(0,160)};}),operationalWrites:0,providerCalls:0};}
