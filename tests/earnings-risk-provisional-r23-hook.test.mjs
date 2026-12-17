@@ -52,3 +52,18 @@ test("Core-only integration does not add a new scheduler or publish branch",()=>
  assert.match(local,/researchEarningsRiskProvisionalR23/);
  assert.doesNotMatch(hook,/schtasks|createTask|publishMarket\(|DB\.prepare\(|fetch\(/);
 });
+
+test("R23 fails closed for disabled or non-PC config and preserves config bytes",()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"zgmini-r23-config-"));
+ try{
+  const base=path.join(root,"base"),here=path.join(root,"src","scripts","pc-writer"),dir=path.join(base,"earnings-risk-provisional-r23");
+  fs.mkdirSync(here,{recursive:true});fs.mkdirSync(dir,{recursive:true});
+  for(const name of ["ZGMINI_EARNINGS_R20_PROVISIONAL_SHADOW_READONLY.mjs","ZGMINI_EARNINGS_R21_OBSERVATION_LEDGER.mjs","ZGMINI_EARNINGS_R22_CHANGE_GATE.mjs"])fs.writeFileSync(path.join(dir,name),"// fixture");
+  const sha="a".repeat(40),file=path.join(base,"config.json");
+  for(const cfg of [{source:sha,enabled:false,collectionTarget:"pc"},{source:sha,enabled:true,collectionTarget:"cloud"}]){
+   const bytes=JSON.stringify(cfg);fs.writeFileSync(file,bytes);
+   assert.equal(dispatchEarningsRiskProvisionalR23({base,here,platform:"win32",gitImpl:()=>assert.fail("unexpected git"),spawnImpl:()=>assert.fail("unexpected spawn")}).status,"BLOCKED_APPROVAL_CONFIG");
+   assert.equal(fs.readFileSync(file,"utf8"),bytes);
+  }
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
