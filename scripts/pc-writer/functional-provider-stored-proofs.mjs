@@ -13,6 +13,7 @@ import {readGrowthR2VerifiedBfsForwardMonth} from '../../lib/market-score/growth
 import {normalizeBls8WithLastGood,BLS8_IDS} from './inflation-causal-bls8.mjs';
 import {reconstructPitUniverses} from '../../lib/market-score/sp500-pit-universe-r1.mjs';
 import {latestMatureFrame} from '../../lib/market-score/sec-earnings-e1-r2-provider.mjs';
+import {REALTIME_QUARTER_LAG_DAYS,previousQuarterFrame} from '../../lib/market-score/sec-earnings-e1-r4-provider.mjs';
 import {buildEarningsE1R4} from '../../lib/market-score/earnings-e1-r4.mjs';
 import {PUBLIC_DISPLAY_MAX_AGE_MS} from '../../worker/public-display-freshness.mjs';
 import {validMarketJobProviders} from './collection-events.mjs';
@@ -57,17 +58,20 @@ export async function readStoredProviderProofs(core,home,now=Date.now(),{events=
  // the collector's six-hour refresh cadence is not calculation invalidity.
  // The existing store initializes DDL even from its getters; fixed SELECTs
  // deliberately avoid those getters while reusing the pure score validator.
- try{const asOf=new Date(now).toISOString().slice(0,10),frame=latestMatureFrame(asOf);
-  const [row,facts,r]=await Promise.all([
-   one('SELECT body_json,security_count,wikipedia_revision_id FROM market_score_earnings_e1_r3_universe_v1 WHERE period_end=?',[frame.end]),
-   all('SELECT cik,metric,value FROM market_score_earnings_e1_r3_current_v1 WHERE period_end=?',[frame.end]),
-   one("SELECT status,completed_at FROM market_score_earnings_e1_r3_runs_v1 WHERE period_end=? AND status='SUCCESS' ORDER BY completed_at DESC LIMIT 1",[frame.end])]);
-  const u={...JSON.parse(row.body_json),securityCount:row.security_count,wikipediaRevisionId:row.wikipedia_revision_id};
-  if(r?.status==='SUCCESS'&&now-stamp(r.completed_at)<PUBLIC_DISPLAY_MAX_AGE_MS&&/^\d+$/.test(String(u.wikipediaRevisionId??''))){
-   const map=new Map(facts.map(x=>[x.cik+'|'+x.metric,x.value]));
-   const issuerRows=u.members.map(m=>({cik:m.cik,ticker:m.ticker,name:m.name,...Object.fromEntries(['epsGrowth','revenueGrowth','operatingMargin'].map(k=>[k,map.get(m.cik+'|'+k)??null]))}));
-   const result=buildEarningsE1R4({asOfDate:asOf,financialPeriodEnd:frame.end,issuerRows,retrievedAt:r.completed_at,universeMeta:{securityCount:u.securityCount,validCikSecurityCount:u.members.length,uniqueIssuerCount:u.members.length,wikipediaRevisionId:u.wikipediaRevisionId}});
-   if(result.status==='READY')for(const [host,role] of [['data.sec.gov','earnings'],['en.wikipedia.org','earnings-universe']])add(host,'API',role,r.completed_at,PUBLIC_DISPLAY_MAX_AGE_MS);
+ try{const asOf=new Date(now).toISOString().slice(0,10),rtFrame=latestMatureFrame(asOf,{lagDays:REALTIME_QUARTER_LAG_DAYS});
+  for(const frame of [rtFrame,previousQuarterFrame(rtFrame)].filter(Boolean)){
+   const [row,facts,r]=await Promise.all([
+    one('SELECT body_json,security_count,wikipedia_revision_id FROM market_score_earnings_e1_r3_universe_v1 WHERE period_end=?',[frame.end]),
+    all('SELECT cik,metric,value FROM market_score_earnings_e1_r3_current_v1 WHERE period_end=?',[frame.end]),
+    one("SELECT status,completed_at FROM market_score_earnings_e1_r3_runs_v1 WHERE period_end=? AND status='SUCCESS' ORDER BY completed_at DESC LIMIT 1",[frame.end])]);
+   if(!row)continue;
+   const u={...JSON.parse(row.body_json),securityCount:row.security_count,wikipediaRevisionId:row.wikipedia_revision_id};
+   if(r?.status==='SUCCESS'&&now-stamp(r.completed_at)<PUBLIC_DISPLAY_MAX_AGE_MS&&/^\d+$/.test(String(u.wikipediaRevisionId??''))){
+    const map=new Map(facts.map(x=>[x.cik+'|'+x.metric,x.value]));
+    const issuerRows=u.members.map(m=>({cik:m.cik,ticker:m.ticker,name:m.name,...Object.fromEntries(['epsGrowth','revenueGrowth','operatingMargin'].map(k=>[k,map.get(m.cik+'|'+k)??null]))}));
+    const result=buildEarningsE1R4({asOfDate:asOf,financialPeriodEnd:frame.end,issuerRows,retrievedAt:r.completed_at,universeMeta:{securityCount:u.securityCount,validCikSecurityCount:u.members.length,uniqueIssuerCount:u.members.length,wikipediaRevisionId:u.wikipediaRevisionId}});
+    if(result.status==='READY'){for(const [host,role] of [['data.sec.gov','earnings'],['en.wikipedia.org','earnings-universe']])add(host,'API',role,r.completed_at,PUBLIC_DISPLAY_MAX_AGE_MS);break;}
+   }
   }
  }catch{}
  // Verify actual paid bytes, projection hashes and rows for the current session.
