@@ -291,6 +291,13 @@ async function collectTicSource({store,key,now,fetchImpl,countRequest,previous})
   coveredYears:[...coveredYears].sort(),eventCount:observed.length}};
 }
 
+async function saveFomcPrivateDiagnostic(store,key,month,now,stage,error){
+ try{
+  const code=censusDiagnosticCode(error);
+  await store.writeInput(key+':fomc-month-diagnostic-r1:'+month,{version:1,month,stage,code},now);
+ }catch{}
+}
+
 async function collectMissingFomcMonths({
  db,store,key,events,now,fetchImpl,countRequest
 }){
@@ -349,6 +356,7 @@ async function collectMissingFomcMonths({
   for(const month of months){
    const attemptRecordId=attemptPrefix+month;
 
+   const receipt={month,status:null,stage:'ATTEMPT_WRITE'};
    try{
     await store.writeInput(
      attemptRecordId,
@@ -356,6 +364,7 @@ async function collectMissingFomcMonths({
      now
     );
 
+    receipt.stage='ATTEMPT_READBACK';
     const savedAttempt=await store.readInput(attemptRecordId);
 
     if(
@@ -366,7 +375,7 @@ async function collectMissingFomcMonths({
      throw Error('FOMC_MONTH_ATTEMPT_READBACK_FAILED');
     }
 
-    const receipt={month,status:null};
+    receipt.stage='FETCH';
 
     await fetchFedMonth({
      store,
@@ -389,8 +398,9 @@ async function collectMissingFomcMonths({
 
     report.verified.push(month);
 
-   }catch{
+   }catch(error){
     report.failed.push(month);
+    await saveFomcPrivateDiagnostic(store,key,month,now,receipt.stage,error);
    }
   }
 
@@ -400,8 +410,9 @@ async function collectMissingFomcMonths({
     ?'COLLECTED'
     :'UNCHANGED';
 
- }catch{
+ }catch(error){
   report.status='COLLECTION_PLAN_FAILED';
+  await saveFomcPrivateDiagnostic(store,key,'plan',now,'PLAN',error);
  }
 
  return report;
@@ -414,13 +425,17 @@ async function fetchFedMonth({store,key,source,spec,month,now,fetchImpl,countReq
  const response=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:requestHeaders});
  if(receipt)receipt.status=response.status;
  if(!response.ok)throw Error('CALENDAR_HTTP_'+response.status);
+ if(receipt)receipt.stage='RESPONSE';
  const text=await response.text();
  if(!text||text.length>1000000)throw Error('CALENDAR_TOO_LARGE_OR_EMPTY');
  const options={yearMonth:month,sourceUrl:url};
+ if(receipt)receipt.stage='PARSE';
  const observed=parseReleaseCalendar(text,source,options);
  if(!observed.length)throw Error('FED_MONTH_EVENTS_EMPTY');
  const inputKey=key+':'+source+':'+month;
+ if(receipt)receipt.stage='INPUT_WRITE';
  await store.writeInput(inputKey,{text,sourceUrl:url},now);
+ if(receipt)receipt.stage='INPUT_READBACK';
  const saved=await store.readInput(inputKey);
  const events=parseReleaseCalendar(saved.body.text,source,options);
  if(!events.length)throw Error('FED_MONTH_STORED_EVENTS_EMPTY');
