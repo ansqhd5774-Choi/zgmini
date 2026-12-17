@@ -253,6 +253,7 @@ const ARCHIVE_OUTER='E:/ZGmini/data/pc-writer/archive-sidecar-r7/run-original-th
 const ARCHIVE_INNER='E:/ZGmini/data/pc-writer/cutover-evidence/inflation-r37-2026-10-20T19-39-19-549Z/run-local-core.vbs';
 const ARCHIVE_OUTER_SHA='9d5bc3429cd74813207cfc393eb04eff11a78106096964b80bf7833440385b7c';
 const ARCHIVE_INNER_SHA='bb3e11c0b5c8da07162b1c824e7b52e7a7c2f987c079f29713211a2413932b01';
+const equalWindows6876=(a,b)=>typeof a==='string'&&typeof b==='string'&&path.win32.normalize(a).toLowerCase()===path.win32.normalize(b).toLowerCase();
 const command6876=s=>{
  if(typeof s!=='string')return null;
  const tokens=[],pattern=/(?:^|\s+)(?:"([^"\r\n]+)"|([^\s"\r\n]+))/gy;let end=0,match;
@@ -267,16 +268,16 @@ export function projectArchiveOuterInvocation6876(input={}){
    new Set(processes.map(p=>p?.pid)).size===processes.length&&processes.every(validProcess6876)&&
    Array.isArray(taskEnginePids)&&taskEnginePids.length>0&&taskEnginePids.length<=12&&
    taskEnginePids.every(p=>Number.isSafeInteger(p)&&p>0)&&Number.isSafeInteger(observedAtMs), 'ARCHIVE_INVOCATION_SNAPSHOT_INVALID');
-  need(typeof leaf==='string'&&equal(leaf,ARCHIVE_INNER+'.r38-865e799b8991.vbs')&&/^[a-f0-9]{64}$/.test(leafSha256??''),'ARCHIVE_INVOCATION_LEAF_INVALID');
+  need(typeof leaf==='string'&&equalWindows6876(leaf,ARCHIVE_INNER+'.r38-865e799b8991.vbs')&&/^[a-f0-9]{64}$/.test(leafSha256??''),'ARCHIVE_INVOCATION_LEAF_INVALID');
   const byPid=new Map(processes.map(p=>[p.pid,p]));
   const entry=byPid.get(entryPid),chain=[entry];
   for(let i=0;i<4;i++)chain.push(byPid.get(chain.at(-1)?.parentPid));
   need(chain.every(validProcess6876)&&new Set(chain.map(p=>p.pid)).size===5,'ARCHIVE_INVOCATION_CHAIN_MISSING');
   const [own,leafProcess,inner,outer,engine]=chain;
-  const script=(row,file)=>equal(row.executable,'C:/Windows/System32/wscript.exe')&&command6876(row.commandLine)===command6876('C:/Windows/System32/wscript.exe '+file);
-  need(equal(own.executable,NODE)&&command6876(own.commandLine)===command6876(NODE+' '+ENTRY+' --publish')&&
+  const script=(row,file)=>equalWindows6876(row.executable,'C:/Windows/System32/wscript.exe')&&command6876(row.commandLine)===command6876('C:/Windows/System32/wscript.exe '+file);
+  need(equalWindows6876(own.executable,NODE)&&command6876(own.commandLine)===command6876(NODE+' '+ENTRY+' --publish')&&
    script(leafProcess,leaf)&&script(inner,ARCHIVE_INNER)&&script(outer,ARCHIVE_OUTER)&&
-   equal(engine.executable,'C:/Windows/System32/svchost.exe')&&taskEnginePids.includes(engine.pid), 'ARCHIVE_INVOCATION_ORIGIN_MISMATCH');
+   equalWindows6876(engine.executable,'C:/Windows/System32/svchost.exe')&&taskEnginePids.includes(engine.pid), 'ARCHIVE_INVOCATION_ORIGIN_MISMATCH');
   need(chain.every((p,i)=>p.createdAtMs<=observedAtMs&&(i===0||p.createdAtMs<=chain[i-1].createdAtMs)), 'ARCHIVE_INVOCATION_PROCESS_REUSED');
   return Object.freeze({schema:'ZGMINI_ARCHIVE_OUTER_INVOCATION_V1',status:'VERIFIED',
    entryPid:own.pid,entryCreatedAtMs:own.createdAtMs,outerPid:outer.pid,outerCreatedAtMs:outer.createdAtMs,
@@ -349,11 +350,11 @@ export function projectNativeArchiveDisposition6876(input={}){
   const outer=processes.find(p=>p.pid===consumer?.parentPid),engine=processes.find(p=>p.pid===outer?.parentPid);
   need(validProcess6876(consumer)&&outer&&engine&&
    processes.some(p=>p.pid===consumer.pid&&p.parentPid===consumer.parentPid&&p.createdAtMs===consumer.createdAtMs)&&
-   equal(consumer.executable,NODE)&&command6876(consumer.commandLine)===command6876(NODE+' '+HOME+'/archive-sidecar-r7/archive-run.mjs --quiet')&&
-   equal(outer.executable,'C:/Windows/System32/wscript.exe')&&command6876(outer.commandLine)===command6876('C:/Windows/System32/wscript.exe '+ARCHIVE_OUTER)&&
+   equalWindows6876(consumer.executable,NODE)&&command6876(consumer.commandLine)===command6876(NODE+' '+HOME+'/archive-sidecar-r7/archive-run.mjs --quiet')&&
+   equalWindows6876(outer.executable,'C:/Windows/System32/wscript.exe')&&command6876(outer.commandLine)===command6876('C:/Windows/System32/wscript.exe '+ARCHIVE_OUTER)&&
    outer.pid===proof.outerPid&&outer.createdAtMs===proof.outerCreatedAtMs&&
    engine.pid===proof.enginePid&&engine.createdAtMs===proof.engineCreatedAtMs&&taskEnginePids.includes(engine.pid)&&
-   equal(engine.executable,'C:/Windows/System32/svchost.exe')&&
+   equalWindows6876(engine.executable,'C:/Windows/System32/svchost.exe')&&
    proof.outerSha256===ARCHIVE_OUTER_SHA&&proof.innerSha256===ARCHIVE_INNER_SHA&&
    Number.isSafeInteger(proof.observedAtMs)&&proof.observedAtMs>=proof.entryCreatedAtMs&&
    Number.isSafeInteger(observedAtMs)&&observedAtMs>=consumer.createdAtMs&&
