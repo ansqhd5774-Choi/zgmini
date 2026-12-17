@@ -47,6 +47,20 @@ test('accepts equivalent ordinary Windows quoting and separators',()=>{
  const x=input();for(const row of x.processes){row.executable=row.executable.replaceAll('/','\\');row.commandLine=row.commandLine.replaceAll('/','\\');}
  assert.equal(projectArchiveOuterInvocation6876(x).status,'VERIFIED');
 });
+test('registered Task engine remains attributable when Windows hides SYSTEM ExecutablePath',()=>{
+ const x=input();x.processes[4].executable='';x.processes[4].name='svchost.exe';
+ const proof=projectArchiveOuterInvocation6876(x);assert.equal(proof.status,'VERIFIED');
+ assert.equal(proof.engineExecutablePathVerified,false);assert.equal(proof.engineOriginEvidence,'REGISTERED_TASK_ENGINE_PID_AND_CREATION');
+});
+for(const [name,mutate] of [
+ ['name alone outside Task engine',x=>x.taskEnginePids=[11]],
+ ['different visible executable',x=>x.processes[4].executable='C:/untrusted/svchost.exe'],
+ ['different process name',x=>x.processes[4].name='node.exe'],
+ ['missing process name',x=>delete x.processes[4].name],
+ ])test(`hidden engine path still blocks ${name}`,()=>{
+ const x=input();x.processes[4].executable='';x.processes[4].name='svchost.exe';mutate(x);
+ assert.equal(projectArchiveOuterInvocation6876(x).status,'UNVERIFIED');
+ });
 test('malformed input never throws or grants authority',()=>{
  for(const x of [undefined,null,{},[],{processes:[null]},input()]){
   const result=projectArchiveOuterInvocation6876(x);
@@ -78,6 +92,11 @@ test('Native disposition joins exact live outer process, launcher, Core and feat
 test('Native disposition accepts equivalent Windows executable and command separators',()=>{
  const x=disposition();for(const row of x.processes){row.executable=row.executable.replaceAll('/','\\');row.commandLine=row.commandLine.replaceAll('/','\\');}
  assert.equal(projectNativeArchiveDisposition6876(x).status,'RETIRED_NATIVE_DUPLICATE');
+});
+test('Native consumer binds the same registered SYSTEM engine without claiming its hidden path',()=>{
+ const x=disposition();x.processes[1].executable='';x.processes[1].name='svchost.exe';
+ assert.equal(projectNativeArchiveDisposition6876(x).status,'RETIRED_NATIVE_DUPLICATE');
+ x.taskEnginePids=[11];assert.equal(projectNativeArchiveDisposition6876(x).status,'BLOCKED');
 });
 for(const [name,mutate] of [
  ['old outer PID reused',x=>x.processes[0].createdAtMs++],
