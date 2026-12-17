@@ -4,6 +4,7 @@ import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import ChartExtremumPoint from './chart-extremum-point';
 import {chartExtrema} from '../lib/chart-extrema.mjs';
 import {splitCompositeChartProvenance} from '../lib/market-score/composite-chart-provenance-r4.mjs';
+import {compositeSummaryCalendarWindow,compositeSummaryCalendarPoints} from '../lib/market-score/composite-summary-calendar-axis-r1.mjs';
 import type {DashboardPoint} from '../app/dashboard-ui';
 import {Area,AreaChart,ReferenceArea,ResponsiveContainer,XAxis,YAxis,ReferenceDot,ReferenceLine,Tooltip} from 'recharts';
 const scoreColor=(score:number)=>score<25?'#ef4444':score<40?'#f59e0b':score<60?'#94a3b8':score<75?'#22c55e':'#10b981';
@@ -15,6 +16,18 @@ function timeScaledTrend(data:DashboardPoint[],periodDays:number){
  const end=points.length?Math.max(...points.map(point=>point.ts)):Date.now();
  const start=end-Math.max(1,periodDays)*86400000;
  return {points,start,end};
+}
+// KST calendar mode is a separate, opt-in projection. The existing 1D
+// and other chart consumers retain their original observed-time function.
+function timeScaledCalendarTrend(data:DashboardPoint[],periodDays:number,calendarEndDay:string){
+ const window=compositeSummaryCalendarWindow(calendarEndDay,periodDays);
+ if(!window)return timeScaledTrend(data,periodDays);
+ const permitted=compositeSummaryCalendarPoints(data,window)??[];
+ const points=splitCompositeChartProvenance(permitted).flatMap(point=>{
+  const ts=Date.parse(point.label);
+  return Number.isFinite(ts)?[{...point,ts}]:[];
+ });
+ return {points,start:window.start,end:window.end};
 }
 
 function summaryDateParts(ts:number){
@@ -93,10 +106,10 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number
  return {ticks:[...labels.keys()],labels};
 }
 
-const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays}:{data:DashboardPoint[];label:string;color:string;periodDays:number;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
+const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calendarEndDay}:{data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const mobileAxisRight=useDashboardMobileAxis();
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
- const scaled=timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,scaled.start,scaled.end,periodDays);
+ const scaled=calendarEndDay?timeScaledCalendarTrend(data,periodDays,calendarEndDay):timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,scaled.start,scaled.end,periodDays);
  const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}점`:null;
  const gradientId=`summary-${useId().replace(/:/g,'')}`;
  // Restore real period-specific minimum/maximum values and dates; no plotted dot markers.

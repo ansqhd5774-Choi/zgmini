@@ -420,6 +420,12 @@ try{
    if(!check||hash(JSON.parse(check.body).payload)!==hash(envelope.payload))throw Error('LOCAL_PROJECTION_PUBLICATION_MISMATCH');
    });
   }
+  // #2362: publish only validated derived rotation scores; preserve other feeds.
+  await attemptOutput(report,'rotation-activity-publication',async()=>{
+   const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');
+   const {publishRotationActivity}=await import('./sector-rotation-r2-activity-publication.mjs');
+   report.rotationActivity=await publishRotationActivity(publicFeedStore(core),remote,config.core,{now});
+  });
   // Independently publish the two already-approved R10 display-only D1 sidecars.
   // The scored R10 projection must have passed its own publication/readback;
   // missing/stale content aborts this side lane, not other domains.

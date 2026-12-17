@@ -12,42 +12,46 @@ function rows({n=500,marginN=319,epsN=500,revenueN=500}={}){
   }));
 }
 
-test("E1-R4 deletes only the 65% operating-margin coverage gate",async()=>{
+test("E1-R4 enables real-time single-pipeline scoring from 1+ filings without the 80% coverage wall",async()=>{
   assert.equal(Object.prototype.hasOwnProperty.call(E1_R4_LIMITS,"marginCoverage"),false);
-  assert.equal(E1_R4_LIMITS.epsCoverage,.80);
-  assert.equal(E1_R4_LIMITS.revenueCoverage,.80);
-  assert.equal(E1_R4_LIMITS.breadthCoverage,.80);
+  assert.equal(E1_R4_LIMITS.epsCoverage,0);
+  assert.equal(E1_R4_LIMITS.revenueCoverage,0);
+  assert.equal(E1_R4_LIMITS.breadthCoverage,0);
+  assert.equal(E1_R4_LIMITS.minObservedCount,1);
 
-  const result=buildEarningsE1R4({
-    asOfDate:"2026-09-24",
-    financialPeriodEnd:"2026-06-30",
-    issuerRows:rows({marginN:319}),
+  const partialRealtime=buildEarningsE1R4({
+    asOfDate:"2026-10-20",
+    financialPeriodEnd:"2026-09-30",
+    issuerRows:rows({epsN:50,revenueN:50,marginN:40}),
     universeMeta:{securityCount:500,uniqueIssuerCount:500},
-    retrievedAt:"2026-09-24T00:00:00Z",
+    retrievedAt:"2026-10-20T00:00:00Z",
   });
-  assert.equal(result.status,"READY");
-  assert.equal(result.methodologyVersion,"E1-R4");
-  assert.equal(result.quality.marginCoverage,319/500);
-  assert.equal(result.components.margin.weight,.25);
-  assert.equal(result.components.epsGrowth.weight,.35);
-  assert.equal(result.components.revenueGrowth.weight,.20);
-  assert.equal(result.components.earningsGrowthBreadth.weight,.20);
+  assert.equal(partialRealtime.status,"READY");
+  assert.equal(partialRealtime.methodologyVersion,"E1-R4");
+  assert.equal(partialRealtime.financialMode,"LATEST_REALTIME_CALENDAR_QUARTER");
+  assert.equal(partialRealtime.quality.epsCoverage,50/500);
+  assert.deepEqual(partialRealtime.quality.observedCounts,{eps:50,revenue:50,margin:40});
+  assert.equal(partialRealtime.components.margin.weight,.25);
+  assert.equal(partialRealtime.components.epsGrowth.weight,.35);
+  assert.equal(partialRealtime.components.revenueGrowth.weight,.20);
+  assert.equal(partialRealtime.components.earningsGrowthBreadth.weight,.20);
 });
 
-test("E1-R4 keeps the other coverage gates",()=>{
+test("E1-R4 blocks only when zero issuers have filed for a metric",()=>{
   const result=buildEarningsE1R4({
-    asOfDate:"2026-09-24",
-    financialPeriodEnd:"2026-06-30",
-    issuerRows:rows({epsN:399,revenueN:500,marginN:500}),
+    asOfDate:"2026-10-20",
+    financialPeriodEnd:"2026-09-30",
+    issuerRows:rows({epsN:0,revenueN:50,marginN:50}),
     universeMeta:{securityCount:500,uniqueIssuerCount:500},
   });
   assert.equal(result.status,"PARTIAL");
   assert.equal(result.missing[0],"LOW_EPS_COUNT_COVERAGE");
 });
 
-test("E1-R4 source contains no 65% margin coverage threshold or LOW_MARGIN gate",async()=>{
+test("E1-R4 source removes 80% coverage wait while keeping four-factor weights",async()=>{
   const source=await readFile(new URL("../lib/market-score/earnings-e1-r4.mjs",import.meta.url),"utf8");
   assert.doesNotMatch(source,/marginCoverage\s*:\s*0\.65/);
+  assert.doesNotMatch(source,/epsCoverage\s*:\s*0\.80/);
   assert.doesNotMatch(source,/LOW_MARGIN_COUNT_COVERAGE/);
   assert.match(source,/0\.35\*scores\.eps/);
   assert.match(source,/0\.25\*scores\.margin/);

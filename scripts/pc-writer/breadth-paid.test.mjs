@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import {calculatePaidBreadth} from './breadth-paid-calculate.mjs';
+import {calculatePaidBreadth,PAID_BREADTH_VALUE_SHARE_TOLERANCE} from './breadth-paid-calculate.mjs';
 import {paidBreadthSql,parsePaidBreadthAggregates,loadPaidBreadthInputs} from './breadth-paid-source.mjs';
 import {publishPaidBreadth} from './breadth-paid-cycle.mjs';
 import {validPaidBreadthRecord,PAID_BREADTH_KEY,PAID_BREADTH_SOURCE} from '../../worker/breadth-paid-contract.mjs';
@@ -28,8 +28,22 @@ test('stored coherent query pairs are reused and tampering is detected',async()=
 
 test('production and candidate readers return the same paid breadth in JSON and NDJSON',async()=>{
  const r=await body(),snapshot={status:'SUCCESS',domains:[{id:'breadth',weight:8,status:'UNAVAILABLE',score:null,state:'PROVIDER_REMOVED_MARKETPARQUET_PUBLICATION_DENIED'}],overall:{score:null,status:'PARTIAL',trend:[]},dataQuality:{overallComputable:false,reweighted:false}};
- for(const module of ['market-operational-store.mjs','candidate-market-operational-store.mjs']){const {storedMarketResponse}=await import('../../worker/'+module);for(const accept of ['application/json','application/x-ndjson']){const response=await storedMarketResponse(new Request('https://zgmini.kr/api/market-score',{headers:{accept}}),{store:{readScore:async()=>({body:snapshot,storedAt:now}),readPaidBreadth:async()=>({body:JSON.stringify(r),stored_at:now})},now});const result=JSON.parse(await response.text()),b=accept.includes('ndjson')?result.body:result;assert.equal(b.domains[0].status,'READY');assert.equal(b.domains[0].score,r.domain.score);assert.equal(b.domains[0].trend.length,r.domain.trend.length);assert.deepEqual(b.overall,snapshot.overall);}}
+ for(const moduleName of ['market-operational-store.mjs','candidate-market-operational-store.mjs']){const {storedMarketResponse}=await import('../../worker/'+moduleName);for(const accept of ['application/json','application/x-ndjson']){const response=await storedMarketResponse(new Request('https://zgmini.kr/api/market-score',{headers:{accept}}),{store:{readScore:async()=>({body:snapshot,storedAt:now}),readPaidBreadth:async()=>({body:JSON.stringify(r),stored_at:now})},now});const result=JSON.parse(await response.text()),b=accept.includes('ndjson')?result.body:result;assert.equal(b.domains[0].status,'READY');assert.equal(b.domains[0].score,r.domain.score);assert.equal(b.domains[0].trend.length,r.domain.trend.length);assert.deepEqual(b.overall,snapshot.overall);}}
 });
 
 test('backfill adds genuinely missing older dates without changing existing published scores or current factors',async()=>{const full=await body(),old=structuredClone(full);old.domain.trend=old.domain.trend.slice(20);old.domain.trend[0].value=0;const fixed=await calculatePaidBreadth(fixtureInput(),{now,previous:old});assert.equal(fixed.domain.trend.length,full.domain.trend.length);for(const p of old.domain.trend)assert.equal(fixed.domain.trend.find(x=>x.label===p.label).value,p.value);assert.deepEqual(fixed.domain.indicators,old.domain.indicators);assert.equal(fixed.domain.score,old.domain.score);const again=await calculatePaidBreadth(fixtureInput(),{now:now+1000,previous:fixed});assert.equal(again.historicalBaselineSourceVersion,fixed.historicalBaselineSourceVersion);});
 test('existing delisted/class/rename aliases are resolved without lowering coverage or guessing ambiguous hits',()=>{const entries=Array.from({length:500},(_,i)=>({ticker:i?'S'+i:'MMC',dateAdded:'2020-01-01',dateRemoved:null}));const sql=paidBreadthSql(entries,'2025-01-01',end);assert.match(sql,/MMC','MRSH/);assert.match(sql,/S1-DELISTED/);assert.match(sql,/HAVING count\(\*\)=1/);});
+
+test('observed serialization-sized value-share difference is non-blocking; material disagreement remains blocked',async()=>{
+ const baseline=await body();
+ for(const difference of [1.0065825950533736e-10,-1.0065825950533736e-10,PAID_BREADTH_VALUE_SHARE_TOLERANCE*.999,-PAID_BREADTH_VALUE_SHARE_TOLERANCE*.999]){
+  const x=fixtureInput(),r=x.rows.at(-1);r.advance_value+=difference*r.total_value;
+  const result=await calculatePaidBreadth(x,{now});
+  assert.equal(result.domain.status,'READY');
+  assert.ok(Math.abs(result.domain.score-baseline.domain.score)<100*PAID_BREADTH_VALUE_SHARE_TOLERANCE);
+ }
+ for(const difference of [PAID_BREADTH_VALUE_SHARE_TOLERANCE*1.001,-PAID_BREADTH_VALUE_SHARE_TOLERANCE*1.001,1e-4]){
+  const x=fixtureInput(),r=x.rows.at(-1);r.advance_value+=difference*r.total_value;
+  await assert.rejects(calculatePaidBreadth(x,{now}),/INDEPENDENT_AGGREGATE_MISMATCH/);
+ }
+});

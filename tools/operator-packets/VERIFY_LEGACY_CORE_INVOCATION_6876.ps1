@@ -56,7 +56,7 @@ try {
  $Report=$Output -join [Environment]::NewLine
  $Passed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
  $Failed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
- $Success=($Exit -eq 0 -and $Passed -eq '25' -and $Failed -eq '0')
+ $Success=($Exit -eq 0 -and $Passed -eq '29' -and $Failed -eq '0')
  [ordered]@{
   issue=6876
   stage='LEGACY-CORE-INVOCATION-RECEIPT-PROTOTYPE'
@@ -65,7 +65,7 @@ try {
   verifiedBlobs=$Verified
   expectedBlobs=$Files.Count
   syntaxChecks=$Syntax
-  expectedTests=25
+  expectedTests=29
   passedTests=$Passed
   failedTests=$Failed
   testExit=$Exit
@@ -81,5 +81,13 @@ try {
  Write-Error $_
  throw
 }finally{
- if(Test-Path -LiteralPath $Temp){Remove-Item -LiteralPath $Temp -Recurse -Force}
+ if(Test-Path -LiteralPath $Temp){
+  $ResolvedTemp=[IO.Path]::GetFullPath($Temp)
+  $ResolvedRoot=[IO.Path]::GetFullPath($env:TEMP).TrimEnd('\')
+  if([IO.Path]::GetDirectoryName($ResolvedTemp) -cne $ResolvedRoot -or
+     [IO.Path]::GetFileName($ResolvedTemp) -notmatch '^ZGMINI-6876-LEGACY-RECEIPT-[a-f0-9]{32}$'){
+   throw 'TEMP_CLEANUP_SCOPE_INVALID'
+  }
+  Remove-Item -LiteralPath $ResolvedTemp -Recurse -Force
+ }
 }

@@ -13,7 +13,7 @@ const result={status:'RESEARCH_CURRENT_PARITY_PASS',asOf,parity:{score:true,comp
 function fixture(t){
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'e1-r5-refresh-'));t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
  let calls=0,admissions=0;
- const opts={base:directory,directory,inspect:async()=>structuredClone(identity),admit:async()=>{admissions++;return true},execute:async args=>{calls++;assert.deepEqual(args,{base:directory,dates,reuseBls:true,reuseSec:true,reuseGuidance:true,batchSize:12});return structuredClone(result)}};
+ const opts={base:directory,directory,inspect:async()=>structuredClone(identity),admit:async()=>{admissions++;return true},execute:async args=>{calls++;assert.deepEqual(args,{base:directory,dates,reuseBls:true,reuseSec:true,reuseGuidance:true,batchSize:24});return structuredClone(result)}};
  return {opts,file:path.join(directory,'earnings-reference-cache-r1.json'),calls:()=>calls,admissions:()=>admissions};
 }
 test('365 distinct prior calendar dates, excluding candidate date, including leap day',()=>{
@@ -81,4 +81,24 @@ test('fast busy cache does not start full scan or calculation',async t=>{
   inspectFast:async()=>structuredClone(identity),
   inspect:async()=>{full++;return structuredClone(identity)}});
  assert.equal(result.status,'REFERENCE_CACHE_BUSY');assert.equal(full,0);assert.equal(f.calls(),0);
+});
+
+test('bounded child timeout is returned without hiding it behind refresh failure',async t=>{
+ const f=fixture(t);
+ const r=await refreshEarningsReference2258({...f.opts,execute:async()=>{throw Object.assign(Error('private detail'),{code:'REFERENCE_CHILD_TIMEOUT'});}});
+ assert.equal(r.status,'REFERENCE_CHILD_TIMEOUT');
+ assert.equal(r.reference,null);
+ assert.equal(JSON.stringify(r).includes('private detail'),false);
+});
+test('reference 2258 forward and identity pin the production earnings-e1-r5-guidance-r2 parser',()=>{
+ const repoRoot=path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1')),'..');
+ const refTarget='../../lib/market-score/earnings-e1-r5-guidance-r2.mjs';
+ for(const rel of ['scripts/pc-writer/earnings-r5-production-forward.mjs','scripts/pc-writer/earnings-r5-reference-forward-2258.mjs','scripts/pc-writer/earnings-r5-guidance-reuse-2258.mjs']){
+  const text=fs.readFileSync(path.join(repoRoot,rel),'utf8');
+  assert.ok(text.includes(refTarget),`${rel} must import ${refTarget}`);
+  assert.equal(text.includes('earnings-e1-r5-guidance-native-2258.mjs'),false,`${rel} must not use stale guidance-native-2258 copy`);
+ }
+ const idText=fs.readFileSync(path.join(repoRoot,'scripts/pc-writer/earnings-r5-reference-identity-2258.mjs'),'utf8');
+ assert.ok(idText.includes('"lib/market-score/earnings-e1-r5-guidance-r2.mjs"'));
+ assert.equal(idText.includes('earnings-e1-r5-guidance-native-2258.mjs'),false);
 });

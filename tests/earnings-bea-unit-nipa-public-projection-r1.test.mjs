@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {saveBeaUnitNipaArchive,beaUnitNipaArchivePaths}
  from '../scripts/pc-writer/EARNINGS_BEA_UNIT_NIPA_ARCHIVE_R1.mjs';
 import {buildBeaUnitNipaPublicProjection,
@@ -14,8 +14,8 @@ import {validateBeaUnitProfit,beaUnitWriter,readBeaUnitResponse,BEA_UNIT_ROUTE}
  from '../worker/earnings-bea-unit-profit-r1.mjs';
 
 const storedAt=Date.parse('2026-11-23T11:00:00.000Z');
-const records=[['2025Q1','0.209'],['2025Q2','0.216'],
- ['2025Q3','0.219'],['2025Q4','0.222'],['2026Q1','0.231'],['2026Q2','0.250']];
+const records=[['2025Q2','0.216'],['2025Q3','0.219'],
+ ['2025Q4','0.222'],['2026Q1','0.231'],['2026Q2','0.250'],['2026Q3','0.255']];
 const raw=Buffer.from(JSON.stringify({BEAAPI:{
  Request:{RequestParam:[{ParameterName:'USERID',ParameterValue:'NOT_A_REAL_KEY'}]},
  Results:{Data:records.map(([TimePeriod,DataValue])=>({
@@ -49,10 +49,10 @@ test('native stored JSON maps to five exact quarterly public points, not FRED',(
   assert.equal(result.indicator.seriesId,BEA_NIPA_PUBLIC_SERIES);
   assert.equal(result.indicator.sourceURL,BEA_NIPA_PUBLIC_SOURCE_URL);
   assert.deepEqual(result.indicator.history.map(p=>p.date),
-   ['2025-06-30','2025-09-30','2025-12-31','2026-03-31','2026-06-30']);
-  assert.equal(result.indicator.value,0.25);
-  assert.equal(result.indicator.previousValue,0.231);
-  assert.ok(Math.abs(result.indicator.change-0.019)<1e-12);
+   ['2025-09-30','2025-12-31','2026-03-31','2026-06-30','2026-09-30']);
+  assert.equal(result.indicator.value,0.255);
+  assert.equal(result.indicator.previousValue,0.250);
+  assert.ok(Math.abs(result.indicator.change-0.005)<1e-12);
   assert.equal(validateBeaUnitProfit(result,{now:storedAt+2000}),result);
   assert.doesNotMatch(JSON.stringify(result),/USERID|NOT_A_REAL_KEY|FRED_CSV/);
  }finally{fs.rmSync(pcBase,{recursive:true,force:true});}
@@ -116,7 +116,10 @@ test('missing or tampered immutable private source fails closed before projectio
 
 const publisher=fileURLToPath(new URL('../scripts/pc-writer/EARNINGS_BEA_UNIT_PROFIT_R1_ONCE.mjs',import.meta.url));
 function runNativePublisher(pcBase,sourceSha,args){
- return spawnSync(process.execPath,[publisher,...args],{
+ // Pin the child clock to the archived fixture date; production freshness stays enforced.
+ const clock=path.join(pcBase,'fixture-clock.mjs');
+ fs.writeFileSync(clock,'Date.now = () => '+(storedAt+2000)+';');
+ return spawnSync(process.execPath,['--import',pathToFileURL(clock).href,publisher,...args],{
   encoding:'utf8',timeout:15_000,
   env:{...process.env,ZGMINI_PC_HOME:pcBase,
    ZGMINI_EARNINGS_BEA_UNIT_SOURCE_SHA:sourceSha,

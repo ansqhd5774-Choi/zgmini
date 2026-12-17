@@ -19,3 +19,10 @@
 - Record actual request/receipt, selected release and target files, execution/publication readback, and relevant live API fields/time or screen evidence. Reuse valid evidence. If the live goal is unmet, never report overall completion; correct prior false completion and continue only missing stages.
 - Full standard: docs/CLINE_OPERATOR_PROMPT_GUIDELINES_R1.md. Canonical global copy: docs/CLINE_GLOBAL_RULES.md. If the active branch has older guidance, use the reviewed main revision without changing that branch's task scope.
 - No secrets, direct runtime SEC fetches or unrelated changes. No new workflow/runner/approval gate for this delegation process.
+
+## 운영 PC 조회 및 정규 설치 프로세스 (필수)
+- 이 PC가 실제 운영 PC다. `E:\ZGmini\data\pc-writer\config.json`, `E:\ZGmini\projects\core-releases\<coreRelease.source>`, 로그, 예약 작업(`Get-ScheduledTask`)의 **읽기 전용 조회(해시 비교·로그 확인)**는 직접 실행한다. ("접근 불가"로 사용자에게 떠넘기지 않는다.)
+- 운영 파일 **직접 수정은 금지**하되, 운영 반영(설치·재배포)이 필요할 때는 `C:\Program Files\GitHub CLI\gh.exe`를 통해 **`ansqhd5774-Choi/zgmini-pc-control` 저장소의 공식 자동화 경로**를 사용한다:
+  - Native Core Writer 설치: `zgmini-pc-control`의 `docs/operations/immutable-core-release.md` 절차에 따라 릴리스 등록 PR → 사전 검증(`pc-job`) → 설치 요청(`pc-job`)으로 PC Controller가 자동 설치·검증하게 한다.
+  - PC 읽기 전용 진단/검증: `zgmini-pc-control`에 `pc-job` 이슈로 요청하고 댓글/결과를 직접 회수한다.
+- 특정 커밋(예: `main` 최신 SHA)을 Native Core로 설치하면 그 커밋 시점의 **전체 `main` 스냅샷**이 반영된다. 단일 커밋의 diff 파일 목록만 보고 이전 PR 파일이 빠졌다고 오판하지 않는다.

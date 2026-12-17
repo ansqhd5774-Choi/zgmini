@@ -93,7 +93,7 @@ export async function runOfficialRefreshCycleR1({
   }
 
   // Persist the attempt before the network call. If the process crashes or times out,
-  // the 5-minute Core cadence will not hammer SEC/BEA again on the same KST date.
+  // subsequent Core runs will not hammer SEC/BEA again on the same KST date.
   const attempting={
     ...previous,
     ...common,

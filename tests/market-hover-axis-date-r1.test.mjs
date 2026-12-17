@@ -28,9 +28,9 @@ test('only opted-in market charts suppress duplicated value cards, retaining ins
  assert.match(renderer,/axisDateOnly=false/);
  assert.match(renderer,/!dateAxis&&<div className="cnn-history-tooltip">/);
  assert.match(renderer,/onInspectPoint&&!touchInspecting&&<ChartInspectionObserver/);
- assert.match(comparison,/const dateAxis=embeddedMarket&&Boolean\(onInspectPoint\)/);
+ assert.match(comparison,/const dateAxis=Boolean\(reportInspection\)&&\(embeddedMarket\|\|Boolean\(inspectionStore\)\)/);
  assert.match(comparison,/!dateAxis&&date!==null&&payload\?\.length/);
- assert.match(comparison,/onInspectPoint&&!heldRow&&<ChartInspectionObserver/);
+ assert.match(comparison,/reportInspection&&!heldRow&&<ChartInspectionObserver/);
  assert.match(panel,/axisDateOnly=\{!showEducation&&selectedPeriod!=="1D"\}/);
  assert.match(label,/plot\.y\+plot\.height\+5/);
  assert.match(label,/!suppressHover&&active/);
@@ -45,6 +45,20 @@ test('axis date cannot reactivate from Recharts retained touch state after relea
  assert.match(renderer,/if\(dateAxis\)\{setTouchReleased\(true\);setMouseHover\(false\);\}/);
  assert.match(renderer,/source\?\.firesTouchEvents\|\|inspectionPointer\.current!==null\|\|touchOrigin\.current/);
  assert.match(comparison,/suppressHover:touchTooltip===false\|\|!mouseHover/);
- assert.match(comparison,/if\(dateAxis\)setMouseHover\(false\);onInspectPoint\?\.\(null\)/);
+ assert.match(comparison,/if\(dateAxis\)setMouseHover\(false\);reportInspection\?\.\(null\)/);
  assert.match(comparison,/dateAxis&&!mouseHover\)\?false:undefined/);
+});
+
+// Dashboard inspect mode uses a non-embedded chart; existing default ticks never
+// subscribed to hover placement and could overlap the full YYYY-MM-DD label.
+test('dashboard hover tick hides overlapping labels while preserving regular 11px x-axis style',()=>{
+ const chart=read('components/sector-sentiment-chart.tsx');
+ const tick=read('components/market-hover-axis-date.tsx');
+ assert.match(chart,/dateAxis\?\{tick:<MarketHoverAxisTick[^\n]*fontSize=\{11\} fill="#9db0c2"/);
+ assert.match(tick,/fontSize=9,fill="var\(--zg-text-meta,#a8bcd0\)"/);
+ assert.match(tick,/fontSize=\{fontSize\} visibility=\{hidden\?'hidden':undefined\}/);
+ const p=hoverAxisDatePlacement(543,680,'2026-10-14');
+ assert.equal(overlapsHoverAxisDate(548,'10-17',p),true);
+ assert.equal(overlapsHoverAxisDate(480,'09-25',p),false);
+ assert.equal(overlapsHoverAxisDate(548,'10-17',null),false);
 });

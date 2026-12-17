@@ -2,8 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {readVerifiedEarningsReferenceCache} from './earnings-r5-reference-cache-store.mjs';
+import {EARNINGS_REFERENCE_CACHE_VERSION} from './earnings-r5-reference-cache.mjs';
 import {inspectReferenceConsumerInput2258} from './earnings-r5-reference-refresh-2258.mjs';
-import {mergeEarningsReferenceDisplay,EARNINGS_REFERENCE_MODE} from '../../lib/market-score/earnings-e1-r5-reference-history.mjs';
+import {mergeEarningsReferenceDisplay,verifyEarningsReferenceHistory,EARNINGS_REFERENCE_MODE} from '../../lib/market-score/earnings-e1-r5-reference-history.mjs';
 import {verifiedEconomicEarningsScore,verifiedEconomicEarningsReferenceChart} from '../../lib/economic-earnings-stored-display-r4.mjs';
 import {sameVerifiedLineage} from './market-snapshot-comparisons.mjs';
 const referenceCacheDirectory2258=base=>path.join(base,'earnings-reference-2258');
@@ -12,9 +13,43 @@ const validScore=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=100;
 const storedAtMatches=(value,date)=>Number.isSafeInteger(value)&&value>=946684800000&&new Date(value).toISOString().slice(0,10)===date;
 const dayBefore=(date,days)=>new Date(Date.parse(date+'T00:00:00Z')-days*86400000).toISOString().slice(0,10);
 const unavailable=status=>({status,mode:EARNINGS_REFERENCE_MODE,cacheHit:false,points:0,productionWrites:0,publication:false});
+export function readCarryoverEarningsReferenceCache({directory,currentDate,maxAgeDays=14}={}){
+ const deny=()=>({status:'REFERENCE_CARRYOVER_UNAVAILABLE',reference:null});
+ if(typeof directory!=='string'||!directory||!validDate(currentDate)||!Number.isSafeInteger(maxAgeDays)||maxAgeDays<1)return deny();
+ try{
+  const root=fs.realpathSync.native(directory);
+  const file=path.join(root,'earnings-reference-cache-r1.json');
+  const stat=fs.lstatSync(file);
+  if(!stat.isFile()||stat.isSymbolicLink()||!Number.isSafeInteger(stat.size)||stat.size<2||stat.size>32*1024*1024)return deny();
+  const real=fs.realpathSync.native(file),relative=path.relative(root,real);
+  if(!relative||relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative))return deny();
+  const cache=JSON.parse(fs.readFileSync(real,'utf8'));
+  if(cache?.version!==EARNINGS_REFERENCE_CACHE_VERSION||typeof cache.sourceFingerprint!=='string')return deny();
+  const verified=verifyEarningsReferenceHistory(cache.reference,{asOf:cache.reference?.asOf,sourceFingerprint:cache.sourceFingerprint});
+  if(!verified||!validDate(verified.asOf)||verified.asOf>=currentDate||verified.asOf<dayBefore(currentDate,maxAgeDays))return deny();
+  return {status:'READY_CARRYOVER',reference:verified};
+ }catch{return deny();}
+}
+function collectVerifiedActualRows({current,currentDate,storedHistory}){
+ const earliest=dayBefore(currentDate,366),actualByDate=new Map(),conflicts=new Set();
+ for(const snapshot of storedHistory){
+  const date=snapshot?.date;
+  if(!validDate(date)||date<earliest||date>=currentDate||snapshot?.body?.status!=='SUCCESS'||
+   snapshot.body.asOfDate!==date||!storedAtMatches(snapshot.storedAt,date))continue;
+  const prior=snapshot.body.domains?.find(x=>x?.id==='earnings');
+  if(!sameVerifiedLineage(current,prior)||verifiedEconomicEarningsScore(prior,date)===null)continue;
+  const value=prior.score;
+  if(actualByDate.has(date)&&actualByDate.get(date)!==value){conflicts.add(date);actualByDate.delete(date);}
+  else if(!conflicts.has(date))actualByDate.set(date,value);
+ }
+ const actual=[...actualByDate].map(([date,score])=>({date,score}));
+ actual.push({date:currentDate,score:current.score});
+ return {actual,conflicts};
+}
 export async function readEarningsReferenceDisplay2258({
  base,body,storedHistory=[],inspect=inspectReferenceConsumerInput2258,
  readCache=readVerifiedEarningsReferenceCache,
+ readCarryover=readCache===readVerifiedEarningsReferenceCache?readCarryoverEarningsReferenceCache:null,
 }={}){
  const current=body?.domains?.find(x=>x?.id==='earnings');
  const currentDate=current?.indicators?.[0]?.asOfDate;
@@ -33,37 +68,58 @@ export async function readEarningsReferenceDisplay2258({
    },
   });
  }catch{return unavailable('REFERENCE_CACHE_READ_UNVERIFIED');}
- if(lookup?.status!=='READY'||!lookup.reference)return unavailable(lookup?.status??'REFERENCE_CACHE_READ_UNVERIFIED');
- const earliest=dayBefore(currentDate,366),actualByDate=new Map(),conflicts=new Set();
- for(const snapshot of storedHistory){
-  const date=snapshot?.date;
-  if(!validDate(date)||date<earliest||date>=currentDate||snapshot?.body?.status!=='SUCCESS'||
-   snapshot.body.asOfDate!==date||!storedAtMatches(snapshot.storedAt,date))continue;
-  const prior=snapshot.body.domains?.find(x=>x?.id==='earnings');
-  if(!sameVerifiedLineage(current,prior)||verifiedEconomicEarningsScore(prior,date)===null)continue;
-  const value=prior.score;
-  if(actualByDate.has(date)&&actualByDate.get(date)!==value){conflicts.add(date);actualByDate.delete(date);}
-  else if(!conflicts.has(date))actualByDate.set(date,value);
+ if(lookup?.status==='READY'&&lookup.reference){
+  const {actual,conflicts}=collectVerifiedActualRows({current,currentDate,storedHistory});
+  const points=mergeEarningsReferenceDisplay({
+   reference:lookup.reference,actual,asOf:currentDate,sourceFingerprint:initial.input.sourceFingerprint,
+  });
+  if(!points)return unavailable('REFERENCE_DISPLAY_MERGE_REJECTED');
+  const display={
+   mode:EARNINGS_REFERENCE_MODE,universeMode:'CURRENT_UNIVERSE',methodologyVersion:'E1-R5',
+   asOf:currentDate,sourceFingerprint:initial.input.sourceFingerprint,
+   actualHistoryMode:'VERIFIED_STORED_E1_R5_SNAPSHOTS',
+   points,
+  };
+  current.earningsReferenceHistory=display;
+  return {
+   status:'READY',mode:EARNINGS_REFERENCE_MODE,cacheHit:true,
+   points:points.length,actualPoints:actual.length,
+   referencePoints:points.filter(p=>p.kind===EARNINGS_REFERENCE_MODE).length,
+   conflictedActualDates:conflicts.size,productionWrites:0,publication:false,
+  };
  }
- const actual=[...actualByDate].map(([date,score])=>({date,score}));
- actual.push({date:currentDate,score:current.score});
- const points=mergeEarningsReferenceDisplay({
-  reference:lookup.reference,actual,asOf:currentDate,sourceFingerprint:initial.input.sourceFingerprint,
- });
- if(!points)return unavailable('REFERENCE_DISPLAY_MERGE_REJECTED');
- const display={
-  mode:EARNINGS_REFERENCE_MODE,universeMode:'CURRENT_UNIVERSE',methodologyVersion:'E1-R5',
-  asOf:currentDate,sourceFingerprint:initial.input.sourceFingerprint,
-  actualHistoryMode:'VERIFIED_STORED_E1_R5_SNAPSHOTS',
-  points,
- };
- current.earningsReferenceHistory=display;
- return {
-  status:'READY',mode:EARNINGS_REFERENCE_MODE,cacheHit:true,
-  points:points.length,actualPoints:actual.length,
-  referencePoints:points.filter(p=>p.kind===EARNINGS_REFERENCE_MODE).length,
-  conflictedActualDates:conflicts.size,productionWrites:0,publication:false,
- };
+ if(['REFERENCE_CACHE_INVALID','REFERENCE_CACHE_BUSY'].includes(lookup?.status)&&typeof readCarryover==='function'){
+  let carryover;
+  try{carryover=await readCarryover({directory:referenceCacheDirectory2258(base),currentDate});}
+  catch{carryover=null;}
+  if(carryover?.status==='READY_CARRYOVER'&&carryover.reference){
+   const {actual,conflicts}=collectVerifiedActualRows({current,currentDate,storedHistory});
+   const windowStart=dayBefore(currentDate,365),byDate=new Map();
+   for(const p of carryover.reference.points){
+    if(p.date>=windowStart&&p.date<currentDate)byDate.set(p.date,{date:p.date,score:p.score,kind:EARNINGS_REFERENCE_MODE});
+   }
+   for(const a of actual)byDate.set(a.date,{date:a.date,score:a.score,kind:'VERIFIED_ACTUAL'});
+   const points=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date));
+   const display={
+    mode:EARNINGS_REFERENCE_MODE,universeMode:'CURRENT_UNIVERSE',methodologyVersion:'E1-R5',
+    asOf:currentDate,sourceFingerprint:carryover.reference.sourceFingerprint,
+    actualHistoryMode:'VERIFIED_STORED_E1_R5_SNAPSHOTS',
+    points,
+   };
+   const verifiedChart=verifiedEconomicEarningsReferenceChart({...current,earningsReferenceHistory:display},currentDate,current.score);
+   if(verifiedChart.length>=365){
+    current.earningsReferenceHistory=display;
+    return {
+     status:'READY_CARRYOVER',mode:EARNINGS_REFERENCE_MODE,cacheHit:true,
+     carryoverFromAsOf:carryover.reference.asOf,
+     points:points.length,actualPoints:actual.length,
+     referencePoints:points.filter(p=>p.kind===EARNINGS_REFERENCE_MODE).length,
+     conflictedActualDates:conflicts.size,productionWrites:0,publication:false,
+    };
+   }
+  }
+ }
+ return unavailable(lookup?.status??'REFERENCE_CACHE_READ_UNVERIFIED');
 }
 
 

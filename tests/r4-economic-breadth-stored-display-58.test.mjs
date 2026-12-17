@@ -240,3 +240,34 @@ test('root snapshot can advance over a verified Friday domain without losing its
  assert.equal(score({...f.domain,freshness:'UNKNOWN'},'2026-10-04'),null);
  assert.equal(score({...f.domain,status:'PARTIAL'},'2026-10-04'),null);
 });
+
+test('B1-R5 breadth calendar projects only real stored dates and a nonnumeric retained tail',async()=>{
+ const f=await fixture();
+ const original=structuredClone(f.domain);
+ const {breadthCalendarDisplayWindow}=await import('../lib/economic-breadth-calendar-display-r1.mjs');
+ const window=breadthCalendarDisplayWindow(f.domain,snap,'2026-10-06','1Y');
+ assert.ok(window);
+ assert.equal(window.points.at(-1).date,snap);
+ assert.equal(window.points.at(-1).score,f.domain.score);
+ assert.equal(window.points.some(p=>p.date==='2026-10-06'),false);
+ assert.deepEqual(window.timeAxis.domain,[Date.parse('2025-10-06T00:00:00Z'),Date.parse('2026-10-06T00:00:00Z')]);
+ assert.ok(window.retentionSegments.every(seg=>seg.kind!=='VERIFIED_HOLD'||seg.from.date<=seg.to.date));
+ assert.deepEqual(f.domain,original,'display-only calendar must not mutate the stored domain');
+});
+
+test('B1-R5 calendar rejects unverified stored score and never changes a failed fetch into a confirmed hold',async()=>{
+ const f=await fixture();
+ const {breadthCalendarDisplayWindow}=await import('../lib/economic-breadth-calendar-display-r1.mjs');
+ assert.equal(breadthCalendarDisplayWindow({...f.domain,status:'PARTIAL'},snap,'2026-10-06'),null);
+ assert.equal(breadthCalendarDisplayWindow(f.domain,snap,'2026-10-04'),null);
+ const failed=breadthCalendarDisplayWindow(f.domain,snap,'2026-10-06','1Y',true);
+ assert.ok(failed);
+ assert.equal(failed.status==='VERIFIED_HOLD',false);
+});
+
+test('B1-R5 calendar is opt-in only for breadth detail UI, preserving other economic consumers',()=>{
+ const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
+ assert.match(panel,/id==="breadth"&&breadthChartCurrent\?breadthCalendarDisplayWindow\(/);
+ assert.match(panel,/consumptionWindow\?\?creditCalendarWindow\?\?breadthCalendarWindow\?\?readyCalendarWindow/);
+ assert.match(panel,/retentionSegments=\{calendarWindow\?\.retentionSegments/);
+});

@@ -77,6 +77,13 @@ export function writeFixedCoreLastRunReceipt(home,receipt){
   }
  }
 }
+// Receipt persistence must not replace the already observed Legacy child exit.
+// Failed persistence removes invocation attestation and emits only a fixed code.
+export function persistLegacyCoreReceipt(home,receipt,{write=writeFixedCoreLastRunReceipt}={}){
+ try{write(home,receipt);return receipt;}
+ catch{return {...receipt,legacyInvocation:null,legacyInvocationStatus:'UNVERIFIED',
+  legacyInvocationCode:'LEGACY_CORE_RECEIPT_WRITE_FAILED'};}
+}
 export function readNativeRelease(selector,{verifyFiles=false}={}){
  need(process.platform==='win32'&&/^[a-f0-9]{40}$/.test(selector?.source??'')&&/^[a-f0-9-]{36}$/.test(selector?.requestId??'')&&/^[a-f0-9]{64}$/.test(selector?.manifestSha256??''),'CORE_RELEASE_SELECTOR_STOP');
  const file=HOME+'/writer-b-install-once/'+selector.requestId+'/core-runtime.json';
@@ -237,6 +244,9 @@ export function cycleOwnerAlive(record){
  // Preserve orphaned work in the same immutable release; never clear a live child.
  return rows.some(r=>r.ProcessId!==process.pid&&String(r.CommandLine).replaceAll('\\','/').toLowerCase().includes(root.toLowerCase()+'/'));
 }
+export function shouldAttemptEarningsReferenceAfterNativeCore(result){
+ return result?.referenceScheduled!==true&&result?.state==='CHILD_EXIT_OBSERVED'&&(result.exitCode===0||result.exitCode===1);
+}
 export async function runNativeCoreEntry(){
  need(process.platform==='win32'&&equal(self,ENTRY)&&equal(process.execPath,NODE)&&process.argv.slice(2).join(' ')==='--publish','CORE_RELEASE_FIXED_ENTRY_STOP');
  assertNativeRootAcl();
@@ -297,8 +307,8 @@ export async function runNativeCoreEntry(){
    legacyInvocationStatus:legacyInvocation.status,
    ...(legacyInvocation.status!=='VERIFIED'?{legacyInvocationCode:legacyInvocation.code}:{}),
   };
-  writeFixedCoreLastRunReceipt(HOME,receipt);
-  console.log(JSON.stringify(receipt));
+  const recorded=persistLegacyCoreReceipt(HOME,receipt);
+  console.log(JSON.stringify(recorded));
   process.exitCode=r.status??1;return;
  }
  const selector=cfg.coreRelease,m=readNativeRelease(selector,{verifyFiles:true});
@@ -319,7 +329,22 @@ export async function runNativeCoreEntry(){
   writeFixedCoreLastRunReceipt(HOME,receipt);console.log(JSON.stringify(receipt));
  },reconcileUnverifiedClaim:()=>{throw Error('CORE_RELEASE_CLAIM_RESPONSE_UNKNOWN');}};
  const result=launchPinnedCore({authority,spawn:(node,args,options)=>spawnSync(node,args,{...options,env:childEnv}),runtime:{platform:process.platform,projectsRoot:PROJECTS,nodePath:NODE,execPath:process.execPath}});
- process.exitCode=result.state==='CHILD_EXIT_OBSERVED'?result.exitCode:1;
+ // A publication-gap exit can still have a complete, cycle-bound E1-R5 candidate.
+ // The reference Supervisor independently revalidates completion, source, Task,
+ // Core lock, candidate identity, deadline, memory and the shared heavy lease.
+ // Its outcome never changes the original Core child exit code.
+ if(shouldAttemptEarningsReferenceAfterNativeCore(result)){
+  try{
+   const {runEarningsReferenceAfterNativeCore2258}=await import(pathToFileURL(m.root+'/scripts/pc-writer/earnings-r5-reference-native-supervisor-2258.mjs').href);
+   const reference=await runEarningsReferenceAfterNativeCore2258({
+    base:HOME,source:m.source,manifestSha256:selector.manifestSha256,
+    taskSha256:m.launcherBinding?.taskSha256,runId,taskStartedAtMs:Date.parse(current.created),
+   });
+   console.log('EARNINGS_REFERENCE_2258 '+JSON.stringify(reference));
+  }catch{console.warn('EARNINGS_REFERENCE_2258_OUTCOME_UNVERIFIED');}
+ }
+ // Reference failure is isolated from the already-observed Core child exit.
+process.exitCode=result.state==='CHILD_EXIT_OBSERVED'?result.exitCode:1;
 }
 if(process.argv[1]&&equal(process.argv[1],self)&&equal(self,ENTRY))await runNativeCoreEntry();
 
@@ -328,5 +353,5 @@ export function coreCompletionLineage(collectionOutput,writerOutput,cycleId,sour
  const parse=x=>{try{const text=Buffer.isBuffer(x)?x.toString('utf8'):String(x??'');if(Buffer.byteLength(text)>2_000_000)return null;return JSON.parse(text.trim().split(/\r?\n/).at(-1));}catch{return null;}};
  const collection=parse(collectionOutput),writer=parse(writerOutput);
  const linked=collection?.coreCycleId===cycleId&&writer?.coreCycleId===cycleId&&writer?.source===source;
- return {status:linked?'VERIFIED':'UNVERIFIED',coreCycleId:cycleId,collection:{coreCycleId:collection?.coreCycleId??null,at:collection?.at??null,status:collection?.status??null},writer:{coreCycleId:writer?.coreCycleId??null,at:writer?.at??null,source:writer?.source??null,status:writer?.status??null,mode:writer?.mode??null},allBusinessDataVerified:linked&&collection.status==='COMPLETE'&&writer.status==='VERIFIED'};
+ return {status:linked?'VERIFIED':'UNVERIFIED',coreCycleId:cycleId,collection:{coreCycleId:collection?.coreCycleId??null,at:collection?.at??null,status:collection?.status??null,sourceStatus:collection?.sourceStatus??null},writer:{coreCycleId:writer?.coreCycleId??null,at:writer?.at??null,source:writer?.source??null,status:writer?.status??null,mode:writer?.mode??null},allBusinessDataVerified:linked&&collection.status==='COMPLETE'&&writer.status==='VERIFIED'};
 }

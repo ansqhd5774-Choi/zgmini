@@ -297,6 +297,49 @@ async function observeMarketSelection(page,context,viewport){
      result.periods.push({period,...observed});
      if(period==="3M"&&(ids.length===1||ids.length===4)){
       result.inspection=await inspectSelector(card);
+      if(ids.length===1&&ids[0]==='usa'){
+       const targets={'2026-11-22':'2026-11-20','2026-11-26':'2026-11-25'};
+       const expected={};
+       for(const market of ['nasdaq','dow','russell']){
+        const response=await context.request.get(base+'/api/fear-greed/'+market,{timeout:10000});
+        const body=await response.json();
+        expected[market]=Object.fromEntries(Object.entries(targets).map(([date,prior])=>{
+         const points=Array.isArray(body.history)?body.history:[];
+         const point=points.find(p=>String(p.date??p.timestamp??'').slice(0,10)===date)??points.find(p=>String(p.date??p.timestamp??'').slice(0,10)===prior);
+         return [date,response.ok()&&body.status==='READY'&&typeof point?.score==='number'&&Number.isFinite(point.score)?point.score.toFixed(1):null];
+        }));
+       }
+       const row=card.locator('[aria-label="시장 선택"]');
+       const plot=card.locator('.fg-chart-slot .recharts-surface');
+       await plot.scrollIntoViewIfNeeded();
+       const bounds=await plot.boundingBox(), samples={};
+       let touch=null;
+       try{
+        if(bounds){
+         const y=Math.round(bounds.y+bounds.height*.42);
+         if(viewport.width===390){
+          touch=await context.newCDPSession(page);
+          await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:Math.round(bounds.x+2),y,id:1}]});
+         }
+         for(let offset=2;offset<bounds.width-2;offset+=1){
+          const x=Math.round(bounds.x+offset);
+          if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y,id:1}]});
+          else await page.mouse.move(x,y);
+          const actual=await row.evaluate(el=>({date:el.getAttribute('data-inspection-date'),scores:Object.fromEntries([...el.querySelectorAll('[data-us-market]')].map(b=>[b.getAttribute('data-us-market'),b.querySelector('[data-market-score]')?.textContent?.trim()??null]))}));
+          if(Object.hasOwn(targets,actual.date)&&!samples[actual.date]){
+           samples[actual.date]=actual;
+           await page.screenshot({path:output+'/holiday-'+actual.date+'-'+viewport.width+'.png'});
+          }
+          if(Object.keys(samples).length===2)break;
+         }
+        }
+       }finally{
+        if(touch){await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}).catch(()=>{});await touch.detach();}
+        else if(bounds)await page.mouse.move(Math.max(0,bounds.x-5),Math.max(0,bounds.y-5));
+       }
+       result.holidayInspection={expected,samples,verdict:Object.keys(targets).every(date=>samples[date]&&Object.keys(expected).every(m=>expected[m][date]!==null&&samples[date].scores[m]===expected[m][date]))?'MATCHED':'NOT_VERIFIED'};
+       console.log('W06_1931_HOLIDAY_INSPECTION '+JSON.stringify({viewport:viewport.width,...result.holidayInspection}));
+      }
       console.log("W06_MARKET_SELECTOR_INSPECTION "+JSON.stringify({viewport:viewport.width,ids,...result.inspection}));
      }
     }

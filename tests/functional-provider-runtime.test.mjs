@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {assembleRuntimeProviderEvidence as build,matchProviderTaskScope,readConfiguredGmhScope} from '../scripts/pc-writer/functional-provider-runtime.mjs';
+import {assembleRuntimeProviderEvidence as build,buildRuntimeProviderEvidence,matchProviderTaskScope,readConfiguredGmhScope} from '../scripts/pc-writer/functional-provider-runtime.mjs';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {createHash} from 'node:crypto';
 import scope from '../scripts/pc-writer/provider-task-scope-1980.mjs';
 import {summarizeFunctionalProviders} from '../lib/diagnostic-layer/functional-provider-counts.mjs';
@@ -157,4 +157,55 @@ test('USDA NASS auxiliary host in a recent collection event is not treated as an
   observed.roster.map(row=>row.host+'|'+row.method),
   build({tasks,now}).roster.map(row=>row.host+'|'+row.method)
  );
+});
+
+function feedCoreDb(records){
+ return {
+  prepare(sql){
+   let params=[];
+   return {
+    bind(...args){params=args;return this;},
+    async first(){
+     if(sql.includes('FROM public_feed_snapshots_v1')){
+      const [kind,feedKey,snapshotKey]=params;
+      if(snapshotKey!=='current')return null;
+      return records.get(`${kind}:${feedKey}`)??null;
+     }
+     return null;
+    }
+   };
+  }
+ };
+}
+
+test('fear-greed stored proof survives concurrent cnn-minute input>output and 5-minute run-local drift while rejecting implausible future or core-pce mismatch',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'fg-race-')),home=path.join(root,'pc-writer');
+ fs.mkdirSync(home,{recursive:true});
+ const makeFeed=(fgInTs,fgOutTs,pceInTs,pceOutTs)=>feedCoreDb(new Map([
+  ['input:fear-greed',{stored_at:fgInTs,body:JSON.stringify({fear_and_greed:{score:23.1,rating:'extreme fear',timestamp:new Date(fgInTs).toISOString()},fear_and_greed_historical:{data:[{x:fgInTs,y:23.1}]}})}],
+  ['output:fear-greed',{stored_at:fgOutTs,body:JSON.stringify({status:'verified',score:23.1,history:[{timestamp:new Date(fgOutTs).toISOString(),score:23.1}]})}],
+  ['input:core-pce',{stored_at:pceInTs,body:JSON.stringify({f:{rows:[{date:'2026-10-01',value:2.5}]},b:{series:[{rows:[{date:'2026-10-01',value:2.5}]}]}})}],
+  ['output:core-pce',{stored_at:pceOutTs,body:JSON.stringify({actual:[{date:'2026-10-01',value:2.5}]})}]
+ ]));
+ try{
+  const stateOf=async (core,at)=>{
+   const ev=await buildRuntimeProviderEvidence(core,home,at,{taskReader:()=>tasks});
+   const sum=summarizeFunctionalProviders({...ev,now:at});
+   return {
+    cnn:sum.rows.find(x=>x.host==='production.dataviz.cnn.io')?.state,
+    corePce:ev.evidence.some(x=>x.host==='apps.bea.gov'&&x.role==='core-pce'&&x.verdict==='NORMAL'),
+   };
+  };
+  // 1) Late observation / mid-write: fear-greed input.storedAt > output.storedAt stays NORMAL; core-pce mismatch rejected
+  const midWrite=await stateOf(makeFeed(now-1000,now-2000,now-1000,now-2000),now);
+  assert.equal(midWrite.cnn,'NORMAL');
+  assert.equal(midWrite.corePce,false);
+  // 2) Concurrent 5-minute run-local.mjs cycle: cnn-minute writes at now + 5m -> clamped cleanly to now -> NORMAL; matching core-pce accepted when <= now
+  const concurrent=await stateOf(makeFeed(now+5*60000,now+5*60000,now-1000,now-1000),now);
+  assert.equal(concurrent.cnn,'NORMAL');
+  assert.equal(concurrent.corePce,true);
+  // 3) Implausible future timestamp (> 15m bound) stays rejected (UNKNOWN)
+  const futureBad=await stateOf(makeFeed(now+20*60000,now+20*60000,now-1000,now-1000),now);
+  assert.equal(futureBad.cnn,'UNKNOWN');
+ }finally{assert.ok(root.startsWith(os.tmpdir()));fs.rmSync(root,{recursive:true,force:true});}
 });

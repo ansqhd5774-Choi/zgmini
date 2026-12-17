@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';
-import {readStoredProviderProofs} from '../scripts/pc-writer/functional-provider-stored-proofs.mjs';
+import {CONSUMPTION_TRANSIENT_HTTP_FAILURE_THRESHOLD,readStoredProviderProofs} from '../scripts/pc-writer/functional-provider-stored-proofs.mjs';
 import {BLS8_IDS} from '../scripts/pc-writer/inflation-causal-bls8.mjs';
 import {calculateConsumptionR5} from '../lib/market-score/consumption-r5.mjs';
 const now=Date.parse('2026-12-07T03:00:00Z'),at=now-3600000;
@@ -65,20 +65,46 @@ test('official shutdown absence is a normal source; calculation remains PARTIAL 
    job={status,finished_at:at+25*3600000};
    assert.equal((await readStoredProviderProofs(f.core,f.home,at+38*3600000)).roles.some(x=>x.role==='consumption'),false);
   }
+  assert.equal(CONSUMPTION_TRANSIENT_HTTP_FAILURE_THRESHOLD,4);
   for(const [group,host,other] of [['PCE','apps.bea.gov','api.stlouisfed.org'],['CPI','api.stlouisfed.org','apps.bea.gov']]){
-   const failedAt=at+25*3600000;
-   const e={job:'consumption',status:'SOURCE_FAILED',at:new Date(failedAt).toISOString(),reason:'R5_GROUP_'+group+'_PROVIDER_HTTP',providers:{[host]:{requests:1,statuses:{503:1}}}};
-   job={status:'SOURCE_FAILED',finished_at:failedAt-100};
-   let roles=(await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[e]})).roles.filter(x=>x.role==='consumption');
-   assert.deepEqual(roles.map(x=>x.host),[other]);
+   const baseFailAt=at+25*3600000;
+   const makeEvent=(idx,{statuses={[host]:{requests:1,statuses:{503:1}}},reason='R5_GROUP_'+group+'_PROVIDER_HTTP'}={})=>({
+    job:'consumption',status:'SOURCE_FAILED',at:new Date(baseFailAt+idx*60000).toISOString(),reason,providers:statuses
+   });
+   // 1..3 consecutive transient HTTP failures (even when other host had 200 OK) keep both NORMAL with grace conclusion
+   for(const count of [1,2,3]){
+    const batch=Array.from({length:count},(_,i)=>makeEvent(i,{statuses:{[host]:{requests:2,statuses:{200:1,503:1}},[other]:{requests:13,statuses:{200:13}}}}));
+    job={status:'SOURCE_FAILED',finished_at:Date.parse(batch.at(-1).at)-100};
+    const proof=await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:batch});
+    const roles=proof.roles.filter(x=>x.role==='consumption');
+    assert.deepEqual(roles.map(x=>x.host).sort(),['api.stlouisfed.org','apps.bea.gov'],'grace preserves both hosts at count '+count);
+    assert.equal(proof.conclusions.find(c=>c.host===host).code,`TRANSIENT_HTTP_GRACE_${count}_OF_4`);
+    assert.equal(proof.conclusions.find(c=>c.host===other).code,other==='api.stlouisfed.org'?'OFFICIAL_OCT2025_CPS_CPI_NOT_PUBLISHED':'STORED_LINEAGE_VERIFIED');
+   }
+   // 4th consecutive transient HTTP failure escalates and suppresses only the failing host while preserving 200 OK other host
+   const four=Array.from({length:4},(_,i)=>makeEvent(i,{statuses:{[host]:{requests:2,statuses:{200:1,503:1}},[other]:{requests:13,statuses:{200:13}}}}));
    job={status:'COMPLETE',finished_at:at+37*3600000};
-   roles=(await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[e]})).roles.filter(x=>x.role==='consumption');
-   assert.deepEqual(roles.map(x=>x.host),[other],'cache COMPLETE does not erase a later failed acquisition');
+   let roles=(await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:four})).roles.filter(x=>x.role==='consumption');
+   assert.deepEqual(roles.map(x=>x.host),[other],'4th transient failure isolates failing host only');
+   // Unattempted other host also escalates at 4th and keeps other NORMAL
+   const fourUnattempted=Array.from({length:4},(_,i)=>makeEvent(i));
+   roles=(await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:fourUnattempted})).roles.filter(x=>x.role==='consumption');
+   assert.deepEqual(roles.map(x=>x.host),[other]);
+   // Non-transient 404 or schema error fails on 1st occurrence (withholds failing host immediately when other unattempted, or both if other ran)
+   const nonTransientSingle=makeEvent(0,{statuses:{[host]:{requests:1,statuses:{404:1}}},reason:'R5_GROUP_'+group+'_PROVIDER_HTTP'});
+   roles=(await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[nonTransientSingle]})).roles.filter(x=>x.role==='consumption');
+   assert.deepEqual(roles.map(x=>x.host),[other],'non-transient 404 does not receive grace');
+   // Invalid scoped jobProviders still drops both immediately even on 1 event
+   const e=makeEvent(0);
    const scoped={...e,jobStartedAt:job.finished_at-13*3600000,jobProviders:null};
    assert.equal((await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[scoped]})).roles.some(x=>x.role==='consumption'),false,'invalid scoped evidence must not prove the other provider was unattempted');
-   e.providers[other]={requests:1,statuses:{200:1}};
-   assert.equal((await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[e]})).roles.some(x=>x.role==='consumption'),false);
+   // Schema failure when both hosts sent requests still withholds both immediately
+   const schemaBoth=makeEvent(0,{statuses:{[host]:{requests:1,statuses:{200:1}},[other]:{requests:1,statuses:{200:1}}},reason:'R5_GROUP_'+group+'_BEA_SCHEMA'});
+   assert.equal((await readStoredProviderProofs(f.core,f.home,at+38*3600000,{events:[schemaBoth]})).roles.some(x=>x.role==='consumption'),false);
   }
+  // Grace never masks expired 7-day TTL
+  const one503=[{job:'consumption',status:'SOURCE_FAILED',at:new Date(at+25*3600000).toISOString(),reason:'R5_GROUP_PCE_PROVIDER_HTTP',providers:{'apps.bea.gov':{requests:1,statuses:{503:1}}}}];
+  assert.equal((await readStoredProviderProofs(f.core,f.home,at+7*86400000+1,{events:one503})).roles.some(x=>x.role==='consumption'),false);
   job=null;
   assert.equal((await readStoredProviderProofs(f.core,f.home,at+7*86400000+1)).roles.some(x=>x.role==='consumption'),false);
   storedAt=at+86400000;

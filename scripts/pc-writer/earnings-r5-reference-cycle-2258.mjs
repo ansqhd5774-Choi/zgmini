@@ -12,8 +12,19 @@ export async function runReferenceCycle2258({base,approved=false,timeoutMs,signa
  if(typeof base!=='string'||!base||!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>2147483647||typeof admit!=='function')return report('REFERENCE_CYCLE_ARGUMENT_INVALID');
  if(signal?.aborted)return report('REFERENCE_CYCLE_ABORTED');
  try{
-  const execute=makeExecutor({timeoutMs,signal});
-  const result=await refresh({base,directory:referenceCacheDirectory2258(base),admit:async context=>!signal?.aborted&&await admit(context)===true,execute});
+  const deadline=performance.now()+timeoutMs;
+  const remaining=()=>Math.floor(deadline-performance.now());
+  const execute=request=>{
+   const budget=remaining();
+   if(signal?.aborted||budget<1)throw Error('REFERENCE_CYCLE_BUDGET_EXHAUSTED');
+   return makeExecutor({timeoutMs:budget,signal})(request);
+  };
+  const result=await refresh({base,directory:referenceCacheDirectory2258(base),admit:async context=>{
+   if(signal?.aborted||remaining()<1)return false;
+   let allowed;
+   try{allowed=await admit(context);}catch{return false;}
+   return !signal?.aborted&&remaining()>0&&allowed===true;
+  },execute});
   return report(result.status,{cacheHit:result.cacheHit===true,referencePoints:result.status==='READY'?result.reference?.points?.length??0:0});
  }catch{return report('REFERENCE_CYCLE_FAILED');}
 }

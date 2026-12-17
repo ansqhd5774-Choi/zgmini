@@ -150,3 +150,28 @@ test('saved Writer output can be inspected using only the two exact authorized f
  assert.equal(r.cacheRead,'NOT_ATTEMPTED');
  assert.equal(r.productionWrites,0);
 });
+
+
+test('exact-file grant reads only the two authorized paths without realpath traversal',t=>{
+ const f=fixture(t);
+ const pc=path.join(f.base,'pc-writer');
+ fs.mkdirSync(pc);
+ const writerFile=path.join(pc,'local-writer-last-run.json');
+ const marketFile=path.join(pc,'local-market-result.json');
+ fs.copyFileSync(path.join(f.base,'local-writer-last-run.json'),writerFile);
+ fs.copyFileSync(path.join(f.base,'local-market-result.json'),marketFile);
+ const reads=[];
+ const fileSystem={
+  lstatSync:file=>fs.lstatSync(file),
+  readFileSync:file=>{reads.push(file);return fs.readFileSync(file);},
+  realpathSync:{native:()=>{throw Error('REALPATH_OUTSIDE_EXACT_FILE_GRANT');}},
+ };
+ const result=inspectEarningsSavedWriterDisplay2258({writerFile,marketFile,fileSystem});
+ assert.equal(result.status,'OBSERVED');
+ assert.equal(result.currentScoreVerified,true);
+ assert.equal(result.displayVerified,true);
+ assert.deepEqual(reads,[writerFile,marketFile]);
+ assert.equal(result.cacheRead,'NOT_ATTEMPTED');
+ assert.equal(result.productionWrites,0);
+ assert.equal(result.d1Writes,0);
+});

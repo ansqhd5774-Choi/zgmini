@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {coreConfigIdentity,readCoreConfig,acceptPinnedCycleLock,buildLegacyCoreInvocationReceipt,writeFixedCoreLastRunReceipt} from './core-release-native.mjs';
+import {coreConfigIdentity,readCoreConfig,acceptPinnedCycleLock,shouldAttemptEarningsReferenceAfterNativeCore,buildLegacyCoreInvocationReceipt,writeFixedCoreLastRunReceipt,persistLegacyCoreReceipt} from './core-release-native.mjs';
 test('only DB/account bindings are fixed; source selection and live policy flags remain mutable',()=>{const c={enabled:true,collectionTarget:'pc',source:'a'.repeat(40),account:'one',core:'db1',history:'db2'};for(const x of [{source:'b'.repeat(40),coreRelease:{source:'b'.repeat(40)}},{enabled:false},{dailyQuota:9}])assert.equal(coreConfigIdentity(c),coreConfigIdentity({...c,...x}));for(const x of [{account:'two'},{core:'db3'},{history:'db4'},{collectionTarget:'other'}])assert.notEqual(coreConfigIdentity(c),coreConfigIdentity({...c,...x}));assert.equal(coreConfigIdentity(c),coreConfigIdentity(Object.fromEntries(Object.entries(c).reverse())));});
 test('legacy invocation neither claims a release nor changes configuration semantics',t=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'core-native-legacy-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'config.json'),cfg={enabled:false,source:'legacy'};fs.writeFileSync(file,JSON.stringify(cfg));assert.deepEqual(readCoreConfig(file),cfg);assert.equal(acceptPinnedCycleLock(),false);});
 
@@ -66,9 +66,9 @@ test('Legacy fixed entry snapshots and rechecks the fixed config bytes',()=>{
 
 test('Legacy receipt is isolated to the existing launcher last-run file; Task, config and DB are not changed',()=>{
  assert.match(fixedNativeEntrySource,/const target=path\.join\(root,'local-core-release-last-run\.json'\)/);
- assert.match(legacyEntrySource,/writeFixedCoreLastRunReceipt\(HOME,receipt\)/);
+ assert.match(legacyEntrySource,/persistLegacyCoreReceipt\(HOME,receipt\)/);
  assert.match(fixedNativeEntrySource,/export function writeFixedCoreLastRunReceipt/);
- assert.equal((fixedNativeEntrySource.match(/writeFixedCoreLastRunReceipt\(HOME,receipt\)/g)||[]).length,2);
+ assert.equal((fixedNativeEntrySource.match(/writeFixedCoreLastRunReceipt\(HOME,receipt\)/g)||[]).length,1);
  assert.doesNotMatch(fixedNativeEntrySource,/writeFileSync\(HOME\+'\/local-core-release-last-run\.json'/);
  assert.doesNotMatch(legacyEntrySource,/schtasks|Set-ScheduledTask|Register-ScheduledTask|Unregister-ScheduledTask/);
  assert.doesNotMatch(legacyEntrySource,/config\.json.*writeFileSync|writeFileSync.*config\.json/);
@@ -109,6 +109,28 @@ test('fixed last-run receipt refuses a directory at the target path',()=>{
   assert.throws(()=>writeFixedCoreLastRunReceipt(dir,{status:'NEW'}),/CORE_LAST_RUN_FILE_IDENTITY_STOP/);
   assert.equal(fs.statSync(target).isDirectory(),true);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Legacy receipt write failure preserves the observed child exit and removes attestation',()=>{
+ const original={status:'CHILD_EXIT_OBSERVED',exitCode:0,legacyInvocationStatus:'VERIFIED',legacyInvocation:{schema:'proof'}};
+ const actual=persistLegacyCoreReceipt('unused-temp-root',original,{write:()=>{throw Error('private-path-or-message');}});
+ assert.equal(actual.exitCode,0);
+ assert.equal(actual.status,'CHILD_EXIT_OBSERVED');
+ assert.equal(actual.legacyInvocation,null);
+ assert.equal(actual.legacyInvocationStatus,'UNVERIFIED');
+ assert.equal(actual.legacyInvocationCode,'LEGACY_CORE_RECEIPT_WRITE_FAILED');
+ assert.equal(JSON.stringify(actual).includes('private-path-or-message'),false);
+ assert.equal(original.legacyInvocationStatus,'VERIFIED');
+});
+
+test('Legacy receipt persistence preserves nonzero and unknown child outcomes',()=>{
+ for(const original of [{status:'CHILD_EXIT_OBSERVED',exitCode:2},{status:'OUTCOME_UNKNOWN',code:'ETIMEDOUT'}]){
+  const actual=persistLegacyCoreReceipt('unused-temp-root',original,{write:()=>{throw Error('refused');}});
+  assert.equal(actual.status,original.status);
+  assert.equal(actual.exitCode,original.exitCode);
+  assert.equal(actual.code,original.code);
+  assert.equal(actual.legacyInvocationStatus,'UNVERIFIED');
+ }
 });
 
 const createHashForTest=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -239,3 +261,20 @@ test('Legacy receipt records the same actual source and process identities witho
  assert.equal(result.receipt.completionFileSha256,'a'.repeat(64));
 });
 
+
+test('reference sidecar considers only observed Core exits 0 or 1; Supervisor still validates the completion receipt',()=>{
+ assert.equal(shouldAttemptEarningsReferenceAfterNativeCore({state:'CHILD_EXIT_OBSERVED',exitCode:0}),true);
+ assert.equal(shouldAttemptEarningsReferenceAfterNativeCore({state:'CHILD_EXIT_OBSERVED',exitCode:1}),true);
+ assert.equal(shouldAttemptEarningsReferenceAfterNativeCore({state:'CHILD_EXIT_OBSERVED',exitCode:2}),false);
+ assert.equal(shouldAttemptEarningsReferenceAfterNativeCore({state:'CHILD_EXIT_UNCERTAIN',exitCode:1}),false);
+ assert.equal(shouldAttemptEarningsReferenceAfterNativeCore({state:'CLAIM_UNVERIFIED',exitCode:0}),false);
+});
+
+test('Core lineage preserves exact same-cycle successful-cadence source status',async()=>{
+ const {coreCompletionLineage}=await import('./core-release-native.mjs');
+ const id='12345678-1234-4234-8234-123456789abc',source='a'.repeat(40);
+ const r=coreCompletionLineage(JSON.stringify({coreCycleId:id,status:'SKIPPED',sourceStatus:'SKIPPED_SUCCESS_CADENCE'}),
+  JSON.stringify({coreCycleId:id,source,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}),id,source);
+ assert.equal(r.status,'VERIFIED');assert.equal(r.collection.sourceStatus,'SKIPPED_SUCCESS_CADENCE');
+ assert.equal(r.allBusinessDataVerified,false);
+});

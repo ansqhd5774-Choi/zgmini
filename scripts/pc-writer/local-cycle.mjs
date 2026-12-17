@@ -10,9 +10,8 @@ import {spawnSync} from 'node:child_process';
 import {save,read} from './d1.mjs';
 import {collectSupplyR10} from './supply-r10.mjs';
 import {refreshSp500ShadowIfDue} from './asset-r10-sp500-refresh.mjs';
-import {dispatchEarningsRiskProvisionalR23} from './earnings-risk-provisional-r23-hook.mjs';
 import {collectionPublicationPolicy,runCnnMinuteCycle,currentCollectionReceipt} from './collection-publication-policy.mjs';
-import {progressivePublication,auxiliaryInputCheckpoint} from './progressive-publication.mjs';
+import {progressivePublication,auxiliaryInputCheckpoint,projectWriterChildOutcome} from './progressive-publication.mjs';
 import {updateDataAlert} from './local-data-alert.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -205,7 +204,10 @@ try{
   enabled:lane==='core'&&publishAllowed,
   publish:async({early})=>{
    const publication=spawnSync(process.execPath,[path.join(here,'run-local.mjs'),...(publishAllowed?['--publish',...((early||publicationPolicy.collectionDegraded)?['--collection-degraded']:[])]:[])],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});
-   return publication;
+   const writerOutcome=projectWriterChildOutcome(publication,{
+    expectedSource:checkoutSourceAtStart,expectedCoreCycleId:coreCycleId,
+   });
+   return {...publication,writerOutcome};
   },
   checkpoint:()=>auxiliaryInputCheckpoint(base),
   collectAuxiliary:async()=>{
@@ -228,6 +230,16 @@ try{
   sectorFearGreedR3=spawnSync(process.execPath,[path.join(here,'sector-fear-greed-r3-local-cycle.mjs'),'--write-local'],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
   const sectorFearGreedR3File=path.join(base,'local-sector-fear-greed-r3-last-run.json');
   sectorFearGreedR3Report=fs.existsSync(sectorFearGreedR3File)?read(sectorFearGreedR3File):null;
+  // Independent rotation candidate: never publish from this calculation lane.
+  if(publishAllowed){
+   try{
+    const {runLocalRotationActivity}=await import('./sector-rotation-r2-activity-local-cycle.mjs');
+    const rotation=await runLocalRotationActivity(base);
+    console.log('SECTOR_ROTATION_ACTIVITY '+JSON.stringify(rotation));
+   }catch(error){
+    console.warn('SECTOR_ROTATION_ACTIVITY '+JSON.stringify({status:'FAILED_PREVIOUS_INPUTS_PRESERVED',code:/^[A-Z_]+$/.test(String(error?.message))?error.message:'ROTATION_LOCAL_FAILED'}));
+   }
+  }
  }
 
   },
@@ -247,9 +259,8 @@ try{
   earningsR5OfficialRefresh=spawnSync(process.execPath,[path.join(here,'earnings-r5-official-refresh-cycle-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});
   const earningsR5OfficialRefreshFile=path.join(base,'local-earnings-r5-official-refresh-cycle-last-run.json');
   earningsR5OfficialRefreshReport=fs.existsSync(earningsR5OfficialRefreshFile)?read(earningsR5OfficialRefreshFile):null;
-  // Research-only sidecar: independently observes changed local SEC inputs.
-  // Detached dispatch cannot block the existing Core score/publication lane.
-  researchEarningsRiskProvisionalR23=dispatchEarningsRiskProvisionalR23({base,here});
+  // Separate R23/R38 provisional sidecar retired; E1-R4 updates real-time directly.
+  researchEarningsRiskProvisionalR23={status:'RETIRED_REALTIME_E1_R4'};
   const earningsR5ProspectiveStartedAt=Date.now();
   earningsR5Prospective=spawnSync(process.execPath,[path.join(here,'earnings-r5-forward-prospective-cycle-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});
   const earningsR5ProspectiveFile=path.join(base,'local-earnings-r5-forward-prospective-last-run.json');
