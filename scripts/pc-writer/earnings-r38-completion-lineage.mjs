@@ -8,5 +8,6 @@ export function compareR38Completion({marker,completion,now=Date.now()}={}){
  const pin=completion.coreReleaseExecution, lineage=completion.coreResultLineage;
  if(!sha40.test(marker.source??'')||!sha64.test(marker.manifestSha256??'')||!marker.runId||pin?.runId!==marker.runId||pin?.coreRelease?.source!==marker.source||pin?.coreRelease?.manifestSha256!==marker.manifestSha256||completion.coreCheckoutSourceSha!==marker.source||pin.nativeOriginVerified!==true)return {ok:false,code:'CORE_EXECUTION_IDENTITY_MISMATCH'};
  if(!completion.coreCycleId||lineage?.status!=='VERIFIED'||lineage.coreCycleId!==completion.coreCycleId||lineage.collection?.coreCycleId!==completion.coreCycleId||lineage.writer?.coreCycleId!==completion.coreCycleId||lineage.writer?.source!==marker.source)return {ok:false,code:'CORE_COMPLETION_LINEAGE_MISMATCH'};
+ if(completion.publishRequested!==true||completion.publishSkipped!==false||completion.collectionExit!==0||completion.publicationExit!==0||lineage.allBusinessDataVerified!==true||lineage.collection.status!=='COMPLETE'||lineage.writer.status!=='VERIFIED')return {ok:false,code:'CORE_BUSINESS_COMPLETION_UNVERIFIED'};
  return {ok:true,code:'COMPLETION_EVIDENCE_MATCHED',publicationAllowed:false,executionAllowed:false};
 }
