@@ -43,6 +43,10 @@ export function dispatchEarningsRiskProvisionalR23({
    if(!stat.isFile()||stat.isSymbolicLink())return {status:"BLOCKED_SIDECAR_FILE_UNSAFE"};
   }
   const cfg=readConfigImpl(cfgFile);
+  const legacy=JSON.parse(fsImpl.readFileSync(cfgFile,'utf8'));
+  // A live Core pin cannot authorize a detached successor after Core exits.
+  if(root.split(/[\\/]/).some(part=>part.toLowerCase()==='core-releases')||cfg?.source!==legacy?.source)
+   return {status:'SKIPPED_NATIVE_ASYNC_AUTHORITY_PENDING'};
   const expected=cfg?.source;
   if(!SHA40.test(expected??"")||cfg.collectionTarget!=="pc"||cfg.enabled!==true)
    return {status:"BLOCKED_APPROVAL_CONFIG"};
