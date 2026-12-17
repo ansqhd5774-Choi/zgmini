@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {projectArchiveOuterInvocation6876,projectNativeArchiveDisposition6876} from './core-release-native.mjs';
+import {projectArchiveOuterInvocation6876,projectArchiveRequiredEffects6876,projectNativeArchiveDisposition6876} from './core-release-native.mjs';
+import {localDatabase} from './local-db.mjs';
+import {appendCompositeObservedFromCurrent} from './composite-observed-archive-r1.mjs';
 const base='E:/ZGmini/data/pc-writer';
 const inner=base+'/cutover-evidence/inflation-r37-2026-10-20T19-39-19-549Z/run-local-core.vbs';
 function input(){
@@ -88,6 +90,32 @@ test('Native disposition joins exact live outer process, launcher, Core and feat
  assert.equal(a.providerCalls+a.databaseWrites+a.d1Writes,0);
  // The same immutable proof may yield the same no-data-effect decision again.
  assert.deepEqual(projectNativeArchiveDisposition6876(x),a);
+});
+test('Native disposition accepts the actual Composite LOCAL_STORED result',()=>{
+ const x=disposition();x.writer.compositeObserved={status:'LOCAL_STORED',date:'2026-12-17',points:6};
+ assert.equal(projectNativeArchiveDisposition6876(x).status,'RETIRED_NATIVE_DUPLICATE');
+});
+test('actual SQLite Composite append and unchanged results survive receipt projection and disposition',async t=>{
+ const db=localDatabase(':memory:');t.after(()=>db.close());
+ await db.exec('CREATE TABLE market_public_snapshots_v1(snapshot_key TEXT PRIMARY KEY,body TEXT NOT NULL,stored_at INTEGER NOT NULL)');
+ const now=Date.parse('2026-12-17T20:54:30Z');
+ const body={status:'SUCCESS',asOfDate:'2026-12-17',overall:{status:'READY',score:51},domains:Array.from({length:12},(_,i)=>({id:'d'+i,status:'READY',score:50}))};
+ await db.prepare("INSERT INTO market_public_snapshots_v1 VALUES('current',?,?)").bind(JSON.stringify(body),now).run();
+ for(const expected of ['LOCAL_STORED','UNCHANGED']){
+  const actual=await appendCompositeObservedFromCurrent(db,now);assert.equal(actual.status,expected);
+  const x=disposition(),w={...x.writer,compositeObserved:actual};
+  x.launchReceipt.archiveRequiredEffects=projectArchiveRequiredEffects6876(w,w.source,w.coreCycleId);
+  assert.equal(x.launchReceipt.archiveRequiredEffects.compositeObserved.status,expected);
+  assert.equal(projectNativeArchiveDisposition6876(x).status,'RETIRED_NATIVE_DUPLICATE');
+ }
+});
+for(const status of ['STORED','FAILED','PARTIAL','PENDING',undefined])test(`unknown Composite status remains blocked: ${status}`,()=>{
+ const x=disposition(),w={...x.writer,compositeObserved:{status}};
+ x.launchReceipt.archiveRequiredEffects=projectArchiveRequiredEffects6876(w,w.source,w.coreCycleId);
+ assert.equal(x.launchReceipt.archiveRequiredEffects.compositeObserved.status,'UNVERIFIED');
+ assert.equal(projectNativeArchiveDisposition6876(x).status,'BLOCKED');
+ x.launchReceipt.archiveRequiredEffects.compositeObserved.status=status;
+ assert.equal(projectNativeArchiveDisposition6876(x).status,'BLOCKED');
 });
 test('Native disposition accepts equivalent Windows executable and command separators',()=>{
  const x=disposition();for(const row of x.processes){row.executable=row.executable.replaceAll('/','\\');row.commandLine=row.commandLine.replaceAll('/','\\');}

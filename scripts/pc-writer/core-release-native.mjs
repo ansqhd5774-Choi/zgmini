@@ -303,6 +303,16 @@ export function captureArchiveOuterInvocation6876(binding){
   return projectArchiveOuterInvocation6876({...snapshot,entryPid:process.pid,leaf:binding.leaf,leafSha256:binding.afterSha256});
  }catch{return Object.freeze({schema:'ZGMINI_ARCHIVE_OUTER_INVOCATION_V1',status:'UNVERIFIED',code:'ARCHIVE_OUTER_INVOCATION_UNVERIFIED'});}
 }
+export function projectArchiveRequiredEffects6876(w,source,coreCycleId){
+ // These are the existing producer's closed success enums, including the
+ // readback-verified append result. Do not accept an invented STORED status.
+ const enumStatus=(value,allowed)=>allowed.includes(value)?value:'UNVERIFIED';
+ return {source,coreCycleId,status:enumStatus(w?.status,['VERIFIED']),mode:enumStatus(w?.mode,['PUBLISH']),
+  cnnCurrentPublication:{status:enumStatus(w?.cnnCurrentPublication?.status,['VERIFIED'])},
+  cnnObservedArchive:{status:enumStatus(w?.cnnObservedArchive?.status,['VERIFIED'])},
+  compositeObserved:{status:enumStatus(w?.compositeObserved?.status,['LOCAL_STORED','UNCHANGED'])},
+  compositeObservedPublication:{status:enumStatus(w?.compositeObservedPublication?.status,['VERIFIED'])}};
+}
 function captureArchiveRequiredEffects6876(source,runId){
  try{
   const names=['local-core-completed-last-run.json','local-writer-last-run.json'];
@@ -310,13 +320,7 @@ function captureArchiveRequiredEffects6876(source,runId){
   const [c,w]=bytes.map(b=>JSON.parse(b));
   need(c.coreReleaseExecution?.runId===runId&&c.coreCheckoutSourceSha===source&&w.source===source&&w.coreCycleId===c.coreCycleId&&
    names.every((name,i)=>fs.readFileSync(fixedFile(HOME+'/'+name,HOME)).equals(bytes[i])),'ARCHIVE_EFFECT_CYCLE_MISMATCH');
-  // Preserve only the required, closed feature enums, never an entire report.
-  const enumStatus=(value,allowed)=>allowed.includes(value)?value:'UNVERIFIED';
-  return {source,coreCycleId:c.coreCycleId,status:enumStatus(w.status,['VERIFIED']),mode:enumStatus(w.mode,['PUBLISH']),
-   cnnCurrentPublication:{status:enumStatus(w.cnnCurrentPublication?.status,['VERIFIED'])},
-   cnnObservedArchive:{status:enumStatus(w.cnnObservedArchive?.status,['VERIFIED'])},
-   compositeObserved:{status:enumStatus(w.compositeObserved?.status,['STORED','UNCHANGED'])},
-   compositeObservedPublication:{status:enumStatus(w.compositeObservedPublication?.status,['VERIFIED'])}};
+  return projectArchiveRequiredEffects6876(w,source,c.coreCycleId);
  }catch{return null;}
 }
 /** Read-only decision for the existing outer VBS's Archive child. No selector
@@ -346,7 +350,7 @@ export function projectNativeArchiveDisposition6876(input={}){
    lineage.writer.mode==='PUBLISH'&&w?.coreCycleId===cycle&&w.source===source&&w.status==='VERIFIED'&&w.mode==='PUBLISH',
    'ARCHIVE_NATIVE_PUBLICATION_LINEAGE_MISMATCH');
   need(w.cnnCurrentPublication?.status==='VERIFIED'&&w.cnnObservedArchive?.status==='VERIFIED'&&
-   ['STORED','UNCHANGED'].includes(w.compositeObserved?.status)&&w.compositeObservedPublication?.status==='VERIFIED',
+   ['LOCAL_STORED','UNCHANGED'].includes(w.compositeObserved?.status)&&w.compositeObservedPublication?.status==='VERIFIED',
    'ARCHIVE_REQUIRED_NATIVE_EFFECT_UNVERIFIED');
   need(Array.isArray(processes)&&processes.length>0&&processes.length<=8192&&processes.every(validProcess6876)&&
    new Set(processes.map(p=>p.pid)).size===processes.length&&Array.isArray(taskEnginePids)&&taskEnginePids.length>0&&taskEnginePids.length<=12,
