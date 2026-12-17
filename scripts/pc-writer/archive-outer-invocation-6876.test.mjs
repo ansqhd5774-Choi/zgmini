@@ -75,6 +75,10 @@ test('Native disposition joins exact live outer process, launcher, Core and feat
  // The same immutable proof may yield the same no-data-effect decision again.
  assert.deepEqual(projectNativeArchiveDisposition6876(x),a);
 });
+test('Native disposition accepts equivalent Windows executable and command separators',()=>{
+ const x=disposition();for(const row of x.processes){row.executable=row.executable.replaceAll('/','\\');row.commandLine=row.commandLine.replaceAll('/','\\');}
+ assert.equal(projectNativeArchiveDisposition6876(x).status,'RETIRED_NATIVE_DUPLICATE');
+});
 for(const [name,mutate] of [
  ['old outer PID reused',x=>x.processes[0].createdAtMs++],
  ['another outer invocation',x=>x.launchReceipt.archiveOuterInvocation.outerPid=21],
