@@ -261,12 +261,8 @@ const command6876=s=>{
  return s.slice(end).trim()===''&&tokens.length?JSON.stringify(tokens):null;
 };
 const validProcess6876=p=>p&&Number.isSafeInteger(p.pid)&&p.pid>0&&Number.isSafeInteger(p.parentPid)&&p.parentPid>0&&Number.isSafeInteger(p.createdAtMs)&&p.createdAtMs>0;
-// Win32_Process may hide SYSTEM ExecutablePath from the existing Owner token.
-// Task Scheduler's exact running Task engine PID is the origin authority;
-// name alone is never sufficient and a visible different path is rejected.
-const taskEngine6876=(engine,pids)=>engine&&pids.includes(engine.pid)&&
- (equalWindows6876(engine.executable,'C:/Windows/System32/svchost.exe')||
-  engine.executable===''&&String(engine.name??'').toLowerCase()==='svchost.exe');
+// On this fixed Task, EnginePID is the outer WScript action itself. Bind that
+// exact action PID/creation/command; SYSTEM service path visibility is irrelevant.
 export function projectArchiveOuterInvocation6876(input={}){
  try{
   const {processes,taskEnginePids,entryPid,leaf,leafSha256,observedAtMs}=input;
@@ -277,24 +273,24 @@ export function projectArchiveOuterInvocation6876(input={}){
   need(typeof leaf==='string'&&equalWindows6876(leaf,ARCHIVE_INNER+'.r38-865e799b8991.vbs')&&/^[a-f0-9]{64}$/.test(leafSha256??''),'ARCHIVE_INVOCATION_LEAF_INVALID');
   const byPid=new Map(processes.map(p=>[p.pid,p]));
   const entry=byPid.get(entryPid),chain=[entry];
-  for(let i=0;i<4;i++)chain.push(byPid.get(chain.at(-1)?.parentPid));
-  need(chain.every(validProcess6876)&&new Set(chain.map(p=>p.pid)).size===5,'ARCHIVE_INVOCATION_CHAIN_MISSING');
-  const [own,leafProcess,inner,outer,engine]=chain;
-  const script=(row,file)=>equalWindows6876(row.executable,'C:/Windows/System32/wscript.exe')&&command6876(row.commandLine)===command6876('C:/Windows/System32/wscript.exe '+file);
+  for(let i=0;i<3;i++)chain.push(byPid.get(chain.at(-1)?.parentPid));
+  need(chain.every(validProcess6876)&&new Set(chain.map(p=>p.pid)).size===4,'ARCHIVE_INVOCATION_CHAIN_MISSING');
+  const [own,leafProcess,inner,outer]=chain;
+  const script=(row,file,flags='')=>equalWindows6876(row.executable,'C:/Windows/System32/wscript.exe')&&command6876(row.commandLine)===command6876('C:/Windows/System32/wscript.exe '+flags+file);
   need(equalWindows6876(own.executable,NODE)&&command6876(own.commandLine)===command6876(NODE+' '+ENTRY+' --publish')&&
-   script(leafProcess,leaf)&&script(inner,ARCHIVE_INNER)&&script(outer,ARCHIVE_OUTER)&&
-   taskEngine6876(engine,taskEnginePids), 'ARCHIVE_INVOCATION_ORIGIN_MISMATCH');
+   script(leafProcess,leaf,'//B //Nologo ')&&script(inner,ARCHIVE_INNER)&&script(outer,ARCHIVE_OUTER)&&
+   taskEnginePids.includes(outer.pid), 'ARCHIVE_INVOCATION_ORIGIN_MISMATCH');
   need(chain.every((p,i)=>p.createdAtMs<=observedAtMs&&(i===0||p.createdAtMs<=chain[i-1].createdAtMs)), 'ARCHIVE_INVOCATION_PROCESS_REUSED');
   return Object.freeze({schema:'ZGMINI_ARCHIVE_OUTER_INVOCATION_V1',status:'VERIFIED',
    entryPid:own.pid,entryCreatedAtMs:own.createdAtMs,outerPid:outer.pid,outerCreatedAtMs:outer.createdAtMs,
-   enginePid:engine.pid,engineCreatedAtMs:engine.createdAtMs,observedAtMs,
-   engineOriginEvidence:'REGISTERED_TASK_ENGINE_PID_AND_CREATION',
-   engineExecutablePathVerified:equalWindows6876(engine.executable,'C:/Windows/System32/svchost.exe'),
+   enginePid:outer.pid,engineCreatedAtMs:outer.createdAtMs,observedAtMs,
+   engineOriginEvidence:'REGISTERED_TASK_ACTION_PID_AND_CREATION',
+   engineExecutablePathVerified:true,
    outerSha256:ARCHIVE_OUTER_SHA,innerSha256:ARCHIVE_INNER_SHA,leafSha256});
  }catch{return Object.freeze({schema:'ZGMINI_ARCHIVE_OUTER_INVOCATION_V1',status:'UNVERIFIED',code:'ARCHIVE_OUTER_INVOCATION_UNVERIFIED'});}
 }
 function readArchiveWindowsSnapshot6876(){
-  const ps="$ErrorActionPreference='Stop';$svc=New-Object -ComObject Schedule.Service;$svc.Connect();$task=$svc.GetFolder([string][char]92).GetTask('ZGMINI-PC-Local-Core');if(!$task.Enabled -or [int]$task.State -ne 4){throw 'TASK_NOT_RUNNING'};$engines=@();$running=$svc.GetRunningTasks(1);if($running.Count -gt 8192){throw 'TASK_LIMIT'};for($i=1;$i -le $running.Count;$i++){$r=$running.Item($i);if($r.Path -ieq ([string][char]92+'ZGMINI-PC-Local-Core') -and [int]$r.State -eq 4){$engines+=[int]$r.EnginePID}};$raw=@(Get-CimInstance Win32_Process);if($raw.Count -gt 8192){throw 'PROCESS_LIMIT'};$rows=@($raw | Where-Object {$_.ProcessId -gt 0 -and $_.ParentProcessId -gt 0 -and $null -ne $_.CreationDate} | ForEach-Object {@{pid=[int]$_.ProcessId;parentPid=[int]$_.ParentProcessId;createdAtMs=[long]([DateTimeOffset]$_.CreationDate.ToUniversalTime()).ToUnixTimeMilliseconds();name=[string]$_.Name;executable=[string]$_.ExecutablePath;commandLine=[string]$_.CommandLine}});@{processes=$rows;taskEnginePids=@($engines|Select-Object -Unique);observedAtMs=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()}|ConvertTo-Json -Depth 5 -Compress";
+  const ps="$ErrorActionPreference='Stop';$svc=New-Object -ComObject Schedule.Service;$svc.Connect();$task=$svc.GetFolder([string][char]92).GetTask('ZGMINI-PC-Local-Core');if(!$task.Enabled -or [int]$task.State -ne 4){throw 'TASK_NOT_RUNNING'};$engines=@();$running=$svc.GetRunningTasks(1);if($running.Count -gt 8192){throw 'TASK_LIMIT'};for($i=1;$i -le $running.Count;$i++){$r=$running.Item($i);if($r.Path -ieq ([string][char]92+'ZGMINI-PC-Local-Core') -and [int]$r.State -eq 4){$engines+=[int]$r.EnginePID}};$raw=@(Get-CimInstance Win32_Process -Filter \"Name='node.exe' OR Name='wscript.exe'\");if($raw.Count -gt 8192){throw 'PROCESS_LIMIT'};$rows=@($raw | Where-Object {$_.ProcessId -gt 0 -and $_.ParentProcessId -gt 0 -and $null -ne $_.CreationDate} | ForEach-Object {@{pid=[int]$_.ProcessId;parentPid=[int]$_.ParentProcessId;createdAtMs=[long]([DateTimeOffset]$_.CreationDate.ToUniversalTime()).ToUnixTimeMilliseconds();name=[string]$_.Name;executable=[string]$_.ExecutablePath;commandLine=[string]$_.CommandLine}});@{processes=$rows;taskEnginePids=@($engines|Select-Object -Unique);observedAtMs=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()}|ConvertTo-Json -Depth 5 -Compress";
   const raw=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',ps],{windowsHide:true,encoding:'utf8',timeout:15000,maxBuffer:8*1024*1024});
   return JSON.parse(raw);
 }
@@ -355,18 +351,17 @@ export function projectNativeArchiveDisposition6876(input={}){
   need(Array.isArray(processes)&&processes.length>0&&processes.length<=8192&&processes.every(validProcess6876)&&
    new Set(processes.map(p=>p.pid)).size===processes.length&&Array.isArray(taskEnginePids)&&taskEnginePids.length>0&&taskEnginePids.length<=12,
    'ARCHIVE_CONSUMER_SNAPSHOT_INVALID');
-  const outer=processes.find(p=>p.pid===consumer?.parentPid),engine=processes.find(p=>p.pid===outer?.parentPid);
-  need(validProcess6876(consumer)&&outer&&engine&&
+  const outer=processes.find(p=>p.pid===consumer?.parentPid);
+  need(validProcess6876(consumer)&&outer&&
    processes.some(p=>p.pid===consumer.pid&&p.parentPid===consumer.parentPid&&p.createdAtMs===consumer.createdAtMs)&&
    equalWindows6876(consumer.executable,NODE)&&command6876(consumer.commandLine)===command6876(NODE+' '+HOME+'/archive-sidecar-r7/archive-run.mjs --quiet')&&
    equalWindows6876(outer.executable,'C:/Windows/System32/wscript.exe')&&command6876(outer.commandLine)===command6876('C:/Windows/System32/wscript.exe '+ARCHIVE_OUTER)&&
    outer.pid===proof.outerPid&&outer.createdAtMs===proof.outerCreatedAtMs&&
-   engine.pid===proof.enginePid&&engine.createdAtMs===proof.engineCreatedAtMs&&taskEnginePids.includes(engine.pid)&&
-   taskEngine6876(engine,taskEnginePids)&&
+   outer.pid===proof.enginePid&&outer.createdAtMs===proof.engineCreatedAtMs&&taskEnginePids.includes(outer.pid)&&
    proof.outerSha256===ARCHIVE_OUTER_SHA&&proof.innerSha256===ARCHIVE_INNER_SHA&&
    Number.isSafeInteger(proof.observedAtMs)&&proof.observedAtMs>=proof.entryCreatedAtMs&&
    Number.isSafeInteger(observedAtMs)&&observedAtMs>=consumer.createdAtMs&&
-   consumer.createdAtMs>=proof.observedAtMs&&engine.createdAtMs<=outer.createdAtMs&&outer.createdAtMs<=proof.entryCreatedAtMs,
+   consumer.createdAtMs>=proof.observedAtMs&&outer.createdAtMs<=proof.entryCreatedAtMs,
    'ARCHIVE_OUTER_INVOCATION_MISMATCH');
   return Object.freeze({status:'RETIRED_NATIVE_DUPLICATE',source,runId:exec.runId,coreCycleId:cycle,
    checkedHistoryProduction:'NOT_PRODUCED',historicalDataPreserved:true,providerCalls:0,databaseWrites:0,d1Writes:0});
