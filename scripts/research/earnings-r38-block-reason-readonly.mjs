@@ -1,0 +1,2 @@
+import fs from 'node:fs';
+export function inspectBlock(p){const s=fs.lstatSync(p);if(!s.isFile()||s.isSymbolicLink()||s.size>2000000)throw Error('INVALID_RECEIPT');const o=JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));return {status:o.status,at:o.at,phase:o.phase,source:o.source,issues:o.issues,issue:o.issue,sourceChanges:o.sourceChanges,configWrites:o.configWrites,schedulerWrites:o.schedulerWrites,officialDbWrites:o.officialDbWrites,providerCalls:0,operationalWrites:0};}
