@@ -59,7 +59,7 @@ test('SEC actual collector uses same-call stored facts, preserves status, and do
   const db=localDatabase(':memory:');
   try{
    const requests=[],assessments=[];
-   const args={asOf:'2026-12-05',now:()=>new Date(now),db,fetchImpl:secFetch(requests),...(enabled?{onResourceAssessment:v=>{assessments.push(v);throw Error('OPTIONAL_DIAGNOSTIC_FAILURE');}}:{})};
+   const args={asOf:'2026-12-05',lagDays:75,now:()=>new Date(now),db,fetchImpl:secFetch(requests),...(enabled?{onResourceAssessment:v=>{assessments.push(v);throw Error('OPTIONAL_DIAGNOSTIC_FAILURE');}}:{})};
    const result=await collectEarningsE1R4ToStore(args);
    assert.equal(result.status,'STORED');assert.equal(result.providerRequests,10);
    assert.equal((await collectEarningsE1R4ToStore(args)).status,'SKIPPED_FRESH');
@@ -77,7 +77,7 @@ test('SEC actual collector uses same-call stored facts, preserves status, and do
 test('SEC real required failure remains unverified even with optional 404',async()=>{
  const db=localDatabase(':memory:');try{
   const requests=[],assessments=[];
-  await collectEarningsE1R4ToStore({asOf:'2026-12-05',now:()=>new Date(now),db,fetchImpl:secFetch(requests,true),onResourceAssessment:v=>assessments.push(v)});
+  await collectEarningsE1R4ToStore({asOf:'2026-12-05',lagDays:75,now:()=>new Date(now),db,fetchImpl:secFetch(requests,true),onResourceAssessment:v=>assessments.push(v)});
   assert.equal(requests.length,10);assert.equal(assessments.length,1);
   assert.equal(assessments[0].resource,'UNVERIFIED');assert.equal(assessments[0].raw.failed,4);
  }finally{db.close();}

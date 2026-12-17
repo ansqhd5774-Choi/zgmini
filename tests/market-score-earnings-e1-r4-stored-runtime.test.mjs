@@ -99,6 +99,33 @@ test("E1 stored periods accumulate and R4 score reader remains provider-free",as
   assert.ok(details.every(x=>Number.isFinite(x.score)));
 });
 
+test("E1 R4 reads partial real-time quarter immediately and falls back to prior quarter before first filing",async()=>{
+  const db=d1();
+  const store=createEarningsE1R3D1Store(db,{tokenFactory:()=>"lock"});
+  await seedPeriod(store,"2026-06-30","CY2026Q2","CY2025Q2",issuerRows(),"2026-08-20T00:00:00Z","q2");
+
+  // Brand-new Q3 with 0 filings yet falls back to stored Q2 seamlessly.
+  const preFirst=await readEarningsE1R4StoredScore({
+    asOf:"2026-10-02",
+    now:()=>new Date("2026-10-02T12:00:00Z"),
+    db,
+  });
+  assert.equal(preFirst.status,"READY");
+  assert.equal(preFirst.financialPeriodEnd,"2026-06-30");
+
+  // Once even 50/500 (10%) issuers file Q3, score updates in real time without waiting for 80%.
+  const q3Partial=issuerRows().slice(0,50);
+  await seedPeriod(store,"2026-09-30","CY2026Q3","CY2025Q3",q3Partial,"2026-10-20T00:00:00Z","q3-partial");
+  const realtime=await readEarningsE1R4StoredScore({
+    asOf:"2026-10-20",
+    now:()=>new Date("2026-10-20T12:00:00Z"),
+    db,
+  });
+  assert.equal(realtime.status,"READY");
+  assert.equal(realtime.financialPeriodEnd,"2026-09-30");
+  assert.equal(realtime.quality.epsCoverage,50/500);
+});
+
 test("E1 R4 stored scoring/collection wiring is scheduled and independent of page reads",()=>{
   const route=fs.readFileSync(new URL("../app/api/market-score/route.ts",import.meta.url),"utf8");
   const worker=fs.readFileSync(new URL("../worker/diagnostic-v1-canary.mjs",import.meta.url),"utf8");

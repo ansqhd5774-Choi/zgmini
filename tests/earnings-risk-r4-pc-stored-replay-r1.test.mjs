@@ -22,7 +22,7 @@ function mockDb(){
     return {
      async all(){
       if(sql.includes("FROM market_score_earnings_e1_r3_universe_v1 u"))return {results:periods.map(p=>({period_end:p,retrieved_at:"2026-10-02T00:00:00Z",security_count:500,issuer_count:500,completed_at:"2026-10-02T00:00:00Z"})).reverse()};
-      if(sql.includes("FROM market_score_earnings_e1_r3_current_v1"))return {results:validRows(args[0]).filter((_,i)=>args[0]!=="2025-12-31"||i%5===0).map(row=>({...row,period_end:args[0]}))};
+      if(sql.includes("FROM market_score_earnings_e1_r3_current_v1"))return {results:args[0]==="2025-12-31"?[]:validRows(args[0]).map(row=>({...row,period_end:args[0]}))};
       throw Error("UNKNOWN_ALL_QUERY");
      },
      async first(){
@@ -111,8 +111,8 @@ test("mature quarter chart makes missing Q4 explicit without inventing a score",
  const panel=readFileSync("app/earnings-recession/earnings-risk-only-panel.tsx","utf8");
  const chart=marketChartSource();
  const bridge=readFileSync("lib/market-score/earnings-recession-stored-r4-pc-r1.mjs","utf8");
- assert.match(bridge,/Date\.parse\(frame\.end\+"T00:00:00Z"\)/);
- assert.match(bridge,/periodEnd<=frame\.end/);
+ assert.match(bridge,/Date\.parse\(latest\.periodEnd\+"T00:00:00Z"\)/);
+ assert.match(bridge,/row\.periodEnd<=latest\.periodEnd/);
  assert.match(panel,/present\.get\(date\)\?\?null/);
  assert.match(panel,/gapGuides=\{gapGuides\}/);
  assert.match(panel,/점선은 결측 연결/);
