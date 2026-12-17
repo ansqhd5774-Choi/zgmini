@@ -247,6 +247,146 @@ export function cycleOwnerAlive(record){
 export function shouldAttemptEarningsReferenceAfterNativeCore(result){
  return result?.referenceScheduled!==true&&result?.state==='CHILD_EXIT_OBSERVED'&&(result.exitCode===0||result.exitCode===1);
 }
+// #6876: bind the existing last-run receipt to the still-live outer VBS.
+// No new handoff directory, per-cycle files, cleanup, or execution authority.
+const ARCHIVE_OUTER='E:/ZGmini/data/pc-writer/archive-sidecar-r7/run-original-then-archive.vbs';
+const ARCHIVE_INNER='E:/ZGmini/data/pc-writer/cutover-evidence/inflation-r37-2026-10-20T19-39-19-549Z/run-local-core.vbs';
+const ARCHIVE_OUTER_SHA='9d5bc3429cd74813207cfc393eb04eff11a78106096964b80bf7833440385b7c';
+const ARCHIVE_INNER_SHA='bb3e11c0b5c8da07162b1c824e7b52e7a7c2f987c079f29713211a2413932b01';
+const equalWindows6876=(a,b)=>typeof a==='string'&&typeof b==='string'&&path.win32.normalize(a).toLowerCase()===path.win32.normalize(b).toLowerCase();
+const command6876=s=>{
+ if(typeof s!=='string')return null;
+ const tokens=[],pattern=/(?:^|\s+)(?:"([^"\r\n]+)"|([^\s"\r\n]+))/gy;let end=0,match;
+ while((match=pattern.exec(s))){tokens.push((match[1]??match[2]).replaceAll('\\','/').toLowerCase());end=pattern.lastIndex;}
+ return s.slice(end).trim()===''&&tokens.length?JSON.stringify(tokens):null;
+};
+const validProcess6876=p=>p&&Number.isSafeInteger(p.pid)&&p.pid>0&&Number.isSafeInteger(p.parentPid)&&p.parentPid>0&&Number.isSafeInteger(p.createdAtMs)&&p.createdAtMs>0;
+export function projectArchiveOuterInvocation6876(input={}){
+ try{
+  const {processes,taskEnginePids,entryPid,leaf,leafSha256,observedAtMs}=input;
+  need(Array.isArray(processes)&&processes.length>0&&processes.length<=8192&&
+   new Set(processes.map(p=>p?.pid)).size===processes.length&&processes.every(validProcess6876)&&
+   Array.isArray(taskEnginePids)&&taskEnginePids.length>0&&taskEnginePids.length<=12&&
+   taskEnginePids.every(p=>Number.isSafeInteger(p)&&p>0)&&Number.isSafeInteger(observedAtMs), 'ARCHIVE_INVOCATION_SNAPSHOT_INVALID');
+  need(typeof leaf==='string'&&equalWindows6876(leaf,ARCHIVE_INNER+'.r38-865e799b8991.vbs')&&/^[a-f0-9]{64}$/.test(leafSha256??''),'ARCHIVE_INVOCATION_LEAF_INVALID');
+  const byPid=new Map(processes.map(p=>[p.pid,p]));
+  const entry=byPid.get(entryPid),chain=[entry];
+  for(let i=0;i<4;i++)chain.push(byPid.get(chain.at(-1)?.parentPid));
+  need(chain.every(validProcess6876)&&new Set(chain.map(p=>p.pid)).size===5,'ARCHIVE_INVOCATION_CHAIN_MISSING');
+  const [own,leafProcess,inner,outer,engine]=chain;
+  const script=(row,file)=>equalWindows6876(row.executable,'C:/Windows/System32/wscript.exe')&&command6876(row.commandLine)===command6876('C:/Windows/System32/wscript.exe '+file);
+  need(equalWindows6876(own.executable,NODE)&&command6876(own.commandLine)===command6876(NODE+' '+ENTRY+' --publish')&&
+   script(leafProcess,leaf)&&script(inner,ARCHIVE_INNER)&&script(outer,ARCHIVE_OUTER)&&
+   equalWindows6876(engine.executable,'C:/Windows/System32/svchost.exe')&&taskEnginePids.includes(engine.pid), 'ARCHIVE_INVOCATION_ORIGIN_MISMATCH');
+  need(chain.every((p,i)=>p.createdAtMs<=observedAtMs&&(i===0||p.createdAtMs<=chain[i-1].createdAtMs)), 'ARCHIVE_INVOCATION_PROCESS_REUSED');
+  return Object.freeze({schema:'ZGMINI_ARCHIVE_OUTER_INVOCATION_V1',status:'VERIFIED',
+   entryPid:own.pid,entryCreatedAtMs:own.createdAtMs,outerPid:outer.pid,outerCreatedAtMs:outer.createdAtMs,
+   enginePid:engine.pid,engineCreatedAtMs:engine.createdAtMs,observedAtMs,
+   outerSha256:ARCHIVE_OUTER_SHA,innerSha256:ARCHIVE_INNER_SHA,leafSha256});
+ }catch{return Object.freeze({schema:'ZGMINI_ARCHIVE_OUTER_INVOCATION_V1',status:'UNVERIFIED',code:'ARCHIVE_OUTER_INVOCATION_UNVERIFIED'});}
+}
+function readArchiveWindowsSnapshot6876(){
+  const ps="$ErrorActionPreference='Stop';$svc=New-Object -ComObject Schedule.Service;$svc.Connect();$task=$svc.GetFolder('\\').GetTask('ZGMINI-PC-Local-Core');if(!$task.Enabled -or [int]$task.State -ne 4){throw 'TASK_NOT_RUNNING'};$engines=@();$running=$svc.GetRunningTasks(1);if($running.Count -gt 8192){throw 'TASK_LIMIT'};for($i=1;$i -le $running.Count;$i++){$r=$running.Item($i);if($r.Path -ieq '\\ZGMINI-PC-Local-Core' -and [int]$r.State -eq 4){$engines+=[int]$r.EnginePID}};$rows=@(Get-CimInstance Win32_Process | Where-Object {$_.ProcessId -gt 0 -and $_.ParentProcessId -gt 0} | ForEach-Object {@{pid=[int]$_.ProcessId;parentPid=[int]$_.ParentProcessId;createdAtMs=[long]([DateTimeOffset]$_.CreationDate.ToUniversalTime()).ToUnixTimeMilliseconds();executable=[string]$_.ExecutablePath;commandLine=[string]$_.CommandLine}});@{processes=$rows;taskEnginePids=@($engines|Select-Object -Unique);observedAtMs=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()}|ConvertTo-Json -Depth 5 -Compress";
+  const raw=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',ps],{windowsHide:true,encoding:'utf8',timeout:15000,maxBuffer:8*1024*1024});
+  return JSON.parse(raw);
+}
+export function captureArchiveOuterInvocation6876(binding){
+ try{
+  need(hashFile(fixedFile(ARCHIVE_OUTER,HOME))===ARCHIVE_OUTER_SHA&&
+   hashFile(fixedFile(ARCHIVE_INNER,HOME))===ARCHIVE_INNER_SHA&&
+   hashFile(fixedFile(binding.leaf,HOME))===binding.afterSha256,'ARCHIVE_INVOCATION_WRAPPER_DRIFT');
+  const snapshot=readArchiveWindowsSnapshot6876();
+  return projectArchiveOuterInvocation6876({...snapshot,entryPid:process.pid,leaf:binding.leaf,leafSha256:binding.afterSha256});
+ }catch{return Object.freeze({schema:'ZGMINI_ARCHIVE_OUTER_INVOCATION_V1',status:'UNVERIFIED',code:'ARCHIVE_OUTER_INVOCATION_UNVERIFIED'});}
+}
+function captureArchiveRequiredEffects6876(source,runId){
+ try{
+  const names=['local-core-completed-last-run.json','local-writer-last-run.json'];
+  const bytes=names.map(name=>{const b=fs.readFileSync(fixedFile(HOME+'/'+name,HOME));need(b.length>0&&b.length<=2_000_000,'ARCHIVE_EFFECT_SIZE_STOP');return b;});
+  const [c,w]=bytes.map(b=>JSON.parse(b));
+  need(c.coreReleaseExecution?.runId===runId&&c.coreCheckoutSourceSha===source&&w.source===source&&w.coreCycleId===c.coreCycleId&&
+   names.every((name,i)=>fs.readFileSync(fixedFile(HOME+'/'+name,HOME)).equals(bytes[i])),'ARCHIVE_EFFECT_CYCLE_MISMATCH');
+  // Preserve only the required, closed feature enums, never an entire report.
+  const enumStatus=(value,allowed)=>allowed.includes(value)?value:'UNVERIFIED';
+  return {source,coreCycleId:c.coreCycleId,status:enumStatus(w.status,['VERIFIED']),mode:enumStatus(w.mode,['PUBLISH']),
+   cnnCurrentPublication:{status:enumStatus(w.cnnCurrentPublication?.status,['VERIFIED'])},
+   cnnObservedArchive:{status:enumStatus(w.cnnObservedArchive?.status,['VERIFIED'])},
+   compositeObserved:{status:enumStatus(w.compositeObserved?.status,['STORED','UNCHANGED'])},
+   compositeObservedPublication:{status:enumStatus(w.compositeObservedPublication?.status,['VERIFIED'])}};
+ }catch{return null;}
+}
+/** Read-only decision for the existing outer VBS's Archive child. No selector
+ * pointer or timestamp proximity grants retirement; the actual launcher,
+ * completed Core cycle and live consumer must all join the same outer process.
+ * Repeating this decision has no data effect, so no consumed-file GC is needed.
+ */
+export function projectNativeArchiveDisposition6876(input={}){
+ const fail=code=>Object.freeze({status:'BLOCKED',code});
+ try{
+  const {launchReceipt:launch,completed:c,consumer,processes,taskEnginePids,observedAtMs}=input;
+  const w=launch?.archiveRequiredEffects;
+  const proof=launch?.archiveOuterInvocation,exec=c?.coreReleaseExecution,source=exec?.coreRelease?.source;
+  if(!exec)return fail('ARCHIVE_NATIVE_EXECUTION_NOT_PROVEN');
+  need(proof?.schema==='ZGMINI_ARCHIVE_OUTER_INVOCATION_V1'&&proof.status==='VERIFIED'&&
+   launch.status==='CHILD_EXIT_OBSERVED'&&launch.exitCode===0&&launch.source===source&&launch.runId===exec.runId&&
+   /^[a-f0-9]{40}$/.test(source??'')&&/^[a-f0-9-]{36}$/.test(exec.runId??''),'ARCHIVE_NATIVE_LAUNCH_NOT_VERIFIED');
+  need(exec.schema==='ZGMINI_CORE_RELEASE_EXECUTION_V1'&&exec.nativeOriginVerified===true&&
+   exec.launcherPid===proof.entryPid&&exec.launcherCreatedAtMs===proof.entryCreatedAtMs&&
+   c.coreProcessPid===exec.pid&&c.coreParentPid===exec.launcherPid&&c.coreNodeCreatedAtMs===exec.createdAtMs&&
+   c.coreCheckoutSourceSha===source&&c.lane==='core'&&['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS'].includes(c.status)&&
+   c.publicationExit===0&&c.coreOriginEvidence==='TASK_ENGINE_WMI_CAPTURED_AT_START'&&
+   c.coreOriginCode==='CORE_TASK_ENGINE_CAPTURED_AT_START','ARCHIVE_NATIVE_COMPLETION_NOT_VERIFIED');
+  const cycle=c.coreCycleId,lineage=c.coreResultLineage;
+  need(/^[a-f0-9-]{36}$/.test(cycle??'')&&lineage?.status==='VERIFIED'&&lineage.coreCycleId===cycle&&
+   lineage.writer?.coreCycleId===cycle&&lineage.writer.source===source&&lineage.writer.status==='VERIFIED'&&
+   lineage.writer.mode==='PUBLISH'&&w?.coreCycleId===cycle&&w.source===source&&w.status==='VERIFIED'&&w.mode==='PUBLISH',
+   'ARCHIVE_NATIVE_PUBLICATION_LINEAGE_MISMATCH');
+  need(w.cnnCurrentPublication?.status==='VERIFIED'&&w.cnnObservedArchive?.status==='VERIFIED'&&
+   ['STORED','UNCHANGED'].includes(w.compositeObserved?.status)&&w.compositeObservedPublication?.status==='VERIFIED',
+   'ARCHIVE_REQUIRED_NATIVE_EFFECT_UNVERIFIED');
+  need(Array.isArray(processes)&&processes.length>0&&processes.length<=8192&&processes.every(validProcess6876)&&
+   new Set(processes.map(p=>p.pid)).size===processes.length&&Array.isArray(taskEnginePids)&&taskEnginePids.length>0&&taskEnginePids.length<=12,
+   'ARCHIVE_CONSUMER_SNAPSHOT_INVALID');
+  const outer=processes.find(p=>p.pid===consumer?.parentPid),engine=processes.find(p=>p.pid===outer?.parentPid);
+  need(validProcess6876(consumer)&&outer&&engine&&
+   processes.some(p=>p.pid===consumer.pid&&p.parentPid===consumer.parentPid&&p.createdAtMs===consumer.createdAtMs)&&
+   equalWindows6876(consumer.executable,NODE)&&command6876(consumer.commandLine)===command6876(NODE+' '+HOME+'/archive-sidecar-r7/archive-run.mjs --quiet')&&
+   equalWindows6876(outer.executable,'C:/Windows/System32/wscript.exe')&&command6876(outer.commandLine)===command6876('C:/Windows/System32/wscript.exe '+ARCHIVE_OUTER)&&
+   outer.pid===proof.outerPid&&outer.createdAtMs===proof.outerCreatedAtMs&&
+   engine.pid===proof.enginePid&&engine.createdAtMs===proof.engineCreatedAtMs&&taskEnginePids.includes(engine.pid)&&
+   equalWindows6876(engine.executable,'C:/Windows/System32/svchost.exe')&&
+   proof.outerSha256===ARCHIVE_OUTER_SHA&&proof.innerSha256===ARCHIVE_INNER_SHA&&
+   Number.isSafeInteger(proof.observedAtMs)&&proof.observedAtMs>=proof.entryCreatedAtMs&&
+   Number.isSafeInteger(observedAtMs)&&observedAtMs>=consumer.createdAtMs&&
+   consumer.createdAtMs>=proof.observedAtMs&&engine.createdAtMs<=outer.createdAtMs&&outer.createdAtMs<=proof.entryCreatedAtMs,
+   'ARCHIVE_OUTER_INVOCATION_MISMATCH');
+  return Object.freeze({status:'RETIRED_NATIVE_DUPLICATE',source,runId:exec.runId,coreCycleId:cycle,
+   checkedHistoryProduction:'NOT_PRODUCED',historicalDataPreserved:true,providerCalls:0,databaseWrites:0,d1Writes:0});
+ }catch{return fail('ARCHIVE_NATIVE_INVOCATION_UNVERIFIED');}
+}
+export function readNativeArchiveDisposition6876(){
+ try{
+  need(process.platform==='win32'&&equal(self,ENTRY)&&equal(process.execPath,NODE)&&
+   equal(process.argv[1],HOME+'/archive-sidecar-r7/archive-run.mjs')&&
+   process.argv.slice(2).join(' ')==='--quiet','ARCHIVE_FIXED_CONSUMER_REQUIRED');
+  assertNativeRootAcl();
+  const names=['local-core-release-last-run.json','local-core-completed-last-run.json','config.json'];
+  const bytes=names.map(name=>{const b=fs.readFileSync(fixedFile(HOME+'/'+name,HOME));need(b.length>0&&b.length<=2_000_000,'ARCHIVE_RECEIPT_SIZE_STOP');return b;});
+  const [launchReceipt,completed,cfg]=bytes.map(b=>JSON.parse(b));
+  const execution=completed.coreReleaseExecution;
+  if(!execution)return {status:'BLOCKED',code:'ARCHIVE_NATIVE_EXECUTION_NOT_PROVEN'};
+  const actual=readNativeRelease(execution.coreRelease),installed=readNativeRelease(cfg.coreReleaseInstall);
+  need(cfg.enabled===true&&cfg.collectionTarget==='pc'&&
+   coreConfigIdentity(cfg)===actual.executionConfigSha256&&hashFile(ENTRY)===installed.nativeEntrySha256&&
+   hashFile(fixedFile(ARCHIVE_OUTER,HOME))===ARCHIVE_OUTER_SHA&&hashFile(fixedFile(ARCHIVE_INNER,HOME))===ARCHIVE_INNER_SHA&&
+   hashFile(fixedFile(actual.launcherBinding.leaf,HOME))===actual.launcherBinding.afterSha256&&
+   launchReceipt.archiveOuterInvocation?.leafSha256===actual.launcherBinding.afterSha256,'ARCHIVE_RUNTIME_BINDING_CHANGED');
+  const snapshot=readArchiveWindowsSnapshot6876(),consumer=snapshot.processes?.find(p=>p.pid===process.pid);
+  const decision=projectNativeArchiveDisposition6876({launchReceipt,completed,consumer,...snapshot});
+  need(names.every((name,i)=>fs.readFileSync(fixedFile(HOME+'/'+name,HOME)).equals(bytes[i])),'ARCHIVE_RECEIPT_CHANGED');
+  return decision;
+ }catch{return {status:'BLOCKED',code:'ARCHIVE_NATIVE_INVOCATION_UNVERIFIED'};}
+}
 export async function runNativeCoreEntry(){
  need(process.platform==='win32'&&equal(self,ENTRY)&&equal(process.execPath,NODE)&&process.argv.slice(2).join(' ')==='--publish','CORE_RELEASE_FIXED_ENTRY_STOP');
  assertNativeRootAcl();
@@ -315,6 +455,7 @@ export async function runNativeCoreEntry(){
  const installed=cfg.coreReleaseInstall?readNativeRelease(cfg.coreReleaseInstall):m;
  need(coreConfigIdentity(cfg)===m.executionConfigSha256&&hashFile(ENTRY)===installed.nativeEntrySha256&&(m.nodeStamp===fileStamp(NODE)||hashFile(NODE)===m.nodeSha256)&&process.version===m.nodeVersion,'CORE_RELEASE_RUNTIME_BINDING_STOP');
  const current=me(nativeProcesses(),process.pid),runId=randomUUID();
+ const archiveOuterInvocation=captureArchiveOuterInvocation6876(m.launcherBinding);
  const claim={pid:process.pid,at:Date.now(),launcherPid:process.pid,launcherCreatedAtMs:Date.parse(current.created),createdAtMs:Date.parse(current.created),runId,coreRelease:selector,nativeEntrySha256:m.nativeEntrySha256};
  // The child atomically acquires the existing cycle lock; no second lease.
  const childEnv={...process.env,ZGMINI_PC_HOME:HOME,ZGMINI_CORE_RELEASE_LOCATOR:JSON.stringify(claim)};delete childEnv.NODE_OPTIONS;delete childEnv.NODE_PATH;for(const k of Object.keys(childEnv))if(k.startsWith('GIT_'))delete childEnv[k];
@@ -325,7 +466,8 @@ export async function runNativeCoreEntry(){
   const live=json(HOME+'/config.json');
   need(live.enabled===true&&live.collectionTarget==='pc'&&coreConfigIdentity(live)===m.executionConfigSha256,'CORE_RELEASE_LAUNCH_CLAIM_STOP');return true;
  },recordLaunchOutcome:(_claim,outcome)=>{
-  const receipt={at:new Date().toISOString(),source:m.source,runId,status:outcome.state,...(Number.isInteger(outcome.exitCode)?{exitCode:outcome.exitCode}:{code:outcome.code})};
+  const receipt={at:new Date().toISOString(),source:m.source,runId,status:outcome.state,...(Number.isInteger(outcome.exitCode)?{exitCode:outcome.exitCode}:{code:outcome.code}),archiveOuterInvocation,
+   archiveRequiredEffects:captureArchiveRequiredEffects6876(m.source,runId)};
   writeFixedCoreLastRunReceipt(HOME,receipt);console.log(JSON.stringify(receipt));
  },reconcileUnverifiedClaim:()=>{throw Error('CORE_RELEASE_CLAIM_RESPONSE_UNKNOWN');}};
  const result=launchPinnedCore({authority,spawn:(node,args,options)=>spawnSync(node,args,{...options,env:childEnv}),runtime:{platform:process.platform,projectsRoot:PROJECTS,nodePath:NODE,execPath:process.execPath}});
