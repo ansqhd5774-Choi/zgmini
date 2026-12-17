@@ -7,9 +7,9 @@ const base='E:/ZGmini/data/pc-writer';
 const inner=base+'/cutover-evidence/inflation-r37-2026-10-20T19-39-19-549Z/run-local-core.vbs';
 function input(){
  const row=(pid,parentPid,createdAtMs,executable,script,args='')=>({pid,parentPid,createdAtMs,executable,commandLine:`"${executable}" "${script}"${args}`});
- return {entryPid:50,leaf:inner+'.r38-865e799b8991.vbs',leafSha256:'a'.repeat(64),observedAtMs:10000,taskEnginePids:[10],processes:[
+ return {entryPid:50,leaf:inner+'.r38-865e799b8991.vbs',leafSha256:'a'.repeat(64),observedAtMs:10000,taskEnginePids:[20],processes:[
   row(50,40,9000,'E:/ZGmini/runtime/node.exe',base+'/core-release-entry.mjs',' --publish'),
-  row(40,30,8000,'C:/Windows/System32/wscript.exe',inner+'.r38-865e799b8991.vbs'),
+  {...row(40,30,8000,'C:/Windows/System32/wscript.exe',inner+'.r38-865e799b8991.vbs'),commandLine:`"C:/Windows/System32/wscript.exe" //B //Nologo "${inner}.r38-865e799b8991.vbs"`},
   row(30,20,7000,'C:/Windows/System32/wscript.exe',inner),
   row(20,10,6000,'C:/Windows/System32/wscript.exe',base+'/archive-sidecar-r7/run-original-then-archive.vbs'),
   row(10,1,1000,'C:/Windows/System32/svchost.exe','-k netsvcs'),
@@ -18,7 +18,7 @@ function input(){
 test('binds actual entry→leaf→inner→outer→registered Task engine without publishing commands',()=>{
  const result=projectArchiveOuterInvocation6876(input());
  assert.equal(result.status,'VERIFIED');assert.equal(result.outerPid,20);assert.equal(result.entryPid,50);
- assert.equal(result.outerCreatedAtMs,6000);assert.equal(result.enginePid,10);
+ assert.equal(result.outerCreatedAtMs,6000);assert.equal(result.enginePid,20);
  assert.equal(JSON.stringify(result).includes('commandLine'),false);
  assert.equal(JSON.stringify(result).includes('Windows'),false);
 });
@@ -47,6 +47,20 @@ test('accepts equivalent ordinary Windows quoting and separators',()=>{
  const x=input();for(const row of x.processes){row.executable=row.executable.replaceAll('/','\\');row.commandLine=row.commandLine.replaceAll('/','\\');}
  assert.equal(projectArchiveOuterInvocation6876(x).status,'VERIFIED');
 });
+test('registered Task action requires no SYSTEM service process observation',()=>{
+ const x=input();x.processes.pop();
+ const proof=projectArchiveOuterInvocation6876(x);assert.equal(proof.status,'VERIFIED');
+ assert.equal(proof.engineExecutablePathVerified,true);assert.equal(proof.engineOriginEvidence,'REGISTERED_TASK_ACTION_PID_AND_CREATION');
+});
+for(const [name,mutate] of [
+ ['service parent is not the registered action',x=>x.taskEnginePids=[10]],
+ ['different visible action executable',x=>x.processes[3].executable='C:/untrusted/wscript.exe'],
+ ['missing action executable',x=>x.processes[3].executable=''],
+ ['extra leaf host option',x=>x.processes[1].commandLine=x.processes[1].commandLine.replace('//Nologo','//E:jscript')],
+ ])test(`registered action still blocks ${name}`,()=>{
+ const x=input();mutate(x);
+ assert.equal(projectArchiveOuterInvocation6876(x).status,'UNVERIFIED');
+ });
 test('malformed input never throws or grants authority',()=>{
  for(const x of [undefined,null,{},[],{processes:[null]},input()]){
   const result=projectArchiveOuterInvocation6876(x);
@@ -65,7 +79,7 @@ function disposition(){
    coreReleaseExecution:{schema:'ZGMINI_CORE_RELEASE_EXECUTION_V1',pid:55,createdAtMs:10001,launcherPid:50,launcherCreatedAtMs:9000,runId,nativeOriginVerified:true,coreRelease:{source}},
    coreResultLineage:{status:'VERIFIED',coreCycleId:cycle,writer}},
   writer:effects,
-  consumer,processes:[...x.processes.slice(3),consumer],taskEnginePids:[10],observedAtMs:13000};
+  consumer,processes:[...x.processes.slice(3),consumer],taskEnginePids:[20],observedAtMs:13000};
 }
 test('Native disposition joins exact live outer process, launcher, Core and feature publication',()=>{
  const x=disposition(),a=projectNativeArchiveDisposition6876(x);
@@ -78,6 +92,11 @@ test('Native disposition joins exact live outer process, launcher, Core and feat
 test('Native disposition accepts equivalent Windows executable and command separators',()=>{
  const x=disposition();for(const row of x.processes){row.executable=row.executable.replaceAll('/','\\');row.commandLine=row.commandLine.replaceAll('/','\\');}
  assert.equal(projectNativeArchiveDisposition6876(x).status,'RETIRED_NATIVE_DUPLICATE');
+});
+test('Native consumer binds the same registered action without reading its SYSTEM parent',()=>{
+ const x=disposition();x.processes.splice(1,1);
+ assert.equal(projectNativeArchiveDisposition6876(x).status,'RETIRED_NATIVE_DUPLICATE');
+ x.taskEnginePids=[11];assert.equal(projectNativeArchiveDisposition6876(x).status,'BLOCKED');
 });
 for(const [name,mutate] of [
  ['old outer PID reused',x=>x.processes[0].createdAtMs++],
