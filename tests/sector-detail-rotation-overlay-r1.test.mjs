@@ -34,10 +34,14 @@ test('sector detail score uses confirmed published rows and leaves provisional t
  assert.match(chart,/rotationScore:rotationByDate\.get\(row\.date\)\?\?null/);
 });
 
-test('mobile rotation button occupies the existing title-to-period header gap without changing chart size',()=>{
+test('mobile sector controls reserve space in normal flow without changing chart size',()=>{
  assert.match(css,/\.zg-sfg-comparison \.zg-sfg-rotation-row\{(?:container-type:normal;)?width:auto;min-width:0;max-width:100%;height:24px/);
  assert.match(css,/\.zg-sfg-comparison \.zg-sfg-panel-head>\.zg-sfg-rotation-row\{position:absolute;top:-35px/);
  assert.match(css,/left:clamp\(128px,calc\(100vw - 250px\),160px\)/);
+ const mobile=css.slice(css.indexOf('/* Sector-only mobile controls:'));
+ assert.ok(mobile.includes('.zg-sector-detail:not(.zg-theme-detail) .zg-sfg-comparison .zg-sfg-panel-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;height:auto;min-height:24px;gap:4px;margin-bottom:4px}'));
+ assert.ok(mobile.includes('.zg-sector-detail:not(.zg-theme-detail) .zg-sfg-comparison .zg-sfg-panel-head>.zg-sfg-rotation-row{position:static}'));
+ assert.ok(mobile.includes('.zg-sector-detail:not(.zg-theme-detail) .zg-sfg-comparison .zg-sfg-panel-head>.zg-sfg-periods{position:static;margin-left:auto}'));
  const rotationRules=css.split('\n').filter(line=>line.includes('zg-sfg-rotation')).join('\n');
  assert.doesNotMatch(rotationRules,/\.zg-sfg-comparison-plot|grid-template-columns/);
 });
