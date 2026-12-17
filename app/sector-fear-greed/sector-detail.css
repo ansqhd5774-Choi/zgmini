@@ -1,6 +1,6 @@
 .zg-sector-detail{min-height:100vh;background:#031725;color:#eaf2fc;padding:22px 40px 48px}
 .zg-sector-detail-inner{max-width:1450px;margin:0 auto}
-.zg-sector-detail-hero{display:flex;align-items:baseline;gap:22px;margin:4px 0 23px;min-width:0}
+.zg-sector-detail-hero{display:flex;flex-wrap:wrap;align-items:center;gap:22px;margin:4px 0 23px;min-width:0}
 .zg-sector-detail h1{font-size:clamp(27px,3vw,34px);line-height:1.2;letter-spacing:-.035em;font-weight:850;margin:0;white-space:nowrap}
 .zg-sector-detail-hero p{color:#9eafc0;font-size:13px;margin:0;line-height:1.6;word-break:keep-all}
 .zg-sfg-content{position:relative}
