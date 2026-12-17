@@ -4,7 +4,7 @@ import {compareR38Completion} from '../scripts/pc-writer/earnings-r38-completion
 const now=Date.parse('2026-12-17T10:20:00Z');
 function fixture(){
  const source='a'.repeat(40),manifestSha256='b'.repeat(64),runId='run-1',coreCycleId='cycle-1';
- return {now,marker:{status:'BEGIN',at:new Date(now-60000).toISOString(),source,manifestSha256,runId},completion:{at:new Date(now-1000).toISOString(),lane:'core',status:'COMPLETE',coreCheckoutSourceSha:source,coreCycleId,coreReleaseExecution:{runId,coreRelease:{source,manifestSha256},nativeOriginVerified:true},coreResultLineage:{status:'VERIFIED',coreCycleId,collection:{coreCycleId},writer:{coreCycleId,source}}}};
+ return {now,marker:{status:'BEGIN',at:new Date(now-60000).toISOString(),source,manifestSha256,runId},completion:{at:new Date(now-1000).toISOString(),lane:'core',status:'COMPLETE',publishRequested:true,publishSkipped:false,collectionExit:0,publicationExit:0,coreCheckoutSourceSha:source,coreCycleId,coreReleaseExecution:{runId,coreRelease:{source,manifestSha256},nativeOriginVerified:true},coreResultLineage:{status:'VERIFIED',allBusinessDataVerified:true,coreCycleId,collection:{coreCycleId,status:'COMPLETE'},writer:{coreCycleId,source,status:'VERIFIED'}}}};
 }
 test('matching evidence never grants execution or publication',()=>assert.deepEqual(compareR38Completion(fixture()),{ok:true,code:'COMPLETION_EVIDENCE_MATCHED',publicationAllowed:false,executionAllowed:false}));
 for(const [name,mutate,code] of [
@@ -17,3 +17,5 @@ for(const [name,mutate,code] of [
  ['unverified origin',x=>x.completion.coreReleaseExecution.nativeOriginVerified=false,'CORE_EXECUTION_IDENTITY_MISMATCH'],
  ['wrong cycle',x=>x.completion.coreResultLineage.writer.coreCycleId='other','CORE_COMPLETION_LINEAGE_MISMATCH']
 ])test(name,()=>{const x=fixture();mutate(x);assert.deepEqual(compareR38Completion(x),{ok:false,code});});
+
+for(const [name,mutate] of [['readonly',x=>x.completion.publishRequested=false],['skipped publication',x=>x.completion.publishSkipped=true],['collection failed',x=>x.completion.collectionExit=1],['publication failed',x=>x.completion.publicationExit=1],['business unverified',x=>x.completion.coreResultLineage.allBusinessDataVerified=false]])test(name,()=>{const x=fixture();mutate(x);assert.deepEqual(compareR38Completion(x),{ok:false,code:'CORE_BUSINESS_COMPLETION_UNVERIFIED'});});
