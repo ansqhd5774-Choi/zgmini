@@ -216,3 +216,10 @@
 .zg-sector-detail:not(.zg-theme-detail) .zg-sfg-rank-name{position:relative;justify-content:center;text-align:center}
 .zg-sector-detail:not(.zg-theme-detail) .zg-sfg-rank-name>i{position:absolute;left:0;top:50%;transform:translateY(-50%)}
 
+
+/* Sector-only mobile controls: reserve space in normal flow. */
+@media screen and (max-width:680px){
+ .zg-sector-detail:not(.zg-theme-detail) .zg-sfg-comparison .zg-sfg-panel-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;height:auto;min-height:24px;gap:4px;margin-bottom:4px}
+ .zg-sector-detail:not(.zg-theme-detail) .zg-sfg-comparison .zg-sfg-panel-head>.zg-sfg-rotation-row{position:static}
+ .zg-sector-detail:not(.zg-theme-detail) .zg-sfg-comparison .zg-sfg-panel-head>.zg-sfg-periods{position:static;margin-left:auto}
+}
