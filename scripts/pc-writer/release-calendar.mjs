@@ -293,7 +293,10 @@ async function collectTicSource({store,key,now,fetchImpl,countRequest,previous})
 
 async function saveFomcPrivateDiagnostic(store,key,month,now,stage,error){
  try{
-  const code=censusDiagnosticCode(error);
+  const message=typeof error?.message==='string'?error.message:'';
+  const known=new Set(['FOMC_MONTH_ATTEMPT_READBACK_FAILED','FOMC_MONTH_INPUT_READBACK_FAILED','CALENDAR_TOO_LARGE_OR_EMPTY','FED_MONTH_EVENTS_EMPTY','FED_MONTH_STORED_EVENTS_EMPTY']);
+  const generic=censusDiagnosticCode(error);
+  const code=known.has(message)?message:generic==='SOURCE_UNCLASSIFIED'?stage+'_FAILED':generic;
   await store.writeInput(key+':fomc-month-diagnostic-r1:'+month,{version:1,month,stage,code},now);
  }catch{}
 }
