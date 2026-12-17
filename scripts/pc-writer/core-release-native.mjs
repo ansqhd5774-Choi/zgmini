@@ -350,11 +350,11 @@ export function projectNativeArchiveDisposition6876(input={}){
   const outer=processes.find(p=>p.pid===consumer?.parentPid),engine=processes.find(p=>p.pid===outer?.parentPid);
   need(validProcess6876(consumer)&&outer&&engine&&
    processes.some(p=>p.pid===consumer.pid&&p.parentPid===consumer.parentPid&&p.createdAtMs===consumer.createdAtMs)&&
-   equal(consumer.executable,NODE)&&command6876(consumer.commandLine)===command6876(NODE+' '+HOME+'/archive-sidecar-r7/archive-run.mjs --quiet')&&
-   equal(outer.executable,'C:/Windows/System32/wscript.exe')&&command6876(outer.commandLine)===command6876('C:/Windows/System32/wscript.exe '+ARCHIVE_OUTER)&&
+   equalWindows6876(consumer.executable,NODE)&&command6876(consumer.commandLine)===command6876(NODE+' '+HOME+'/archive-sidecar-r7/archive-run.mjs --quiet')&&
+   equalWindows6876(outer.executable,'C:/Windows/System32/wscript.exe')&&command6876(outer.commandLine)===command6876('C:/Windows/System32/wscript.exe '+ARCHIVE_OUTER)&&
    outer.pid===proof.outerPid&&outer.createdAtMs===proof.outerCreatedAtMs&&
    engine.pid===proof.enginePid&&engine.createdAtMs===proof.engineCreatedAtMs&&taskEnginePids.includes(engine.pid)&&
-   equal(engine.executable,'C:/Windows/System32/svchost.exe')&&
+   equalWindows6876(engine.executable,'C:/Windows/System32/svchost.exe')&&
    proof.outerSha256===ARCHIVE_OUTER_SHA&&proof.innerSha256===ARCHIVE_INNER_SHA&&
    Number.isSafeInteger(proof.observedAtMs)&&proof.observedAtMs>=proof.entryCreatedAtMs&&
    Number.isSafeInteger(observedAtMs)&&observedAtMs>=consumer.createdAtMs&&
