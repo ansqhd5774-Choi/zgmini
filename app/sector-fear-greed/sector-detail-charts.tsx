@@ -2,6 +2,7 @@
 import {type CSSProperties,useEffect,useMemo,useState} from 'react';
 import marketSelectorStyles from '../fear-greed/usa/market-selector.module.css';
 import {buildSectorRotationIndexR1} from '../../lib/market-score/sector-rotation-index-r1.mjs';
+import {useSectorRotationR2} from '../../lib/market-score/use-sector-rotation-r2';
 import {CartesianGrid,Line,LineChart,ReferenceArea,ReferenceDot,ReferenceLine,ResponsiveContainer,Tooltip,XAxis,YAxis,usePlotArea,useXAxisScale,useYAxisScale} from 'recharts';
 import {SECTORS,type SectorId,type SectorSentimentPoint,type SectorSnapshotMeta} from '../../components/sector-sentiment-chart';
 import {extremaLeader,placeExtremaLabels} from '../../lib/chart-extrema.mjs';
@@ -100,13 +101,15 @@ export default function SectorDetailCharts(){
   if(!history.length)throw new Error('Unavailable');setVisible(new Set(rankedSectors(history).slice(0,1).map(sector=>sector.id)));setRows(history);setSnapshot(body);
  }).catch(()=>{if(!controller.signal.aborted)setFailed(true)});return()=>controller.abort();},[]);
  const sorted=useMemo(()=>rows?rankedSectors(rows):[],[rows]);
+ const improvedRotation=useSectorRotationR2(true);
  const rotationRows=useMemo(()=>{
+  if(improvedRotation)return improvedRotation;
   if(!rows)return [];
   const confirmedDate=snapshot?.confirmedObservationDate;
   const provisionalDate=snapshot?.phase==='PROVISIONAL'?snapshot.provisional?.date:undefined;
   const confirmedHistory=rows.filter(row=>(!confirmedDate||row.date<=confirmedDate)&&row.date!==provisionalDate);
   return buildSectorRotationIndexR1(confirmedHistory,{sectorIds:SECTORS.map(({id})=>id)});
- },[rows,snapshot]);
+ },[rows,snapshot,improvedRotation]);
  const rotationByDate=useMemo(()=>new Map(rotationRows.map(point=>[point.date,point.score] as const)),[rotationRows]);
  const latestRotation=rotationRows.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score));
  const latestRotationScore=typeof latestRotation?.score==='number'&&Number.isFinite(latestRotation.score)?latestRotation.score:null;
