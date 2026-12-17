@@ -1,0 +1,4 @@
+import fs from 'node:fs';
+const keys=['at','observedAt','updatedAt','publishedAt','status','code','coreCycleId','sourceSha','coreCheckoutSourceSha','reason','count','observationCount'];
+const pick=o=>Object.fromEntries(keys.filter(k=>['string','number','boolean'].includes(typeof o?.[k])).map(k=>[k,o[k]]));
+export function inspectReceipts(...files){return {files:files.map((p,index)=>{try{const s=fs.lstatSync(p);if(!s.isFile()||s.isSymbolicLink()||s.size>8000000)return {index,status:'SKIPPED'};const o=JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));const rows=Array.isArray(o)?o:['observations','history','entries','rows'].map(k=>o?.[k]).find(Array.isArray);return {index,modifiedAt:s.mtime.toISOString(),fields:Object.keys(o).slice(0,50),summary:pick(o),count:rows?.length??null,last:pick(rows?.at(-1))};}catch(e){return {index,status:'UNAVAILABLE',code:e.code??'PARSE_ERROR'};}}),operationalWrites:0,providerCalls:0};}
