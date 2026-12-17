@@ -50,5 +50,38 @@ test("Core-only integration does not add a new scheduler or publish branch",()=>
  assert.match(local,/dispatchEarningsRiskProvisionalR23\(\{base,here\}\)/);
  assert.match(local,/if\(lane==='core'\)/);
  assert.match(local,/researchEarningsRiskProvisionalR23/);
+ assert.match(local,/SKIPPED_NATIVE_ASYNC_AUTHORITY_PENDING/);
  assert.doesNotMatch(hook,/schtasks|createTask|publishMarket\(|DB\.prepare\(|fetch\(/);
+});
+
+test("R23 fails closed for disabled or non-PC config and preserves config bytes",()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"zgmini-r23-config-"));
+ try{
+  const base=path.join(root,"base"),here=path.join(root,"src","scripts","pc-writer"),dir=path.join(base,"earnings-risk-provisional-r23");
+  fs.mkdirSync(here,{recursive:true});fs.mkdirSync(dir,{recursive:true});
+  for(const name of ["ZGMINI_EARNINGS_R20_PROVISIONAL_SHADOW_READONLY.mjs","ZGMINI_EARNINGS_R21_OBSERVATION_LEDGER.mjs","ZGMINI_EARNINGS_R22_CHANGE_GATE.mjs"])fs.writeFileSync(path.join(dir,name),"// fixture");
+  const sha="a".repeat(40),file=path.join(base,"config.json");
+  for(const cfg of [{source:sha,enabled:false,collectionTarget:"pc"},{source:sha,enabled:true,collectionTarget:"cloud"}]){
+   const bytes=JSON.stringify(cfg);fs.writeFileSync(file,bytes);
+   assert.equal(dispatchEarningsRiskProvisionalR23({base,here,platform:"win32",gitImpl:()=>assert.fail("unexpected git"),spawnImpl:()=>assert.fail("unexpected spawn")}).status,"BLOCKED_APPROVAL_CONFIG");
+   assert.equal(fs.readFileSync(file,"utf8"),bytes);
+  }
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("R23 uses resolved pinned source and refuses authority failure (mock authority, not live Native proof)",()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"zgmini-r23-pin-"));
+ try{
+  const base=path.join(root,"base"),here=path.join(root,"src","scripts","pc-writer"),dir=path.join(base,"earnings-risk-provisional-r23");
+  fs.mkdirSync(here,{recursive:true});fs.mkdirSync(dir,{recursive:true});
+  const legacy="a".repeat(40),pinned="b".repeat(40),selected="c".repeat(40);
+  const cfg={source:legacy,coreRelease:{source:selected},enabled:true,collectionTarget:"pc"};
+  const file=path.join(base,"config.json"),bytes=JSON.stringify(cfg);fs.writeFileSync(file,bytes);
+  for(const name of ["ZGMINI_EARNINGS_R20_PROVISIONAL_SHADOW_READONLY.mjs","ZGMINI_EARNINGS_R21_OBSERVATION_LEDGER.mjs","ZGMINI_EARNINGS_R22_CHANGE_GATE.mjs"])fs.writeFileSync(path.join(dir,name),"// fixture");
+  let calls=0;
+  const args={base,here,platform:"win32",gitImpl:(_c,a)=>a[0]==="rev-parse"?pinned:"",spawnImpl:(_n,_a,o)=>{calls++;assert.equal(o.env.ZGMINI_EARNINGS_R23_SOURCE,pinned);return {pid:123};}};
+  assert.equal(dispatchEarningsRiskProvisionalR23({...args,readConfigImpl:()=>({...cfg,source:pinned})}).status,"DISPATCHED_UNVERIFIED");
+  assert.equal(dispatchEarningsRiskProvisionalR23({...args,readConfigImpl:()=>{throw Error("CORE_RELEASE_CHILD_ANCESTRY_STOP");}}).status,"DISPATCH_FAILED");
+  assert.equal(calls,1);assert.equal(fs.readFileSync(file,"utf8"),bytes);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
