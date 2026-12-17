@@ -69,7 +69,7 @@ test("R23 fails closed for disabled or non-PC config and preserves config bytes"
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 
-test("R23 uses resolved pinned source and refuses authority failure (mock authority, not live Native proof)",()=>{
+test("R23 refuses detached Native dispatch even with resolved pinned source",()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),"zgmini-r23-pin-"));
  try{
   const base=path.join(root,"base"),here=path.join(root,"src","scripts","pc-writer"),dir=path.join(base,"earnings-risk-provisional-r23");
@@ -80,8 +80,8 @@ test("R23 uses resolved pinned source and refuses authority failure (mock author
   for(const name of ["ZGMINI_EARNINGS_R20_PROVISIONAL_SHADOW_READONLY.mjs","ZGMINI_EARNINGS_R21_OBSERVATION_LEDGER.mjs","ZGMINI_EARNINGS_R22_CHANGE_GATE.mjs"])fs.writeFileSync(path.join(dir,name),"// fixture");
   let calls=0;
   const args={base,here,platform:"win32",gitImpl:(_c,a)=>a[0]==="rev-parse"?pinned:"",spawnImpl:(_n,_a,o)=>{calls++;assert.equal(o.env.ZGMINI_EARNINGS_R23_SOURCE,pinned);return {pid:123};}};
-  assert.equal(dispatchEarningsRiskProvisionalR23({...args,readConfigImpl:()=>({...cfg,source:pinned})}).status,"DISPATCHED_UNVERIFIED");
+  assert.equal(dispatchEarningsRiskProvisionalR23({...args,readConfigImpl:()=>({...cfg,source:pinned})}).status,"SKIPPED_NATIVE_ASYNC_AUTHORITY_PENDING");
   assert.equal(dispatchEarningsRiskProvisionalR23({...args,readConfigImpl:()=>{throw Error("CORE_RELEASE_CHILD_ANCESTRY_STOP");}}).status,"DISPATCH_FAILED");
-  assert.equal(calls,1);assert.equal(fs.readFileSync(file,"utf8"),bytes);
+  assert.equal(calls,0);assert.equal(fs.readFileSync(file,"utf8"),bytes);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
