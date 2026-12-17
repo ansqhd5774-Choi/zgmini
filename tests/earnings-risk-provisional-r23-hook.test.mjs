@@ -44,10 +44,11 @@ test("R23 dispatches only with exact approved runtime SHA and all three installe
   assert.equal(dirty.status,"BLOCKED_RUNTIME_SHA_DRIFT");assert.equal(calls,1);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
-test("Core-only integration does not add a new scheduler or publish branch",()=>{
+test("Core-only integration retires R23 provisional sidecar and does not add a scheduler or publish branch",()=>{
  const local=fs.readFileSync("scripts/pc-writer/local-cycle.mjs","utf8");
  const hook=fs.readFileSync("scripts/pc-writer/earnings-risk-provisional-r23-hook.mjs","utf8");
- assert.match(local,/dispatchEarningsRiskProvisionalR23\(\{base,here\}\)/);
+ assert.doesNotMatch(local,/dispatchEarningsRiskProvisionalR23/);
+ assert.match(local,/RETIRED_REALTIME_E1_R4/);
  assert.match(local,/if\(lane==='core'\)/);
  assert.match(local,/researchEarningsRiskProvisionalR23/);
  assert.doesNotMatch(hook,/schtasks|createTask|publishMarket\(|DB\.prepare\(|fetch\(/);

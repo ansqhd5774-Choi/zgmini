@@ -172,7 +172,6 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const {payload:supplyShock}=useStoredIndex<{status:string;score:number|null;scoreObservationMonth?:string}>('/api/supply-shock-detail');
  const {payload:stagflation,error:stagflationError}=useStoredIndex<{status:string;score:number|null;observationMonth?:string}>('/api/stagflation-risk-detail');
  const {payload:stagflationProvisional,error:stagflationProvisionalError}=useStoredIndex<{status:string;phase:string;score:number;methodologyVersion:string;evaluationMode:string;inputCount:number;observedAt:string;history:{observedAt:string;score:number}[]}>('/api/stagflation-risk-provisional');
- const {payload:earningsProvisional,error:earningsProvisionalError}=useStoredIndex<{status:string;phase:string;score:number;methodologyVersion:string;quarterEnd:string;universeCount:number;observedAt:string;history:{observedAt:string;score:number;observed:{epsGrowth:number};coverage:{epsGrowth:number}}[]}>('/api/earnings-risk-provisional');
 
  useEffect(()=>{
   let alive=true;
@@ -334,7 +333,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
         const diag=diagnosticKeys[index]==='inflationStability'?inflationRisk:diagnosticKeys[index]==='stagflationSafety'?(stagflationError?null:stagflation):diagnosticKeys[index]==='assetBubbleSafety'?assetBubble:diagnosticKeys[index]==='supplyShockSafety'?supplyShock:market?.diagnostics8?.[diagnosticKeys[index]];
         const confirmedScore=diag?.status==='READY'&&validPublicScore(diag.score)?diag.score:null;
         const selected=selectDashboardRiskDisplay({key:diagnosticKeys[index],confirmed:confirmedScore,
-         stagflation:stagflationProvisionalError?null:stagflationProvisional,earnings:earningsProvisionalError?null:earningsProvisional});
+         stagflation:stagflationProvisionalError?null:stagflationProvisional});
         const score=selected.score;
         return <div key={s.name} className="zg-r55-subscore" data-index={index} data-score-source={selected.provisional?"provisional":"confirmed"} title={diagnosticKeys[index]==='assetBubbleSafety'&&assetBubble?.scoreObservationQuarter?`평가 분기 ${assetBubble.scoreObservationQuarter} · 상세 페이지와 동일한 R10 저장 점수`:undefined}>
          <div className="zg-r55-subscore-head">
