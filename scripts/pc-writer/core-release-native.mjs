@@ -260,6 +260,7 @@ const command6876=s=>{
  return s.slice(end).trim()===''&&tokens.length?JSON.stringify(tokens):null;
 };
 const validProcess6876=p=>p&&Number.isSafeInteger(p.pid)&&p.pid>0&&Number.isSafeInteger(p.parentPid)&&p.parentPid>0&&Number.isSafeInteger(p.createdAtMs)&&p.createdAtMs>0;
+const equalWindows6876=(a,b)=>path.win32.resolve(a).toLowerCase()===path.win32.resolve(b).toLowerCase();
 export function projectArchiveOuterInvocation6876(input={}){
  try{
   const {processes,taskEnginePids,entryPid,leaf,leafSha256,observedAtMs}=input;
@@ -267,16 +268,16 @@ export function projectArchiveOuterInvocation6876(input={}){
    new Set(processes.map(p=>p?.pid)).size===processes.length&&processes.every(validProcess6876)&&
    Array.isArray(taskEnginePids)&&taskEnginePids.length>0&&taskEnginePids.length<=12&&
    taskEnginePids.every(p=>Number.isSafeInteger(p)&&p>0)&&Number.isSafeInteger(observedAtMs), 'ARCHIVE_INVOCATION_SNAPSHOT_INVALID');
-  need(typeof leaf==='string'&&equal(leaf,ARCHIVE_INNER+'.r38-865e799b8991.vbs')&&/^[a-f0-9]{64}$/.test(leafSha256??''),'ARCHIVE_INVOCATION_LEAF_INVALID');
+  need(typeof leaf==='string'&&equalWindows6876(leaf,ARCHIVE_INNER+'.r38-865e799b8991.vbs')&&/^[a-f0-9]{64}$/.test(leafSha256??''),'ARCHIVE_INVOCATION_LEAF_INVALID');
   const byPid=new Map(processes.map(p=>[p.pid,p]));
   const entry=byPid.get(entryPid),chain=[entry];
   for(let i=0;i<4;i++)chain.push(byPid.get(chain.at(-1)?.parentPid));
   need(chain.every(validProcess6876)&&new Set(chain.map(p=>p.pid)).size===5,'ARCHIVE_INVOCATION_CHAIN_MISSING');
   const [own,leafProcess,inner,outer,engine]=chain;
-  const script=(row,file)=>equal(row.executable,'C:/Windows/System32/wscript.exe')&&command6876(row.commandLine)===command6876('C:/Windows/System32/wscript.exe '+file);
-  need(equal(own.executable,NODE)&&command6876(own.commandLine)===command6876(NODE+' '+ENTRY+' --publish')&&
+  const script=(row,file)=>equalWindows6876(row.executable,'C:/Windows/System32/wscript.exe')&&command6876(row.commandLine)===command6876('C:/Windows/System32/wscript.exe '+file);
+  need(equalWindows6876(own.executable,NODE)&&command6876(own.commandLine)===command6876(NODE+' '+ENTRY+' --publish')&&
    script(leafProcess,leaf)&&script(inner,ARCHIVE_INNER)&&script(outer,ARCHIVE_OUTER)&&
-   equal(engine.executable,'C:/Windows/System32/svchost.exe')&&taskEnginePids.includes(engine.pid), 'ARCHIVE_INVOCATION_ORIGIN_MISMATCH');
+   equalWindows6876(engine.executable,'C:/Windows/System32/svchost.exe')&&taskEnginePids.includes(engine.pid), 'ARCHIVE_INVOCATION_ORIGIN_MISMATCH');
   need(chain.every((p,i)=>p.createdAtMs<=observedAtMs&&(i===0||p.createdAtMs<=chain[i-1].createdAtMs)), 'ARCHIVE_INVOCATION_PROCESS_REUSED');
   return Object.freeze({schema:'ZGMINI_ARCHIVE_OUTER_INVOCATION_V1',status:'VERIFIED',
    entryPid:own.pid,entryCreatedAtMs:own.createdAtMs,outerPid:outer.pid,outerCreatedAtMs:outer.createdAtMs,
