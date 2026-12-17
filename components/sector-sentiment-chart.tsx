@@ -4,6 +4,7 @@ import {useCallback,useEffect,useRef,useState,useSyncExternalStore,type CSSPrope
 import {useStoredIndex} from './use-stored-index';
 import marketSelectorStyles from '../app/fear-greed/usa/market-selector.module.css';
 import {buildSectorRotationIndexR1,mergeSectorRotationScoresByDate} from '../lib/market-score/sector-rotation-index-r1.mjs';
+import {useSectorRotationR2} from '../lib/market-score/use-sector-rotation-r2';
 import {ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
 import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
@@ -115,9 +116,10 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
   if(confirmedDate&&row.date>confirmedDate)return false;
   return row.provisional!==true&&row.date!==provisionalDate;
  });
- const rotationRows=autoStored&&payload?.status==='READY'
+ const improvedRotation=useSectorRotationR2(autoStored&&!themePicker);
+ const rotationRows=improvedRotation??(autoStored&&payload?.status==='READY'
   ?buildSectorRotationIndexR1(rotationHistory,{sectorIds:SECTORS.map(({id})=>id)})
-  :[];
+  :[]);
  const latestRotation=rotationRows.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score));
  const latestRotationScore=typeof latestRotation?.score==='number'&&Number.isFinite(latestRotation.score)?latestRotation.score:null;
  const rotationEnabled=autoStored&&!themePicker;
