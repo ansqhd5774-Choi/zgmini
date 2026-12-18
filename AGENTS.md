@@ -1,3 +1,7 @@
+## ZGMINI 기술 사전 및 공통 스킬 라이브러리 (#6869)
+
+[기술 사전 빠른 열람표](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/skills/SKILL_INDEX.md) · [마스터 색인](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/skills/SKILL_INDEX.json). 새 스크립트·조회기 작성 전 적합한 기존 기술을 최대 1회 확인하고 검증 범위·현행 호환성·권한을 지켜 재사용한다. 적합한 기술이 없거나 조회할 수 없으면 기존 허용 경로로 본업을 계속한다. 후보 및 DESIGN_ONLY 자동 실행, 과거 요청 재실행, 새 승인 Gate는 금지한다. 정상 사용에 별도 실적 등록·보고·모니터링을 요구하지 않으며 실제 결함이나 개선 필요 사항만 별도 이슈로 접수한다.
+
 ## Cline 위임·검수 기준 — R3 · 2026-12-09
 
 Cline 지시문 작성자는 실제 증거·정확한 좌표·과거 정상 diff·보호 조건의 목적·허용/거부 회귀 테스트를 먼저 정한다. 기존 PR은 같은 브랜치에서 보완하고 코드·CI와 운영 완료를 구분한다. 무관한 Task 추가나 정확히 7개라는 과거 문구를 전역 Gate로 사용하지 않는다. [위임·검수 정본](docs/CLINE_OPERATOR_PROMPT_GUIDELINES_R1.md)과 [전역 규칙 정본](docs/CLINE_GLOBAL_RULES.md)을 따른다. 사용자가 끝까지 위임한 복구는 기존 공식 경로의 병합·운영 설치·실제 게시·공개 결과 확인까지 이어간다. DRY_RUN·병합·HTTP 200을 전체 완료로 확대하지 않으며 작업자 이름에 따른 강제 인계를 만들지 않는다. 진행 중 작업의 범위나 사용자 수정을 바꾸지 않는다.
