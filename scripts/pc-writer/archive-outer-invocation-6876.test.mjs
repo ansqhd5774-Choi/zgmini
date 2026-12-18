@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
+import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {projectArchiveOuterInvocation6876,projectArchiveRequiredEffects6876,projectNativeArchiveDisposition6876} from './core-release-native.mjs';
 import {localDatabase} from './local-db.mjs';
@@ -69,20 +71,56 @@ test('malformed input never throws or grants authority',()=>{
   assert.equal(Object.hasOwn(result,'effectAuthorized'),false);
  }
 });
+const hashCompletion=c=>createHash('sha256').update(JSON.stringify(c)).digest('hex');
+function sealCompletion(x){
+ x.completedSha256=hashCompletion(x.completed);
+ x.launchReceipt.archiveRequiredEffects.coreCompletionSha256=x.completedSha256;
+ return x;
+}
 function disposition(){
  const x=input(),proof={...projectArchiveOuterInvocation6876(x)};
  const source='a'.repeat(40),runId='11111111-1111-4111-8111-111111111111',cycle='22222222-2222-4222-8222-222222222222';
  const consumer={pid:60,parentPid:20,createdAtMs:12000,executable:'E:/ZGmini/runtime/node.exe',commandLine:`"E:/ZGmini/runtime/node.exe" "${base}/archive-sidecar-r7/archive-run.mjs" --quiet`};
  const writer={coreCycleId:cycle,source,status:'VERIFIED',mode:'PUBLISH'};
  const effects={...writer,cnnCurrentPublication:{status:'VERIFIED'},cnnObservedArchive:{status:'VERIFIED'},compositeObserved:{status:'UNCHANGED'},compositeObservedPublication:{status:'VERIFIED'}};
- return {launchReceipt:{status:'CHILD_EXIT_OBSERVED',exitCode:0,source,runId,archiveOuterInvocation:proof,archiveRequiredEffects:effects},
+ return sealCompletion({launchReceipt:{status:'CHILD_EXIT_OBSERVED',exitCode:0,source,runId,archiveOuterInvocation:proof,archiveRequiredEffects:effects},
   completed:{lane:'core',status:'COMPLETE',publicationExit:0,coreProcessPid:55,coreParentPid:50,coreNodeCreatedAtMs:10001,
    coreCheckoutSourceSha:source,coreCycleId:cycle,coreOriginEvidence:'TASK_ENGINE_WMI_CAPTURED_AT_START',coreOriginCode:'CORE_TASK_ENGINE_CAPTURED_AT_START',
    coreReleaseExecution:{schema:'ZGMINI_CORE_RELEASE_EXECUTION_V1',pid:55,createdAtMs:10001,launcherPid:50,launcherCreatedAtMs:9000,runId,nativeOriginVerified:true,coreRelease:{source}},
    coreResultLineage:{status:'VERIFIED',coreCycleId:cycle,writer}},
   writer:effects,
-  consumer,processes:[...x.processes.slice(3),consumer],taskEnginePids:[20],observedAtMs:13000};
+  consumer,processes:[...x.processes.slice(3),consumer],taskEnginePids:[20],observedAtMs:13000});
 }
+test('actual WMI second precision is compatible with the exact pinned Native process creation',()=>{
+ const code=fs.readFileSync(new URL('./core-origin-wmi.mjs',import.meta.url),'utf8');
+ const fn=/function parsedTime\(raw\)\{[\s\S]+?\n \}/.exec(code);assert.ok(fn);
+ const parse=vm.runInNewContext('('+fn[0]+')',{Date,String,Number});
+ assert.equal(parse('20261218192006.474639+540'),1797589206000);
+ const x=disposition();x.completed.coreNodeCreatedAtMs=Math.floor(x.completed.coreReleaseExecution.createdAtMs/1000)*1000;
+ sealCompletion(x);
+ assert.equal(projectNativeArchiveDisposition6876(x).status,'RETIRED_NATIVE_DUPLICATE');
+});
+for(const value of [9000,11000,10002,10000.5,null,NaN])test(`origin creation is not an arbitrary tolerance window: ${value}`,()=>{
+ const x=disposition();x.completed.coreNodeCreatedAtMs=value;sealCompletion(x);
+ assert.equal(projectNativeArchiveDisposition6876(x).code,'ARCHIVE_NATIVE_COMPLETION_NOT_VERIFIED');
+});
+test('same-second Native pin mutation after parent capture is rejected by exact completed-byte binding',()=>{
+ const x=disposition();x.completed.coreNodeCreatedAtMs=10000;sealCompletion(x);
+ x.completed.coreReleaseExecution.createdAtMs++;
+ x.completedSha256=hashCompletion(x.completed);
+ assert.equal(projectNativeArchiveDisposition6876(x).code,'ARCHIVE_CORE_RECEIPT_CHANGED');
+});
+test('missing, mismatched or rewritten raw completion bytes never gain retirement',()=>{
+ for(const value of [undefined,null,'e'.repeat(64),createHash('sha256').update(JSON.stringify(disposition().completed)+'\n').digest('hex')]){
+  const x=disposition();x.completedSha256=value;
+  assert.equal(projectNativeArchiveDisposition6876(x).code,'ARCHIVE_CORE_RECEIPT_CHANGED');
+ }
+});
+test('closed diagnostic code preserves the real failed predicate and never returns raw errors',()=>{
+ const x=disposition();x.launchReceipt.exitCode=1;
+ assert.equal(projectNativeArchiveDisposition6876(x).code,'ARCHIVE_NATIVE_LAUNCH_NOT_VERIFIED');
+ assert.equal(projectNativeArchiveDisposition6876({completed:{coreReleaseExecution:{}},get launchReceipt(){throw Error('PRIVATE_VALUE');}}).code,'ARCHIVE_NATIVE_INVOCATION_UNVERIFIED');
+});
 test('Native disposition joins exact live outer process, launcher, Core and feature publication',()=>{
  const x=disposition(),a=projectNativeArchiveDisposition6876(x);
  assert.equal(a.status,'RETIRED_NATIVE_DUPLICATE');assert.equal(a.coreCycleId,x.completed.coreCycleId);
@@ -104,14 +142,14 @@ test('actual SQLite Composite append and unchanged results survive receipt proje
  for(const expected of ['LOCAL_STORED','UNCHANGED']){
   const actual=await appendCompositeObservedFromCurrent(db,now);assert.equal(actual.status,expected);
   const x=disposition(),w={...x.writer,compositeObserved:actual};
-  x.launchReceipt.archiveRequiredEffects=projectArchiveRequiredEffects6876(w,w.source,w.coreCycleId);
+  x.launchReceipt.archiveRequiredEffects=projectArchiveRequiredEffects6876(w,w.source,w.coreCycleId,x.completedSha256);
   assert.equal(x.launchReceipt.archiveRequiredEffects.compositeObserved.status,expected);
   assert.equal(projectNativeArchiveDisposition6876(x).status,'RETIRED_NATIVE_DUPLICATE');
  }
 });
 for(const status of ['STORED','FAILED','PARTIAL','PENDING',undefined])test(`unknown Composite status remains blocked: ${status}`,()=>{
  const x=disposition(),w={...x.writer,compositeObserved:{status}};
- x.launchReceipt.archiveRequiredEffects=projectArchiveRequiredEffects6876(w,w.source,w.coreCycleId);
+ x.launchReceipt.archiveRequiredEffects=projectArchiveRequiredEffects6876(w,w.source,w.coreCycleId,x.completedSha256);
  assert.equal(x.launchReceipt.archiveRequiredEffects.compositeObserved.status,'UNVERIFIED');
  assert.equal(projectNativeArchiveDisposition6876(x).status,'BLOCKED');
  x.launchReceipt.archiveRequiredEffects.compositeObserved.status=status;
@@ -153,6 +191,7 @@ for(const [name,mutate] of [
  });
 test('unrelated business gaps do not become a global retirement gate',()=>{
  const x=disposition();x.completed.status='COMPLETE_WITH_COLLECTION_GAPS';x.completed.coreResultLineage.allBusinessDataVerified=false;
+ sealCompletion(x);
  assert.equal(projectNativeArchiveDisposition6876(x).status,'RETIRED_NATIVE_DUPLICATE');
 });
 test('another lane overwriting shared Writer last-run does not overwrite the attested feature summary',()=>{

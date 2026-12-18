@@ -303,11 +303,12 @@ export function captureArchiveOuterInvocation6876(binding){
   return projectArchiveOuterInvocation6876({...snapshot,entryPid:process.pid,leaf:binding.leaf,leafSha256:binding.afterSha256});
  }catch{return Object.freeze({schema:'ZGMINI_ARCHIVE_OUTER_INVOCATION_V1',status:'UNVERIFIED',code:'ARCHIVE_OUTER_INVOCATION_UNVERIFIED'});}
 }
-export function projectArchiveRequiredEffects6876(w,source,coreCycleId){
+export function projectArchiveRequiredEffects6876(w,source,coreCycleId,coreCompletionSha256){
  // These are the existing producer's closed success enums, including the
  // readback-verified append result. Do not accept an invented STORED status.
  const enumStatus=(value,allowed)=>allowed.includes(value)?value:'UNVERIFIED';
- return {source,coreCycleId,status:enumStatus(w?.status,['VERIFIED']),mode:enumStatus(w?.mode,['PUBLISH']),
+ return {source,coreCycleId,coreCompletionSha256:CORE_SHA256.test(coreCompletionSha256??'')?coreCompletionSha256:null,
+  status:enumStatus(w?.status,['VERIFIED']),mode:enumStatus(w?.mode,['PUBLISH']),
   cnnCurrentPublication:{status:enumStatus(w?.cnnCurrentPublication?.status,['VERIFIED'])},
   cnnObservedArchive:{status:enumStatus(w?.cnnObservedArchive?.status,['VERIFIED'])},
   compositeObserved:{status:enumStatus(w?.compositeObserved?.status,['LOCAL_STORED','UNCHANGED'])},
@@ -320,7 +321,7 @@ function captureArchiveRequiredEffects6876(source,runId){
   const [c,w]=bytes.map(b=>JSON.parse(b));
   need(c.coreReleaseExecution?.runId===runId&&c.coreCheckoutSourceSha===source&&w.source===source&&w.coreCycleId===c.coreCycleId&&
    names.every((name,i)=>fs.readFileSync(fixedFile(HOME+'/'+name,HOME)).equals(bytes[i])),'ARCHIVE_EFFECT_CYCLE_MISMATCH');
-  return projectArchiveRequiredEffects6876(w,source,c.coreCycleId);
+  return projectArchiveRequiredEffects6876(w,source,c.coreCycleId,digest(bytes[0]));
  }catch{return null;}
 }
 /** Read-only decision for the existing outer VBS's Archive child. No selector
@@ -328,19 +329,36 @@ function captureArchiveRequiredEffects6876(source,runId){
  * completed Core cycle and live consumer must all join the same outer process.
  * Repeating this decision has no data effect, so no consumed-file GC is needed.
  */
+const ARCHIVE_FAILURE_CODES6876=new Set([
+ 'ARCHIVE_NATIVE_LAUNCH_NOT_VERIFIED','ARCHIVE_CORE_RECEIPT_CHANGED','ARCHIVE_NATIVE_COMPLETION_NOT_VERIFIED',
+ 'ARCHIVE_NATIVE_PUBLICATION_LINEAGE_MISMATCH','ARCHIVE_REQUIRED_NATIVE_EFFECT_UNVERIFIED',
+ 'ARCHIVE_CONSUMER_SNAPSHOT_INVALID','ARCHIVE_OUTER_INVOCATION_MISMATCH',
+ 'ARCHIVE_FIXED_CONSUMER_REQUIRED','ARCHIVE_RECEIPT_SIZE_STOP','ARCHIVE_RUNTIME_BINDING_CHANGED','ARCHIVE_RECEIPT_CHANGED',
+]);
+function archiveFailure6876(error){
+ return Object.freeze({status:'BLOCKED',code:ARCHIVE_FAILURE_CODES6876.has(error?.message)?error.message:'ARCHIVE_NATIVE_INVOCATION_UNVERIFIED'});
+}
 export function projectNativeArchiveDisposition6876(input={}){
  const fail=code=>Object.freeze({status:'BLOCKED',code});
  try{
-  const {launchReceipt:launch,completed:c,consumer,processes,taskEnginePids,observedAtMs}=input;
+  const {launchReceipt:launch,completed:c,completedSha256,consumer,processes,taskEnginePids,observedAtMs}=input;
   const w=launch?.archiveRequiredEffects;
   const proof=launch?.archiveOuterInvocation,exec=c?.coreReleaseExecution,source=exec?.coreRelease?.source;
   if(!exec)return fail('ARCHIVE_NATIVE_EXECUTION_NOT_PROVEN');
   need(proof?.schema==='ZGMINI_ARCHIVE_OUTER_INVOCATION_V1'&&proof.status==='VERIFIED'&&
    launch.status==='CHILD_EXIT_OBSERVED'&&launch.exitCode===0&&launch.source===source&&launch.runId===exec.runId&&
    /^[a-f0-9]{40}$/.test(source??'')&&/^[a-f0-9-]{36}$/.test(exec.runId??''),'ARCHIVE_NATIVE_LAUNCH_NOT_VERIFIED');
+  // Parent captured the exact completed bytes before optional post-Core work.
+  // The legacy WMI origin producer truncates subseconds, while the Native pin
+  // retains milliseconds. Accept those two representations of the same birth;
+  // never replace the exact Native identity or admit an arbitrary time window.
+  need(CORE_SHA256.test(completedSha256??'')&&w?.coreCompletionSha256===completedSha256,'ARCHIVE_CORE_RECEIPT_CHANGED');
+  const originAt=c.coreNodeCreatedAtMs,pinAt=exec.createdAtMs;
+  const sameCreation=Number.isSafeInteger(originAt)&&Number.isSafeInteger(pinAt)&&originAt>0&&pinAt>0&&
+   (originAt===pinAt||originAt===Math.floor(pinAt/1000)*1000);
   need(exec.schema==='ZGMINI_CORE_RELEASE_EXECUTION_V1'&&exec.nativeOriginVerified===true&&
    exec.launcherPid===proof.entryPid&&exec.launcherCreatedAtMs===proof.entryCreatedAtMs&&
-   c.coreProcessPid===exec.pid&&c.coreParentPid===exec.launcherPid&&c.coreNodeCreatedAtMs===exec.createdAtMs&&
+   c.coreProcessPid===exec.pid&&c.coreParentPid===exec.launcherPid&&sameCreation&&
    c.coreCheckoutSourceSha===source&&c.lane==='core'&&['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS'].includes(c.status)&&
    c.publicationExit===0&&c.coreOriginEvidence==='TASK_ENGINE_WMI_CAPTURED_AT_START'&&
    c.coreOriginCode==='CORE_TASK_ENGINE_CAPTURED_AT_START','ARCHIVE_NATIVE_COMPLETION_NOT_VERIFIED');
@@ -369,7 +387,7 @@ export function projectNativeArchiveDisposition6876(input={}){
    'ARCHIVE_OUTER_INVOCATION_MISMATCH');
   return Object.freeze({status:'RETIRED_NATIVE_DUPLICATE',source,runId:exec.runId,coreCycleId:cycle,
    checkedHistoryProduction:'NOT_PRODUCED',historicalDataPreserved:true,providerCalls:0,databaseWrites:0,d1Writes:0});
- }catch{return fail('ARCHIVE_NATIVE_INVOCATION_UNVERIFIED');}
+ }catch(error){return archiveFailure6876(error);}
 }
 export function readNativeArchiveDisposition6876(){
  try{
@@ -389,10 +407,10 @@ export function readNativeArchiveDisposition6876(){
    hashFile(fixedFile(actual.launcherBinding.leaf,HOME))===actual.launcherBinding.afterSha256&&
    launchReceipt.archiveOuterInvocation?.leafSha256===actual.launcherBinding.afterSha256,'ARCHIVE_RUNTIME_BINDING_CHANGED');
   const snapshot=readArchiveWindowsSnapshot6876(),consumer=snapshot.processes?.find(p=>p.pid===process.pid);
-  const decision=projectNativeArchiveDisposition6876({launchReceipt,completed,consumer,...snapshot});
+  const decision=projectNativeArchiveDisposition6876({launchReceipt,completed,completedSha256:digest(bytes[1]),consumer,...snapshot});
   need(names.every((name,i)=>fs.readFileSync(fixedFile(HOME+'/'+name,HOME)).equals(bytes[i])),'ARCHIVE_RECEIPT_CHANGED');
   return decision;
- }catch{return {status:'BLOCKED',code:'ARCHIVE_NATIVE_INVOCATION_UNVERIFIED'};}
+ }catch(error){return archiveFailure6876(error);}
 }
 export async function runNativeCoreEntry(){
  need(process.platform==='win32'&&equal(self,ENTRY)&&equal(process.execPath,NODE)&&process.argv.slice(2).join(' ')==='--publish','CORE_RELEASE_FIXED_ENTRY_STOP');
