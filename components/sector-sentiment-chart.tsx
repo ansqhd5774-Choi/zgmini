@@ -6,7 +6,7 @@ import marketSelectorStyles from '../app/fear-greed/usa/market-selector.module.c
 import {buildSectorRotationIndexR1,mergeSectorRotationScoresByDate} from '../lib/market-score/sector-rotation-index-r1.mjs';
 import {useSectorRotationR2} from '../lib/market-score/use-sector-rotation-r2';
 import {ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
-import {Line,LineChart,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot} from 'recharts';
+import {Bar,ComposedChart,Line,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import ChartExtremumPoint from './chart-extremum-point';
 import ChartInspectionObserver,{type ChartInspectionHandler,type ChartInspectionStore} from './chart-inspection-observer';
@@ -232,7 +232,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
    ]}/></div>}
    {!rows.length&&<ChartAxisLabels ticks={[0,25,50,75,100]} top={2.15} bottom={97.85} left={4.67}/>}
    {!rows.length?<svg className="zg-chart-empty-svg" width="100%" height="100%" viewBox="0 0 600 280" preserveAspectRatio="none" role="img" aria-label={`${title} 차트, 0부터 100점 축`}><rect x="36" y="6" width="552" height="268" fill="#071a27"/>{[0,25,50,75,100].map(value=>{const y=274-value*2.68;return <g key={value}><line x1="36" x2="588" y1={y} y2={y} stroke={value===50?'#64748b':'#25465a'} strokeDasharray="3 5"/><text x="28" y={y+4} textAnchor="end" fontSize="11" fill="#9db0c2">{value}</text></g>})}</svg>:<ResponsiveContainer width="100%" height="100%">
-    <LineChart data={chartRows} margin={plotMargin}>
+    <ComposedChart data={chartRows} margin={plotMargin} barCategoryGap="10%">
      <CartesianGrid vertical={false} stroke="#25465a" strokeDasharray="3 5"/>
      <XAxis dataKey={calendarMode?'calendarTimestamp':'date'} type={calendarMode?'number':'category'} scale={calendarMode?'time':undefined} domain={calendarMode?calendarTimeAxis.domain:undefined} ticks={calendarMode?calendarTimeAxis.ticks:undefined} allowDataOverflow={calendarMode} stroke={embeddedMarket?undefined:"#9db0c2"} fontSize={embeddedMarket?9:11} {...(embeddedMarket?{tick:dateAxis?<MarketHoverAxisTick {...hoverAxisProps} formatTick={date=>calendarMode?calendarTimeAxis.labels.get(Number(date))??'':date.slice(5)}/>: {fill:"var(--zg-text-meta,#a8bcd0)",fontSize:9},tickMargin:5}:dateAxis?{tick:<MarketHoverAxisTick {...hoverAxisProps} formatTick={date=>calendarMode?calendarTimeAxis.labels.get(Number(date))??'':date.slice(5)} fontSize={11} fill="#9db0c2"/>,tickMargin:5}:{})} axisLine={false} tickLine={false} tickFormatter={date=>calendarMode?calendarTimeAxis.labels.get(Number(date))??'':String(date).slice(5)} minTickGap={36}/>
      <YAxis orientation={mobileAxisRight?"right":"left"} domain={[0,100]} ticks={[0,25,50,75,100]} interval={0} axisLine={false} tickLine={false} stroke={embeddedMarket?undefined:"#9db0c2"} fontSize={embeddedMarket?9:11} {...(embeddedMarket?{tick:{fill:"var(--zg-text-meta,#a8bcd0)",fontSize:9}}:{tickMargin:5})} width={axisWidth}/>
@@ -243,16 +243,16 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
         {!dateAxis&&date!==null&&payload?.length?<SectorTooltipCard date={String(label)} entries={uniqueChartTooltipEntries(payload).flatMap(entry=>{const score=Number(entry.value);return Number.isFinite(score)&&score>=0&&score<=100?[{id:String(entry.dataKey),name:String(entry.name),color:String(entry.color??'#94a3b8'),score}]:[]})}/>:null}</>;
       }}/>
      {dateAxis&&<MarketHoverAxisDate {...hoverAxisProps}/>}
+     {rotationEnabled&&<Bar key="sector-rotation-index-r1" dataKey="rotationScore" name="순환매" fill="#f5d34f" fillOpacity={0.22} stroke="none" hide={!rotationVisible||latestRotationScore===null} isAnimationActive={false}/>}
      {series.map(sector=>hasProvisional?[
       <Line key={sector.id+'-solid'} dataKey={sector.id+'__solid'} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>,
       <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={sector.name} stroke={sector.color} strokeDasharray="4 5" hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>
      ]:<Line key={sector.id} dataKey={sector.id} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={embeddedMarket&&!calendarMode} isAnimationActive={false}/>)}
-     {rotationEnabled&&<Line key="sector-rotation-index-r1" dataKey="rotationScore" name="순환매" stroke="#f5d34f" hide={!rotationVisible||latestRotationScore===null} strokeWidth={2.5} dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>}
      {!calendarMode&&extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={point.date} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={visibleRows.map(p=>({x:p.date,value:typeof p[shownSeries[0].id]==='number'?Number(p[shownSeries[0].id]):null}))} count={visibleRows.length} color={shownSeries[0].color}/>}/>)}
      {calendarMode&&shownSeries.flatMap(item=>(calendarRetentionBySeries?.[item.id]??[]).map((segment,i)=><ReferenceLine key={'etf-retained-'+item.id+'-'+i} segment={[{x:Date.parse(segment.from.date),y:segment.from.score},{x:Date.parse(segment.to.date),y:segment.to.score}]} stroke={item.color} strokeWidth={2} strokeDasharray={segment.kind==='VERIFIED_HOLD'?undefined:'4 5'} ifOverflow="hidden"/>))}
      {heldRow&&<ReferenceLine x={calendarMode?Date.parse(heldRow.date):heldRow.date} stroke="#cbd5e1" strokeDasharray="3 3"/>}
      {heldRow&&shownSeries.map(s=>typeof heldRow[s.id]==='number'?<ReferenceDot key={'held-'+s.id} x={calendarMode?Date.parse(heldRow.date):heldRow.date} y={Number(heldRow[s.id])} r={4} fill={s.color} stroke="#fff" ifOverflow="visible"/>:null)}
-    </LineChart>
+    </ComposedChart>
    </ResponsiveContainer>}
   </div>;
  if(embeddedDays!==undefined)return plot;
@@ -260,7 +260,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   <div className="zg-sector-chart-heading">
    <h2>{draggable?<Sparkles size={18} aria-hidden="true"/>:<Layers3 size={18} aria-hidden="true"/>}{showDashboardThemeScores?<a href="/theme-fear-greed/">{title}</a>:autoStored&&linkToDetail?<a href="/sector-fear-greed/">{title}</a>:title}</h2>
    {rotationEnabled&&<div className={`${marketSelectorStyles.row} zg-sector-rotation-row`}>
-    <button type="button" className={`${marketSelectorStyles.tab} zg-sector-rotation-tab`} aria-pressed={rotationVisible} aria-label={`순환매 ${latestRotationScore===null?'점수 없음':latestRotationScore.toFixed(1)}점 차트 선 ${rotationVisible?'표시':'숨김'}`} disabled={latestRotationScore===null} onClick={()=>setRotationVisible(value=>!value)}>
+    <button type="button" className={`${marketSelectorStyles.tab} zg-sector-rotation-tab`} aria-pressed={rotationVisible} aria-label={`순환매 ${latestRotationScore===null?'점수 없음':latestRotationScore.toFixed(1)}점 배경 막대 ${rotationVisible?'표시':'숨김'}`} disabled={latestRotationScore===null} onClick={()=>setRotationVisible(value=>!value)}>
      <span className={marketSelectorStyles.dot} aria-hidden="true" style={{'--market-dot':'#fbbf24'} as CSSProperties}/>
      <span className={marketSelectorStyles.label}><span data-market-label>순환매</span><span className={marketSelectorStyles.score} data-market-score><span>{latestRotationScore===null?'—':latestRotationScore.toFixed(1)}</span></span></span>
     </button>
