@@ -2,8 +2,9 @@
 import {type CSSProperties,useEffect,useMemo,useState} from 'react';
 import marketSelectorStyles from '../fear-greed/usa/market-selector.module.css';
 import {buildSectorRotationIndexR1} from '../../lib/market-score/sector-rotation-index-r1.mjs';
+import {rotationColorsByDate} from '../../lib/market-score/sector-rotation-colors.mjs';
 import {useSectorRotationR2} from '../../lib/market-score/use-sector-rotation-r2';
-import {Bar,ComposedChart,CartesianGrid,Line,LineChart,ReferenceArea,ReferenceDot,ReferenceLine,ResponsiveContainer,Tooltip,XAxis,YAxis,usePlotArea,useXAxisScale,useYAxisScale} from 'recharts';
+import {Bar,Cell,ComposedChart,CartesianGrid,Line,LineChart,ReferenceArea,ReferenceDot,ReferenceLine,ResponsiveContainer,Tooltip,XAxis,YAxis,usePlotArea,useXAxisScale,useYAxisScale} from 'recharts';
 import {SECTORS,type SectorId,type SectorSentimentPoint,type SectorSnapshotMeta} from '../../components/sector-sentiment-chart';
 import {extremaLeader,placeExtremaLabels} from '../../lib/chart-extrema.mjs';
 
@@ -111,6 +112,7 @@ export default function SectorDetailCharts(){
   return buildSectorRotationIndexR1(confirmedHistory,{sectorIds:SECTORS.map(({id})=>id)});
  },[rows,snapshot,improvedRotation]);
  const rotationByDate=useMemo(()=>new Map(rotationRows.map(point=>[point.date,point.score] as const)),[rotationRows]);
+ const rotationColors=rotationColorsByDate(rotationRows);
  const latestRotation=rotationRows.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score));
  const latestRotationScore=typeof latestRotation?.score==='number'&&Number.isFinite(latestRotation.score)?latestRotation.score:null;
  if(!rows)return <p className="zg-sfg-state" role="status">{failed?'저장 데이터를 불러오지 못했습니다. 잠시 후 다시 방문해 주세요.':'저장 데이터를 불러오는 중입니다.'}</p>;
@@ -158,7 +160,7 @@ export default function SectorDetailCharts(){
      <Zones/><CartesianGrid stroke="#23485b" strokeDasharray="2 4" vertical={true}/>
      <XAxis dataKey="date" stroke="#a9bccd" fontSize={11} axisLine={false} tickLine={false} tickFormatter={date=>String(date).slice(5)} minTickGap={42}/><YAxis domain={[0,100]} ticks={[0,25,50,75,100]} interval={0} stroke="#a9bccd" axisLine={false} tickLine={false} fontSize={11} width={34}/><ReferenceLine y={50} stroke="#92a3b0" strokeDasharray="3 4"/>
      <Tooltip active={comparisonPinned||undefined} isAnimationActive={false} wrapperStyle={{pointerEvents:'none'}} content={({active:show,payload,label})=>!show||!payload?.length?null:<div className="zg-sfg-tooltip"><strong>{String(label)}</strong>{payload.filter(item=>typeof item.value==='number').map(item=><div key={String(item.dataKey)}><span style={{color:item.color}}>{item.name}</span><b>{Number(item.value).toFixed(1)}점</b></div>)}</div>}/>
-     <Bar key="sector-rotation-overlay" dataKey="rotationScore" name="순환매" fill="#f5d34f" fillOpacity={0.22} stroke="none" hide={!rotationVisible||latestRotationScore===null} isAnimationActive={false}/>
+     <Bar key="sector-rotation-overlay" dataKey="rotationScore" name="순환매" fill="#f5d34f" fillOpacity={0.22} stroke="none" hide={!rotationVisible||latestRotationScore===null} isAnimationActive={false}>{compareRows.map(row=><Cell key={row.date} fill={rotationColors.get(row.date)??'#9ca3af'}/>)}</Bar>
      {SECTORS.map(sector=>provisional?[
       <Line key={sector.id} dataKey={sector.id+'__solid'} name={nameOf(sector.id)} stroke={COLORS[sector.id]} hide={!visible.has(sector.id)} strokeWidth={1.9} dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>,
       <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={nameOf(sector.id)} stroke={COLORS[sector.id]} hide={!visible.has(sector.id)} strokeWidth={1.9} strokeDasharray="4 4" dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>,
