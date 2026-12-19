@@ -763,3 +763,10 @@
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-shell[data-expanded] .zg-r55-card-head h3{grid-column:2;grid-row:1;justify-self:center}
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-shell[data-expanded] .zg-r55-card-head>span:last-child{grid-column:1;grid-row:1;justify-self:start;position:relative;left:0;top:0;order:0}
 }
+
+/* Narrow viewport: allocate actual width to the independent label lane. */
+@media(max-width:359px){
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-subscore,
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-shell[data-expanded] .zg-r55-card{grid-template-columns:minmax(0,34%) minmax(0,14%) minmax(0,34%) minmax(0,18%)}
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel) .zg-r55-mobile-ticks{left:calc(6px + (100% - 12px)*.48)}
+}
