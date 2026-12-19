@@ -97,7 +97,7 @@ test('chart keeps full plotting width while single-series extremes remain availa
  assert.deepEqual(geometry(false,true),geometry(false,false));
  assert.deepEqual(geometry(true,false),{margin:{top:6,right:14,bottom:4,left:0},axisWidth:28});
  assert.deepEqual(geometry(true,true),{margin:{top:10,right:6,bottom:0,left:8},axisWidth:28});
- assert.match(chart,/<LineChart[^>]*margin=\{plotMargin\}/);
+ assert.match(chart,/<ComposedChart[^>]*margin=\{plotMargin\}/);
  assert.match(chart,/<YAxis[^\n]*fontSize=\{embeddedMarket\?9:11\}[^\n]*\{tickMargin:5\}[^\n]*width=\{axisWidth\}/);
  assert.match(chart,/const extrema=shownSeries\.length===1\?/);
  assert.match(chart,/ReferenceDot key=\{'extreme-'/);
