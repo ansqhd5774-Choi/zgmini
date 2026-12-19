@@ -715,3 +715,21 @@
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-card-title-link .zg-r55-title-arrow{width:11px;height:11px;flex:none}
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-card[data-expanded="true"] .zg-r55-details{overflow:hidden}
 }
+
+/* R55 mobile alignment R2: preserve the 27px row contract. */
+.zg-r55-economic-heading{display:none}
+@media(max-width:540px){
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-component-panel{border:1px solid #17446d;border-radius:7px;background:#071a2d;color:#eef4fa;padding:0 6px;min-width:0}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-economic-heading{display:flex;align-items:center;min-height:14px;margin:0}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-economic-heading h2{margin:0;font-size:12px;line-height:14px}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-economic-heading a{display:inline-flex;align-items:center;gap:3px;color:inherit;text-decoration:none}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-economic-heading svg{width:12px;height:12px;flex:none}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-subscore-head,
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-shell[data-expanded] .zg-r55-card-head{justify-content:flex-start}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-subscore-title{justify-content:flex-start}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-subscore-title .zg-subscore-name-link[href="/stagflation-risk/"] b{white-space:nowrap;font-size:10px}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-subscore-value{position:relative;display:inline-flex;align-items:center;justify-content:center;width:100%;font-variant-numeric:tabular-nums}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-subscore-value>span{position:absolute;left:calc(50% + 12px)}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-card-number{position:relative}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-card-number .zg-r55-day-change{position:absolute;left:calc(50% + 12px)}
+}
