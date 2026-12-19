@@ -5,7 +5,7 @@ import {chromium} from 'playwright';
 // Isolated UI fixture only. No source collection, D1, PC state or Production writes.
 const base=process.env.CHAT_PREVIEW_URL??'http://127.0.0.1:5173';
 const input=[
- {observedAt:'2026-11-23T00:00:55.676Z',score:45.137344974152676,asOfDate:'2026-11-23'},
+ {observedAt:'2026-11-23T00:00:55.676Z',score:35,asOfDate:'2026-11-23'},
  {observedAt:'2026-11-23T00:37:20.887Z',score:45.137344974152676,asOfDate:'2026-11-23'},
 ];
 const modules=['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','breadth','dollarFx','commodities'];
@@ -18,6 +18,7 @@ try {
   const mobile=width<=540;
   const context=await browser.newContext({viewport:{width,height:900},locale:'ko-KR',timezoneId:'Asia/Seoul',hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
   const page=await context.newPage();
+  await page.clock.setFixedTime(new Date('2026-11-23T01:00:00Z'));
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   try {
    await page.route('https://**',route=>route.abort());
@@ -25,7 +26,7 @@ try {
     const url=new URL(route.request().url());
     const body=url.pathname==='/api/market-score'?{
      status:'SUCCESS',updatedAt:'2026-11-23T00:37:20.887Z',
-     overall:{status:'READY',score:input.at(-1).score,trend:[{label:'2026-11-22',value:45.137344974152676},{label:'2026-11-23',value:45.137344974152676}]},
+     overall:{status:'READY',score:input.at(-1).score,trend:[{label:'2026-11-21',value:35},{label:'2026-11-22',value:65},{label:'2026-11-23',value:45.137344974152676}]},
      domains:modules.map(id=>({id,status:'READY',score:50,trend:[]})),
      diagnostics8:{recessionDefense:{status:'READY',score:29},creditRiskDefense:{status:'READY',score:69},earningsRecessionDefense:{status:'READY',score:86},debtRiskSafety:{status:'READY',score:13}},
      dataQuality:{readyDomains:12,totalDomains:12,coverageWeight:1}
@@ -121,7 +122,7 @@ try {
    assert.deepEqual(await states(),Array(12).fill('false'));
    const chart=page.locator('.zg-r55-summary-mini-chart').first();
    await chart.scrollIntoViewIfNeeded();
-   await chart.locator('svg.recharts-surface .recharts-area-curve').waitFor({state:'visible',timeout:30000});
+   await chart.locator('svg.recharts-surface .recharts-area-curve').waitFor({state:'attached',timeout:30000});
    result.summaryChart=await chart.evaluate(e=>{
     const svg=e.querySelector('svg.recharts-surface'), bounds=svg.getBoundingClientRect();
     const plot=svg.querySelector('clipPath rect');
@@ -133,6 +134,7 @@ try {
    assert(Math.abs(c.plotHeight-(mobile?96:74))<=1,'summary plot height');
    assert(Math.abs(c.plotWidth-(c.width-(mobile?28:46)))<=1,'summary plot width');
    assert(c.ticks.length>=3,'axis ticks present');
+   assert(c.extrema.length>=2,'extrema labels present');
    for(const t of [...c.ticks,...c.extrema])assert(t.x>=-1&&t.y>=-1&&t.right<=c.width+1&&t.bottom<=c.height+1,'summary label clipping '+JSON.stringify(t));
    if(mobile){
     const dot=chart.locator('.recharts-reference-dot circle').last();
