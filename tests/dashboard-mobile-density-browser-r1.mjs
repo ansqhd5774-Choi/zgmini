@@ -73,6 +73,29 @@ try {
     for(const group of [alignment.risk,alignment.economic])assert(Math.max(...group)-Math.min(...group)<=1,'help alignment');
     assert.deepEqual(alignment.colors,['rgb(245, 158, 11)','rgb(34, 197, 94)','rgb(16, 185, 129)','rgb(239, 68, 68)']);
     assert.equal(alignment.border,'1px');
+    const style=await page.evaluate(()=>{
+     const rect=e=>e.getBoundingClientRect();
+     const center=e=>{const r=rect(e);return r.x+r.width/2};
+     const labels=[...document.querySelectorAll('.zg-r55-subscore-head,.zg-r55-card-head')].map(head=>{
+      const help=head.querySelector('.zg-help-trigger');
+      const label=head.querySelector('.zg-subscore-name-link,.zg-r55-card-title-link');
+      const arrow=head.querySelector('.zg-r55-subscore-info svg,.zg-r55-title-arrow');
+      const h=rect(head), l=rect(label), a=rect(arrow), i=rect(help);
+      return {helpOffset:i.x-h.x,centerError:Math.abs((l.x+Math.max(l.right,a.right))/2-(h.x+16+(h.width-16)/2)),overlap:i.right>l.x+1};
+     });
+     const arrows=[...document.querySelectorAll('.zg-r55-risk-heading-inline a svg:last-child,.zg-r55-economic-heading a svg:last-child,.zg-r55-subscore-info svg,.zg-r55-card-title-link .zg-r55-title-arrow')].map(e=>{const s=getComputedStyle(e),r=rect(e);return {stroke:s.stroke,weight:s.strokeWidth,width:r.width,height:r.height}});
+     const headings=['.zg-r55-risk-heading-inline h2','.zg-r55-economic-heading h2'].map(s=>getComputedStyle(document.querySelector(s)).fontWeight);
+     const padding=['risk-panel','component-panel'].map(id=>getComputedStyle(document.querySelector('[data-testid="'+id+'"]')).paddingTop);
+     return {labels,arrows,headings,padding};
+    });
+    result.style=style;
+    assert.equal(style.labels.length,20);
+    for(const l of style.labels){assert(Math.abs(l.helpOffset)<=2,'help left edge');assert(l.centerError<=3,'label center');assert(!l.overlap,'help label overlap')}
+    assert.equal(style.arrows.length,22);
+    for(const a of style.arrows){assert.equal(a.stroke,'rgb(250, 188, 66)');assert.equal(a.weight,'3px');assert(Math.abs(a.width-11)<=.5&&Math.abs(a.height-11)<=.5,'arrow size')}
+    assert.deepEqual(style.headings,['800','800']);
+    assert.deepEqual(style.padding,['3px','3px']);
+
     for(const row of [...geometry.riskRows,...geometry.economicRows])assert(row.height>=26&&row.height<=27.5,'row height '+row.height);
     assert(geometry.risk[0].height+geometry.economic[0].height<=580,'combined height');
     assert(geometry.economicRows.every(r=>Math.abs(r.x-geometry.economicRows[0].x)<1),'single column');
