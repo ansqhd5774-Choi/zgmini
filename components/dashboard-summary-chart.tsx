@@ -128,10 +128,10 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
    setTouchedLatestAt(distance<=24?latest.ts:null);
   }}>
   <ResponsiveContainer width="100%" height="100%" initialDimension={{width:1,height:1}}>
-   <AreaChart data={scaled.points} accessibilityLayer={false} tabIndex={-1} margin={{top:12,right:mobileAxisRight?4:18,left:mobileAxisRight?6:0,bottom:4}}>
+   <AreaChart data={scaled.points} accessibilityLayer={false} tabIndex={-1} margin={mobileAxisRight?{top:8,right:2,left:4,bottom:0}:{top:12,right:18,left:0,bottom:4}}>
     <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".6"/><stop offset="100%" stopColor={color} stopOpacity="0"/></linearGradient></defs>
-    <XAxis dataKey="ts" type="number" domain={[scaled.start,scaled.end]} ticks={axis.ticks} interval={0} tickMargin={5} tickFormatter={value=>axis.labels.get(Number(value))??''} tick={{fill:'var(--zg-text-meta,#a8bcd0)',fontSize:9}} axisLine={false} tickLine={false} height={30}/>
-    <YAxis orientation={mobileAxisRight?"right":"left"} domain={[0,100]} ticks={[0,50,100]} tick={{fill:'#a9bfd1',fontSize:9}} axisLine={false} tickLine={false} width={28}/>
+    <XAxis dataKey="ts" type="number" domain={[scaled.start,scaled.end]} ticks={axis.ticks} interval={0} tickMargin={mobileAxisRight?2:5} tickFormatter={value=>axis.labels.get(Number(value))??''} tick={{fill:'var(--zg-text-meta,#a8bcd0)',fontSize:9}} axisLine={false} tickLine={false} height={mobileAxisRight?16:30}/>
+    <YAxis orientation={mobileAxisRight?"right":"left"} domain={[0,100]} ticks={[0,50,100]} tick={{fill:'#a9bfd1',fontSize:9}} axisLine={false} tickLine={false} width={mobileAxisRight?22:28}/>
     <ReferenceArea y1={0} y2={25} fill="#8f1f2f" fillOpacity={0.055}/>
     <ReferenceArea y1={25} y2={45} fill="#f2555a" fillOpacity={0.035}/>
     <ReferenceArea y1={45} y2={55} fill="#9aa8b6" fillOpacity={0.045}/>
