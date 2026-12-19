@@ -733,3 +733,10 @@
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-card-number{position:relative}
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-card-number .zg-r55-day-change{position:absolute;left:calc(50% + 12px)}
 }
+
+@media(max-width:540px){
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel){position:relative}
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel) .zg-r55-mobile-ticks{position:absolute;top:2px;left:calc(6px + (100% - 12px)*.44);width:calc((100% - 12px)*.34);margin:0}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-heading a,
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-economic-heading a{white-space:nowrap}
+}
