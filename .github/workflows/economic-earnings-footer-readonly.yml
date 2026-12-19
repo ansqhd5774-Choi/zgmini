@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'app/economic-indicators/economic-detail.css'
+      - 'tests/dashboard-mobile-density-browser-r1.mjs'
       - 'tests/economic-earnings-footer-note-browser-r1.mjs'
       - '.github/workflows/economic-earnings-footer-readonly.yml'
   workflow_dispatch:
@@ -57,3 +58,26 @@ jobs:
           path: artifacts/economic-earnings-footer-readonly/
           if-no-files-found: error
           retention-days: 7
+      - name: Install locked application dependencies for dashboard fixture
+        if: github.event_name == 'pull_request'
+        run: npm ci
+      - name: Measure dashboard in isolated local browser
+        if: github.event_name == 'pull_request'
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > "$RUNNER_TEMP/dashboard-dev.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:5173/ -o /dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:5173/ -o /dev/null
+          node tests/dashboard-mobile-density-browser-r1.mjs
+      - name: Upload dashboard density evidence
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-mobile-density
+          path: artifacts/dashboard-mobile-density/
+          retention-days: 7
+          if-no-files-found: error

@@ -29,7 +29,7 @@ test("12 market card headings navigate natively to the approved published detail
 test("native links must not be nested in role button; global expand control and card background toggles remain",()=>{
  assert.doesNotMatch(ui,/onKeyDown=\{keyToggle\}/);
  assert.doesNotMatch(ui,/role="button"\s+aria-expanded=\{expanded\}[\s\S]*?className="zg-r55-card-head"/);
- assert.ok(ui.includes('data-expanded={expanded?"true":"false"}'));
+ assert.ok(ui.includes('data-expanded={itemExpanded?"true":"false"}'));
  assert.ok(ui.includes('if((event.target as HTMLElement).closest("a,button,[role=button]"))return;'));
  assert.ok(ui.includes('className="zg-r55-expand"'));
 });
@@ -96,14 +96,13 @@ test("actual economic card grid reserves 110px lane without 16px graph intrusion
  assert.ok(r6.includes("margin-left:0;"));
 });
 
-test("390px economic cards form a two-column, six-row layout without title-chart overlap",()=>{
- const mobile=responsive.split("/* Keep all 12 indicator cards in two mobile columns (six rows).")[1]?.split("/* EC12 R9:")[0];
- assert.ok(mobile,"mobile two-column override required");
- assert.ok(mobile.includes("@media (max-width:540px)"));
- assert.ok(mobile.includes("grid-template-columns:repeat(2,minmax(0,1fr));"));
- assert.ok(mobile.includes("grid-template-columns:82px minmax(0,1fr);"));
- assert.ok(mobile.includes(".zg-r55-card-visual{"));
- assert.ok(mobile.includes("grid-row:2;"));
+test("390px economic cards use the final mobile one-column density override",()=>{
+ const mobile=responsive.split("/* R55 mobile density:")[1]?.split("@media(min-width:541px)")[0];
+ assert.ok(mobile,"final compact mobile rules must exist");
+ assert.match(mobile,/@media\(max-width:540px\)/);
+ assert.match(mobile,/grid-template-columns:minmax\(0,1fr\);grid-auto-rows:auto;gap:0/);
+ assert.match(mobile,/grid-template-rows:27px/);
+ assert.match(mobile,/\.zg-r55-card-visual/);
 });
 
 // R9: preserve the independent desktop four-column layout.
