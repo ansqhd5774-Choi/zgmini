@@ -370,14 +370,14 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
         const riskTrend=visibleRiskHistory(riskHistories[index].payload,score,periodDays);
         return <div key={s.name} className="zg-r55-subscore" data-index={index} data-score-source={selected.provisional?"provisional":"confirmed"} title={diagnosticKeys[index]==='assetBubbleSafety'&&assetBubble?.scoreObservationQuarter?`평가 분기 ${assetBubble.scoreObservationQuarter} · 상세 페이지와 동일한 R10 저장 점수`:undefined}>
          <div className="zg-r55-subscore-head">
-          <span className="zg-r55-subscore-title"><DashboardTip label={`${s.name} 도움말`}><HelpText copy={HELP[s.name]}/></DashboardTip><a className="zg-subscore-name-link" href={s.href}><b>{s.name}</b></a></span>
+          <span className="zg-r55-subscore-title"><DashboardTip label={`${s.name} 도움말`}><HelpText copy={HELP[s.name]}/></DashboardTip><a className="zg-subscore-name-link" href={s.href}><b>{s.href==='/stagflation-risk/'?'스태그플레이션':s.name}</b></a></span>
           <span onClick={e=>e.stopPropagation()} className="zg-r55-subscore-info"><a className="zg-info" href={s.href} aria-label={`${s.name} 상세페이지 열기`} title={`${s.name} 상세페이지`}><ArrowUpRight size={18} aria-hidden="true"/></a></span>
          </div>
          <div className="zg-r55-subscore-mobile-axis"><MobileAxis score={score} label={`${s.name} 위험 점수`}/></div>
          <div className="zg-r55-subscore-mobile-trend">{riskTrend.length>=2?<CardTrend data={riskTrend} label={s.name} color={score===null?'#94a3b8':scoreColor(score)} periodDays={periodDays}/>:<span aria-label={`${s.name} 이력 부족`}>—</span>}</div>
          <div className="zg-r55-subscore-foot">
           <span className="zg-r55-subscore-meter" aria-hidden="true"><i style={{width:`${score??0}%`,background:score===null?'transparent':scoreColor(score)}}/></span>
-          <LiveScoreValue value={score===null?null:Math.round(score)} className="zg-r55-subscore-value">{score===null?'—':Math.round(score)}{diagnosticKeys[index]==='inflationStability'||selected.provisional?null:<StoredScoreDirection id={'diagnostic:'+diagnosticKeys[index]} score={score}/>}</LiveScoreValue>
+          <LiveScoreValue value={score===null?null:Math.round(score)} className="zg-r55-subscore-value" style={{color:score===null?'#94a3b8':scoreColor(score)}}>{score===null?'—':Math.round(score)}{diagnosticKeys[index]==='inflationStability'||selected.provisional?null:<StoredScoreDirection id={'diagnostic:'+diagnosticKeys[index]} score={score}/>}</LiveScoreValue>
          </div>
         </div>
        })}
@@ -387,6 +387,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
     </article>
 
     <div className="zg-r55-component-panel" data-testid="component-panel">
+     <div className="zg-r55-economic-heading"><h2><a href="/economic-indicators/"><Activity aria-hidden="true"/>12대 경제 지표<ArrowUpRight aria-hidden="true"/></a></h2></div>
      <MobileAxisTicks/>
      <div className="zg-r55-card-grid" data-testid="component-grid">
       {r55Cards.map((m,index)=>{

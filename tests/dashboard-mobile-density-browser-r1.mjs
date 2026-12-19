@@ -27,6 +27,7 @@ try {
      status:'SUCCESS',updatedAt:'2026-11-23T00:37:20.887Z',
      overall:{status:'READY',score:input.at(-1).score,trend:[{label:'2026-11-22',value:45.137344974152676},{label:'2026-11-23',value:45.137344974152676}]},
      domains:modules.map(id=>({id,status:'READY',score:50,trend:[]})),
+     diagnostics8:{recessionDefense:{status:'READY',score:29},creditRiskDefense:{status:'READY',score:69},earningsRecessionDefense:{status:'READY',score:86},debtRiskSafety:{status:'READY',score:13}},
      dataQuality:{readyDomains:12,totalDomains:12,coverageWeight:1}
     }:url.pathname==='/api/market-score/observations'?{
      status:'READY',version:'COMPOSITE_CALCULATED_SCORES_R1',period:url.searchParams.get('period'),
@@ -55,6 +56,23 @@ try {
    assert.equal(geometry.riskRows.length,8);assert.equal(geometry.economicRows.length,12);
    assert(geometry.scrollWidth<=geometry.innerWidth,'horizontal overflow');
    if(mobile){
+    const heading=panel.locator('.zg-r55-economic-heading a');
+    assert(await heading.isVisible());
+    assert.equal(await heading.getAttribute('href'),'/economic-indicators/');
+    assert.equal((await heading.innerText()).trim(),'12대 경제 지표');
+    assert.equal(await page.locator('.zg-subscore-name-link[href="/stagflation-risk/"]').innerText(),'스태그플레이션');
+    const alignment=await page.evaluate(()=>{
+     const x=e=>e.getBoundingClientRect().x;
+     const risk=[...document.querySelectorAll('.zg-r55-subscore-head .zg-help-trigger')].map(x);
+     const economic=[...document.querySelectorAll('.zg-r55-card-head .zg-help-trigger')].map(x);
+     const colors=[1,3,4,6].map(i=>getComputedStyle(document.querySelector('.zg-r55-subscore[data-index="'+i+'"] .zg-r55-subscore-value')).color);
+     return {risk,economic,colors,border:getComputedStyle(document.querySelector('[data-testid="component-panel"]')).borderTopWidth};
+    });
+    result.alignment=alignment;
+    assert.equal(alignment.risk.length,8);assert.equal(alignment.economic.length,12);
+    for(const group of [alignment.risk,alignment.economic])assert(Math.max(...group)-Math.min(...group)<=1,'help alignment');
+    assert.deepEqual(alignment.colors,['rgb(245, 158, 11)','rgb(34, 197, 94)','rgb(16, 185, 129)','rgb(239, 68, 68)']);
+    assert.equal(alignment.border,'1px');
     for(const row of [...geometry.riskRows,...geometry.economicRows])assert(row.height>=26&&row.height<=27.5,'row height '+row.height);
     assert(geometry.risk[0].height+geometry.economic[0].height<=580,'combined height');
     assert(geometry.economicRows.every(r=>Math.abs(r.x-geometry.economicRows[0].x)<1),'single column');
