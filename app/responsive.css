@@ -740,3 +740,18 @@
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-heading a,
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-economic-heading a{white-space:nowrap}
 }
+
+/* R55 mobile R3: independent help and centered label lanes. */
+@media(max-width:540px){
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel){padding-top:3px}
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel) .zg-r55-mobile-ticks{top:5px}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-subscore-head,
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-shell[data-expanded] .zg-r55-card-head{justify-content:center;justify-self:stretch;width:100%;box-sizing:border-box;padding-left:16px}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-subscore-title{justify-content:center}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-subscore-title .zg-help-trigger{position:absolute;left:0;top:0}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-shell[data-expanded] .zg-r55-card-head>span:last-child{position:absolute;left:0;right:auto;top:0;width:16px}
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-heading,.zg-r55-economic-heading) h2{font-size:12px;line-height:14px;font-weight:800}
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-heading,.zg-r55-economic-heading) a svg:last-child,
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-subscore-info .zg-info svg,
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-card-title-link .zg-r55-title-arrow{color:#fabc42;stroke:#fabc42;stroke-width:3;width:11px;height:11px;flex:none}
+}
