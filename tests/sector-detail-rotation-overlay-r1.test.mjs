@@ -17,9 +17,9 @@ test('sector detail page renders the rotation button in its existing chart heade
  assert.match(chart,/onClick=\{\(\)=>setRotationVisible\(value=>!value\)\}/);
 });
 
-test('sector detail overlay is one independent yellow line on the existing comparison plot',()=>{
+test('sector detail overlay is one independent yellow background bar series on the existing comparison plot',()=>{
  assert.match(chart,/const compareRows=periodRows\(rows,compareDays\)\.map\(\(row,index,array\)=>\(\{\.\.\.row,rotationScore:rotationByDate\.get\(row\.date\)\?\?null/);
- assert.match(chart,/<Line key="sector-rotation-overlay" dataKey="rotationScore" name="순환매" stroke="#f5d34f"/);
+ assert.match(chart,/<Bar key="sector-rotation-overlay" dataKey="rotationScore" name="순환매" fill="#f5d34f" fillOpacity=\{0\.22\}/);
  assert.match(chart,/hide=\{!rotationVisible\|\|latestRotationScore===null\}/);
  assert.match(chart,/setRotationVisible\(value=>!value\)/);
  assert.doesNotMatch(chart,/섹터 순환매/);
