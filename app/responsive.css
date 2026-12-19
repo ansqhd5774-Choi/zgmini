@@ -770,3 +770,8 @@
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-shell[data-expanded] .zg-r55-card{grid-template-columns:minmax(0,34%) minmax(0,14%) minmax(0,34%) minmax(0,18%)}
  .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel) .zg-r55-mobile-ticks{left:calc(6px + (100% - 12px)*.48)}
 }
+
+/* Align visible help glyphs while retaining the economic button hit area. */
+@media(max-width:540px){
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-shell[data-expanded] .zg-r55-card-head .zg-help-trigger svg{transform:translateX(-6px)}
+}
