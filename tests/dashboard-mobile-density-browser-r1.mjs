@@ -69,6 +69,18 @@ try {
      return {risk,economic,colors,border:getComputedStyle(document.querySelector('[data-testid="component-panel"]')).borderTopWidth};
     });
     result.alignment=alignment;
+    result.helpGeometry=await page.evaluate(()=>{
+     const snapshot=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {tag:e.tagName,className:e.getAttribute('class'),x:r.x,right:r.right,width:r.width,position:s.position,left:s.left,paddingLeft:s.paddingLeft,marginLeft:s.marginLeft,borderLeft:s.borderLeftWidth,display:s.display,transform:s.transform,gridTemplateColumns:s.gridTemplateColumns}};
+     return [...document.querySelectorAll('.zg-r55-subscore-head .zg-help-trigger,.zg-r55-card-head .zg-help-trigger')].map(e=>{
+      const ancestors=[];let p=e;while(p){ancestors.push(snapshot(p));if(p.matches('[data-testid="risk-panel"],[data-testid="component-panel"]'))break;p=p.parentElement}
+      return {panel:e.closest('[data-testid="risk-panel"]')?'risk':'economic',ancestors,icon:e.querySelector('svg')?snapshot(e.querySelector('svg')):null};
+     });
+    });
+
+    const glyphs=result.helpGeometry.map(e=>e.icon);
+    assert.equal(glyphs.length,20);
+    assert(glyphs.every(e=>e&&e.width>0),'visible help glyphs');
+    assert(Math.max(...glyphs.map(e=>e.x))-Math.min(...glyphs.map(e=>e.x))<=1,'cross-panel help SVG alignment');
     assert.equal(alignment.risk.length,8);assert.equal(alignment.economic.length,12);
     for(const group of [alignment.risk,alignment.economic])assert(Math.max(...group)-Math.min(...group)<=1,'help alignment');
     assert.deepEqual(alignment.colors,['rgb(245, 158, 11)','rgb(34, 197, 94)','rgb(16, 185, 129)','rgb(239, 68, 68)']);
