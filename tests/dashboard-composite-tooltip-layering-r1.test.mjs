@@ -16,7 +16,11 @@ test('composite and USA/Korea share the same opaque history tooltip card',()=>{
 });
 
 test('composite tooltip wrapper paints above chart stroke at desktop and mobile sizes',()=>{
- const layer=css.split('/* Composite tooltip layering parity with USA/Korea:')[1];
+ const marker='/* Composite tooltip layering parity with USA/Korea:';
+ assert.ok(css.includes(marker),'composite tooltip layering marker exists');
+ const rules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([,selector])=>selector.includes('.zg-r55-summary-mini-chart') && selector.includes('.recharts-tooltip-wrapper'));
+ assert.equal(rules.length,1,'exactly one composite tooltip wrapper rule');
+ const layer=rules[0][0];
  assert.ok(layer,'composite tooltip stacking rule exists');
  assert.match(layer,/\.zg-dashboard\[data-view="dashboard"\] \.zg-r55-summary-mini-chart \.recharts-tooltip-wrapper\{\s*z-index:5;\s*\}/);
  assert.doesNotMatch(layer,/@media|opacity:|transform:|background:/,'the shared tooltip background and card layout must not be overridden');
