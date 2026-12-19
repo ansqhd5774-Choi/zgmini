@@ -4,9 +4,10 @@ import {useCallback,useEffect,useRef,useState,useSyncExternalStore,type CSSPrope
 import {useStoredIndex} from './use-stored-index';
 import marketSelectorStyles from '../app/fear-greed/usa/market-selector.module.css';
 import {buildSectorRotationIndexR1,mergeSectorRotationScoresByDate} from '../lib/market-score/sector-rotation-index-r1.mjs';
+import {rotationColorsByDate} from '../lib/market-score/sector-rotation-colors.mjs';
 import {useSectorRotationR2} from '../lib/market-score/use-sector-rotation-r2';
 import {ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
-import {Bar,ComposedChart,Line,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot} from 'recharts';
+import {Bar,Cell,ComposedChart,Line,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import ChartExtremumPoint from './chart-extremum-point';
 import ChartInspectionObserver,{type ChartInspectionHandler,type ChartInspectionStore} from './chart-inspection-observer';
@@ -120,6 +121,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  const rotationRows=improvedRotation??(autoStored&&payload?.status==='READY'
   ?buildSectorRotationIndexR1(rotationHistory,{sectorIds:SECTORS.map(({id})=>id)})
   :[]);
+ const rotationColors=rotationColorsByDate(rotationRows);
  const latestRotation=rotationRows.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score));
  const latestRotationScore=typeof latestRotation?.score==='number'&&Number.isFinite(latestRotation.score)?latestRotation.score:null;
  const rotationEnabled=autoStored&&!themePicker;
@@ -228,7 +230,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  const plot=<div className="zg-sector-chart-plot" style={embeddedDays===undefined?undefined:{height:"100%",width:"100%"}} onPointerDownCapture={event=>{if(event.pointerType==='mouse'&&event.button!==0)return;heldPointer.current=event.pointerId;if(dateAxis)setMouseHover(false);if(event.pointerType==='mouse')event.currentTarget.setPointerCapture(event.pointerId);moveHeld(event.clientX,event.clientY,event.currentTarget);setTouchTooltip(event.pointerType!=='mouse');if(event.pointerType==='mouse')event.preventDefault()}} onPointerUpCapture={releasePlot} onPointerCancelCapture={releasePlot} onLostPointerCapture={releasePlot} onPointerLeave={reportInspection?()=>{if(heldPointer.current===null){if(dateAxis)setMouseHover(false);reportInspection(null)}}:undefined} onPointerMoveCapture={event=>{if(heldPointer.current===event.pointerId){moveHeld(event.clientX,event.clientY,event.currentTarget)}else if(event.pointerType==='mouse'){if(dateAxis){const source=(event.nativeEvent as PointerEvent&{sourceCapabilities?:{firesTouchEvents?:boolean}}).sourceCapabilities;if(source?.firesTouchEvents)return;setMouseHover(true)}setTouchTooltip(null)}}}>
    {heldRow&&!dateAxis&&<div ref={heldTooltipRef} className="zg-sector-held-tooltip" style={{left:heldPosition.x,top:heldPosition.y}}><SectorTooltipCard date={heldRow.date} entries={[
     ...shownSeries.flatMap(item=>typeof heldRow[item.id]==='number'&&Number.isFinite(heldRow[item.id])?[{id:item.id,name:item.name,color:item.color,score:Number(heldRow[item.id])}]:[]),
-    ...(rotationVisible&&typeof heldRow.rotationScore==='number'&&Number.isFinite(heldRow.rotationScore)?[{id:'rotationScore',name:'순환매',color:'#f5d34f',score:heldRow.rotationScore}]:[]),
+    ...(rotationVisible&&typeof heldRow.rotationScore==='number'&&Number.isFinite(heldRow.rotationScore)?[{id:'rotationScore',name:'순환매',color:rotationColors.get(heldRow.date)??'#9ca3af',score:heldRow.rotationScore}]:[]),
    ]}/></div>}
    {!rows.length&&<ChartAxisLabels ticks={[0,25,50,75,100]} top={2.15} bottom={97.85} left={4.67}/>}
    {!rows.length?<svg className="zg-chart-empty-svg" width="100%" height="100%" viewBox="0 0 600 280" preserveAspectRatio="none" role="img" aria-label={`${title} 차트, 0부터 100점 축`}><rect x="36" y="6" width="552" height="268" fill="#071a27"/>{[0,25,50,75,100].map(value=>{const y=274-value*2.68;return <g key={value}><line x1="36" x2="588" y1={y} y2={y} stroke={value===50?'#64748b':'#25465a'} strokeDasharray="3 5"/><text x="28" y={y+4} textAnchor="end" fontSize="11" fill="#9db0c2">{value}</text></g>})}</svg>:<ResponsiveContainer width="100%" height="100%">
@@ -243,7 +245,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
         {!dateAxis&&date!==null&&payload?.length?<SectorTooltipCard date={String(label)} entries={uniqueChartTooltipEntries(payload).flatMap(entry=>{const score=Number(entry.value);return Number.isFinite(score)&&score>=0&&score<=100?[{id:String(entry.dataKey),name:String(entry.name),color:String(entry.color??'#94a3b8'),score}]:[]})}/>:null}</>;
       }}/>
      {dateAxis&&<MarketHoverAxisDate {...hoverAxisProps}/>}
-     {rotationEnabled&&<Bar key="sector-rotation-index-r1" dataKey="rotationScore" name="순환매" fill="#f5d34f" fillOpacity={0.22} stroke="none" hide={!rotationVisible||latestRotationScore===null} isAnimationActive={false}/>}
+     {rotationEnabled&&<Bar key="sector-rotation-index-r1" dataKey="rotationScore" name="순환매" fill="#f5d34f" fillOpacity={0.22} stroke="none" hide={!rotationVisible||latestRotationScore===null} isAnimationActive={false}>{chartRows.map(row=><Cell key={row.date} fill={rotationColors.get(row.date)??'#9ca3af'}/>)}</Bar>}
      {series.map(sector=>hasProvisional?[
       <Line key={sector.id+'-solid'} dataKey={sector.id+'__solid'} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>,
       <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={sector.name} stroke={sector.color} strokeDasharray="4 5" hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>
