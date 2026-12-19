@@ -18,7 +18,11 @@ test('both charts use shared R2 hook and retain existing rotation controls',()=>
   assert.match(source,/<Cell key=\{row.date\} fill=\{rotationColors.get\(row.date\)/);
   assert.match(source,/<Bar key="sector-rotation-[^"]+" dataKey="rotationScore" name="순환매" fill="#f5d34f" fillOpacity=\{0\.22\}/);
   assert.match(source,/barCategoryGap="10%"/);
-  assert.match(source,/hide=\{!rotationVisible\|\|latestRotationScore===null\}/);
+  assert.match(source,/hide=\{latestRotationScore===null\}/);
+  assert.match(source,/transformOrigin:'bottom',transformBox:'fill-box'/);
+  assert.match(source,/rotationVisible\?'scaleY\(1\)':'scaleY\(0\)'/);
+  assert.match(source,/rotationVisible\?1500:500/);
+  assert.match(source,/prefers-reduced-motion/);
   assert.doesNotMatch(source,/<Line key="sector-rotation-/);
   const bar=source.indexOf('<Bar key="sector-rotation-');
   assert.ok(bar<source.indexOf('<Line key={sector.id',bar), "rotation bars must precede sector lines");
