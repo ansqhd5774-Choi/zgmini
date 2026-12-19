@@ -3,7 +3,7 @@ import {type CSSProperties,useEffect,useMemo,useState} from 'react';
 import marketSelectorStyles from '../fear-greed/usa/market-selector.module.css';
 import {buildSectorRotationIndexR1} from '../../lib/market-score/sector-rotation-index-r1.mjs';
 import {useSectorRotationR2} from '../../lib/market-score/use-sector-rotation-r2';
-import {CartesianGrid,Line,LineChart,ReferenceArea,ReferenceDot,ReferenceLine,ResponsiveContainer,Tooltip,XAxis,YAxis,usePlotArea,useXAxisScale,useYAxisScale} from 'recharts';
+import {Bar,ComposedChart,CartesianGrid,Line,LineChart,ReferenceArea,ReferenceDot,ReferenceLine,ResponsiveContainer,Tooltip,XAxis,YAxis,usePlotArea,useXAxisScale,useYAxisScale} from 'recharts';
 import {SECTORS,type SectorId,type SectorSentimentPoint,type SectorSnapshotMeta} from '../../components/sector-sentiment-chart';
 import {extremaLeader,placeExtremaLabels} from '../../lib/chart-extrema.mjs';
 
@@ -146,7 +146,7 @@ export default function SectorDetailCharts(){
     <div className="zg-sfg-panel-head">
      <div><h2>섹터별 1년 심리 지수 비교</h2><p>선택한 섹터의 공포·탐욕 지수를 비교합니다.</p></div>
      <div className={marketSelectorStyles.row+' zg-sfg-rotation-row'}>
-      <button type="button" className={marketSelectorStyles.tab} aria-pressed={rotationVisible} aria-label={`순환매 ${latestRotationScore===null?'점수 없음':latestRotationScore.toFixed(1)}점 차트 선 ${rotationVisible?'표시':'숨김'}`} disabled={latestRotationScore===null} onClick={()=>setRotationVisible(value=>!value)}>
+      <button type="button" className={marketSelectorStyles.tab} aria-pressed={rotationVisible} aria-label={`순환매 ${latestRotationScore===null?'점수 없음':latestRotationScore.toFixed(1)}점 배경 막대 ${rotationVisible?'표시':'숨김'}`} disabled={latestRotationScore===null} onClick={()=>setRotationVisible(value=>!value)}>
        <span className={marketSelectorStyles.dot} aria-hidden="true" style={{'--market-dot':'#f5d34f'} as CSSProperties}/>
        <span className={marketSelectorStyles.label}><span data-market-label>순환매</span><span className={marketSelectorStyles.score} data-market-score><span>{latestRotationScore===null?'—':latestRotationScore.toFixed(1)}</span></span></span>
       </button>
@@ -154,17 +154,17 @@ export default function SectorDetailCharts(){
      <PeriodButtons value={compareDays} onChange={days=>{setCompareDays(days);setComparisonPinned(false);}} items={PERIODS} label="섹터 비교 기간"/>
     </div>
     <div className="zg-sfg-legend" role="group" aria-label="비교할 섹터 선택">{SECTORS.map(sector=>{const value=latest[sector.id],current=typeof value==='number'?value:null;return <button type="button" key={sector.id} aria-pressed={visible.has(sector.id)} onClick={()=>toggle(sector.id)} style={{'--zg-mobile-order':sorted.findIndex(item=>item.id===sector.id)} as CSSProperties}><i style={{background:COLORS[sector.id]}}/><span className="zg-sfg-legend-name">{nameOf(sector.id)}</span><strong className="zg-sfg-legend-score" style={{color:scoreColor(current)}}>{current===null?'—':current.toFixed(1)}</strong></button>;})}</div>
-    <div className="zg-sfg-comparison-plot"><ResponsiveContainer width="100%" height="100%"><LineChart data={compareRows} margin={{top:8,right:10,bottom:0,left:0}} onMouseDown={()=>setComparisonPinned(true)} onMouseUp={()=>setComparisonPinned(false)} onMouseLeave={()=>setComparisonPinned(false)}>
+    <div className="zg-sfg-comparison-plot"><ResponsiveContainer width="100%" height="100%"><ComposedChart barCategoryGap="10%" data={compareRows} margin={{top:8,right:10,bottom:0,left:0}} onMouseDown={()=>setComparisonPinned(true)} onMouseUp={()=>setComparisonPinned(false)} onMouseLeave={()=>setComparisonPinned(false)}>
      <Zones/><CartesianGrid stroke="#23485b" strokeDasharray="2 4" vertical={true}/>
      <XAxis dataKey="date" stroke="#a9bccd" fontSize={11} axisLine={false} tickLine={false} tickFormatter={date=>String(date).slice(5)} minTickGap={42}/><YAxis domain={[0,100]} ticks={[0,25,50,75,100]} interval={0} stroke="#a9bccd" axisLine={false} tickLine={false} fontSize={11} width={34}/><ReferenceLine y={50} stroke="#92a3b0" strokeDasharray="3 4"/>
      <Tooltip active={comparisonPinned||undefined} isAnimationActive={false} wrapperStyle={{pointerEvents:'none'}} content={({active:show,payload,label})=>!show||!payload?.length?null:<div className="zg-sfg-tooltip"><strong>{String(label)}</strong>{payload.filter(item=>typeof item.value==='number').map(item=><div key={String(item.dataKey)}><span style={{color:item.color}}>{item.name}</span><b>{Number(item.value).toFixed(1)}점</b></div>)}</div>}/>
-     <Line key="sector-rotation-overlay" dataKey="rotationScore" name="순환매" stroke="#f5d34f" hide={!rotationVisible||latestRotationScore===null} strokeWidth={2.3} dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>
+     <Bar key="sector-rotation-overlay" dataKey="rotationScore" name="순환매" fill="#f5d34f" fillOpacity={0.22} stroke="none" hide={!rotationVisible||latestRotationScore===null} isAnimationActive={false}/>
      {SECTORS.map(sector=>provisional?[
       <Line key={sector.id} dataKey={sector.id+'__solid'} name={nameOf(sector.id)} stroke={COLORS[sector.id]} hide={!visible.has(sector.id)} strokeWidth={1.9} dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>,
       <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={nameOf(sector.id)} stroke={COLORS[sector.id]} hide={!visible.has(sector.id)} strokeWidth={1.9} strokeDasharray="4 4" dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>,
      ]:<Line key={sector.id} dataKey={sector.id} name={nameOf(sector.id)} stroke={COLORS[sector.id]} hide={!visible.has(sector.id)} strokeWidth={1.9} dot={false} activeDot={{r:3}} connectNulls={false} isAnimationActive={false}/>)}
      {soloLow&&soloHigh&&soloCurrent&&<ReferenceDot x={soloCurrent.date} y={soloCurrent.score} ifOverflow="visible" shape={<SoloChartMarkers rows={soloPoints} low={soloLow} high={soloHigh} current={soloCurrent}/>}/>}
-    </LineChart></ResponsiveContainer></div>
+    </ComposedChart></ResponsiveContainer></div>
    </section>
   </div>
   <p className="zg-sfg-footnote">변화량은 해당 기간 전 날짜 또는 직전 저장일 대비 점수 차이입니다. 비교 이력이 없으면 —로 표시합니다.</p>
