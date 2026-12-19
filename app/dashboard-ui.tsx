@@ -33,6 +33,14 @@ export type DashboardPoint={label:string;value:number};
 type MarketTrendPoint={label?:string;date?:string;value?:number;score?:number;status?:string};
 export type Summary={label:string;score:number;value:string;note:string;data:DashboardPoint[]};
 export function DashboardTip({label,children,trigger}:{label:string;children:ReactNode;trigger?:ReactNode}){return <ContentHelp label={label} trigger={trigger}>{children}</ContentHelp>;}
+function MobileAxis({score,label}:{score:number|null;label:string}){
+ const valid=score!==null&&Number.isFinite(score)&&score>=0&&score<=100;
+ const value=valid?score:50;const left=Math.min(50,value),width=Math.abs(value-50);
+ return <div className="zg-r55-mobile-axis" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={valid?value:undefined} data-missing={!valid}>
+  <span className="zg-r55-mobile-axis-base"/>{valid&&<><span className="zg-r55-mobile-axis-fill" style={{left:`${left}%`,width:`${width}%`,background:`linear-gradient(90deg,${scoreColor(Math.min(50,value))},${scoreColor(Math.max(50,value))})`}}/><span className="zg-r55-mobile-axis-point" style={{left:`${value}%`,background:scoreColor(value)}}/></>}
+ </div>;
+}
+function MobileAxisTicks(){return <div className="zg-r55-mobile-ticks" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>}
 export function ScoreScale({score,label,color}:{score:number|null;label:string;color:string}){const band=score===null?'unknown':score<25?'danger':score<40?'caution':score<60?'neutral':score<75?'positive':'strong';const style={'--zg-score':`${score??0}%`,'--zg-score-color':color} as CSSProperties;return <div className={`zg-scale zg-scale-${band}`} data-score-band={band} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={score??undefined} style={style}/>} 
 const scoreColor=(score:number)=>score<25?'#ef4444':score<40?'#f59e0b':score<60?'#94a3b8':score<75?'#22c55e':'#10b981';
 const CardTrend=memo(function CardTrend({data,label,color,periodDays,missingDates=[],calendarGeometry}:{data:DashboardPoint[];label:string;color:string;periodDays:number;missingDates?:string[];calendarGeometry?:{path:string;gapPath:string;retainedPath:string;retainedDashed:boolean}}){
@@ -131,6 +139,15 @@ const r55Cards=[
  {label:'유가원자재',Icon:Droplet,basis:'K1-R2는 미국 원유 30% + 국제 원유 25% + 구리 25% + 휘발유 20%입니다. 각 구성요소의 최신 유효 월간 점수를 독립 선택하며 최대 2개월 지연만 허용하고 결측 재가중은 하지 않습니다.',details:['미국 원유','국제 원유','구리','휘발유']}
 ] as const;
 
+type RiskHistoryDetail={status?:string;score?:number|null;trend?:Array<{date?:string;label?:string;score?:number|null;value?:number|null}>;riskTrend?:Array<{date?:string;label?:string;score?:number|null;value?:number|null}>};
+function visibleRiskHistory(detail:RiskHistoryDetail|null,score:number|null,periodDays:number):DashboardPoint[]{
+ if(score===null||detail?.status!=='READY'||!validPublicScore(detail.score)||Math.abs(score-detail.score)>=.05)return [];
+ const unique=new Map<string,number>();
+ for(const row of detail.trend??detail.riskTrend??[]){const date=row.date??row.label;const value=row.value??row.score;if(date&&/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&validPublicScore(value))unique.set(date,value)}
+ const sorted=[...unique].sort(([a],[b])=>a.localeCompare(b));const end=sorted.at(-1)?.[0];if(!end)return [];
+ const start=new Date(end+'T00:00:00Z');start.setUTCDate(start.getUTCDate()-periodDays);
+ return sorted.filter(([date])=>date>=start.toISOString().slice(0,10)).map(([label,value])=>({label,value}));
+}
 const diagnosticSubscores=[
  {name:'인플레이션',href:'/inflation/',components:'근원물가·기대물가·생산자물가·임금·에너지 등 16개 지표'},
  {name:'경기 침체',href:'/recession/',components:'비농업고용, 실질 GDP, 산업생산, 실질 소비지출, 실업률, 소매판매, 가처분소득'},
@@ -146,6 +163,11 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const arrows=useScoreArrows();
  const arrowDelta=useScoreArrowDelta();
  const [expanded,setExpanded]=useState(false);
+ const [mobileExpanded,setMobileExpanded]=useState<Record<string,boolean>>({});
+ const [mobileViewport,setMobileViewport]=useState(false);
+ useEffect(()=>{const mq=window.matchMedia('(max-width: 540px)');const sync=()=>setMobileViewport(mq.matches);sync();mq.addEventListener('change',sync);return()=>mq.removeEventListener('change',sync)},[]);
+ const mobileToggle=(id:string)=>setMobileExpanded(prev=>({...prev,[id]:!(prev[id]??expanded)}));
+ const mobileAllExpanded=(id:string)=>mobileExpanded[id]??expanded;
  const [periodDays,setPeriodDays]=useState(365);
  const [compositeArchive,setCompositeArchive]=useState<{days:number;points:Array<{observedAt:string;score:number}>}|null>(null);
  useEffect(()=>{
@@ -171,6 +193,15 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const {payload:assetBubble}=useStoredIndex<{status:string;score:number|null;scoreObservationQuarter?:string}>('/api/asset-bubble-detail');
  const {payload:supplyShock}=useStoredIndex<{status:string;score:number|null;scoreObservationMonth?:string}>('/api/supply-shock-detail');
  const {payload:stagflation,error:stagflationError}=useStoredIndex<{status:string;score:number|null;observationMonth?:string}>('/api/stagflation-risk-detail');
+ const riskHistory0=useStoredIndex<RiskHistoryDetail>('/api/inflation-detail',null,mobileViewport);
+ const riskHistory1=useStoredIndex<RiskHistoryDetail>('/api/recession-detail',null,mobileViewport);
+ const riskHistory2=useStoredIndex<RiskHistoryDetail>('/api/stagflation-risk-detail',null,mobileViewport);
+ const riskHistory3=useStoredIndex<RiskHistoryDetail>('/api/credit-risk-detail',null,mobileViewport);
+ const riskHistory4=useStoredIndex<RiskHistoryDetail>('/api/earnings-recession-detail',null,mobileViewport);
+ const riskHistory5=useStoredIndex<RiskHistoryDetail>('/api/asset-bubble-detail',null,mobileViewport);
+ const riskHistory6=useStoredIndex<RiskHistoryDetail>('/api/debt-risk-detail',null,mobileViewport);
+ const riskHistory7=useStoredIndex<RiskHistoryDetail>('/api/supply-shock-detail',null,mobileViewport);
+ const riskHistories=[riskHistory0,riskHistory1,riskHistory2,riskHistory3,riskHistory4,riskHistory5,riskHistory6,riskHistory7];
  const {payload:stagflationProvisional,error:stagflationProvisionalError}=useStoredIndex<{status:string;phase:string;score:number;methodologyVersion:string;evaluationMode:string;inputCount:number;observedAt:string;history:{observedAt:string;score:number}[]}>('/api/stagflation-risk-provisional');
 
  useEffect(()=>{
@@ -212,7 +243,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
   return()=>{alive=false;stop()};
  },[]);
 
- const toggle=()=>setExpanded(v=>!v);
+ const toggle=()=>{setExpanded(v=>!v);setMobileExpanded({})};
 
  const busy=marketLoading;
  const overallRawScore=market?.overall?.status==='READY'&&validPublicScore(market.overall.score)?market.overall.score:null;
@@ -327,6 +358,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
      <div className="zg-section-heading zg-r55-risk-heading zg-r55-risk-heading-inline">{riskHeading}</div>
      <div className="zg-r55-diagnostics-zone">
       <div className="zg-r55-subscore-area" aria-label="8개 위험 지표">
+       <MobileAxisTicks/>
        <div className="zg-r55-subscore-grid">
        {diagnosticSubscores.map((s,index)=>{
         // Risk Inflation must use the R2 detail producer, not the separate market Price diagnostic.
@@ -335,11 +367,14 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
         const selected=selectDashboardRiskDisplay({key:diagnosticKeys[index],confirmed:confirmedScore,
          stagflation:stagflationProvisionalError?null:stagflationProvisional});
         const score=selected.score;
+        const riskTrend=visibleRiskHistory(riskHistories[index].payload,score,periodDays);
         return <div key={s.name} className="zg-r55-subscore" data-index={index} data-score-source={selected.provisional?"provisional":"confirmed"} title={diagnosticKeys[index]==='assetBubbleSafety'&&assetBubble?.scoreObservationQuarter?`평가 분기 ${assetBubble.scoreObservationQuarter} · 상세 페이지와 동일한 R10 저장 점수`:undefined}>
          <div className="zg-r55-subscore-head">
           <span className="zg-r55-subscore-title"><DashboardTip label={`${s.name} 도움말`}><HelpText copy={HELP[s.name]}/></DashboardTip><a className="zg-subscore-name-link" href={s.href}><b>{s.name}</b></a></span>
           <span onClick={e=>e.stopPropagation()} className="zg-r55-subscore-info"><a className="zg-info" href={s.href} aria-label={`${s.name} 상세페이지 열기`} title={`${s.name} 상세페이지`}><ArrowUpRight size={18} aria-hidden="true"/></a></span>
          </div>
+         <div className="zg-r55-subscore-mobile-axis"><MobileAxis score={score} label={`${s.name} 위험 점수`}/></div>
+         <div className="zg-r55-subscore-mobile-trend">{riskTrend.length>=2?<CardTrend data={riskTrend} label={s.name} color={score===null?'#94a3b8':scoreColor(score)} periodDays={periodDays}/>:<span aria-label={`${s.name} 이력 부족`}>—</span>}</div>
          <div className="zg-r55-subscore-foot">
           <span className="zg-r55-subscore-meter" aria-hidden="true"><i style={{width:`${score??0}%`,background:score===null?'transparent':scoreColor(score)}}/></span>
           <LiveScoreValue value={score===null?null:Math.round(score)} className="zg-r55-subscore-value">{score===null?'—':Math.round(score)}{diagnosticKeys[index]==='inflationStability'||selected.provisional?null:<StoredScoreDirection id={'diagnostic:'+diagnosticKeys[index]} score={score}/>}</LiveScoreValue>
@@ -352,6 +387,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
     </article>
 
     <div className="zg-r55-component-panel" data-testid="component-panel">
+     <MobileAxisTicks/>
      <div className="zg-r55-card-grid" data-testid="component-grid">
       {r55Cards.map((m,index)=>{
        const Icon=m.Icon;
@@ -370,6 +406,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
        const publishedDelta=arrowDelta('domain:'+r55DomainIds[index],score);
        const directionDelta=v9Breadth?v9Movement:(publishedDelta??breadthDelta?.delta??null);
 
+       const itemExpanded=mobileViewport?mobileAllExpanded(r55DomainIds[index]):expanded;
        const band=displayScore===null?'unknown':displayScore<25?'danger':displayScore<40?'caution':displayScore<60?'neutral':displayScore<75?'positive':'strong';
        const gapIndicators=gap?consumptionGapDisplayIndicators(domain,domain?.asOfDate):null;
        const detailRows=marketDetailRows(r55DomainIds[index],gapIndicators??domain?.indicators,domain?.methodologyVersion??null) as Array<{label:string;score:number|null;raw:boolean;value:number|null;displayValue?:string|null;unit:string;asOfDate?:string|null;source?:string|null;area?:string;areaHeading?:string|null;weight?:number|null;referenceCount?:number;referenceExpected?:number}>;
@@ -379,11 +416,11 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
         className={`zg-r55-card band-${band}`}
         style={{'--r55-card-accent':displayScore===null?'#94a3b8':scoreColor(displayScore)} as CSSProperties}
         data-status={(domain?.status??'unavailable').toLowerCase()}
-        data-expanded={expanded?"true":"false"}
+        data-expanded={itemExpanded?"true":"false"}
         onClick={event=>{
          // Card background expands, but native title/help links retain their own actions.
          if((event.target as HTMLElement).closest("a,button,[role=button]"))return;
-         toggle();
+         if(mobileViewport)mobileToggle(r55DomainIds[index]);else toggle();
         }}
        >
         <div className="zg-r55-card-head">
@@ -392,6 +429,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
          <span onClick={e=>e.stopPropagation()}><DashboardTip label={`${m.label} 도움말`}><HelpText copy={v9Breadth?{...HELP[m.label],note:'※ V9는 검증된 5개 구성 지표를 사용합니다. 최신 거래일 자료가 부족하면 마지막 유효 관측 점수를 유지합니다.'}:HELP[m.label]}/></DashboardTip></span>
         </div>
         {notice&&<p data-testid="breadth-unavailable-reason" style={{margin:'6px 0',fontSize:12,lineHeight:1.5,color:'#cbd5e1'}}>{notice.message}</p>}
+        <div className="zg-r55-mobile-axis-wrap"><MobileAxis score={displayScore} label={`${m.label} 점수`}/></div>
         <div className="zg-r55-card-mid">
          <div className="zg-r55-card-number">
           <span className="zg-r55-badge" title={lastAccepted?`${lastAccepted.date} 마지막 정상 저장 점수 · 최신 결측`:undefined}>{busy&&score===null?'로딩':displayScore===null?(notice?.badge??'미완료'):(lastAccepted?undefined:domain?.state)??(displayScore<25?'위험':displayScore<40?'주의':displayScore<60?'중립':displayScore<75?'양호':'안정')}</span>
@@ -414,7 +452,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
         <div className="zg-r55-card-wide-scale"><ScoreScale score={displayScore} label={`${m.label} ${lastAccepted?'마지막 정상 저장 ':''}점수`} color={displayScore===null?'#64748b':scoreColor(displayScore)}/></div>
         <div className="zg-r55-scale-labels" aria-hidden="true"><span>0</span><span>50</span><span>100</span></div>
 
-        <div className="zg-r55-details" aria-hidden={!expanded}>
+        <div className="zg-r55-details" aria-hidden={!itemExpanded}>
          {detailRows.map(row=>{
           const breadthMeta=r55DomainIds[index]==='breadth';
           const rawText=row.displayValue??(row.value===null?'—':`${Number(row.value.toFixed(2))}${breadthMeta?(row.unit?` ${row.unit}`:''):row.unit}`);
