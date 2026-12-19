@@ -119,6 +119,32 @@ try {
    await page.screenshot({path:output+'/'+width+'-expanded.png',fullPage:true});
    await cards.first().locator('.zg-r55-card-number').click();
    assert.deepEqual(await states(),Array(12).fill('false'));
+   const chart=page.locator('.zg-r55-summary-mini-chart').first();
+   await chart.scrollIntoViewIfNeeded();
+   await chart.locator('svg.recharts-surface .recharts-area-curve').waitFor({state:'visible',timeout:30000});
+   result.summaryChart=await chart.evaluate(e=>{
+    const svg=e.querySelector('svg.recharts-surface'), bounds=svg.getBoundingClientRect();
+    const plot=svg.querySelector('clipPath rect');
+    const measure=n=>{const r=n.getBoundingClientRect();return {text:n.textContent,x:r.left-bounds.left,y:r.top-bounds.top,right:r.right-bounds.left,bottom:r.bottom-bounds.top}};
+    return {width:bounds.width,height:bounds.height,plotWidth:Number(plot.getAttribute('width')),plotHeight:Number(plot.getAttribute('height')),ticks:[...svg.querySelectorAll('.recharts-cartesian-axis-tick-value')].map(measure),extrema:[...svg.querySelectorAll('.zg-chart-extremum text')].map(measure)};
+   });
+   const c=result.summaryChart;
+   assert(Math.abs(c.height-120)<=1,'summary surface height');
+   assert(Math.abs(c.plotHeight-(mobile?96:74))<=1,'summary plot height');
+   assert(Math.abs(c.plotWidth-(c.width-(mobile?28:46)))<=1,'summary plot width');
+   assert(c.ticks.length>=3,'axis ticks present');
+   for(const t of [...c.ticks,...c.extrema])assert(t.x>=-1&&t.y>=-1&&t.right<=c.width+1&&t.bottom<=c.height+1,'summary label clipping '+JSON.stringify(t));
+   if(mobile){
+    const dot=chart.locator('.recharts-reference-dot circle').last();
+    const b=await dot.boundingBox();assert(b,'latest touch target');
+    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+    const tip=chart.getByTestId('w06-touch-tooltip');
+    await tip.waitFor({state:'visible'});
+    const tb=await tip.boundingBox(),cb=await chart.boundingBox();
+    assert(tb&&cb&&tb.x>=cb.x-1&&tb.y>=cb.y-1&&tb.x+tb.width<=cb.x+cb.width+1&&tb.y+tb.height<=cb.y+cb.height+1,'touch tooltip clipping');
+    result.summaryChart.touchTooltip=true;
+   }
+   await chart.screenshot({path:output+'/'+width+'-summary-chart.png'});
    assert.deepEqual(errors,[]);
   }catch(e){failures.push({width,message:String(e)});await page.screenshot({path:output+'/'+width+'-failure.png',fullPage:true}).catch(()=>{});}
   finally{await context.close();}
