@@ -77,6 +77,10 @@ try {
      });
     });
 
+    const glyphs=result.helpGeometry.map(e=>e.icon);
+    assert.equal(glyphs.length,20);
+    assert(glyphs.every(e=>e&&e.width>0),'visible help glyphs');
+    assert(Math.max(...glyphs.map(e=>e.x))-Math.min(...glyphs.map(e=>e.x))<=1,'cross-panel help SVG alignment');
     assert.equal(alignment.risk.length,8);assert.equal(alignment.economic.length,12);
     for(const group of [alignment.risk,alignment.economic])assert(Math.max(...group)-Math.min(...group)<=1,'help alignment');
     assert.deepEqual(alignment.colors,['rgb(245, 158, 11)','rgb(34, 197, 94)','rgb(16, 185, 129)','rgb(239, 68, 68)']);
