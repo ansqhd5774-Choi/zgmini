@@ -114,3 +114,15 @@
 .zg-sector-chart-legend.zg-sector-compact-legend button{overflow:visible}
 .zg-sector-chart-legend.zg-sector-compact-legend .zg-sector-legend-name{letter-spacing:-.85px}
 
+
+/* Sector rotation only: existing dot becomes a compact two-state switch. */
+.zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab>span:first-child{position:relative;box-sizing:border-box;width:22px;height:12px;flex:0 0 22px;border-radius:999px;background:transparent;border:1px solid currentColor}
+.zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab>span:first-child::after{content:"";position:absolute;top:1px;left:1px;width:8px;height:8px;border-radius:50%;background:var(--market-dot)}
+.zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab[aria-pressed=true]>span:first-child{background:var(--market-dot);border-color:var(--market-dot)}
+.zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab[aria-pressed=true]>span:first-child::after{left:11px;background:currentColor}
+.zg-sector-chart-heading .zg-sector-rotation-tab:focus-visible{box-shadow:0 0 0 1px currentColor}
+@media(max-width:480px){
+ .zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab>span:first-child{width:18px;height:10px;flex-basis:18px}
+ .zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab>span:first-child::after{width:6px;height:6px}
+ .zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab[aria-pressed=true]>span:first-child::after{left:9px}
+}
