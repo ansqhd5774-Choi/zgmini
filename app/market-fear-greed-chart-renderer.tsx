@@ -68,6 +68,7 @@ export function MarketFearGreedChart({
   hideLatestPointMarker = false,
   onInspectPoint,
   axisDateOnly=false,
+  comparisonLines=[],
 }: {
   data: MarketFearGreedChartPoint[];
   axisTicks: string[];
@@ -96,6 +97,7 @@ export function MarketFearGreedChart({
   hideLatestPointMarker?: boolean;
   onInspectPoint?: ChartInspectionHandler;
   axisDateOnly?: boolean;
+  comparisonLines?: readonly {id:string;color:string;values:ReadonlyMap<string,number|null>}[];
 }) {
   const mobileAxisRight=useDashboardMobileAxis();
   const animate=useContext(MarketChartAnimationContext);
@@ -170,7 +172,8 @@ export function MarketFearGreedChart({
     Number.isFinite(leftRenderPredecessor.score)&&leftRenderPredecessor.score>=0&&leftRenderPredecessor.score<=100&&
     predecessorAt<timeAxis.domain[0]&&firstAt>timeAxis.domain[0]&&typeof data[0]?.score==='number'
     ?[leftRenderPredecessor,...data]:data;
-  const chartData=timeAxis?renderData.map(point=>({...point,chartTime:Date.parse(point.date)})):data;
+  const baseChartData=timeAxis?renderData.map(point=>({...point,chartTime:Date.parse(point.date)})):data;
+  const chartData=comparisonLines.length?baseChartData.map(point=>({...point,...Object.fromEntries(comparisonLines.map(line=>[line.id,line.values.get(point.date.slice(0,10))??null]))})):baseChartData;
 
   if (!acceptedRetention.length&&(data.length === 0 || (!compact && !showIsolatedPoints && data.length === 1))) {
     return <div className="cnn-chart-empty"><CircleAlert size={18}/><span>{emptyLabel}</span></div>;
@@ -324,7 +327,7 @@ export function MarketFearGreedChart({
         cursor={{ stroke: 'var(--zg-chart-crosshair,#aab2bc)', strokeDasharray: '3 4' }}
         content={({ active, payload: tooltipPayload, label: tooltipLabel }) => {
           if (touchReleased || touchInspecting || (dateAxis&&!mouseHover) || (numericInspection&&!numericMouseDate) || !active || !tooltipPayload?.length) return onInspectPoint&&!numericInspection&&!touchInspecting?<ChartInspectionObserver date={null} onInspectPoint={onInspectPoint}/>:null;
-          const rawTooltipValue = tooltipPayload[0]?.value;
+          const rawTooltipValue = (comparisonLines.length?tooltipPayload.find(item=>item.dataKey==='score'):tooltipPayload[0])?.value;
           const tooltipValue = typeof rawTooltipValue === 'number' && Number.isFinite(rawTooltipValue)
             ? rawTooltipValue
             : null;
@@ -342,12 +345,13 @@ export function MarketFearGreedChart({
         }}
       />
       {dateAxis&&<MarketHoverAxisDate {...hoverAxisProps}/>}
+      {comparisonLines.map(line=><Area key={line.id} className={`cnn-comparison-${line.id}`} type="monotone" dataKey={line.id} stroke={line.color} fill="none" strokeWidth={2.2} dot={false} connectNulls={false} activeDot={false} isAnimationActive={false}/>)}
       <Area
         type="monotone"
         dataKey="score"
         stroke={lineSegments ? 'none' : color}
         strokeDasharray={dashed ? '5 5' : undefined}
-        fill={`url(#${gradientId})`}
+        fill={comparisonLines.length?'none':`url(#${gradientId})`}
         strokeWidth={2.2}
         dot={false}
         connectNulls={false}
