@@ -117,3 +117,17 @@
 .zg-sector-chart-legend.zg-sector-compact-legend button{overflow:visible}
 .zg-sector-chart-legend.zg-sector-compact-legend .zg-sector-legend-name{letter-spacing:-.85px}
 
+
+/* Keep desktop heading intact; mobile period rail shares the plot grid row. */
+.zg-sector-heading-main{display:contents}
+@media(max-width:600px){
+ .zg-dashboard[data-view="dashboard"] .zg-sector-chart{display:grid;grid-template-columns:minmax(0,1fr) 30px;grid-template-rows:auto auto auto auto;column-gap:6px;align-content:start}
+ .zg-dashboard[data-view="dashboard"] .zg-sector-chart-heading{display:contents}
+ .zg-dashboard[data-view="dashboard"] .zg-sector-heading-main{display:flex;grid-column:1/-1;grid-row:1;align-items:center;justify-content:space-between;gap:4px;min-width:0;margin-bottom:8px}
+ .zg-dashboard[data-view="dashboard"] .zg-sector-heading-main h2{min-width:0;white-space:normal;line-height:1.15}
+ .zg-dashboard[data-view="dashboard"] .zg-sector-chart>.zg-provisional-label{grid-column:1/-1;grid-row:2}
+ .zg-dashboard[data-view="dashboard"] .zg-sector-chart>.zg-sector-chart-plot{grid-column:1;grid-row:3;min-width:0}
+ .zg-dashboard[data-view="dashboard"] .zg-sector-chart-heading>.zg-sector-period{grid-column:2;grid-row:3;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));width:100%;height:auto;align-self:stretch;margin:0;min-height:0}
+ .zg-dashboard[data-view="dashboard"] .zg-sector-period button{width:100%;min-width:0;height:100%;min-height:0}
+ .zg-dashboard[data-view="dashboard"] .zg-sector-chart>.zg-legend-row{grid-column:1/-1;grid-row:4;min-width:0}
+}
