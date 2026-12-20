@@ -1011,3 +1011,10 @@
 @media(max-width:540px){
  .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel) .zg-r55-mobile-ticks{top:19px}
 }
+
+/* Mobile risk/economic panels: the outer border closes the final row. */
+@media(max-width:540px){
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel .zg-r55-subscore-grid > .zg-r55-subscore:last-child,
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-component-panel .zg-r55-card-grid > .zg-r55-card:last-of-type,
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-component-panel .zg-r55-card-grid > .zg-r55-shell[data-expanded]:last-child .zg-r55-card{box-shadow:none}
+}
