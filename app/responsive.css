@@ -813,3 +813,9 @@
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-period-slot .cnn-period-toolbar{border-color:transparent;background:transparent;box-shadow:none}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-period-slot .cnn-period-button[aria-pressed=false]{background:transparent;box-shadow:none}
 }
+
+/* Compact selected-period paint only; preserve the full button hit target. */
+@media(max-width:959px){
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-period-slot .cnn-period-button[aria-pressed=true]{background:transparent;box-shadow:none;isolation:isolate}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-period-slot .cnn-period-button[aria-pressed=true]::before{content:"";position:absolute;left:50%;top:50%;width:22px;height:16px;transform:translate(-50%,-50%);border-radius:3px;background:#fabc42;pointer-events:none;z-index:-1}
+}
