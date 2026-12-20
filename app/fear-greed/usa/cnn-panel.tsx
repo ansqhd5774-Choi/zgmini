@@ -892,7 +892,9 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const calendarComparison=etfOnlyComparison&&validInputs.length===activeMarkets.length?composeMarketCalendarWindows(validInputs):null;
   // A partial or mismatched ETF calendar cannot be reinterpreted as complete history.
   const overlayRows=etfOnlyComparison?calendarComparison?.rows??[]:[...comparisonRows.values()];
-  const overlay=comparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={overlayRows} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(dailyPeriod).days} calendarTimeAxis={calendarComparison?.timeAxis} calendarRetentionBySeries={calendarComparison?.retentionBySeries} onInspectPoint={onInspectPoint}/></Suspense>:null;
+  const unifiedComparison=mobileMarketLayout&&comparison&&activeMarkets.includes('usa');
+  const comparisonLines=unifiedComparison?comparisonSeries.filter(item=>item.id!=='usa').map(item=>({id:item.id,color:item.color,values:new Map([...comparisonRows].map(([date,row])=>[date,row[item.id as 'nasdaq'|'dow'|'russell']??null]))})):undefined;
+  const overlay=comparison&&!unifiedComparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={overlayRows} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(dailyPeriod).days} calendarTimeAxis={calendarComparison?.timeAxis} calendarRetentionBySeries={calendarComparison?.retentionBySeries} onInspectPoint={onInspectPoint}/></Suspense>:null;
   const etfPayload=activeMarket==="nasdaq"&&nasdaqReady?nasdaqPayload:activeMarket==="dow"&&dowReady?dowPayload:activeMarket==="russell"&&russellReady?russellPayload:null;
   // Stable gauge: USA when selected; otherwise Nasdaq, Dow, then Russell.
   if(etfPayload)return <EtfMarketView payload={etfPayload} period={dailyPeriod} onPeriodChange={changePeriod} selector={selector} showBreadth={showBreadth} comparisonChart={overlay} onInspectPoint={onInspectPoint}/>;
@@ -959,10 +961,11 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
         {/* Reuse the original 18px status row. Never stack a second row above the chart. */}
         {selector??<small role="status" style={{display:"block",height:18,lineHeight:"18px",flexShrink:0,whiteSpace:"nowrap"}}>{chartStatus}</small>}
         <div style={{flex:1,minHeight:0,width:"100%"}} data-cnn-intraday-mode={minuteMode?1:"period"} data-cnn-bucket-count={minuteHistory?.buckets.length} data-cnn-period-point-count={periodChart?.length}>
-        {comparison?overlay:!archived?<div className="cnn-chart-empty" role="status"
+        {comparison&&!unifiedComparison?overlay:!archived?<div className="cnn-chart-empty" role="status"
           data-cnn-archive-state={archiveDelayedPeriod===selectedPeriod?'delayed':'loading'}>
           {archiveDelayedPeriod===selectedPeriod?'상세 이력 확인 지연':'상세 이력 불러오는 중'}
         </div>:<MarketFearGreedChart
+        comparisonLines={comparisonLines}
         showExtrema={showEducation?!minuteMode:true}
         onInspectPoint={showEducation?undefined:onInspectPoint}
         axisDateOnly={!showEducation&&selectedPeriod!=="1D"}
