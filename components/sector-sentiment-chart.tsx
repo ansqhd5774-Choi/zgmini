@@ -6,7 +6,7 @@ import marketSelectorStyles from '../app/fear-greed/usa/market-selector.module.c
 import {buildSectorRotationIndexR1,mergeSectorRotationScoresByDate} from '../lib/market-score/sector-rotation-index-r1.mjs';
 import {rotationColorsByDate} from '../lib/market-score/sector-rotation-colors.mjs';
 import {useSectorRotationR2} from '../lib/market-score/use-sector-rotation-r2';
-import {ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
+import {ArrowUpRight,ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
 import {Bar,Cell,ComposedChart,Line,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import ChartExtremumPoint from './chart-extremum-point';
@@ -260,7 +260,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  if(embeddedDays!==undefined)return plot;
  return <section className={`zg-sector-chart${compactSectorScores?' zg-sector-score-card':''}${themePicker?" zg-theme-picker-enabled":""}${showDashboardThemeScores?' zg-theme-score-card':''}`} aria-label={`${series.length}개 ${title} 비교 차트`}>
   <div className="zg-sector-chart-heading">
-   <div className="zg-sector-heading-main"><h2>{draggable?<Sparkles size={18} aria-hidden="true"/>:<Layers3 size={18} aria-hidden="true"/>}{showDashboardThemeScores?<a href="/theme-fear-greed/">{title}</a>:autoStored&&linkToDetail?<a href="/sector-fear-greed/">{title}</a>:title}</h2>
+   <div className="zg-sector-heading-main"><h2>{draggable?<Sparkles size={18} aria-hidden="true"/>:<Layers3 size={18} aria-hidden="true"/>}{showDashboardThemeScores?<a href="/theme-fear-greed/">{title}<ArrowUpRight className="zg-sector-detail-arrow" size={14} color="#fbbf24" aria-hidden="true"/></a>:autoStored&&linkToDetail?<a href="/sector-fear-greed/">{title}<ArrowUpRight className="zg-sector-detail-arrow" size={14} color="#fbbf24" aria-hidden="true"/></a>:title}</h2>
    {rotationEnabled&&<div className={`${marketSelectorStyles.row} zg-sector-rotation-row`}>
     <button type="button" className={`${marketSelectorStyles.tab} zg-sector-rotation-tab`} aria-pressed={rotationVisible} aria-label={`순환매 ${latestRotationScore===null?'점수 없음':latestRotationScore.toFixed(1)}점 배경 막대 ${rotationVisible?'표시':'숨김'}`} disabled={latestRotationScore===null} onClick={()=>setRotationVisible(value=>!value)}>
      <span className={marketSelectorStyles.dot} aria-hidden="true" style={{'--market-dot':'#fbbf24'} as CSSProperties}/>

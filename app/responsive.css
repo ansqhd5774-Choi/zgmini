@@ -995,9 +995,19 @@
 
 
 /* Dashboard-only unified Korean market palette and original brand watermark. */
-.zg-dashboard[data-view="dashboard"]{--dash-panel-bg:#081d2c;--dash-panel-border:#1d3b51;--dash-watermark-height:60px;--dash-watermark-opacity:.13;--dash-watermark-angle:-15deg}
+.zg-dashboard[data-view="dashboard"]{--dash-panel-bg:#081d2c;--dash-panel-border:#1d3b51;--dash-watermark-height:60px;--dash-watermark-opacity:.10;--dash-watermark-angle:-15deg}
 .zg-dashboard[data-view="dashboard"] :is(.fg-card.fg-shared-shell,#market .zg-r55-summary,#market .zg-r55-risk-panel,#market .zg-r55-component-panel,.zg-sector-chart.zg-sector-score-card,.zg-sector-chart.zg-theme-score-card){background:var(--dash-panel-bg);border-color:var(--dash-panel-border);box-shadow:none;position:relative;isolation:isolate}
 .zg-dashboard[data-view="dashboard"] :is(.fg-card.fg-shared-shell,#market .zg-r55-summary,#market .zg-r55-risk-panel,#market .zg-r55-component-panel,.zg-sector-chart.zg-sector-score-card,.zg-sector-chart.zg-theme-score-card)::before{content:"";position:absolute;left:50%;top:50%;width:min(80%,calc(var(--dash-watermark-height) * 128 / 35));height:var(--dash-watermark-height);transform:translate(-50%,-50%) rotate(var(--dash-watermark-angle));background:linear-gradient(110deg,#b4d2e6,#587b9a 80%,transparent);mask:url("/zgmini-name.png") center / contain no-repeat;-webkit-mask:url("/zgmini-name.png") center / contain no-repeat;mask-mode:luminance;opacity:var(--dash-watermark-opacity);pointer-events:none;z-index:-1}
 @media(max-width:959px){
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-heading{background:var(--dash-panel-bg);border-color:var(--dash-panel-border);box-shadow:none}
+}
+
+
+/* Mobile panel polish: preserve heading/plot dimensions and remove unused card height. */
+@media(max-width:959px){
+ .zg-dashboard[data-view="dashboard"] :is(.zg-sector-chart.zg-sector-score-card,.zg-sector-chart.zg-theme-score-card){height:auto;min-height:0;padding-bottom:8px}
+ .zg-dashboard[data-view="dashboard"] .zg-sector-heading-main h2 a>.zg-sector-detail-arrow{width:14px;height:14px;flex:none;color:#fbbf24}
+}
+@media(max-width:540px){
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel) .zg-r55-mobile-ticks{top:19px}
 }

@@ -90,7 +90,7 @@ test('only the dashboard theme legend shows rounded live scores with tighter hor
 });
 test('dashboard theme heading links to theme detail without altering sector heading link',()=>{
  const shared=fs.readFileSync('components/sector-sentiment-chart.tsx','utf8');
- assert.match(shared,/\{showDashboardThemeScores\?<a href="\/theme-fear-greed\/">\{title\}<\/a>:autoStored&&linkToDetail\?<a href="\/sector-fear-greed\/">\{title\}<\/a>:title\}/);
+ assert.match(shared,/\{showDashboardThemeScores\?<a href="\/theme-fear-greed\/">\{title\}<ArrowUpRight className="zg-sector-detail-arrow" size=\{14\} color="#fbbf24" aria-hidden="true"\/><\/a>:autoStored&&linkToDetail\?<a href="\/sector-fear-greed\/">\{title\}<ArrowUpRight className="zg-sector-detail-arrow" size=\{14\} color="#fbbf24" aria-hidden="true"\/><\/a>:title\}/);
 });
 test('dashboard-only theme legend uses left-to-right descending displayed scores with stable ties',()=>{
  const shared=fs.readFileSync('components/sector-sentiment-chart.tsx','utf8');
