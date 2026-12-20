@@ -134,8 +134,8 @@
 
 /* Sector-only rotation capsule; do not change shared market tabs. */
 .zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab{border:1px solid #365367;border-radius:999px;padding:0 6px;gap:4px;color:#a8bcd0}
-.zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab > span:first-child{width:28px;height:15px;flex-basis:28px;background:#304655;border:1px solid rgba(148,163,184,.22)}
-.zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab > span:first-child::after{width:9px;height:9px;top:2px;left:3px;background:#8499a7}
-.zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab[aria-pressed=true] > span:first-child{background:#94b2c7;border-color:#94b2c7}
+.zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab > span:first-child{width:24px;height:12px;flex-basis:24px;background:radial-gradient(circle at 6px 50%,#8499a7 0 4px,transparent 4.5px),#304655;border:0}
+.zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab > span:first-child::after{display:none}
+.zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab[aria-pressed=true] > span:first-child{background:radial-gradient(circle at 18px 50%,#ffffff 0 4px,transparent 4.5px),#9cb8cb}
 .zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab[aria-pressed=true] > span:first-child::after{left:auto;right:3px;background:#f1f5f9}
 .zg-sector-rotation-tab [data-market-score]{border-left:1px solid #365367;padding-left:4px}
