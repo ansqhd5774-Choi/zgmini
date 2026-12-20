@@ -902,3 +902,12 @@
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot{left:6px}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [role="group"][aria-label="시장 선택"]{left:calc(-1 * var(--fg-shared-left) - 12px)}
 }
+
+/* Mobile USA source metadata: compact visual row, preserve source link and date. */
+@media(max-width:959px){
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-footer-slot{height:20px;min-height:20px;box-sizing:border-box}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-footer-slot .cnn-panel-note{height:20px;min-height:20px;padding:0 8px;gap:4px;font-size:11px;line-height:1;align-items:center;box-sizing:border-box}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-footer-slot .cnn-panel-note>svg{width:12px;height:12px;flex:0 0 12px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-footer-slot .cnn-panel-note>span>a{min-height:0;line-height:1}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .cnn-footer-date{font-size:11px;line-height:1}
+}
