@@ -59,6 +59,21 @@ try {
     return {risk:rect('[data-testid="risk-panel"]'),economic:rect('[data-testid="component-panel"]'),riskRows:rect('.zg-r55-subscore'),economicRows:rect('.zg-r55-card'),scrollWidth:document.documentElement.scrollWidth,innerWidth:innerWidth};
    });
    const result={width,mobile,geometry,errors};results.push(result);
+   if(mobile){
+    result.marketHeaders=await page.locator('.fg-card.fg-shared-shell').evaluateAll(cards=>cards.map(card=>{
+     const rect=s=>{const e=card.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height}};
+     return {flag:rect('.cnn-market-title img'),title:rect('.cnn-market-title h2'),name:rect('.fg-market-name-link'),arrow:rect('.fg-market-detail-link'),help:rect('.zg-market-title-help .zg-help-trigger'),rail:rect('.cnn-period-toolbar')};
+    }).filter(x=>x.rail&&x.title));
+    assert(result.marketHeaders.length>=2,'market headers present');
+    for(const h of result.marketHeaders){
+     for(const part of [h.flag,h.title,h.name,h.arrow,h.help]){
+      assert(part,'market header part present');
+      assert(Math.abs(part.top-h.rail.top)<=1&&Math.abs(part.bottom-h.rail.bottom)<=1,'market header vertical alignment '+JSON.stringify(h));
+     }
+     assert(h.help.right<=h.rail.left+1,'market header overlap '+JSON.stringify(h));
+    }
+   }
+
    await page.screenshot({path:output+'/'+width+'-collapsed.png',fullPage:true});
    assert.equal(geometry.riskRows.length,8);assert.equal(geometry.economicRows.length,12);
    assert(geometry.scrollWidth<=geometry.innerWidth,'horizontal overflow');
