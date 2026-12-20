@@ -244,7 +244,7 @@ try {
      for(const id of wanted)if(await usa.locator('[data-us-market="'+id+'"]').getAttribute('aria-pressed')!=='true')await tap(id,true);
      for(const id of ids.filter(id=>!wanted.includes(id)))if(await usa.locator('[data-us-market="'+id+'"]').getAttribute('aria-pressed')==='true')await tap(id,false);
      assert.deepEqual(await usa.locator('[data-us-market][aria-pressed=true]').evaluateAll(bs=>bs.map(b=>b.dataset.usMarket)),wanted);
-     for(const c of await usa.locator('.cnn-score-comparisons').all())assert.equal(await c.isVisible(),false);
+     for(const c of await usa.locator('.cnn-score-comparisons').all())assert.equal(await c.isVisible(),false,`comparison hidden mask=${mask} width=${width}`);
      assert.equal(Math.round((await usa.locator('.cnn-score-value').boundingBox()).height),26);
      assert(await usa.locator('.usa-mobile-state').isVisible());
      await usa.locator('.fg-chart-slot svg.recharts-surface').waitFor({state:'visible'});
@@ -256,7 +256,7 @@ try {
 
    }
    assert.deepEqual(errors,[]);
-  }catch(e){failures.push({width,message:String(e)});await page.screenshot({path:output+'/'+width+'-failure.png',fullPage:true}).catch(()=>{});}
+  }catch(e){failures.push({width,message:e.stack??String(e)});await page.screenshot({path:output+'/'+width+'-failure.png',fullPage:true}).catch(()=>{});}
   finally{await context.close();}
  }
 }finally{await browser.close();writeFileSync(output+'/results.json',JSON.stringify({scope:'ISOLATED_FIXTURE',results,failures},null,2)+'\n');}
