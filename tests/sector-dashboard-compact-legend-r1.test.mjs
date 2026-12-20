@@ -130,7 +130,7 @@ test('eleven compact legends fit full energy and real-estate names without reduc
 });
 
 test('compact sector labels do not clip their outermost glyphs in 1060px cards',()=>{
- const guard=css.split('/* DASHBOARD LEGEND R2: prevent three-syllable names')[1];
+ const guard=css.split('/* DASHBOARD LEGEND R2: prevent three-syllable names')[1]?.split('/* Keep desktop heading intact; mobile period rail')[0];
  assert.ok(guard,'sector label clip guard missing');
  assert.match(guard,/\.zg-sector-chart-legend\.zg-sector-compact-legend button\{overflow:visible\}/);
  assert.match(guard,/\.zg-sector-chart-legend\.zg-sector-compact-legend \.zg-sector-legend-name\{letter-spacing:-\.85px\}/);
