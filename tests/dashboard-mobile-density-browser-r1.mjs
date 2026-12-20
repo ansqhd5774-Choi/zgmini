@@ -230,6 +230,12 @@ try {
     result.usaVerticalMarkets=geometry;
     const usa=page.locator('.usa-target-card');
     const baseline=await usa.boundingBox();assert(baseline);
+    const kr=page.locator('.korea-target-card').first();
+    const krRows=kr.locator('[data-kr-market]');assert.equal(await krRows.count(),2);
+    for(const row of await krRows.all()){const box=await row.boundingBox();assert(box&&Math.abs(box.height-33)<=1,'Korea equal row height');assert(await row.isDisabled());}
+    const krRail=await kr.locator('.kr-mobile-selector').boundingBox();assert(krRail&&Math.abs(krRail.height-68)<=1);
+    const krFooter=await kr.locator('.cnn-panel-note').boundingBox();assert(krFooter&&Math.abs(krFooter.height-20)<=1);
+    assert.equal(await kr.locator('.cnn-footer-date').evaluate(el=>getComputedStyle(el).fontSize),'8px');
     const source=usa.locator('.fg-footer-slot .cnn-panel-note');const sourceBox=await source.boundingBox();assert(sourceBox&&Math.abs(sourceBox.height-20)<=1,'source footer 20px');
     const sourceIcon=await source.locator(':scope > svg').boundingBox();assert(sourceIcon&&Math.abs(sourceIcon.width-12)<=1&&Math.abs(sourceIcon.height-12)<=1,'source icon 12px');
     assert.equal(await source.locator(':scope > span > a').getAttribute('href'),'https://www.cnn.com/markets/fear-and-greed');assert(await source.locator('.cnn-footer-date').isVisible());
