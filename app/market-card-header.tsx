@@ -6,6 +6,7 @@ export function MarketCardHeader({
   eyebrow,
   title,
   description,
+  descriptionPrefix,
   dateLabel,
   date,
   source,
@@ -17,6 +18,7 @@ export function MarketCardHeader({
   eyebrow:string;
   title:string;
   description:string;
+  descriptionPrefix?:ReactNode;
   dateLabel:string;
   date:string;
   source:string;
@@ -30,7 +32,7 @@ export function MarketCardHeader({
       <div>
         <p className="cnn-eyebrow">{eyebrow}</p>
         <h2>{titleHref?<a className="fg-market-name-link" href={titleHref}>{title}</a>:title}{titleAction}</h2>
-        <p>{description}</p>
+        <p>{descriptionPrefix}{description}</p>
       </div>
     </div>
     {rightContent ? rightContent : <MarketStateBadge date={date} label={dateLabel} source={source}/>}
