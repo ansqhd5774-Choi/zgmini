@@ -64,7 +64,7 @@ try {
    const axisGeometry=await sector.evaluate(e=>{
     const sample=t=>{const r=t.getBoundingClientRect();return {text:t.textContent?.trim(),top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height}};
     const averages=[...e.querySelectorAll('svg text')].filter(t=>['69.0','25.0'].includes(t.textContent?.trim()??'')).map(sample);
-    const ticks=[...e.querySelectorAll('svg text')].filter(t=>['0','50','100'].includes(t.textContent?.trim()??'')).map(sample);
+    const ticks=[...e.querySelectorAll('svg text[data-rotation-axis-tick]')].map(sample);
     return {averages,ticks};
    });
    assert.equal(axisGeometry.averages.length,2,'both average line labels rendered');
@@ -85,12 +85,13 @@ try {
     await page.waitForTimeout(1600);
     const collision=await page.locator('.zg-sector-chart').first().evaluate(e=>({
      hasAverage:[...e.querySelectorAll('svg text')].some(t=>t.textContent?.trim()==='50.0'),
-     fixedTicks:[...e.querySelectorAll('svg text')].filter(t=>['0','50','100'].includes(t.textContent?.trim()??'')).map(t=>t.textContent?.trim()),
+     fixedTicks:[...e.querySelectorAll('svg text[data-rotation-axis-tick]')].map(t=>t.textContent?.trim()),
     }));
+    console.log('ROTATION_AXIS_COLLISION_DETAILS',width,JSON.stringify(collision));
     assert(collision.hasAverage,'collision fixture produces average 50.0');
     assert(!collision.fixedTicks.includes('50')&&collision.fixedTicks.includes('0')&&collision.fixedTicks.includes('100'),'overlapping 50 axis text suppressed but grid endpoints retained');
     await collisionButton.click();
-    await page.waitForFunction(()=>[...document.querySelectorAll('.zg-sector-chart svg text')].some(t=>t.textContent?.trim()==='50'));
+    await page.waitForFunction(()=>[...document.querySelectorAll('.zg-sector-chart svg text[data-rotation-axis-tick]')].some(t=>t.textContent?.trim()==='50'));
     console.log('ROTATION_AXIS_COLLISION',width,JSON.stringify(collision));
    }
    const panel=page.getByTestId('component-panel');
