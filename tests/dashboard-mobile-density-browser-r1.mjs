@@ -113,7 +113,7 @@ try {
     assert.equal(alignment.risk.length,8);assert.equal(alignment.economic.length,12);
     for(const group of [alignment.risk,alignment.economic])assert(Math.max(...group)-Math.min(...group)<=1,'help alignment');
     assert.deepEqual(alignment.colors,['rgb(245, 158, 11)','rgb(34, 197, 94)','rgb(16, 185, 129)','rgb(239, 68, 68)']);
-    assert.equal(alignment.border,'0px');
+    assert.equal(alignment.border,'1px');
     const style=await page.evaluate(()=>{
      const rect=e=>e.getBoundingClientRect();
      const center=e=>{const r=rect(e);return r.x+r.width/2};
@@ -138,7 +138,7 @@ try {
     assert.deepEqual(style.padding,['3px','3px']);
 
     for(const row of [...geometry.riskRows,...geometry.economicRows])assert(row.height>=26&&row.height<=27.5,'row height '+row.height);
-    assert(geometry.risk[0].height+geometry.economic[0].height<=580,'combined height');
+    assert(geometry.risk[0].height+geometry.economic[0].height<=620,'combined height with 30px title rows');
     assert(geometry.economicRows.every(r=>Math.abs(r.x-geometry.economicRows[0].x)<1),'single column');
    }else assert(new Set(geometry.economicRows.map(r=>Math.round(r.x))).size>1,'desktop columns');
    await cards.first().locator('.zg-r55-card-number').click();
@@ -234,7 +234,9 @@ try {
     const kr=page.locator('.korea-target-card').first();
     for(const [state,short] of [['극단적 공포','극공'],['극도 공포','극공'],['공포','공포'],['중립','중립'],['탐욕','탐욕'],['극단적 탐욕','극탐'],['극도 탐욕','극탐'],['확인 불가','확인 불가']])assert.equal(compactMarketState(state),short);
     for(const badge of [usa.locator('.usa-mobile-state'),kr.locator('.korea-mobile-state')]){assert(await badge.isVisible());assert.equal(await badge.textContent(),compactMarketState(await badge.getAttribute('title')));assert.equal(await badge.getAttribute('aria-label'),await badge.getAttribute('title'));}
-    const flat=await page.locator('.zg-country-panel-grid .fg-card.fg-shared-shell:is(.usa-target-card,.korea-target-card),#market :is(.zg-r55-summary,.zg-r55-risk-panel,.zg-r55-component-panel)').evaluateAll(es=>es.map(e=>{const s=getComputedStyle(e);return {border:s.borderTopWidth,background:s.backgroundColor,shadow:s.boxShadow}}));assert.equal(flat.length,5);for(const s of flat){assert.equal(s.border,'0px');assert.equal(s.background,'rgba(0, 0, 0, 0)');assert.equal(s.shadow,'none');}
+    const panels=await page.locator('.zg-country-panel-grid .fg-card.fg-shared-shell:is(.usa-target-card,.korea-target-card),#market :is(.zg-r55-summary,.zg-r55-risk-panel,.zg-r55-component-panel)').evaluateAll(es=>es.map(e=>({border:getComputedStyle(e).borderLeftWidth})));assert.equal(panels.length,5);for(const s of panels)assert.equal(s.border,'1px');
+    const outer=await page.locator('.zg-country-section,#market').evaluateAll(es=>es.map(e=>({border:getComputedStyle(e).borderTopWidth,background:getComputedStyle(e).backgroundColor})));assert.equal(outer.length,2);for(const s of outer){assert.equal(s.border,'0px');assert.equal(s.background,'rgba(0, 0, 0, 0)');}
+    const titles=await page.locator('.usa-target-card .cnn-market-title h2,.korea-target-card .cnn-market-title h2,#market .zg-r55-heading,#market .zg-r55-risk-heading-inline,#market .zg-r55-economic-heading').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().height));assert.equal(titles.length,5);for(const h of titles)assert(Math.abs(h-30)<=1,'title height '+h);console.log('FIVE_PANEL_TITLE_HEIGHTS',width,titles);
     const krRows=kr.locator('[data-kr-market]');assert.equal(await krRows.count(),2);
     for(const row of await krRows.all()){const box=await row.boundingBox();assert(box&&Math.abs(box.height-33)<=1,'Korea equal row height');assert(await row.isDisabled());}
     const krRail=await kr.locator('.kr-mobile-selector').boundingBox();assert(krRail&&Math.abs(krRail.height-68)<=1);
