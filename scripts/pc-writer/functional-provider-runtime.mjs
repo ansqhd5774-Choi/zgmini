@@ -78,6 +78,9 @@ export function assembleRuntimeProviderEvidence({events=[],jobs={},calendar=null
  // not the FRED macro API. Keep the historical audit separate from this binding.
  roster.find(x=>x.host==='www.federalreserve.gov').requiredRoles=['fed-calendar','fed-monthly-calendar','fed-fomc-calendar','rates'];
  roster.find(x=>x.host==='getmarkethistory.com').requiredRoles=['configured-theme-history'];
+ // The installed Breadth collector also reads the IEX catalogue. Keep this
+ // real HTTP source in the denominator; transport 200 alone is not a verdict.
+ roster.push({host:'bars.sophostechne.com',method:'HTTP',requiredRoles:['breadth-bars'],lifecycle:'ACTIVE'});
  for(const r of retirements){const row=roster.find(x=>x.host===r.host&&x.method===r.method);if(row)Object.assign(row,{lifecycle:'RETIRED',retirementReason:r.retirementReason,retiredAt:r.retiredAt,retirementVerified:r.retirementVerified});}
  const evidence=[],known=new Set(roster.map(r=>r.host));
  const currentEvents=events.filter(e=>stamp(e.at)>now-14*86400000&&stamp(e.at)<=now);
@@ -87,7 +90,7 @@ export function assembleRuntimeProviderEvidence({events=[],jobs={},calendar=null
   if(!row?.requiredRoles.includes(role)||!Number.isSafeInteger(at)||at<=0||at>now)return;
   evidence.push({host,method,role,verdict,observedAt:at,validThrough:at+validFor,outputVerified:verified});
  };
- const roleJob={macro:'macro',growth:'growth',employment:'employment',inflation:'inflation',consumption:'consumption',credit:'credit',rates:'rates',earnings:'earnings','earnings-universe':'earnings','growth-history':'growth','commodity-history':'supply',fundflows:'fundFlows',bisdsr:'bisDsr',bistc:'bisTc'};
+ const roleJob={macro:'macro',growth:'growth',employment:'employment',inflation:'inflation',consumption:'consumption',credit:'credit',rates:'rates',earnings:'earnings','earnings-universe':'earnings','growth-history':'growth','commodity-history':'supply',fundflows:'fundFlows',bisdsr:'bisDsr',bistc:'bisTc','breadth-bars':'breadth'};
  for(const row of roster)for(const role of row.requiredRoles){
   const job=roleJob[role];if(!job)continue;
   const actual=jobs[job];if(!actual)continue;
