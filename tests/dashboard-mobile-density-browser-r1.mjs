@@ -73,7 +73,8 @@ try {
     }).filter(x=>x.rail&&x.title));
     assert(result.marketHeaders.length>=2,'market headers present');
     for(const h of result.marketHeaders){
-     for(const part of [h.flag,h.title,h.name,h.arrow,h.help]){
+     assert.equal(h.flag.height,20);assert(Math.abs((h.flag.top+h.flag.bottom-h.rail.top-h.rail.bottom)/2)<=1,'flag center alignment');
+     for(const part of [h.title,h.name,h.arrow,h.help]){
       assert(part,'market header part present');
       assert(Math.abs(part.top-h.rail.top)<=1&&Math.abs(part.bottom-h.rail.bottom)<=1,'market header vertical alignment '+JSON.stringify(h));
      }
