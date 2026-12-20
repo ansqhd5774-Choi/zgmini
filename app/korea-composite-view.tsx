@@ -354,7 +354,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
    gradientId="korea-fg-fill"
    formatTooltipLabel={value=>formatDate(value)}
    emptyLabel={loading?'확인 중':c?.status==='WARMUP'?'계산 준비 중':'공통 관측 이력 없음'}
-  />}{!detail&&<div className="kr-mobile-selector" role="group" aria-label="한국 시장 비교 선택">{([{id:'kospi',label:'코스피',color:'#3b82f6'},{id:'kosdaq',label:'코스닥',color:'#fbbf24'}] as const).map(m=><button key={m.id} type="button" data-kr-market={m.id} disabled aria-pressed={false} title="독립 투자심리 데이터 연결 예정"><span aria-hidden="true" style={{background:m.color}}/><span>{m.label}</span><span>—</span></button>)}</div>}</>}
+  />{!detail&&<div className="kr-mobile-selector" role="group" aria-label="한국 시장 비교 선택">{([{id:'kospi',label:'코스피',color:'#3b82f6'},{id:'kosdaq',label:'코스닥',color:'#fbbf24'}] as const).map(m=><button key={m.id} type="button" data-kr-market={m.id} disabled aria-pressed={false} title="독립 투자심리 데이터 연결 예정"><span aria-hidden="true" style={{background:m.color}}/><span>{m.label}</span><span>—</span></button>)}</div>}</>}
   breadth={showBreadth && !detail ? <MarketBreadthStrip market="korea"/> : undefined}
   footer={{
    href:"/fear-greed/korea/",
