@@ -60,6 +60,9 @@ try {
    });
    const result={width,mobile,geometry,errors};results.push(result);
    if(mobile){
+    const railStyles=await page.locator('.fg-card.fg-shared-shell .cnn-period-toolbar').evaluateAll(rails=>rails.map(rail=>({background:getComputedStyle(rail).backgroundColor,border:getComputedStyle(rail).borderTopColor,inactive:[...rail.querySelectorAll('[aria-pressed=false]')].map(b=>getComputedStyle(b).backgroundColor),active:[...rail.querySelectorAll('[aria-pressed=true]')].map(b=>getComputedStyle(b).backgroundColor)})));
+    assert(railStyles.length>=2,'market period rails present');
+    for(const s of railStyles){assert.equal(s.background,'rgba(0, 0, 0, 0)');assert.equal(s.border,'rgba(0, 0, 0, 0)');assert(s.inactive.every(c=>c==='rgba(0, 0, 0, 0)'),'inactive period backgrounds transparent');assert(s.active.length>0&&s.active.every(c=>c!=='rgba(0, 0, 0, 0)'),'selected period remains visible');}
     result.marketHeaders=await page.locator('.fg-card.fg-shared-shell').evaluateAll(cards=>cards.map(card=>{
      const rect=s=>{const e=card.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height}};
      return {flag:rect('.cnn-market-title img'),title:rect('.cnn-market-title h2'),name:rect('.fg-market-name-link'),arrow:rect('.fg-market-detail-link'),help:rect('.zg-market-title-help .zg-help-trigger'),rail:rect('.cnn-period-toolbar')};
