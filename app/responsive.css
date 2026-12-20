@@ -840,7 +840,7 @@
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card{--fg-shared-left:124px}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot{position:relative;overflow:visible}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-renderer{overflow:visible}
- .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-score-slot .cnn-score-orb{pointer-events:none}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-score-slot{pointer-events:none}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-analysis-slot{position:relative;z-index:3}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [data-us-market]{pointer-events:auto}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot svg.recharts-surface{transform:none}
