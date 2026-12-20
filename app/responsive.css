@@ -886,3 +886,13 @@
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [data-us-market]::after{width:24px;height:12px;border:0;border-radius:6px;justify-self:end;background:radial-gradient(circle at 6px 50%,#8499a7 0 4px,transparent 4.5px),#304655}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [data-us-market][aria-pressed=true]::after{background:radial-gradient(circle at 18px 50%,#ffffff 0 4px,transparent 4.5px),#9cb8cb}
 }
+
+/* Mobile comparison rail: consume the unused chart margin, not plot area. */
+@media(max-width:959px){
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [role="group"][aria-label="시장 선택"]{width:calc(var(--fg-shared-left) + 9px);height:68px;min-height:68px;max-height:68px;padding:1px 2px;grid-template-rows:repeat(3,22px);box-sizing:border-box}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [data-us-market="usa"]{display:none}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [data-us-market]{height:22px;font-size:12px;grid-template-columns:8px minmax(0,3fr) minmax(0,2fr) 26px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [data-us-market]>span:first-child{width:8px;height:8px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [data-us-market]::after{width:26px;height:14px;border-radius:7px;background:radial-gradient(circle at 7px 50%,#8499a7 0 5px,transparent 5.5px),#304655}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [data-us-market][aria-pressed=true]::after{background:radial-gradient(circle at 19px 50%,#ffffff 0 5px,transparent 5.5px),#9cb8cb}
+}
