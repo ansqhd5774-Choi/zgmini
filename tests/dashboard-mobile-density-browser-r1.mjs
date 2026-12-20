@@ -235,8 +235,10 @@ try {
     for(const id of ['nasdaq','dow','russell'])await usa.locator('[data-us-market="'+id+'"]:enabled').waitFor();
     await usa.locator('.fg-chart-slot svg.recharts-surface').waitFor({state:'visible'});
     const initial=await checkBounds();
-    const chartStyle=()=>usa.locator('.fg-chart-slot svg.recharts-surface').evaluate(svg=>({axes:[...svg.querySelectorAll('text')].map(t=>t.textContent),main:[...svg.querySelectorAll('.recharts-area-curve')].filter(p=>!p.closest('[class*="cnn-comparison-"]')).map(p=>({stroke:p.getAttribute('stroke'),width:p.getAttribute('stroke-width'),path:p.getAttribute('d')})),marker:!!svg.querySelector('.cnn-latest-point'),bands:[...svg.querySelectorAll('line.recharts-reference-line-line,.recharts-reference-line line')].map(l=>({stroke:l.getAttribute('stroke'),y:l.getAttribute('y1'),dash:l.getAttribute('stroke-dasharray')}))}));
+    const chartStyle=()=>usa.locator('.fg-chart-slot svg.recharts-surface').evaluate(svg=>({axes:[...svg.querySelectorAll('.recharts-cartesian-axis text')].map(t=>t.textContent),main:[...svg.querySelectorAll('.recharts-area-curve')].filter(p=>!p.closest('[class*="cnn-comparison-"]')).map(p=>({stroke:p.getAttribute('stroke'),width:p.getAttribute('stroke-width'),path:p.getAttribute('d')})),marker:!!svg.querySelector('.cnn-latest-point'),bands:[...svg.querySelectorAll('line.recharts-reference-line-line,.recharts-reference-line line')].map(l=>({stroke:l.getAttribute('stroke'),y:l.getAttribute('y1'),dash:l.getAttribute('stroke-dasharray')}))}));
     const offStyle=await chartStyle();
+    const extremaCount=await usa.locator('.fg-chart-slot .zg-chart-extremum').count();assert(extremaCount>0,'OFF extrema present');
+    const dowDot=await usa.locator('[data-us-market="dow"] span[aria-hidden="true"]').first().evaluate(el=>getComputedStyle(el).getPropertyValue('--market-dot').trim());assert.equal(dowDot,'#fbbf24');
     for(const id of ['nasdaq','dow','russell']){await tap(id,true);await usa.locator('.cnn-comparison-'+id+' .recharts-area-curve').waitFor({state:'visible'});await checkBounds();}
     assert.equal(await usa.locator('[data-us-market][aria-pressed=true]').count(),4);
     for(const id of ['russell','dow','nasdaq'])await tap(id,false);
@@ -255,6 +257,8 @@ try {
      await usa.locator('.fg-chart-slot svg.recharts-surface').waitFor({state:'visible'});
      assert.equal(await usa.locator('[class*="cnn-comparison-"] .recharts-area-curve').count(),wanted.length);
      assert.deepEqual(await chartStyle(),offStyle,'USA chart style preserved');
+     assert.equal(await usa.locator('.fg-chart-slot .zg-chart-extremum').count(),mask?0:extremaCount,'extrema visibility contract');
+     for(const line of await usa.locator('.cnn-comparison-dow .recharts-area-curve').all())assert.equal(await line.getAttribute('stroke'),'#fbbf24');
      const mainFill=await usa.locator('.fg-chart-slot svg.recharts-surface').evaluate(svg=>[...svg.querySelectorAll('.recharts-area-area')].filter(p=>!p.closest('[class*="cnn-comparison-"]')).map(p=>p.getAttribute('fill')));assert(mainFill.length>0);assert(mainFill.every(fill=>mask?fill==='none':fill?.includes('cnn-fill')),'USA gradient contract');
      combinations.push({mask,markets:wanted,bounds:await checkBounds()});
     }

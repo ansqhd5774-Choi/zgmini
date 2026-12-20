@@ -9,7 +9,7 @@ export type SelectedUsMarket='usa'|'nasdaq'|'dow'|'russell';
 export const markets=[
  {id:'usa',label:'미국시장',color:'#fbbf24'},
  {id:'nasdaq',label:'나스닥',color:'#3b82f6'},
- {id:'dow',label:'다우',color:'#22c55e'},
+ {id:'dow',label:'다우',color:'#fbbf24'},
  {id:'russell',label:'러셀',color:'#a855f7'},
 ] as const;
 

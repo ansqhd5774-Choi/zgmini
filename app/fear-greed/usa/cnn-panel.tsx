@@ -966,7 +966,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
           {archiveDelayedPeriod===selectedPeriod?'상세 이력 확인 지연':'상세 이력 불러오는 중'}
         </div>:<MarketFearGreedChart
         comparisonLines={comparisonLines}
-        showExtrema={showEducation?!minuteMode:true}
+        showExtrema={!unifiedComparison&&(showEducation?!minuteMode:true)}
         onInspectPoint={showEducation?undefined:onInspectPoint}
         axisDateOnly={!showEducation&&selectedPeriod!=="1D"}
         showIsolatedPoints={realChartPoints.length===1}
