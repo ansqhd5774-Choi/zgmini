@@ -945,10 +945,11 @@
  .zg-dashboard[data-view="dashboard"] .korea-target-card .cnn-panel-note>a{font-size:8px;min-height:0;white-space:nowrap}
 }
 
-/* Mobile dashboard: one outer surface; keep inner layout and chart gutters. */
+/* Mobile dashboard: independent country and market panels. */
 @media(max-width:959px){
- .zg-dashboard[data-view="dashboard"] .zg-country-panel-grid .fg-card.fg-shared-shell:is(.usa-target-card,.korea-target-card),
- .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-summary,.zg-r55-risk-panel,.zg-r55-component-panel){border:0;border-radius:0;background:transparent;box-shadow:none}
- .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{--r55-summary-pad:0px;padding:0}
- .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel){padding-inline:0}
+ .zg-dashboard[data-view="dashboard"] :is(.zg-country-section,#market){border:0;background:transparent;box-shadow:none;padding:0}
+ .zg-dashboard[data-view="dashboard"] .zg-country-section>.zg-section-heading{padding-inline:8px}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-heading{min-height:30px;height:30px;box-sizing:border-box;margin:0;padding:0 8px;border:1px solid #17446d;border-bottom:0;border-radius:7px 7px 0 0;background:#071a2d}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{border-top:0;border-radius:0 0 7px 7px;--r55-summary-pad:8px}
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-heading-inline,.zg-r55-economic-heading){height:30px;min-height:30px;margin:0;align-items:center;box-sizing:border-box}
 }
