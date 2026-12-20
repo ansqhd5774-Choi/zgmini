@@ -134,7 +134,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
  const rotationEnabled=autoStored&&!themePicker;
  const bands=rotationEnabled&&rotationVisible?rotationBands(rotationRows):null;
  const activeBands=[{band:bands?.high,color:'#f87171'},{band:bands?.low,color:'#60a5fa'}].flatMap(({band,color})=>band?[{...band,color}]:[]);
- const rotationTicks=rotationEnabled?[0,50,100]:[0,25,50,75,100];
+ const rotationTicks=rotationEnabled?[0,50,100].filter(value=>!rotationVisible||!activeBands.some(b=>Math.abs(b.mean-value)*Math.max(1,measuredPlotHeight-30-plotMargin.top-plotMargin.bottom)/100<13)):[0,25,50,75,100];
  const firstProvisional=datedRows.findIndex(row=>row.provisional===true||row.date===provisionalDate);
  // Theme-only override: one calendar day can be confirmed for one ETF pair
  // and provisional for another. The sector chart keeps its original boundary.
