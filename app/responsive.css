@@ -339,8 +339,6 @@
 .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-spectrum-center>span{display:inline-flex;align-items:center;justify-content:center;min-height:18px;height:18px;margin-top:6px;padding:0 6px;box-sizing:border-box;font-size:11px;line-height:1;border:1px solid rgba(168,188,208,.35);border-radius:12px;flex:none}
 .zg-dashboard[data-view="dashboard"] .zg-r55-summary-top .zg-r55-coverage{position:absolute;top:0;left:0;right:auto;justify-content:flex-start}
 .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-spectrum-scale-label{display:none}
-.zg-dashboard[data-view="dashboard"] .zg-r55-expand{width:var(--zg-ui-period-width);height:var(--zg-ui-period-height);min-width:var(--zg-ui-period-width);min-height:var(--zg-ui-period-height);padding:0;display:grid;place-items:center;flex:none}
-.zg-dashboard[data-view="dashboard"] .zg-r55-expand svg{width:12px;height:12px}
 .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-period-slot .cnn-period-button::after,
 .zg-dashboard[data-view="dashboard"] .zg-r55-period button{font-weight:600}
 .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-period-slot .cnn-period-button[aria-pressed=true]::after,
@@ -774,4 +772,14 @@
 /* Align visible help glyphs while retaining the economic button hit area. */
 @media(max-width:540px){
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-shell[data-expanded] .zg-r55-card-head .zg-help-trigger svg{transform:translateX(-6px)}
+}
+
+/* Market header: single mobile row, chart geometry unchanged. */
+@media(max-width:767px){
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-heading{display:flex;flex-wrap:nowrap;align-items:center;gap:4px}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-heading>div:first-child{flex:0 1 auto;min-width:0;flex-wrap:nowrap}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-heading h2{white-space:nowrap;gap:4px;font-size:clamp(12px,3.5vw,18px)}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-header-controls{flex:0 1 auto;min-width:0;margin-left:auto}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-period{flex:0 1 auto;min-width:0}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-period button{flex:0 1 auto;min-width:0;width:clamp(20px,6vw,28px);padding:0}
 }

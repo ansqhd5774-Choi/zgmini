@@ -39,7 +39,7 @@ test('mobile individual expansion is isolated from desktop global expansion',()=
  assert.match(ui,/setMobileExpanded\(\{\}\)/);
  assert.match(ui,/data-expanded=\{itemExpanded\?"true":"false"\}/);
  assert.match(ui,/aria-hidden=\{!itemExpanded\}/);
- assert.match(ui,/className="zg-r55-expand"/);
+ assert.doesNotMatch(ui,/className="zg-r55-expand"/);
  assert.match(mobile,/\.zg-r55-card\[data-expanded="false"\] \.zg-r55-details\{display:none\}/);
 });
 test('desktop market layout and navigation have no global density override',()=>{

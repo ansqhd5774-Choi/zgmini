@@ -26,12 +26,12 @@ test("12 market card headings navigate natively to the approved published detail
  }
  assert.equal(routes.length,12);
 });
-test("native links must not be nested in role button; global expand control and card background toggles remain",()=>{
+test("native links must not be nested in role button; global expand control is removed and card background toggles remain",()=>{
  assert.doesNotMatch(ui,/onKeyDown=\{keyToggle\}/);
  assert.doesNotMatch(ui,/role="button"\s+aria-expanded=\{expanded\}[\s\S]*?className="zg-r55-card-head"/);
  assert.ok(ui.includes('data-expanded={itemExpanded?"true":"false"}'));
  assert.ok(ui.includes('if((event.target as HTMLElement).closest("a,button,[role=button]"))return;'));
- assert.ok(ui.includes('className="zg-r55-expand"'));
+ assert.ok(!ui.includes('className="zg-r55-expand"'));
 });
 test("title text is visibly actionable, pointer-accessible and keyboard focusable",()=>{
  assert.ok(css.includes("EC12 NAV R1"));

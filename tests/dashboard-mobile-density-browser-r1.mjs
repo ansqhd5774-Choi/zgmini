@@ -46,8 +46,14 @@ try {
    const cards=panel.locator('.zg-r55-card');
    await cards.last().waitFor({state:'visible'});
    await page.waitForFunction(()=>document.querySelectorAll('.zg-r55-card[data-status="ready"]').length===12);
-   const toggle=page.locator('.zg-r55-expand');
-   if(await toggle.getAttribute('aria-expanded')==='true')await toggle.click();
+   assert.equal(await page.locator('.zg-r55-expand').count(),0);
+   if(mobile){
+    const title=await page.locator('#market .zg-r55-heading h2').first().boundingBox();
+    const rail=await page.locator('#market .zg-r55-period').boundingBox();
+    assert(title&&rail,'market header visible');
+    assert(Math.abs(title.y+title.height/2-rail.y-rail.height/2)<=2,'market header single row');
+    assert(title.x+title.width<=rail.x+1,'market header overlap');
+   }
    const geometry=await page.evaluate(()=>{
     const rect=s=>Array.from(document.querySelectorAll(s),e=>{const r=e.getBoundingClientRect();return {height:r.height,x:r.x,y:r.y,width:r.width};});
     return {risk:rect('[data-testid="risk-panel"]'),economic:rect('[data-testid="component-panel"]'),riskRows:rect('.zg-r55-subscore'),economicRows:rect('.zg-r55-card'),scrollWidth:document.documentElement.scrollWidth,innerWidth:innerWidth};
