@@ -2,6 +2,7 @@
 import {Fragment,useSyncExternalStore,type CSSProperties} from 'react';
 import type {ChartInspectionStore,ChartInspectionPoint} from '../../../components/chart-inspection-observer';
 import {cnnUsMultiDayTooltipDate} from '../../../lib/cnn-tooltip-calendar-date-r1.mjs';
+import {fearGreedStateColor} from '../../../lib/fear-greed-state-color.mjs';
 import styles from './market-selector.module.css';
 
 export type SelectedUsMarket='usa'|'nasdaq'|'dow'|'russell';
@@ -38,7 +39,7 @@ export function UsMarketSelector({active,nasdaqReady,dowReady,russellReady,score
    aria-pressed={active.includes(id)}
    disabled={(id==='russell'&&!russellReady)||(id==='nasdaq'&&!nasdaqReady)||(id==='dow'&&!dowReady)}
    onClick={()=>{if(id==='usa'||(id==='nasdaq'&&nasdaqReady)||(id==='dow'&&dowReady)||(id==='russell'&&russellReady))onChange(id);}}>
-   <span className={styles.dot} aria-hidden="true" style={{'--market-dot':color} as CSSProperties}/><span className={styles.label}><span data-market-label>{label}</span><span className={styles.score} data-market-score><span data-market-score-text>{formatted??'—'}</span></span></span>
+   <span className={styles.dot} aria-hidden="true" style={{'--market-dot':color} as CSSProperties}/><span className={styles.label}><span data-market-label>{label}</span><span className={styles.score} data-market-score><span data-market-score-text style={{'--usa-score-color':formatted===null?undefined:fearGreedStateColor(score!<25?'극단적 공포':score!<45?'공포':score!<=55?'중립':score!<=75?'탐욕':'극단적 탐욕')} as CSSProperties}>{formatted??'—'}</span></span></span>
   </button></Fragment>})}
  </div>;
 }
