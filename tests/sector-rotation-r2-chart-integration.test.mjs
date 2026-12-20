@@ -48,3 +48,9 @@ test('rotation colors are causal, symmetric and preserve missing observations',(
  assert.deepEqual(rotationColorsByDate(rows.slice(0,8),4),new Map([...colors].slice(0,8)));
  assert.deepEqual(rows,before);
 });
+
+ test('sector rotation outer capsule is borderless without changing the score divider',()=>{
+ const css=fs.readFileSync(new URL('../components/sector-sentiment-chart.css',import.meta.url),'utf8');
+ assert.match(css,/\.zg-sector-chart-heading \.zg-sector-rotation-row \.zg-sector-rotation-tab\{border:0;background:transparent;/);
+ assert.match(css,/\.zg-sector-rotation-tab \[data-market-score\]\{border-left:1px solid #365367;padding-left:4px\}/);
+});
