@@ -860,3 +860,19 @@
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .cnn-spectrum-center{top:0;flex-direction:row;justify-content:center}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .cnn-linear-gauge{top:auto;bottom:2px}
 }
+
+/* USA mobile follow-up: preserve the card allocation in every selection state. */
+@media(max-width:959px){
+ .zg-dashboard[data-view="dashboard"] .usa-target-card .cnn-score-comparisons{display:none}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot{height:124px;margin-top:-12px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [role="group"][aria-label="시장 선택"]{top:56px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .cnn-score-value{height:26px;font-size:26px;line-height:26px;transform:none}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .cnn-score-whole{font-size:26px;line-height:26px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .cnn-score-fraction{font-size:16px;line-height:26px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .cnn-spectrum-center>span:not(.cnn-score-inline-day){display:none}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .cnn-market-title p:last-child{display:flex;align-items:center;gap:4px;grid-column:1 / -1;white-space:nowrap}
+ .zg-dashboard[data-view="dashboard"] .usa-target-card .usa-mobile-state{display:inline-flex;align-items:center;border:1px solid currentColor;border-radius:10px;padding:0 3px;font-size:9px;line-height:12px}
+ .zg-dashboard[data-view="dashboard"] .usa-target-card [data-us-market]{opacity:1}
+ .zg-dashboard[data-view="dashboard"] .usa-target-card [data-us-market][aria-pressed=false] :is([data-market-label],span:first-child:not([data-market-score-text])){opacity:.46}
+ .zg-dashboard[data-view="dashboard"] .usa-target-card [data-market-score-text]{color:var(--usa-score-color,currentColor);opacity:1}
+}
