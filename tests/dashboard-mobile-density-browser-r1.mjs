@@ -214,6 +214,9 @@ try {
     for(const p of paints){assert.equal(p.border,'rgba(0, 0, 0, 0)');assert.equal(p.background,'rgba(0, 0, 0, 0)');assert.equal(p.paint,'rgb(250, 188, 66)');assert.equal(p.height,'16px');assert.equal(p.radius,'3px');assert.equal(p.pointer,'none');assert(Math.abs(parseFloat(p.width)-Math.min(22,p.hitWidth))<=1);assert(p.hitHeight>=16);}
     result.compactPeriodPaints=paints;
    }
+   const countryComparisons=page.locator('.fg-card.fg-shared-shell .cnn-score-comparisons:is([aria-label="CNN 공포탐욕 변화량"],[aria-label="한국 공포탐욕 변화량"])');
+   assert.equal(await countryComparisons.count(),2);
+   for(const c of await countryComparisons.all())assert.equal(await c.isVisible(),false,'country comparison block removed from dashboard');
    assert.deepEqual(errors,[]);
   }catch(e){failures.push({width,message:String(e)});await page.screenshot({path:output+'/'+width+'-failure.png',fullPage:true}).catch(()=>{});}
   finally{await context.close();}
