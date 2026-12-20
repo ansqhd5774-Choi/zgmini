@@ -58,10 +58,13 @@ test('invalid, stale, conflicting, future, and unapproved ETF snapshots fail clo
  assert.equal(etfMarketCalendarDisplayWindow(p,'2026-12-13','1Y'),null);
  assert.equal(etfMarketCalendarDisplayWindow(p,'2026-12-16','invalid'),null);
 });
-test('only ETF single-market component gains a calendar axis without new UI copy or overlay rewrite',()=>{
+test('only ETF single-market component gains a calendar axis while preserving the legacy non-mobile comparison route',()=>{
  const page=readFileSync(new URL('../app/fear-greed/usa/cnn-panel.tsx',import.meta.url),'utf8');
  assert.match(page,/const calendarWindow=useMemo\(\(\)=>etfMarketCalendarDisplayWindow\(payload,/);
  assert.match(page,/calendarAxisInspection=\{Boolean\(calendarWindow\)\}/);
  assert.match(page,/retentionSegments=\{calendarWindow\?\.retentionSegments/);
- assert.match(page,/const overlay=comparison\?/);
+ assert.match(page,/const unifiedComparison=mobileMarketLayout&&comparison&&activeMarkets\.includes\('usa'\);/);
+ assert.match(page,/const overlay=comparison&&!unifiedComparison\?<Suspense/);
+ assert.match(page,/<SectorSentimentChart data=\{overlayRows\} series=\{comparisonSeries\}/);
+ assert.match(page,/\{comparison&&!unifiedComparison\?overlay:/);
 });

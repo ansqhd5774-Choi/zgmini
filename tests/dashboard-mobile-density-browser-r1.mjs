@@ -235,7 +235,9 @@ try {
     for(const id of ['nasdaq','dow','russell'])await usa.locator('[data-us-market="'+id+'"]:enabled').waitFor();
     await usa.locator('.fg-chart-slot svg.recharts-surface').waitFor({state:'visible'});
     const initial=await checkBounds();
-    for(const id of ['nasdaq','dow','russell']){await tap(id,true);await usa.locator('.zg-sector-chart-plot .recharts-line-curve').first().waitFor({state:'visible'});await checkBounds();}
+    const chartStyle=()=>usa.locator('.fg-chart-slot svg.recharts-surface').evaluate(svg=>({axes:[...svg.querySelectorAll('text')].map(t=>t.textContent),main:[...svg.querySelectorAll('.recharts-area-curve')].filter(p=>!p.closest('[class*="cnn-comparison-"]')).map(p=>({stroke:p.getAttribute('stroke'),width:p.getAttribute('stroke-width'),path:p.getAttribute('d')})),marker:!!svg.querySelector('.cnn-latest-point'),bands:[...svg.querySelectorAll('line.recharts-reference-line-line,.recharts-reference-line line')].map(l=>({stroke:l.getAttribute('stroke'),y:l.getAttribute('y1'),dash:l.getAttribute('stroke-dasharray')}))}));
+    const offStyle=await chartStyle();
+    for(const id of ['nasdaq','dow','russell']){await tap(id,true);await usa.locator('.cnn-comparison-'+id+' .recharts-area-curve').waitFor({state:'visible'});await checkBounds();}
     assert.equal(await usa.locator('[data-us-market][aria-pressed=true]').count(),4);
     for(const id of ['russell','dow','nasdaq'])await tap(id,false);
     assert.equal(await usa.locator('[data-us-market][aria-pressed=true]').count(),1);
@@ -251,6 +253,9 @@ try {
      assert.equal(Math.round((await usa.locator('.cnn-score-value').boundingBox()).height),26);
      assert(await usa.locator('.usa-mobile-state').isVisible());
      await usa.locator('.fg-chart-slot svg.recharts-surface').waitFor({state:'visible'});
+     assert.equal(await usa.locator('[class*="cnn-comparison-"] .recharts-area-curve').count(),wanted.length);
+     assert.deepEqual(await chartStyle(),offStyle,'USA chart style preserved');
+     const mainFill=await usa.locator('.fg-chart-slot svg.recharts-surface').evaluate(svg=>[...svg.querySelectorAll('.recharts-area-area')].filter(p=>!p.closest('[class*="cnn-comparison-"]')).map(p=>p.getAttribute('fill')));assert(mainFill.length>0);assert(mainFill.every(fill=>mask?fill==='none':fill?.includes('cnn-fill')),'USA gradient contract');
      combinations.push({mask,markets:wanted,bounds:await checkBounds()});
     }
     assert.equal(combinations.length,8);
