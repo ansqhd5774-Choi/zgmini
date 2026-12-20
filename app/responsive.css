@@ -802,8 +802,8 @@
 }
 @media(max-width:375px){
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-market-title{column-gap:2px}
- .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-market-title img{width:20px}
- .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-market-title h2{font-size:12px;gap:1px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-market-title img{width:18px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-market-title h2{font-size:12px;gap:0}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-market-detail-link{width:14px}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .zg-market-title-help .zg-help-trigger{width:18px;min-width:18px}
 }
