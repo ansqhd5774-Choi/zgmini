@@ -9,6 +9,8 @@ const input=[
  {observedAt:'2026-11-23T00:00:55.676Z',score:35,asOfDate:'2026-11-23'},
  {observedAt:'2026-11-23T00:37:20.887Z',score:45.137344974152676,asOfDate:'2026-11-23'},
 ];
+const rotationFixture=[35,36,37,38,39,...[63,65,71,81,65].flatMap((h,i)=>[h,45,44,43,42,41,[20,25,30,22,28][i],40,41,42,43,44])].map((score,i)=>({date:new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10),score,status:'READY'}));
+const collisionRotationFixture=[35,36,37,38,39,...[48,49,50,51,52].flatMap((h,i)=>[h,39,38,37,36,35,[20,25,30,22,28][i],34,35,36,37,38])].map((score,i)=>({date:new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10),score,status:'READY'}));
 const modules=['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','breadth','dollarFx','commodities'];
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const output='artifacts/dashboard-mobile-density';
@@ -19,13 +21,14 @@ try {
   const mobile=width<=540;
   const context=await browser.newContext({viewport:{width,height:900},locale:'ko-KR',timezoneId:'Asia/Seoul',hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
   const page=await context.newPage();
+  let activeRotationFixture=rotationFixture;
   await page.clock.setFixedTime(new Date('2026-11-23T01:00:00Z'));
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   try {
    await page.route('https://**',route=>route.abort());
    await page.route('**/api/**',route=>{
     const url=new URL(route.request().url());
-    const body=url.pathname==='/api/market-score'?{
+    const body=url.pathname==='/api/sector-rotation'?{status:'READY',version:'SECTOR-ROTATION-R2-ACTIVITY-7-85-15',history:activeRotationFixture}:url.pathname==='/api/sector-fear-greed'?{status:'READY',history:rotationFixture.map(p=>({date:p.date,communication:50}))}:url.pathname==='/api/market-score'?{
      status:'SUCCESS',updatedAt:'2026-11-23T00:37:20.887Z',
      overall:{status:'READY',score:input.at(-1).score,trend:[{label:'2026-11-21',value:35},{label:'2026-11-22',value:65},{label:'2026-11-23',value:45.137344974152676}]},
      domains:modules.map(id=>({id,status:'READY',score:50,trend:[]})),
@@ -46,6 +49,51 @@ try {
    assert.equal(res?.status(),200);
    const intro=page.locator('#zg-about-intro-dialog');
    if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
+   // Sector charts are intentionally lazy-mounted by IntersectionObserver.
+   await page.locator('#strength').scrollIntoViewIfNeeded();
+   const rotation=page.locator('.zg-sector-rotation-tab').first();
+   await rotation.waitFor({state:'visible'});
+   await page.waitForFunction(()=>!document.querySelector('.zg-sector-rotation-tab')?.disabled);
+   const sector=rotation.locator('xpath=ancestor::section[1]');
+   await rotation.click();
+   await page.waitForTimeout(1600);
+   const layers=await sector.evaluate(e=>({bars:[...e.querySelectorAll('.zg-rotation-animated-bar rect[fill-opacity="0.45"]')].length,overlap:e.querySelectorAll('.zg-rotation-animated-bar rect[fill-opacity="0.3"]').length,bands:e.querySelectorAll('.recharts-reference-area [fill-opacity="0.2"]').length,labels:[...e.querySelectorAll('svg text')].map(t=>t.textContent)}));
+   assert(layers.bars>0&&layers.overlap>0,'rotation bars and overlap');
+   assert.equal(layers.bands,2,'high and low bands');
+   assert(layers.labels.includes('69.0')&&layers.labels.includes('25.0'),'average labels');
+   const axisGeometry=await sector.evaluate(e=>{
+    const sample=t=>{const r=t.getBoundingClientRect();return {text:t.textContent?.trim(),top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height}};
+    const averages=[...e.querySelectorAll('svg text')].filter(t=>['69.0','25.0'].includes(t.textContent?.trim()??'')).map(sample);
+    const ticks=[...e.querySelectorAll('svg text[data-rotation-axis-tick]')].map(sample);
+    return {averages,ticks};
+   });
+   assert.equal(axisGeometry.averages.length,2,'both average line labels rendered');
+   for(const a of axisGeometry.averages)for(const tick of axisGeometry.ticks){
+    assert(a.bottom<=tick.top||tick.bottom<=a.top,'mean and fixed axis labels must not overlap vertically');
+   }
+   console.log('ROTATION_AXIS_GEOMETRY',width,JSON.stringify(axisGeometry));
+   await sector.screenshot({path:output+'/'+width+'-rotation.png'});
+   await rotation.click();
+   assert.equal(await sector.locator('.recharts-reference-area').count(),0,'bands hidden on toggle off');
+   if(width===390){
+    activeRotationFixture=collisionRotationFixture;
+    await page.reload({waitUntil:'networkidle',timeout:45000});
+    await page.locator('#strength').scrollIntoViewIfNeeded();
+    const collisionButton=page.locator('.zg-sector-rotation-tab').first();
+    await page.waitForFunction(()=>!document.querySelector('.zg-sector-rotation-tab')?.disabled);
+    await collisionButton.click();
+    await page.waitForTimeout(1600);
+    const collision=await page.locator('.zg-sector-chart').first().evaluate(e=>({
+     hasAverage:[...e.querySelectorAll('svg text')].some(t=>t.textContent?.trim()==='50.0'),
+     fixedTicks:[...e.querySelectorAll('svg text[data-rotation-axis-tick]')].map(t=>t.textContent?.trim()),
+    }));
+    console.log('ROTATION_AXIS_COLLISION_DETAILS',width,JSON.stringify(collision));
+    assert(collision.hasAverage,'collision fixture produces average 50.0');
+    assert(!collision.fixedTicks.includes('50')&&collision.fixedTicks.includes('0')&&collision.fixedTicks.includes('100'),'overlapping 50 axis text suppressed but grid endpoints retained');
+    await collisionButton.click();
+    await page.waitForFunction(()=>[...document.querySelectorAll('.zg-sector-chart svg text[data-rotation-axis-tick]')].some(t=>t.textContent?.trim()==='50'));
+    console.log('ROTATION_AXIS_COLLISION',width,JSON.stringify(collision));
+   }
    const panel=page.getByTestId('component-panel');
    const cards=panel.locator('.zg-r55-card');
    await cards.last().waitFor({state:'visible'});
