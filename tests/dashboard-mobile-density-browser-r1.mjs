@@ -238,6 +238,20 @@ try {
     assert.equal(await usa.locator('[data-us-market][aria-pressed=true]').count(),1);
     await usa.locator('.fg-chart-slot svg.recharts-surface').waitFor({state:'visible'});
     result.usaTouchAndBounds={initial,final:await checkBounds()};
+    const ids=['usa','nasdaq','dow','russell'], combinations=[];
+    for(let mask=1;mask<16;mask++){
+     const wanted=ids.filter((_,i)=>mask&(1<<i));
+     for(const id of wanted)if(await usa.locator('[data-us-market="'+id+'"]').getAttribute('aria-pressed')!=='true')await tap(id,true);
+     for(const id of ids.filter(id=>!wanted.includes(id)))if(await usa.locator('[data-us-market="'+id+'"]').getAttribute('aria-pressed')==='true')await tap(id,false);
+     assert.deepEqual(await usa.locator('[data-us-market][aria-pressed=true]').evaluateAll(bs=>bs.map(b=>b.dataset.usMarket)),wanted);
+     for(const c of await usa.locator('.cnn-score-comparisons').all())assert.equal(await c.isVisible(),false);
+     assert.equal(Math.round((await usa.locator('.cnn-score-value').boundingBox()).height),26);
+     assert(await usa.locator('.usa-mobile-state').isVisible());
+     await usa.locator('.fg-chart-slot svg.recharts-surface').waitFor({state:'visible'});
+     combinations.push({mask,markets:wanted,bounds:await checkBounds()});
+    }
+    assert.equal(combinations.length,15);
+    result.usaSelectionCombinations=combinations;
     await usa.screenshot({path:output+'/'+width+'-usa-market.png'});
 
    }
