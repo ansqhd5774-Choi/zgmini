@@ -217,6 +217,12 @@ try {
    const countryComparisons=page.locator('.fg-card.fg-shared-shell .cnn-score-comparisons:is([aria-label="CNN 공포탐욕 변화량"],[aria-label="한국 공포탐욕 변화량"])');
    assert.equal(await countryComparisons.count(),2);
    for(const c of await countryComparisons.all())assert.equal(await c.isVisible(),false,'country comparison block removed from dashboard');
+   if(mobile){
+    const tabs=page.locator('.usa-target-card [data-us-market]');assert.equal(await tabs.count(),4);
+    const geometry=await tabs.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),l=b.querySelector('[data-market-label]').getBoundingClientRect(),s=b.querySelector('[data-market-score]').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,labelCenter:l.x+l.width/2,scoreCenter:s.x+s.width/2,align:getComputedStyle(b.querySelector('[data-market-label]')).textAlign}}));
+    for(let i=0;i<geometry.length;i++){const g=geometry[i];assert.equal(g.align,'center');assert(Math.abs(g.labelCenter-geometry[0].labelCenter)<=1);assert(Math.abs(g.scoreCenter-geometry[0].scoreCenter)<=1);if(i)assert(g.y>=geometry[i-1].y+geometry[i-1].h-1);}
+    result.usaVerticalMarkets=geometry;
+   }
    assert.deepEqual(errors,[]);
   }catch(e){failures.push({width,message:String(e)});await page.screenshot({path:output+'/'+width+'-failure.png',fullPage:true}).catch(()=>{});}
   finally{await context.close();}
