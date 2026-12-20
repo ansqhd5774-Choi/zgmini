@@ -49,6 +49,8 @@ try {
    assert.equal(res?.status(),200);
    const intro=page.locator('#zg-about-intro-dialog');
    if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
+   // Sector charts are intentionally lazy-mounted by IntersectionObserver.
+   await page.locator('#strength').scrollIntoViewIfNeeded();
    const rotation=page.locator('.zg-sector-rotation-tab').first();
    await rotation.waitFor({state:'visible'});
    await page.waitForFunction(()=>!document.querySelector('.zg-sector-rotation-tab')?.disabled);
@@ -76,6 +78,7 @@ try {
    if(width===390){
     activeRotationFixture=collisionRotationFixture;
     await page.reload({waitUntil:'networkidle',timeout:45000});
+    await page.locator('#strength').scrollIntoViewIfNeeded();
     const collisionButton=page.locator('.zg-sector-rotation-tab').first();
     await page.waitForFunction(()=>!document.querySelector('.zg-sector-rotation-tab')?.disabled);
     await collisionButton.click();
