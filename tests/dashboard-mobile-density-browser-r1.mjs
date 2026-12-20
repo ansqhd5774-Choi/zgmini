@@ -133,7 +133,7 @@ try {
     assert.equal(style.labels.length,20);
     for(const l of style.labels){assert(Math.abs(l.helpOffset)<=2,'help left edge');assert(l.centerError<=3,'label center');assert(!l.overlap,'help label overlap')}
     assert.equal(style.arrows.length,22);
-    for(const a of style.arrows){assert.equal(a.stroke,'rgb(250, 188, 66)');assert.equal(a.weight,'3px');assert(Math.abs(a.width-11)<=.5&&Math.abs(a.height-11)<=.5,'arrow size')}
+    for(const [i,a] of style.arrows.entries()){assert.equal(a.stroke,'rgb(250, 188, 66)');assert.equal(a.weight,'3px');assert(Math.abs(a.width-(i<2?14:11))<=.5&&Math.abs(a.height-(i<2?14:11))<=.5,'arrow size')}
     assert.deepEqual(style.headings,['800','800']);
     assert.deepEqual(style.padding,['3px','3px']);
 
@@ -237,6 +237,12 @@ try {
     const panels=await page.locator('.zg-country-panel-grid .fg-card.fg-shared-shell:is(.usa-target-card,.korea-target-card),#market :is(.zg-r55-summary,.zg-r55-risk-panel,.zg-r55-component-panel)').evaluateAll(es=>es.map(e=>({border:getComputedStyle(e).borderLeftWidth})));assert.equal(panels.length,5);for(const s of panels)assert.equal(s.border,'1px');
     const outer=await page.locator('.zg-country-section,#market').evaluateAll(es=>es.map(e=>({border:getComputedStyle(e).borderTopWidth,background:getComputedStyle(e).backgroundColor})));assert.equal(outer.length,2);for(const s of outer){assert.equal(s.border,'0px');assert.equal(s.background,'rgba(0, 0, 0, 0)');}
     const titles=await page.locator('.usa-target-card .cnn-market-title h2,.korea-target-card .cnn-market-title h2,#market .zg-r55-heading,#market .zg-r55-risk-heading-inline,#market .zg-r55-economic-heading').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().height));assert.equal(titles.length,5);for(const h of titles)assert(Math.abs(h-30)<=1,'title height '+h);console.log('FIVE_PANEL_TITLE_HEIGHTS',width,titles);
+    const headingMetrics=await page.locator('.usa-target-card .cnn-market-title h2,.korea-target-card .cnn-market-title h2,#market .zg-r55-heading h2,#market .zg-r55-risk-heading-inline h2,#market .zg-r55-economic-heading h2,.zg-sector-score-card .zg-sector-heading-main h2,.zg-theme-score-card .zg-sector-heading-main h2').evaluateAll(es=>es.map(e=>{
+      const s=getComputedStyle(e),r=e.getBoundingClientRect(),panel=e.closest('.fg-card,.zg-r55-heading,.zg-r55-risk-panel,.zg-r55-component-panel,.zg-sector-chart'),p=panel.getBoundingClientRect(),ps=getComputedStyle(panel);
+      const walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let node;const texts=[];while(node=walker.nextNode()){if(!node.textContent.trim())continue;const range=document.createRange();range.selectNodeContents(node);const t=range.getBoundingClientRect();if(t.width)texts.push({text:node.textContent,height:t.height,top:t.top-p.top,left:t.left-p.left});}
+      return {title:e.textContent,height:r.height,font:s.fontSize,weight:s.fontWeight,line:s.lineHeight,spacing:s.letterSpacing,family:s.fontFamily,top:r.top-p.top,left:r.left-p.left,radius:ps.borderTopLeftRadius,texts,icons:[...e.querySelectorAll('svg')].map(i=>({width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height}))};
+    }));console.log('SEVEN_HEADING_METRICS',width,JSON.stringify(headingMetrics));assert.equal(headingMetrics.length,7);for(const m of headingMetrics){assert.equal(m.height,30);assert.equal(m.font,'16px');assert.equal(m.weight,'800');assert.equal(m.line,'20px');assert.equal(m.spacing,'0px');assert.equal(m.radius,'7px');assert(m.texts.length>0);}
+
     const krRows=kr.locator('[data-kr-market]');assert.equal(await krRows.count(),2);
     for(const row of await krRows.all()){const box=await row.boundingBox();assert(box&&Math.abs(box.height-33)<=1,'Korea equal row height');assert(await row.isDisabled());}
     const krRail=await kr.locator('.kr-mobile-selector').boundingBox();assert(krRail&&Math.abs(krRail.height-68)<=1);
