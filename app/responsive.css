@@ -827,3 +827,10 @@
  .zg-dashboard[data-view="dashboard"] :is(.zg-r55-period,.zg-sector-period) button[aria-pressed=true]:enabled{background:transparent;color:#071a2d}
  .zg-dashboard[data-view="dashboard"] :is(.zg-r55-period,.zg-sector-period) button[aria-pressed=true]:enabled::before{content:"";position:absolute;left:50%;top:50%;width:min(22px,100%);height:16px;transform:translate(-50%,-50%);border-radius:3px;background:#fabc42;pointer-events:none;z-index:-1}
 }
+
+/* Dashboard country cards: omit the comparison block; retain detail-page data. */
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-score-comparisons:is([aria-label="CNN 공포탐욕 변화량"],[aria-label="한국 공포탐욕 변화량"]){display:none}
+@media(max-width:959px){
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-score-slot .cnn-score-orb:has(.cnn-score-comparisons:is([aria-label="CNN 공포탐욕 변화량"],[aria-label="한국 공포탐욕 변화량"])){grid-template-rows:1fr;align-content:center}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-score-orb:has(.cnn-score-comparisons:is([aria-label="CNN 공포탐욕 변화량"],[aria-label="한국 공포탐욕 변화량"])) .cnn-spectrum-gauge{align-self:center}
+}
