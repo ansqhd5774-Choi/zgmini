@@ -54,9 +54,18 @@ try {
    const rotation=page.locator('.zg-sector-rotation-tab').first();
    await rotation.waitFor({state:'visible'});
    await page.waitForFunction(()=>!document.querySelector('.zg-sector-rotation-tab')?.disabled);
+   const assertBorderless=async()=>{
+    const style=await rotation.evaluate(e=>{const s=getComputedStyle(e),d=getComputedStyle(e.querySelector('[data-market-score]'));return {border:s.borderTopWidth,background:s.backgroundColor,divider:d.borderLeftWidth};});
+    console.log('ROTATION_BORDERLESS',width,JSON.stringify(style));
+    assert.equal(style.border,'0px','outer border removed');
+    assert.equal(style.background,'rgba(0, 0, 0, 0)','outer background transparent');
+    assert.equal(style.divider,'1px','score divider retained');
+   };
+   await assertBorderless();
    const sector=rotation.locator('xpath=ancestor::section[1]');
    await rotation.click();
    await page.waitForTimeout(1600);
+   await assertBorderless();
    const layers=await sector.evaluate(e=>({bars:[...e.querySelectorAll('.zg-rotation-animated-bar rect[fill-opacity="0.45"]')].length,overlap:e.querySelectorAll('.zg-rotation-animated-bar rect[fill-opacity="0.3"]').length,bands:e.querySelectorAll('.recharts-reference-area [fill-opacity="0.2"]').length,labels:[...e.querySelectorAll('svg text')].map(t=>t.textContent)}));
    assert(layers.bars>0&&layers.overlap>0,'rotation bars and overlap');
    assert.equal(layers.bands,2,'high and low bands');
