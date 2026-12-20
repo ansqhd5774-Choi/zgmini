@@ -190,7 +190,7 @@ try {
     });
     result.periodRails.push(g);
     assert.equal(g.buttons.length,5);
-    assert(Math.abs(g.card.height-232)<=1,'card height');
+    if(mobile){assert(g.card.height<232&&g.card.height>=g.plot.height+30+42,'compact card height '+g.card.height);}else assert(Math.abs(g.card.height-232)<=1,'desktop card height');
     assert(Math.abs(g.plot.height-120)<=1,'plot height');
     assert(g.rail.right<=g.card.right+1,'period overflow');
     if(mobile){
