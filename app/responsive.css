@@ -953,3 +953,16 @@
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{border-top:0;border-radius:0 0 7px 7px;--r55-summary-pad:8px}
  .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-heading-inline,.zg-r55-economic-heading){height:30px;min-height:30px;margin:0;align-items:center;box-sizing:border-box}
 }
+
+/* Approved mobile dashboard heading geometry; preserve existing palette. */
+@media(max-width:959px){
+ .zg-dashboard[data-view="dashboard"]{--dash-title-height:30px;--dash-title-size:16px;--dash-title-line:20px;--dash-title-weight:800;--dash-panel-radius:7px;--dash-panel-inset:8px;--dash-panel-gap:8px;--dash-title-icon:20px;--dash-title-arrow:14px;--dash-title-help:16px}
+ .zg-dashboard[data-view="dashboard"] :is(.fg-card.fg-shared-shell,.zg-r55-risk-panel,.zg-r55-component-panel,.zg-sector-chart){border-radius:var(--dash-panel-radius);border-width:1px}
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel){padding-inline:var(--dash-panel-inset)}
+ .zg-dashboard[data-view="dashboard"] :is(.cnn-market-title h2,#market .zg-r55-heading h2,#market .zg-r55-risk-heading-inline h2,#market .zg-r55-economic-heading h2,.zg-sector-heading-main h2){display:flex;align-items:center;height:var(--dash-title-height);min-height:var(--dash-title-height);font-size:var(--dash-title-size);font-weight:var(--dash-title-weight);line-height:var(--dash-title-line);letter-spacing:0;margin:0;padding:0;gap:2px;white-space:nowrap;box-sizing:border-box}
+ .zg-dashboard[data-view="dashboard"] :is(.cnn-market-title h2,#market .zg-r55-heading h2,#market .zg-r55-risk-heading-inline h2,#market .zg-r55-economic-heading h2,.zg-sector-heading-main h2) a{display:inline-flex;align-items:center;height:var(--dash-title-height);min-height:var(--dash-title-height);font:inherit;letter-spacing:inherit;padding:0;margin:0;gap:2px}
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-heading-inline,.zg-r55-economic-heading) h2 a svg:first-child{width:var(--dash-title-icon);height:var(--dash-title-icon);margin-right:3px}
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-heading-inline,.zg-r55-economic-heading) h2 a svg:last-child{width:var(--dash-title-arrow);height:var(--dash-title-arrow)}
+ .zg-dashboard[data-view="dashboard"] .zg-sector-heading-main h2>svg{width:var(--dash-title-icon);height:var(--dash-title-icon);margin-right:3px;flex:none}
+ .zg-dashboard[data-view="dashboard"] .zg-sector-heading-main{min-height:var(--dash-title-height)}
+}
