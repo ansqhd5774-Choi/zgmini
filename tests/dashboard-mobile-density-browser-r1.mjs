@@ -10,7 +10,7 @@ const input=[
  {observedAt:'2026-11-23T00:37:20.887Z',score:45.137344974152676,asOfDate:'2026-11-23'},
 ];
 const rotationFixture=[35,36,37,38,39,...[63,65,71,81,65].flatMap((h,i)=>[h,45,44,43,42,41,[20,25,30,22,28][i],40,41,42,43,44])].map((score,i)=>({date:new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10),score,status:'READY'}));
-const collisionRotationFixture=[35,36,37,38,39,...[48,49,50,51,52].flatMap((h,i)=>[h,39,38,37,36,35,[10,15,20,11,14][i],34,35,36,37,38])].map((score,i)=>({date:new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10),score,status:'READY'}));
+const collisionRotationFixture=[35,36,37,38,39,...[48,49,50,51,52].flatMap((h,i)=>[h,39,38,37,36,35,[20,25,30,22,28][i],34,35,36,37,38])].map((score,i)=>({date:new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10),score,status:'READY'}));
 const modules=['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','breadth','dollarFx','commodities'];
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const output='artifacts/dashboard-mobile-density';
