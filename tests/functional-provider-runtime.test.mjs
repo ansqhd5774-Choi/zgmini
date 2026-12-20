@@ -5,6 +5,34 @@ import scope from '../scripts/pc-writer/provider-task-scope-1980.mjs';
 import {summarizeFunctionalProviders} from '../lib/diagnostic-layer/functional-provider-counts.mjs';
 const tasks=scope.tasks;
 const now=Date.parse('2026-12-07T01:00:00Z');
+
+test('Breadth IEX host belongs to the HTTP roster without fabricating functional success',()=>{
+ const host='bars.sophostechne.com';
+ const input=build({tasks,observedHosts:[host],now});
+ assert.equal(input.inventoryComplete,true);
+ assert.deepEqual(input.scope.unknownHosts,[]);
+ const summary=summarizeFunctionalProviders({...input,now});
+ assert.equal(summary.rows.find(r=>r.host===host).state,'UNKNOWN');
+ assert.equal(summary.http.total,23);
+ assert.equal(summary.api.total,15);
+ assert.equal(build({tasks,observedHosts:[host,'unknown.example'],now}).inventoryComplete,false);
+});
+
+test('Breadth IEX success requires the exact completed job and its own provider evidence',()=>{
+ const host='bars.sophostechne.com',jobStartedAt=now-20000;
+ const provider={requests:1,statuses:{200:1}};
+ const event={job:'breadth',jobStartedAt,at:new Date(now-1000).toISOString(),status:'COMPLETE',providers:{[host]:provider},jobProviders:{[host]:provider}};
+ const jobs={breadth:{finished_at:jobStartedAt,status:'COMPLETE'}};
+ const state=(events= [event],j=jobs)=>summarizeFunctionalProviders({...build({tasks,events,jobs:j,now}),now}).rows.find(r=>r.host===host).state;
+ assert.equal(state(),'NORMAL');
+ assert.equal(state([event],{}),'UNKNOWN');
+ assert.equal(state([event],{breadth:{...jobs.breadth,status:'FAILED'}}),'UNKNOWN');
+ assert.equal(state([{...event,status:'FAILED'}]),'UNKNOWN');
+ assert.equal(state([{...event,jobStartedAt:jobStartedAt-1}]),'UNKNOWN');
+ assert.equal(state([{...event,jobProviders:{'api.bls.gov':provider}}]),'UNKNOWN');
+ assert.equal(state([{...event,jobProviders:{[host]:{requests:1,statuses:{503:1}}}}]),'UNKNOWN');
+ assert.equal(state([event,{...event}]),'UNKNOWN');
+});
 test('unused registration retirement removes the active denominator, preserves discovery and reverses on re-registration',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'gmh-lifecycle-')),home=path.join(root,'pc-writer'),dir=path.join(root,'theme-config','definitions'),retired=path.join(root,'theme-config','retired');
  fs.mkdirSync(home);fs.mkdirSync(dir,{recursive:true});fs.mkdirSync(retired);
