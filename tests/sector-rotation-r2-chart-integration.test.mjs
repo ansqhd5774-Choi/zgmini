@@ -16,7 +16,7 @@ test('both charts use shared R2 hook and retain existing rotation controls',()=>
   assert.match(source,/dataKey="rotationScore"/);
   assert.match(source,/rotationColorsByDate\(rotationRows\)/);
   assert.match(source,/<Cell key=\{row.date\} fill=\{rotationColors.get\(row.date\)/);
-  assert.match(source,/<Bar key="sector-rotation-[^"]+" dataKey="rotationScore" name="순환매" fill="#f5d34f" fillOpacity=\{0\.22\}/);
+  assert.match(source,new RegExp('<Bar key="sector-rotation-[^"]+" dataKey="rotationScore" name="순환매" fill="#f5d34f" fillOpacity=\\{'+(path.includes('sector-sentiment-chart')?'0\\.45':'0\\.22')+'\\}'));
   assert.match(source,/barCategoryGap="10%"/);
   assert.match(source,/hide=\{latestRotationScore===null\}/);
   assert.match(source,/transformOrigin:'bottom',transformBox:'fill-box'/);
