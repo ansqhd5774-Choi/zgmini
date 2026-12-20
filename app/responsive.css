@@ -981,10 +981,14 @@
 
 @media(max-width:540px){
  .zg-dashboard[data-view="dashboard"] .zg-country-panel-grid{gap:8px}
- .zg-dashboard[data-view="dashboard"] .zg-country-panel-grid>.zg-country-grid{margin:0}
+ .zg-dashboard[data-view="dashboard"] .zg-country-panel-grid>.zg-country-grid{margin:0;padding-block:0}
  .zg-dashboard[data-view="dashboard"] .zg-country-panel-grid .fg-card.fg-shared-shell{margin-block:0}
  .zg-dashboard[data-view="dashboard"] #market{margin-top:8px}
  .zg-dashboard[data-view="dashboard"] .zg-dashboard-secondary{gap:8px;margin-top:8px}
+ .zg-dashboard[data-view="dashboard"] .zg-dashboard-secondary>.zg-strength-grid{margin-top:0;gap:8px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-market-title{column-gap:5px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-panel-heading{column-gap:2px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .zg-market-title-help .zg-help-trigger{width:16px;min-width:16px;padding-inline:0}
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-heading h2 .zg-help-trigger svg{width:16px;height:16px}
  .zg-dashboard[data-view="dashboard"] .cnn-market-title h2,.zg-dashboard[data-view="dashboard"] #market h2,.zg-dashboard[data-view="dashboard"] .zg-sector-heading-main h2{letter-spacing:0px}
 }
