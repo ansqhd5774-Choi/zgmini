@@ -864,7 +864,7 @@
  .usa-mobile-state{display:none}
 /* USA mobile follow-up: preserve the card allocation in every selection state. */
 @media(max-width:959px){
- .zg-dashboard[data-view="dashboard"] .usa-target-card .cnn-score-comparisons{display:none}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-score-slot .cnn-score-comparisons{display:none}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot{height:124px;margin-top:-12px}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [role="group"][aria-label="시장 선택"]{top:56px}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .cnn-score-value{height:26px;font-size:26px;line-height:26px;transform:none}
