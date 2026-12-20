@@ -944,3 +944,11 @@
  .zg-dashboard[data-view="dashboard"] .korea-target-card .cnn-panel-note>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .zg-dashboard[data-view="dashboard"] .korea-target-card .cnn-panel-note>a{font-size:8px;min-height:0;white-space:nowrap}
 }
+
+/* Mobile dashboard: one outer surface; keep inner layout and chart gutters. */
+@media(max-width:959px){
+ .zg-dashboard[data-view="dashboard"] .zg-country-panel-grid .fg-card.fg-shared-shell:is(.usa-target-card,.korea-target-card),
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-summary,.zg-r55-risk-panel,.zg-r55-component-panel){border:0;border-radius:0;background:transparent;box-shadow:none}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{--r55-summary-pad:0px;padding:0}
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel){padding-inline:0}
+}
