@@ -574,11 +574,13 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const {payload:dowPayload,error:dowError}=useStoredIndex<EtfPublicPayload>("/api/fear-greed/dow",null,!showEducation);
   const {payload:russellPayload,error:russellError}=useStoredIndex<EtfPublicPayload>("/api/fear-greed/russell",null,!showEducation);
   const [selectedMarkets,setSelectedMarkets]=useState<SelectedUsMarket[]>(["usa"]);
+  const [mobileMarketLayout,setMobileMarketLayout]=useState(false);
+  useEffect(()=>{const mq=window.matchMedia("(max-width:959px)");const sync=()=>setMobileMarketLayout(mq.matches&&!showEducation);sync();mq.addEventListener("change",sync);return ()=>mq.removeEventListener("change",sync);},[showEducation]);
   const nasdaqReady=nasdaqError===null&&nasdaqPayload?.status==="READY"&&nasdaqPayload.market==="nasdaq"&&(nasdaqPayload.revision==="NASDAQ_ETF_FG_R2"||nasdaqPayload.revision==="NASDAQ_ETF_FG_GF_R1");
   const dowReady=dowError===null&&dowPayload?.status==="READY"&&dowPayload.market==="dow"&&(dowPayload.revision==="DOW_ETF_FG_R1"||dowPayload.revision==="DOW_ETF_FG_GF_R1");
   const russellReady=russellError===null&&russellPayload?.status==="READY"&&russellPayload.market==="russell"&&(russellPayload.revision==="RUSSELL_ETF_FG_R1"||russellPayload.revision==="RUSSELL_ETF_FG_GF_R1");
   const availableMarkets=selectedMarkets.filter(market=>market==="usa"||(market==="nasdaq"&&nasdaqReady)||(market==="dow"&&dowReady)||(market==="russell"&&russellReady));
-  const activeMarkets:readonly SelectedUsMarket[]=showEducation||availableMarkets.length===0?["usa"]:availableMarkets;
+  const activeMarkets:readonly SelectedUsMarket[]=showEducation?["usa"]:mobileMarketLayout?["usa",...availableMarkets.filter(id=>id!=="usa")]:availableMarkets.length===0?["usa"]:availableMarkets;
   const activeMarket=activeMarkets.includes("usa")?"usa":activeMarkets.includes("nasdaq")?"nasdaq":activeMarkets.includes("dow")?"dow":"russell";
   const comparison=activeMarkets.length!==1;
   const [selectedPeriod, setSelectedPeriod] = useState<UsaPeriod>(DEFAULT_MARKET_PERIOD);
@@ -850,10 +852,11 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
 
   const chartStatus=archiveDelayedPeriod===selectedPeriod?"이력 갱신 지연":minuteMode?"CNN 원본 기준 최근 24시간":null;
   const toggleMarket=(market:SelectedUsMarket)=>{
+    if(mobileMarketLayout&&market==="usa")return;
     onInspectPoint(null);
     setSelectedMarkets(previous=>{
       const next=new Set(previous.filter(id=>id==="usa"||(id==="nasdaq"&&nasdaqReady)||(id==="dow"&&dowReady)||(id==="russell"&&russellReady)));
-      if(next.size===0)next.add("usa");
+      if(mobileMarketLayout||next.size===0)next.add("usa");
       if(next.has(market)){
         if(next.size===1)return previous;
         next.delete(market);

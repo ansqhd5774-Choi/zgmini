@@ -221,16 +221,16 @@ try {
    assert.equal(await countryComparisons.count(),2);
    for(const c of await countryComparisons.all())assert.equal(await c.isVisible(),false,'country comparison block removed from dashboard');
    if(mobile){
-    const tabs=page.locator('.usa-target-card [data-us-market]');assert.equal(await tabs.count(),4);
+    const tabs=page.locator('.usa-target-card [data-us-market]:visible');assert.equal(await tabs.count(),3);assert.equal(await page.locator('.usa-target-card [data-us-market="usa"]').isVisible(),false);
     const geometry=await tabs.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),l=b.querySelector('[data-market-label]').getBoundingClientRect(),s=b.querySelector('[data-market-score]').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,labelCenter:l.x+l.width/2,scoreCenter:s.x+s.width/2,align:getComputedStyle(b.querySelector('[data-market-label]')).textAlign}}));
     for(let i=0;i<geometry.length;i++){const g=geometry[i];assert.equal(g.align,'center');assert(Math.abs(g.labelCenter-geometry[0].labelCenter)<=1);assert(Math.abs(g.scoreCenter-geometry[0].scoreCenter)<=1);if(i)assert(g.y>=geometry[i-1].y+geometry[i-1].h-1);}
-    const solid=await tabs.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),l=b.querySelector('[data-market-label]').getBoundingClientRect(),s=b.querySelector('[data-market-score]').getBoundingClientRect(),p=getComputedStyle(b,'::after'),g=getComputedStyle(b);return {columns:g.gridTemplateColumns.split(' ').map(parseFloat),width:p.width,height:p.height,border:p.borderTopWidth,align:p.justifySelf,background:p.backgroundColor,pressed:b.getAttribute('aria-pressed'),rowHeight:r.height,labelFits:l.width>=b.querySelector('[data-market-label]').scrollWidth-1,scoreFits:s.width>=b.querySelector('[data-market-score]').scrollWidth-1}}));
-    for(const g of solid){assert.equal(g.width,'24px');assert.equal(g.height,'12px');assert.equal(g.border,'0px');assert.equal(g.align,'end');assert.equal(g.columns[0],8);assert.equal(g.columns[3],24);assert(Math.abs(g.columns[1]/g.columns[2]-1.5)<.03);assert.equal(g.background,g.pressed==='true'?'rgb(156, 184, 203)':'rgb(48, 70, 85)');assert.equal(g.rowHeight,17);assert(g.labelFits&&g.scoreFits,'market text fits proportional columns');}
+    const solid=await tabs.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),l=b.querySelector('[data-market-label]').getBoundingClientRect(),s=b.querySelector('[data-market-score]').getBoundingClientRect(),p=getComputedStyle(b,'::after'),g=getComputedStyle(b);return {columns:g.gridTemplateColumns.split(' ').map(parseFloat),width:p.width,height:p.height,border:p.borderTopWidth,align:p.justifySelf,background:p.backgroundColor,pressed:b.getAttribute('aria-pressed'),rowHeight:r.height,font:g.fontSize,labelFits:l.width>=b.querySelector('[data-market-label]').scrollWidth-1,scoreFits:s.width>=b.querySelector('[data-market-score]').scrollWidth-1}}));
+    for(const g of solid){assert.equal(g.width,'26px');assert.equal(g.height,'14px');assert.equal(g.border,'0px');assert.equal(g.align,'end');assert.equal(g.columns[0],8);assert.equal(g.columns[3],26);assert(Math.abs(g.columns[1]/g.columns[2]-1.5)<.03);assert.equal(g.background,g.pressed==='true'?'rgb(156, 184, 203)':'rgb(48, 70, 85)');assert.equal(g.rowHeight,22);assert.equal(g.font,'12px');assert(g.labelFits&&g.scoreFits,'market text fits proportional columns');}
     result.usaSolidToggle=solid;
     result.usaVerticalMarkets=geometry;
     const usa=page.locator('.usa-target-card');
     const baseline=await usa.boundingBox();assert(baseline);
-    const checkBounds=async()=>{const g=await usa.evaluate(e=>{const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};const slot=e.querySelector('.fg-chart-slot'),score=e.querySelector('.fg-score-slot'),rail=e.querySelector('[aria-label="시장 선택"]'),svg=slot.querySelector('svg.recharts-surface');return {card:rect(e),slot:rect(slot),score:rect(score),rail:rect(rail),svg:svg?rect(svg):null}});assert(Math.abs(g.card.height-baseline.height)<=1,'USA card height stable');assert(g.rail.x>=g.card.x-1&&g.rail.right<=g.slot.x+1&&g.rail.bottom<=g.card.bottom+1,'market selector bounds');assert(g.svg&&g.svg.width>0&&g.svg.height>0,'chart rendered');assert(g.svg.x>=g.slot.x-1&&g.svg.right<=g.slot.right+1&&g.svg.y>=g.slot.y-1&&g.svg.bottom<=g.slot.bottom+1,'chart bounds');return g;};
+    const checkBounds=async()=>{const g=await usa.evaluate(e=>{const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};const slot=e.querySelector('.fg-chart-slot'),score=e.querySelector('.fg-score-slot'),rail=e.querySelector('[aria-label="시장 선택"]'),svg=slot.querySelector('svg.recharts-surface');const clip=svg?.querySelector('clipPath[id*="recharts"] rect')??svg?.querySelector('clipPath rect');const grid=svg?.querySelector('.recharts-cartesian-grid-horizontal line');const matrix=svg?.getScreenCTM();const localX=grid?Math.min(Number(grid.getAttribute('x1')),Number(grid.getAttribute('x2'))):clip?Number(clip.getAttribute('x')):null;const plotX=matrix&&localX!==null?new DOMPoint(localX,0).matrixTransform(matrix).x:null;const button=rail.querySelector('[data-us-market="nasdaq"]');return {card:rect(e),slot:rect(slot),score:rect(score),rail:rect(rail),svg:svg?rect(svg):null,plotX,toggleRight:rect(button).right}});assert(Math.abs(g.card.height-baseline.height)<=1,'USA card height stable');assert(g.rail.x>=g.card.x-1&&g.rail.right<=g.slot.x+4&&g.rail.bottom<=g.card.bottom+1,'market selector bounds');assert(g.svg&&g.svg.width>0&&g.svg.height>0,'chart rendered');assert(g.svg.x>=g.slot.x-1&&g.svg.right<=g.slot.right+1&&g.svg.y>=g.slot.y-1&&g.svg.bottom<=g.slot.bottom+1,'chart bounds');console.log('USA_PLOT_GEOMETRY',JSON.stringify({width,plotX:g.plotX,toggleRight:g.toggleRight,gap:g.plotX-g.toggleRight,slotX:g.slot.x,svgX:g.svg.x}));assert(g.plotX!==null&&g.plotX-g.toggleRight>=6&&g.plotX-g.toggleRight<=8,`plot gap ${g.plotX-g.toggleRight} width=${width}`);return g;};
     const tap=async(id,pressed)=>{const t=usa.locator('[data-us-market="'+id+'"]');await t.tap();await page.waitForFunction(({id,pressed})=>document.querySelector('.usa-target-card [data-us-market="'+id+'"]')?.getAttribute('aria-pressed')===String(pressed),{id,pressed});};
     for(const id of ['nasdaq','dow','russell'])await usa.locator('[data-us-market="'+id+'"]:enabled').waitFor();
     await usa.locator('.fg-chart-slot svg.recharts-surface').waitFor({state:'visible'});
@@ -241,19 +241,19 @@ try {
     assert.equal(await usa.locator('[data-us-market][aria-pressed=true]').count(),1);
     await usa.locator('.fg-chart-slot svg.recharts-surface').waitFor({state:'visible'});
     result.usaTouchAndBounds={initial,final:await checkBounds()};
-    const ids=['usa','nasdaq','dow','russell'], combinations=[];
-    for(let mask=1;mask<16;mask++){
+    const ids=['nasdaq','dow','russell'], combinations=[];
+    for(let mask=0;mask<8;mask++){
      const wanted=ids.filter((_,i)=>mask&(1<<i));
      for(const id of wanted)if(await usa.locator('[data-us-market="'+id+'"]').getAttribute('aria-pressed')!=='true')await tap(id,true);
      for(const id of ids.filter(id=>!wanted.includes(id)))if(await usa.locator('[data-us-market="'+id+'"]').getAttribute('aria-pressed')==='true')await tap(id,false);
-     assert.deepEqual(await usa.locator('[data-us-market][aria-pressed=true]').evaluateAll(bs=>bs.map(b=>b.dataset.usMarket)),wanted);
+     assert.deepEqual(await usa.locator('[data-us-market][aria-pressed=true]').evaluateAll(bs=>bs.map(b=>b.dataset.usMarket)),['usa',...wanted]);
      for(const c of await usa.locator('.cnn-score-comparisons').all())assert.equal(await c.isVisible(),false,`comparison hidden mask=${mask} width=${width}`);
      assert.equal(Math.round((await usa.locator('.cnn-score-value').boundingBox()).height),26);
      assert(await usa.locator('.usa-mobile-state').isVisible());
      await usa.locator('.fg-chart-slot svg.recharts-surface').waitFor({state:'visible'});
      combinations.push({mask,markets:wanted,bounds:await checkBounds()});
     }
-    assert.equal(combinations.length,15);
+    assert.equal(combinations.length,8);
     result.usaSelectionCombinations=combinations;
     await usa.screenshot({path:output+'/'+width+'-usa-market.png'});
 
