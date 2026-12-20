@@ -52,6 +52,19 @@ try {
    await page.waitForFunction(()=>document.querySelectorAll('.zg-r55-card[data-status="ready"]').length===12);
    assert.equal(await page.locator('.zg-r55-expand').count(),0);
    if(mobile){
+    const separators=await page.evaluate(()=>['.zg-r55-subscore','.zg-r55-card'].map(selector=>{
+     const rows=[...document.querySelectorAll('#market '+selector)];
+     return rows.map(e=>({shadow:getComputedStyle(e).boxShadow,height:e.getBoundingClientRect().height,parent:e.parentElement.className}));
+    }));
+    console.log('MOBILE_FINAL_ROW_SEPARATORS',width,JSON.stringify(separators));
+    assert.equal(separators[0].length,8);assert.equal(separators[1].length,12);
+    for(const rows of separators){
+     assert.equal(rows.at(-1).shadow,'none','final row separator');
+     for(const row of rows.slice(0,-1))assert.notEqual(row.shadow,'none','intermediate separator');
+     for(const row of rows)assert(Math.abs(row.height-27)<=1,'preserved row height');
+    }
+   }
+   if(mobile){
     const title=await page.locator('#market .zg-r55-heading h2').first().boundingBox();
     const rail=await page.locator('#market .zg-r55-period').boundingBox();
     assert(title&&rail,'market header visible');
