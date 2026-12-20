@@ -978,3 +978,13 @@
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-heading h2>svg{width:20px;height:20px;margin-right:3px;flex:none}
  .zg-dashboard[data-view="dashboard"] :is(.zg-sector-chart.zg-sector-score-card,.zg-sector-chart.zg-theme-score-card){padding-top:0;padding-inline:8px;border-radius:7px}
 }
+
+@media(max-width:540px){
+ .zg-dashboard[data-view="dashboard"] .zg-country-panel-grid{gap:8px}
+ .zg-dashboard[data-view="dashboard"] .zg-country-panel-grid>.zg-country-grid{margin:0}
+ .zg-dashboard[data-view="dashboard"] .zg-country-panel-grid .fg-card.fg-shared-shell{margin-block:0}
+ .zg-dashboard[data-view="dashboard"] #market{margin-top:8px}
+ .zg-dashboard[data-view="dashboard"] .zg-dashboard-secondary{gap:8px;margin-top:8px}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-heading h2 .zg-help-trigger svg{width:16px;height:16px}
+ .zg-dashboard[data-view="dashboard"] .cnn-market-title h2,.zg-dashboard[data-view="dashboard"] #market h2,.zg-dashboard[data-view="dashboard"] .zg-sector-heading-main h2{letter-spacing:0px}
+}
