@@ -3194,9 +3194,7 @@ html,body{overflow-x:hidden}
 .zg-r55-period button{min-width:32px;min-height:32px;padding:4px;background:#071c33;color:#b9c8d7;font-size:11px}
 .zg-r55-period button[aria-pressed="true"]:enabled{background:#fabc42;color:#071a2d}
 .zg-r55-period button:disabled{opacity:.55;cursor:not-allowed}
-.zg-r55-expand{width:44px;min-height:44px;padding:6px;display:grid;place-items:center;border:1px solid #31506d;border-radius:6px;background:#071c33;color:#dbe8f6;font-size:12px;font-weight:800;white-space:nowrap}
-.zg-r55-expand:hover{background:#0b2947}
-.zg-r55-expand:focus-visible,.zg-r55-card:focus-visible{outline:2px solid #fabc42;outline-offset:2px}
+.zg-r55-card:focus-visible{outline:2px solid #fabc42;outline-offset:2px}
 .zg-r55-shell{--r55-card-height:150px;--r55-card-expanded:220px;--r55-gap:10px;min-width:0}
 .zg-r55-body{display:grid;grid-template-columns:224px minmax(0,1fr);gap:var(--r55-gap);align-items:start;min-width:0}
 .zg-r55-summary{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;padding:12px;border:1px solid #17446d;border-radius:7px;background:#071a2d;color:#eef4fa}
@@ -3340,7 +3338,6 @@ body .zg-r55-market .zg-r55-shell[data-expanded="false"] article.zg-r55-card>.zg
   .zg-dashboard[data-view="dashboard"] .zg-r55-heading{min-height:30px;gap:8px}
   .zg-dashboard[data-view="dashboard"] .zg-r55-heading>div:not(.zg-r55-header-controls){gap:8px}
   .zg-dashboard[data-view="dashboard"] .zg-r55-period button{min-width:28px;min-height:26px;padding:4px;font-size:10px}
-  .zg-dashboard[data-view="dashboard"] .zg-r55-expand{width:32px;min-height:32px;padding:0;height:32px;min-width:32px;border:1px solid rgba(107,145,176,.38);border-radius:8px;background:rgba(7,26,41,.42);display:grid;place-items:center;color:#aebfd0;box-shadow:none}
   .zg-dashboard[data-view="dashboard"] .zg-r55-shell{--r55-card-height:80px;--r55-card-expanded:auto;--r55-gap:8px}
   .zg-dashboard[data-view="dashboard"] .zg-r55-summary{grid-template-columns:297px minmax(0,1fr);gap:8px;height:76px;min-height:76px}
   .zg-dashboard[data-view="dashboard"] .zg-r55-primary-zone{display:grid;grid-template-columns:72px 176px 24px;gap:8px;min-width:0;height:54px;align-items:center}
@@ -3408,8 +3405,6 @@ body .zg-r55-market .zg-r55-shell[data-expanded="false"] article.zg-r55-card>.zg
   .zg-dashboard[data-view="dashboard"] .zg-r55-component-panel{width:100%;min-width:0}
   .zg-dashboard[data-view="dashboard"] .zg-r55-card-number .zg-r55-day-change{font-size:9px}
   .zg-dashboard[data-view="dashboard"] .zg-r55-note{margin-top:4px}
-  .zg-dashboard[data-view="dashboard"] .zg-r55-expand:hover{border-color:rgba(255,191,71,.65);color:#ffbf47;background:rgba(255,191,71,.07)}
-  .zg-dashboard[data-view="dashboard"] .zg-r55-expand:focus-visible{border-color:rgba(255,191,71,.65);color:#ffbf47;background:rgba(255,191,71,.07)}
   .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-period-slot{width:32px;min-width:32px;max-width:32px;grid-column:2;grid-row:2;height:auto;align-self:start;justify-self:center}
   .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-period-slot .cnn-period-toolbar{width:32px;min-width:32px;max-width:32px;height:auto;display:flex;flex-direction:column;gap:0;border:1px solid rgba(107,145,176,.48);border-radius:8px;overflow:hidden;background:rgba(7,26,41,.52)}
   .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-period-slot .cnn-period-button{width:30px;min-width:30px;max-width:30px;height:24px;min-height:24px;max-height:24px;padding:0;margin:0;border:0;border-radius:0;border-bottom:1px solid rgba(107,145,176,.20);background:transparent;color:#aebfd0;box-shadow:none}
@@ -3757,37 +3752,6 @@ body .zg-r55-market .zg-r55-shell[data-expanded="false"] article.zg-r55-card>.zg
   }
 }
 
-/* UI1_R4_EXPAND_CONTROL_TRANSPARENT_R26 */
-@media(min-width:960px){
-  .zg-dashboard[data-view="dashboard"] .zg-r55-expand{
-    width:26px;
-    min-width:26px;
-    height:26px;
-    min-height:26px;
-    padding:0;
-    border:0;
-    border-color:transparent;
-    border-radius:6px;
-    background:transparent;
-    display:grid;
-    place-items:center;
-    box-shadow:none;
-  }
-  .zg-dashboard[data-view="dashboard"] .zg-r55-expand:hover{
-    border:0;
-    background:rgba(255,255,255,.08);
-    color:#dbe8f6;
-  }
-  .zg-dashboard[data-view="dashboard"] .zg-r55-expand:focus-visible{
-    border:0;
-    background:rgba(255,255,255,.08);
-    color:#dbe8f6;
-  }
-  .zg-dashboard[data-view="dashboard"] .zg-r55-expand svg{
-    width:16px;
-    height:16px;
-  }
-}
 /* UI1_R4_VERTICAL_PERIOD_SIZE_SYNC_R29 */
 @media(min-width:960px){
   .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-period-slot{
