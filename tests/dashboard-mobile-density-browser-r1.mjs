@@ -147,6 +147,40 @@ try {
     result.summaryChart.touchTooltip=true;
    }
    await chart.screenshot({path:output+'/'+width+'-summary-chart.png'});
+   const sectorCards=page.locator('.zg-sector-chart.zg-sector-score-card,.zg-sector-chart.zg-theme-score-card');
+   await sectorCards.last().waitFor({state:'visible'});
+   assert.equal(await sectorCards.count(),2);
+   result.periodRails=[];
+   for(let i=0;i<2;i++){
+    const card=sectorCards.nth(i), rail=card.locator('.zg-sector-period'), plot=card.locator('.zg-sector-chart-plot');
+    await card.scrollIntoViewIfNeeded();
+    const g=await card.evaluate(e=>{
+     const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};
+     const rail=e.querySelector('.zg-sector-period'),plot=e.querySelector('.zg-sector-chart-plot'),head=e.querySelector('.zg-sector-heading-main'),rotation=e.querySelector('.zg-sector-rotation-row');
+     return {card:rect(e),rail:rect(rail),plot:rect(plot),head:rect(head),rotation:rotation?rect(rotation):null,buttons:[...rail.querySelectorAll('button')].map(rect)};
+    });
+    result.periodRails.push(g);
+    assert.equal(g.buttons.length,5);
+    assert(Math.abs(g.card.height-232)<=1,'card height');
+    assert(Math.abs(g.plot.height-120)<=1,'plot height');
+    assert(g.rail.right<=g.card.right+1,'period overflow');
+    if(mobile){
+     assert(Math.abs(g.rail.height-g.plot.height)<=1,'rail height');
+     assert(Math.abs(g.rail.y-g.plot.y)<=1,'rail top');
+     assert(Math.abs(g.rail.x-g.plot.right-6)<=1,'rail gap');
+     assert(Math.abs(g.rail.width-30)<=1,'rail width');
+     assert(g.buttons.every(b=>Math.abs(b.height-(g.rail.height-2)/5)<=1),'equal button heights');
+     if(g.rotation)assert(g.rotation.right<=g.card.right+1,'rotation overflow');
+    }else{
+     assert(Math.abs(g.rail.height-30)<=1,'desktop horizontal rail');
+     assert(g.buttons.every(b=>Math.abs(b.y-g.buttons[0].y)<=1),'desktop button row');
+    }
+    await rail.getByRole('button',{name:'1W',exact:true}).click();
+    assert.equal(await rail.getByRole('button',{name:'1W',exact:true}).getAttribute('aria-pressed'),'true');
+    await rail.getByRole('button',{name:'1Y',exact:true}).click();
+    assert.equal(await rail.getByRole('button',{name:'1Y',exact:true}).getAttribute('aria-pressed'),'true');
+    await card.screenshot({path:output+'/'+width+'-period-'+i+'.png'});
+   }
    assert.deepEqual(errors,[]);
   }catch(e){failures.push({width,message:String(e)});await page.screenshot({path:output+'/'+width+'-failure.png',fullPage:true}).catch(()=>{});}
   finally{await context.close();}
