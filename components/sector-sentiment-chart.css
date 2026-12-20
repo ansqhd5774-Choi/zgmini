@@ -139,3 +139,9 @@
 .zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab[aria-pressed=true] > span:first-child{background:radial-gradient(circle at 18px 50%,#ffffff 0 4px,transparent 4.5px),#9cb8cb}
 .zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab[aria-pressed=true] > span:first-child::after{left:auto;right:3px;background:#f1f5f9}
 .zg-sector-rotation-tab [data-market-score]{border-left:1px solid #365367;padding-left:4px}
+
+/* Match the effective USA selector override at mobile <=959px. */
+@media(max-width:959px){
+ .zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab > span:first-child{width:26px;height:14px;flex-basis:26px;border-radius:7px;background:radial-gradient(circle at 7px 50%,#8499a7 0 5px,transparent 5.5px),#304655}
+ .zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab[aria-pressed=true] > span:first-child{background:radial-gradient(circle at 19px 50%,#ffffff 0 5px,transparent 5.5px),#9cb8cb}
+}
