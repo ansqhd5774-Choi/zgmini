@@ -819,3 +819,11 @@
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-period-slot .cnn-period-button[aria-pressed=true]{background:transparent;box-shadow:none;isolation:isolate}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .fg-period-slot .cnn-period-button[aria-pressed=true]::before{content:"";position:absolute;left:50%;top:50%;width:22px;height:16px;transform:translate(-50%,-50%);border-radius:3px;background:#fabc42;pointer-events:none;z-index:-1}
 }
+
+/* Match the mobile market period selection paint without changing button geometry. */
+@media(max-width:959px){
+ .zg-dashboard[data-view="dashboard"] :is(.zg-r55-period,.zg-sector-period){border-color:transparent;background:transparent;box-shadow:none}
+ .zg-dashboard[data-view="dashboard"] :is(.zg-r55-period,.zg-sector-period) button{position:relative;isolation:isolate;background:transparent;box-shadow:none}
+ .zg-dashboard[data-view="dashboard"] :is(.zg-r55-period,.zg-sector-period) button[aria-pressed=true]:enabled{background:transparent;color:#071a2d}
+ .zg-dashboard[data-view="dashboard"] :is(.zg-r55-period,.zg-sector-period) button[aria-pressed=true]:enabled::before{content:"";position:absolute;left:50%;top:50%;width:min(22px,100%);height:16px;transform:translate(-50%,-50%);border-radius:3px;background:#fabc42;pointer-events:none;z-index:-1}
+}

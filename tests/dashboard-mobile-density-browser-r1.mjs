@@ -205,6 +205,15 @@ try {
     assert.equal(await rail.getByRole('button',{name:'1Y',exact:true}).getAttribute('aria-pressed'),'true');
     await card.screenshot({path:output+'/'+width+'-period-'+i+'.png'});
    }
+   if(mobile){
+    const paints=await page.locator('#market .zg-r55-period,.zg-sector-chart .zg-sector-period').evaluateAll(rails=>rails.map(rail=>{
+     const b=rail.querySelector('button[aria-pressed=true]:enabled'),s=getComputedStyle(rail),p=b?getComputedStyle(b,'::before'):null,r=b?.getBoundingClientRect();
+     return {border:s.borderTopColor,background:s.backgroundColor,paint:p?.backgroundColor,height:p?.height,width:p?.width,radius:p?.borderRadius,pointer:p?.pointerEvents,hitWidth:r?.width,hitHeight:r?.height};
+    }));
+    assert.equal(paints.length,3);
+    for(const p of paints){assert.equal(p.border,'rgba(0, 0, 0, 0)');assert.equal(p.background,'rgba(0, 0, 0, 0)');assert.equal(p.paint,'rgb(250, 188, 66)');assert.equal(p.height,'16px');assert.equal(p.radius,'3px');assert.equal(p.pointer,'none');assert(Math.abs(parseFloat(p.width)-Math.min(22,p.hitWidth))<=1);assert(p.hitHeight>=16);}
+    result.compactPeriodPaints=paints;
+   }
    assert.deepEqual(errors,[]);
   }catch(e){failures.push({width,message:String(e)});await page.screenshot({path:output+'/'+width+'-failure.png',fullPage:true}).catch(()=>{});}
   finally{await context.close();}
