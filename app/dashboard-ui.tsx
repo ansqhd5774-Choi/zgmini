@@ -250,10 +250,6 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const overallScore=overallRawScore===null?null:amplifyCompositeDisplayScore(overallRawScore);
  const verifiedOverallHistory=useMemo(()=>normalizeMarketTrendPointsR4(market?.overall?.trend,market?.updatedAt),
   [market?.overall?.trend,market?.updatedAt]);
- const overallDayChange=compositeDayDelta(verifiedOverallHistory,overallRawScore);
- const overallPeriodChange=compositePeriodDelta(verifiedOverallHistory,overallRawScore,periodDays);
- const overallArrows=arrows('composite',overallScore);
- const overallComparisons=[{label:'전일',change:overallDayChange},{label:({'1':'1일','7':'1주','30':'1개월','90':'3개월','180':'6개월','365':'1년'} as Record<string,string>)[String(periodDays)]??`${periodDays}일`,change:overallPeriodChange}];
  const overallStatus=busy?'불러오는 중':marketError?'데이터 확인 중':publicStatusLabel(market?.overall?.status);
  const readyDomains=market?.dataQuality?.readyDomains??0;
  const totalDomains=market?.dataQuality?.totalDomains??12;
@@ -331,13 +327,24 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
     <article className="zg-r55-summary" data-testid="composite-panel">
      <div className="zg-r55-primary-zone">
      <div className="zg-r55-summary-top" role="img" aria-label={`종합 시장 점수 ${overallScore===null?overallStatus:`${overallScore.toFixed(1)}점`}`}>
-      <div className="zg-r55-master-number" data-score-mode="number-only">
-       <LiveScoreValue value={overallScore} style={{color:overallScore===null?'#94a3b8':scoreColor(overallScore)}}>{overallScore===null?'—':<>{overallScore.toFixed(1).split('.')[0]}<span className="zg-composite-fraction">.{overallScore.toFixed(1).split('.')[1]}</span></>}</LiveScoreValue>
-       <div className="zg-composite-comparisons" aria-label="종합 시장 점수 변화량">
-        {overallComparisons.map(({label,change})=><div key={label} className="zg-composite-day-comparison" title={change?`${change.previousDate} 대비 · 점수 차이`:'비교할 저장 점수 없음'}>
-         <span>{label}{label!=='전일'?<span className="zg-composite-pc-only">전</span>:null}</span><b data-direction={change?(change.delta>0?'up':change.delta<0?'down':'flat'):'unknown'}>{change?`${change.delta>0?'+':''}${change.delta.toFixed(1)}`:'—'}{change?.delta===0?<i className="zg-composite-pc-only" aria-hidden="true">−</i>:null}{overallArrows&&change&&change.delta!==0?<i aria-hidden="true">{change.delta>0?'▲':'▼'}</i>:null}</b>
-        </div>)}
-       </div>
+      <div className="zg-composite-gauge">
+       <svg viewBox="0 0 220 190" aria-hidden="true">
+        {(()=>{
+         const polar=(r:number,v:number)=>({x:110+r*Math.cos((135+v*2.7)*Math.PI/180),y:105+r*Math.sin((135+v*2.7)*Math.PI/180)});
+         const arc=(r:number,a:number,b:number)=>{const p=polar(r,a),q=polar(r,b);return `M ${p.x} ${p.y} A ${r} ${r} 0 ${(b-a)*2.7>180?1:0} 1 ${q.x} ${q.y}`;};
+         const value=overallScore===null?null:Math.max(0,Math.min(100,overallScore));
+         return <>
+          {[[0,33.5,'#3b82f6'],[36.5,73.5,'#10b981'],[76.5,100,'#ef4444']].map(([a,b,c])=><path key={a} d={arc(98,Number(a),Number(b))} stroke={String(c)} strokeWidth="4" strokeLinecap="round" fill="none"/>)}
+          <path d={arc(84,0,100)} stroke="#162b3e" strokeWidth="11" fill="none" strokeLinecap="round"/>
+          {value!==null&&value>0&&<path d={arc(84,0,value)} stroke={value>=75?'#ef4444':value<=35?'#3b82f6':'#22b8c5'} strokeWidth="11" fill="none" strokeLinecap="round"/>}
+          {Array.from({length:41},(_,i)=>{const v=i*2.5,major=[0,35,50,75,100].includes(v),p=polar(73,v),q=polar(major?65:69,v);return <line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={major?'#94a3b8':'#334e68'} strokeWidth={major?1.8:1.1}/>;})}
+          {[0,35,50,75,100].map(v=>{const p=polar(54,v);return <text key={v} x={p.x} y={p.y+3.5} textAnchor="middle" fontSize="10.5" fill="#94a3b8">{v}</text>;})}
+          {value!==null&&<circle cx={polar(84,value).x} cy={polar(84,value).y} r="5" fill="#fff"/>}
+         </>;
+        })()}
+       </svg>
+       <div className="zg-composite-gauge-value"><LiveScoreValue value={overallScore}>{overallScore===null?'—':overallScore.toFixed(1)}</LiveScoreValue></div>
+       <span className="zg-composite-gauge-status" data-zone={overallScore===null?'unknown':overallScore>=75?'overheat':overallScore<=35?'fear':overallScore>=60?'greed':'neutral'}>{overallScore===null?overallStatus:overallScore>=75?'과열':overallScore<=35?'공포':overallScore>=60?'탐욕':'중립'}</span>
       </div>
      </div>
 
