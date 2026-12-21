@@ -260,7 +260,8 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
   const release=inflationResearchReleaseInfo(item.id?.replace(/^research-/,"")??"",releaseCalendar,easternToday);
    return {...item,nextReleaseDate:release.nextReleaseDate,releaseNotice:release.text,releaseShortNotice:release.shortText,releaseSourceUrl:release.sourceUrl};
  }):[];
- const displayObservations:Indicator[]=id==="inflation"?researchRows:id==="employment"?employmentListRows(employmentData?.indicators??[]):id==="credit"?[...observations,...creditMacroTableRows(creditMacroData)]:observations;
+ const displayObservations=id==="inflation"?researchRows:id==="employment"?employmentListRows(employmentData?.indicators??[]):observations;
+ const creditDisplayRows:Indicator[]=id==="credit"?[...observations,...creditMacroTableRows(creditMacroData)]:displayObservations;
  const researchReady=researchRows.filter(x=>x.status==="READY").length;
  const scored=storedObservations.filter(item=>item.status==="READY"&&validScore(item.score));
  const ranked=[...scored].sort((a,b)=>(b.score??0)-(a.score??0));
@@ -277,42 +278,9 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
  const lastAccepted=id==='consumption'?verifiedConsumptionGapDisplay(domain,payload?.asOfDate)?.lastAccepted??null:null;
  const displayScore=score??lastAccepted?.score??null;
  const color=tone(displayScore);
- return <div className="economic-detail-page" data-economic-domain={id} style={{"--econ-accent":color} as CSSProperties}>
-  <section className="cnn-reference-panel fg-card fg-shared-shell inflation-target-card economic-target-card" data-testid={"economic-"+id+"-hero"} aria-busy={loading} data-market-state={loading?"loading":score===null?"unavailable":"ready"} data-history-alignment={score===null?"unavailable":!lastSavedHistory?"missing":periodSourceMismatch?"mismatch":"matched"}>
-   <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI ECONOMIC DETAIL" title={"미국 "+config.name} description="저장된 시장 점수 기준" dateLabel="데이터 기준일" date={dateLabel(lastAccepted?.date??date)} source={publicNote}/></div>
-   <div className="fg-content-slot">
-    <div className="fg-score-slot"><MarketScoreOrb score={loading||displayScore===null?"—":displayScore.toFixed(1)} state={loading?"확인 중":stage(displayScore)} variant="hero" comparisonItems={comparisons} comparisonAriaLabel={config.name+" 시장 우호점수 기간별 변화"+(inflationDisplayComparisons||consumptionDisplayComparisons||growthReconstructed?" (재계산 이력 포함, 당시 저장 점수 아님)":"")}/>{v9&&score!==null&&<div className="economic-v9-status" data-testid="breadth-v9-update"><span>{v9Pending?"집계 중":"자료 반영"} · 관측 {dateLabel(observed)}</span>{v9Delta!==null&&Math.abs(v9Delta)>0.0000001&&<strong data-move={v9Delta>0?"up":"down"}>{v9Delta>0?"▲":"▽"}{Math.abs(v9Delta).toFixed(1)}</strong>}</div>}</div>
-    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart data={displayChart} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} timeAxis={calendarWindow?.timeAxis} leftRenderPredecessor={id==='consumption'&&consumptionWindow&&'leftRenderPredecessor' in consumptionWindow?consumptionWindow.leftRenderPredecessor as MarketFearGreedChartValidPoint|null:undefined} retentionSegments={calendarWindow?.retentionSegments as MarketRetentionSegment[]|undefined} calendarAxisInspection={Boolean(calendarWindow)} gapGuides={id==="consumption"||id==="inflation"?consumptionGapGuides(displayChart):undefined} showIsolatedPoints={id==="consumption"||id==="inflation"||earningsReferenceComparisons} showLatestPointTouchTooltip={id==="employment"} showExtrema={displayChart.filter(point=>validScore(point.score)).length>=3} instanceKey={"economic-"+id} gradientId={"economic-"+id+"-fill"} color={color} formatTooltipLabel={dateLabel} marketScoreBands={id!=="inflation"} emptyLabel={loading?"불러오는 중":"저장된 점수 이력 없음"}/></div></div></MarketTrendFrame>
-   </div>
-   {!(id==="inflation"&&inflationDisplay.reconstructed)&&<div className="fg-footer-slot"><div className="cnn-panel-note"><span>{v9?"관측 기준":"차트 원칙"}</span><strong>{earningsReferenceComparisons?"실제 저장 E1-R5 점수 우선 · 과거 참조 이력은 현재 빈티지 관측기간 재구성(NOT PIT)":growthReconstructed?"관측기간 기준 과거 재계산(PIT 아님) · 기간 비교도 재계산 이력 포함":id==="consumption"&&consumptionWindow&&'reconstructed' in consumptionWindow&&consumptionWindow.reconstructed?"발표일 기준 과거 재계산(PIT 아님) · 기간 비교도 재계산 이력 포함":id==="consumption"&&verifiedConsumptionGapDisplay(domain,payload?.asOfDate)?"관측기간 재계산, 당시 저장 점수 아님 · 최신 종합점수 결측":v9?`${dateLabel(date)} 기준 · ${dateLabel(observed)} 관측 점수${v9Pending?" 유지 · 신규 자료 반영 시 갱신":""}`:periodSourceMismatch&&lastSavedHistory&&score!==null?`현재 ${score.toFixed(1)}점(${dateLabel(date)}) · 이력 마지막 ${lastSavedHistory.value.toFixed(1)}점(${dateLabel(lastSavedHistory.label)}) · ${hasVerifiedPeriodComparisons?"기간 비교는 검증된 별도 저장 점수 기준":"서로 달라 기간별 비교 보류"}`:lastSavedHistory?`저장 이력 마지막 ${dateLabel(lastSavedHistory.label)} · 확인된 비교기간만 표시`:"저장 점수 이력 없음 · 비교 불가 기간은 —"}</strong></div></div>}
-  </section>
-  <section className="economic-beginner" data-testid={"economic-"+id+"-guide"}>
-   <p className="cnn-eyebrow">BEGINNER GUIDE</p>
-   <h2>{config.name} 점수, 처음이라면 이렇게 보세요</h2>
-   <div className="economic-beginner-grid">
-    <article><h3>01 · 점수가 높으면 무조건 주가가 오르나요?</h3><p>아니요. {config.reading} 시장 점수는 확률이나 매매 신호가 아닙니다.</p></article>
-    <article><h3>02 · 어떤 지표를 함께 확인해야 하나요?</h3><p>{config.description} 서로 다른 지표의 관측 주기와 결측 상태도 확인하세요.</p></article>
-    <article><h3>03 · 과거 점수와 오늘 점수가 다른 이유는?</h3><p>{(growthReconstructed||id==="inflation"&&inflationDisplay.reconstructed||id==="consumption"&&consumptionWindow&&'reconstructed' in consumptionWindow&&consumptionWindow.reconstructed)?"관측일·저장일·현재 평가일은 서로 다르며, 과거 자료가 개정될 수 있습니다.":"과거 차트는 실제로 저장된 관측 점수만 표시합니다. 관측일·저장일·현재 평가일은 서로 다르며, 과거 자료가 개정될 수 있습니다."}</p></article>
-    <article><h3>04 · 숫자 대신 ‘—’가 표시되는 이유는?</h3><p>검증된 비교 기간의 점수나 공식 발표일이 확보되지 않았다는 뜻입니다. 0점이나 변동 없음으로 해석하지 마세요.</p></article>
-   </div>
-  </section>
-  <section className="economic-reason" data-testid={"economic-"+id+"-reasons"} aria-labelledby={"economic-"+id+"-reasons-title"}>
-   <h2 id={"economic-"+id+"-reasons-title"}>왜 {score===null?"—":score.toFixed(1)}점인가요?</h2>
-   <p>구성 지표의 저장 평가를 상대적으로 비교합니다. 점수의 실제 산식·가중치를 이 화면에서 재계산하지 않습니다.</p>
-   <div className="economic-reason-grid">
-    <div><h3>상대적으로 높은 지표</h3>{strongest.length?<ul>{strongest.map((item,i)=><li key={item.id??item.name??i}><strong>{indicatorLabel(item,id,i)}</strong><span>저장 평가 {item.score?.toFixed(1)}점 · 관측 {dateLabel(item.observationDate??item.asOfDate)}</span></li>)}</ul>:<p>비교 가능한 저장 구성 점수가 없습니다.</p>}</div>
-    <div><h3>상대적으로 낮은 지표</h3>{weakest.length?<ul>{weakest.map((item,i)=><li key={item.id??item.name??i}><strong>{indicatorLabel(item,id,i)}</strong><span>저장 평가 {item.score?.toFixed(1)}점 · 관측 {dateLabel(item.observationDate??item.asOfDate)}</span></li>)}</ul>:<p>비교 가능한 저장 구성 점수가 없습니다.</p>}</div>
-   </div>
-   <p className="economic-reason-note">각 지표의 높고 낮음은 최종 점수에 미친 가중 기여도를 뜻하지 않습니다. 원자료의 관측일과 평가일이 다를 수 있습니다.</p>
-  </section>
-  <section className="inflation-explainer economic-explainer" aria-labelledby={"economic-"+id+"-intro"}>
-   <p className="cnn-eyebrow">WHAT IS {id.toUpperCase()}?</p>
-   <h1 id={"economic-"+id+"-intro"}>미국 {config.name} 시장점수란?</h1>
-   <p>{config.description}</p>
-   <div className="economic-reading-strips"><span><b>점수 읽기</b>{config.reading}</span><span><b>시장과의 관계</b>{config.impact}</span></div>
-  </section>
+ const renderIndicatorSection=(displayObservations:Indicator[])=> (
   <section className="inflation-indicator-section inflation-r2-indicators economic-indicators" aria-labelledby={"economic-"+id+"-indicators"}>
-   <header><div><p className="cnn-eyebrow">ECONOMIC INDICATORS</p><h2 id={"economic-"+id+"-indicators"}>{id==="inflation"?"물가 관련 지표 (원자료 19개)":<>{config.name} 구성 지표 ({(id==="employment"||id==="credit")?displayObservations.length:id==="growth"?observations.length+"/24":observations.length}개)</>}</h2></div><p>{id==="employment"?employmentData?`R6 저장 원자료 · 1년 차트 ${employmentData.summary.chartReadyFeatures}/29개 (과거 이력 ${employmentData.summary.chartPartialFeatures}개) · 최근 평가 ${employmentData.summary.recentlyScoredFeatures}/29개. 상단 점수는 별도 저장값입니다.`:employmentLoading?"R6 공개 저장값 확인 중":"R6 공개 저장값 게시 대기 · 수치는 확인된 값만 표시":id==="inflation"?<>연구용 원자료 19개 · 판단은 <b>직전 관측값 대비 참고 방향</b>이며 공식 점수가 아닙니다.</>:<>승인된 저장 지표만 표시합니다. 이전 원자료·공식 다음 발표일·미니차트가 없으면 <b>—</b>로 구분하며 임의로 보완하지 않습니다.</>}{id==="growth"&&observations.length!==24?" 산출요인 24개 중 아직 공개되지 않은 항목이 있습니다.":""}</p></header>
+   <header><div><p className="cnn-eyebrow">ECONOMIC INDICATORS</p><h2 id={"economic-"+id+"-indicators"}>{id==="inflation"?"물가 관련 지표 (원자료 19개)":<>{config.name} 구성 지표 ({id==="credit"?displayObservations.length:id==="employment"?displayObservations.length:id==="growth"?observations.length+"/24":observations.length}개)</>}</h2></div><p>{id==="employment"?employmentData?`R6 저장 원자료 · 1년 차트 ${employmentData.summary.chartReadyFeatures}/29개 (과거 이력 ${employmentData.summary.chartPartialFeatures}개) · 최근 평가 ${employmentData.summary.recentlyScoredFeatures}/29개. 상단 점수는 별도 저장값입니다.`:employmentLoading?"R6 공개 저장값 확인 중":"R6 공개 저장값 게시 대기 · 수치는 확인된 값만 표시":id==="inflation"?<>연구용 원자료 19개 · 판단은 <b>직전 관측값 대비 참고 방향</b>이며 공식 점수가 아닙니다.</>:<>승인된 저장 지표만 표시합니다. 이전 원자료·공식 다음 발표일·미니차트가 없으면 <b>—</b>로 구분하며 임의로 보완하지 않습니다.</>}{id==="growth"&&observations.length!==24?" 산출요인 24개 중 아직 공개되지 않은 항목이 있습니다.":""}</p></header>
    {(error||(id==="employment"&&employmentError)||(id==="credit"&&creditMacroError))&&<p className="economic-data-notice" role="status">최근 데이터 조회가 지연되고 있습니다. 저장 자료는 갱신 확인 후 표시됩니다.</p>}
    {id==="inflation"&&(researchError||researchLoading)&&<p className="economic-data-notice" role="status">{researchLoading?"연구용 원자료 19개 공개값 확인 중":"연구용 원자료 조회가 지연됩니다. 종합점수는 유지됩니다."}</p>}
    <div className="inflation-table-wrap inflation-r2-table-wrap">
@@ -358,6 +326,42 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
    {id==="employment"&&<p className="economic-reason-note">출처: 미국 BLS·DOL 공식 통계. 지표별 원천 조회일은 ⓘ에서 확인할 수 있습니다. 가공 지표와 점수는 ZGMINI의 분석입니다. <a href="https://www.bls.gov/developers/termsOfService.htm" target="_blank" rel="noopener noreferrer">BLS API 이용약관</a>: “BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.”</p>}
    {!loading&&id!=="inflation"&&!displayObservations.length&&<p className="economic-data-notice">구성 지표가 아직 저장되지 않았습니다. 없는 항목을 가상의 지표로 채우지 않습니다.</p>}
   </section>
+ );
+ return <div className="economic-detail-page" data-economic-domain={id} style={{"--econ-accent":color} as CSSProperties}>
+  <section className="cnn-reference-panel fg-card fg-shared-shell inflation-target-card economic-target-card" data-testid={"economic-"+id+"-hero"} aria-busy={loading} data-market-state={loading?"loading":score===null?"unavailable":"ready"} data-history-alignment={score===null?"unavailable":!lastSavedHistory?"missing":periodSourceMismatch?"mismatch":"matched"}>
+   <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI ECONOMIC DETAIL" title={"미국 "+config.name} description="저장된 시장 점수 기준" dateLabel="데이터 기준일" date={dateLabel(lastAccepted?.date??date)} source={publicNote}/></div>
+   <div className="fg-content-slot">
+    <div className="fg-score-slot"><MarketScoreOrb score={loading||displayScore===null?"—":displayScore.toFixed(1)} state={loading?"확인 중":stage(displayScore)} variant="hero" comparisonItems={comparisons} comparisonAriaLabel={config.name+" 시장 우호점수 기간별 변화"+(inflationDisplayComparisons||consumptionDisplayComparisons||growthReconstructed?" (재계산 이력 포함, 당시 저장 점수 아님)":"")}/>{v9&&score!==null&&<div className="economic-v9-status" data-testid="breadth-v9-update"><span>{v9Pending?"집계 중":"자료 반영"} · 관측 {dateLabel(observed)}</span>{v9Delta!==null&&Math.abs(v9Delta)>0.0000001&&<strong data-move={v9Delta>0?"up":"down"}>{v9Delta>0?"▲":"▽"}{Math.abs(v9Delta).toFixed(1)}</strong>}</div>}</div>
+    <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart data={displayChart} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} timeAxis={calendarWindow?.timeAxis} leftRenderPredecessor={id==='consumption'&&consumptionWindow&&'leftRenderPredecessor' in consumptionWindow?consumptionWindow.leftRenderPredecessor as MarketFearGreedChartValidPoint|null:undefined} retentionSegments={calendarWindow?.retentionSegments as MarketRetentionSegment[]|undefined} calendarAxisInspection={Boolean(calendarWindow)} gapGuides={id==="consumption"||id==="inflation"?consumptionGapGuides(displayChart):undefined} showIsolatedPoints={id==="consumption"||id==="inflation"||earningsReferenceComparisons} showLatestPointTouchTooltip={id==="employment"} showExtrema={displayChart.filter(point=>validScore(point.score)).length>=3} instanceKey={"economic-"+id} gradientId={"economic-"+id+"-fill"} color={color} formatTooltipLabel={dateLabel} marketScoreBands={id!=="inflation"} emptyLabel={loading?"불러오는 중":"저장된 점수 이력 없음"}/></div></div></MarketTrendFrame>
+   </div>
+   {!(id==="inflation"&&inflationDisplay.reconstructed)&&<div className="fg-footer-slot"><div className="cnn-panel-note"><span>{v9?"관측 기준":"차트 원칙"}</span><strong>{earningsReferenceComparisons?"실제 저장 E1-R5 점수 우선 · 과거 참조 이력은 현재 빈티지 관측기간 재구성(NOT PIT)":growthReconstructed?"관측기간 기준 과거 재계산(PIT 아님) · 기간 비교도 재계산 이력 포함":id==="consumption"&&consumptionWindow&&'reconstructed' in consumptionWindow&&consumptionWindow.reconstructed?"발표일 기준 과거 재계산(PIT 아님) · 기간 비교도 재계산 이력 포함":id==="consumption"&&verifiedConsumptionGapDisplay(domain,payload?.asOfDate)?"관측기간 재계산, 당시 저장 점수 아님 · 최신 종합점수 결측":v9?`${dateLabel(date)} 기준 · ${dateLabel(observed)} 관측 점수${v9Pending?" 유지 · 신규 자료 반영 시 갱신":""}`:periodSourceMismatch&&lastSavedHistory&&score!==null?`현재 ${score.toFixed(1)}점(${dateLabel(date)}) · 이력 마지막 ${lastSavedHistory.value.toFixed(1)}점(${dateLabel(lastSavedHistory.label)}) · ${hasVerifiedPeriodComparisons?"기간 비교는 검증된 별도 저장 점수 기준":"서로 달라 기간별 비교 보류"}`:lastSavedHistory?`저장 이력 마지막 ${dateLabel(lastSavedHistory.label)} · 확인된 비교기간만 표시`:"저장 점수 이력 없음 · 비교 불가 기간은 —"}</strong></div></div>}
+  </section>
+  <section className="economic-beginner" data-testid={"economic-"+id+"-guide"}>
+   <p className="cnn-eyebrow">BEGINNER GUIDE</p>
+   <h2>{config.name} 점수, 처음이라면 이렇게 보세요</h2>
+   <div className="economic-beginner-grid">
+    <article><h3>01 · 점수가 높으면 무조건 주가가 오르나요?</h3><p>아니요. {config.reading} 시장 점수는 확률이나 매매 신호가 아닙니다.</p></article>
+    <article><h3>02 · 어떤 지표를 함께 확인해야 하나요?</h3><p>{config.description} 서로 다른 지표의 관측 주기와 결측 상태도 확인하세요.</p></article>
+    <article><h3>03 · 과거 점수와 오늘 점수가 다른 이유는?</h3><p>{(growthReconstructed||id==="inflation"&&inflationDisplay.reconstructed||id==="consumption"&&consumptionWindow&&'reconstructed' in consumptionWindow&&consumptionWindow.reconstructed)?"관측일·저장일·현재 평가일은 서로 다르며, 과거 자료가 개정될 수 있습니다.":"과거 차트는 실제로 저장된 관측 점수만 표시합니다. 관측일·저장일·현재 평가일은 서로 다르며, 과거 자료가 개정될 수 있습니다."}</p></article>
+    <article><h3>04 · 숫자 대신 ‘—’가 표시되는 이유는?</h3><p>검증된 비교 기간의 점수나 공식 발표일이 확보되지 않았다는 뜻입니다. 0점이나 변동 없음으로 해석하지 마세요.</p></article>
+   </div>
+  </section>
+  <section className="economic-reason" data-testid={"economic-"+id+"-reasons"} aria-labelledby={"economic-"+id+"-reasons-title"}>
+   <h2 id={"economic-"+id+"-reasons-title"}>왜 {score===null?"—":score.toFixed(1)}점인가요?</h2>
+   <p>구성 지표의 저장 평가를 상대적으로 비교합니다. 점수의 실제 산식·가중치를 이 화면에서 재계산하지 않습니다.</p>
+   <div className="economic-reason-grid">
+    <div><h3>상대적으로 높은 지표</h3>{strongest.length?<ul>{strongest.map((item,i)=><li key={item.id??item.name??i}><strong>{indicatorLabel(item,id,i)}</strong><span>저장 평가 {item.score?.toFixed(1)}점 · 관측 {dateLabel(item.observationDate??item.asOfDate)}</span></li>)}</ul>:<p>비교 가능한 저장 구성 점수가 없습니다.</p>}</div>
+    <div><h3>상대적으로 낮은 지표</h3>{weakest.length?<ul>{weakest.map((item,i)=><li key={item.id??item.name??i}><strong>{indicatorLabel(item,id,i)}</strong><span>저장 평가 {item.score?.toFixed(1)}점 · 관측 {dateLabel(item.observationDate??item.asOfDate)}</span></li>)}</ul>:<p>비교 가능한 저장 구성 점수가 없습니다.</p>}</div>
+   </div>
+   <p className="economic-reason-note">각 지표의 높고 낮음은 최종 점수에 미친 가중 기여도를 뜻하지 않습니다. 원자료의 관측일과 평가일이 다를 수 있습니다.</p>
+  </section>
+  <section className="inflation-explainer economic-explainer" aria-labelledby={"economic-"+id+"-intro"}>
+   <p className="cnn-eyebrow">WHAT IS {id.toUpperCase()}?</p>
+   <h1 id={"economic-"+id+"-intro"}>미국 {config.name} 시장점수란?</h1>
+   <p>{config.description}</p>
+   <div className="economic-reading-strips"><span><b>점수 읽기</b>{config.reading}</span><span><b>시장과의 관계</b>{config.impact}</span></div>
+  </section>
+  {renderIndicatorSection(creditDisplayRows)}
   {id==="inflation"&&<InflationCandidate7Inputs/>}
   <Link className="cnn-return-cta economic-back-button" href="/">← 메인 대시보드로 돌아가기</Link>
  </div>;
