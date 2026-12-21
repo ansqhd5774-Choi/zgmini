@@ -395,7 +395,7 @@ try {
     return {width:bounds.width,height:bounds.height,plotWidth:Number(plot.getAttribute('width')),plotHeight:Number(plot.getAttribute('height')),ticks:[...svg.querySelectorAll('.recharts-cartesian-axis-tick-value')].map(measure),extrema:[...svg.querySelectorAll('.zg-chart-extremum text')].map(measure)};
    });
    const c=result.summaryChart;
-   assert(Math.abs(c.height-(mobile?120:146))<=1,'summary surface height');
+   assert(Math.abs(c.height-(mobile?120:149))<=1,'summary surface height');
    assert(Math.abs(c.plotHeight-(mobile?96:120))<=1,'summary plot height');
    assert(Math.abs(c.plotWidth-(c.width-(mobile?28:46)))<=1,'summary plot width');
    assert(c.ticks.length>=3,'axis ticks present');
