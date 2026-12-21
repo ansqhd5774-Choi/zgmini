@@ -68,3 +68,97 @@ DDP를 사용하지 않으므로 DDP 임시 의존을 전제로 한 향후 알�
 
 원문 파서/저장 fixture/저장 실데이터 검산/실제 운영 수집·게시/API/PC·모바일 화면/3일 운영은
 각각 별도 증거로 #2307에 기록한다. Source PR·CI·배포 성공은 운영 완료와 다르다.
+
+## 2026-12-22 현행 진행 점검 및 개편 작업 계획·지시문
+
+> 본 절은 위 초기 계약의 "3일 연속 무오류 운영 검증" 게이트를 대체하며, 2026-12-22 실측 기준의 실제 CI 차단 요인과 최신 운영 설치·실행 절차를 반영한다.
+
+### 1. 현행 진행 상태 실측 (2026-12-22 기준)
+
+| 항목 | 실측 결과 |
+| --- | --- |
+| 이슈 | `#2307` (`OPEN`), CI 실패 이슈 `#2488` (`OPEN`) |
+| PR | `#2486` (`OPEN` / Draft / `MERGEABLE`) |
+| 작업 브랜치 / Head SHA | `codex/2307-credit-macro-stress-20261222` / `7093c7ef326372394adf23f897245438547a3091` |
+| PR Base SHA / 최신 `main` SHA | `43ad1e2aa6282d6ad8ee9d6ddf178d6d37219068` / `d22b6d8ca6a805f24910b841f3ac4357a2375811` |
+| 변경 규모 | 26개 파일, 4개 커밋 (`4e006e7`, `03370aa`, `958ace2`, `7093c7e`) |
+| **CI 전체 결과 (`7093c7ef`)** | **3/5 PASS, 2 FAIL** (이전 "3/4 통과, CodeQL PASS" 보고 정정) |
+| 통과 체크 | `contracts` (SUCCESS), `scan` (SUCCESS), `analyze` (SUCCESS) |
+| 실패 체크 | **`check` (`Node.js CI` Run `50883752218`, `#2488`)**, **`CodeQL` (`check-run 157063839177`)** |
+
+현재는 "초기 검수 10%(1/10)" 단계가 아니며, **구현(26파일)은 완료된 상태에서 아래 CI 차단 요인 2건 해소 → `main` 병합 → Native Core 설치·실측 검증**만 남은 상태다.
+
+### 2. 실제 CI 차단 요인 2건 (정정 반영)
+
+#### (1) `Node.js CI / check` — 회귀 테스트 5건 실패 (`#2488`, Run `50883752218`)
+원인: `app/economic-indicators/economic-detail-panel.tsx`에서 기존 `displayObservations` 선택식을 직접 변경해 기존 도메인 계약 정규식·검증과 불일치.
+
+1. `tests/economic-12-factor-rank-disjoint-r2.test.mjs:19:1` — `/const displayObservations=id==="inflation"\?researchRows:id==="employment"\?employmentListRows\(employmentData\?\.indicators\?\?\[\]\):observations;/` 불일치
+2. `tests/economic12-four-issues-r8.test.mjs:22:1` — `employment fallback preserves 29 approved IDs` 실패
+3. `tests/inflation-research-inline-ui-r1.test.mjs:8:1` — `/displayObservations=id==="inflation"\?researchRows:id==="employment"\?employmentListRows\(employmentData\?\.indicators\?\?\[\]\):observations/` 불일치
+4. `tests/inflation-research-inline-ui-r1.test.mjs:16:1` — 동일 정규식 불일치
+5. `tests/r4-economic-employment-stored-display-50.test.mjs:102:1` — `/id==="employment"\?employmentListRows\(employmentData\?\.indicators\?\?\[\]\):observations/` 불일치
+
+조치 원칙: **기존 테스트를 약화·수정하지 말고**, `const displayObservations=id==="inflation"?researchRows:id==="employment"?employmentListRows(employmentData?.indicators??[]):observations;` 계약을 원형 그대로 유지한 채 Credit 보조행만 별도 변수(예: `creditDisplayRows` / 렌더링 분기)로 결합한다.
+
+#### (2) `CodeQL` — 고위험 알림 15건 전량 벤더 번들 내부 (`check-run 157063839177`)
+- **자체 작성 코드 알림: 0건**
+- **15건 전량 파일:** `scripts/pc-writer/vendor/sheetjs-0.20.3.mjs`
+- **행 번호:** `4041`, `8417`(×2), `8419`, `8810`, `10512`, `10761`, `12467`, `12675`, `12883`, `12944`, `17605`, `17905`, `18675`, `22872`
+- **유형:** `Incomplete multi-character sanitization`(11건), `Incomplete string escaping or encoding`(3건), `Double escaping or unescaping`(1건)
+
+조치 원칙: 우선 `scripts/pc-writer/credit-macro-hqm.mjs`가 실제로 필요로 하는 HQM `.xls`(BIFF8) 최소 읽기 범위로 벤더 번들(`sheetjs-0.20.3.mjs`)을 제거·대체하거나, 저장소의 승인된 기존 파서 경로로 전환하는 방안을 우선 검토한다. CodeQL 검사 우회·무시 처리로 덮는 방식은 지양하며, 정식 의존성/경량 파서 대체가 불가능한 기술적 근거가 있을 때만 사용자에게 보고하고 확인을 받는다.
+
+### 3. 개편 완료 계획 (6단계 — "3일 연속 운영 검증" 제외)
+
+| 단계 | 작업 | 완료 기준 |
+| --- | --- | --- |
+| 1 | 최신 `main`(`d22b6d8c...`) 동기화 | 브랜치 충돌 0건, 기존 26파일 변경 의도 보존 |
+| 2 | `economic-detail-panel.tsx` 회귀 5건 수정 | 기존 테스트 0건 수정으로 5건 전부 PASS |
+| 3 | `CodeQL` 15건(`sheetjs-0.20.3.mjs`) 해소 | `CodeQL` 알림 0건(우회 없이 정석 해결 우선) |
+| 4 | 전체 CI **5/5** 통과 및 PC·모바일 UI 확인 | `check`, `analyze`, `contracts`, `scan`, `CodeQL` 전부 SUCCESS + PC/모바일 렌더링 정상 |
+| 5 | PR `#2486` Ready 전환 및 `main` squash 병합 | 최신 `main` 반영 완료 |
+| 6 | 정규 Native Core B 설치 → 자동 1회 Idle 실행 검증 → 종결 | `zgmini-pc-control` 정규 설치(64자 SHA-256) 후 `shared-ops-pc-watcher.mjs`의 Idle 1회 자동 실행(`zgmini#2482`) 결과로 SQLite/D1/`/api/credit-macro-stress/`/`/economic-indicators/credit/` 정상 확인 뒤 `#2307`·`#2488` 종결 |
+
+> **제외 항목:** 이전 보고의 "10단계 3일 연속 운영 검증"은 사용자 미요청 장기 게이트이므로 제외한다. 운영 검증 완료 후 이슈를 닫고, 이후 실운영 이상이 발생하면 신규 이슈로 처리한다.
+
+### 4. 작업 지시문 (복사·전달용)
+
+```text
+대상: ansqhd5774-Choi/zgmini #2307 / PR #2486 (브랜치: codex/2307-credit-macro-stress-20261222)
+연관 CI 실패 이슈: #2488
+
+[전제 정정]
+- 기존 구현 26파일/4커밋은 이미 완료됨(초기 검수 10% 아님).
+- 실제 CI는 3/5 PASS, 2 FAIL (CodeQL PASS 아님):
+  1) Node.js CI / check (Run 50883752218, #2488): economic-detail-panel.tsx 수정으로 회귀 테스트 5건 실패
+     - tests/economic-12-factor-rank-disjoint-r2.test.mjs:19:1
+     - tests/economic12-four-issues-r8.test.mjs:22:1
+     - tests/inflation-research-inline-ui-r1.test.mjs:8:1
+     - tests/inflation-research-inline-ui-r1.test.mjs:16:1
+     - tests/r4-economic-employment-stored-display-50.test.mjs:102:1
+  2) CodeQL (check-run 157063839177): scripts/pc-writer/vendor/sheetjs-0.20.3.mjs 내부 15건 전량 실패
+     - 행: 4041, 8417(x2), 8419, 8810, 10512, 10761, 12467, 12675, 12883, 12944, 17605, 17905, 18675, 22872
+     - 자체 작성 코드 알림은 0건.
+- "3일 연속 운영 검증" 단계는 제외한다.
+
+[수행 단계]
+1. 격리 워크트리에서 codex/2307-credit-macro-stress-20261222를 최신 main(d22b6d8c...)과 동기화하고 충돌 여부를 확인한다.
+2. 기존 테스트 파일을 수정·약화하지 말고 app/economic-indicators/economic-detail-panel.tsx의 기존 displayObservations 선택식을 원형 그대로 복원한 뒤, Credit 보조행만 별도 변수/분기로 결합해 5건 회귀를 해결한다.
+3. scripts/pc-writer/vendor/sheetjs-0.20.3.mjs의 CodeQL 15건을 해결한다(HQM .xls 최소 읽기 경량 파서 대체 등 정석 해결 우선; 단순 예외 처리로 덮지 말고 대체 불가 시 근거와 선택지를 보고하고 STOP).
+4. PR #2486 최신 Head에서 GitHub CI 5/5(check, analyze, contracts, scan, CodeQL) 전부 SUCCESS 확인 + PC/모바일 화면 깨짐 없음 확인.
+5. PR #2486을 Ready로 전환하고 main 병합 후, 정규 zgmini-pc-control Native Core B 설치 경로(64자 SHA-256)로 설치 요청을 제출한다.
+6. 설치 후 shared-ops-pc-watcher.mjs의 Idle 1회 자동 Core 실행 결과로 SQLite / D1 / /api/credit-macro-stress/ / /economic-indicators/credit/ 정상 반영을 확인한 뒤 #2307, #2488을 정리한다.
+
+[절대 금지 / 운영 환경 규칙]
+- 운영 체크아웃(E:\ZGmini\VScode\zgmini) 및 보호 경로(E:\ZGmini\automation\pc-control, pc-maintenance, pc-watchdog, shared-ops-8074, data\pc-writer) 직접 수정 금지.
+- #8074 게시기/워처 설정 변경 및 수동 덮어쓰기 금지.
+- PowerShell 5.1 사용 시 $ErrorActionPreference='Continue', $LASTEXITCODE 확인, &&/|| 금지, gh --body-file은 UTF-8 no-BOM 사용, Node/Git/gh는 절대 경로 사용.
+- 비밀키/토큰 출력·커밋 금지, 기존 Credit 종합점수·4요인·가중치·과거 점수 변경 금지.
+- Source/CI 통과를 운영 완료로 혼동 보고하지 말고, Source·CI·설치·자동실행·라이브 API/UI를 각각 구분해 보고할 것.
+
+[STOP 조건]
+- CodeQL 15건 해결에 공식 승인 없는 외부 패키지 추가 또는 보안 규칙 예외가 필요한 경우
+- 최신 main 동기화 중 기존 점수 계산/타 도메인 UI 계약 충돌이 발생한 경우
+- 동일 명령·동일 오류가 2회 연속 재현되는 경우
+```
