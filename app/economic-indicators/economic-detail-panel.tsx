@@ -156,6 +156,7 @@ function indicatorTrend(item:Indicator):InflationMiniTrendPoint[]{
 function IndicatorHelp({item,title}:{item:Indicator;title:string}){
  const href=typeof item.sourceUrl==="string"&&/^https:\/\//.test(item.sourceUrl)?item.sourceUrl:null;
  return <ContentHelp label={title+" 도움말"}><p>{indicatorDescription(item,title)}</p>
+  {item.id?.startsWith("credit-macro-")&&<p>{item.description}</p>}
   <p>원자료와 0~100점은 서로 다른 값입니다. 결측은 0점이 아닙니다.</p>
   <p>관측일: {dateLabel(item.observationDate??item.asOfDate)} · 출처: {technicalSource(item.source)}</p>
   {item.source==="Federal Reserve / RRPONTSYD active transform"&&<p>ZGMINI의 RRPONTSYD 자체 계산 파생 점수이며 New York Fed의 공식 점수나 승인·추천이 아닙니다. © 2026 Federal Reserve Bank of New York. Content from the New York Fed subject to the Terms of Use at newyorkfed.org.</p>}
