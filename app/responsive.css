@@ -1022,7 +1022,7 @@
 /* USA dashboard only: daily point change, without altering card geometry. */
 .zg-dashboard[data-view="dashboard"] .usa-target-card .usa-market-score-row{display:inline-flex;align-items:baseline;justify-content:center;gap:10px;white-space:nowrap;max-width:100%}
 .zg-dashboard[data-view="dashboard"] .usa-target-card .usa-score-delta{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;transform:translateY(-4px);transition:background .25s ease,color .25s ease,border-color .25s ease;flex-shrink:0}
-.usa-target-card .usa-score-delta .delta-arrow{font-size:10px}
+.usa-target-card .usa-score-delta .delta-arrow{font-size:10px;color:inherit}
 .usa-target-card .usa-score-delta.up{color:#34d399;background:rgba(16,185,129,.14);border:1px solid rgba(52,211,153,.35)}
 .usa-target-card .usa-score-delta.down{color:#f87171;background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.35)}
 .usa-target-card .usa-score-delta.flat{color:#94a3b8;background:rgba(148,163,184,.12);border:1px solid rgba(148,163,184,.25)}
