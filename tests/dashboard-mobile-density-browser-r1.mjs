@@ -11,6 +11,7 @@ const input=[
 ];
 const rotationFixture=[35,36,37,38,39,...[63,65,71,81,65].flatMap((h,i)=>[h,45,44,43,42,41,[20,25,30,22,28][i],40,41,42,43,44])].map((score,i)=>({date:new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10),score,status:'READY'}));
 const collisionRotationFixture=[35,36,37,38,39,...[48,49,50,51,52].flatMap((h,i)=>[h,39,38,37,36,35,[20,25,30,22,28][i],34,35,36,37,38])].map((score,i)=>({date:new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10),score,status:'READY'}));
+const countryHistory=Array.from({length:100},(_,i)=>({date:new Date(Date.UTC(2026,10,23-99+i)).toISOString().slice(0,10),score:i===99?40:35+i%19}));
 const modules=['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','breadth','dollarFx','commodities'];
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const mode=process.env.ZG_VIEWPORT_MODE??'all';
@@ -40,8 +41,8 @@ try {
     }:url.pathname==='/api/market-score/observations'?{
      status:'READY',version:'COMPOSITE_CALCULATED_SCORES_R1',period:url.searchParams.get('period'),
      availableDays:1,totalObservedPoints:2,sampled:false,timeMeaning:'PC_CALCULATED_AT',points:input
-    }:url.pathname==='/api/fear-greed'?{status:'READY',score:40,previous:{close:usaPreviousClose},rating:'fear',observedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:35},{date:'2026-11-20',score:40}]}:
-    url.pathname==='/api/fear-greed/observations'?{status:'READY',period:url.searchParams.get('period'),points:[{observedAt:'2026-11-19T20:00:00Z',score:35},{observedAt:'2026-11-20T20:00:00Z',score:40}],checkedPoints:[]}:
+    }:url.pathname==='/api/fear-greed'?{status:'READY',score:40,previous:{close:usaPreviousClose},rating:'fear',observedAt:'2026-11-23T00:00:00Z',history:countryHistory}:
+    url.pathname==='/api/fear-greed/observations'?{status:'READY',period:url.searchParams.get('period'),points:countryHistory.map(p=>({observedAt:p.date+'T00:00:00Z',score:p.score})),checkedPoints:[]}:
     /^\/api\/fear-greed\/(nasdaq|dow|russell)$/.test(url.pathname)?(()=>{const market=url.pathname.split('/').at(-1),revision={nasdaq:'NASDAQ_ETF_FG_R2',dow:'DOW_ETF_FG_R1',russell:'RUSSELL_ETF_FG_R1'}[market],score={nasdaq:46,dow:41,russell:53}[market];return {status:'READY',market,revision,score,observationDate:'2026-11-20',updatedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:score-5},{date:'2026-11-20',score}]};})():
     url.pathname==='/api/indicators/korea-funds'?{indicators:[],composite:{id:'korea',name:'한국 시장',status:'READY',methodologyVersion:'kr-fg-cnn-r7-1.0.0',score:45.3,displayScore:45.3,stageCode:'NEUTRAL',stageLabel:'중립',observationDate:'20261123',previousObservationDate:'20261122',changePoints:1.2,history:Array.from({length:30},(_,i)=>({date:new Date(Date.UTC(2026,10,i-6)).toISOString().slice(0,10).replaceAll('-',''),score:i===28?44.1:i===29?45.3:35+i%15})),components:[],sourceAttribution:'UI 테스트 Fixture'}}:
     url.pathname==='/api/session'?{user:null}:
@@ -105,6 +106,9 @@ try {
      }
      assert(bounds.score.bottom<=bounds.badges[0].top+1&&bounds.badges[0].bottom<=bounds.badges[1].top+1&&bounds.badges[1].bottom<=bounds.dial.bottom+1,market+' badge clearance');
 
+     await card.scrollIntoViewIfNeeded();
+     await page.waitForFunction(m=>{const slot=document.querySelector('.'+m+'-target-card .fg-chart-slot');return slot&&[...slot.querySelectorAll('svg path,svg polyline')].some(p=>{try{return p.getTotalLength()>20}catch{return false}})&&!slot.querySelector('.cnn-chart-empty');},market,{timeout:15000});
+     console.log('DESKTOP_COUNTRY_CHART_READY',width,market);
      await card.screenshot({path:output+'/'+width+'-'+market+'-desktop-dial.png'});
     }
    }
