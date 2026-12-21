@@ -10,6 +10,21 @@ test('high pressure reduces C8 without double reversal',()=>{
  assert.ok(Math.abs(r.score-.2)<1e-10);
 });
 test('missing component or weights does not fabricate a score',()=>{
- assert.equal(buildFundingCore8({},components,{...options,weights:undefined}).score,null);
+ assert.equal(buildFundingCore8({},components,{...options,weights:null}).score,null);
  assert.equal(buildFundingCore8({}, {...components,srf:[]},options).score,null);
+});
+
+import {deriveSofrPressure,FUNDING_WEIGHTS} from '../lib/market-score/fund-flow-core8-funding.mjs';
+test('default C8 blend matches explicit approved weights',()=>{
+ assert.equal(Object.values(FUNDING_WEIGHTS).reduce((a,b)=>a+b,0),1);
+ assert.deepEqual(buildFundingCore8({},components,{...options,weights:undefined}),buildFundingCore8({},components,{...options,weights:FUNDING_WEIGHTS}));
+});
+test('SOFR spread uses same-day IORB and trailing sample deviation',()=>{
+ const sofr=rows.slice(0,21).map((r,i)=>({...r,value:4+i/100}));
+ const iorb=sofr.map(r=>({...r,value:4}));
+ const p=deriveSofrPressure(sofr,iorb,{asOf:sofr[19].observationDate});
+ assert.equal(p.sofrSpread.length,20);
+ assert.ok(Math.abs(p.sofrSpread.at(-1).value-19)<1e-9);
+ assert.equal(p.sofrVolatility.length,1);
+ assert.ok(Math.abs(p.sofrVolatility[0].value-Math.sqrt(35))<1e-9);
 });
