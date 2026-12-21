@@ -1075,3 +1075,24 @@
 .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row>button>span:first-child{width:6px;height:6px;border-radius:50%}
 .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row>button>span:last-child{grid-column:1/-1;color:#d1dce4}
 }
+
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-desktop-dial{display:block;position:relative;width:100%;max-width:188.8px;height:142px;margin:0 auto;color:#9eb2c1;flex:none}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-desktop-dial>svg{display:block;width:100%;height:142px}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-desktop-dial+.cnn-spectrum-gauge{display:none}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .cnn-score-orb-hero{display:flex;flex-direction:column;height:142px;min-height:0;max-height:142px;padding:0;gap:0}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) :is(.cnn-score-comparisons,.cnn-score-observed-date){display:none}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center{position:absolute;top:65px;left:0;right:0;text-align:center}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong{display:block;color:#f5f8fa;font-size:34px;line-height:36px;font-weight:800;font-variant-numeric:tabular-nums}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>small{font-size:20px;color:#aabcc9}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;line-height:14px;margin-top:2px}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>div>span{padding:0 6px;border-radius:7px;background:#243b49;color:#d1dce4}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center .kr-dial-delta.is-up{color:#53d7ad;background:#103e37}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center .kr-dial-delta.is-down{color:#ef4444}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-marker{filter:drop-shadow(0 0 4px #e9bc36)}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-selector{height:24px;max-width:none;width:auto;margin:0;border:0;padding:0;min-width:0}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row{display:flex;align-items:center}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row>button{display:flex;align-items:center;white-space:nowrap;gap:4px}
+.zg-dashboard[data-view="dashboard"] .fg-desktop-toggle,.zg-dashboard[data-view="dashboard"] .usa-target-card [data-us-market]::after{content:"";display:inline-block;width:15px;height:8px;border-radius:8px;background:radial-gradient(circle at 4px 4px,#8296a6 3px,transparent 3.5px),#243b49;flex:none}
+.zg-dashboard[data-view="dashboard"] .usa-target-card [data-us-market][aria-pressed="true"]::after{background:radial-gradient(circle at 11px 4px,#e5edf4 3px,transparent 3.5px),#15865e}
+}
