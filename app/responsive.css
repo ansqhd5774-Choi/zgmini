@@ -1129,3 +1129,13 @@
 }
 @keyframes fg-dial-halo{0%,100%{opacity:.55}50%{opacity:.9}}
 @media(prefers-reduced-motion:reduce){.kr-dial-halo{animation:none!important}}
+
+@media(min-width:960px) and (prefers-reduced-motion:no-preference){
+.zg-dashboard[data-view="dashboard"] .kr-dial-delta.is-updated{animation:fg-dial-pop 450ms ease-out}
+.zg-dashboard[data-view="dashboard"] .kr-dial-delta.is-updated.is-up .kr-dial-arrow{animation:fg-dial-up 450ms ease-out}
+.zg-dashboard[data-view="dashboard"] .kr-dial-delta.is-updated.is-down .kr-dial-arrow{animation:fg-dial-down 450ms ease-out}
+}
+.kr-dial-arrow{display:inline-block;font-style:normal}
+@keyframes fg-dial-pop{0%,100%{transform:scale(1)}40%{transform:scale(1.12)}}
+@keyframes fg-dial-up{0%,100%{transform:translateY(0)}40%{transform:translateY(-3px)}}
+@keyframes fg-dial-down{0%,100%{transform:translateY(0)}40%{transform:translateY(3px)}}
