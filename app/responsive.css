@@ -1035,3 +1035,12 @@
 @media(max-width:760px){.zg-dashboard[data-view="dashboard"] .usa-target-card .usa-market-score-row{gap:4px}.zg-dashboard[data-view="dashboard"] .usa-target-card .usa-score-delta{font-size:10px;padding:2px 4px;gap:2px}.usa-target-card .usa-score-delta .delta-arrow{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.zg-dashboard[data-view="dashboard"] .usa-target-card .usa-score-delta,.usa-target-card .usa-score-delta .delta-arrow{animation:none!important;transition:none!important}}
 @media(hover:hover){.usa-target-card .usa-score-delta.up:hover{border-color:rgba(52,211,153,.65)}.usa-target-card .usa-score-delta.down:hover{border-color:rgba(248,113,113,.65)}}
+
+/* Dashboard mobile fear/greed heading: 25px text line + 1px top/bottom. */
+@media(max-width:959px){
+ .zg-dashboard[data-view="dashboard"] .zg-country-section>.zg-section-heading{min-height:27px;padding-block:1px;box-sizing:border-box}
+ .zg-dashboard[data-view="dashboard"] .zg-country-section>.zg-section-heading>#global-title,
+ .zg-dashboard[data-view="dashboard"] .zg-country-section>.zg-section-heading>a[href="/guides/fear-greed-buying/"]{height:25px;min-height:25px;line-height:25px;margin-block:0;padding-block:0;box-sizing:border-box;align-items:center}
+ .zg-dashboard[data-view="dashboard"] .zg-country-section>.zg-section-heading>#global-title :is(.zg-help,.zg-help-trigger){height:25px;min-height:25px;display:inline-flex;align-items:center;justify-content:center;padding-block:0}
+ .zg-dashboard[data-view="dashboard"] .zg-country-section>.zg-section-heading>a[href="/guides/fear-greed-buying/"]>span{line-height:25px}
+}

@@ -50,6 +50,29 @@ try {
    assert.equal(res?.status(),200);
    const intro=page.locator('#zg-about-intro-dialog');
    if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
+   const heading=page.locator('.zg-country-section>.zg-section-heading');
+   await heading.waitFor({state:'visible'});
+   const headingGeometry=await heading.evaluate(e=>{
+    const h=e.querySelector('#global-title'),a=e.querySelector('a[href="/guides/fear-greed-buying/"]'),s=a.querySelector('span');
+    const rect=n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height,lineHeight:getComputedStyle(n).lineHeight}};
+    return {row:rect(e),title:rect(h),guide:rect(a),text:rect(s),paddingTop:getComputedStyle(e).paddingTop,paddingBottom:getComputedStyle(e).paddingBottom};
+   });
+   console.log('FG_HEADING_GEOMETRY',width,JSON.stringify(headingGeometry));
+   if(mobile){
+    const g=headingGeometry;
+    assert.equal(g.row.height,27,'heading row height');
+    for(const item of [g.title,g.guide,g.text]){
+     assert.equal(item.height,25,'heading item height');
+     assert.equal(item.lineHeight,'25px','heading line height');
+     assert.equal(item.top-g.row.top,1,'top gap');
+     assert.equal(g.row.bottom-item.bottom,1,'bottom gap');
+    }
+    assert.equal(g.paddingTop,'1px');assert.equal(g.paddingBottom,'1px');
+    assert(g.title.right<=g.guide.left,'heading labels do not overlap');
+   }else{
+    assert.notEqual(headingGeometry.row.height,27,'desktop compact rule not applied');
+   }
+   await heading.screenshot({path:output+'/'+width+'-fg-heading.png'});
    const usaBadgeCard=page.locator('.usa-target-card').first();
    const badge=usaBadgeCard.locator('.usa-score-delta');
    await badge.waitFor({state:'visible'});
