@@ -32,11 +32,11 @@ export async function readSavedCore8Score(store,options){
  const saved=await inspectCore8SavedInputs(store);
  const funding=scoreCore8Funding(await readFundingComponents(store,options),options);
  // Stored SEC rows already use the ratio field names expected by secCore8Components.
- // C4 requires USD amounts, so do not publish its ratio as a dollar value.
+ // Prefer verified USD amounts; otherwise retain Table 3.2 with its original ratio unit.
  const summary=saved.secSummary;
  const sec=summary?.status==='READY_CURRENT_VINTAGE_RAW'&&summary.unit==='PERCENT_OF_LAGGED_NET_ASSETS'
   ?scoreSecCore8(saved.secRows,{asOf:options.asOf.slice(0,10),sourceUrl:summary.sourceUrl??null,releaseDate:summary.sourceReleaseDate??null}):{};
  const usd=await store.readInput('fundFlowCore8SecUsd');
  const c4=scoreSecUsdCore8(usd?.body,{asOf:options.asOf.slice(0,10)});
- return buildSavedLiquidityCore8(saved.series,{...options,inputs:{C4_FUND_NET_FLOW:c4,C5_INDEX_NONINDEX_OUTFLOW:sec.C5_INDEX_NONINDEX_OUTFLOW??{},C8_SHORT_FUNDING:funding}});
+ return buildSavedLiquidityCore8(saved.series,{...options,inputs:{C4_FUND_NET_FLOW:c4.raw_value!=null?c4:(sec.C4_FUND_NET_FLOW??{}),C5_INDEX_NONINDEX_OUTFLOW:sec.C5_INDEX_NONINDEX_OUTFLOW??{},C8_SHORT_FUNDING:funding}});
 }
