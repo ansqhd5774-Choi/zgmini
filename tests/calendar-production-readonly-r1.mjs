@@ -39,14 +39,17 @@ export async function run(){
   browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   for(const width of [390,1440]){
    const item={width,rows:[]};result.ui.push(item);
-   const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',locale:'ko-KR'});
+   const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',locale:'ko-KR',serviceWorkers:'block'});
    try{
     await page.route('**/*',route=>['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
     const pending=page.waitForResponse(r=>r.url()===base+'/api/release-calendar',{timeout:30000});
     const [,feed]=await Promise.all([page.goto(base+'/market-calendar/',{waitUntil:'domcontentloaded',timeout:60000}),pending]);
-    const rows=inspect(feed.status(),await feed.text());
+    const feedBody=await feed.text();
+    item.api={status:feed.status(),sha256:createHash('sha256').update(feedBody).digest('hex')};
+    let rows;try{rows=inspect(feed.status(),feedBody);item.api.rows=rows;}catch(e){item.api.error=String(e);rows=Object.keys(targets).map(id=>({id,releaseAt:'2026-12-22T15:00:00Z'}));}
     const toggle=page.getByRole('button',{name:'일정 필터 펼치기'});
     if(await toggle.isVisible()&&await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
+    await page.getByRole('button',{name:'경제지표',exact:true}).click();
     await page.getByRole('button',{name:'월간',exact:true}).click();
     const day=page.getByRole('button',{name:'2026년 12월 23일',exact:true});
     for(let i=0;i<24&&!(await day.count());i++){
@@ -67,7 +70,7 @@ export async function run(){
    finally{try{await page.screenshot({path:out+'/calendar-'+width+'.png',fullPage:true});item.screenshot=true;}catch(e){item.screenshot=false;item.screenshotError=String(e);}await page.close();}
   }
  }catch(e){result.error=String(e);}
- finally{if(browser)await browser.close();result.pass=Boolean(result.api?.rows&&!result.api.error&&result.ui.length===2&&result.ui.every(x=>x.pass&&x.screenshot));await writeFile(out+'/result.json',JSON.stringify(result,null,2));console.log('CALENDAR_PRODUCTION_RESULT '+JSON.stringify(result));}
+ finally{if(browser)await browser.close();result.pass=Boolean(result.api?.rows&&!result.api.error&&result.ui.length===2&&result.ui.every(x=>x.pass&&x.screenshot&&!x.api?.error));await writeFile(out+'/result.json',JSON.stringify(result,null,2));console.log('CALENDAR_PRODUCTION_RESULT '+JSON.stringify(result));}
  if(!result.pass)process.exitCode=1;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await run();
