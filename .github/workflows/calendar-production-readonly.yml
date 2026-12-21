@@ -73,6 +73,13 @@ jobs:
       # This live read-only script imports only Node built-ins and Playwright.
       - name: Install isolated test-only Playwright
         run: bash scripts/ci-browser-tools.sh viewport
+      - name: Install and verify Korean fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk
+          fc-cache -f
+          fc-list :lang=ko | grep -i 'Noto Sans CJK' > "$RUNNER_TEMP/calendar-korean-fonts.log"
+          test -s "$RUNNER_TEMP/calendar-korean-fonts.log"
       - name: Install Chromium for public read-only checks
         run: |
           cli="$ZGMINI_BROWSER_TOOLS_DIR/node_modules/playwright/cli.js"
