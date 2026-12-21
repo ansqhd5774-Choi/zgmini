@@ -59,10 +59,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Install locked application dependencies for dashboard fixture
-        if: github.event_name == 'pull_request'
+        if: '!cancelled() && github.event_name == ''pull_request'''
         run: npm ci
       - name: Measure dashboard in isolated local browser
-        if: github.event_name == 'pull_request'
+        if: '!cancelled() && github.event_name == ''pull_request'''
         run: |
           npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > "$RUNNER_TEMP/dashboard-dev.log" 2>&1 &
           server=$!

@@ -1044,3 +1044,34 @@
  .zg-dashboard[data-view="dashboard"] .zg-country-section>.zg-section-heading>#global-title :is(.zg-help,.zg-help-trigger){height:25px;min-height:25px;display:inline-flex;align-items:center;justify-content:center;padding-block:0}
  .zg-dashboard[data-view="dashboard"] .zg-country-section>.zg-section-heading>a[href="/guides/fear-greed-buying/"]>span{line-height:25px}
 }
+
+/* Desktop Korean dashboard preview only. */
+.kr-desktop-dial{display:none}
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-dial{display:block;position:relative;width:100%;max-width:188.8px;height:106px;margin:0 auto;color:#9eb2c1;flex:none}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-dial>svg{display:block;width:100%;height:106px}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-dial+.cnn-spectrum-gauge{display:none}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-center{position:absolute;top:39px;left:0;right:0;text-align:center}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-center>strong{display:block;color:#f5f8fa;font-size:28px;line-height:28px;font-weight:800;font-variant-numeric:tabular-nums}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-center>strong>small{font-size:16px;color:#aabcc9}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-center>div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:8px;line-height:12px;margin-top:3px}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-center>div>span{padding:0 5px;border-radius:6px;background:#243b49;color:#d1dce4}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-center .kr-dial-delta.is-up{color:#53d7ad;background:#103e37}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-center .kr-dial-delta.is-down{color:#ef4444}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-marker{filter:drop-shadow(0 0 4px #e9bc36)}
+}
+
+.kr-desktop-market-selector{display:none}
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .korea-target-card .fg-score-slot{min-width:0;gap:0}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .cnn-score-orb-hero{height:106px;min-height:0;max-height:106px;padding:0;gap:0}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .cnn-score-comparisons,
+.zg-dashboard[data-view="dashboard"] .korea-target-card .cnn-score-observed-date,
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector{display:none}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-selector{display:block;height:36px;box-sizing:border-box;width:100%;max-width:188.8px;margin:0 auto;border-top:1px solid #29404e;padding:3px 0}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));height:100%}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row>button{display:grid;grid-template-columns:6px 1fr;align-items:center;gap:2px 4px;min-width:0;text-align:left;padding:0 4px;font-size:9px;line-height:12px;color:#9eb2c1}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row>button+button{border-left:1px solid #29404e}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row>button>span:first-child{width:6px;height:6px;border-radius:50%}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row>button>span:last-child{grid-column:1/-1;color:#d1dce4}
+}

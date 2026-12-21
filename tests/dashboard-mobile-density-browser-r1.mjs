@@ -13,11 +13,13 @@ const rotationFixture=[35,36,37,38,39,...[63,65,71,81,65].flatMap((h,i)=>[h,45,4
 const collisionRotationFixture=[35,36,37,38,39,...[48,49,50,51,52].flatMap((h,i)=>[h,39,38,37,36,35,[20,25,30,22,28][i],34,35,36,37,38])].map((score,i)=>({date:new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10),score,status:'READY'}));
 const modules=['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','breadth','dollarFx','commodities'];
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-const output='artifacts/dashboard-mobile-density';
+const mode=process.env.ZG_VIEWPORT_MODE??'all';
+const widths=mode==='mobile'?[320,375,390,430,540]:mode==='desktop'?[1280,1440]:[320,375,390,430,540,1280,1440];
+const output='artifacts/dashboard-mobile-density'+(mode==='all'?'':'-'+mode);
 mkdirSync(output,{recursive:true});
 const results=[], failures=[];
 try {
- for(const width of [320,375,390,430,540,1280,1440]){
+ for(const width of widths){
   const mobile=width<=540;
   const context=await browser.newContext({viewport:{width,height:900},locale:'ko-KR',timezoneId:'Asia/Seoul',hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
   const page=await context.newPage();
@@ -41,6 +43,7 @@ try {
     }:url.pathname==='/api/fear-greed'?{status:'READY',score:40,previous:{close:usaPreviousClose},rating:'fear',observedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:35},{date:'2026-11-20',score:40}]}:
     url.pathname==='/api/fear-greed/observations'?{status:'READY',period:url.searchParams.get('period'),points:[{observedAt:'2026-11-19T20:00:00Z',score:35},{observedAt:'2026-11-20T20:00:00Z',score:40}],checkedPoints:[]}:
     /^\/api\/fear-greed\/(nasdaq|dow|russell)$/.test(url.pathname)?(()=>{const market=url.pathname.split('/').at(-1),revision={nasdaq:'NASDAQ_ETF_FG_R2',dow:'DOW_ETF_FG_R1',russell:'RUSSELL_ETF_FG_R1'}[market],score={nasdaq:46,dow:41,russell:53}[market];return {status:'READY',market,revision,score,observationDate:'2026-11-20',updatedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:score-5},{date:'2026-11-20',score}]};})():
+    url.pathname==='/api/indicators/korea-funds'?{indicators:[],composite:{id:'korea',name:'한국 시장',status:'READY',methodologyVersion:'kr-fg-cnn-r7-1.0.0',score:45.3,displayScore:45.3,stageCode:'NEUTRAL',stageLabel:'중립',observationDate:'20261123',previousObservationDate:'20261122',changePoints:1.2,history:Array.from({length:30},(_,i)=>({date:new Date(Date.UTC(2026,10,i-6)).toISOString().slice(0,10).replaceAll('-',''),score:i===28?44.1:i===29?45.3:35+i%15})),components:[],sourceAttribution:'UI 테스트 Fixture'}}:
     url.pathname==='/api/session'?{user:null}:
      url.pathname==='/api/market-data'?{status:'fallback',indicators:{},summary:[]}:
      {status:'UNAVAILABLE'};
@@ -73,6 +76,16 @@ try {
     assert.notEqual(headingGeometry.row.height,27,'desktop compact rule not applied');
    }
    await heading.screenshot({path:output+'/'+width+'-fg-heading.png'});
+   const dial=page.locator('.korea-target-card .kr-desktop-dial').first();
+   assert.equal(await dial.isVisible(),!mobile,'Korean desktop dial visibility');
+   if(!mobile){
+    const marketRow=page.locator('.korea-target-card .kr-desktop-market-selector');
+    assert.equal(await marketRow.isVisible(),true);
+    const d=await dial.boundingBox(),m=await marketRow.boundingBox();
+    assert.ok(d&&m&&d.width<=189&&m.width<=189,'Korean score width cap');
+    assert.ok(d&&m&&Math.abs(d.height-106)<1&&Math.abs(m.height-36)<1&&m.y>=d.y+d.height-1&&m.y+m.height-d.y<=143,'Korean 142px height cap');
+    assert.equal(await page.locator('.korea-target-card .cnn-score-comparisons').isVisible(),false);
+    await page.waitForFunction(()=>document.querySelector('.kr-dial-center>strong')?.textContent==='45.3');await dial.screenshot({path:output+'/'+width+'-kr-desktop-dial.png'});}
    const usaBadgeCard=page.locator('.usa-target-card').first();
    const badge=usaBadgeCard.locator('.usa-score-delta');
    await badge.waitFor({state:'visible'});
@@ -381,7 +394,7 @@ try {
       return {title:e.textContent,height:r.height,font:s.fontSize,weight:s.fontWeight,line:s.lineHeight,spacing:s.letterSpacing,family:s.fontFamily,top:r.top-p.top,left:r.left-p.left,radii:[ps.borderTopLeftRadius,ps.borderTopRightRadius,ps.borderBottomRightRadius,ps.borderBottomLeftRadius],border:ps.borderLeftWidth,innerTop:r.top-p.top-parseFloat(ps.borderTopWidth),innerLeft:(e.closest('.cnn-market-title')||e).getBoundingClientRect().left-p.left-parseFloat(ps.borderLeftWidth),right:r.right,periodLeft:panel.querySelector('.fg-period-slot,.zg-r55-header-controls')?.getBoundingClientRect().left??null,texts,icons:[...e.querySelectorAll('svg')].map(i=>({width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height}))};
     }));console.log('SEVEN_HEADING_METRICS',width,JSON.stringify(headingMetrics));const panelGeometry=await page.evaluate(()=>{const selectors=['.usa-target-card','.korea-target-card','#market .zg-r55-heading','#market .zg-r55-summary','#market .zg-r55-risk-panel','#market .zg-r55-component-panel','.zg-sector-score-card','.zg-theme-score-card'];return selectors.map(selector=>{const e=document.querySelector(selector),r=e.getBoundingClientRect(),s=getComputedStyle(e);return {selector,top:r.top,bottom:r.bottom,left:r.left,right:r.right,radii:[s.borderTopLeftRadius,s.borderTopRightRadius,s.borderBottomRightRadius,s.borderBottomLeftRadius]};});});console.log('PANEL_GEOMETRY',width,JSON.stringify(panelGeometry));const cascade=await page.evaluate(()=>{const sels=['.usa-target-card','.korea-target-card','#market','.zg-sector-score-card','.zg-theme-score-card','.usa-target-card .cnn-market-title'];const props=['margin-top','margin-bottom','padding-top','padding-bottom','gap','row-gap','column-gap','letter-spacing'];const inspect=e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),rules=[];const scan=rs=>{for(const rule of rs){if(rule instanceof CSSMediaRule&&!matchMedia(rule.conditionText).matches)continue;if(rule.selectorText){try{if(e.matches(rule.selectorText)){const values=Object.fromEntries(props.filter(p=>rule.style.getPropertyValue(p)).map(p=>[p,rule.style.getPropertyValue(p)+(rule.style.getPropertyPriority(p)?' !important':'')]));if(Object.keys(values).length)rules.push({selector:rule.selectorText,values});}}catch{}}else if(rule.cssRules)scan(rule.cssRules);}};for(const sheet of document.styleSheets){try{scan(sheet.cssRules)}catch{}}return {className:e.className,top:r.top,bottom:r.bottom,computed:Object.fromEntries(props.map(p=>[p,s.getPropertyValue(p)])),rules};};return sels.map(sel=>{let e=document.querySelector(sel);const chain=[];for(let i=0;e&&i<4;i++,e=e.parentElement)chain.push(inspect(e));return {sel,chain};});});console.log('PANEL_CASCADE',width,JSON.stringify(cascade));result.panelCascade=cascade;result.headingMetrics=headingMetrics;result.panelGeometry=panelGeometry;assert.deepEqual(panelGeometry[3].radii,['0px','0px','7px','7px']);for(const [a,b] of [[0,1],[1,2],[3,4],[4,5],[5,6],[6,7]])assert(Math.abs(panelGeometry[b].top-panelGeometry[a].bottom-8)<=1,'panel gap '+panelGeometry[b].selector);assert.equal(headingMetrics.length,7);for(const m of headingMetrics){assert.equal(m.height,30);assert.equal(m.font,'16px');assert.equal(m.weight,'800');assert.equal(m.line,'20px');assert(['normal','0px'].includes(m.spacing),'zero additional letter spacing '+m.title);assert.equal(m.border,'1px');assert.deepEqual(m.radii,m.title.includes('종합 시장 점수')?['7px','7px','0px','0px']:['7px','7px','7px','7px']);assert(Math.abs(m.innerTop)<=1,'title top '+m.title);assert(Math.abs(m.innerLeft-8)<=1,'title left '+m.title);if(m.periodLeft!==null)assert(m.right<=m.periodLeft+1,'title overlaps period '+m.title);assert(m.texts.length>0);assert.equal(m.family,headingMetrics[0].family);for(const t of m.texts){assert(Math.abs(t.height-headingMetrics[0].texts[0].height)<=.5,'text height '+m.title);assert(Math.abs(t.left-34)<=.5,'text left '+m.title);assert(Math.abs(t.top-headingMetrics[0].texts[0].top)<=.5,'text top '+m.title);}}
 
-    const krRows=kr.locator('[data-kr-market]');assert.equal(await krRows.count(),2);
+    const krRows=kr.locator('.kr-mobile-selector [data-kr-market]:visible');assert.equal(await krRows.count(),2);assert.equal(await kr.locator('[data-kr-market]:visible').count(),2,'no duplicate visible Korea market rows');
     for(const row of await krRows.all()){const box=await row.boundingBox();assert(box&&Math.abs(box.height-33)<=1,'Korea equal row height');assert(await row.isDisabled());}
     const krRail=await kr.locator('.kr-mobile-selector').boundingBox();assert(krRail&&Math.abs(krRail.height-68)<=1);
     const krFooter=await kr.locator('.cnn-panel-note').boundingBox();assert(krFooter&&Math.abs(krFooter.height-20)<=1);
@@ -433,4 +446,4 @@ try {
  }
 }finally{await browser.close();writeFileSync(output+'/results.json',JSON.stringify({scope:'ISOLATED_FIXTURE',results,failures},null,2)+'\n');}
 assert.deepEqual(failures,[]);
-assert.equal(results.length,7);
+assert.equal(results.length,widths.length);
