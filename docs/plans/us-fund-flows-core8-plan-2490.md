@@ -216,3 +216,9 @@
 - Head `460213a5aa592de7ec0ce2ef284f43c10ba29a74`: Node CI 50920108017, Secret Scan 50920108060, CodeQL 50920108105 모두 PASS.
 - Hosted SEC 원본 요청 Run 50919562918: HTTP 403. 재요청 중단, 임시 Workflow 원복 완료. Table 3.1 USD 배율 실측 미완료; 검증되지 않은 값을 운영에 게시하지 않는다.
 - Phase1 가중치 C1/C2/C3/C8=40/15/15/30, C4~C7=0. SEC 원본 검증은 별도 미해결 항목으로 유지한다. M3 표시 검증기 작업 착수 가능; M2 전체 계약 및 운영 Readback 완료를 의미하지 않는다.
+
+### M3 진행 원장 — 2026-12-22
+- 5cf8500: CI 4/4 PASS (Node 50923763121, Secret 50923763192, CodeQL 50923763125, Chromium 기존 50923763271). 신규 Core8 표시/API 시험 4/4 PASS. 기존 Chromium 결과는 Core8 실측 증거가 아니다.
+- efa7567: 실제 상세 페이지 Core8 API fixture 기반 7개 viewport 회귀시험 추가.
+- 89161d6: 기존 Hosted Chromium 로컬 서버 단계 연결 및 artifact 수집 등록.
+- M3 80% 유지: 신규 Head CI, Core8 7개 실측 및 스크린샷 검수 미완료. Draft 유지. 운영 API readback 및 M2 잔여 조건은 별도 미완료.
