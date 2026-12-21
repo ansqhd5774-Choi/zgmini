@@ -115,19 +115,29 @@ try {
       assert(clearance.labels.length>0,'chart axis labels present');
       for(const t of clearance.labels){const b=clearance.button;assert(b.right<=t.left||b.left>=t.right||b.bottom<=t.top||b.top>=t.bottom,'NASDAQ overlaps chart axis '+JSON.stringify(t));}
      }
+     await page.waitForTimeout(1400);
+     await card.screenshot({path:output+'/'+width+'-'+market+'-desktop-dial.png'});
      const approved=await card.evaluate(e=>{
       const rect=n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height,width:r.width}};
       const selector=e.querySelector('.kr-desktop-market-selector,.fg-us-selector-slot'),chart=e.querySelector('.fg-chart-slot .cnn-history-chart-hitbox'),center=e.querySelector('.kr-dial-center');
       const tabs=[...selector.querySelectorAll('button')].filter(n=>n.getClientRects().length);
       const svg=chart.querySelector('svg.recharts-surface'),clip=svg?.querySelector('clipPath rect');
-      const plot=clip?rect(clip):null;
-      return {selector:rect(selector),chart:rect(chart),plot,centerTop:getComputedStyle(center).top,gap:getComputedStyle(center.querySelector('div')).gap,badges:[...center.querySelectorAll('div>span')].map(n=>({height:rect(n).height,padding:getComputedStyle(n).padding})),tabs:tabs.map(n=>{const t=getComputedStyle(n.querySelector('.fg-desktop-toggle')??n,n.querySelector('.fg-desktop-toggle')?null:'::after');return {box:rect(n),font:getComputedStyle(n).fontSize,line:getComputedStyle(n).lineHeight,toggle:[t.width,t.height]}})};
+      const surface=svg?rect(svg):null;
+      const clipX=Number(clip?.getAttribute('x')),clipWidth=Number(clip?.getAttribute('width'));
+      const plot=surface&&clip&&clipWidth>0?{left:surface.left+clipX,right:surface.left+clipX+clipWidth,width:clipWidth}:null;
+      const renderer=e.querySelector('.fg-chart-slot .fg-renderer'),hitbox=e.querySelector('.fg-chart-slot .cnn-history-chart-hitbox');
+      const curve=hitbox?.querySelector('path.recharts-area-curve'),visiblePath=curve?{length:curve.getTotalLength(),stroke:getComputedStyle(curve).stroke,bounds:rect(curve)}:null;
+      const rendererStyle=getComputedStyle(renderer);
+      const render={renderer:rect(renderer),hitbox:hitbox?rect(hitbox):null,surface,visiblePath,clipPath:rendererStyle.clipPath,opacity:rendererStyle.opacity,animation:rendererStyle.animationName};
+      return {selector:rect(selector),chart:rect(chart),plot,render,centerTop:getComputedStyle(center).top,gap:getComputedStyle(center.querySelector('div')).gap,badges:[...center.querySelectorAll('div>span')].map(n=>({height:rect(n).height,padding:getComputedStyle(n).padding})),tabs:tabs.map(n=>{const t=getComputedStyle(n.querySelector('.fg-desktop-toggle')??n,n.querySelector('.fg-desktop-toggle')?null:'::after');return {box:rect(n),font:getComputedStyle(n).fontSize,line:getComputedStyle(n).lineHeight,toggle:[t.width,t.height]}})};
      });
      console.log('APPROVED_SIX_GEOMETRY',width,market,JSON.stringify(approved));
      assert.equal(approved.centerTop,'46px');assert.equal(approved.gap,'5px');
      for(const badge of approved.badges){assert.equal(badge.height,20);assert.equal(badge.padding,'3px 6px');}
      assert(approved.selector.bottom<=approved.chart.top+1,market+' selector/chart separation');
      assert(approved.plot&&approved.plot.width>0,market+' actual plot bounds');
+     assert(approved.render.surface&&approved.render.surface.height>=50,market+' chart SVG visible height');
+     assert(approved.render.visiblePath&&approved.render.visiblePath.length>20&&approved.render.visiblePath.bounds.height>1,market+' chart curve painted');
      assert(Math.abs(approved.tabs.at(-1).box.right-approved.plot.right)<=1,market+' last toggle plot alignment');
      if(market==='korea')assert(Math.abs(approved.tabs[0].box.left-approved.plot.left)<=1,'KOSPI plot alignment');
      for(const tab of approved.tabs){assert.equal(tab.font,'12px');assert.equal(tab.line,'16px');assert.deepEqual(tab.toggle,['24px','14px']);}
