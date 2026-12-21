@@ -22,3 +22,17 @@ test('legacy events remain unchanged',()=>{
  assert.deepEqual(events.map(e=>e.id),['nyfed-gscpi','nyfed-sce']);
  assert.ok(events.every(e=>!Object.hasOwn(e,'releaseAt')));
 });
+
+import {readFileSync} from 'node:fs';
+test('winter release crosses Korean midnight',()=>{
+ const event=parse(12,row(22,cb))[0];
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(event.releaseAt));
+ const value=Object.fromEntries(parts.map(p=>[p.type,p.value]));
+ assert.deepEqual([value.year,value.month,value.day,value.hour,value.minute],['2026','12','23','00','00']);
+});
+test('UI binds both new IDs to NYFED and uses KST date for official clocks',()=>{
+ const ui=readFileSync(new URL('../app/market-calendar/market-calendar-client.tsx',import.meta.url),'utf8');
+ assert.ok(ui.includes("const nyfedEvent=item.source==='nyfed'&&['nyfed-gscpi','nyfed-sce','cb-consumer-confidence','richmond-manufacturing'].includes(item.id)"));
+ assert.ok(ui.includes("if(['eia-epm','nyfed-gscpi','nyfed-sce','cb-consumer-confidence','richmond-manufacturing'].includes(item.id)&&!eiaEpmEvent&&!nyfedEvent)continue;"));
+ assert.ok(ui.includes('eventAt&&(cftcAt||ticAt||nyfedAt)?kstDay(new Date(eventAt))'));
+});
