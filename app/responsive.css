@@ -1191,3 +1191,9 @@
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-chart .zg-r55-summary-mini-chart{height:120px!important;min-height:120px!important;max-height:120px!important}
  .zg-composite-gauge{max-width:132px}
 }
+
+.zg-composite-overlay-controls{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:4px}
+.zg-composite-overlay-group{display:flex;align-items:center;gap:2px;border:1px solid #334155;border-radius:12px;padding:2px 4px;font-size:10px;color:#a8bcd0;white-space:nowrap}
+.zg-composite-overlay-group button{background:transparent;border:0;border-radius:9px;padding:3px 6px;color:inherit;font:inherit;cursor:pointer}
+.zg-composite-overlay-group button[aria-pressed="true"]{background:#263b50;font-weight:700}
+@container marketShell (max-width:760px){.zg-composite-overlay-controls{gap:3px}.zg-composite-overlay-group{font-size:9px;padding:1px 2px}.zg-composite-overlay-group button{padding:3px}}
