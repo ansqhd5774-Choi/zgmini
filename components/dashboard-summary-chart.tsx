@@ -162,7 +162,7 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
     {latest&&<ReferenceDot x={latest.ts} y={latest.value} r={8} fill="transparent" stroke="transparent" strokeWidth={0}/>}
    </AreaChart>
   </ResponsiveContainer>
-  {latest&&touchedLatestAt===latest.ts&&<div data-testid="w06-touch-tooltip" role="status" aria-live="polite" className="cnn-history-tooltip" style={{position:'absolute',top:mobileAxisRight?12:0,right:mobileAxisRight?26:4,zIndex:5,pointerEvents:'none',maxWidth:mobileAxisRight?'calc(100% - 30px)':'calc(100% - 8px)'}}>
+  {latest&&touchedLatestAt===latest.ts&&<div data-testid="w06-touch-tooltip" role="status" aria-live="polite" className="cnn-history-tooltip" style={{position:'absolute',top:mobileAxisRight?12:0,right:mobileAxisRight?26:4,zIndex:5,pointerEvents:'none',boxSizing:'border-box',minWidth:0,width:'max-content',whiteSpace:'normal',overflowWrap:'anywhere',maxWidth:mobileAxisRight?'calc(100% - 30px)':'calc(100% - 8px)'}}>
    <span>{summaryTooltipDate(latest)}</span>
    <strong style={{color:scoreColor(latest.value)}}>{latest.value.toFixed(1)}</strong>
   </div>}
