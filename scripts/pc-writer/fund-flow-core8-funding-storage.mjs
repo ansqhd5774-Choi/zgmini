@@ -1,5 +1,7 @@
+import {inspectCore8SavedInputs} from './fund-flow-core8-storage.mjs';
+import {buildSavedLiquidityCore8} from '../../lib/market-score/fund-flow-core8-r1.mjs';
 import {parseCore8Sofr,parseCore8Srf,parseCore8Ofr} from '../../lib/market-score/fund-flow-core8-parsers.mjs';
-import {deriveSofrPressure,buildFundingCore8} from '../../lib/market-score/fund-flow-core8-funding.mjs';
+import {deriveSofrPressure,buildFundingCore8,scoreCore8Funding} from '../../lib/market-score/fund-flow-core8-funding.mjs';
 export const FUNDING_BATCH='fundFlowCore8Funding';
 export const FUNDING_IDS=Object.freeze(['SOFR','SRF','REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P']);
 export async function saveFundingBatch(store,payloads,{now,expectedSessions}){
@@ -14,10 +16,19 @@ export async function saveFundingBatch(store,payloads,{now,expectedSessions}){
  await store.writeInput(FUNDING_BATCH,{method:'FUND_FLOW_CORE8_R1',series},now);
  return {status:'STORED'};
 }
-export async function readFundingScore(store,inputs,options){
+async function readFundingComponents(store,options){
  const batch=await store.readInput(FUNDING_BATCH);
  const macro=await store.readInput('macro');
  const s=batch?.body?.series??{};
  const components={...deriveSofrPressure(s.SOFR,macro?.body?.series?.IORB,{asOf:options.asOf.slice(0,10)}),srf:s.SRF,ofrLe30:s[FUNDING_IDS[2]],ofrG30:s[FUNDING_IDS[3]]};
- return buildFundingCore8(inputs,components,options);
+ return components;
+}
+
+export async function readFundingScore(store,inputs,options){
+ return buildFundingCore8(inputs,await readFundingComponents(store,options),options);
+}
+export async function readSavedCore8Score(store,options){
+ const saved=await inspectCore8SavedInputs(store);
+ const funding=scoreCore8Funding(await readFundingComponents(store,options),options);
+ return buildSavedLiquidityCore8(saved.series,{...options,inputs:{C8_SHORT_FUNDING:funding}});
 }
