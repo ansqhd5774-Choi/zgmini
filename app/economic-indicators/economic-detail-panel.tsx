@@ -19,7 +19,7 @@ import {verifiedEconomicGrowthScore,verifiedEconomicGrowthChart,isEconomicGrowth
 import {verifiedEconomicConsumptionScore,verifiedEconomicConsumptionChart,isEconomicConsumptionChartCurrent,consumptionGapGuides,consumptionGapDisplayIndicators,verifiedConsumptionGapDisplay} from '../../lib/economic-consumption-stored-display-r4.mjs';
 import {verifiedEconomicEarningsScore,verifiedEconomicEarningsChart,verifiedEconomicEarningsReferenceChart,isEconomicEarningsChartCurrent,economicEarningsSourceDate} from '../../lib/economic-earnings-stored-display-r4.mjs';
 import {verifiedEconomicLiquidityScore,verifiedEconomicLiquidityChart,isEconomicLiquidityChartCurrent} from '../../lib/economic-liquidity-stored-display-r4.mjs';
-import {verifiedEconomicFundFlowScore,verifiedEconomicFundFlowChart,isEconomicFundFlowChartCurrent,economicFundFlowSourceDate} from '../../lib/economic-fund-flow-stored-display-r4.mjs';
+import {verifiedEconomicFundFlowCore8,verifiedEconomicFundFlowScore,verifiedEconomicFundFlowChart,isEconomicFundFlowChartCurrent,economicFundFlowSourceDate} from '../../lib/economic-fund-flow-stored-display-r4.mjs';
 import {verifiedEconomicBreadthScore,verifiedEconomicBreadthChart,isEconomicBreadthChartCurrent,economicBreadthSourceDate} from '../../lib/economic-breadth-stored-display-r4.mjs';
 import {verifiedEconomicDollarFxScore,verifiedEconomicDollarFxChart,isEconomicDollarFxChartCurrent,economicDollarFxSourceDate} from '../../lib/economic-dollar-fx-stored-display-r4.mjs';
 import {verifiedEconomicCommodityScore,verifiedEconomicCommodityChart,isEconomicCommodityChartCurrent,economicCommoditySourceDate} from '../../lib/economic-commodity-stored-display-r4.mjs';
@@ -58,7 +58,9 @@ type Domain={
  indicators?:Indicator[];trend?:Point[];inflationBackcast?:unknown;consumptionDisplay?:unknown;earningsReferenceHistory?:unknown;
  scoreComparisons?:{week?:number|null;month?:number|null;threeMonth?:number|null;sixMonth?:number|null;year?:number|null};
 };
-type Snapshot={status:string;asOfDate?:string|null;domains?:Domain[];diagnostics8?:{liquidityCrisisDefense?:{status?:string;score?:number|null;missingFactors?:string[]}}};
+type Core8Row={data_status:string;raw_value:number|null;previous_raw:number|null;score:number|null;unit:string|null;observation_date:string|null;release_date:string|null;as_of:string;is_stale:boolean;weight_effective:number;source_url:string|null};
+const core8Labels:Record<string,string>={C1_NET_LIQ:"순유동성",C2_RETAIL_MMF:"소매 MMF",C3_BANK_DEPOSITS:"은행 예금",C4_FUND_NET_FLOW:"펀드 순유입",C5_INDEX_NONINDEX_OUTFLOW:"펀드 유출압력",C6_TIC_TOTAL_FLOW:"해외 증권 순매수",C7_TIC_MFH:"해외 국채 보유",C8_SHORT_FUNDING:"단기 자금조달"};
+type Snapshot={fundFlowCore8?:unknown;status:string;asOfDate?:string|null;domains?:Domain[];diagnostics8?:{liquidityCrisisDefense?:{status?:string;score?:number|null;missingFactors?:string[]}}};
 type ResearchSnapshot={schemaVersion?:string;status?:string;indicators?:Array<Record<string,unknown>>};
 type ReleaseCalendar={sources?:Record<string,{status?:string;checkedAt?:string|null}>;events?:Array<{id?:string;source?:string;date?:string;sourceUrl?:string}>};
 type EmploymentR6Display={kind:string;status:string;sourceStoredAt:number;indicators:Indicator[];summary:{chartReadyFeatures:number;chartPartialFeatures:number;scoredFeatures:number;recentlyScoredFeatures:number}};
@@ -274,6 +276,15 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
  const lastAccepted=id==='consumption'?verifiedConsumptionGapDisplay(domain,payload?.asOfDate)?.lastAccepted??null:null;
  const displayScore=score??lastAccepted?.score??null;
  const color=tone(displayScore);
+ const core8=id==="fundFlows"?verifiedEconomicFundFlowCore8(payload?.fundFlowCore8):null;
+ if(core8)return <div className="economic-detail-page core8-detail" data-economic-domain={id} data-testid="fund-flow-core8">
+  <h2>미국 자금 흐름 Core8</h2><p>{core8.mode==="phase1"?"Phase1 폴백":"Core8"} · 종합점수 {core8.score===null?"—":core8.score.toFixed(1)}</p>
+  <div className="core8-grid">{Object.entries(core8.rows as Record<string,Core8Row>).map(([key,row])=><section key={key} className="core8-row" data-status={row.data_status}>
+   <h3>{core8Labels[key]??key}</h3><p>{row.data_status} {row.is_stale?"· 지연":""}</p>
+   <dl><dt>현재값</dt><dd>{textValue(row.raw_value)}</dd><dt>직전값</dt><dd>{textValue(row.previous_raw)}</dd><dt>단위</dt><dd>{row.unit??"—"}</dd><dt>점수</dt><dd>{row.score===null?(row.data_status==="RAW_PRESENT"?"표본 부족":"—"):row.score.toFixed(1)}</dd><dt>관측일</dt><dd>{dateLabel(row.observation_date)}</dd><dt>발표일</dt><dd>{dateLabel(row.release_date)}</dd><dt>평가 기준</dt><dd>{row.as_of}</dd><dt>유효 가중치</dt><dd>{(row.weight_effective*100).toFixed(1)}%</dd></dl>
+   {row.source_url&&<a href={row.source_url}>공식 출처</a>}
+  </section>)}</div>
+ </div>;
  return <div className="economic-detail-page" data-economic-domain={id} style={{"--econ-accent":color} as CSSProperties}>
   <section className="cnn-reference-panel fg-card fg-shared-shell inflation-target-card economic-target-card" data-testid={"economic-"+id+"-hero"} aria-busy={loading} data-market-state={loading?"loading":score===null?"unavailable":"ready"} data-history-alignment={score===null?"unavailable":!lastSavedHistory?"missing":periodSourceMismatch?"mismatch":"matched"}>
    <div className="fg-header-slot"><MarketCardHeader flag="/flags/us.svg" eyebrow="ZGMINI ECONOMIC DETAIL" title={"미국 "+config.name} description="저장된 시장 점수 기준" dateLabel="데이터 기준일" date={dateLabel(lastAccepted?.date??date)} source={publicNote}/></div>
