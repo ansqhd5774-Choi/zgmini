@@ -14,6 +14,8 @@ export function assertCore8Url(value){
   if(!/^\/api\/(rates\/secured\/sofr|rp\/repo\/all\/results)\/last\/[1-9]\d{0,3}\.json$/.test(u.pathname)||u.search)throw Error('CORE8_NYFED_PATH_DENIED');
  }else if(u.hostname==='api.stlouisfed.org'){
   if(u.pathname!=='/fred/series/observations'||!NEW_FRED_IDS.includes(u.searchParams.get('series_id')))throw Error('CORE8_FRED_PATH_DENIED');
+ }else if(u.hostname==='www.sec.gov'||u.hostname==='sec.gov'){
+  if(!/^\/files\/\d{4}-\d{2}\/Flows_\d{2}-\d{2}-\d{4}\.json$/.test(u.pathname)||u.search||u.hash)throw Error('CORE8_SEC_PATH_DENIED');
  }else throw Error('CORE8_URL_DENIED');
  return u.href;
 }
@@ -68,4 +70,24 @@ export async function collectCore8Funding({store,quotaFetch,now=Date.now(),n=130
   payloads[id]=await response.json();
  }
  return saveFundingBatch(store,payloads,{now,expectedSessions:srfExpectedSessions});
+}
+
+export const CORE8_SEC_USD_BATCH='fundFlowCore8SecUsd';
+export async function collectCore8SecUsd({store,quotaFetch,sourceUrl,env,now=Date.now()}={}){
+ const {secRequestIdentity}=await import('../../lib/market-score/sec-request-identity.mjs');
+ const {releaseDateFromSecFlowsUrl}=await import('../../lib/market-score/sec-fund-flow-r1-provider.mjs');
+ const {parseSecCore8Usd}=await import('../../lib/market-score/fund-flow-core8-parsers.mjs');
+ const url=assertCore8Url(sourceUrl);
+ const releaseDate=releaseDateFromSecFlowsUrl(url);
+ const asOf=new Date(now).toISOString().slice(0,10);
+ if(!releaseDate||releaseDate>asOf)throw Error('CORE8_SEC_RELEASE_DATE');
+ const prior=await store.readInput(CORE8_SEC_USD_BATCH);
+ if(prior?.body?.sourceUrl===url)return {status:'SKIPPED_SAME_VINTAGE'};
+ if(prior?.body?.releaseDate>releaseDate)throw Error('CORE8_SEC_VINTAGE_REGRESSION');
+ const response=await quotaFetch(url,{redirect:'error',headers:{accept:'application/json','user-agent':secRequestIdentity(env?.SEC_CONTACT_EMAIL).userAgent},signal:AbortSignal.timeout(20000)});
+ if(!response.ok)throw Error('CORE8_SEC_HTTP_'+response.status);
+ const rows=parseSecCore8Usd(await response.json(),asOf);
+ if(prior?.body?.rows?.at(-1)?.observationDate>rows.at(-1).observationDate)throw Error('CORE8_SEC_HISTORY_REGRESSION');
+ await store.writeInput(CORE8_SEC_USD_BATCH,{method:'FUND_FLOW_CORE8_R1',unit:'USD_B',sourceUrl:url,releaseDate,rows},now);
+ return {status:'STORED'};
 }
