@@ -1058,3 +1058,10 @@
 .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-delta.is-down{color:#ef4444}
 .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-marker{filter:drop-shadow(0 0 4px #fff)}
 }
+
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-center{top:39%}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-center>strong{font-size:40px}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;position:static;margin-top:4px}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector>button{min-width:0;font-size:11px;display:flex;align-items:center;justify-content:center;gap:4px}
+}
