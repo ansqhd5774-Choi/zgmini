@@ -90,6 +90,13 @@ try {
      console.log('DESKTOP_DIAL_GEOMETRY',JSON.stringify({width,market,d,m,bounds}));
      assert.deepEqual(bounds.colors,['#9f2233','#f2555a','#9aa8b6','#58c88a','#15865e']);
      assert.deepEqual(bounds.ticks,['0','25','45','55','75','100']);
+     assert.equal(await dial.locator('svg circle').count(),3,market+' layered pointer');
+     assert.equal(await dial.locator('svg line[stroke-width="1.4"]').count(),6,market+' major ticks');
+     assert.equal(await card.locator('.kr-desktop-dial+.cnn-spectrum-gauge').isVisible(),false,market+' legacy gauge hidden');
+     if(market==='usa'){
+      assert.equal(await selector.locator('[data-us-market="usa"]').isVisible(),false);
+      for(const id of ['nasdaq','dow','russell'])assert.equal(await selector.locator('[data-us-market="'+id+'"]').isVisible(),true,id+' preserved');
+     }
      assert(bounds.score.bottom<=bounds.badges[0].top+1&&bounds.badges[0].bottom<=bounds.badges[1].top+1&&bounds.badges[1].bottom<=bounds.dial.bottom+1,market+' badge clearance');
 
      await card.screenshot({path:output+'/'+width+'-'+market+'-desktop-dial.png'});
