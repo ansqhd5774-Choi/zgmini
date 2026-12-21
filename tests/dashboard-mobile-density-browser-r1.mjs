@@ -87,10 +87,11 @@ try {
      assert(d&&m&&d.width<=189&&Math.abs(d.height-142)<1,market+' gauge size');
      assert(m.y+m.height<=d.y+1,market+' selector above dial');
      const bounds=await dial.evaluate(e=>{const r=n=>{const b=n.getBoundingClientRect();return {top:b.top,bottom:b.bottom,left:b.left,right:b.right}};return {dial:r(e),score:r(e.querySelector('strong')),badges:[...e.querySelectorAll('.kr-dial-center>div>span')].map(r),colors:[...e.querySelectorAll('svg>path')].map(p=>p.getAttribute('stroke')),ticks:[...e.querySelectorAll('svg text')].map(t=>t.textContent)}});
+     console.log('DESKTOP_DIAL_GEOMETRY',JSON.stringify({width,market,d,m,bounds}));
      assert.deepEqual(bounds.colors,['#9f2233','#f2555a','#9aa8b6','#58c88a','#15865e']);
      assert.deepEqual(bounds.ticks,['0','25','45','55','75','100']);
      assert(bounds.score.bottom<=bounds.badges[0].top+1&&bounds.badges[0].bottom<=bounds.badges[1].top+1&&bounds.badges[1].bottom<=bounds.dial.bottom+1,market+' badge clearance');
-     console.log('DESKTOP_DIAL_GEOMETRY',JSON.stringify({width,market,d,m,bounds}));
+
      await card.screenshot({path:output+'/'+width+'-'+market+'-desktop-dial.png'});
     }
    }
