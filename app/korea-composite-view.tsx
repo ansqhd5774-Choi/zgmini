@@ -338,13 +338,12 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
     })}
    </div>
   </div> : undefined}
-  desktopHeaderAside={!detail ? <div className="kr-desktop-market-selector">{true&&<div className="kr-desktop-market-row" role="group" aria-label="한국 시장 비교 선택">{([{id:'kospi',label:'코스피',color:'#3b82f6'},{id:'kosdaq',label:'코스닥',color:'#fbbf24'}] as const).map(m=><button key={m.id} type="button" data-kr-market={m.id} disabled aria-pressed={false} title="독립 투자심리 데이터 연결 예정"><span aria-hidden="true" style={{background:m.color}}/><span>{m.label}</span><span>—</span><i className="fg-desktop-toggle" aria-hidden="true"/></button>)}</div>}</div> : undefined}
   period={<MarketPeriodControls
    activeKey={selectedPeriod}
    onChange={setSelectedPeriod}
    ariaLabel="한국 공포탐욕 차트 기간"
   />}
-  chart={<><MarketFearGreedChart
+  chart={<>{!detail && <div className="kr-desktop-market-selector">{true&&<div className="kr-desktop-market-row" role="group" aria-label="한국 시장 비교 선택">{([{id:'kospi',label:'코스피',color:'#3b82f6'},{id:'kosdaq',label:'코스닥',color:'#fbbf24'}] as const).map(m=><button key={m.id} type="button" data-kr-market={m.id} disabled aria-pressed={false} title="독립 투자심리 데이터 연결 예정"><span aria-hidden="true" style={{background:m.color}}/><span>{m.label}</span><span>—</span><i className="fg-desktop-toggle" aria-hidden="true"/></button>)}</div>}</div>}<MarketFearGreedChart
    showExtrema
    color={fearGreedStateColor(loading?'확인 중':valid?(c!.stageLabel??'확인 불가'):'확인 불가')}
    data={chartHistory}
