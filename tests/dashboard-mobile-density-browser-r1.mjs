@@ -90,6 +90,9 @@ try {
      console.log('DESKTOP_DIAL_GEOMETRY',JSON.stringify({width,market,d,m,bounds}));
      assert.deepEqual(bounds.colors,['#9f2233','#f2555a','#9aa8b6','#58c88a','#15865e']);
      assert.deepEqual(bounds.ticks,['0','25','45','55','75','100']);
+     const typography=await dial.locator('.kr-dial-center>strong').evaluate(e=>[...e.children].map(n=>({size:getComputedStyle(n).fontSize,color:getComputedStyle(n).color})));
+     console.log('DESKTOP_DIAL_TYPOGRAPHY',JSON.stringify({width,market,typography}));
+     assert.deepEqual(typography,[{size:'34px',color:'rgb(245, 248, 250)'},{size:'20px',color:'rgb(148, 163, 184)'}]);
      assert.equal(await dial.locator('svg circle').count(),3,market+' layered pointer');
      assert.equal(await dial.locator('svg line[stroke-width="1.4"]').count(),6,market+' major ticks');
      assert.equal(await card.locator('.kr-desktop-dial+.cnn-spectrum-gauge').isVisible(),false,market+' legacy gauge hidden');
