@@ -25,6 +25,9 @@
 - 운영 파일 **직접 수정은 금지**하되, 운영 반영(설치·재배포)이 필요할 때는 `C:\Program Files\GitHub CLI\gh.exe`를 통해 **`ansqhd5774-Choi/zgmini-pc-control` 저장소의 공식 자동화 경로**를 사용한다:
   - Native Core Writer 설치: `zgmini-pc-control`의 `docs/operations/immutable-core-release.md` 절차에 따라 릴리스 등록 PR → 사전 검증(`pc-job`) → 설치 요청(`pc-job`)으로 PC Controller가 자동 설치·검증하게 한다.
   - PC 읽기 전용 진단/검증: `zgmini-pc-control`에 `pc-job` 이슈로 요청하고 댓글/결과를 직접 회수한다.
+  - 격리 패치 검증 및 개발 브랜치 커밋·푸시 (`zgmini-pc-control` `pc-job`, Controller `a9351f28` 반영 완료):
+    - 테스트 검증 전용: `cline-development-isolated-verify` (임시 worktree 적용·테스트만, 커밋/푸시 없음)
+    - 테스트 통과 후 개발 브랜치 반영: `cline-development-isolated-publish` (`node --test` `PASS` 시에만 `codex/*`·`fix/*`·`feat/*` 브랜치에 커밋·푸시; `main`/`master`/`--force`/임의 `merge`·`rebase` 금지, 필수 추가 필드 `commitMessage` 단일 행 4~200자)
 - 특정 커밋(예: `main` 최신 SHA)을 Native Core로 설치하면 그 커밋 시점의 **전체 `main` 스냅샷**이 반영된다. 단일 커밋의 diff 파일 목록만 보고 이전 PR 파일이 빠졌다고 오판하지 않는다.
 - **`#8074` 공통 최신 정보 창구 우선 조회 및 수정 금지**: 중복 조회 전에 `zgmini-pc-control#8074`를 먼저 참조하고, 누락/`UNKNOWN`이 보이더라도 `tools/shared-ops-*` 또는 `.github/workflows/shared-ops-8074.yml`을 임의로 수정·우회·복제하지 않는다.
 - **PowerShell 5.1 네이티브 명령**: `git`/`gh`/`node` 실행 시 `$ErrorActionPreference = 'Continue'`를 사용하고 `$LASTEXITCODE -ne 0`으로만 실패를 판정한다(`'Stop'` 사용 시 정상 stderr 진행 메시지가 `NativeCommandError`로 오인됨).
