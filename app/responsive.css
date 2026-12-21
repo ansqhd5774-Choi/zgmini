@@ -1223,7 +1223,7 @@
 
 /* Composite: gauge uses the full available height; controls use intrinsic width. */
 .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{grid-template-columns:auto max-content minmax(0,1fr);grid-template-rows:auto;gap:4px;align-items:center}
-.zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-top{grid-column:1;grid-row:1;width:auto;height:146px;aspect-ratio:220/190;min-width:0}
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-top{grid-column:1;grid-row:1;width:auto;height:149px;aspect-ratio:220/190;min-width:0}
 .zg-dashboard[data-view="dashboard"] #market .zg-composite-gauge{width:100%;max-width:none}
 .zg-dashboard[data-view="dashboard"] #market .zg-composite-overlay-controls{grid-column:2;grid-row:1;align-self:center;gap:4px;width:max-content}
 .zg-dashboard[data-view="dashboard"] #market .zg-composite-overlay-group{flex-direction:column;gap:2px}
