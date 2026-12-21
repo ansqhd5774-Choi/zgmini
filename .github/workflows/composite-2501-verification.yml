@@ -35,6 +35,8 @@ jobs:
              const riskBaseline=await page.getByTestId('risk-panel').boundingBox();
              console.log('BASELINE_PANEL',width,JSON.stringify({summary:baseline,risk:riskBaseline}));
              await page.getByTestId('composite-panel').screenshot({path:output+'/'+width+'-baseline.png'});
+             await context.close();
+             continue;
           '''+a)
           p.write_text(s)
           PY
@@ -54,7 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 0c91d4094aa5c046c65070161f570d24316822a0
+          ref: 16bfc6c8b85df24939694669f97da18bbb3c9ca9
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
