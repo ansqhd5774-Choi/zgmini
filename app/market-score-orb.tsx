@@ -80,16 +80,16 @@ function useAnimatedNumber(
   useEffect(() => {
     if (!enabled || target === null) {
       displayRef.current = target;
-      setDisplay(target);
-      return;
+      const frame = requestAnimationFrame(() => setDisplay(target));
+      return () => cancelAnimationFrame(frame);
     }
 
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     if (reduceMotion) {
       displayRef.current = target;
-      setDisplay(target);
       hasAnimatedRef.current = true;
-      return;
+      const frame = requestAnimationFrame(() => setDisplay(target));
+      return () => cancelAnimationFrame(frame);
     }
 
     const firstAnimation = !hasAnimatedRef.current;
@@ -102,8 +102,8 @@ function useAnimatedNumber(
 
     if (Math.abs(target - start) < 0.0001) {
       displayRef.current = target;
-      setDisplay(target);
-      return;
+      const frame = requestAnimationFrame(() => setDisplay(target));
+      return () => cancelAnimationFrame(frame);
     }
 
     let frame = 0;
@@ -127,7 +127,6 @@ function useAnimatedNumber(
     };
 
     displayRef.current = start;
-    setDisplay(start);
     frame = requestAnimationFrame(tick);
 
     return () => cancelAnimationFrame(frame);
@@ -136,7 +135,7 @@ function useAnimatedNumber(
   // Important for async-loaded data:
   // on the first render where a verified target appears, render 0 immediately
   // instead of briefly flashing the final value before the effect starts.
-  if (enabled && target !== null && display === null && startFromZero && !hasAnimatedRef.current) {
+  if (enabled && target !== null && display === null && startFromZero) {
     return 0;
   }
 
@@ -216,14 +215,17 @@ export function MarketScoreOrb({
 
   const badgeValue = dashboardDayBadge && targetScore !== null && typeof dayDelta === 'number' && Number.isFinite(dayDelta) ? formatDelta(dayDelta) : null;
   const previousBadge = useRef<string | null>(null);
-  const [badgeUpdated, setBadgeUpdated] = useState(false);
+  const badgeRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const previous = previousBadge.current;
     previousBadge.current = badgeValue;
-    if (previous === null || badgeValue === null || previous === badgeValue) { setBadgeUpdated(false); return; }
-    setBadgeUpdated(true);
-    const timer = setTimeout(() => setBadgeUpdated(false), 450);
-    return () => clearTimeout(timer);
+    const element = badgeRef.current;
+    if (!element || previous === null || badgeValue === null || previous === badgeValue) return;
+    element.classList.remove('is-updated');
+    void element.offsetWidth;
+    element.classList.add('is-updated');
+    const timer = setTimeout(() => element.classList.remove('is-updated'), 450);
+    return () => { clearTimeout(timer); element.classList.remove('is-updated'); };
   }, [badgeValue]);
 
   if (variant === 'hero') {
@@ -312,7 +314,7 @@ export function MarketScoreOrb({
             {dashboardDayBadge ? <div className="usa-market-score-row"><LiveScoreValue value={targetScore} className="cnn-score-value" style={{color:fearGreedStateColor(state)}}>
               <span className="cnn-score-whole">{wholeScore}</span>
               {decimalScore ? <span className="cnn-score-fraction">.{decimalScore}</span> : null}
-            </LiveScoreValue>{badgeValue !== null ? <span className={`usa-score-delta ${deltaDirection(dayDelta)}${badgeUpdated?' is-updated':''}`} aria-label={`전일 대비 ${badgeValue}점`}>{badgeValue}<span className="delta-arrow" aria-hidden="true">{deltaDirection(dayDelta)==='up'?'▲':deltaDirection(dayDelta)==='down'?'▼':'—'}</span></span>:null}</div> : <LiveScoreValue value={targetScore} className="cnn-score-value" style={{color:fearGreedStateColor(state)}}>
+            </LiveScoreValue>{badgeValue !== null ? <span ref={badgeRef} className={`usa-score-delta ${deltaDirection(dayDelta)}`} aria-label={`전일 대비 ${badgeValue}점`}>{badgeValue}<span className="delta-arrow" aria-hidden="true">{deltaDirection(dayDelta)==='up'?'▲':deltaDirection(dayDelta)==='down'?'▼':'—'}</span></span>:null}</div> : <LiveScoreValue value={targetScore} className="cnn-score-value" style={{color:fearGreedStateColor(state)}}>
               <span className="cnn-score-whole">{wholeScore}</span>
               {decimalScore ? <span className="cnn-score-fraction">.{decimalScore}</span> : null}
             </LiveScoreValue>}
