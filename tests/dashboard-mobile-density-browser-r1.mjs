@@ -73,6 +73,9 @@ try {
     assert.notEqual(headingGeometry.row.height,27,'desktop compact rule not applied');
    }
    await heading.screenshot({path:output+'/'+width+'-fg-heading.png'});
+   const dial=page.locator('.korea-target-card .kr-desktop-dial').first();
+   assert.equal(await dial.isVisible(),!mobile,'Korean desktop dial visibility');
+   if(!mobile){await dial.screenshot({path:output+'/'+width+'-kr-desktop-dial.png'});}
    const usaBadgeCard=page.locator('.usa-target-card').first();
    const badge=usaBadgeCard.locator('.usa-score-delta');
    await badge.waitFor({state:'visible'});
