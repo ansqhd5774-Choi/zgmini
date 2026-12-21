@@ -168,6 +168,7 @@ export function MarketScoreOrb({
   marketScoreBands = false,
   inlineDayDelta = false,
   mobileInlineDayDelta = false,
+  dashboardDayBadge = false,
   startScoreFromZero = true,
 }: {
   score: string;
@@ -185,6 +186,7 @@ export function MarketScoreOrb({
   marketScoreBands?: boolean;
   inlineDayDelta?: boolean;
   mobileInlineDayDelta?: boolean;
+  dashboardDayBadge?: boolean;
   startScoreFromZero?: boolean;
 }) {
   const arrows=useScoreArrows(),showArrows=arrowId?arrows(arrowId,numericScore(score)):false;
@@ -211,6 +213,18 @@ export function MarketScoreOrb({
   const [wholeScore, decimalScore = ''] = displayScore.includes('.') ? displayScore.split('.', 2) : [displayScore, ''];
   const showMetaDate = Boolean(metaDate) && comparisonAriaLabel !== '인플레이션 안정성 점수 변화' && !inlineDayDelta;
   const hasComparisonItems=Array.isArray(comparisonItems)&&comparisonItems.length>0;
+
+  const badgeValue = dashboardDayBadge && targetScore !== null && typeof dayDelta === 'number' && Number.isFinite(dayDelta) ? formatDelta(dayDelta) : null;
+  const previousBadge = useRef<string | null>(null);
+  const [badgeUpdated, setBadgeUpdated] = useState(false);
+  useEffect(() => {
+    const previous = previousBadge.current;
+    previousBadge.current = badgeValue;
+    if (previous === null || badgeValue === null || previous === badgeValue) { setBadgeUpdated(false); return; }
+    setBadgeUpdated(true);
+    const timer = setTimeout(() => setBadgeUpdated(false), 450);
+    return () => clearTimeout(timer);
+  }, [badgeValue]);
 
   if (variant === 'hero') {
     const value = animatedScore;
@@ -295,10 +309,14 @@ export function MarketScoreOrb({
           </svg>
 
           <div className="cnn-spectrum-center">
-            <LiveScoreValue value={targetScore} className="cnn-score-value" style={{color:fearGreedStateColor(state)}}>
+            {dashboardDayBadge ? <div className="usa-market-score-row"><LiveScoreValue value={targetScore} className="cnn-score-value" style={{color:fearGreedStateColor(state)}}>
               <span className="cnn-score-whole">{wholeScore}</span>
               {decimalScore ? <span className="cnn-score-fraction">.{decimalScore}</span> : null}
-            </LiveScoreValue>
+            </LiveScoreValue>{badgeValue !== null ? <span className={`usa-score-delta ${deltaDirection(dayDelta)}${badgeUpdated?' is-updated':''}`} aria-label={`전일 대비 ${badgeValue}점`}>{badgeValue}<span className="delta-arrow" aria-hidden="true">{deltaDirection(dayDelta)==='up'?'▲':deltaDirection(dayDelta)==='down'?'▼':'—'}</span></span>:null}</div> : <LiveScoreValue value={targetScore} className="cnn-score-value" style={{color:fearGreedStateColor(state)}}>
+              <span className="cnn-score-whole">{wholeScore}</span>
+              {decimalScore ? <span className="cnn-score-fraction">.{decimalScore}</span> : null}
+            </LiveScoreValue>}
+
             <span style={{color:fearGreedStateColor(state)}}>{state}</span>
             {(inlineDayDelta || mobileInlineDayDelta) ? <span className={`cnn-score-inline-day${mobileInlineDayDelta && !inlineDayDelta ? ' cnn-score-inline-day-mobile' : ''}`} aria-label={`${dayLabel} ${formatDelta(animatedDayDelta)}점`}>
               <span>{dayLabel}</span>
