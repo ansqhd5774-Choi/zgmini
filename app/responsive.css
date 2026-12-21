@@ -1120,3 +1120,12 @@
 .zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>span,.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>small{line-height:inherit}
 .zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>div>span{box-sizing:border-box;display:block;height:14px;min-height:0;line-height:14px;margin:0;padding:0 6px}
 }
+
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>div>span{border:1px solid #637480;line-height:12px}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center .kr-dial-delta.is-up{color:#34d399;background:#103e37;border-color:#28765c}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center .kr-dial-delta.is-down{color:#f87171;background:rgba(239,68,68,.14);border-color:rgba(248,113,113,.35)}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-halo{filter:blur(3px);animation:fg-dial-halo 2.2s ease-in-out infinite}
+}
+@keyframes fg-dial-halo{0%,100%{opacity:.55}50%{opacity:.9}}
+@media(prefers-reduced-motion:reduce){.kr-dial-halo{animation:none!important}}
