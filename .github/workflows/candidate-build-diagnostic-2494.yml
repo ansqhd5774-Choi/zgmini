@@ -1,0 +1,40 @@
+name: Candidate build diagnostic read only
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/candidate-build-diagnostic-2494.yml']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 026eeeafd1db590ae4df4720231dcd6974f53736
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Reproduce production build without deployment
+        env:
+          WORKERS_CI_BRANCH: main
+          CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
+        run: |
+          test "$(git rev-parse HEAD)" = "026eeeafd1db590ae4df4720231dcd6974f53736"
+          npm run candidate:build:ci
+      - name: Print build failure logs
+        if: failure()
+        run: |
+          for f in work/r7-render-build.log work/r7-local-render.log work/r7-candidate-build.log; do
+            if test -f "$f"; then echo "=== $f ==="; tail -n 150 "$f"; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-build-diagnostic
+          path: work/r7-*.log
+          if-no-files-found: ignore
+          retention-days: 3
