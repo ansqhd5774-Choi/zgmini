@@ -16,16 +16,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  lint_typecheck:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     env:
       CI: true
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v4
         with:
-          # Changed-file ESLint needs the real PR base and pre-push commit.
+          # Changed-file ESLint and actionlint need the real PR base and pre-push commit.
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -47,8 +47,60 @@ jobs:
         env:
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
         run: node scripts/ci-actionlint-changed.mjs
-      - name: Provider connection regression tests
-        run: node --test tests/api-connection-health.test.mjs tests/functional-provider-runtime.test.mjs tests/functional-paid-download-anchor.test.mjs tests/functional-provider-publication.test.mjs tests/functional-provider-counts.test.mjs tests/functional-connection-display.test.mjs
+      # #6 Architecture Testing: no public/runtime direct import of PC-only operations.
+      # Reuses TypeScript from npm ci, no added dependencies or global baseline.
+      - name: Validate public-to-PC architecture boundaries
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/ci-architecture-boundary.mjs
+      - name: Type check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
+        run: npm run typecheck
+      # Full legacy audit remains available via npm run lint (625 existing findings).
+      # Apply the same ESLint rules to changed source without blocking unrelated code.
+      # Use the existing npm lockfile and registry's public vulnerability feed.
+      # Fail on high/critical findings, including existing debt; source changes stay Draft.
+      # Recheck after PR #1560, #1561 and #1562 patched dependency upgrades.
+      # #15 Supply Chain: the official dependency-graph comparison API returned
+      # HTTP 403 on this public personal repo. Read local npm lock diff instead.
+      # Advisory evidence only; npm audit retains the existing high/critical gate.
+      - name: Review PR npm lockfile changes (local evidence)
+        id: supply_review
+        continue-on-error: true
+        if: ${{ github.event_name == 'pull_request' && !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          node scripts/ci-supply-chain-review.mjs
+          node -e 'const r = require("./artifacts/ci-supply-chain-review/report.json"); if (!Number.isSafeInteger(r.changedPackages) || r.changedPackages < 0) throw Error("INVALID_SUPPLY_REPORT"); console.log("has_changes=" + (r.changedPackages > 0))' >> "$GITHUB_OUTPUT"
+      - name: Upload PR supply-chain evidence
+        continue-on-error: true
+        if: ${{ !cancelled() && steps.supply_review.outcome == 'success' && steps.supply_review.outputs.has_changes == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-supply-chain-review
+          path: artifacts/ci-supply-chain-review/report.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Audit production dependency vulnerabilities (high or critical)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm audit --omit=dev --audit-level=high --audit=true --fund=false
+
+  build_bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: true
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install locked dependencies
+        id: install
+        run: npm ci
       - name: Build
         run: npm run build
       # Reuse the existing Vite output; no second build or external sizing service.
@@ -78,17 +130,30 @@ jobs:
           path: artifacts/ci-bundle-size/*.json
           retention-days: 7
           if-no-files-found: error
-      - name: Type check
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
-        run: npm run typecheck
-      # #6 Architecture Testing: no public/runtime direct import of PC-only operations.
-      # Reuses TypeScript from npm ci, no added dependencies or global baseline.
-      - name: Validate public-to-PC architecture boundaries
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node scripts/ci-architecture-boundary.mjs
+
+  regression_tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: true
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install locked dependencies
+        id: install
+        run: npm ci
+      - name: Provider connection regression tests
+        run: node --test tests/api-connection-health.test.mjs tests/functional-provider-runtime.test.mjs tests/functional-paid-download-anchor.test.mjs tests/functional-provider-publication.test.mjs tests/functional-provider-counts.test.mjs tests/functional-connection-display.test.mjs
       # Regression includes the synthetic D1 data contract (ci-data-contract-r2.test.mjs).
       - name: Regression tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.lint.outcome == 'success' && steps.actionlint.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node --test tests/*.test.mjs scripts/pc-writer/inflation-causal-recurring-r1.test.mjs
       - name: PC publication recovery tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -98,33 +163,6 @@ jobs:
       - name: Cloudflare candidate read contracts
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node --test scripts/projection-runtime-r52.test.mjs scripts/candidate-guard.test.mjs scripts/candidate-2db-r5.test.mjs scripts/candidate-shell-r7.test.mjs
-      # Full legacy audit remains available via npm run lint (625 existing findings).
-      # Apply the same ESLint rules to changed source without blocking unrelated code.
-      # Use the existing npm lockfile and registry's public vulnerability feed.
-      # Fail on high/critical findings, including existing debt; source changes stay Draft.
-      # Recheck after PR #1560, #1561 and #1562 patched dependency upgrades.
-      # #15 Supply Chain: the official dependency-graph comparison API returned
-      # HTTP 403 on this public personal repo. Read local npm lock diff instead.
-      # Advisory evidence only; npm audit retains the existing high/critical gate.
-      - name: Review PR npm lockfile changes (local evidence)
-        id: supply_review
-        continue-on-error: true
-        if: ${{ github.event_name == 'pull_request' && !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          node scripts/ci-supply-chain-review.mjs
-          node -e 'const r = require("./artifacts/ci-supply-chain-review/report.json"); if (!Number.isSafeInteger(r.changedPackages) || r.changedPackages < 0) throw Error("INVALID_SUPPLY_REPORT"); console.log("has_changes=" + (r.changedPackages > 0))' >> "$GITHUB_OUTPUT"
-      - name: Upload PR supply-chain evidence
-        continue-on-error: true
-        if: ${{ !cancelled() && steps.supply_review.outcome == 'success' && steps.supply_review.outputs.has_changes == 'true' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: ci-supply-chain-review
-          path: artifacts/ci-supply-chain-review/report.json
-          retention-days: 7
-          if-no-files-found: error
-      - name: Audit production dependency vulnerabilities (high or critical)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npm audit --omit=dev --audit-level=high --audit=true --fund=false
       # Advisory only; preserve the required regression step and its original command.
       - name: Observe static test impact (advisory)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -136,6 +174,30 @@ jobs:
           else
             echo 'CI_IMPACT_SHADOW unavailable; full regression preserved'
           fi
+
+  check:
+    needs: [lint_typecheck, build_bundle, regression_tests]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify parallel CI gates
+        env:
+          LINT_TYPECHECK: ${{ needs.lint_typecheck.result }}
+          BUILD_BUNDLE: ${{ needs.build_bundle.result }}
+          REGRESSION_TESTS: ${{ needs.regression_tests.result }}
+        run: |
+          echo "lint_typecheck=$LINT_TYPECHECK build_bundle=$BUILD_BUNDLE regression_tests=$REGRESSION_TESTS"
+          if [ "$LINT_TYPECHECK" != "success" ] || [ "$BUILD_BUNDLE" != "success" ] || [ "$REGRESSION_TESTS" != "success" ]; then
+            echo "One or more parallel CI jobs failed"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        with:
+          node-version: '24'
       # #36: use completed main-push Node CI metadata; ignore in-flight runs.
       # No performance threshold, newly scheduled job, or external telemetry platform.
       - name: Observe completed Node CI queue and execution trends

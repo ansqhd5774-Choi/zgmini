@@ -18,9 +18,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  chromium-readonly:
+  earnings-footer-css:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 10
     env:
       CI: 'true'
     steps:
@@ -30,6 +30,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-ubuntu24-${{ hashFiles('scripts/ci-browser-tools.sh') }}
       - name: Install isolated test-only Playwright
         run: bash scripts/ci-browser-tools.sh viewport
       - name: Install Chromium
@@ -58,11 +63,48 @@ jobs:
           path: artifacts/economic-earnings-footer-readonly/
           if-no-files-found: error
           retention-days: 7
+
+  dashboard-density:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-ubuntu24-${{ hashFiles('scripts/ci-browser-tools.sh') }}
+      - name: Install isolated test-only Playwright
+        run: bash scripts/ci-browser-tools.sh viewport
+      - name: Install Chromium
+        run: |
+          cli="$ZGMINI_BROWSER_TOOLS_DIR/node_modules/playwright/cli.js"
+          node "$cli" install chromium
+          probe() {
+            node --input-type=module -e 'import {chromium} from "playwright"; const browser=await chromium.launch({headless:true,args:["--no-sandbox"]}); try { const page=await browser.newPage(); await page.setContent("<p>ok</p>"); } finally { await browser.close(); }'
+          }
+          cd tests
+          if ! probe > "$RUNNER_TEMP/economic-earnings-browser-probe.log" 2>&1; then
+            cat "$RUNNER_TEMP/economic-earnings-browser-probe.log"
+            if ! grep -Ei 'missing dependencies|missing libraries|error while loading shared libraries|cannot open shared object file' "$RUNNER_TEMP/economic-earnings-browser-probe.log"; then
+              exit 1
+            fi
+            node "$cli" install-deps chromium
+            probe
+          fi
       - name: Install locked application dependencies for dashboard fixture
-        if: '!cancelled() && github.event_name == ''pull_request'''
         run: npm ci
       - name: Measure dashboard in isolated local browser
-        if: '!cancelled() && github.event_name == ''pull_request'''
         run: |
           npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > "$RUNNER_TEMP/dashboard-dev.log" 2>&1 &
           server=$!
@@ -79,10 +121,29 @@ jobs:
           ZG_VIEWPORT_MODE=mobile node tests/dashboard-mobile-density-browser-r1.mjs
           ZG_VIEWPORT_MODE=desktop node tests/dashboard-mobile-density-browser-r1.mjs
       - name: Upload dashboard density evidence
-        if: always() && github.event_name == 'pull_request'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: dashboard-mobile-density
           path: artifacts/dashboard-mobile-density*/
           retention-days: 7
           if-no-files-found: error
+
+  chromium-readonly:
+    needs: [earnings-footer-css, dashboard-density]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify parallel Chromium checks
+        env:
+          CSS_RESULT: ${{ needs.earnings-footer-css.result }}
+          DENSITY_RESULT: ${{ needs.dashboard-density.result }}
+        run: |
+          echo "earnings_footer_css=$CSS_RESULT dashboard_density=$DENSITY_RESULT"
+          if [ "$CSS_RESULT" != "success" ]; then
+            exit 1
+          fi
+          if [ "$DENSITY_RESULT" != "success" ] && [ "$DENSITY_RESULT" != "skipped" ]; then
+            exit 1
+          fi
