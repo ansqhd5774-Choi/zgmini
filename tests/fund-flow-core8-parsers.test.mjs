@@ -22,3 +22,12 @@ test('SEC components retain ratios and do not bridge missing months',()=>{
  assert.equal(rows[1].allOutflow,4);
  assert.equal(rows[1].unit,'PERCENT_OF_LAGGED_NET_ASSETS');
 });
+
+import {parseSecCore8Usd} from '../lib/market-score/fund-flow-core8-parsers.mjs';
+test('SEC Table 3.1 USD parser converts signed dollars and rejects duplicate months',()=>{
+ const points=[{name:'2026-10',x:Date.UTC(2026,9,1),y:-2000000000},{name:'2026-11',x:Date.UTC(2026,10,1),y:3500000000}];
+ const payload={'Section.3_Flows_Table.3.1':{metadata:{title:'Aggregate Inflows, Outflows, and Net Flows of Index and Non-Index Funds (USD)'},data:{'all-data':[{name:'All - Net',data:points}]}}};
+ assert.deepEqual(parseSecCore8Usd(payload,'2026-11-30'),[{observationDate:'2026-10-01',value:-2},{observationDate:'2026-11-01',value:3.5}]);
+ points.push(points[0]);
+ assert.throws(()=>parseSecCore8Usd(payload,'2026-11-30'),/CORE8_SEC_USD_POINT/);
+});
