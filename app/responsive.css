@@ -1202,7 +1202,7 @@
 /* Korean font metrics: keep narrow mobile title and help lanes disjoint. */
 @media(max-width:359px){
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-market-title h2{font-size:12px;gap:1px}
- .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-market-title{column-gap:3px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-market-title{column-gap:5px}
 }
 @media(min-width:360px) and (max-width:389px){
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-subscore,
