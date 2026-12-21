@@ -1201,7 +1201,7 @@
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel{display:flex;flex-direction:column}
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel .zg-r55-subscore-area{flex:1;display:flex;min-height:0}
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel .zg-r55-subscore-grid{flex:1;grid-template-rows:repeat(2,minmax(0,1fr))}
- .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel .zg-r55-subscore{align-content:center;min-height:0}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-risk-panel .zg-r55-subscore{align-content:center;min-height:0;row-gap:3px}
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{padding:8px}
 }
 
