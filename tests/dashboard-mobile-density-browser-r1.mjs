@@ -239,6 +239,13 @@ try {
    for(const a of axisGeometry.averages)for(const tick of axisGeometry.ticks){
     assert(a.bottom<=tick.top||tick.bottom<=a.top,'mean and fixed axis labels must not overlap vertically');
    }
+   const arrows=await sector.evaluate(e=>{const rect=n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom}};const svg=e.querySelector('.zg-sector-chart-plot svg.recharts-surface')??e.querySelector('svg.recharts-surface');const clip=svg?.querySelector('clipPath rect');const plotRight=clip?new DOMPoint(Number(clip.getAttribute('x'))+Number(clip.getAttribute('width')),0).matrixTransform(svg.getScreenCTM()).x:null;return {plotRight,svg:rect(svg),headerColor:getComputedStyle(e.querySelector('[data-market-score]>span')).color,labels:[...e.querySelectorAll('[data-rotation-current-arrow],[data-rotation-band-arrow]')].map(n=>({kind:n.hasAttribute('data-rotation-current-arrow')?'current':'band',box:rect(n),text:rect(n.querySelector('text')),color:getComputedStyle(n.querySelector('text')).fill,background:getComputedStyle(n.querySelector('path')).fill}))}});
+   console.log('ROTATION_ARROW_GEOMETRY',width,JSON.stringify(arrows));
+   assert.equal(arrows.labels.filter(a=>a.kind==='current').length,1,'current arrow');
+   assert.equal(arrows.labels.filter(a=>a.kind==='band').length,mobile?0:2,'desktop band arrows');
+   for(const a of arrows.labels){assert(a.box.right<=arrows.svg.right+1&&a.box.top>=arrows.svg.top-1&&a.box.bottom<=arrows.svg.bottom+1,'arrow clipping');assert(arrows.plotRight!==null&&a.box.left>=arrows.plotRight-1,'arrow outside plot');assert(a.text.left>=a.box.left&&a.text.right<=a.box.right,'arrow text inside box');}
+   const current=arrows.labels.find(a=>a.kind==='current');assert.equal(current.color,arrows.headerColor,'existing score color retained');
+   for(let i=0;i<arrows.labels.length;i++)for(let j=i+1;j<arrows.labels.length;j++){const a=arrows.labels[i].box,b=arrows.labels[j].box;assert(a.bottom<=b.top||b.bottom<=a.top||a.right<=b.left||b.right<=a.left,'arrow overlap');}
    console.log('ROTATION_AXIS_GEOMETRY',width,JSON.stringify(axisGeometry));
    await sector.screenshot({path:output+'/'+width+'-rotation.png'});
    await rotation.click();
@@ -388,8 +395,8 @@ try {
     return {width:bounds.width,height:bounds.height,plotWidth:Number(plot.getAttribute('width')),plotHeight:Number(plot.getAttribute('height')),ticks:[...svg.querySelectorAll('.recharts-cartesian-axis-tick-value')].map(measure),extrema:[...svg.querySelectorAll('.zg-chart-extremum text')].map(measure)};
    });
    const c=result.summaryChart;
-   assert(Math.abs(c.height-120)<=1,'summary surface height');
-   assert(Math.abs(c.plotHeight-(mobile?96:74))<=1,'summary plot height');
+   assert(Math.abs(c.height-(mobile?120:149))<=1,'summary surface height');
+   assert(Math.abs(c.plotHeight-(mobile?96:120))<=1,'summary plot height');
    assert(Math.abs(c.plotWidth-(c.width-(mobile?28:46)))<=1,'summary plot width');
    assert(c.ticks.length>=3,'axis ticks present');
    assert(c.extrema.length>=2,'extrema labels present');
@@ -420,10 +427,10 @@ try {
    }
    assert(bounds.score.bottom+2<=bounds.status.top,'score/status overlap');
    assert(bounds.gauge.right<=bounds.chart.left+1,'gauge/chart overlap');
-   assert(bounds.gauge.bottom<=bounds.controls.top+1,'controls below gauge');
+   assert(bounds.gauge.right<=bounds.controls.left+1,'controls beside gauge');
    assert(bounds.controls.right<=bounds.chart.left+1,'controls left of chart');
-   if(!mobile){const risk=await page.getByTestId('risk-panel').boundingBox();assert(risk&&Math.abs(risk.height-bounds.panel.height)<=1,'equal panel heights');console.log('DESKTOP_COMPOSITE_BOX',width,JSON.stringify({bounds,risk,styles:await summary.evaluate(e=>[e,e.querySelector('.zg-r55-summary-top'),e.querySelector('.zg-composite-overlay-controls'),document.querySelector('.zg-r55-risk-panel'),document.querySelector('.zg-r55-risk-panel .zg-r55-subscore-grid'),document.querySelector('.zg-r55-risk-panel .zg-r55-subscore')].map(n=>{const s=getComputedStyle(n);return {class:n.className,height:n.getBoundingClientRect().height,padding:s.padding,border:s.borderWidth,rows:s.gridTemplateRows,gap:s.gap,minHeight:s.minHeight,boxSizing:s.boxSizing}}))}));assert(bounds.panel.height<=138,'compact desktop panel');}
-   assert(bounds.gauge.width<=94+1,'gauge width');
+   if(!mobile){const risk=await page.getByTestId('risk-panel').boundingBox();assert(risk&&Math.abs(risk.height-bounds.panel.height)<=1,'equal panel heights');console.log('DESKTOP_COMPOSITE_BOX',width,JSON.stringify({bounds,risk,styles:await summary.evaluate(e=>[e,e.querySelector('.zg-r55-summary-top'),e.querySelector('.zg-composite-overlay-controls'),document.querySelector('.zg-r55-risk-panel'),document.querySelector('.zg-r55-risk-panel .zg-r55-subscore-grid'),document.querySelector('.zg-r55-risk-panel .zg-r55-subscore')].map(n=>{const s=getComputedStyle(n);return {class:n.className,height:n.getBoundingClientRect().height,padding:s.padding,border:s.borderWidth,rows:s.gridTemplateRows,gap:s.gap,minHeight:s.minHeight,boxSizing:s.boxSizing}}))}));assert(bounds.panel.height<=164,'compact desktop panel');}
+   assert(bounds.gauge.height>= (mobile?119:145),'gauge full height');
    for(const id of ['usa','korea','sp500','kospi']){
     const button=controls.locator('[data-series="'+id+'"]');
     assert.equal(await button.getAttribute('aria-pressed'),'false');

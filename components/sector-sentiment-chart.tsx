@@ -84,7 +84,8 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   const observer=new ResizeObserver(entries=>setMeasuredPlotHeight(entries[0]?.contentRect.height??0));
   observer.observe(node);return()=>observer.disconnect();
  },[]);
- const plotMargin=embeddedMarket?(mobileAxisRight?{top:10,right:6,left:8,bottom:0}:{top:6,right:14,left:0,bottom:4}):{top:6,right:12,bottom:0,left:0};
+ const autoStored=data.length===0&&series===SECTORS&&title==='섹터별 공포·탐욕'&&!draggable;
+ const plotMargin=embeddedMarket?(mobileAxisRight?{top:10,right:6,left:8,bottom:0}:{top:6,right:14,left:0,bottom:4}):{top:6,right:autoStored&&!themePicker&&!mobileAxisRight?44:12,bottom:0,left:0};
  const axisWidth=embeddedMarket?28:32;
  const [hidden,setHidden]=useState<Set<string>>(()=>new Set(series===SECTORS?SECTORS.map(sector=>sector.id):dashboardThemeScores?series.map(item=>item.id):[]));
  const drag=useRef<{x:number;left:number;active:boolean;moved:boolean}>({x:0,left:0,active:false,moved:false});
@@ -109,7 +110,6 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  const heldTooltipRef=useRef<HTMLDivElement>(null);
  const releasePlot=useCallback(()=>{heldPointer.current=null;setHeldIndex(null);setTouchTooltip(false);if(dateAxis)setMouseHover(false);reportInspection?.(null)},[reportInspection,dateAxis]);
  useEffect(()=>{window.addEventListener('blur',releasePlot);return()=>window.removeEventListener('blur',releasePlot)},[releasePlot]);
- const autoStored=data.length===0&&series===SECTORS&&title==='섹터별 공포·탐욕'&&!draggable;
  const {payload}=useStoredIndex<SectorFearGreedStoredPayload>('/api/sector-fear-greed',null,autoStored);
  const storedData=autoStored&&payload?.status==='READY'&&Array.isArray(payload.history)?payload.history:[];
  const nextKeyword=()=>{const list=legendRef.current;if(!list)return;const next=Array.from(list.children).find(child=>(child as HTMLElement).offsetLeft>list.scrollLeft+2) as HTMLElement|undefined;const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;list.scrollTo({left:next?next.offsetLeft:list.scrollWidth-list.clientWidth,behavior:reduce?'auto':'smooth'});};
@@ -132,6 +132,8 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  const latestRotation=rotationRows.findLast(point=>typeof point.score==='number'&&Number.isFinite(point.score));
  const latestRotationScore=typeof latestRotation?.score==='number'&&Number.isFinite(latestRotation.score)?latestRotation.score:null;
  const rotationEnabled=autoStored&&!themePicker;
+ const latestRotationColor=latestRotation?rotationColors.get(latestRotation.date)??'#9ca3af':'#9ca3af';
+ const rotationLabelBackground=['#dc2626','#1d4ed8'].includes(latestRotationColor)?'#f8fafc':'#111827';
  const bands=rotationEnabled&&rotationVisible?rotationBands(rotationRows):null;
  const activeBands=[{band:bands?.high,color:'#f87171'},{band:bands?.low,color:'#60a5fa'}].flatMap(({band,color})=>band?[{...band,color}]:[]);
  const rotationTicks=rotationEnabled?[0,50,100].filter(value=>!rotationVisible||!activeBands.some(b=>Math.abs(b.mean-value)*Math.max(1,measuredPlotHeight-30-plotMargin.top-plotMargin.bottom)/100<13)):[0,25,50,75,100];
@@ -257,7 +259,9 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
       }}/>
      {dateAxis&&<MarketHoverAxisDate {...hoverAxisProps}/>}
      {rotationEnabled&&<Bar key="sector-rotation-index-r1" dataKey="rotationScore" name="순환매" fill="#f5d34f" fillOpacity={0.45} stroke="none" hide={latestRotationScore===null} isAnimationActive={false} shape={(props:{x?:number;y?:number;width?:number;height?:number;fill?:string;payload?:{rotationScore?:number}})=><g className="zg-rotation-animated-bar" style={{transformOrigin:'bottom',transformBox:'fill-box',transform:rotationVisible?'scaleY(1)':'scaleY(0)',transition:'transform '+(rotationVisible?1500:500)+'ms cubic-bezier(.4,0,.2,1)',pointerEvents:'none'}}><rect x={props.x} y={props.y} width={props.width} height={Math.max(0,props.height??0)} fill={props.fill} fillOpacity={0.45}/>{activeBands.map(b=>{const score=props.payload?.rotationScore??0;const h=props.height??0;if(score<=b.min||h<=0)return null;return <rect key={b.color} x={props.x} y={(props.y??0)+h*(score-Math.min(score,b.max))/score} width={props.width} height={h*(Math.min(score,b.max)-b.min)/score} fill="#fff" fillOpacity={0.3}/>})}</g>}>{chartRows.map(row=><Cell key={row.date} fill={rotationColors.get(row.date)??'#9ca3af'}/>)}</Bar>}
-     {activeBands.map(b=><ReferenceLine key={b.color} y={b.mean} stroke={b.color} strokeWidth={1} label={({viewBox}:{viewBox?:{x?:number;y?:number;width?:number}})=>viewBox?<text x={(viewBox.x??0)+(viewBox.width??0)+(mobileAxisRight?4:-4)} y={viewBox.y??0} dy=".32em" textAnchor={mobileAxisRight?"start":"end"} fill={b.color} fontSize={embeddedMarket?9:11}>{b.mean.toFixed(1)}</text>:null}/>)}
+     {activeBands.map(b=><ReferenceLine key={b.color} y={b.mean} stroke={b.color} strokeWidth={1} label={({viewBox}:{viewBox?:{x?:number;y?:number;width?:number}})=>viewBox?(rotationEnabled&&!mobileAxisRight?<g transform={`translate(${(viewBox.x??0)+(viewBox.width??0)},${viewBox.y??0})`} data-rotation-band-arrow><path d="M0 0 L6 -7 H40 V7 H6 Z" fill={b.color==='#f87171'?'#48282e':'#183957'}/><text x={23} y={0} dy=".32em" textAnchor="middle" fill={b.color} fontSize={9}>{b.mean.toFixed(1)}</text></g>:<text x={(viewBox.x??0)+(viewBox.width??0)+(mobileAxisRight?4:-4)} y={viewBox.y??0} dy=".32em" textAnchor={mobileAxisRight?"start":"end"} fill={b.color} fontSize={embeddedMarket?9:11}>{b.mean.toFixed(1)}</text>):null}/>)}
+     {rotationEnabled&&rotationVisible&&latestRotationScore!==null&&<ReferenceLine y={latestRotationScore} stroke="none" label={({viewBox}:{viewBox?:{x?:number;y?:number;width?:number}})=>viewBox?<g data-rotation-current-arrow transform={`translate(${(viewBox.x??0)+(viewBox.width??0)},${viewBox.y??0})`}><path d="M0 0 L5 -7 H32 V7 H5 Z" fill={rotationLabelBackground}/><text x={18} y={0} dy=".32em" textAnchor="middle" fontSize={9} fontWeight={700} fill={latestRotationColor}>{latestRotationScore.toFixed(1)}</text></g>:null}/>}
+
      {series.map(sector=>hasProvisional?[
       <Line key={sector.id+'-solid'} dataKey={sector.id+'__solid'} name={sector.name} stroke={sector.color} hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>,
       <Line key={sector.id+'-dash'} dataKey={sector.id+'__dash'} name={sector.name} stroke={sector.color} strokeDasharray="4 5" hide={hidden.has(sector.id)} strokeWidth={2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>
@@ -276,7 +280,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
    {rotationEnabled&&<div className={`${marketSelectorStyles.row} zg-sector-rotation-row`}>
     <button type="button" className={`${marketSelectorStyles.tab} zg-sector-rotation-tab`} aria-pressed={rotationVisible} aria-label={`순환매 ${latestRotationScore===null?'점수 없음':latestRotationScore.toFixed(1)}점 배경 막대 ${rotationVisible?'표시':'숨김'}`} disabled={latestRotationScore===null} onClick={()=>setRotationVisible(value=>!value)}>
      <span className={marketSelectorStyles.dot} aria-hidden="true" style={{'--market-dot':'#94b2c7'} as CSSProperties}/>
-     <span className={marketSelectorStyles.label}><span data-market-label>순환매</span><span className={marketSelectorStyles.score} data-market-score><span style={{color:latestRotation?rotationColors.get(latestRotation.date):undefined}}>{latestRotationScore===null?'—':latestRotationScore.toFixed(1)}</span></span></span>
+     <span className={marketSelectorStyles.label}><span data-market-label>순환매</span><span className={marketSelectorStyles.score} data-market-score><span style={{color:latestRotationColor,background:rotationLabelBackground,borderRadius:3,padding:'1px 3px'}}>{latestRotationScore===null?'—':latestRotationScore.toFixed(1)}</span></span></span>
     </button>
    </div>}</div>
    <div className="zg-sector-period" aria-label={`${title} 기간`}>{[[7,'1W'],[30,'1M'],[90,'3M'],[180,'6M'],[365,'1Y']].map(([days,label])=><button key={days} type="button" aria-pressed={period===days} onClick={()=>setPeriod(Number(days))}>{label}</button>)}</div>

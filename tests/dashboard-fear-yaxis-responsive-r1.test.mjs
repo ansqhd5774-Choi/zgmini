@@ -11,7 +11,7 @@ test('dashboard Fear & Greed and composite score use compact 9px Y-axis labels',
   assert.match(fearChart,/ticks=\{\[0, 25, 50, 75, 100\]\}/);
   assert.match(fearChart,/width=\{28\}/);
   assert.match(fearChart,/fontSize: 9/);
-  const summaryAxis=dashboard.match(/<YAxis orientation=\{mobileAxisRight\?"right":"left"\} domain=\{\[0,100\]\} ticks=\{\[0,35,50,75,100\]\}[^\n]+/);
+  const summaryAxis=dashboard.match(/<YAxis orientation=\{mobileAxisRight\?"right":"left"\} domain=\{\[0,100\]\} ticks=\{\[0,25,50,75,100\]\}[^\n]+/);
   assert.ok(summaryAxis,'summary score Y-axis is present');
   assert.match(summaryAxis[0],/fontSize:9/);
   assert.match(summaryAxis[0],/width=\{mobileAxisRight\?22:28\}/);
