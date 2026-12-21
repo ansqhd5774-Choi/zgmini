@@ -402,6 +402,7 @@ try {
     await tip.waitFor({state:'visible'});
     const tb=await tip.boundingBox(),cb=await chart.boundingBox();
     assert(tb&&cb&&tb.x>=cb.x-1&&tb.y>=cb.y-1&&tb.x+tb.width<=cb.x+cb.width+1&&tb.y+tb.height<=cb.y+cb.height+1,'touch tooltip clipping');
+    assert(tb.x+tb.width<=cb.x+cb.width-22,'touch tooltip clear of right axis');
     result.summaryChart.touchTooltip=true;
    }
    await chart.screenshot({path:output+'/'+width+'-summary-chart.png'});
@@ -417,7 +418,7 @@ try {
    for(const key of ['gauge','score','status','chart','controls']){
     const b=bounds[key];assert(b.width>0&&b.height>0&&b.left>=bounds.panel.left-1&&b.right<=bounds.panel.right+1&&b.top>=bounds.panel.top-1&&b.bottom<=bounds.panel.bottom+1,key+' panel clipping');
    }
-   assert(bounds.score.bottom<=bounds.status.top+1,'score/status overlap');
+   assert(bounds.score.bottom+2<=bounds.status.top,'score/status overlap');
    assert(bounds.gauge.right<=bounds.chart.left+1,'gauge/chart overlap');
    assert(bounds.gauge.width<=(mobile?132:192)+1,'gauge width');
    for(const id of ['usa','korea','sp500','kospi']){
