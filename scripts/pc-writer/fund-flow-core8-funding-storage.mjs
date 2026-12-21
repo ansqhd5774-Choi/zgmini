@@ -1,4 +1,4 @@
-import {scoreSecCore8} from '../../lib/market-score/fund-flow-core8-sec-score.mjs';
+import {scoreSecCore8,scoreSecUsdCore8} from '../../lib/market-score/fund-flow-core8-sec-score.mjs';
 import {inspectCore8SavedInputs} from './fund-flow-core8-storage.mjs';
 import {buildSavedLiquidityCore8} from '../../lib/market-score/fund-flow-core8-r1.mjs';
 import {parseCore8Sofr,parseCore8Srf,parseCore8Ofr} from '../../lib/market-score/fund-flow-core8-parsers.mjs';
@@ -36,5 +36,7 @@ export async function readSavedCore8Score(store,options){
  const summary=saved.secSummary;
  const sec=summary?.status==='READY_CURRENT_VINTAGE_RAW'&&summary.unit==='PERCENT_OF_LAGGED_NET_ASSETS'
   ?scoreSecCore8(saved.secRows,{asOf:options.asOf.slice(0,10),sourceUrl:summary.sourceUrl??null,releaseDate:summary.sourceReleaseDate??null}):{};
- return buildSavedLiquidityCore8(saved.series,{...options,inputs:{C5_INDEX_NONINDEX_OUTFLOW:sec.C5_INDEX_NONINDEX_OUTFLOW??{},C8_SHORT_FUNDING:funding}});
+ const usd=await store.readInput('fundFlowCore8SecUsd');
+ const c4=scoreSecUsdCore8(usd?.body,{asOf:options.asOf.slice(0,10)});
+ return buildSavedLiquidityCore8(saved.series,{...options,inputs:{C4_FUND_NET_FLOW:c4,C5_INDEX_NONINDEX_OUTFLOW:sec.C5_INDEX_NONINDEX_OUTFLOW??{},C8_SHORT_FUNDING:funding}});
 }
