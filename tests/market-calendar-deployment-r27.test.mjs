@@ -27,7 +27,7 @@ test('only validated stored release events are shown and non-timed Treasury date
  assert.match(client,/const eiaEvent=item\.source==='eia'&&/);
  assert.match(client,/const usdaEvent=item\.source==='usda'&&/);
  assert.match(client,/const eventAt=timed\?\.at\?\?cftcAt\?\?ticAt/);
- assert.match(client,/const displayDate=eventAt&&\(cftcAt\|\|ticAt\)\?kstDay\(new Date\(eventAt\)\):item\.date/);
+ assert.match(client,/const displayDate=eventAt&&\(cftcAt\|\|ticAt\|\|nyfedAt\)\?kstDay\(new Date\(eventAt\)\):item\.date/);
  assert.match(client,/source:sourceNames\[item\.source\]/);
  assert.match(client,/sourceUrl:item\.sourceUrl/);
 });
