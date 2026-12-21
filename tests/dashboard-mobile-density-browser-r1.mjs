@@ -37,7 +37,7 @@ try {
     }:url.pathname==='/api/market-score/observations'?{
      status:'READY',version:'COMPOSITE_CALCULATED_SCORES_R1',period:url.searchParams.get('period'),
      availableDays:1,totalObservedPoints:2,sampled:false,timeMeaning:'PC_CALCULATED_AT',points:input
-    }:url.pathname==='/api/fear-greed'?{status:'READY',score:40,rating:'fear',observedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:35},{date:'2026-11-20',score:40}]}:
+    }:url.pathname==='/api/fear-greed'?{status:'READY',score:40,previous:{close:38.5},rating:'fear',observedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:35},{date:'2026-11-20',score:40}]}:
     url.pathname==='/api/fear-greed/observations'?{status:'READY',period:url.searchParams.get('period'),points:[{observedAt:'2026-11-19T20:00:00Z',score:35},{observedAt:'2026-11-20T20:00:00Z',score:40}],checkedPoints:[]}:
     /^\/api\/fear-greed\/(nasdaq|dow|russell)$/.test(url.pathname)?(()=>{const market=url.pathname.split('/').at(-1),revision={nasdaq:'NASDAQ_ETF_FG_R2',dow:'DOW_ETF_FG_R1',russell:'RUSSELL_ETF_FG_R1'}[market],score={nasdaq:46,dow:41,russell:53}[market];return {status:'READY',market,revision,score,observationDate:'2026-11-20',updatedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:score-5},{date:'2026-11-20',score}]};})():
     url.pathname==='/api/session'?{user:null}:
@@ -49,6 +49,26 @@ try {
    assert.equal(res?.status(),200);
    const intro=page.locator('#zg-about-intro-dialog');
    if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
+   const usaBadgeCard=page.locator('.usa-target-card').first();
+   const badge=usaBadgeCard.locator('.usa-score-delta');
+   await badge.waitFor({state:'visible'});
+   await page.waitForTimeout(1100);
+   assert.equal(await badge.textContent(),'+1.5▲');
+   assert.equal(await badge.evaluate(e=>e.classList.contains('is-updated')),false);
+   assert.equal(await page.locator('.korea-target-card .usa-score-delta').count(),0);
+   const deltaGeometry=await usaBadgeCard.evaluate(e=>{
+    const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,height:r.height,width:r.width}};
+    const b=e.querySelector('.usa-score-delta'),row=b.parentElement,score=row.querySelector('.cnn-score-value'),chart=e.querySelector('.fg-chart-slot'),slot=e.querySelector('.fg-score-slot');
+    const before=rect(e);const result={badge:rect(b),score:rect(score),row:rect(row),slot:rect(slot),chart:rect(chart),card:before,color:getComputedStyle(b).color};
+    b.style.display='none';result.withoutBadgeHeight=rect(e).height;b.style.removeProperty('display');return result;
+   });
+   console.log('USA_DELTA_GEOMETRY',width,JSON.stringify(deltaGeometry));
+   assert(deltaGeometry.badge.x>=deltaGeometry.score.right-1,'score and badge do not overlap');
+   assert(deltaGeometry.badge.right<=deltaGeometry.chart.x+1,'badge does not overlap chart');
+   assert(deltaGeometry.badge.x>=deltaGeometry.card.x&&deltaGeometry.badge.bottom<=deltaGeometry.card.bottom,'badge inside card');
+   assert(Math.abs(deltaGeometry.card.height-deltaGeometry.withoutBadgeHeight)<=1,'badge preserves card height');
+   assert.equal(deltaGeometry.color,'rgb(52, 211, 153)');
+   await usaBadgeCard.screenshot({path:output+'/'+width+'-usa-delta.png'});
    // Sector charts are intentionally lazy-mounted by IntersectionObserver.
    await page.locator('#strength').scrollIntoViewIfNeeded();
    const rotation=page.locator('.zg-sector-rotation-tab').first();
