@@ -1220,3 +1220,19 @@
 @media(max-width:359px){
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell{--zg-ui-period-width:25px}
 }
+
+/* Composite: gauge uses the full available height; controls use intrinsic width. */
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{grid-template-columns:auto max-content minmax(0,1fr);grid-template-rows:auto;gap:4px;align-items:center}
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-top{grid-column:1;grid-row:1;width:auto;height:146px;aspect-ratio:220/190;min-width:0}
+.zg-dashboard[data-view="dashboard"] #market .zg-composite-gauge{width:100%;max-width:none}
+.zg-dashboard[data-view="dashboard"] #market .zg-composite-overlay-controls{grid-column:2;grid-row:1;align-self:center;gap:4px;width:max-content}
+.zg-dashboard[data-view="dashboard"] #market .zg-composite-overlay-group{flex-direction:column;gap:2px}
+.zg-dashboard[data-view="dashboard"] #market .zg-composite-overlay-group+.zg-composite-overlay-group{border-top:1px solid #405465;padding-top:4px}
+.zg-dashboard[data-view="dashboard"] #market .zg-composite-button-pair{flex-direction:column;border:0;background:transparent;gap:2px;align-items:center}
+.zg-dashboard[data-view="dashboard"] #market .zg-composite-button-pair button{border:1px solid #405465;border-radius:3px;background:#182e3e}
+.zg-dashboard[data-view="dashboard"] #market .zg-composite-button-pair button[aria-pressed="true"]{background:#263b50}
+.zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-summary-mini-chart,.zg-r55-empty-spark){grid-column:3;grid-row:1;min-width:0}
+@container marketShell (max-width:760px){
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-top{height:120px}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{gap:3px}
+}
