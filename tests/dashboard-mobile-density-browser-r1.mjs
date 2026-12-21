@@ -143,7 +143,7 @@ try {
      assert(approved.render.visiblePath&&approved.render.visiblePath.length>20&&approved.render.visiblePath.bounds.height>1,market+' chart curve painted');
      assert(Math.abs(approved.tabs.at(-1).box.right-approved.plot.right)<=1,market+' last toggle plot alignment');
      if(market==='korea')assert(Math.abs(approved.tabs[0].box.left-approved.plot.left)<=1,'KOSPI plot alignment');
-     for(const tab of approved.tabs){assert.equal(tab.font,'12px');assert.equal(tab.line,'16px');assert.deepEqual(tab.toggle,['24px','14px']);assert(/5px.*5\\.5px/.test(tab.knobPaint),market+' 10px painted knob');}
+     for(const tab of approved.tabs){assert.equal(tab.font,'12px');assert.equal(tab.line,'16px');assert.deepEqual(tab.toggle,['24px','14px']);assert(tab.knobPaint.includes(' 5px,')&&tab.knobPaint.includes(' 5.5px'),market+' 10px painted knob');}
      await card.screenshot({path:output+'/'+width+'-'+market+'-desktop-dial.png'});
     }
    }
