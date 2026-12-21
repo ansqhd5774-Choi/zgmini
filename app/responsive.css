@@ -1190,6 +1190,7 @@
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-chart{grid-column:2;grid-row:1;height:auto;min-width:0}
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-chart .zg-r55-summary-mini-chart{height:120px!important;min-height:120px!important;max-height:120px!important}
  .zg-composite-gauge{max-width:132px}
+ .zg-composite-gauge-status{top:74%}
 }
 
 .zg-composite-overlay-controls{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:4px}
