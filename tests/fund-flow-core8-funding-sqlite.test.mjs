@@ -22,3 +22,29 @@ test('funding batch survives SQLite reopen and malformed replacement',async()=>{
   assert.deepEqual(await store.readInput(FUNDING_BATCH),before);
  }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+import {collectCore8SecUsd,CORE8_SEC_USD_BATCH} from '../scripts/pc-writer/fund-flow-core8-provider.mjs';
+import {scoreSecUsdCore8} from '../lib/market-score/fund-flow-core8-sec-score.mjs';
+import {readSavedCore8Score} from '../scripts/pc-writer/fund-flow-core8-funding-storage.mjs';
+test('SEC USD batch survives SQLite reopen, failed vintage and Writer calculation',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'core8-sec-'));
+ const file=path.join(dir,'core.sqlite'),now=Date.parse('2026-12-22T00:00:00Z');
+ const sourceUrl='https://www.sec.gov/files/2026-12/Flows_12-03-2026.json';
+ const payload={'Section.3_Flows_Table.3.1':{metadata:{title:'Aggregate Inflows, Outflows, and Net Flows of Index and Non-Index Funds (USD)'},data:{'all-data':[{name:'All - Net',data:[{name:'2026-10',y:-2000000000},{name:'2026-11',y:3500000000}]}]}}};
+ let db=localDatabase(file);
+ try{
+  const args={store:marketOperationalStore(db),sourceUrl,now,env:{SEC_CONTACT_EMAIL:'test@example.com'},quotaFetch:async()=>({ok:true,json:async()=>payload})};
+  await collectCore8SecUsd(args);
+  db.close();db=localDatabase(file);
+  const store=marketOperationalStore(db),before=await store.readInput(CORE8_SEC_USD_BATCH);
+  assert.equal(before.body.rows.at(-1).value,3.5);
+  assert.equal(scoreSecUsdCore8(before.body,{asOf:'2026-12-22'}).mom,5.5);
+  await assert.rejects(collectCore8SecUsd({...args,store,sourceUrl:'https://www.sec.gov/files/2026-12/Flows_12-04-2026.json',quotaFetch:async()=>({ok:true,json:async()=>({})})}));
+  assert.deepEqual(await store.readInput(CORE8_SEC_USD_BATCH),before);
+  const result=await readSavedCore8Score(store,{asOf:'2026-12-22',mode:'phase1'});
+  assert.equal(result.rows.C4_FUND_NET_FLOW.raw_value,3.5);
+  assert.equal(result.rows.C4_FUND_NET_FLOW.previous_raw,-2);
+  assert.equal(result.rows.C4_FUND_NET_FLOW.unit,'USD_B');
+  assert.equal(result.rows.C4_FUND_NET_FLOW.weight_effective,0);
+ }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}
+});
