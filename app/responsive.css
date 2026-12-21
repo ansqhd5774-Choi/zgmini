@@ -1139,3 +1139,9 @@
 @keyframes fg-dial-pop{0%,100%{transform:scale(1)}40%{transform:scale(1.12)}}
 @keyframes fg-dial-up{0%,100%{transform:translateY(0)}40%{transform:translateY(-3px)}}
 @keyframes fg-dial-down{0%,100%{transform:translateY(0)}40%{transform:translateY(3px)}}
+
+/* Explicit child typography: generic .cnn-score-orb span rules must not shrink the desktop integer. */
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>span{font-size:34px;font-weight:800;color:#f5f8fa;margin:0;line-height:36px}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>small{font-size:20px;font-weight:700;color:#94a3b8;margin:0;line-height:36px}
+}
