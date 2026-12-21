@@ -1044,3 +1044,17 @@
  .zg-dashboard[data-view="dashboard"] .zg-country-section>.zg-section-heading>#global-title :is(.zg-help,.zg-help-trigger){height:25px;min-height:25px;display:inline-flex;align-items:center;justify-content:center;padding-block:0}
  .zg-dashboard[data-view="dashboard"] .zg-country-section>.zg-section-heading>a[href="/guides/fear-greed-buying/"]>span{line-height:25px}
 }
+
+/* Desktop Korean dashboard preview only. */
+.kr-desktop-dial{display:none}
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-dial{display:block;position:relative;width:100%;max-width:220px;margin:auto;color:#94a3b8}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-dial>svg{display:block;width:100%;height:auto}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-dial+.cnn-spectrum-gauge{display:none}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-center{position:absolute;top:45%;left:0;right:0;text-align:center}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-center>strong{font-size:32px;line-height:1;font-variant-numeric:tabular-nums}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-center>div{display:flex;justify-content:center;align-items:center;gap:6px;font-size:10px;margin-top:5px}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-delta.is-up{color:#22c55e}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-delta.is-down{color:#ef4444}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-dial-marker{filter:drop-shadow(0 0 4px #fff)}
+}
