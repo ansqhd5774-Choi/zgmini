@@ -210,3 +210,9 @@
 
 ### 보고 형식
 - 코드/테스트 결과, PR/CI/병합 SHA, 정규 설치 SHA, 첫 신규 SHA 실행 완료(`local-core-completed-last-run.json`), 라이브 API/화면 검증 결과를 **각각 분리해 한국어로 간결히 보고**한다.
+
+
+## 9. Phase1 검증 기록 (2026-12-22)
+- Head `460213a5aa592de7ec0ce2ef284f43c10ba29a74`: Node CI 50920108017, Secret Scan 50920108060, CodeQL 50920108105 모두 PASS.
+- Hosted SEC 원본 요청 Run 50919562918: HTTP 403. 재요청 중단, 임시 Workflow 원복 완료. Table 3.1 USD 배율 실측 미완료; 검증되지 않은 값을 운영에 게시하지 않는다.
+- Phase1 가중치 C1/C2/C3/C8=40/15/15/30, C4~C7=0. SEC 원본 검증은 별도 미해결 항목으로 유지한다. M3 표시 검증기 작업 착수 가능; M2 전체 계약 및 운영 Readback 완료를 의미하지 않는다.
