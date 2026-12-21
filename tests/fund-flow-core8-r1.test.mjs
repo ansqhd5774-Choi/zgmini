@@ -15,3 +15,30 @@ test('derived-only status',()=>{const x=buildCore8({C1_NET_LIQ:{derived_score:70
 test('OFR forbidden routes',()=>{for(const path of ['/v1/series/search','/v1/series/metadata','/v1/metadata/series','/v1/series/datasets'])assert.throws(()=>assertCore8Url('https://data.financialresearch.gov'+path),/CORE8_OFR_PATH_DENIED/)});
 test('candidate collector only requests six allowed inputs',async()=>{const urls=[];await collectCore8Candidate({fredApiKey:'fixture',quotaFetch:async u=>{urls.push(u);return {ok:true,json:async()=>({})}}});assert.equal(urls.length,6);assert.ok(!urls.some(u=>/WALCL|WTREGEN|RRPONTSYD/.test(u)))});
 test('SEC ratios retain unit',()=>{const unit='PERCENT_OF_LAGGED_NET_ASSETS';const rows=selectStoredSecCore8({status:'READY_CURRENT_VINTAGE_RAW',unit,rows:[{allNetRatio:1,indexNetRatio:2,nonIndexNetRatio:3,allOutflowRatio:4}]});assert.equal(rows[0].unit,unit);assert.equal(rows[0].allOutflow,4)});
+
+import {buildSavedLiquidityCore8} from '../lib/market-score/fund-flow-core8-r1.mjs';
+function liquidityFixture(){
+ const series={WALCL:[],WTREGEN:[],RRPONTSYD:[]};
+ for(let i=0;i<70;i++){
+ const observationDate=new Date(Date.UTC(2025,7,20)+i*7*86400000).toISOString().slice(0,10);
+ for(const [id,value] of Object.entries({WALCL:7000000+i*1000,WTREGEN:800000,RRPONTSYD:200}))series[id].push({observationDate,value});
+ }
+ return series;
+}
+test('saved liquidity uses change percentile not balance for both windows',()=>{
+ const series=liquidityFixture(),asOf=series.WALCL.at(-1).observationDate;
+ for(const weeks of [4,13]){
+ const out=buildSavedLiquidityCore8(series,{asOf,weeks});
+ assert.equal(out.rows.C1_NET_LIQ.raw_value,6069);
+ assert.equal(out.rows.C1_NET_LIQ.previous_raw,6068);
+ assert.equal(out.score,50);
+ }
+});
+test('missing exact baseline keeps raw balance but disables score',()=>{
+ const series=liquidityFixture(),asOf=series.WALCL.at(-1).observationDate;
+ series.WALCL.splice(65,1);
+ const out=buildSavedLiquidityCore8(series,{asOf});
+ assert.equal(out.rows.C1_NET_LIQ.raw_value,6069);
+ assert.equal(out.rows.C1_NET_LIQ.score,null);
+ assert.equal(out.rows.C1_NET_LIQ.weight_effective,0);
+});
