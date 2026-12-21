@@ -20,6 +20,15 @@ test('a matching count with duplicate members cannot authenticate a universe',as
  const f=fixture(sql=>sql.includes('b1_r3_universe')?{trade_date:'2026-12-04',retrieved_at:new Date(at).toISOString(),members_json:'["A","A"]',member_count:2,provenance_json:'{"sourceUrl":"https://raw.githubusercontent.com/example/list.csv"}'}:sql.includes('b1_r3_runs')?{coverage:1,completed_at:new Date(at).toISOString()}:null);
  try{assert.equal((await readStoredProviderProofs(f.core,f.home,now)).roles.some(x=>x.host==='raw.githubusercontent.com'),false);}finally{f.done();}
 });
+test('completed IEX catalogue evidence survives later scheduler skips but rejects inconsistent lineage',async()=>{
+ let mode='IEX_HIST_FALLBACK',updated=new Date(at-10000).toISOString();
+ const f=fixture(sql=>sql.includes('b1_r3_universe')?{trade_date:'2026-12-04',retrieved_at:new Date(at).toISOString(),members_json:'["A","B"]',member_count:2,provenance_json:JSON.stringify({sourceUrl:'https://raw.githubusercontent.com/example/list.csv',methodology:'B1-R3-IEX-HIST-R1',catalogueUpdated:updated})}:sql.includes('b1_r3_runs')?{status:'SUCCESS',coverage:1,started_at:new Date(at-1000).toISOString(),completed_at:new Date(at+1000).toISOString(),detail_json:JSON.stringify({sourceMode:mode,catalogueUpdated:new Date(at-10000).toISOString()})}:null);
+ try{
+  assert.ok((await readStoredProviderProofs(f.core,f.home,now)).roles.some(r=>r.host==='bars.sophostechne.com'));
+  mode='MARKETPARQUET_PRIMARY';assert.ok(!(await readStoredProviderProofs(f.core,f.home,now)).roles.some(r=>r.host==='bars.sophostechne.com'));
+  mode='IEX_HIST_FALLBACK';updated=new Date(now+1).toISOString();assert.ok(!(await readStoredProviderProofs(f.core,f.home,now)).roles.some(r=>r.host==='bars.sophostechne.com'));
+ }finally{f.done()}
+});
 test('a skipped refresh preserves a valid stored financial quarter within existing display retention',async()=>{
  const members=Array.from({length:500},(_,i)=>({cik:String(i+1).padStart(10,'0'),ticker:'T'+i}));
  const facts=members.flatMap(m=>['epsGrowth','revenueGrowth','operatingMargin'].map(metric=>({cik:m.cik,metric,value:.1})));
