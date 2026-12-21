@@ -109,6 +109,12 @@ try {
      await card.scrollIntoViewIfNeeded();
      await page.waitForFunction(m=>{const slot=document.querySelector('.'+m+'-target-card .fg-chart-slot');return slot&&[...slot.querySelectorAll('svg path,svg polyline')].some(p=>{try{return p.getTotalLength()>20}catch{return false}})&&!slot.querySelector('.cnn-chart-empty');},market,{timeout:15000});
      console.log('DESKTOP_COUNTRY_CHART_READY',width,market);
+     if(market==='usa'){
+      const clearance=await card.evaluate(e=>{const rect=n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom}};const button=e.querySelector('[data-us-market="nasdaq"]');const labels=[...e.querySelectorAll('.fg-chart-slot svg .recharts-cartesian-axis text')].filter(n=>n.getBoundingClientRect().width>0).map(n=>({label:n.textContent,...rect(n)}));return {button:rect(button),labels};});
+      console.log('DESKTOP_NASDAQ_AXIS_CLEARANCE',width,JSON.stringify(clearance));
+      assert(clearance.labels.length>0,'chart axis labels present');
+      for(const t of clearance.labels){const b=clearance.button;assert(b.right<=t.left||b.left>=t.right||b.bottom<=t.top||b.top>=t.bottom,'NASDAQ overlaps chart axis '+JSON.stringify(t));}
+     }
      await card.screenshot({path:output+'/'+width+'-'+market+'-desktop-dial.png'});
     }
    }
