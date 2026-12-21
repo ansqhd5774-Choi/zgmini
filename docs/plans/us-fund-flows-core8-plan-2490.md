@@ -234,3 +234,8 @@
 - 18fa225 CI 4/4 PASS (50926315760, 50926315783, 50926315766, 50926315794), Core8 7/7 PASS.
 - Artifact 17492101450 panel PNG 7개 다운로드 및 육안 검수: 최초 방문 안내 제거 확인. 모바일 고정 내비게이션/채팅 버튼이 패널 일부에 겹치는 현상 관찰. 기존 공통 UI인지 별도 검증 필요.
 - M3 90% 유지: 시각적 겹침 및 R54 fallback 브라우저 검증 잔여. M2 장기 변화율 산식 반영 및 SEC USD 실자료 확인 미완료. M4 착수 보류, Draft 유지.
+
+### M3 공식 범위 종결 정정
+- #2490 §8 M3 기준으로 공통 고정 메뉴/채팅 버튼 및 별도 R54 Chromium 시험을 완료 차단 조건에서 제외한다.
+- 18fa225 Node CI 50926315760 원본 로그: R54 4-factor/CM-R1 allocation, source month, invalid/partial rejection, detail gating, calendar axis 및 fund-flow presentation 회귀 PASS. Core8 JSON/NDJSON PASS. Chromium 50926315794 7/7 PASS, 안내 팝업 제거 PNG 검수 완료.
+- M3 개발 및 격리 검증 완료(100%). 운영 readback은 M5. M2는 SEC Table 3.2 재사용 계약 기준으로 잔여 계산 연결을 확인하며 Table 3.1 실자료 확보를 독립 M2 gate로 추가하지 않는다. M4/M5 미완료, Draft 유지.
