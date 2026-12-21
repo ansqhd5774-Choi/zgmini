@@ -1151,3 +1151,8 @@
 .zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]{container-type:normal;min-width:max-content}
 .zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]>span[aria-hidden="true"]{min-width:1px}
 }
+
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot{right:48px;min-width:0;width:calc(60% - 36px);max-width:calc(100% - 198px)}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]{min-width:0}
+}
