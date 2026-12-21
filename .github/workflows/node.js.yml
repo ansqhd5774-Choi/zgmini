@@ -134,6 +134,10 @@ jobs:
   regression_tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/3', '2/3', '3/3']
     env:
       CI: true
       NEXT_TELEMETRY_DISABLED: 1
@@ -149,12 +153,15 @@ jobs:
       - name: Install locked dependencies
         id: install
         run: npm ci
+      - name: Build dist for rendered-html and ui-components tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
       - name: Provider connection regression tests
         run: node --test tests/api-connection-health.test.mjs tests/functional-provider-runtime.test.mjs tests/functional-paid-download-anchor.test.mjs tests/functional-provider-publication.test.mjs tests/functional-provider-counts.test.mjs tests/functional-connection-display.test.mjs
       # Regression includes the synthetic D1 data contract (ci-data-contract-r2.test.mjs).
       - name: Regression tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node --test tests/*.test.mjs scripts/pc-writer/inflation-causal-recurring-r1.test.mjs
+        run: node --test tests/*.test.mjs scripts/pc-writer/inflation-causal-recurring-r1.test.mjs --test-shard=${{ matrix.shard }}
       - name: PC publication recovery tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node --test scripts/pc-writer/publication-guard.test.mjs scripts/pc-writer/core-release-launcher.test.mjs scripts/pc-writer/core-release-approval.test.mjs scripts/pc-writer/korea-publication.test.mjs scripts/pc-writer/local-db.test.mjs scripts/pc-writer/inflation-causal-candidate-census-m3.test.mjs scripts/pc-writer/EARNINGS_R4_C_READ_MODEL_PREVIEW_READONLY.test.mjs scripts/pc-writer/core-release-native.test.mjs scripts/pc-writer/archive-outer-invocation-6876.test.mjs
