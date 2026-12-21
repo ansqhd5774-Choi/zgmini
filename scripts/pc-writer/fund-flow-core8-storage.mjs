@@ -6,9 +6,10 @@ const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.is
 export async function inspectCore8SavedInputs(store){
  const macro=await store.readInput('macro');
  const sec=await store.readInput('fundFlows');
- const series=macro?.body?.series??{};
+ const independent=await store.readInput(CORE8_BATCH);
+ const series={...macro?.body?.series,...Object.fromEntries(['WRMFNS','DPSACBW027SBOG'].filter(id=>Array.isArray(independent?.body?.series?.[id])).map(id=>[id,independent.body.series[id]]))};
  return {series:Object.fromEntries(ids.map(id=>[id,Array.isArray(series[id])?series[id]:[]])),
- evidence:Object.fromEntries(ids.map(id=>[id,{count:Array.isArray(series[id])?series[id].length:0,storedAt:macro?.body?.seriesStoredAt?.[id]??macro?.storedAt??null}])),
+ evidence:Object.fromEntries(ids.map(id=>[id,{count:Array.isArray(series[id])?series[id].length:0,storedAt:!series[id]?.length?null:independent?.body?.series?.[id]===series[id]?independent.storedAt??null:macro?.body?.seriesStoredAt?.[id]??macro?.storedAt??null}])),
  secRows:sec?.body?.external?.registeredFundFlowRows??[],secSummary:sec?.body?.providerSummary?.secFundFlows??null};
 }
 export function parseCore8Fred(payload,asOf){
