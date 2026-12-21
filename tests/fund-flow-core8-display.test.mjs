@@ -21,3 +21,27 @@ test('Core8 rejects missing field, invalid status and forbidden weight',()=>{
   const copy=structuredClone(c);mutate(copy);assert.equal(verify(copy),null);
  }
 });
+
+import {storedMarketResponse as original} from '../worker/market-operational-store.mjs';
+import {storedMarketResponse as candidate} from '../worker/candidate-market-operational-store.mjs';
+test('Core8 survives public JSON and NDJSON readers without changing official R54 score',async()=>{
+ const now=Date.parse('2026-12-22T00:00:00Z');
+ const core8=buildCore8({C1_NET_LIQ:input,C2_RETAIL_MMF:{...input,samples:[]}},options);
+ const body={overall:{score:71},domains:[{id:'fundFlows',methodologyVersion:'FUND_FLOW_R54_1',score:63}],fundFlowCore8:core8};
+ const persisted=JSON.stringify(body);
+ for(const reader of [original,candidate]){
+  for(const accept of ['application/json','application/x-ndjson']){
+   const response=await reader(new Request('https://candidate/api/market-score',{headers:{accept}}),{now,store:{readScore:async()=>({body:JSON.parse(persisted),storedAt:now})}});
+   assert.equal(response.status,200);
+   const decoded=JSON.parse(await response.text());
+   const actual=accept==='application/x-ndjson'?decoded.body:decoded;
+   if(accept==='application/x-ndjson')assert.equal(decoded.type,'complete');
+   assert.deepEqual(actual.fundFlowCore8,core8);
+   assert.equal(verify(actual.fundFlowCore8),actual.fundFlowCore8);
+   assert.equal(Object.keys(actual.fundFlowCore8.rows).length,8);
+   for(const row of Object.values(actual.fundFlowCore8.rows))assert.equal(Object.keys(row).length,12);
+   assert.deepEqual(actual.overall,body.overall);
+   assert.deepEqual(actual.domains,body.domains);
+  }
+ }
+});
