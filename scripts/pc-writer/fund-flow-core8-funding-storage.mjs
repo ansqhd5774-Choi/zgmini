@@ -1,3 +1,4 @@
+import {scoreSecCore8} from '../../lib/market-score/fund-flow-core8-sec-score.mjs';
 import {inspectCore8SavedInputs} from './fund-flow-core8-storage.mjs';
 import {buildSavedLiquidityCore8} from '../../lib/market-score/fund-flow-core8-r1.mjs';
 import {parseCore8Sofr,parseCore8Srf,parseCore8Ofr} from '../../lib/market-score/fund-flow-core8-parsers.mjs';
@@ -30,5 +31,10 @@ export async function readFundingScore(store,inputs,options){
 export async function readSavedCore8Score(store,options){
  const saved=await inspectCore8SavedInputs(store);
  const funding=scoreCore8Funding(await readFundingComponents(store,options),options);
- return buildSavedLiquidityCore8(saved.series,{...options,inputs:{C8_SHORT_FUNDING:funding}});
+ // Stored SEC rows already use the ratio field names expected by secCore8Components.
+ // C4 requires USD amounts, so do not publish its ratio as a dollar value.
+ const summary=saved.secSummary;
+ const sec=summary?.status==='READY_CURRENT_VINTAGE_RAW'&&summary.unit==='PERCENT_OF_LAGGED_NET_ASSETS'
+  ?scoreSecCore8(saved.secRows,{asOf:options.asOf.slice(0,10),sourceUrl:summary.sourceUrl??null,releaseDate:summary.sourceReleaseDate??null}):{};
+ return buildSavedLiquidityCore8(saved.series,{...options,inputs:{C5_INDEX_NONINDEX_OUTFLOW:sec.C5_INDEX_NONINDEX_OUTFLOW??{},C8_SHORT_FUNDING:funding}});
 }
