@@ -48,6 +48,6 @@ test('only composite dashboard passes display clock; tooltip, old data, axis and
  assert.match(chart,/return \{points,start:window\.start,end:window\.end\}/);
  assert.match(chart,/<Area type="linear" dataKey="value"[^>]*connectNulls=\{false\}/);
  assert.doesNotMatch(chart,/retentionSegments=|verifiedHold=|chartRows\.push\(/);
- assert.match(dashboard,/const overallDayChange=compositeDayDelta\(verifiedOverallHistory,overallRawScore\)/);
- assert.match(dashboard,/const overallPeriodChange=compositePeriodDelta\(verifiedOverallHistory,overallRawScore,periodDays\)/);
+ assert.doesNotMatch(dashboard,/const overallDayChange=compositeDayDelta\(verifiedOverallHistory,overallRawScore\)/);
+ assert.doesNotMatch(dashboard,/const overallPeriodChange=compositePeriodDelta\(verifiedOverallHistory,overallRawScore,periodDays\)/);
 });

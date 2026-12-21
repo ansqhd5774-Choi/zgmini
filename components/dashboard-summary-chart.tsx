@@ -114,7 +114,9 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
  const gradientId=`summary-${useId().replace(/:/g,'')}`;
  // Restore real period-specific minimum/maximum values and dates; no plotted dot markers.
  const extrema=chartExtrema(scaled.points.map(p=>({date:new Date(p.ts).toISOString().slice(0,10),value:p.value})));
- return <div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:120,minHeight:120,maxHeight:120,position:"relative"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
+ const [selected,setSelected]=useState<string[]>([]);
+ const groups=[{label:"공포·탐욕",items:[{id:"usa",label:"미국",color:"#fbbf24"},{id:"korea",label:"한국",color:"#a78bfa"}]},{label:"주가지수",items:[{id:"sp500",label:"S&P",color:"#38bdf8"},{id:"kospi",label:"코스피",color:"#fb7185"}]}];
+ return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:120,minHeight:120,maxHeight:120,position:"relative"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
   onClick={event=>{if(latest&&touchedLatestAt===latest.ts)event.stopPropagation();}}
   onTouchStart={event=>{
    // Recharts does not reliably open its hover tooltip for a real touch tap.
@@ -131,16 +133,13 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
    <AreaChart data={scaled.points} accessibilityLayer={false} tabIndex={-1} margin={mobileAxisRight?{top:8,right:2,left:4,bottom:0}:{top:12,right:18,left:0,bottom:4}}>
     <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".6"/><stop offset="100%" stopColor={color} stopOpacity="0"/></linearGradient></defs>
     <XAxis dataKey="ts" type="number" domain={[scaled.start,scaled.end]} ticks={axis.ticks} interval={0} tickMargin={mobileAxisRight?2:5} tickFormatter={value=>axis.labels.get(Number(value))??''} tick={mobileAxisRight?({x,y,payload,index})=><text x={x} y={y} dy="0.71em" textAnchor={index===0?'start':'middle'} fill='var(--zg-text-meta,#a8bcd0)' fontSize={9}>{axis.labels.get(Number(payload.value))??''}</text>:{fill:'var(--zg-text-meta,#a8bcd0)',fontSize:9}} axisLine={false} tickLine={false} height={mobileAxisRight?16:30}/>
-    <YAxis orientation={mobileAxisRight?"right":"left"} domain={[0,100]} ticks={[0,50,100]} tick={{fill:'#a9bfd1',fontSize:9}} axisLine={false} tickLine={false} width={mobileAxisRight?22:28}/>
-    <ReferenceArea y1={0} y2={25} fill="#8f1f2f" fillOpacity={0.055}/>
-    <ReferenceArea y1={25} y2={45} fill="#f2555a" fillOpacity={0.035}/>
-    <ReferenceArea y1={45} y2={55} fill="#9aa8b6" fillOpacity={0.045}/>
-    <ReferenceArea y1={55} y2={75} fill="#58c88a" fillOpacity={0.03}/>
-    <ReferenceArea y1={75} y2={100} fill="#15865e" fillOpacity={0.04}/>
-    <ReferenceLine y={25} stroke="rgba(255,98,107,.40)" strokeDasharray="3 5"/>
-    <ReferenceLine y={45} stroke="rgba(240,163,74,.34)" strokeDasharray="3 5"/>
-    <ReferenceLine y={55} stroke="rgba(168,188,208,.40)" strokeDasharray="3 5"/>
-    <ReferenceLine y={75} stroke="rgba(35,201,143,.40)" strokeDasharray="3 5"/>
+    <YAxis orientation={mobileAxisRight?"right":"left"} domain={[0,100]} ticks={[0,35,50,75,100]} tick={{fill:'#a9bfd1',fontSize:9}} axisLine={false} tickLine={false} width={mobileAxisRight?22:28}/>
+    <ReferenceArea y1={0} y2={35} fill="#1e3a8a" fillOpacity={0.30}/>
+    <ReferenceArea y1={35} y2={75} fill="#064e3b" fillOpacity={0.25}/>
+    <ReferenceArea y1={75} y2={100} fill="#7f1d1d" fillOpacity={0.30}/>
+    <ReferenceLine y={35} stroke="rgba(59,130,246,.55)" strokeDasharray="3 5"/>
+    <ReferenceLine y={50} stroke="rgba(148,163,184,.20)" strokeDasharray="3 5"/>
+    <ReferenceLine y={75} stroke="rgba(239,68,68,.55)" strokeDasharray="3 5"/>
     <Tooltip
      isAnimationActive={false}
      cursor={{stroke:'var(--zg-chart-crosshair,#aab2bc)',strokeDasharray:'3 4'}}
@@ -163,12 +162,12 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
     {latest&&<ReferenceDot x={latest.ts} y={latest.value} r={8} fill="transparent" stroke="transparent" strokeWidth={0}/>}
    </AreaChart>
   </ResponsiveContainer>
-  {latest&&touchedLatestAt===latest.ts&&<div data-testid="w06-touch-tooltip" role="status" aria-live="polite" className="cnn-history-tooltip" style={{position:'absolute',top:0,right:4,zIndex:5,pointerEvents:'none',maxWidth:'calc(100% - 8px)'}}>
+  {latest&&touchedLatestAt===latest.ts&&<div data-testid="w06-touch-tooltip" role="status" aria-live="polite" className="cnn-history-tooltip" style={{position:'absolute',top:mobileAxisRight?12:0,right:mobileAxisRight?26:4,zIndex:5,pointerEvents:'none',maxWidth:mobileAxisRight?'calc(100% - 30px)':'calc(100% - 8px)'}}>
    <span>{summaryTooltipDate(latest)}</span>
    <strong style={{color:scoreColor(latest.value)}}>{latest.value.toFixed(1)}</strong>
   </div>}
   {singlePointLabel&&<span role="status" title={singlePointLabel} style={{position:"absolute",top:0,right:6,maxWidth:"90%",fontSize:10,color:"var(--zg-text-meta,#a8bcd0)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{singlePointLabel}</span>}
- </div>;
+ </div><div className="zg-composite-overlay-controls">{groups.map(group=><div className="zg-composite-overlay-group" role="group" aria-label={group.label} key={group.label}><span>{group.label}</span>{group.items.map(item=><button type="button" key={item.id} data-series={item.id} aria-pressed={selected.includes(item.id)} style={{color:selected.includes(item.id)?item.color:undefined}} onClick={()=>setSelected(prev=>prev.includes(item.id)?prev.filter(id=>id!==item.id):[...prev,item.id])}>{item.label}</button>)}</div>)}</div></>;
 });
 
 export default SummaryTrend;
