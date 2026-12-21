@@ -60,3 +60,19 @@ test('weekly changes reject absent zero and future baselines',()=>{
  assert.equal(weeklyChanges([{observationDate:'2026-11-18',value:0},latest,{observationDate:'2026-12-23',value:200}],{asOf,weeks:4}).at(-1).change,null);
  assert.throws(()=>weeklyChanges([latest],{asOf,weeks:3}),/CORE8_CHANGE_WINDOW/);
 });
+
+import {readSavedCore8Score} from '../scripts/pc-writer/fund-flow-core8-funding-storage.mjs';
+test('saved Writer candidate integrates weekly inputs without funding data',async()=>{
+ const asOf='2026-12-16';
+ const rows=Array.from({length:70},(_,i)=>({observationDate:new Date(Date.parse(asOf)-(69-i)*7*86400000).toISOString().slice(0,10),value:100+i}));
+ const store={readInput:async key=>key==='fundFlowCore8'?{body:{series:{WRMFNS:rows,DPSACBW027SBOG:rows}}}:null};
+ const out=await readSavedCore8Score(store,{asOf,mode:'phase1'});
+ assert.equal(out.method,'FUND_FLOW_CORE8_R1');
+ assert.equal(out.rows.C2_RETAIL_MMF.raw_value,169);
+ assert.equal(out.rows.C3_BANK_DEPOSITS.previous_raw,168);
+ assert.ok(Number.isFinite(out.rows.C2_RETAIL_MMF.score));
+ assert.ok(Number.isFinite(out.rows.C3_BANK_DEPOSITS.score));
+ assert.equal(out.rows.C2_RETAIL_MMF.weight_effective,.5);
+ assert.equal(out.rows.C3_BANK_DEPOSITS.weight_effective,.5);
+ assert.equal(out.rows.C8_SHORT_FUNDING.weight_effective,0);
+});
