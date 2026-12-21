@@ -84,6 +84,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   const observer=new ResizeObserver(entries=>setMeasuredPlotHeight(entries[0]?.contentRect.height??0));
   observer.observe(node);return()=>observer.disconnect();
  },[]);
+ const autoStored=data.length===0&&series===SECTORS&&title==='섹터별 공포·탐욕'&&!draggable;
  const plotMargin=embeddedMarket?(mobileAxisRight?{top:10,right:6,left:8,bottom:0}:{top:6,right:14,left:0,bottom:4}):{top:6,right:autoStored&&!themePicker&&!mobileAxisRight?44:12,bottom:0,left:0};
  const axisWidth=embeddedMarket?28:32;
  const [hidden,setHidden]=useState<Set<string>>(()=>new Set(series===SECTORS?SECTORS.map(sector=>sector.id):dashboardThemeScores?series.map(item=>item.id):[]));
@@ -109,7 +110,6 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  const heldTooltipRef=useRef<HTMLDivElement>(null);
  const releasePlot=useCallback(()=>{heldPointer.current=null;setHeldIndex(null);setTouchTooltip(false);if(dateAxis)setMouseHover(false);reportInspection?.(null)},[reportInspection,dateAxis]);
  useEffect(()=>{window.addEventListener('blur',releasePlot);return()=>window.removeEventListener('blur',releasePlot)},[releasePlot]);
- const autoStored=data.length===0&&series===SECTORS&&title==='섹터별 공포·탐욕'&&!draggable;
  const {payload}=useStoredIndex<SectorFearGreedStoredPayload>('/api/sector-fear-greed',null,autoStored);
  const storedData=autoStored&&payload?.status==='READY'&&Array.isArray(payload.history)?payload.history:[];
  const nextKeyword=()=>{const list=legendRef.current;if(!list)return;const next=Array.from(list.children).find(child=>(child as HTMLElement).offsetLeft>list.scrollLeft+2) as HTMLElement|undefined;const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;list.scrollTo({left:next?next.offsetLeft:list.scrollWidth-list.clientWidth,behavior:reduce?'auto':'smooth'});};
