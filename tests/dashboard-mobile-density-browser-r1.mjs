@@ -239,6 +239,13 @@ try {
    for(const a of axisGeometry.averages)for(const tick of axisGeometry.ticks){
     assert(a.bottom<=tick.top||tick.bottom<=a.top,'mean and fixed axis labels must not overlap vertically');
    }
+   const arrows=await sector.evaluate(e=>{const rect=n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom}};const svg=e.querySelector('.zg-sector-chart-plot svg.recharts-surface')??e.querySelector('svg.recharts-surface');const clip=svg?.querySelector('clipPath rect');const plotRight=clip?new DOMPoint(Number(clip.getAttribute('x'))+Number(clip.getAttribute('width')),0).matrixTransform(svg.getScreenCTM()).x:null;return {plotRight,svg:rect(svg),headerColor:getComputedStyle(e.querySelector('[data-market-score]>span')).color,labels:[...e.querySelectorAll('[data-rotation-current-arrow],[data-rotation-band-arrow]')].map(n=>({kind:n.hasAttribute('data-rotation-current-arrow')?'current':'band',box:rect(n),text:rect(n.querySelector('text')),color:getComputedStyle(n.querySelector('text')).fill,background:getComputedStyle(n.querySelector('path')).fill}))}});
+   console.log('ROTATION_ARROW_GEOMETRY',width,JSON.stringify(arrows));
+   assert.equal(arrows.labels.filter(a=>a.kind==='current').length,1,'current arrow');
+   assert.equal(arrows.labels.filter(a=>a.kind==='band').length,mobile?0:2,'desktop band arrows');
+   for(const a of arrows.labels){assert(a.box.right<=arrows.svg.right+1&&a.box.top>=arrows.svg.top-1&&a.box.bottom<=arrows.svg.bottom+1,'arrow clipping');assert(arrows.plotRight!==null&&a.box.left>=arrows.plotRight-1,'arrow outside plot');assert(a.text.left>=a.box.left&&a.text.right<=a.box.right,'arrow text inside box');}
+   const current=arrows.labels.find(a=>a.kind==='current');assert.equal(current.color,arrows.headerColor,'existing score color retained');
+   for(let i=0;i<arrows.labels.length;i++)for(let j=i+1;j<arrows.labels.length;j++){const a=arrows.labels[i].box,b=arrows.labels[j].box;assert(a.bottom<=b.top||b.bottom<=a.top||a.right<=b.left||b.right<=a.left,'arrow overlap');}
    console.log('ROTATION_AXIS_GEOMETRY',width,JSON.stringify(axisGeometry));
    await sector.screenshot({path:output+'/'+width+'-rotation.png'});
    await rotation.click();
