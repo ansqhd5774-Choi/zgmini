@@ -220,13 +220,27 @@ export function MarketScoreOrb({
   useEffect(() => {
     const previous = previousBadge.current;
     previousBadge.current = badgeValue;
-    const elements = [badgeRef.current, dialBadgeRef.current].filter((element): element is HTMLSpanElement => element !== null);
-    if (previous === null || badgeValue === null || previous === badgeValue) return;
-    for (const element of elements) { element.classList.remove("is-updated"); void element.offsetWidth; element.classList.add("is-updated"); }
-    const clear = () => elements.forEach(element => element.classList.remove("is-updated"));
-    const timer = setTimeout(clear, 450);
-    return () => { clearTimeout(timer); clear(); };
+    const element = badgeRef.current;
+    if (!element || previous === null || badgeValue === null || previous === badgeValue) return;
+    element.classList.remove('is-updated');
+    void element.offsetWidth;
+    element.classList.add('is-updated');
+    const timer = setTimeout(() => element.classList.remove('is-updated'), 450);
+    return () => { clearTimeout(timer); element.classList.remove('is-updated'); };
   }, [badgeValue]);
+  const dialBadgeValue = (arrowId === 'korea' || arrowId === 'usa') && targetScore !== null && typeof dayDelta === 'number' && Number.isFinite(dayDelta) ? formatDelta(dayDelta) : null;
+  const previousDialBadge = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousDialBadge.current;
+    previousDialBadge.current = dialBadgeValue;
+    const element = dialBadgeRef.current;
+    if (!element || previous === null || dialBadgeValue === null || previous === dialBadgeValue) return;
+    element.classList.remove('is-updated');
+    void element.offsetWidth;
+    element.classList.add('is-updated');
+    const timer = setTimeout(() => element.classList.remove('is-updated'), 450);
+    return () => { clearTimeout(timer); element.classList.remove('is-updated'); };
+  }, [dialBadgeValue]);
 
   if (variant === 'hero') {
     const value = animatedScore;
