@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 026eeeafd1db590ae4df4720231dcd6974f53736
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -23,7 +23,7 @@ jobs:
           WORKERS_CI_BRANCH: main
           CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
         run: |
-          test "$(git rev-parse HEAD)" = "026eeeafd1db590ae4df4720231dcd6974f53736"
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
           npm run candidate:build:ci
       - name: Print build failure logs
         if: failure()
