@@ -388,8 +388,8 @@ try {
     return {width:bounds.width,height:bounds.height,plotWidth:Number(plot.getAttribute('width')),plotHeight:Number(plot.getAttribute('height')),ticks:[...svg.querySelectorAll('.recharts-cartesian-axis-tick-value')].map(measure),extrema:[...svg.querySelectorAll('.zg-chart-extremum text')].map(measure)};
    });
    const c=result.summaryChart;
-   assert(Math.abs(c.height-(mobile?120:224))<=1,'summary surface height');
-   assert(Math.abs(c.plotHeight-(mobile?96:178))<=1,'summary plot height');
+   assert(Math.abs(c.height-120)<=1,'summary surface height');
+   assert(Math.abs(c.plotHeight-(mobile?96:74))<=1,'summary plot height');
    assert(Math.abs(c.plotWidth-(c.width-(mobile?28:46)))<=1,'summary plot width');
    assert(c.ticks.length>=3,'axis ticks present');
    assert(c.extrema.length>=2,'extrema labels present');
@@ -420,7 +420,10 @@ try {
    }
    assert(bounds.score.bottom+2<=bounds.status.top,'score/status overlap');
    assert(bounds.gauge.right<=bounds.chart.left+1,'gauge/chart overlap');
-   assert(bounds.gauge.width<=(mobile?132:192)+1,'gauge width');
+   assert(bounds.gauge.bottom<=bounds.controls.top+1,'controls below gauge');
+   assert(bounds.controls.right<=bounds.chart.left+1,'controls left of chart');
+   if(!mobile){const risk=await page.getByTestId('risk-panel').boundingBox();assert(risk&&Math.abs(risk.height-bounds.panel.height)<=1,'equal panel heights');assert(bounds.panel.height<=150,'compact desktop panel');}
+   assert(bounds.gauge.width<=(mobile?100:108)+1,'gauge width');
    for(const id of ['usa','korea','sp500','kospi']){
     const button=controls.locator('[data-series="'+id+'"]');
     assert.equal(await button.getAttribute('aria-pressed'),'false');
