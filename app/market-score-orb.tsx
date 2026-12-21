@@ -242,13 +242,13 @@ export function MarketScoreOrb({
 
     return (
       <div className={`cnn-score-orb cnn-score-orb-hero ${tone}`} role="group" aria-live="polite" aria-label={ariaLabel}>
-        {arrowId === 'korea' ? <div className="kr-desktop-dial" aria-hidden="true">
+        {(arrowId === 'korea' || arrowId === 'usa') ? <div className="kr-desktop-dial" aria-hidden="true">
           <svg viewBox="0 0 188.8 142">
-            {CNN_GAUGE_BANDS.map(b=>{const point=(v:number,r:number)=>{const t=(150+v*2.4)*Math.PI/180;return [94.4+r*Math.cos(t),64+r*Math.sin(t)]};return <path key={b.start} d={`M ${point(b.start,57).join(' ')} A 57 57 0 0 1 ${point(b.end,57).join(' ')}`} fill="none" stroke={b.color} strokeWidth="7"/>})}
-            {Array.from(new Set([...Array.from({length:51},(_,i)=>i*2),...CNN_GAUGE_BANDS.map(b=>b.start),100])).sort((a,b)=>a-b).map(v=>{const t=(150+v*2.4)*Math.PI/180,major=v===100||CNN_GAUGE_BANDS.some(b=>b.start===v);return <g key={v}><line x1={94.4+Math.cos(t)*50} y1={64+Math.sin(t)*50} x2={94.4+Math.cos(t)*(major?43:47)} y2={64+Math.sin(t)*(major?43:47)} stroke="#647e90" strokeWidth=".7"/>{major&&<text x={94.4+Math.cos(t)*37} y={64+Math.sin(t)*37} textAnchor="middle" dominantBaseline="middle" fill="currentColor" fontSize="7">{v}</text>}</g>})}
-            {value!==null&&<g transform={`rotate(${150+value*2.4} 94.4 64)`}><circle cx="151.4" cy="64" r="3.4" fill="#fff5b5" stroke="#e9bc36" strokeWidth="1.5" className="kr-dial-marker"/><path d="M 140 64 L 133 60 L 133 68 Z" fill="#e5edf4"/></g>}
+            {CNN_GAUGE_BANDS.map(b=>{const point=(v:number,r:number)=>{const t=(150+v*2.4)*Math.PI/180;return [94.4+r*Math.cos(t),82+r*Math.sin(t)]};return <path key={b.start} d={`M ${point(b.start===0?0:b.start+.45,74).join(' ')} A 74 74 0 0 1 ${point(b.end===100?100:b.end-.45,74).join(' ')}`} fill="none" stroke={b.color} strokeWidth="7"/>})}
+            {Array.from(new Set([...Array.from({length:51},(_,i)=>i*2),...CNN_GAUGE_BANDS.map(b=>b.start),100])).sort((a,b)=>a-b).map(v=>{const t=(150+v*2.4)*Math.PI/180,major=v===100||CNN_GAUGE_BANDS.some(b=>b.start===v);return <g key={v}><line x1={94.4+Math.cos(t)*65} y1={82+Math.sin(t)*65} x2={94.4+Math.cos(t)*(major?57:62)} y2={82+Math.sin(t)*(major?57:62)} stroke="#647e90" strokeWidth=".7"/>{major&&<text x={94.4+Math.cos(t)*49} y={82+Math.sin(t)*49} textAnchor="middle" dominantBaseline="middle" fill="currentColor" fontSize="7">{v}</text>}</g>})}
+            {value!==null&&<g transform={`rotate(${150+value*2.4} 94.4 82)`}><circle cx="168.4" cy="82" r="3.4" fill="#fff5b5" stroke="#e9bc36" strokeWidth="1.5" className="kr-dial-marker"/><path d="M 154 82 L 147 78 L 147 86 Z" fill="#e5edf4"/></g>}
           </svg>
-          <div className="kr-dial-center"><strong><span>{wholeScore}</span>{decimalScore&&<small>.{decimalScore}</small>}</strong><div><span>{state}</span><span className={`kr-dial-delta is-${deltaDirection(animatedDayDelta)}`}>{formatDelta(animatedDayDelta)} {(deltaDirection(animatedDayDelta)==='up'?'▲':deltaDirection(animatedDayDelta)==='down'?'▼':'')}</span></div></div>
+          <div className="kr-dial-center"><strong><span>{wholeScore}</span>{decimalScore&&<small>.{decimalScore}</small>}</strong><div><span style={{color:fearGreedStateColor(state)}}>{state}</span><span className={`kr-dial-delta is-${deltaDirection(animatedDayDelta)}`}>{formatDelta(animatedDayDelta)} {(deltaDirection(animatedDayDelta)==='up'?'▲':deltaDirection(animatedDayDelta)==='down'?'▼':'')}</span></div></div>
         </div>:null}
         <div className="cnn-spectrum-gauge">
           <div className="cnn-linear-gauge" aria-hidden="true">
