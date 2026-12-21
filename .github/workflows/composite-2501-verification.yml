@@ -39,6 +39,7 @@ jobs:
              const baseline=await panel.boundingBox();
              const riskBaseline=await page.getByTestId('risk-panel').boundingBox();
              assert(baseline&&riskBaseline);
+             results.push({width,baseline,riskBaseline});
              console.log('BASELINE_PANEL',width,JSON.stringify({summary:baseline,risk:riskBaseline}));
              await panel.screenshot({path:output+'/'+width+'-baseline.png'});
           '''+s[end:]
