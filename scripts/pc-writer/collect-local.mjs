@@ -162,6 +162,19 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
     core8Fred=await collectCore8Fred({store:marketOperationalStore(core),quotaFetch:globalThis.fetch,fredApiKey:env.FRED_API_KEY});
    }catch{core8Fred={status:'FAILED_PRESERVE_EXISTING'};}
   }
+  let core8SecUsd={status:'SKIPPED_NON_FUND_FLOW'};
+  if(lane==='core'&&result.job==='fundFlows'&&result.status==='COMPLETE'){
+   try{
+    const {marketOperationalStore}=await import('../../worker/market-operational-store.mjs');
+    const {collectCore8SecUsd}=await import('./fund-flow-core8-provider.mjs');
+    const store=marketOperationalStore(core);
+    const saved=await store.readInput('fundFlows');
+    const summary=saved?.body?.providerSummary?.secFundFlows;
+    if(summary?.sourceUrl&&/\/Flows_\d{2}-\d{2}-\d{4}\.json$/.test(summary.sourceUrl)){
+     core8SecUsd=await collectCore8SecUsd({store,quotaFetch:globalThis.fetch,sourceUrl:summary.sourceUrl,env});
+    }else core8SecUsd={status:'SKIPPED_JSON_URL_UNAVAILABLE'};
+   }catch{core8SecUsd={status:'FAILED_PRESERVE_EXISTING'};}
+  }
   // D247: registered issuer intake and refresh use the existing guarded Core lane.
   let companySubmissions=[];
   if(lane==='core'){
@@ -187,6 +200,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   for(const key of ['phase','reason','sourceStatus'])if(typeof result?.[key]==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(result[key]))report[key]=result[key];
   report.core8Fred=core8Fred;
   report.core8Funding=core8Funding;
+  report.core8SecUsd=core8SecUsd;
   report.releaseCalendar=releaseCalendar;
   report.deltaScreener=deltaScreener;
   if(result.failureDiagnostic)report.failureDiagnostic=result.failureDiagnostic;
