@@ -1115,10 +1115,10 @@
 }
 
 @media(min-width:960px){
-.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center{top:60px}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center{top:46px}
 .zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong{height:36px;margin:0;padding:0;line-height:36px}
 .zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>span,.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>small{line-height:inherit}
-.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>div>span{box-sizing:border-box;display:block;height:14px;min-height:0;line-height:14px;margin:0;padding:0 6px}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>div>span{box-sizing:border-box;display:block;height:20px;min-height:0;line-height:12px;margin:0;padding:3px 6px}
 }
 
 @media(min-width:960px){
