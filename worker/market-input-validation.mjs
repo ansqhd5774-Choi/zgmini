@@ -3,8 +3,12 @@ import {validCreditInput} from './credit-input-policy.mjs';
 import {bisInputField,validBisInput} from './bis-input-policy.mjs';
 import {groupedInputValid,hasObservations} from './collection-input-safety.mjs';
 import {RATE_R2_PROVIDER_CONTRACT} from '../lib/market-score/rate-r2-provider.mjs';
-export const VALIDATED_INPUT_KEYS=Object.freeze(['macro','credit','supply','fundFlows','bisDsr','bisTc','rates']);
+export const VALIDATED_INPUT_KEYS=Object.freeze(['macro','credit','supply','fundFlows','bisDsr','bisTc','rates','fundFlowCore8']);
 export function validMarketInput(key,body){
+ if(key==='fundFlowCore8')return body?.method==='FUND_FLOW_CORE8_R1'&&['WRMFNS','DPSACBW027SBOG'].every(id=>{
+  const rows=body.series?.[id];
+  return Array.isArray(rows)&&rows.length>0&&rows.every((row,i)=>typeof row.observationDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(row.observationDate)&&Number.isFinite(Date.parse(row.observationDate))&&new Date(row.observationDate).toISOString().slice(0,10)===row.observationDate&&Number.isFinite(row.value)&&(i===0||rows[i-1].observationDate<row.observationDate));
+ });
  if(key==='macro')return macroCollectionReadiness(body).complete;
  if(key==='credit')return validCreditInput(body);
  if(bisInputField(key))return validBisInput(key,body);
