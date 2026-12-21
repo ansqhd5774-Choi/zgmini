@@ -78,7 +78,14 @@ try {
    await heading.screenshot({path:output+'/'+width+'-fg-heading.png'});
    const dial=page.locator('.korea-target-card .kr-desktop-dial').first();
    assert.equal(await dial.isVisible(),!mobile,'Korean desktop dial visibility');
-   if(!mobile){await page.waitForFunction(()=>document.querySelector('.kr-dial-center>strong')?.textContent==='45.3');await dial.screenshot({path:output+'/'+width+'-kr-desktop-dial.png'});}
+   if(!mobile){
+    const marketRow=page.locator('.korea-target-card .kr-desktop-market-selector');
+    assert.equal(await marketRow.isVisible(),true);
+    const d=await dial.boundingBox(),m=await marketRow.boundingBox();
+    assert.ok(d&&m&&d.width<=189&&m.width<=189,'Korean score width cap');
+    assert.ok(d&&m&&Math.abs(d.height-106)<1&&Math.abs(m.height-36)<1&&m.y>=d.y+d.height-1&&m.y+m.height-d.y<=143,'Korean 142px height cap');
+    assert.equal(await page.locator('.korea-target-card .cnn-score-comparisons').isVisible(),false);
+    await page.waitForFunction(()=>document.querySelector('.kr-dial-center>strong')?.textContent==='45.3');await dial.screenshot({path:output+'/'+width+'-kr-desktop-dial.png'});}
    const usaBadgeCard=page.locator('.usa-target-card').first();
    const badge=usaBadgeCard.locator('.usa-score-delta');
    await badge.waitFor({state:'visible'});
