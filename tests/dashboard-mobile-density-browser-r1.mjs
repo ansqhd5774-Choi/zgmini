@@ -388,8 +388,8 @@ try {
     return {width:bounds.width,height:bounds.height,plotWidth:Number(plot.getAttribute('width')),plotHeight:Number(plot.getAttribute('height')),ticks:[...svg.querySelectorAll('.recharts-cartesian-axis-tick-value')].map(measure),extrema:[...svg.querySelectorAll('.zg-chart-extremum text')].map(measure)};
    });
    const c=result.summaryChart;
-   assert(Math.abs(c.height-120)<=1,'summary surface height');
-   assert(Math.abs(c.plotHeight-(mobile?96:74))<=1,'summary plot height');
+   assert(Math.abs(c.height-(mobile?120:224))<=1,'summary surface height');
+   assert(Math.abs(c.plotHeight-(mobile?96:178))<=1,'summary plot height');
    assert(Math.abs(c.plotWidth-(c.width-(mobile?28:46)))<=1,'summary plot width');
    assert(c.ticks.length>=3,'axis ticks present');
    assert(c.extrema.length>=2,'extrema labels present');
@@ -405,6 +405,33 @@ try {
     result.summaryChart.touchTooltip=true;
    }
    await chart.screenshot({path:output+'/'+width+'-summary-chart.png'});
+   const summary=page.locator('.zg-r55-summary').first();
+   const gauge=summary.locator('.zg-composite-gauge');
+   const controls=summary.locator('.zg-composite-overlay-controls');
+   await gauge.waitFor({state:'visible'});
+   await controls.waitFor({state:'visible'});
+   const bounds=await summary.evaluate(e=>{
+    const rect=n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+    return {panel:rect(e),gauge:rect(e.querySelector('.zg-composite-gauge')),score:rect(e.querySelector('.zg-composite-gauge-value')),status:rect(e.querySelector('.zg-composite-gauge-status')),chart:rect(e.querySelector('.zg-r55-summary-mini-chart')),controls:rect(e.querySelector('.zg-composite-overlay-controls'))};
+   });
+   for(const key of ['gauge','score','status','chart','controls']){
+    const b=bounds[key];assert(b.width>0&&b.height>0&&b.left>=bounds.panel.left-1&&b.right<=bounds.panel.right+1&&b.top>=bounds.panel.top-1&&b.bottom<=bounds.panel.bottom+1,key+' panel clipping');
+   }
+   assert(bounds.score.bottom<=bounds.status.top+1,'score/status overlap');
+   assert(bounds.gauge.right<=bounds.chart.left+1,'gauge/chart overlap');
+   assert(bounds.gauge.width<=(mobile?132:192)+1,'gauge width');
+   for(const id of ['usa','korea','sp500','kospi']){
+    const button=controls.locator('[data-series="'+id+'"]');
+    assert.equal(await button.getAttribute('aria-pressed'),'false');
+    await button.click();assert.equal(await button.getAttribute('aria-pressed'),'true');
+   }
+   assert.equal(await controls.locator('[aria-pressed="true"]').count(),4);
+   for(const button of await controls.locator('button').all())await button.click();
+   assert.equal(await controls.locator('[aria-pressed="true"]').count(),0);
+   result.compositeGauge=bounds;
+   console.log('COMPOSITE_GAUGE_GEOMETRY',width,JSON.stringify(bounds));
+   await summary.screenshot({path:output+'/'+width+'-composite-gauge.png'});
+
    const sectorCards=page.locator('.zg-sector-chart.zg-sector-score-card,.zg-sector-chart.zg-theme-score-card');
    await sectorCards.last().waitFor({state:'visible'});
    assert.equal(await sectorCards.count(),2);
