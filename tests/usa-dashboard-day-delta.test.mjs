@@ -25,6 +25,6 @@ test('USA dashboard only, verified previous close and missing baseline',()=>{
 });
 test('badge update guard and reduced motion',()=>{
  assert.match(orb,/previous === null \|\| badgeValue === null \|\| previous === badgeValue/);
- assert.match(orb,/setTimeout\(\(\) => setBadgeUpdated\(false\), 450\)/);
+ assert.match(orb,/setTimeout\(\(\) => element.classList.remove\('is-updated'\), 450\)/);
  assert.match(css,/prefers-reduced-motion:reduce[^\n]+usa-score-delta/);
 });
