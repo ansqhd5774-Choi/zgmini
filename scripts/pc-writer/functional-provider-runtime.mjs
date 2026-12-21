@@ -82,6 +82,7 @@ export function assembleRuntimeProviderEvidence({events=[],jobs={},calendar=null
  // real HTTP source in the denominator; transport 200 alone is not a verdict.
  roster.push({host:'bars.sophostechne.com',method:'HTTP',requiredRoles:['breadth-bars'],lifecycle:'ACTIVE'});
  for(const r of retirements){const row=roster.find(x=>x.host===r.host&&x.method===r.method);if(row)Object.assign(row,{lifecycle:'RETIRED',retirementReason:r.retirementReason,retiredAt:r.retiredAt,retirementVerified:r.retirementVerified});}
+ if(roster.some(r=>r.host==='fred.stlouisfed.org'&&r.lifecycle==='RETIRED'&&r.retirementReason==='REPLACED'&&r.retirementVerified===true))roster.find(r=>r.host==='api.stlouisfed.org'&&r.method==='API').requiredRoles.push('supply-consumption');
  const evidence=[],known=new Set(roster.map(r=>r.host));
  const currentEvents=events.filter(e=>stamp(e.at)>now-14*86400000&&stamp(e.at)<=now);
  const unknownHosts=[...new Set([...observedHosts,...currentEvents.flatMap(e=>Object.keys(e.providers??{}))])].filter(h=>!known.has(h)&&h!=='data.nass.usda.gov');
@@ -131,8 +132,8 @@ export async function buildRuntimeProviderEvidence(core,base,now=Date.now(),{tas
  const home=path.basename(base)==='pc-writer'?base:path.join(base,'pc-writer'),store=publicFeedStore(core),jobs={};
  for(const job of MARKET_COLLECTION_JOBS)try{jobs[job]=await core.prepare('SELECT finished_at,status FROM market_collection_jobs_v1 WHERE job=?').bind(job).first();}catch{}
  const calendar=await store.readOutput('release-calendar');
- const events=readFunctionalCollectionEvents(home),storedRoles=[];
- try{storedRoles.push(...(await readStoredProviderProofs(core,home,now,{events})).roles);}catch{}
+ const events=readFunctionalCollectionEvents(home),storedRoles=[],sourceRetirements=[];
+ try{const proof=await readStoredProviderProofs(core,home,now,{events});storedRoles.push(...proof.roles);sourceRetirements.push(...(proof.retirements??[]));}catch{}
  const decode=text=>JSON.parse(text.startsWith('gzip:')?gunzipSync(Buffer.from(text.slice(5),'base64'),{maxOutputLength:32000000}).toString('utf8'):text);
  const bindingsByInput={macro:[['api.stlouisfed.org','API','macro']],credit:[['data.financialresearch.gov','API','credit']],supply:[['thedocs.worldbank.org','HTTP','commodity-history'],['www.newyorkfed.org','HTTP','gscpi']],fundFlows:[['www.sec.gov','HTTP','fundflows']],bisDsr:[['data.bis.org','HTTP','bisdsr']],bisTc:[['data.bis.org','HTTP','bistc']],rates:[['markets.newyorkfed.org','API','rates'],['www.federalreserve.gov','HTTP','rates']]};
  for(const [key,bindings] of Object.entries(bindingsByInput))try{
@@ -179,11 +180,12 @@ export async function buildRuntimeProviderEvidence(core,base,now=Date.now(),{tas
  const manifests=[...(readJson(home,'supply-r10/manifest.json')??[]),...(readJson(home,'supply-r10/extra-manifest.json')??[])];
  const bindings={'sf-pce':['www.frbsf.org','supply-r10'],'gscpi':['www.newyorkfed.org','gscpi'],'DPCERA3M086SBEA':['fred.stlouisfed.org','supply-consumption']};
  for(const item of manifests){
+  if(item.source==='FRED_AUTHENTICATED_API_V1')continue;
   const bind=bindings[item.id];if(!bind||item.status!=='STORED'||!/^[A-Za-z0-9._-]+$/.test(item.filename??''))continue;
   const rows=readJson(home,'supply-r10/'+item.id+'.json');
   try{const file=path.join(home,'supply-r10',item.filename),s=fs.lstatSync(file);
    if(s.isFile()&&!s.isSymbolicLink()&&s.size<=8*1024*1024&&sha(fs.readFileSync(file))===item.sha256&&Array.isArray(rows)&&rows.length>=180)sources.push({host:bind[0],role:bind[1],at:item.collectedAt,verified:true});
   }catch{}
  }
- return assembleRuntimeProviderEvidence({events,jobs,calendar,paid,sources,storedRoles,retirements:configured.retirement?[configured.retirement]:[],tasks:taskReader(),observedHosts,now});
+ return assembleRuntimeProviderEvidence({events,jobs,calendar,paid,sources,storedRoles,retirements:[...sourceRetirements,...(configured.retirement?[configured.retirement]:[])],tasks:taskReader(),observedHosts,now});
 }

@@ -17,6 +17,7 @@ import {REALTIME_QUARTER_LAG_DAYS,previousQuarterFrame} from '../../lib/market-s
 import {buildEarningsE1R4} from '../../lib/market-score/earnings-e1-r4.mjs';
 import {PUBLIC_DISPLAY_MAX_AGE_MS} from '../../worker/public-display-freshness.mjs';
 import {validMarketJobProviders} from './collection-events.mjs';
+import {readSupplyProviderProofs} from './supply-r10-extra-authenticated.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 export const CONSUMPTION_TRANSIENT_HTTP_FAILURE_THRESHOLD=4;
 const TRANSIENT_HTTP_STATUSES=new Set(['429','500','502','503','504','NETWORK_ERROR','TIMEOUT','ABORTED']);
@@ -41,7 +42,8 @@ export function verifiedPaidDownloadAnchor(home,theme,now,{dates=paidDates,proje
  try{for(const type of ['stock_daily','etf_daily']){if(dates(home,type).at(-1)!==anchor)return null;const rows=projection(home,type,anchor);if(!Array.isArray(rows)||!rows.length)return null;}return at;}catch{return null;}
 }
 export async function readStoredProviderProofs(core,home,now=Date.now(),{events=[]}={}){
- const roles=[],conclusions=[];
+ const roles=[],conclusions=[],retirements=[];
+ const supply=readSupplyProviderProofs(home,now);roles.push(...supply.roles);retirements.push(...supply.retirements);
  const add=(host,method,role,at,ttl,verdict='NORMAL',code='STORED_LINEAGE_VERIFIED')=>{
   at=stamp(at);if(!Number.isSafeInteger(at)||at<=0||at>now||now-at>ttl)return;
   roles.push({host,method,role,at,validFor:ttl,verdict,verified:verdict==='NORMAL'});
@@ -94,13 +96,20 @@ export async function readStoredProviderProofs(core,home,now=Date.now(),{events=
  let verifiedUniverseDate=null,verifiedUniverseHash=null;
  try{const u=await one('SELECT trade_date,members_json,member_count,provenance_json,retrieved_at FROM market_score_breadth_b1_r3_universe_v1 ORDER BY trade_date DESC LIMIT 1');
   const p=JSON.parse(u.provenance_json),members=JSON.parse(u.members_json);
-  const r=await one("SELECT status,coverage,completed_at FROM market_score_breadth_b1_r3_runs_v1 WHERE trade_date=? AND status='SUCCESS' ORDER BY completed_at DESC LIMIT 1",[u.trade_date]);
+  const r=await one("SELECT status,coverage,completed_at,started_at,detail_json FROM market_score_breadth_b1_r3_runs_v1 WHERE trade_date=? AND status='SUCCESS' ORDER BY completed_at DESC LIMIT 1",[u.trade_date]);
   const retrieved=stamp(u.retrieved_at),completed=stamp(r?.completed_at);
   if(/^\d{4}-\d{2}-\d{2}$/.test(u.trade_date)&&u.trade_date<=session&&new URL(p.sourceUrl).hostname==='raw.githubusercontent.com'&&Array.isArray(members)&&members.length>0&&new Set(members).size===u.member_count&&r?.coverage>=.98&&
    Number.isSafeInteger(retrieved)&&retrieved>0&&retrieved<=completed&&completed<=now&&now-retrieved<=4*86400000){
    add('raw.githubusercontent.com','HTTP','breadth-universe',retrieved,4*86400000);
    verifiedUniverseDate=u.trade_date;
    verifiedUniverseHash=hash([...members].sort());
+   // A later SKIPPED scheduler entry does not erase the completed catalogue
+   // validation and persisted universe. This proves the IEX catalogue role,
+   // not that retained price rows were downloaded from IEX.
+   let detail;try{detail=JSON.parse(r.detail_json);}catch{}
+   const catalogueAt=stamp(p.catalogueUpdated),started=stamp(r.started_at);
+   if(p.methodology==='B1-R3-IEX-HIST-R1'&&detail?.sourceMode==='IEX_HIST_FALLBACK'&&detail.catalogueUpdated===p.catalogueUpdated&&Number.isSafeInteger(catalogueAt)&&catalogueAt<=retrieved&&Number.isSafeInteger(started)&&started<=retrieved&&retrieved<=completed)
+    add('bars.sophostechne.com','HTTP','breadth-bars',retrieved,4*86400000,'NORMAL','IEX_CATALOGUE_STORED_RUN_VERIFIED');
   }
  }catch{}
  // A PARTIAL shared consumption job does not imply BEA acquisition failed.
@@ -202,5 +211,5 @@ export async function readStoredProviderProofs(core,home,now=Date.now(),{events=
    if(digest===pit.eventDigest&&pit.currentMemberHash===verifiedUniverseHash&&hash([...current].sort())===pit.currentMemberHash&&!rebuilt.anomalies.length&&hash(rebuilt.universes)===hash(pit.universes))add('press.spglobal.com','HTTP','pit-universe',report.completedAt,4*86400000);
   }
  }catch{}
- return {roles,conclusions};
+ return {roles,conclusions,retirements};
 }
