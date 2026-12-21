@@ -222,3 +222,10 @@
 - efa7567: 실제 상세 페이지 Core8 API fixture 기반 7개 viewport 회귀시험 추가.
 - 89161d6: 기존 Hosted Chromium 로컬 서버 단계 연결 및 artifact 수집 등록.
 - M3 80% 유지: 신규 Head CI, Core8 7개 실측 및 스크린샷 검수 미완료. Draft 유지. 운영 API readback 및 M2 잔여 조건은 별도 미완료.
+
+### M3 실측 검수 — 2026-12-22 08:32 KST
+- a9fe059 CI 4/4 PASS: 50925085018, 50925084851, 50925085037, 50925084941.
+- Chromium job 157203139979: 320/375/390/430/540/1280/1440 모두 PASS, scroll=viewport, keep-all, mobile 1/desktop 2 columns, clipped=false.
+- Artifact 17490942167 ZIP 다운로드 및 PNG 7개 육안 검수: 최초 방문 안내 팝업이 상단을 가려 최종 시각 증거 불충분.
+- edcb167: 안내 팝업 닫기 및 panel screenshot 추가. 신규 Head 재검증 필요.
+- M3 90% (추정), 완료 보류. M2 잔여 및 M4/M5 별도 유지. Draft 유지.
