@@ -13,11 +13,13 @@ const rotationFixture=[35,36,37,38,39,...[63,65,71,81,65].flatMap((h,i)=>[h,45,4
 const collisionRotationFixture=[35,36,37,38,39,...[48,49,50,51,52].flatMap((h,i)=>[h,39,38,37,36,35,[20,25,30,22,28][i],34,35,36,37,38])].map((score,i)=>({date:new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10),score,status:'READY'}));
 const modules=['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','breadth','dollarFx','commodities'];
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-const output='artifacts/dashboard-mobile-density';
+const mode=process.env.ZG_VIEWPORT_MODE??'all';
+const widths=mode==='mobile'?[320,375,390,430,540]:mode==='desktop'?[1280,1440]:[320,375,390,430,540,1280,1440];
+const output='artifacts/dashboard-mobile-density'+(mode==='all'?'':'-'+mode);
 mkdirSync(output,{recursive:true});
 const results=[], failures=[];
 try {
- for(const width of [320,375,390,430,540,1280,1440]){
+ for(const width of widths){
   const mobile=width<=540;
   const context=await browser.newContext({viewport:{width,height:900},locale:'ko-KR',timezoneId:'Asia/Seoul',hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
   const page=await context.newPage();
@@ -437,4 +439,4 @@ try {
  }
 }finally{await browser.close();writeFileSync(output+'/results.json',JSON.stringify({scope:'ISOLATED_FIXTURE',results,failures},null,2)+'\n');}
 assert.deepEqual(failures,[]);
-assert.equal(results.length,7);
+assert.equal(results.length,widths.length);
