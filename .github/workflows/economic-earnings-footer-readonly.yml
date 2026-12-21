@@ -32,12 +32,6 @@ jobs:
           node-version: '24'
       - name: Install isolated test-only Playwright
         run: bash scripts/ci-browser-tools.sh viewport
-      - name: Install Korean fonts for browser screenshots
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y fonts-noto-cjk
-          fc-cache -f
-          fc-list :lang=ko | head -n 5
       - name: Install Chromium
         run: |
           cli="$ZGMINI_BROWSER_TOOLS_DIR/node_modules/playwright/cli.js"
@@ -78,12 +72,16 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:5173/ -o /dev/null
-          node tests/dashboard-mobile-density-browser-r1.mjs
+          ZG_VIEWPORT_MODE=mobile node tests/dashboard-mobile-density-browser-r1.mjs
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk
+          fc-cache -f
+          ZG_VIEWPORT_MODE=desktop node tests/dashboard-mobile-density-browser-r1.mjs
       - name: Upload dashboard density evidence
         if: always() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: dashboard-mobile-density
-          path: artifacts/dashboard-mobile-density/
+          path: artifacts/dashboard-mobile-density-*/
           retention-days: 7
           if-no-files-found: error
