@@ -13,3 +13,30 @@ test('workflow keeps render job read-only, receipt jobs pinned and issue identit
 
 test('rejects other modes and arbitrary URL',()=>{for(const inputs of [{mode:'current-point'},{mode:'full',url:'https://example.com'}]){const p=base();const b=JSON.parse(p.issue.body);b.inputs=inputs;p.issue.body=JSON.stringify(b);assert.equal(parseRequest(p),null);}});
 test('API and UI fail closed independently',async()=>{const {inspect,verifyRow,targets}=await import('./calendar-production-readonly-r1.mjs');const events=Object.keys(targets).map(id=>({id,date:'2026-12-22',source:'nyfed',releaseAt:'2026-12-22T15:00:00Z'}));const body=()=>JSON.stringify({events});assert.equal(inspect(200,body()).length,2);assert.throws(()=>inspect(503,body()));assert.throws(()=>inspect(200,'bad'));assert.throws(()=>inspect(200,JSON.stringify({events:[]})));assert.throws(()=>inspect(200,JSON.stringify({events:[...events,events[0]]})));assert.throws(()=>inspect(200,JSON.stringify({events:events.map(e=>({...e,source:'other'}))})));assert.throws(()=>inspect(200,JSON.stringify({events:events.map(e=>({...e,releaseAt:'2026-12-22T16:00:00Z'}))})));const row={count:1,visible:true,datetime:events[0].releaseAt,time:'00:00',date:'12.23'};verifyRow(row,events[0]);for(const patch of [{count:0},{visible:false},{time:'01:00'},{date:'12.22'},{datetime:'bad'}])assert.throws(()=>verifyRow({...row,...patch},events[0]));});
+
+test('independent target counts preserve other target and actual dates',async()=>{
+ const {inspectIndependent}=await import('./calendar-production-readonly-r1.mjs');
+ const good={id:'richmond-manufacturing',date:'2026-12-22',source:'nyfed',releaseAt:'2026-12-22T15:00:00Z'};
+ const other={...good,id:'cb-consumer-confidence',date:'2026-12-23'};
+ const rows=inspectIndependent(200,JSON.stringify({events:[good,other]}));
+ assert.equal(rows[0].pass,false);assert.equal(rows[0].count,0);assert.deepEqual(rows[0].dates,['2026-12-23']);
+ assert.equal(rows[1].pass,true);assert.equal(rows[1].count,1);
+ const reversed=inspectIndependent(200,JSON.stringify({events:[{...good,id:other.id}]}));
+ assert.equal(reversed[0].pass,true);assert.equal(reversed[1].pass,false);
+});
+test('intro dismissal uses normal controls and verifies hidden state',async()=>{
+ const {dismissIntro}=await import('./calendar-production-readonly-r1.mjs');
+ for(const count of [0,1]){
+  const calls=[];
+  const dialog={isVisible:async()=>true,getByRole:()=>({count:async()=>count,click:async()=>calls.push('click')}),waitFor:async o=>{assert.equal(o.state,'hidden');calls.push('hidden');}};
+  await dismissIntro({locator:()=>dialog,keyboard:{press:async k=>calls.push(k)}});
+  assert.deepEqual(calls,[count?'click':'Escape','hidden']);
+ }
+ await dismissIntro({locator:()=>({isVisible:async()=>false})});
+});
+test('hosted workflow installs and checks Korean fonts before Chromium',()=>{
+ const s=fs.readFileSync('.github/workflows/calendar-production-readonly.yml','utf8');
+ assert.match(s,/apt-get install -y fonts-noto-cjk/);
+ assert.match(s,/fc-list :lang=ko/);
+ assert.ok(s.indexOf('Install and verify Korean fonts')<s.indexOf('Install Chromium for public read-only checks'));
+});
