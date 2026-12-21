@@ -60,7 +60,7 @@ try {
    const deltaGeometry=await usaBadgeCard.evaluate(e=>{
     const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,height:r.height,width:r.width}};
     const b=e.querySelector('.usa-score-delta'),row=b.parentElement,score=row.querySelector('.cnn-score-value'),chart=e.querySelector('.fg-chart-slot'),slot=e.querySelector('.fg-score-slot');
-    const before=rect(e);const result={badge:rect(b),score:rect(score),row:rect(row),slot:rect(slot),chart:rect(chart),card:before,color:getComputedStyle(b).color};
+    const before=rect(e);const result={badge:rect(b),score:rect(score),row:rect(row),slot:rect(slot),chart:rect(chart),card:before,color:getComputedStyle(b).color,arrowColor:getComputedStyle(b.querySelector('.delta-arrow')).color};
     b.style.display='none';result.withoutBadgeHeight=rect(e).height;b.style.removeProperty('display');return result;
    });
    console.log('USA_DELTA_GEOMETRY',width,JSON.stringify(deltaGeometry));
@@ -69,6 +69,7 @@ try {
    assert(deltaGeometry.badge.x>=deltaGeometry.card.x&&deltaGeometry.badge.bottom<=deltaGeometry.card.bottom,'badge inside card');
    assert(Math.abs(deltaGeometry.card.height-deltaGeometry.withoutBadgeHeight)<=1,'badge preserves card height');
    assert.equal(deltaGeometry.color,'rgb(52, 211, 153)');
+   assert.equal(deltaGeometry.arrowColor,deltaGeometry.color,'arrow inherits badge color in fear state');
    await usaBadgeCard.screenshot({path:output+'/'+width+'-usa-delta.png'});
    if(width===390){
     const refresh=async(previous,expected,direction)=>{
@@ -76,6 +77,11 @@ try {
      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
      if(expected===null){await badge.waitFor({state:'detached'});return;}
      await page.waitForFunction(({expected,direction})=>{const e=document.querySelector('.usa-target-card .usa-score-delta');return e?.textContent===expected&&e.classList.contains(direction);},{expected,direction});
+     await page.waitForFunction(()=>{const e=document.querySelector('.usa-target-card .usa-score-delta');return e&&getComputedStyle(e).color===getComputedStyle(e.querySelector('.delta-arrow')).color;});
+     const colors=await badge.evaluate(e=>({badge:getComputedStyle(e).color,arrow:getComputedStyle(e.querySelector('.delta-arrow')).color}));
+     assert.equal(colors.badge,{up:'rgb(52, 211, 153)',down:'rgb(248, 113, 113)',flat:'rgb(148, 163, 184)'}[direction]);
+     assert.equal(colors.arrow,colors.badge);
+     console.log('USA_DELTA_ARROW_COLOR',direction,JSON.stringify(colors));
     };
     await refresh(41.5,'-1.5▼','down');
     assert.equal(await badge.evaluate(e=>e.classList.contains('is-updated')),true);
