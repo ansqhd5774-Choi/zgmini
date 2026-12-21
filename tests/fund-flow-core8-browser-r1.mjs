@@ -19,6 +19,10 @@ try{
    assert.equal(res?.status(),200);
    const panel=page.getByTestId('fund-flow-core8');
    await panel.waitFor({state:'visible'});
+   const intro=page.locator('#zg-about-intro-dialog');
+   if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
+   await intro.waitFor({state:'hidden'});
+   await panel.screenshot({path:dir+'/panel-'+width+'.png'});
    assert.equal(await panel.locator('.core8-row').count(),8);
    assert.equal(await panel.getByText('표본 부족',{exact:true}).count(),1);
    const m=await panel.evaluate(e=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth,wrap:getComputedStyle(e).wordBreak,columns:getComputedStyle(e.querySelector('.core8-grid')).gridTemplateColumns.split(' ').length,clipped:[...e.querySelectorAll('.core8-row,dd')].some(n=>n.scrollWidth>n.clientWidth+1)}));
