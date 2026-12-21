@@ -1145,3 +1145,9 @@
 .zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>span{font-size:34px;font-weight:800;color:#f5f8fa;margin:0;line-height:36px}
 .zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>small{font-size:20px;font-weight:700;color:#94a3b8;margin:0;line-height:36px}
 }
+
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot{width:max-content;min-width:60%;max-width:calc(100% - 150px)}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]{container-type:normal;min-width:max-content}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]>span[aria-hidden="true"]{min-width:1px}
+}
