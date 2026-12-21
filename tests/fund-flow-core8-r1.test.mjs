@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {netLiquidityUsdB,percentile,freshness,buildCore8,readCore8FredSeries} from '../lib/market-score/fund-flow-core8-r1.mjs';
+test('units and missing',()=>{assert.equal(netLiquidityUsdB(7000000,800000,200),6000);assert.equal(netLiquidityUsdB(null,0,0),null)});
+test('midrank and minimum',()=>{assert.equal(percentile(1,Array(52).fill(1),'weekly'),50);assert.equal(percentile(1,Array(51).fill(1),'weekly'),null);assert.equal(percentile(2,Array(250).fill(1),'daily',{reverse:true}),0)});
+test('freshness boundaries',()=>{assert.deepEqual(freshness('2026-12-01','2026-12-15','weekly'),{is_stale:false,factor:1});assert.equal(freshness('2026-12-01','2026-12-16','weekly').factor,.5);assert.equal(freshness('2026-11-01','2026-12-01','weekly').factor,0);assert.equal(freshness('2026-12-18','2026-12-22','daily').factor,1)});
+test('schema, missing and normalized weights',()=>{const row={raw_value:0,frequency:'weekly',samples:Array(52).fill(0),observation_date:'2026-12-16'};const out=buildCore8({C1_NET_LIQ:row},{asOf:'2026-12-22',mode:'phase1'});assert.equal(out.score,50);assert.equal(out.rows.C1_NET_LIQ.weight_effective,1);assert.equal(out.rows.C1_NET_LIQ.previous_raw,null);assert.equal(Object.keys(out.rows.C1_NET_LIQ).length,12);assert.equal(out.rows.C2_RETAIL_MMF.data_status,'MISSING');assert.equal(buildCore8({}, {asOf:'2026-12-22',mode:'core'}).score,null)});
+test('stored macro only; absent WALCL not fabricated',async()=>{let calls=0;const out=await readCore8FredSeries({readInput:async key=>{calls++;assert.equal(key,'macro');return {body:{series:{WTREGEN:[{value:1}]}}}}});assert.equal(calls,1);assert.deepEqual(out.WALCL,[]);assert.equal(out.WTREGEN.length,1)});
