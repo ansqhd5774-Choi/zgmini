@@ -422,8 +422,8 @@ try {
    assert(bounds.gauge.right<=bounds.chart.left+1,'gauge/chart overlap');
    assert(bounds.gauge.bottom<=bounds.controls.top+1,'controls below gauge');
    assert(bounds.controls.right<=bounds.chart.left+1,'controls left of chart');
-   if(!mobile){const risk=await page.getByTestId('risk-panel').boundingBox();assert(risk&&Math.abs(risk.height-bounds.panel.height)<=1,'equal panel heights');assert(bounds.panel.height<=150,'compact desktop panel');}
-   assert(bounds.gauge.width<=(mobile?100:108)+1,'gauge width');
+   if(!mobile){const risk=await page.getByTestId('risk-panel').boundingBox();assert(risk&&Math.abs(risk.height-bounds.panel.height)<=1,'equal panel heights');assert(bounds.panel.height<=138,'compact desktop panel');}
+   assert(bounds.gauge.width<=94+1,'gauge width');
    for(const id of ['usa','korea','sp500','kospi']){
     const button=controls.locator('[data-series="'+id+'"]');
     assert.equal(await button.getAttribute('aria-pressed'),'false');
