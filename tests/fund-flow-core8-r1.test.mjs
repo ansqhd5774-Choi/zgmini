@@ -76,3 +76,18 @@ test('saved Writer candidate integrates weekly inputs without funding data',asyn
  assert.equal(out.rows.C3_BANK_DEPOSITS.weight_effective,.5);
  assert.equal(out.rows.C8_SHORT_FUNDING.weight_effective,0);
 });
+
+test('saved SEC C5 retains ratio raw data without unapproved score or C4 dollar substitution',async()=>{
+ const rows=[{observationDate:'2026-10-31',allNetRatio:1,indexNetRatio:2,nonIndexNetRatio:-1,allOutflowRatio:3},{observationDate:'2026-11-30',allNetRatio:2,indexNetRatio:3,nonIndexNetRatio:-1,allOutflowRatio:4}];
+ const summary={status:'READY_CURRENT_VINTAGE_RAW',unit:'PERCENT_OF_LAGGED_NET_ASSETS',sourceUrl:'https://www.sec.gov/',sourceReleaseDate:'2026-12-10'};
+ const store={readInput:async key=>key==='fundFlows'?{body:{external:{registeredFundFlowRows:rows},providerSummary:{secFundFlows:summary}}}:null};
+ const result=await readSavedCore8Score(store,{asOf:'2026-12-16',mode:'phase1'});
+ const c5=result.rows.C5_INDEX_NONINDEX_OUTFLOW;
+ assert.equal(c5.raw_value,2);
+ assert.equal(c5.previous_raw,1);
+ assert.equal(c5.unit,'PERCENT_OF_LAGGED_NET_ASSETS');
+ assert.equal(c5.data_status,'RAW_PRESENT');
+ assert.equal(c5.score,null);
+ assert.equal(c5.weight_effective,0);
+ assert.equal(result.rows.C4_FUND_NET_FLOW.data_status,'MISSING');
+});
