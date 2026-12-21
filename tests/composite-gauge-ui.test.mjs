@@ -12,10 +12,10 @@ test('gauge and independent comparison controls retain UI-only contract',()=>{
  assert.match(chart,/setSelected/);
  assert.match(chart,/<AreaChart data=\{scaled\.points\}/);
  assert.doesNotMatch(chart,/useStoredIndex|useKoreaFunds|fetch\(/);
- assert.match(chart,/ticks=\{\[0,35,50,75,100\]\}/);
+ assert.match(chart,/ticks=\{\[0,25,50,75,100\]\}/);
  assert.match(css,/zg-composite-overlay-controls/);
- assert.match(css,/max-width:94px/);
- assert.match(css,/max-width:94px/);
+ assert.match(css,/grid-template-columns:auto max-content minmax\(0,1fr\)/);
+ assert.match(css,/grid-template-columns:auto max-content minmax\(0,1fr\)/);
  assert.match(chart,/zg-composite-button-pair/);
  assert.doesNotMatch(css,/height:224px!important/);
 });
