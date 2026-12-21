@@ -175,7 +175,7 @@ export default function MarketCalendar(){
  const stripRef=useRef<HTMLDivElement>(null);
 
  useEffect(()=>{
-  const now=new Date();const key=kstDay(now);setToday(key);setSelected(key);setNowMs(now.getTime());
+  const initialTimer=window.setTimeout(()=>{const now=new Date();const key=kstDay(now);setToday(key);setSelected(key);setNowMs(now.getTime());},0);
   const timer=window.setInterval(()=>{const current=new Date();setNowMs(current.getTime());setToday(kstDay(current));},30000);
   const controller=new AbortController();
   fetch('/api/release-calendar',{signal:controller.signal,cache:'no-store'}).then(async res=>{
@@ -184,7 +184,7 @@ export default function MarketCalendar(){
   }).then(data=>{if(!controller.signal.aborted){setFeed(data);setLoadState('ready');}}).catch(()=>{
    if(!controller.signal.aborted)setLoadState('error');
   });
-  return()=>{window.clearInterval(timer);controller.abort();};
+  return()=>{window.clearTimeout(initialTimer);window.clearInterval(timer);controller.abort();};
  },[]);
 
  useEffect(()=>{
