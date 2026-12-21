@@ -29,15 +29,19 @@ jobs:
           from pathlib import Path
           p=Path('tests/dashboard-mobile-density-browser-r1.mjs')
           s=p.read_text()
-          a='   const chart=page.locator(\'.zg-r55-summary-mini-chart\').first();'
+          a="   const heading=page.locator('.zg-country-section>.zg-section-heading');"
           assert a in s
-          s=s.replace(a,'''   const baseline=await page.getByTestId('composite-panel').boundingBox();
+          start=s.index(a)
+          end=s.index('   assert.deepEqual(errors,[]);',start)
+          s=s[:start]+'''   const panel=page.getByTestId('composite-panel');
+             await panel.locator('svg.recharts-surface .recharts-area-curve').waitFor({state:'attached',timeout:30000});
+             await page.evaluate(()=>document.fonts.ready);
+             const baseline=await panel.boundingBox();
              const riskBaseline=await page.getByTestId('risk-panel').boundingBox();
+             assert(baseline&&riskBaseline);
              console.log('BASELINE_PANEL',width,JSON.stringify({summary:baseline,risk:riskBaseline}));
-             await page.getByTestId('composite-panel').screenshot({path:output+'/'+width+'-baseline.png'});
-             await context.close();
-             continue;
-          '''+a)
+             await panel.screenshot({path:output+'/'+width+'-baseline.png'});
+          '''+s[end:]
           p.write_text(s)
           PY
           npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > "$RUNNER_TEMP/dashboard-dev.log" 2>&1 &
@@ -56,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 16bfc6c8b85df24939694669f97da18bbb3c9ca9
+          ref: 2cb5513d2d495fa6811a1465516b3093d70c9ccc
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
