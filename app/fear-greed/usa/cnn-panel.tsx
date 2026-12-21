@@ -536,11 +536,11 @@ function EtfMarketView({payload,period,onPeriodChange,selector,showBreadth,compa
     titleLink={false}
     header={{flag:"/flags/us.svg",eyebrow:`${marketTitle} FEAR & GREED INDEX`,title:"미국 시장",description:marketTitle,
       dateLabel:"데이터 기준일",date:dateLabel(payload.observationDate),source:"ZGMINI · MarketParquet"}}
-    score={{value:payload.score.toFixed(1),state:stage,caption:"",variant:"hero",dayDelta,periodDelta,
+    score={{arrowId:"usa",value:payload.score.toFixed(1),state:stage,caption:"",variant:"hero",dayDelta,periodDelta,
       periodLabel:periodComparisonLabels[period],metaDate:dateLabel(payload.observationDate),comparisonAriaLabel:`${marketName} 공포탐욕 변화량`}}
     period={<MarketPeriodControls<UsaPeriod> activeKey={period} onChange={value=>{if(value!=="1D")onPeriodChange(value);}} ariaLabel={`${marketName} 지수 기간 선택`} includeOneDay disableOneDay/>}
     chart={<div style={{display:"flex",flexDirection:"column",height:"100%",minHeight:0,width:"100%"}}>
-      {selector}
+      <div className="fg-us-selector-slot">{selector}</div>
       <div style={{flex:1,minHeight:0,width:"100%"}}>
         {comparisonChart??<MarketFearGreedChart
           showExtrema
@@ -897,7 +897,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   const overlay=comparison&&!unifiedComparison?<Suspense fallback={<div className="cnn-history-chart-hitbox"/>}><SectorSentimentChart data={overlayRows} series={comparisonSeries} embeddedDays={getMarketPeriodConfig(dailyPeriod).days} calendarTimeAxis={calendarComparison?.timeAxis} calendarRetentionBySeries={calendarComparison?.retentionBySeries} onInspectPoint={onInspectPoint}/></Suspense>:null;
   const etfPayload=activeMarket==="nasdaq"&&nasdaqReady?nasdaqPayload:activeMarket==="dow"&&dowReady?dowPayload:activeMarket==="russell"&&russellReady?russellPayload:null;
   // Stable gauge: USA when selected; otherwise Nasdaq, Dow, then Russell.
-  if(etfPayload)return <EtfMarketView payload={etfPayload} period={dailyPeriod} onPeriodChange={changePeriod} selector={selector} showBreadth={showBreadth} comparisonChart={overlay} onInspectPoint={onInspectPoint}/>;
+  if(etfPayload)return <EtfMarketView payload={etfPayload} period={dailyPeriod} onPeriodChange={changePeriod} selector=<div className="fg-us-selector-slot">{selector}</div> showBreadth={showBreadth} comparisonChart={overlay} onInspectPoint={onInspectPoint}/>;
 
   return <>
     <FearGreedCardShell
@@ -960,7 +960,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
       />}
       chart={<div style={{display:"flex",flexDirection:"column",height:"100%",minHeight:0,width:"100%"}}>
         {/* Reuse the original 18px status row. Never stack a second row above the chart. */}
-        {selector??<small role="status" style={{display:"block",height:18,lineHeight:"18px",flexShrink:0,whiteSpace:"nowrap"}}>{chartStatus}</small>}
+        <div className="fg-us-selector-slot">{selector??<small role="status" style={{display:"block",height:18,lineHeight:"18px",flexShrink:0,whiteSpace:"nowrap"}}>{chartStatus}</small>}</div>
         <div style={{flex:1,minHeight:0,width:"100%"}} data-cnn-intraday-mode={minuteMode?1:"period"} data-cnn-bucket-count={minuteHistory?.buckets.length} data-cnn-period-point-count={periodChart?.length}>
         {comparison&&!unifiedComparison?overlay:!archived?<div className="cnn-chart-empty" role="status"
           data-cnn-archive-state={archiveDelayedPeriod===selectedPeriod?'delayed':'loading'}>

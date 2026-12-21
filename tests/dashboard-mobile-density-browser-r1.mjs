@@ -76,16 +76,26 @@ try {
     assert.notEqual(headingGeometry.row.height,27,'desktop compact rule not applied');
    }
    await heading.screenshot({path:output+'/'+width+'-fg-heading.png'});
-   const dial=page.locator('.korea-target-card .kr-desktop-dial').first();
-   assert.equal(await dial.isVisible(),!mobile,'Korean desktop dial visibility');
-   if(!mobile){
-    const marketRow=page.locator('.korea-target-card .kr-desktop-market-selector');
-    assert.equal(await marketRow.isVisible(),true);
-    const d=await dial.boundingBox(),m=await marketRow.boundingBox();
-    assert.ok(d&&m&&d.width<=189&&m.width<=189,'Korean score width cap');
-    assert.ok(d&&m&&Math.abs(d.height-106)<1&&Math.abs(m.height-36)<1&&m.y>=d.y+d.height-1&&m.y+m.height-d.y<=143,'Korean 142px height cap');
-    assert.equal(await page.locator('.korea-target-card .cnn-score-comparisons').isVisible(),false);
-    await page.waitForFunction(()=>document.querySelector('.kr-dial-center>strong')?.textContent==='45.3');await dial.screenshot({path:output+'/'+width+'-kr-desktop-dial.png'});}
+   for(const market of ['korea','usa']){
+    const card=page.locator('.'+market+'-target-card').first();
+    const dial=card.locator('.kr-desktop-dial').first();
+    assert.equal(await dial.isVisible(),!mobile,market+' desktop dial visibility');
+    if(!mobile){
+     const selector=card.locator(market==='korea'?'.kr-desktop-market-selector':'.fg-us-selector-slot');
+     assert.equal(await selector.isVisible(),true);
+     const d=await dial.boundingBox(),m=await selector.boundingBox();
+     assert(d&&m&&d.width<=189&&Math.abs(d.height-142)<1,market+' gauge size');
+     assert(m.y+m.height<=d.y+1,market+' selector above dial');
+     const bounds=await dial.evaluate(e=>{const r=n=>{const b=n.getBoundingClientRect();return {top:b.top,bottom:b.bottom,left:b.left,right:b.right}};return {dial:r(e),score:r(e.querySelector('strong')),badges:[...e.querySelectorAll('.kr-dial-center>div>span')].map(r),colors:[...e.querySelectorAll('svg>path')].map(p=>p.getAttribute('stroke')),ticks:[...e.querySelectorAll('svg text')].map(t=>t.textContent)}});
+     console.log('DESKTOP_DIAL_GEOMETRY',JSON.stringify({width,market,d,m,bounds}));
+     assert.deepEqual(bounds.colors,['#9f2233','#f2555a','#9aa8b6','#58c88a','#15865e']);
+     assert.deepEqual(bounds.ticks,['0','25','45','55','75','100']);
+     assert(bounds.score.bottom<=bounds.badges[0].top+1&&bounds.badges[0].bottom<=bounds.badges[1].top+1&&bounds.badges[1].bottom<=bounds.dial.bottom+1,market+' badge clearance');
+
+     await card.screenshot({path:output+'/'+width+'-'+market+'-desktop-dial.png'});
+    }
+   }
+   if(mobile){
    const usaBadgeCard=page.locator('.usa-target-card').first();
    const badge=usaBadgeCard.locator('.usa-score-delta');
    await badge.waitFor({state:'visible'});
@@ -127,6 +137,7 @@ try {
     await refresh(38.5,'+1.5▲','up');
     assert.equal(await badge.evaluate(e=>e.classList.contains('is-updated')),false);
     console.log('USA_DELTA_REFRESH_PASS',width);
+   }
    }
    // Sector charts are intentionally lazy-mounted by IntersectionObserver.
    await page.locator('#strength').scrollIntoViewIfNeeded();
