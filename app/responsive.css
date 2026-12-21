@@ -1209,3 +1209,8 @@
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-shell[data-expanded] .zg-r55-card{grid-template-columns:minmax(0,34%) minmax(0,14%) minmax(0,34%) minmax(0,18%)}
  .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel) .zg-r55-mobile-ticks{left:calc(6px + (100% - 12px)*.48)}
 }
+
+/* Reserve 18px more header space at the narrowest viewport. */
+@media(max-width:359px){
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell{--zg-ui-period-width:25px}
+}
