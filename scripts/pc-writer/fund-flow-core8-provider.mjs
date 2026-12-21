@@ -15,7 +15,7 @@ export function assertCore8Url(value){
  }else if(u.hostname==='api.stlouisfed.org'){
   if(u.pathname!=='/fred/series/observations'||!NEW_FRED_IDS.includes(u.searchParams.get('series_id')))throw Error('CORE8_FRED_PATH_DENIED');
  }else if(u.hostname==='www.sec.gov'||u.hostname==='sec.gov'){
-  if(!/^\/files\/\d{4}-\d{2}\/Flows_\d{2}-\d{2}-\d{4}\.json$/.test(u.pathname)||u.search||u.hash)throw Error('CORE8_SEC_PATH_DENIED');
+  if(u.pathname!=='/data-research/statistics-data-visualizations/registered-fund-statistics/registered-funds-flows'&&!/^\/files\/\d{4}-\d{2}\/Flows_\d{2}-\d{2}-\d{4}\.json$/.test(u.pathname)||u.search||u.hash)throw Error('CORE8_SEC_PATH_DENIED');
  }else throw Error('CORE8_URL_DENIED');
  return u.href;
 }
@@ -77,6 +77,13 @@ export async function collectCore8SecUsd({store,quotaFetch,sourceUrl,env,now=Dat
  const {secRequestIdentity}=await import('../../lib/market-score/sec-request-identity.mjs');
  const {releaseDateFromSecFlowsUrl}=await import('../../lib/market-score/sec-fund-flow-r1-provider.mjs');
  const {parseSecCore8Usd}=await import('../../lib/market-score/fund-flow-core8-parsers.mjs');
+ const {resolveSecFundFlowsJsonUrl,SEC_REGISTERED_FUND_FLOWS_PAGE}=await import('../../lib/market-score/sec-fund-flow-r1-provider.mjs');
+ if(!sourceUrl||!/\/Flows_\d{2}-\d{2}-\d{4}\.json$/.test(sourceUrl)){
+  const page=await quotaFetch(assertCore8Url(SEC_REGISTERED_FUND_FLOWS_PAGE),{redirect:'error',headers:{accept:'text/html','user-agent':secRequestIdentity(env?.SEC_CONTACT_EMAIL).userAgent},signal:AbortSignal.timeout(20000)});
+  if(!page.ok)throw Error('CORE8_SEC_PAGE_HTTP_'+page.status);
+  sourceUrl=resolveSecFundFlowsJsonUrl(await page.text());
+  if(!sourceUrl)throw Error('CORE8_SEC_JSON_LINK');
+ }
  const url=assertCore8Url(sourceUrl);
  const releaseDate=releaseDateFromSecFlowsUrl(url);
  const asOf=new Date(now).toISOString().slice(0,10);
