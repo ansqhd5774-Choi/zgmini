@@ -129,18 +129,21 @@ try {
       const curve=hitbox?.querySelector('path.recharts-area-curve'),visiblePath=curve?{length:curve.getTotalLength(),stroke:getComputedStyle(curve).stroke,bounds:rect(curve)}:null;
       const rendererStyle=getComputedStyle(renderer);
       const render={renderer:rect(renderer),hitbox:hitbox?rect(hitbox):null,surface,visiblePath,clipPath:rendererStyle.clipPath,opacity:rendererStyle.opacity,animation:rendererStyle.animationName};
-      return {selector:rect(selector),chart:rect(chart),plot,render,centerTop:getComputedStyle(center).top,gap:getComputedStyle(center.querySelector('div')).gap,badges:[...center.querySelectorAll('div>span')].map(n=>({height:rect(n).height,padding:getComputedStyle(n).padding})),tabs:tabs.map(n=>{const t=getComputedStyle(n.querySelector('.fg-desktop-toggle')??n,n.querySelector('.fg-desktop-toggle')?null:'::after');return {box:rect(n),font:getComputedStyle(n).fontSize,line:getComputedStyle(n).lineHeight,toggle:[t.width,t.height]}})};
+      return {selector:rect(selector),chart:rect(chart),plot,render,centerTop:getComputedStyle(center).top,gap:getComputedStyle(center.querySelector('div')).gap,badges:[...center.querySelectorAll('div>span')].map(n=>({height:rect(n).height,padding:getComputedStyle(n).padding})),tabs:tabs.map(n=>{const t=getComputedStyle(n.querySelector('.fg-desktop-toggle')??n,n.querySelector('.fg-desktop-toggle')?null:'::after');return {box:rect(n),font:getComputedStyle(n).fontSize,line:getComputedStyle(n).lineHeight,toggle:[t.width,t.height],knobPaint:t.backgroundImage}})};
      });
      console.log('APPROVED_SIX_GEOMETRY',width,market,JSON.stringify(approved));
      assert.equal(approved.centerTop,'46px');assert.equal(approved.gap,'5px');
      for(const badge of approved.badges){assert.equal(badge.height,20);assert.equal(badge.padding,'3px 6px');}
+     const frame=await card.boundingBox();
+     assert(frame&&Math.abs(frame.width-(width===1280?603:683))<=1&&Math.abs(frame.height-273)<=1,market+' baseline card dimensions');
+     assert(Math.abs(approved.chart.bottom-bounds.dial.bottom)<=1,market+' chart bottom unchanged');
      assert(approved.selector.bottom<=approved.chart.top+1,market+' selector/chart separation');
      assert(approved.plot&&approved.plot.width>0,market+' actual plot bounds');
      assert(approved.render.surface&&approved.render.surface.height>=50,market+' chart SVG visible height');
      assert(approved.render.visiblePath&&approved.render.visiblePath.length>20&&approved.render.visiblePath.bounds.height>1,market+' chart curve painted');
      assert(Math.abs(approved.tabs.at(-1).box.right-approved.plot.right)<=1,market+' last toggle plot alignment');
      if(market==='korea')assert(Math.abs(approved.tabs[0].box.left-approved.plot.left)<=1,'KOSPI plot alignment');
-     for(const tab of approved.tabs){assert.equal(tab.font,'12px');assert.equal(tab.line,'16px');assert.deepEqual(tab.toggle,['24px','14px']);}
+     for(const tab of approved.tabs){assert.equal(tab.font,'12px');assert.equal(tab.line,'16px');assert.deepEqual(tab.toggle,['24px','14px']);assert(/5px.*5\\.5px/.test(tab.knobPaint),market+' 10px painted knob');}
      await card.screenshot({path:output+'/'+width+'-'+market+'-desktop-dial.png'});
     }
    }
