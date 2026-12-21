@@ -34,6 +34,7 @@ import {EconomicFavoriteButton} from "./economic-favorite-button";
 import InflationCandidate7Inputs from "./inflation-candidate-7-inputs";
 import {buildResearchInputRows,researchObservationPeriod} from "../../lib/inflation-research-table-rows.mjs";
 import {inflationResearchReleaseInfo} from "../../lib/inflation-research-release-calendar.mjs";
+import {creditMacroTableRows} from "../../lib/credit-macro-table-rows.mjs";
 
 type Point={date?:string;label?:string;score?:number|null;value?:number|null;breakBefore?:boolean};
 type Indicator={
@@ -168,6 +169,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const {payload:researchPayload,loading:researchLoading,error:researchError}=useStoredIndex<ResearchSnapshot>("/api/inflation-causal-inputs",null,id==="inflation");
  const {payload:releaseCalendar}=useStoredIndex<ReleaseCalendar>("/api/release-calendar",null,id==="inflation");
  const {payload:employmentData,loading:employmentLoading,error:employmentError}=useStoredIndex<EmploymentR6Display>("/api/employment-r6/observations",null,id==="employment");
+ const {payload:creditMacroData,error:creditMacroError}=useStoredIndex<unknown>("/api/credit-macro-stress/",null,id==="credit");
  const domain=payload?.domains?.find(item=>item.id===id);
  const liquidityDiagnostic=payload?.diagnostics8?.liquidityCrisisDefense;
  const calendarDay=useChartCalendarDay();
@@ -257,7 +259,7 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
   const release=inflationResearchReleaseInfo(item.id?.replace(/^research-/,"")??"",releaseCalendar,easternToday);
    return {...item,nextReleaseDate:release.nextReleaseDate,releaseNotice:release.text,releaseShortNotice:release.shortText,releaseSourceUrl:release.sourceUrl};
  }):[];
- const displayObservations=id==="inflation"?researchRows:id==="employment"?employmentListRows(employmentData?.indicators??[]):observations;
+ const displayObservations:Indicator[]=id==="inflation"?researchRows:id==="employment"?employmentListRows(employmentData?.indicators??[]):id==="credit"?[...observations,...creditMacroTableRows(creditMacroData)]:observations;
  const researchReady=researchRows.filter(x=>x.status==="READY").length;
  const scored=storedObservations.filter(item=>item.status==="READY"&&validScore(item.score));
  const ranked=[...scored].sort((a,b)=>(b.score??0)-(a.score??0));
@@ -309,8 +311,8 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
    <div className="economic-reading-strips"><span><b>점수 읽기</b>{config.reading}</span><span><b>시장과의 관계</b>{config.impact}</span></div>
   </section>
   <section className="inflation-indicator-section inflation-r2-indicators economic-indicators" aria-labelledby={"economic-"+id+"-indicators"}>
-   <header><div><p className="cnn-eyebrow">ECONOMIC INDICATORS</p><h2 id={"economic-"+id+"-indicators"}>{id==="inflation"?"물가 관련 지표 (원자료 19개)":<>{config.name} 구성 지표 ({id==="employment"?displayObservations.length:id==="growth"?observations.length+"/24":observations.length}개)</>}</h2></div><p>{id==="employment"?employmentData?`R6 저장 원자료 · 1년 차트 ${employmentData.summary.chartReadyFeatures}/29개 (과거 이력 ${employmentData.summary.chartPartialFeatures}개) · 최근 평가 ${employmentData.summary.recentlyScoredFeatures}/29개. 상단 점수는 별도 저장값입니다.`:employmentLoading?"R6 공개 저장값 확인 중":"R6 공개 저장값 게시 대기 · 수치는 확인된 값만 표시":id==="inflation"?<>연구용 원자료 19개 · 판단은 <b>직전 관측값 대비 참고 방향</b>이며 공식 점수가 아닙니다.</>:<>승인된 저장 지표만 표시합니다. 이전 원자료·공식 다음 발표일·미니차트가 없으면 <b>—</b>로 구분하며 임의로 보완하지 않습니다.</>}{id==="growth"&&observations.length!==24?" 산출요인 24개 중 아직 공개되지 않은 항목이 있습니다.":""}</p></header>
-   {(error||(id==="employment"&&employmentError))&&<p className="economic-data-notice" role="status">최근 데이터 조회가 지연되고 있습니다. 저장 자료는 갱신 확인 후 표시됩니다.</p>}
+   <header><div><p className="cnn-eyebrow">ECONOMIC INDICATORS</p><h2 id={"economic-"+id+"-indicators"}>{id==="inflation"?"물가 관련 지표 (원자료 19개)":<>{config.name} 구성 지표 ({(id==="employment"||id==="credit")?displayObservations.length:id==="growth"?observations.length+"/24":observations.length}개)</>}</h2></div><p>{id==="employment"?employmentData?`R6 저장 원자료 · 1년 차트 ${employmentData.summary.chartReadyFeatures}/29개 (과거 이력 ${employmentData.summary.chartPartialFeatures}개) · 최근 평가 ${employmentData.summary.recentlyScoredFeatures}/29개. 상단 점수는 별도 저장값입니다.`:employmentLoading?"R6 공개 저장값 확인 중":"R6 공개 저장값 게시 대기 · 수치는 확인된 값만 표시":id==="inflation"?<>연구용 원자료 19개 · 판단은 <b>직전 관측값 대비 참고 방향</b>이며 공식 점수가 아닙니다.</>:<>승인된 저장 지표만 표시합니다. 이전 원자료·공식 다음 발표일·미니차트가 없으면 <b>—</b>로 구분하며 임의로 보완하지 않습니다.</>}{id==="growth"&&observations.length!==24?" 산출요인 24개 중 아직 공개되지 않은 항목이 있습니다.":""}</p></header>
+   {(error||(id==="employment"&&employmentError)||(id==="credit"&&creditMacroError))&&<p className="economic-data-notice" role="status">최근 데이터 조회가 지연되고 있습니다. 저장 자료는 갱신 확인 후 표시됩니다.</p>}
    {id==="inflation"&&(researchError||researchLoading)&&<p className="economic-data-notice" role="status">{researchLoading?"연구용 원자료 19개 공개값 확인 중":"연구용 원자료 조회가 지연됩니다. 종합점수는 유지됩니다."}</p>}
    <div className="inflation-table-wrap inflation-r2-table-wrap">
     <table className="inflation-indicator-table inflation-indicator-table-r2 economic-table">
