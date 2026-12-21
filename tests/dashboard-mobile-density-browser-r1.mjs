@@ -22,6 +22,7 @@ try {
   const context=await browser.newContext({viewport:{width,height:900},locale:'ko-KR',timezoneId:'Asia/Seoul',hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
   const page=await context.newPage();
   let activeRotationFixture=rotationFixture;
+  let usaPreviousClose=38.5;
   await page.clock.setFixedTime(new Date('2026-11-23T01:00:00Z'));
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   try {
@@ -37,7 +38,7 @@ try {
     }:url.pathname==='/api/market-score/observations'?{
      status:'READY',version:'COMPOSITE_CALCULATED_SCORES_R1',period:url.searchParams.get('period'),
      availableDays:1,totalObservedPoints:2,sampled:false,timeMeaning:'PC_CALCULATED_AT',points:input
-    }:url.pathname==='/api/fear-greed'?{status:'READY',score:40,previous:{close:38.5},rating:'fear',observedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:35},{date:'2026-11-20',score:40}]}:
+    }:url.pathname==='/api/fear-greed'?{status:'READY',score:40,previous:{close:usaPreviousClose},rating:'fear',observedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:35},{date:'2026-11-20',score:40}]}:
     url.pathname==='/api/fear-greed/observations'?{status:'READY',period:url.searchParams.get('period'),points:[{observedAt:'2026-11-19T20:00:00Z',score:35},{observedAt:'2026-11-20T20:00:00Z',score:40}],checkedPoints:[]}:
     /^\/api\/fear-greed\/(nasdaq|dow|russell)$/.test(url.pathname)?(()=>{const market=url.pathname.split('/').at(-1),revision={nasdaq:'NASDAQ_ETF_FG_R2',dow:'DOW_ETF_FG_R1',russell:'RUSSELL_ETF_FG_R1'}[market],score={nasdaq:46,dow:41,russell:53}[market];return {status:'READY',market,revision,score,observationDate:'2026-11-20',updatedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:score-5},{date:'2026-11-20',score}]};})():
     url.pathname==='/api/session'?{user:null}:
@@ -69,6 +70,22 @@ try {
    assert(Math.abs(deltaGeometry.card.height-deltaGeometry.withoutBadgeHeight)<=1,'badge preserves card height');
    assert.equal(deltaGeometry.color,'rgb(52, 211, 153)');
    await usaBadgeCard.screenshot({path:output+'/'+width+'-usa-delta.png'});
+   if(width===390){
+    const refresh=async(previous,expected,direction)=>{
+     usaPreviousClose=previous;
+     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+     if(expected===null){await badge.waitFor({state:'detached'});return;}
+     await page.waitForFunction(({expected,direction})=>{const e=document.querySelector('.usa-target-card .usa-score-delta');return e?.textContent===expected&&e.classList.contains(direction);},{expected,direction});
+    };
+    await refresh(41.5,'-1.5▼','down');
+    assert.equal(await badge.evaluate(e=>e.classList.contains('is-updated')),true);
+    await page.waitForFunction(()=>!document.querySelector('.usa-target-card .usa-score-delta')?.classList.contains('is-updated'));
+    await refresh(40,'0.0—','flat');
+    await refresh(null,null,null);
+    await refresh(38.5,'+1.5▲','up');
+    assert.equal(await badge.evaluate(e=>e.classList.contains('is-updated')),false);
+    console.log('USA_DELTA_REFRESH_PASS',width);
+   }
    // Sector charts are intentionally lazy-mounted by IntersectionObserver.
    await page.locator('#strength').scrollIntoViewIfNeeded();
    const rotation=page.locator('.zg-sector-rotation-tab').first();
