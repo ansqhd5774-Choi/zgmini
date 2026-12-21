@@ -39,3 +39,18 @@ export function selectStoredSecCore8(parsed){
  observationDate:r.observationDate,allNet:r.allNetRatio,indexNet:r.indexNetRatio,nonIndexNet:r.nonIndexNetRatio,allOutflow:r.allOutflowRatio,unit:parsed.unit,sourceUrl:parsed.sourceUrl??null,releaseDate:parsed.sourceReleaseDate??null
  }));
 }
+
+export async function collectCore8Fred({store,quotaFetch,fredApiKey,now=Date.now()}={}){
+ if(!fredApiKey)return {status:'SKIPPED_FRED_KEY_MISSING'};
+ const {saveCore8FredCandidate,CORE8_BATCH}=await import('./fund-flow-core8-storage.mjs');
+ const prior=await store.readInput(CORE8_BATCH);
+ if(prior&&now-prior.storedAt<7*86400000)return {status:'SKIPPED_RECENT_BATCH'};
+ const payloads={};
+ for(const id of NEW_FRED_IDS){
+  const url=assertCore8Url(FRED+'?'+new URLSearchParams({series_id:id,api_key:fredApiKey,file_type:'json'}));
+  const response=await quotaFetch(url,{redirect:'error',signal:AbortSignal.timeout(20000)});
+  if(!response.ok)throw Error('CORE8_PROVIDER_HTTP_'+response.status);
+  payloads[id]=await response.json();
+ }
+ return saveCore8FredCandidate(store,payloads,now);
+}
