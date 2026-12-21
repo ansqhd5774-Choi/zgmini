@@ -1106,3 +1106,10 @@
 .zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [data-us-market="usa"]{display:none}
 .zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]>span[aria-hidden="true"]:nth-child(3){display:none}
 }
+
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .korea-target-card{position:relative}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-selector{position:absolute;top:8px;right:12px;height:18px;z-index:4}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row{height:18px}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot{top:4px}
+}
