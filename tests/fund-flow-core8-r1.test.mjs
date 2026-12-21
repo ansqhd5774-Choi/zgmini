@@ -42,3 +42,21 @@ test('missing exact baseline keeps raw balance but disables score',()=>{
  assert.equal(out.rows.C1_NET_LIQ.score,null);
  assert.equal(out.rows.C1_NET_LIQ.weight_effective,0);
 });
+
+import {weeklyChanges,deriveWeeklyCore8} from '../lib/market-score/fund-flow-core8-r1.mjs';
+test('C2 C3 exact weekly changes and directions',()=>{
+ const asOf='2026-12-16';
+ const rows=[52,13,4,0].map((weeks,i)=>({observationDate:new Date(Date.parse(asOf)-weeks*7*86400000).toISOString().slice(0,10),value:[100,125,150,200][i]}));
+ const result=deriveWeeklyCore8({WRMFNS:rows,DPSACBW027SBOG:rows},asOf);
+ assert.ok(Math.abs(result.C2_RETAIL_MMF.change4w.at(-1).change-100/3)<1e-9);
+ assert.equal(result.C2_RETAIL_MMF.change52w.at(-1).change,100);
+ assert.ok(Math.abs(result.C3_BANK_DEPOSITS.change13w.at(-1).change-60)<1e-9);
+ assert.equal(result.C2_RETAIL_MMF.reverse,true);
+ assert.equal(result.C3_BANK_DEPOSITS.reverse,false);
+});
+test('weekly changes reject absent zero and future baselines',()=>{
+ const asOf='2026-12-16',latest={observationDate:asOf,value:100};
+ assert.equal(weeklyChanges([latest],{asOf,weeks:4}).at(-1).change,null);
+ assert.equal(weeklyChanges([{observationDate:'2026-11-18',value:0},latest,{observationDate:'2026-12-23',value:200}],{asOf,weeks:4}).at(-1).change,null);
+ assert.throws(()=>weeklyChanges([latest],{asOf,weeks:3}),/CORE8_CHANGE_WINDOW/);
+});
