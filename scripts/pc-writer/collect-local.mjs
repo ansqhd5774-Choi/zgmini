@@ -146,6 +146,14 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
     result=feed.attempted>0||feed.status!=='COMPLETE'?{...feed,lane:'public-feed'}:await runObservedMarket({env,now:Date.now(),fetchImpl:globalThis.fetch,collectors,calculate:async()=>({calculation:'PC_PENDING'})});
    }
   }
+  let core8Funding={status:'SKIPPED_NON_MACRO'};
+  if(lane==='core'&&result.job==='macro'&&result.status==='COMPLETE'){
+   try{
+    const {marketOperationalStore}=await import('../../worker/market-operational-store.mjs');
+    const {collectCore8Funding}=await import('./fund-flow-core8-provider.mjs');
+    core8Funding=await collectCore8Funding({store:marketOperationalStore(core),quotaFetch:globalThis.fetch});
+   }catch{core8Funding={status:'FAILED_PRESERVE_EXISTING'};}
+  }
   let core8Fred={status:'SKIPPED_NON_MACRO'};
   if(lane==='core'&&result.job==='macro'&&result.status==='COMPLETE'){
    try{
@@ -178,6 +186,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   if(secGuardRuntime)report.secGuardRuntime=secGuardRuntime;
   for(const key of ['phase','reason','sourceStatus'])if(typeof result?.[key]==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(result[key]))report[key]=result[key];
   report.core8Fred=core8Fred;
+  report.core8Funding=core8Funding;
   report.releaseCalendar=releaseCalendar;
   report.deltaScreener=deltaScreener;
   if(result.failureDiagnostic)report.failureDiagnostic=result.failureDiagnostic;
