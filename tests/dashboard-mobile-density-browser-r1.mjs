@@ -41,6 +41,7 @@ try {
     }:url.pathname==='/api/fear-greed'?{status:'READY',score:40,previous:{close:usaPreviousClose},rating:'fear',observedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:35},{date:'2026-11-20',score:40}]}:
     url.pathname==='/api/fear-greed/observations'?{status:'READY',period:url.searchParams.get('period'),points:[{observedAt:'2026-11-19T20:00:00Z',score:35},{observedAt:'2026-11-20T20:00:00Z',score:40}],checkedPoints:[]}:
     /^\/api\/fear-greed\/(nasdaq|dow|russell)$/.test(url.pathname)?(()=>{const market=url.pathname.split('/').at(-1),revision={nasdaq:'NASDAQ_ETF_FG_R2',dow:'DOW_ETF_FG_R1',russell:'RUSSELL_ETF_FG_R1'}[market],score={nasdaq:46,dow:41,russell:53}[market];return {status:'READY',market,revision,score,observationDate:'2026-11-20',updatedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:score-5},{date:'2026-11-20',score}]};})():
+    url.pathname==='/api/indicators/korea-funds'?{indicators:[],composite:{id:'korea',name:'한국 시장',status:'READY',methodologyVersion:'kr-fg-cnn-r7-1.0.0',score:45.3,displayScore:45.3,stageCode:'NEUTRAL',stageLabel:'중립',observationDate:'20261123',previousObservationDate:'20261122',changePoints:1.2,history:Array.from({length:30},(_,i)=>({date:new Date(Date.UTC(2026,10,i-6)).toISOString().slice(0,10).replaceAll('-',''),score:i===28?44.1:i===29?45.3:35+i%15})),components:[],sourceAttribution:'UI 테스트 Fixture'}}:
     url.pathname==='/api/session'?{user:null}:
      url.pathname==='/api/market-data'?{status:'fallback',indicators:{},summary:[]}:
      {status:'UNAVAILABLE'};
@@ -75,7 +76,7 @@ try {
    await heading.screenshot({path:output+'/'+width+'-fg-heading.png'});
    const dial=page.locator('.korea-target-card .kr-desktop-dial').first();
    assert.equal(await dial.isVisible(),!mobile,'Korean desktop dial visibility');
-   if(!mobile){await dial.screenshot({path:output+'/'+width+'-kr-desktop-dial.png'});}
+   if(!mobile){await page.waitForFunction(()=>document.querySelector('.kr-dial-center>strong')?.textContent==='45.3');await dial.screenshot({path:output+'/'+width+'-kr-desktop-dial.png'});}
    const usaBadgeCard=page.locator('.usa-target-card').first();
    const badge=usaBadgeCard.locator('.usa-score-delta');
    await badge.waitFor({state:'visible'});
