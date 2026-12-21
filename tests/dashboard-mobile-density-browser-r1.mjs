@@ -422,7 +422,7 @@ try {
    assert(bounds.gauge.right<=bounds.chart.left+1,'gauge/chart overlap');
    assert(bounds.gauge.bottom<=bounds.controls.top+1,'controls below gauge');
    assert(bounds.controls.right<=bounds.chart.left+1,'controls left of chart');
-   if(!mobile){const risk=await page.getByTestId('risk-panel').boundingBox();assert(risk&&Math.abs(risk.height-bounds.panel.height)<=1,'equal panel heights');assert(bounds.panel.height<=138,'compact desktop panel');}
+   if(!mobile){const risk=await page.getByTestId('risk-panel').boundingBox();assert(risk&&Math.abs(risk.height-bounds.panel.height)<=1,'equal panel heights');console.log('DESKTOP_COMPOSITE_BOX',width,JSON.stringify({bounds,risk,styles:await summary.evaluate(e=>[e,e.querySelector('.zg-r55-summary-top'),e.querySelector('.zg-composite-overlay-controls'),document.querySelector('.zg-r55-risk-panel'),document.querySelector('.zg-r55-risk-panel .zg-r55-subscore-grid'),document.querySelector('.zg-r55-risk-panel .zg-r55-subscore')].map(n=>{const s=getComputedStyle(n);return {class:n.className,height:n.getBoundingClientRect().height,padding:s.padding,border:s.borderWidth,rows:s.gridTemplateRows,gap:s.gap,minHeight:s.minHeight,boxSizing:s.boxSizing}}))}));assert(bounds.panel.height<=138,'compact desktop panel');}
    assert(bounds.gauge.width<=94+1,'gauge width');
    for(const id of ['usa','korea','sp500','kospi']){
     const button=controls.locator('[data-series="'+id+'"]');
