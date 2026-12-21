@@ -2,7 +2,6 @@
 import {LiveScoreValue} from '../components/live-score-value';
 import {useDashboardChartStartup} from '../hooks/use-dashboard-chart-startup';
 import {domainObservationDelta} from '../lib/market-score/domain-observation-delta.mjs';
-import {compositeDayDelta,compositePeriodDelta} from '../lib/market-score/composite-day-delta.mjs';
 
 // Cloudflare Git Integration deployment marker: plain-language macro labels R1
 import {lazy,Suspense,memo,startTransition,useEffect,useMemo,useRef,useState,type ReactNode,type CSSProperties} from 'react';
