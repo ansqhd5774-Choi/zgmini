@@ -119,12 +119,15 @@ try {
     await page.evaluate(()=>{window.__dialAnimationNames=[];document.addEventListener('animationstart',e=>{if(e.target.closest('.usa-target-card .kr-dial-delta'))window.__dialAnimationNames.push(e.animationName);});});
     usaPreviousClose=41.5;
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    await page.waitForFunction(()=>window.__dialAnimationNames.length>=2,{},{timeout:10000});
+    await page.waitForFunction(()=>window.__dialAnimationNames.includes('fg-dial-pop')&&window.__dialAnimationNames.includes('fg-dial-down'),{},{timeout:10000});
     await page.waitForFunction(()=>{const e=document.querySelector('.usa-target-card .kr-dial-delta');return e?.textContent.includes('-1.5')&&e.textContent.includes('▼')&&!e.classList.contains('is-updated');});
     console.log('DESKTOP_DIAL_ANIMATION_PASS',width,await page.evaluate(()=>window.__dialAnimationNames));
+    await page.evaluate(()=>{window.__dialAnimationNames=[];});
     usaPreviousClose=38.5;
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    await page.waitForFunction(()=>document.querySelector('.usa-target-card .kr-dial-delta')?.textContent.includes('+1.5'));
+    await page.waitForFunction(()=>window.__dialAnimationNames.includes('fg-dial-pop')&&window.__dialAnimationNames.includes('fg-dial-up'),{},{timeout:10000});
+    await page.waitForFunction(()=>{const e=document.querySelector('.usa-target-card .kr-dial-delta');return e?.textContent.includes('+1.5')&&e.textContent.includes('▲')&&!e.classList.contains('is-updated');});
+    console.log('DESKTOP_DIAL_UP_PASS',width,await page.evaluate(()=>window.__dialAnimationNames));
    }
    if(mobile){
    const usaBadgeCard=page.locator('.usa-target-card').first();
