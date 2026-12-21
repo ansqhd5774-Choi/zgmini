@@ -1173,3 +1173,21 @@
 .zg-dashboard[data-view="dashboard"] .fg-desktop-toggle,.zg-dashboard[data-view="dashboard"] .usa-target-card [data-us-market]::after{width:24px;height:14px;border-radius:8px;background:radial-gradient(circle at 7px 7px,#8296a6 5px,transparent 5.5px),#243b49}
 .zg-dashboard[data-view="dashboard"] .usa-target-card [data-us-market][aria-pressed="true"]::after{background:radial-gradient(circle at 17px 7px,#e5edf4 5px,transparent 5.5px),#15865e}
 }
+
+/* Composite gauge layout */
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{grid-template-columns:minmax(150px,204px) minmax(0,1fr);align-items:center;gap:12px}
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-top{height:auto;min-height:0;aspect-ratio:auto;place-items:center;align-self:center}
+.zg-composite-gauge{position:relative;width:100%;max-width:192px;aspect-ratio:220/190;container-type:inline-size}
+.zg-composite-gauge svg{display:block;width:100%;height:100%}
+.zg-composite-gauge-value{position:absolute;top:55.26%;left:50%;transform:translate(-50%,-50%);color:#f8fafc;white-space:nowrap}
+.zg-composite-gauge-value strong{font-size:clamp(20px,17cqi,34px);line-height:1;font-variant-numeric:tabular-nums;color:inherit}
+.zg-composite-gauge-status{position:absolute;top:69%;left:50%;transform:translateX(-50%);font-size:clamp(9px,7cqi,13px);line-height:1.2;white-space:nowrap;color:#34d399}
+.zg-composite-gauge-status[data-zone="fear"]{color:#60a5fa}.zg-composite-gauge-status[data-zone="overheat"]{color:#f87171}.zg-composite-gauge-status[data-zone="unknown"]{color:#94a3b8}
+.zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-chart .zg-r55-summary-mini-chart{height:224px!important;min-height:224px!important;max-height:224px!important}
+@container marketShell (max-width:760px){
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{grid-template-columns:minmax(92px,32%) minmax(0,1fr);grid-template-rows:auto;gap:6px;padding:8px}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-top{grid-column:1;grid-row:1;height:auto;min-height:0}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-chart{grid-column:2;grid-row:1;height:auto;min-width:0}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-chart .zg-r55-summary-mini-chart{height:120px!important;min-height:120px!important;max-height:120px!important}
+ .zg-composite-gauge{max-width:132px}
+}
