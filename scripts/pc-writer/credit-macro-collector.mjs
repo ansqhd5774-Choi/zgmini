@@ -46,6 +46,12 @@ async function fredRows(id,{key,asOf,fetchImpl}){
 // 07:00/09:00 KST are persisted eligibility slots: the next existing Core cycle
 // executes them, allowing an active Core to finish without overlap or restart.
 export async function collectCreditMacro({db,env={},fetchImpl=globalThis.fetch,now=Date.now(),historyBudgetMs=45000}={}){
+ const originalFetch=fetchImpl,deadline=Date.now()+90000;
+ fetchImpl=async(u,init={})=>{
+  const remaining=deadline-Date.now();if(remaining<=0)throw Error('CREDIT_MACRO_CYCLE_BUDGET_EXHAUSTED');
+  const timeout=AbortSignal.timeout(Math.min(20000,remaining)),signal=init.signal?AbortSignal.any([init.signal,timeout]):timeout;
+  return Reflect.apply(originalFetch,globalThis,[u,{...init,signal}]);
+ };
  const store=await creditMacroStore(db),asOf=new Date(now).toISOString().slice(0,10),year=Number(asOf.slice(0,4));
  const groups=Object.fromEntries(await Promise.all(Object.keys(CREDIT_MACRO_GROUPS).map(async id=>{
   const meta=await store.meta(id);
