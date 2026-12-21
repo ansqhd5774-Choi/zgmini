@@ -106,3 +106,107 @@
 - **M3**: UI/표시 검증기 개편 (`data_status` 3상태, `previous_raw`, 날짜 3필드, `unit`, `word-break: keep-all`) + PC/모바일 회귀 테스트
 - **M4**: Treasury TIC 월간 ZIP 파서(`slt_table#`, `mfhhis`) 추가 → Core 8 100% 완성 + 4개 스트레스 구간 백테스트
 - **M5**: PR/CI 병합 → 정규 Native Core B 설치 → `shared-ops-pc-watcher.mjs` Idle 1회 자동 실행 확인(`zgmini#2482`) → `/economic-indicators/fund-flows/` 라이브 API/화면 Readback
+
+---
+
+## 7. 검증된 작업 경로 및 운영 경계
+
+### 7.1 개발 저장소·도구 경로
+| 구분 | 검증된 경로 / 값 |
+| --- | --- |
+| 대상 저장소 | `ansqhd5774-Choi/zgmini` |
+| 작업 브랜치 | `feat/2490-us-fund-flows-core8-20261222` |
+| 로컬 개발 워크스페이스 | `E:\ZGmini\VScode\zgmini` (기존 미커밋 변경 보존 필수, 필요 시 별도 격리 clone/worktree 사용) |
+| Node.js 실행기 | `E:\ZGmini\runtime\node.exe` |
+| Git 실행기 | `C:\Program Files\Git\cmd\git.exe` |
+| GitHub CLI | `C:\Program Files\GitHub CLI\gh.exe` |
+| PowerShell 5.1 규칙 | `$ErrorActionPreference = 'Continue'`, 모든 네이티브 명령 후 `$LASTEXITCODE -ne 0` 검사, `gh` 본문은 UTF-8(no-BOM) 임시 파일(`--body-file`) 사용 |
+
+### 7.2 운영 PC 보호 경로 (읽기 전용 조회만 허용 · 직접 수정 금지)
+| 경로 | 용도 |
+| --- | --- |
+| `E:\ZGmini\data\` | SQLite 원자료·로컬 이력 |
+| `E:\ZGmini\data\pc-writer\config.json` | 현재 `coreRelease.source` 확인 (읽기 전용) |
+| `E:\ZGmini\data\pc-writer\local-core-completed-last-run.json` | 최근 완료 Core SHA 및 `status` 확인 (읽기 전용) |
+| `E:\ZGmini\projects\core-releases\<coreRelease.source>\` | 설치된 불변 Native Core 릴리스 확인 (읽기 전용) |
+| `E:\ZGmini\automation\pc-control\` | Controller 설치본 (직접 수정 금지) |
+| `E:\ZGmini\automation\pc-maintenance\` | Maintenance 수신기 (직접 수정 금지) |
+| `E:\ZGmini\automation\pc-watchdog\` | Watchdog 설치본 (직접 수정 금지) |
+| `E:\ZGmini\automation\shared-ops-8074\` | `#8074` 단일 게시자 및 실시간 watcher (직접 수정 금지) |
+
+### 7.3 공식 운영 자동화 경로
+- **공통 최신 상태 조회**: [zgmini-pc-control#8074](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8074) (중복 조회 전 우선 참조, 수정 금지)
+- **Native Core B 정규 설치**: `zgmini-pc-control`의 `docs/operations/immutable-core-release.md` 절차 준수 (릴리스 등록/preimage PR → `pc-job` 사전검증 → effect PR → `pc-writer-source-install`)
+- **설치 직후 1회 자동 실행**: `shared-ops-pc-watcher.mjs`가 새 `coreRelease.source` 감지 + `ZGMINI-PC-Local-Core`가 `Ready(Idle)`일 때 1회 자동 시작 (`zgmini-pc-control#8256`, `zgmini#2482` 반영)
+- **해시 규격**: `preimageManifestSha256` / `effectSha256`는 40자 Git blob SHA가 아닌 원본 바이트 **64자 소문자 SHA-256** (`Get-FileHash -Algorithm SHA256`) 사용
+
+### 7.4 검증된 `zgmini` 대상·재사용 파일 경로
+| 영역 | 파일 경로 (검증 완료) | 역할 / 주의 |
+| --- | --- | --- |
+| 페이지·UI | `app/economic-indicators/fund-flows/page.tsx` | 상세 페이지 진입점 (`<EconomicDetailPage id="fundFlows"/>`) |
+| 페이지·UI | `app/economic-indicators/economic-detail-page.tsx` | 상세 페이지 레이아웃 및 오류/결측 렌더링 |
+| 페이지·UI | `app/economic-indicators/economic-detail-panel.tsx` | 지표 패널 (`RAW_PRESENT` 시 오류 문구 차단, `previous_raw`, 날짜 3필드) |
+| 페이지·UI | `app/economic-indicators/economic-detail-side-rails.tsx` | 보조 레일 |
+| 페이지·UI | `app/economic-indicators/economic-detail.css` | 한글 줄바꿈(`word-break: keep-all;`) 적용 |
+| 카탈로그 | `lib/economic-detail-catalog.ts` | `fundFlows` 메타데이터·출처 설명 |
+| 표시 검증기 | `lib/economic-fund-flow-stored-display-r4.mjs` | 현행 `FUND_FLOW_R54_1` 검증기 (회귀 보존 + 신규 `FUND_FLOW_CORE8_R1` 병행) |
+| 유동성 표시 | `lib/economic-liquidity-stored-display-r4.mjs` | `WTREGEN`, `RRPONTSYD` 기존 표시 계약 참고 |
+| SEC 재사용 | `lib/market-score/sec-fund-flow-r1-provider.mjs` | `Section.3_Flows_Table.3.2` 기존 제공자 |
+| SEC 재사용 | `lib/market-score/sec-fund-flow-xlsx-r1.mjs` | SEC XLSX 파서 |
+| FRED 재사용 | `lib/diagnostic-layer/input-registry.mjs` | `WALCL`/`WTREGEN`/`RRPONTSYD` 기존 입력 정의 |
+| FRED 재사용 | `lib/market-score/liquidity-active-public-domain-r1.mjs` | 유동성 도메인 계산/출력 참고 |
+| 매니페스트 | `worker/projection-input-manifest-r60.mjs` | `WALCL`/`WTREGEN`/`RRPONTSYD` 매니페스트 연결 확인 |
+| PC Writer | `scripts/pc-writer/local-cycle.mjs` | 정규 사이클 실행 진입점 |
+| PC Writer | `scripts/pc-writer/run-local.mjs` | 계산·게시 실행기 |
+| 쿼터 정책 | `scripts/pc-writer/quota-policy.mjs` | 기존 7개 호스트 등록 확인 완료 |
+| 쿼터 fetch | `scripts/pc-writer/quota-fetch.mjs` | 공통 fetch 래퍼 (Alpaca 차단 유지) |
+
+---
+
+## 8. 검증된 경로 기준 작업 지시문 (M2~M5 실행 가이드)
+
+아래 지시문을 담당자에게 그대로 전달해 단계별로 실행한다.
+
+### 사전 확인 (필수)
+1. [zgmini-pc-control#8074](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8074)에서 현재 운영 `main` SHA 및 설치된 Core SHA를 확인한다.
+2. 작업 저장소에서 `git status`와 브랜치(`feat/2490-us-fund-flows-core8-20261222`)를 확인하고 기존 사용자 변경을 보존한다.
+3. `marketparquet.com` 제외, OFR 403 경로 4종 호출 금지, 기존 `market-score` 공식 종합점수 가중치 무영향(`FUND_FLOW_CORE8_R1` 독립 버전) 원칙을 유지한다.
+
+### 단계별 실행 지시
+- **M2 — Phase 1 API 수집·계산기 구현**
+  1. `lib/diagnostic-layer/input-registry.mjs`, `worker/projection-input-manifest-r60.mjs`에서 `WALCL`/`WTREGEN`/`RRPONTSYD` 저장 데이터를 재사용(중복 FRED 호출 금지)하고, `WRMFNS`(`WRMFSL` 대체)·`DPSACBW027SBOG` 수집을 추가한다.
+  2. `C1_NET_LIQ = WALCL - WTREGEN - RRPONTSYD`는 수요일 기준일(휴장 시 직전 영업일) 정렬 후 반드시 단위 통일(`USD_B` 또는 `USD_M`)해 계산한다.
+  3. NY Fed(`markets.newyorkfed.org`: `/api/rates/secured/sofr/last/{n}.json`, `/api/rp/repo/all/results/last/{n}.json`) 및 OFR(`data.financialresearch.gov`: `?mnemonic=REPO-DVP_OV_LE30-P`, `REPO-DVP_OV_G30-P`) 수집기를 `scripts/pc-writer/quota-fetch.mjs` 경유로 구현한다. **금지 403 경로(`/v1/series/search`, `/v1/series/metadata`, `/v1/metadata/series`, `/v1/series/datasets`) 차단 단위 테스트를 반드시 포함한다.**
+  4. `lib/market-score/sec-fund-flow-r1-provider.mjs`를 재사용해 `C4_FUND_NET_FLOW`, `C5_INDEX_NONINDEX_OUTFLOW`에 연결한다.
+  5. 섹션 3~4의 정규화·지연 감쇠(`0.5` / `0`)·재정규화(`sum(weight_effective) === 1.0`)·12필드 JSON 생성기를 구현하고, 유효/결측/표본미달/지연/403 경로 차단/단위 변환 단위 테스트를 통과시킨다.
+
+- **M3 — 12필드 스키마 및 UI 결함 수정**
+  1. `lib/economic-fund-flow-stored-display-r4.mjs`의 기존 `FUND_FLOW_R54_1` 검증 회귀를 보존하면서 `FUND_FLOW_CORE8_R1` 12필드 검증 경로를 추가한다.
+  2. `app/economic-indicators/economic-detail-panel.tsx`, `economic-detail-page.tsx`, `economic-detail.css`, `lib/economic-detail-catalog.ts`에 다음을 반영한다:
+     - `data_status` 3상태(`RAW_PRESENT` / `DERIVED_SCORE_ONLY` / `MISSING`)
+     - `RAW_PRESENT`이고 `raw_value != null`이면 오류 문구 전면 차단 (`score == null`이면 점수 칸만 `"표본 부족"`/`"-"`)
+     - `previous_raw` 표시(없으면 `null`, `0` 대체 금지)
+     - `observation_date` / `release_date` / `as_of` 3필드 분리 표시 및 `unit` 명시
+     - `word-break: keep-all;` 적용
+  3. 기존 `tests/r4-economic-fund-flow-stored-display-57.test.mjs`, `tests/market-score-fund-flow-presentation.test.mjs` 및 신규 UI/스키마 회귀 테스트를 모두 통과시킨다.
+
+- **M4 — Treasury TIC 월간 ZIP 파서(Core 8 완성) + 4개 스트레스 구간 백테스트**
+  1. `home.treasury.gov` 월간 릴리스 ZIP(`slt_table#`, `mfhhis`) 파서를 구현해 `C6_TIC_TOTAL_FLOW`, `C7_TIC_MFH`를 연동한다.
+  2. 섹션 5의 4개 구간(**2020-03 충격 / 2022 긴축 / 2023-03 SVB / 2025-12 QT 종료~2026**)에서 방향성·단위(1000배 오차 0)·`is_stale`·Phase 1 ↔ Core 8 가중치 합계 `1.0`을 검증한다.
+
+- **M5 — PR/CI 병합 → 정규 B 설치 → 자동 실행 확인 → 라이브 Readback**
+  1. 명시적 변경 파일만 스테이징(`git add .` / `-A` 금지)하고 브랜치 푸시 → PR 생성 → CI 전체 PASS 확인 후 병합한다.
+  2. `zgmini-pc-control`의 `docs/operations/immutable-core-release.md` 정규 절차(64자 SHA-256)로 Native Core를 설치한다.
+  3. 정기 주기는 변경하지 않는다. `shared-ops-pc-watcher.mjs`의 Idle 1회 자동 실행(`zgmini#2482`) 또는 진행 중인 첫 신규 SHA 회차 완료를 `E:\ZGmini\data\pc-writer\local-core-completed-last-run.json`에서 확인한다.
+  4. `https://zgmini.kr/economic-indicators/fund-flows/` 라이브 화면·API에서 12필드, `data_status`, `previous_raw`, 날짜 3필드, 단위, 한글 줄바꿈(PC/모바일)을 최종 대조한다.
+
+### 금지 및 STOP 조건
+- 운영 보호 경로(`E:\ZGmini\data\`, `pc-control`, `pc-maintenance`, `pc-watchdog`, `shared-ops-8074`, `core-releases`) 직접 수정 금지
+- `ZGMINI-PC-Local-Core` 정기 실행 주기를 5분 등으로 축소 금지
+- OFR 403 경로 4종 호출 및 `marketparquet.com` 의존성 도입 금지
+- 가짜 값, `previous_raw` 임의 `0` 대체, 테스트 단언문 약화 금지
+- `git add .` / `-A` / `reset` / `clean` / `rebase` / `force push` 금지
+- **STOP 조건**: `market-score` 공식 종합점수 가중치 변경이 필요해지거나, 기존 `FUND_FLOW_R54_1` 회귀 테스트가 깨지거나, 403/인증 오류가 반복되면 즉시 중단하고 보고한다.
+
+### 보고 형식
+- 코드/테스트 결과, PR/CI/병합 SHA, 정규 설치 SHA, 첫 신규 SHA 실행 완료(`local-core-completed-last-run.json`), 라이브 API/화면 검증 결과를 **각각 분리해 한국어로 간결히 보고**한다.
