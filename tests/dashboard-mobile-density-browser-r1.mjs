@@ -11,6 +11,7 @@ const input=[
 ];
 const rotationFixture=[35,36,37,38,39,...[63,65,71,81,65].flatMap((h,i)=>[h,45,44,43,42,41,[20,25,30,22,28][i],40,41,42,43,44])].map((score,i)=>({date:new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10),score,status:'READY'}));
 const collisionRotationFixture=[35,36,37,38,39,...[48,49,50,51,52].flatMap((h,i)=>[h,39,38,37,36,35,[20,25,30,22,28][i],34,35,36,37,38])].map((score,i)=>({date:new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10),score,status:'READY'}));
+const countryHistory=Array.from({length:100},(_,i)=>({date:new Date(Date.UTC(2026,10,23-99+i)).toISOString().slice(0,10),score:i===99?40:35+i%19}));
 const modules=['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','breadth','dollarFx','commodities'];
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const mode=process.env.ZG_VIEWPORT_MODE??'all';
@@ -40,8 +41,8 @@ try {
     }:url.pathname==='/api/market-score/observations'?{
      status:'READY',version:'COMPOSITE_CALCULATED_SCORES_R1',period:url.searchParams.get('period'),
      availableDays:1,totalObservedPoints:2,sampled:false,timeMeaning:'PC_CALCULATED_AT',points:input
-    }:url.pathname==='/api/fear-greed'?{status:'READY',score:40,previous:{close:usaPreviousClose},rating:'fear',observedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:35},{date:'2026-11-20',score:40}]}:
-    url.pathname==='/api/fear-greed/observations'?{status:'READY',period:url.searchParams.get('period'),points:[{observedAt:'2026-11-19T20:00:00Z',score:35},{observedAt:'2026-11-20T20:00:00Z',score:40}],checkedPoints:[]}:
+    }:url.pathname==='/api/fear-greed'?{status:'READY',score:40,previous:{close:usaPreviousClose},rating:'공포',observedAt:'2026-11-23T00:00:00Z',history:countryHistory}:
+    url.pathname==='/api/fear-greed/observations'?{status:'READY',period:url.searchParams.get('period'),points:countryHistory.map(p=>({observedAt:p.date+'T00:00:00Z',score:p.score})),checkedPoints:[]}:
     /^\/api\/fear-greed\/(nasdaq|dow|russell)$/.test(url.pathname)?(()=>{const market=url.pathname.split('/').at(-1),revision={nasdaq:'NASDAQ_ETF_FG_R2',dow:'DOW_ETF_FG_R1',russell:'RUSSELL_ETF_FG_R1'}[market],score={nasdaq:46,dow:41,russell:53}[market];return {status:'READY',market,revision,score,observationDate:'2026-11-20',updatedAt:'2026-11-23T00:00:00Z',history:[{date:'2026-11-19',score:score-5},{date:'2026-11-20',score}]};})():
     url.pathname==='/api/indicators/korea-funds'?{indicators:[],composite:{id:'korea',name:'한국 시장',status:'READY',methodologyVersion:'kr-fg-cnn-r7-1.0.0',score:45.3,displayScore:45.3,stageCode:'NEUTRAL',stageLabel:'중립',observationDate:'20261123',previousObservationDate:'20261122',changePoints:1.2,history:Array.from({length:30},(_,i)=>({date:new Date(Date.UTC(2026,10,i-6)).toISOString().slice(0,10).replaceAll('-',''),score:i===28?44.1:i===29?45.3:35+i%15})),components:[],sourceAttribution:'UI 테스트 Fixture'}}:
     url.pathname==='/api/session'?{user:null}:
@@ -90,10 +91,49 @@ try {
      console.log('DESKTOP_DIAL_GEOMETRY',JSON.stringify({width,market,d,m,bounds}));
      assert.deepEqual(bounds.colors,['#9f2233','#f2555a','#9aa8b6','#58c88a','#15865e']);
      assert.deepEqual(bounds.ticks,['0','25','45','55','75','100']);
+     const typography=await dial.locator('.kr-dial-center>strong').evaluate(e=>[...e.children].map(n=>({size:getComputedStyle(n).fontSize,color:getComputedStyle(n).color})));
+     console.log('DESKTOP_DIAL_TYPOGRAPHY',JSON.stringify({width,market,typography}));
+     assert.deepEqual(typography,[{size:'34px',color:'rgb(245, 248, 250)'},{size:'20px',color:'rgb(148, 163, 184)'}]);
+     assert.equal(await dial.locator('svg circle').count(),3,market+' layered pointer');
+     assert.equal(await dial.locator('svg line[stroke-width="1.4"]').count(),6,market+' major ticks');
+     assert.equal(await card.locator('.kr-desktop-dial+.cnn-spectrum-gauge').isVisible(),false,market+' legacy gauge hidden');
+     if(market==='usa'){
+      assert.equal(await selector.locator('[data-us-market="usa"]').isVisible(),false);
+      for(const id of ['nasdaq','dow','russell'])assert.equal(await selector.locator('[data-us-market="'+id+'"]').isVisible(),true,id+' preserved');
+      const selectorGeometry=await selector.evaluate(e=>{const r=n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right,width:b.width}};return {slot:r(e),card:r(e.closest('.usa-target-card')),tabs:[...e.querySelectorAll('[data-us-market]')].filter(n=>n.getClientRects().length).map(n=>({id:n.dataset.usMarket,box:r(n),score:r(n.querySelector('[data-market-score-text]')),toggle:getComputedStyle(n,'::after').width}))}});
+      console.log('DESKTOP_US_SELECTOR_GEOMETRY',JSON.stringify({width,selectorGeometry}));
+      for(const tab of selectorGeometry.tabs){assert(tab.box.right<=Math.min(selectorGeometry.slot.right,selectorGeometry.card.right)+1,tab.id+' full button inside card');assert(tab.score.right<=tab.box.right+1,tab.id+' full score inside button');}
+     }
      assert(bounds.score.bottom<=bounds.badges[0].top+1&&bounds.badges[0].bottom<=bounds.badges[1].top+1&&bounds.badges[1].bottom<=bounds.dial.bottom+1,market+' badge clearance');
 
+     await card.scrollIntoViewIfNeeded();
+     await page.waitForFunction(m=>{const slot=document.querySelector('.'+m+'-target-card .fg-chart-slot');return slot&&[...slot.querySelectorAll('svg path,svg polyline')].some(p=>{try{return p.getTotalLength()>20}catch{return false}})&&!slot.querySelector('.cnn-chart-empty');},market,{timeout:15000});
+     console.log('DESKTOP_COUNTRY_CHART_READY',width,market);
+     if(market==='usa'){
+      const clearance=await card.evaluate(e=>{const rect=n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom}};const button=e.querySelector('[data-us-market="nasdaq"]');const labels=[...e.querySelectorAll('.fg-chart-slot svg text')].filter(n=>/^(0|25|50|75|100)$/.test(n.textContent.trim())&&n.getBoundingClientRect().width>0).map(n=>({label:n.textContent,...rect(n)}));return {button:rect(button),labels};});
+      console.log('DESKTOP_NASDAQ_AXIS_CLEARANCE',width,JSON.stringify(clearance));
+      assert(clearance.labels.length>0,'chart axis labels present');
+      for(const t of clearance.labels){const b=clearance.button;assert(b.right<=t.left||b.left>=t.right||b.bottom<=t.top||b.top>=t.bottom,'NASDAQ overlaps chart axis '+JSON.stringify(t));}
+     }
      await card.screenshot({path:output+'/'+width+'-'+market+'-desktop-dial.png'});
     }
+   }
+   if(!mobile){
+    const badge=page.locator('.usa-target-card .kr-dial-delta').first();
+    await page.waitForTimeout(1100);
+    assert.equal(await page.locator('.usa-target-card .kr-dial-center>div>span').first().textContent(),'공포');
+    await page.evaluate(()=>{window.__dialAnimationNames=[];document.addEventListener('animationstart',e=>{if(e.target.closest('.usa-target-card .kr-dial-delta'))window.__dialAnimationNames.push(e.animationName);});});
+    usaPreviousClose=41.5;
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await page.waitForFunction(()=>window.__dialAnimationNames.includes('fg-dial-pop')&&window.__dialAnimationNames.includes('fg-dial-down'),{},{timeout:10000});
+    await page.waitForFunction(()=>{const e=document.querySelector('.usa-target-card .kr-dial-delta');return e?.textContent.includes('-1.5')&&e.textContent.includes('▼')&&!e.classList.contains('is-updated');});
+    console.log('DESKTOP_DIAL_ANIMATION_PASS',width,await page.evaluate(()=>window.__dialAnimationNames));
+    await page.evaluate(()=>{window.__dialAnimationNames=[];});
+    usaPreviousClose=38.5;
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await page.waitForFunction(()=>window.__dialAnimationNames.includes('fg-dial-pop')&&window.__dialAnimationNames.includes('fg-dial-up'),{},{timeout:10000});
+    await page.waitForFunction(()=>{const e=document.querySelector('.usa-target-card .kr-dial-delta');return e?.textContent.includes('+1.5')&&e.textContent.includes('▲')&&!e.classList.contains('is-updated');});
+    console.log('DESKTOP_DIAL_UP_PASS',width,await page.evaluate(()=>window.__dialAnimationNames));
    }
    if(mobile){
    const usaBadgeCard=page.locator('.usa-target-card').first();

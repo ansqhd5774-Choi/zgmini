@@ -72,12 +72,17 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:5173/ -o /dev/null
-          node tests/dashboard-mobile-density-browser-r1.mjs
+          ZG_VIEWPORT_MODE=mobile node tests/dashboard-mobile-density-browser-r1.mjs
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fc-cache -f
+          test -n "$(fc-list :lang=ko)"
+          ZG_VIEWPORT_MODE=desktop node tests/dashboard-mobile-density-browser-r1.mjs
       - name: Upload dashboard density evidence
         if: always() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: dashboard-mobile-density
-          path: artifacts/dashboard-mobile-density/
+          path: artifacts/dashboard-mobile-density*/
           retention-days: 7
           if-no-files-found: error

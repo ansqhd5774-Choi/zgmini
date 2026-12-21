@@ -1120,3 +1120,39 @@
 .zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>span,.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>small{line-height:inherit}
 .zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>div>span{box-sizing:border-box;display:block;height:14px;min-height:0;line-height:14px;margin:0;padding:0 6px}
 }
+
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>div>span{border:1px solid #637480;line-height:12px}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center .kr-dial-delta.is-up{color:#34d399;background:#103e37;border-color:#28765c}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center .kr-dial-delta.is-down{color:#f87171;background:rgba(239,68,68,.14);border-color:rgba(248,113,113,.35)}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-halo{filter:blur(3px);animation:fg-dial-halo 2.2s ease-in-out infinite}
+}
+@keyframes fg-dial-halo{0%,100%{opacity:.55}50%{opacity:.9}}
+@media(prefers-reduced-motion:reduce){.kr-dial-halo{animation:none!important}}
+
+@media(min-width:960px) and (prefers-reduced-motion:no-preference){
+.zg-dashboard[data-view="dashboard"] .kr-dial-delta.is-updated{animation:fg-dial-pop 450ms ease-out}
+.zg-dashboard[data-view="dashboard"] .kr-dial-delta.is-updated.is-up .kr-dial-arrow{animation:fg-dial-up 450ms ease-out}
+.zg-dashboard[data-view="dashboard"] .kr-dial-delta.is-updated.is-down .kr-dial-arrow{animation:fg-dial-down 450ms ease-out}
+}
+.kr-dial-arrow{display:inline-block;font-style:normal}
+@keyframes fg-dial-pop{0%,100%{transform:scale(1)}40%{transform:scale(1.12)}}
+@keyframes fg-dial-up{0%,100%{transform:translateY(0)}40%{transform:translateY(-3px)}}
+@keyframes fg-dial-down{0%,100%{transform:translateY(0)}40%{transform:translateY(3px)}}
+
+/* Explicit child typography: generic .cnn-score-orb span rules must not shrink the desktop integer. */
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>span{font-size:34px;font-weight:800;color:#f5f8fa;margin:0;line-height:36px}
+.zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) .kr-dial-center>strong>small{font-size:20px;font-weight:700;color:#94a3b8;margin:0;line-height:36px}
+}
+
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot{width:max-content;min-width:60%;max-width:calc(100% - 150px)}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]{container-type:normal;min-width:max-content}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]>span[aria-hidden="true"]{min-width:1px}
+}
+
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot{right:48px;min-width:0;width:calc(60% - 36px);max-width:calc(100% - 198px)}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]{min-width:0}
+}
