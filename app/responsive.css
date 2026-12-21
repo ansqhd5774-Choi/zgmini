@@ -1198,3 +1198,14 @@
 .zg-composite-overlay-group button{background:transparent;border:0;border-radius:9px;padding:3px 6px;color:inherit;font:inherit;cursor:pointer}
 .zg-composite-overlay-group button[aria-pressed="true"]{background:#263b50;font-weight:700}
 @container marketShell (max-width:760px){.zg-composite-overlay-controls{gap:3px}.zg-composite-overlay-group{font-size:9px;padding:1px 2px}.zg-composite-overlay-group button{padding:3px}}
+
+/* Korean font metrics: keep narrow mobile title and help lanes disjoint. */
+@media(max-width:359px){
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-market-title h2{font-size:12px;gap:1px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell .cnn-market-title{column-gap:3px}
+}
+@media(min-width:360px) and (max-width:389px){
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-subscore,
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-shell[data-expanded] .zg-r55-card{grid-template-columns:minmax(0,34%) minmax(0,14%) minmax(0,34%) minmax(0,18%)}
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-risk-panel,.zg-r55-component-panel) .zg-r55-mobile-ticks{left:calc(6px + (100% - 12px)*.48)}
+}
