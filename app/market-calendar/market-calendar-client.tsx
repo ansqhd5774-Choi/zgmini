@@ -18,7 +18,7 @@ type View='week'|'month';
 type FilterKind='all'|EventKind;
 type FilterCountry='all'|Country;
 type FilterImportance=number[]|null;
-type OfficialEvent={id:string;date:string;title:string;source:string;sourceUrl:string};
+type OfficialEvent={id:string;date:string;title:string;source:string;sourceUrl:string;releaseAt?:string};
 type SourceState={status:string;checkedAt?:string|null};
 type CalendarFeed={status:string;updatedAt?:string;sources?:Record<string,SourceState>;events?:OfficialEvent[]};
 type CalendarRow={key:string;date:string;at:string|null;name:string;country:Country;category:string;kind:EventKind;actual:string|null;forecast:string|null;previous:string|null;major:boolean;importance:number;source:string;sourceUrl:string;checkedAt:string|null;status:'scheduled'|'released';fresh:boolean;modelInputCount?:number};
@@ -115,9 +115,9 @@ function mergeOfficial(feed:CalendarFeed|null):CalendarRow[]{
   const fedCalendarEvent=item.source==='fed_calendar'&&item.id.startsWith('fed-calendar-');
   const eiaEvent=item.source==='eia'&&['eia-wpsr','eia-wngsr','eia-steo'].includes(item.id);
   const eiaEpmEvent=item.source==='eia_epm'&&item.id==='eia-epm';
-  const nyfedEvent=item.source==='nyfed'&&['nyfed-gscpi','nyfed-sce'].includes(item.id);
+  const nyfedEvent=item.source==='nyfed'&&['nyfed-gscpi','nyfed-sce','cb-consumer-confidence','richmond-manufacturing'].includes(item.id);
   // New-source event IDs are accepted only from their matching official provider.
-  if(['eia-epm','nyfed-gscpi','nyfed-sce'].includes(item.id)&&!eiaEpmEvent&&!nyfedEvent)continue;
+  if(['eia-epm','nyfed-gscpi','nyfed-sce','cb-consumer-confidence','richmond-manufacturing'].includes(item.id)&&!eiaEpmEvent&&!nyfedEvent)continue;
   const usdaEvent=item.source==='usda'&&item.id==='usda-wasde';
   const nassEvent=item.source==='usda_nass'&&/^usda-nass-(?:crop-production|crop-progress|prospective-plantings)$/.test(item.id);
   if(item.id.startsWith('usda-nass-')&&!nassEvent)continue;
@@ -140,8 +140,9 @@ function mergeOfficial(feed:CalendarFeed|null):CalendarRow[]{
    (row.date===item.date||(fomcEvent&&row.at&&usDay(new Date(row.at))===item.date)));
   const cftcAt=cftcEvent?cftcCotReleaseAt(item.date):null;
   const ticAt=ticEvent?ticReleaseAt(item.date):null;
-  const eventAt=timed?.at??cftcAt??ticAt;
-  const displayDate=eventAt&&(cftcAt||ticAt)?kstDay(new Date(eventAt)):item.date;
+  const nyfedAt=nyfedEvent&&['cb-consumer-confidence','richmond-manufacturing'].includes(item.id)&&typeof item.releaseAt==='string'&&Number.isFinite(Date.parse(item.releaseAt))&&usDay(new Date(item.releaseAt))===item.date?item.releaseAt:null;
+  const eventAt=timed?.at??cftcAt??ticAt??nyfedAt;
+  const displayDate=eventAt&&(cftcAt||ticAt||nyfedAt)?kstDay(new Date(eventAt)):item.date;
   const fomcDisplayDate=fomcEvent&&timed?timed.date:displayDate;
   // Existing verified actuals supersede past date-only schedule placeholders.
   const hasActual=manual.some(row=>row.status==='released'&&row.date===item.date&&((item.id==='cpi'&&row.source==='BLS')||(item.id==='pce'&&row.source==='BEA')));
