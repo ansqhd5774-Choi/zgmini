@@ -45,6 +45,8 @@ const eventKinds:Record<string,{category:string;name:string;major:boolean}>={
  'eia-epm':{category:'에너지',name:'미국 전력 월간 보고서(EPM)',major:false},
  'nyfed-gscpi':{category:'공급망',name:'글로벌 공급망압력지수(GSCPI)',major:false},
  'nyfed-sce':{category:'물가',name:'뉴욕 연은 소비자 기대인플레이션(SCE)',major:false},
+ 'cb-consumer-confidence':{category:'소비',name:'미국 소비자신뢰지수',major:true},
+ 'richmond-manufacturing':{category:'제조',name:'미국 리치먼드 연은 제조업지수',major:false},
  fomc:{category:'금리',name:'미국 FOMC 기준금리 결정',major:true},
  press:{category:'금리',name:'FOMC 기자회견',major:false},
 };
