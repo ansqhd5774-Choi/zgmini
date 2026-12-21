@@ -49,25 +49,6 @@ jobs:
         run: node scripts/ci-actionlint-changed.mjs
       - name: Provider connection regression tests
         run: node --test tests/api-connection-health.test.mjs tests/functional-provider-runtime.test.mjs tests/functional-paid-download-anchor.test.mjs tests/functional-provider-publication.test.mjs tests/functional-provider-counts.test.mjs tests/functional-connection-display.test.mjs
-      - name: Temporary SEC Core8 original evidence 2490
-        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/2490-us-fund-flows-core8-20261222' }}
-        timeout-minutes: 2
-        run: |
-          node --input-type=module <<'NODE'
-          import {createHash} from 'node:crypto';
-          import {parseSecCore8Usd} from './lib/market-score/fund-flow-core8-parsers.mjs';
-          const url='https://www.sec.gov/files/2026-12/Flows_12-03-2026.json';
-          const response=await fetch(url,{headers:{accept:'application/json','user-agent':'ZGMINI public research validation (https://github.com/ansqhd5774-Choi/zgmini/issues/2490)'},redirect:'error',signal:AbortSignal.timeout(30000)});
-          console.log('SEC_HTTP',response.status);
-          if(!response.ok)throw Error('SEC_HTTP_'+response.status);
-          const bytes=Buffer.from(await response.arrayBuffer());
-          console.log('SEC_BYTES',bytes.length,'SEC_SHA256',createHash('sha256').update(bytes).digest('hex'));
-          const payload=JSON.parse(bytes.toString('utf8'));
-          const table=payload['Section.3_Flows_Table.3.1'];
-          console.log('SEC_METADATA',JSON.stringify(table?.metadata));
-          console.log('SEC_RAW',JSON.stringify(table?.data?.['all-data']?.find(s=>s.name==='All - Net')?.data?.slice(-3)));
-          console.log('SEC_PARSED',JSON.stringify(parseSecCore8Usd(payload,'2026-12-22').slice(-3)));
-          NODE
       - name: Build
         run: npm run build
       # Reuse the existing Vite output; no second build or external sizing service.
