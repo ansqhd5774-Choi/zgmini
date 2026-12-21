@@ -255,13 +255,15 @@ test('missing failed-job identity is refused before incident writes',async()=>{
  assert.equal(calls.length,1);
 });
 
-test('Node CI keeps required gates mandatory and only gates build-dependent checks on source success',()=>{
+test('Node CI keeps required gates mandatory across parallel jobs and aggregates in check',()=>{
  const source=readFileSync(new URL('../.github/workflows/node.js.yml',import.meta.url),'utf8');
- const steps=yaml.load(source,{schema:yaml.CORE_SCHEMA}).jobs.check.steps;
+ const jobs=yaml.load(source,{schema:yaml.CORE_SCHEMA}).jobs;
+ assert.deepEqual([...jobs.check.needs].sort(),['build_bundle','lint_typecheck','regression_tests']);
+ const steps=[...jobs.lint_typecheck.steps,...jobs.build_bundle.steps,...jobs.regression_tests.steps];
  const independent=['Lint changed source (ESLint)','Validate changed GitHub Actions YAML (actionlint)',
-  'Validate public-to-PC architecture boundaries','PC publication recovery tests',
+  'Validate public-to-PC architecture boundaries','Regression tests','PC publication recovery tests',
   'Cloudflare candidate read contracts','Audit production dependency vulnerabilities (high or critical)'];
- const gated=['Type check','Regression tests'];
+ const gated=['Type check'];
  const preparation=["!cancelled()","steps.install.outcome == 'success'"];
  const sourceSuccess=[...preparation,"steps.lint.outcome == 'success'","steps.actionlint.outcome == 'success'"];
  for(const name of [...independent,...gated,'Build','Measure client JS/CSS bundle sizes']){
@@ -273,9 +275,10 @@ test('Node CI keeps required gates mandatory and only gates build-dependent chec
    assert.deepEqual(terms,[...(independent.includes(name)?preparation:sourceSuccess)].sort(),name);
   }
  }
- const index=name=>steps.findIndex(s=>s.name===name);
- assert.ok(index('Lint changed source (ESLint)')<index('Build'));
- assert.ok(index('Validate changed GitHub Actions YAML (actionlint)')<index('Build'));
+ const indexIn=(job,name)=>job.steps.findIndex(s=>s.name===name);
+ assert.ok(indexIn(jobs.lint_typecheck,'Lint changed source (ESLint)')<indexIn(jobs.lint_typecheck,'Type check'));
+ assert.ok(indexIn(jobs.lint_typecheck,'Validate changed GitHub Actions YAML (actionlint)')<indexIn(jobs.lint_typecheck,'Type check'));
+ assert.ok(indexIn(jobs.build_bundle,'Build')<indexIn(jobs.build_bundle,'Measure client JS/CSS bundle sizes'));
 });
 
 test('101 attempt jobs are fully paged, including a failure on page two',async()=>{
