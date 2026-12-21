@@ -242,6 +242,14 @@ export function MarketScoreOrb({
 
     return (
       <div className={`cnn-score-orb cnn-score-orb-hero ${tone}`} role="group" aria-live="polite" aria-label={ariaLabel}>
+        {arrowId === 'korea' ? <div className="kr-desktop-dial" aria-hidden="true">
+          <svg viewBox="0 0 220 178">
+            {gaugeBands.map(b=>{const point=(v:number,r:number)=>{const t=(150+v*2.4)*Math.PI/180;return [110+r*Math.cos(t),98+r*Math.sin(t)]};const a=point(b.start,84),z=point(b.end,84);return <path key={b.key} d={`M ${a.join(' ')} A 84 84 0 0 1 ${z.join(' ')}`} fill="none" stroke={b.color} strokeWidth="12"/>})}
+            {Array.from({length:51},(_,i)=>i*2).concat([25,75]).sort((a,b)=>a-b).map(v=>{const t=(150+v*2.4)*Math.PI/180,major=v%25===0;return <g key={v}><line x1={110+Math.cos(t)*72} y1={98+Math.sin(t)*72} x2={110+Math.cos(t)*(major?62:67)} y2={98+Math.sin(t)*(major?62:67)} stroke="currentColor" opacity={major?0.9:0.35}/>{major&&<text x={110+Math.cos(t)*51} y={98+Math.sin(t)*51} textAnchor="middle" dominantBaseline="middle" fill="currentColor" fontSize="9">{v}</text>}</g>})}
+            {value!==null&&<circle cx={110+84*Math.cos((150+value*2.4)*Math.PI/180)} cy={98+84*Math.sin((150+value*2.4)*Math.PI/180)} r="5" fill="#fff" stroke={fearGreedStateColor(state)} strokeWidth="3" className="kr-dial-marker"/>}
+          </svg>
+          <div className="kr-dial-center"><strong style={{color:fearGreedStateColor(state)}}>{displayScore}</strong><div><span style={{color:fearGreedStateColor(state)}}>{state}</span><span className={`kr-dial-delta is-${deltaDirection(animatedDayDelta)}`}>{formatDelta(animatedDayDelta)} {deltaDirection(animatedDayDelta)==='up'?'▲':deltaDirection(animatedDayDelta)==='down'?'▼':''}</span></div></div>
+        </div>:null}
         <div className="cnn-spectrum-gauge">
           <div className="cnn-linear-gauge" aria-hidden="true">
             {gaugeBands.map((band) => <div key={band.key} className="cnn-linear-band" style={{width:`${band.end-band.start}%`,background:band.color}}/>)}
