@@ -72,7 +72,10 @@ function bytes(home,name){
 }
 function doc(home,name){return JSON.parse(bytes(home,name).toString('utf8'));}
 export function parseEiaSupplyHtml(raw){
- const html=Buffer.from(raw).toString('utf8'),rows=[],clean=x=>x.replace(/<[^>]*>/g,'').replaceAll('&nbsp;',' ').trim();
+ const html=Buffer.from(raw).toString('utf8'),rows=[];
+ // Extract exactly one nonempty text node; never sanitize markup for reuse.
+ // The caller then accepts only a year, date or finite numeric value.
+ const clean=x=>{const text=[...x.matchAll(/(?:^|>)([^<>]*)(?=<|$)/g)].map(m=>m[1].replaceAll('&nbsp;',' ').trim()).filter(Boolean);return text.length===1?text[0]:'';};
  for(const tr of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)){
   const cells=[...tr[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>clean(m[1])),year=/^(\d{4})-[A-Za-z]+$/.exec(cells[0]??'')?.[1];if(!year)continue;
   for(let i=1;i+1<cells.length;i+=2){if(!/^\d{2}\/\d{2}$/.test(cells[i])||!cells[i+1])continue;const value=Number(cells[i+1].replaceAll(',',''));if(!Number.isFinite(value))throw Error('EIA_INVALID_NUMBER');rows.push({observationDate:year+'-'+cells[i].replace('/','-'),value});}
