@@ -48,6 +48,13 @@ jobs:
             node "$cli" install-deps chromium
             probe
           fi
+      - name: Install Korean glyph coverage for browser evidence
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fc-cache -f
+          fc-match -f '%{family}\n' 'Noto Sans KR:lang=ko'
+          test -n "$(fc-list :lang=ko)"
       - name: Verify actual economic earnings CSS at 320/375/390/1280/1440px fixtures
         run: cd tests && node economic-earnings-footer-note-browser-r1.mjs
       - name: Upload read-only screenshots
