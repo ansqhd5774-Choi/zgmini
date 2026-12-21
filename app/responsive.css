@@ -1096,3 +1096,13 @@
 .zg-dashboard[data-view="dashboard"] .fg-desktop-toggle,.zg-dashboard[data-view="dashboard"] .usa-target-card [data-us-market]::after{content:"";display:inline-block;width:15px;height:8px;border-radius:8px;background:radial-gradient(circle at 4px 4px,#8296a6 3px,transparent 3.5px),#243b49;flex:none}
 .zg-dashboard[data-view="dashboard"] .usa-target-card [data-us-market][aria-pressed="true"]::after{background:radial-gradient(circle at 11px 4px,#e5edf4 3px,transparent 3.5px),#15865e}
 }
+
+.fg-us-selector-slot{display:contents}
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .usa-target-card{position:relative}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot{display:block;position:absolute;top:8px;right:12px;width:60%;z-index:4}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]{padding:0;gap:3px}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [data-us-market]{font-size:clamp(8px,.7vw,11px);gap:2px}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [data-us-market="usa"]{display:none}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]>span[aria-hidden="true"]:nth-child(3){display:none}
+}
