@@ -117,6 +117,7 @@ try{
  const marketReady=await attemptOutput(report,'market',async()=>{
  const body=await calculateMarket(root,core,now,{
   onInflation30Evidence:e=>{report.inflation30=e;},
+  onCore8Evidence:e=>{report.fundFlowCore8=e;},
   ...(d05Writer?{onInputEvidence:e=>{
    d05CaptureCount++;
    d05Captured=d05CaptureCount===1?e:null;
