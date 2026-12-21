@@ -170,7 +170,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
     const store=marketOperationalStore(core);
     const saved=await store.readInput('fundFlows');
     const summary=saved?.body?.providerSummary?.secFundFlows;
-    if(summary?.sourceUrl&&/\/Flows_\d{2}-\d{2}-\d{4}\.json$/.test(summary.sourceUrl)){
+    if(summary?.status==='READY_CURRENT_VINTAGE_RAW'){
      core8SecUsd=await collectCore8SecUsd({store,quotaFetch:globalThis.fetch,sourceUrl:summary.sourceUrl,env});
     }else core8SecUsd={status:'SKIPPED_JSON_URL_UNAVAILABLE'};
    }catch{core8SecUsd={status:'FAILED_PRESERVE_EXISTING'};}
