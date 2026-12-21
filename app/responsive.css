@@ -1236,3 +1236,8 @@
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary-top{height:120px}
  .zg-dashboard[data-view="dashboard"] #market .zg-r55-summary{gap:3px}
 }
+
+/* Preserve the desktop compact panel cap with the 149px chart and gauge. */
+@media(min-width:960px){
+ .zg-dashboard[data-view="dashboard"] #market :is(.zg-r55-summary,.zg-r55-risk-panel){padding-block:6px}
+}
