@@ -928,6 +928,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
         periodLabel: currentPeriodLabel,
         metaDate: showEducation ? undefined : dateLabel(payload?.observedAt),
         inlineDayDelta: showEducation,
+        dashboardDayBadge: showBreadth && !showEducation && !loading,
       }}
       scoreAside={showEducation ? <div className="usa-score-stats" aria-label="CNN 공포탐욕 52주 최고 최저와 기간별 점수 변동">
         <div className="usa-score-extremes">
