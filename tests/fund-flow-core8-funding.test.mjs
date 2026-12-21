@@ -16,7 +16,7 @@ test('missing component or weights does not fabricate a score',()=>{
 
 import {deriveSofrPressure,FUNDING_WEIGHTS} from '../lib/market-score/fund-flow-core8-funding.mjs';
 test('default C8 blend matches explicit approved weights',()=>{
- assert.equal(Object.values(FUNDING_WEIGHTS).reduce((a,b)=>a+b,0),1);
+ assert.ok(Math.abs(Object.values(FUNDING_WEIGHTS).reduce((a,b)=>a+b,0)-1)<1e-12);
  assert.deepEqual(buildFundingCore8({},components,{...options,weights:undefined}),buildFundingCore8({},components,{...options,weights:FUNDING_WEIGHTS}));
 });
 test('SOFR spread uses same-day IORB and trailing sample deviation',()=>{
