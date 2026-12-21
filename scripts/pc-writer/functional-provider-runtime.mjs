@@ -162,7 +162,10 @@ export async function buildRuntimeProviderEvidence(core,base,now=Date.now(),{tas
   r10Receipt.checkedAt===r10?.sourceStoredAt&&r10.sourceVersion==='SUPPLY_SHOCK_R10:'+sha(Buffer.from(JSON.stringify(r10.sources)))&&
   ['gscpi','pce','consumption','stocks','production','refining','imports','exports','supplied'].every(key=>Array.isArray(r10.sources[key])&&r10.sources[key].length>=180)&&
   now>=r10.sourceStoredAt&&now-r10.sourceStoredAt<7*86400000;
- if(r10Complete)for(const [host,role] of [['www.frbsf.org','supply-r10'],['www.newyorkfed.org','gscpi'],['www.eia.gov','supply-r10'],['fred.stlouisfed.org','supply-consumption']])storedRoles.push({host,method:'HTTP',role,at:r10.sourceStoredAt,validFor:7*86400000,verified:true});
+ if(r10Complete)for(const [host,role] of [['www.frbsf.org','supply-r10'],['www.newyorkfed.org','gscpi'],['www.eia.gov','supply-r10'],['fred.stlouisfed.org','supply-consumption']]){
+  if(host==='fred.stlouisfed.org'&&sourceRetirements.some(r=>r.host===host&&r.retirementReason==='REPLACED'))continue;
+  storedRoles.push({host,method:'HTTP',role,at:r10.sourceStoredAt,validFor:7*86400000,verified:true});
+ }
  // Discover the real registration set. Explicit unused-source retirement is
  // honored only with its preserved definition and no remaining live caller.
  const configured=readConfiguredGmhScope(home,now);
