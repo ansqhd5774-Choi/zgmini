@@ -6,10 +6,7 @@ import {chartExtrema} from '../lib/chart-extrema.mjs';
 import {splitCompositeChartProvenance} from '../lib/market-score/composite-chart-provenance-r4.mjs';
 import {compositeSummaryCalendarWindow,compositeSummaryCalendarPoints} from '../lib/market-score/composite-summary-calendar-axis-r1.mjs';
 import type {DashboardPoint} from '../app/dashboard-ui';
-import {useStoredIndex} from './use-stored-index';
-import {useKoreaFunds} from '../app/korea-funds-store';
-import {koreaRev7ChartScore} from '../lib/korea-rev7-display-day-r4.mjs';
-import {Line,ComposedChart,Area,ReferenceArea,ResponsiveContainer,XAxis,YAxis,ReferenceDot,ReferenceLine,Tooltip} from 'recharts';
+import {Area,AreaChart,ReferenceArea,ResponsiveContainer,XAxis,YAxis,ReferenceDot,ReferenceLine,Tooltip} from 'recharts';
 const scoreColor=(score:number)=>score<25?'#ef4444':score<40?'#f59e0b':score<60?'#94a3b8':score<75?'#22c55e':'#10b981';
 function timeScaledTrend(data:DashboardPoint[],periodDays:number){
  const points=splitCompositeChartProvenance(data).flatMap(point=>{
@@ -111,21 +108,15 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number
 
 const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calendarEndDay}:{data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const mobileAxisRight=useDashboardMobileAxis();
- const [active,setActive]=useState<string[]>([]);
- const {payload:usa}=useStoredIndex<{history?:{date?:string;timestamp?:string;score?:number;value?:number}[]}>('/api/fear-greed');
- const {composite:korea}=useKoreaFunds();
- const us=new Map<string,number>(),kr=new Map<string,number>();
- for(const p of usa?.history??[]){const date=p.date??p.timestamp,value=p.score??p.value;if(date&&Number.isFinite(Date.parse(date))&&typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100)us.set(new Date(date).toISOString().slice(0,10),value);}
- for(const p of korea?.history??[]){const value=koreaRev7ChartScore(p);if(/^\d{8}$/.test(p.date)&&typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100)kr.set(p.date.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3'),value);}
- const toggle=(id:string)=>setActive(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id]);
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
  const scaled=calendarEndDay?timeScaledCalendarTrend(data,periodDays,calendarEndDay):timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,scaled.start,scaled.end,periodDays);
  const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}점`:null;
  const gradientId=`summary-${useId().replace(/:/g,'')}`;
  // Restore real period-specific minimum/maximum values and dates; no plotted dot markers.
  const extrema=chartExtrema(scaled.points.map(p=>({date:new Date(p.ts).toISOString().slice(0,10),value:p.value})));
- const comparisonPoints=scaled.points.map(p=>{const day=new Date(p.ts).toISOString().slice(0,10);return {...p,usa:periodDays>1?us.get(day)??null:null,korea:periodDays>1?kr.get(day)??null:null};});
- return <><div className="zg-composite-overlay-controls" role="group" aria-label="공포탐욕 비교">{[{id:"usa",label:"미국",available:us.size>0},{id:"korea",label:"한국",available:kr.size>0}].map(item=><button type="button" key={item.id} disabled={!item.available||periodDays<=1} aria-pressed={active.includes(item.id)} onClick={()=>toggle(item.id)}>{item.label}</button>)}</div><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:120,minHeight:120,maxHeight:120,position:"relative"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
+ const [selected,setSelected]=useState<string[]>([]);
+ const groups=[{label:"공포·탐욕",items:[{id:"usa",label:"미국",color:"#fbbf24"},{id:"korea",label:"한국",color:"#a78bfa"}]},{label:"주가지수",items:[{id:"sp500",label:"S&P",color:"#38bdf8"},{id:"kospi",label:"코스피",color:"#fb7185"}]}];
+ return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:120,minHeight:120,maxHeight:120,position:"relative"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
   onClick={event=>{if(latest&&touchedLatestAt===latest.ts)event.stopPropagation();}}
   onTouchStart={event=>{
    // Recharts does not reliably open its hover tooltip for a real touch tap.
@@ -139,7 +130,7 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
    setTouchedLatestAt(distance<=24?latest.ts:null);
   }}>
   <ResponsiveContainer width="100%" height="100%" initialDimension={{width:1,height:1}}>
-   <ComposedChart data={comparisonPoints} accessibilityLayer={false} tabIndex={-1} margin={mobileAxisRight?{top:8,right:2,left:4,bottom:0}:{top:12,right:18,left:0,bottom:4}}>
+   <AreaChart data={scaled.points} accessibilityLayer={false} tabIndex={-1} margin={mobileAxisRight?{top:8,right:2,left:4,bottom:0}:{top:12,right:18,left:0,bottom:4}}>
     <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".6"/><stop offset="100%" stopColor={color} stopOpacity="0"/></linearGradient></defs>
     <XAxis dataKey="ts" type="number" domain={[scaled.start,scaled.end]} ticks={axis.ticks} interval={0} tickMargin={mobileAxisRight?2:5} tickFormatter={value=>axis.labels.get(Number(value))??''} tick={mobileAxisRight?({x,y,payload,index})=><text x={x} y={y} dy="0.71em" textAnchor={index===0?'start':'middle'} fill='var(--zg-text-meta,#a8bcd0)' fontSize={9}>{axis.labels.get(Number(payload.value))??''}</text>:{fill:'var(--zg-text-meta,#a8bcd0)',fontSize:9}} axisLine={false} tickLine={false} height={mobileAxisRight?16:30}/>
     <YAxis orientation={mobileAxisRight?"right":"left"} domain={[0,100]} ticks={[0,35,50,75,100]} tick={{fill:'#a9bfd1',fontSize:9}} axisLine={false} tickLine={false} width={mobileAxisRight?22:28}/>
@@ -167,18 +158,16 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
         as source metadata; connecting known points does not assert equal model versions
         or create a missing observation between them. */}
     <Area type="linear" dataKey="value" stroke={color} fill="none" strokeWidth={2.1} dot={false} activeDot={false} connectNulls={false} isAnimationActive={false}/>
-    {active.includes("usa")&&<Line dataKey="usa" stroke="#fbbf24" dot={false} connectNulls={false} isAnimationActive={false}/>}
-    {active.includes("korea")&&<Line dataKey="korea" stroke="#a78bfa" dot={false} connectNulls={false} isAnimationActive={false}/>}
     {extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={scaled.points[point.index].ts} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={scaled.points.map(p=>({x:p.ts,value:p.value}))} count={scaled.points.length} color={color} showMarker={false}/>}/>)}
     {latest&&<ReferenceDot x={latest.ts} y={latest.value} r={8} fill="transparent" stroke="transparent" strokeWidth={0}/>}
-   </ComposedChart>
+   </AreaChart>
   </ResponsiveContainer>
   {latest&&touchedLatestAt===latest.ts&&<div data-testid="w06-touch-tooltip" role="status" aria-live="polite" className="cnn-history-tooltip" style={{position:'absolute',top:0,right:4,zIndex:5,pointerEvents:'none',maxWidth:'calc(100% - 8px)'}}>
    <span>{summaryTooltipDate(latest)}</span>
    <strong style={{color:scoreColor(latest.value)}}>{latest.value.toFixed(1)}</strong>
   </div>}
   {singlePointLabel&&<span role="status" title={singlePointLabel} style={{position:"absolute",top:0,right:6,maxWidth:"90%",fontSize:10,color:"var(--zg-text-meta,#a8bcd0)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{singlePointLabel}</span>}
- </div></>;
+ </div><div className="zg-composite-overlay-controls">{groups.map(group=><div className="zg-composite-overlay-group" role="group" aria-label={group.label} key={group.label}><span>{group.label}</span>{group.items.map(item=><button type="button" key={item.id} data-series={item.id} aria-pressed={selected.includes(item.id)} style={{color:selected.includes(item.id)?item.color:undefined}} onClick={()=>setSelected(prev=>prev.includes(item.id)?prev.filter(id=>id!==item.id):[...prev,item.id])}>{item.label}</button>)}</div>)}</div></>;
 });
 
 export default SummaryTrend;
