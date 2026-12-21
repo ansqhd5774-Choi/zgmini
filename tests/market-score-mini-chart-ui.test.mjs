@@ -59,7 +59,7 @@ test("composite main chart matches fear-greed x-axis labeling style",()=>{
   assert.match(scale,/fill:'var\(--zg-text-meta,#a8bcd0\)'/);
   assert.match(scale,/height=\{mobileAxisRight\?16:30\}/);
   assert.match(scale,/tickMargin=\{mobileAxisRight\?2:5\}/);
-  assert.match(scale,/interval=\{0\}/);
+  assert.match(scale,/interval=\{mobileAxisRight\?'preserveStartEnd':0\}/);
   assert.match(scale,/periodDays<=90/);
   assert.match(scale,/periodDays<=180/);
   assert.match(scale,/String\(group\.year\)\.slice\(-2\).*12/);

@@ -333,9 +333,9 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
          const arc=(r:number,a:number,b:number)=>{const p=polar(r,a),q=polar(r,b);return `M ${p.x} ${p.y} A ${r} ${r} 0 ${(b-a)*2.7>180?1:0} 1 ${q.x} ${q.y}`;};
          const value=overallScore===null?null:Math.max(0,Math.min(100,overallScore));
          return <>
-          {[[0,33.5,'#3b82f6'],[36.5,73.5,'#10b981'],[76.5,100,'#ef4444']].map(([a,b,c])=><path key={a} d={arc(98,Number(a),Number(b))} stroke={String(c)} strokeWidth="4" strokeLinecap="round" fill="none"/>)}
+          {[[0,33.5,'#ef4444'],[36.5,73.5,'#94a3b8'],[76.5,100,'#10b981']].map(([a,b,c])=><path key={a} d={arc(98,Number(a),Number(b))} stroke={String(c)} strokeWidth="4" strokeLinecap="round" fill="none"/>)}
           <path d={arc(84,0,100)} stroke="#162b3e" strokeWidth="11" fill="none" strokeLinecap="round"/>
-          {value!==null&&value>0&&<path d={arc(84,0,value)} stroke={value>=75?'#ef4444':value<=35?'#3b82f6':'#22b8c5'} strokeWidth="11" fill="none" strokeLinecap="round"/>}
+          {value!==null&&value>0&&<path d={arc(84,0,value)} stroke={value>=75?'#10b981':value<=35?'#ef4444':'#94a3b8'} strokeWidth="11" fill="none" strokeLinecap="round"/>}
           {Array.from({length:41},(_,i)=>{const v=i*2.5,major=[0,35,50,75,100].includes(v),p=polar(73,v),q=polar(major?65:69,v);return <line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={major?'#94a3b8':'#334e68'} strokeWidth={major?1.8:1.1}/>;})}
           {[0,35,50,75,100].map(v=>{const p=polar(54,v);return <text key={v} x={p.x} y={p.y+3.5} textAnchor="middle" fontSize="10.5" fill="#94a3b8">{v}</text>;})}
           {value!==null&&<circle cx={polar(84,value).x} cy={polar(84,value).y} r="5" fill="#fff"/>}
