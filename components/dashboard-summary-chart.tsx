@@ -131,16 +131,13 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
    <AreaChart data={scaled.points} accessibilityLayer={false} tabIndex={-1} margin={mobileAxisRight?{top:8,right:2,left:4,bottom:0}:{top:12,right:18,left:0,bottom:4}}>
     <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".6"/><stop offset="100%" stopColor={color} stopOpacity="0"/></linearGradient></defs>
     <XAxis dataKey="ts" type="number" domain={[scaled.start,scaled.end]} ticks={axis.ticks} interval={0} tickMargin={mobileAxisRight?2:5} tickFormatter={value=>axis.labels.get(Number(value))??''} tick={mobileAxisRight?({x,y,payload,index})=><text x={x} y={y} dy="0.71em" textAnchor={index===0?'start':'middle'} fill='var(--zg-text-meta,#a8bcd0)' fontSize={9}>{axis.labels.get(Number(payload.value))??''}</text>:{fill:'var(--zg-text-meta,#a8bcd0)',fontSize:9}} axisLine={false} tickLine={false} height={mobileAxisRight?16:30}/>
-    <YAxis orientation={mobileAxisRight?"right":"left"} domain={[0,100]} ticks={[0,50,100]} tick={{fill:'#a9bfd1',fontSize:9}} axisLine={false} tickLine={false} width={mobileAxisRight?22:28}/>
-    <ReferenceArea y1={0} y2={25} fill="#8f1f2f" fillOpacity={0.055}/>
-    <ReferenceArea y1={25} y2={45} fill="#f2555a" fillOpacity={0.035}/>
-    <ReferenceArea y1={45} y2={55} fill="#9aa8b6" fillOpacity={0.045}/>
-    <ReferenceArea y1={55} y2={75} fill="#58c88a" fillOpacity={0.03}/>
-    <ReferenceArea y1={75} y2={100} fill="#15865e" fillOpacity={0.04}/>
-    <ReferenceLine y={25} stroke="rgba(255,98,107,.40)" strokeDasharray="3 5"/>
-    <ReferenceLine y={45} stroke="rgba(240,163,74,.34)" strokeDasharray="3 5"/>
-    <ReferenceLine y={55} stroke="rgba(168,188,208,.40)" strokeDasharray="3 5"/>
-    <ReferenceLine y={75} stroke="rgba(35,201,143,.40)" strokeDasharray="3 5"/>
+    <YAxis orientation={mobileAxisRight?"right":"left"} domain={[0,100]} ticks={[0,35,50,75,100]} tick={{fill:'#a9bfd1',fontSize:9}} axisLine={false} tickLine={false} width={mobileAxisRight?22:28}/>
+    <ReferenceArea y1={0} y2={35} fill="#1e3a8a" fillOpacity={0.30}/>
+    <ReferenceArea y1={35} y2={75} fill="#064e3b" fillOpacity={0.25}/>
+    <ReferenceArea y1={75} y2={100} fill="#7f1d1d" fillOpacity={0.30}/>
+    <ReferenceLine y={35} stroke="rgba(59,130,246,.55)" strokeDasharray="3 5"/>
+    <ReferenceLine y={50} stroke="rgba(148,163,184,.20)" strokeDasharray="3 5"/>
+    <ReferenceLine y={75} stroke="rgba(239,68,68,.55)" strokeDasharray="3 5"/>
     <Tooltip
      isAnimationActive={false}
      cursor={{stroke:'var(--zg-chart-crosshair,#aab2bc)',strokeDasharray:'3 4'}}
