@@ -315,7 +315,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
    comparisonAriaLabel:"한국 공포탐욕 변화량",
    mobileInlineDayDelta:detail,
   }}
-  scoreAside={detail ? <div className="korea-score-stats" aria-label="한국 공포탐욕 52주 최고 최저와 기간별 점수 변동">
+  scoreAside={!detail ? <div className="kr-desktop-market-selector">{true&&<div className="kr-desktop-market-row" role="group" aria-label="한국 시장 비교 선택">{([{id:'kospi',label:'코스피',color:'#3b82f6'},{id:'kosdaq',label:'코스닥',color:'#fbbf24'}] as const).map(m=><button key={m.id} type="button" data-kr-market={m.id} disabled aria-pressed={false} title="독립 투자심리 데이터 연결 예정"><span aria-hidden="true" style={{background:m.color}}/><span>{m.label}</span><span>—</span></button>)}</div>}</div> : detail ? <div className="korea-score-stats" aria-label="한국 공포탐욕 52주 최고 최저와 기간별 점수 변동">
    <div className="korea-score-extremes">
     {([
       {label:"52주 최고",point:extrema52Week?.highest??null,tone:"high"},
