@@ -216,16 +216,16 @@ export function MarketScoreOrb({
   const badgeValue = dashboardDayBadge && targetScore !== null && typeof dayDelta === 'number' && Number.isFinite(dayDelta) ? formatDelta(dayDelta) : null;
   const previousBadge = useRef<string | null>(null);
   const badgeRef = useRef<HTMLSpanElement>(null);
+  const dialBadgeRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const previous = previousBadge.current;
     previousBadge.current = badgeValue;
-    const element = badgeRef.current;
-    if (!element || previous === null || badgeValue === null || previous === badgeValue) return;
-    element.classList.remove('is-updated');
-    void element.offsetWidth;
-    element.classList.add('is-updated');
-    const timer = setTimeout(() => element.classList.remove('is-updated'), 450);
-    return () => { clearTimeout(timer); element.classList.remove('is-updated'); };
+    const elements = [badgeRef.current, dialBadgeRef.current].filter((element): element is HTMLSpanElement => element !== null);
+    if (previous === null || badgeValue === null || previous === badgeValue) return;
+    for (const element of elements) { element.classList.remove("is-updated"); void element.offsetWidth; element.classList.add("is-updated"); }
+    const clear = () => elements.forEach(element => element.classList.remove("is-updated"));
+    const timer = setTimeout(clear, 450);
+    return () => { clearTimeout(timer); clear(); };
   }, [badgeValue]);
 
   if (variant === 'hero') {
@@ -248,7 +248,7 @@ export function MarketScoreOrb({
             {Array.from(new Set([...Array.from({length:51},(_,i)=>i*2),...CNN_GAUGE_BANDS.map(b=>b.start),100])).sort((a,b)=>a-b).map(v=>{const t=(150+v*2.4)*Math.PI/180,major=v===100||CNN_GAUGE_BANDS.some(b=>b.start===v);return <g key={v}><line x1={94.4+Math.cos(t)*65} y1={82+Math.sin(t)*65} x2={94.4+Math.cos(t)*(major?57:62)} y2={82+Math.sin(t)*(major?57:62)} stroke={major?"#94a3b8":"#3e596d"} strokeWidth={major?1.4:.7}/>{major&&<text x={94.4+Math.cos(t)*49} y={82+Math.sin(t)*49} textAnchor="middle" dominantBaseline="middle" fill="currentColor" fontSize="8" fontWeight="600">{v}</text>}</g>})}
             {value!==null&&<g transform={`rotate(${150+value*2.4} 94.4 82)`}><circle cx="168.4" cy="82" r="8" fill="#facc15" opacity=".55" className="kr-dial-halo"/><circle cx="168.4" cy="82" r="4.5" fill="#fbbf24" className="kr-dial-marker"/><circle cx="168.4" cy="82" r="2.5" fill="#fff"/><path d="M 154 82 L 147 78 L 147 86 Z" fill="#e5edf4"/></g>}
           </svg>
-          <div className="kr-dial-center"><strong><span>{wholeScore}</span>{decimalScore&&<small>.{decimalScore}</small>}</strong><div><span style={{color:fearGreedStateColor(state)}}>{state}</span><span className={`kr-dial-delta is-${deltaDirection(animatedDayDelta)}`}>{formatDelta(animatedDayDelta)} {(deltaDirection(animatedDayDelta)==='up'?'▲':deltaDirection(animatedDayDelta)==='down'?'▼':'')}</span></div></div>
+          <div className="kr-dial-center"><strong><span>{wholeScore}</span>{decimalScore&&<small>.{decimalScore}</small>}</strong><div><span style={{color:fearGreedStateColor(state)}}>{state}</span><span ref={dialBadgeRef} className={`kr-dial-delta is-${deltaDirection(animatedDayDelta)}`}>{formatDelta(animatedDayDelta)} <i className="kr-dial-arrow">{deltaDirection(animatedDayDelta)==='up'?'▲':deltaDirection(animatedDayDelta)==='down'?'▼':''}</i></span></div></div>
         </div>:null}
         <div className="cnn-spectrum-gauge">
           <div className="cnn-linear-gauge" aria-hidden="true">
