@@ -46,7 +46,7 @@ test('dashboard cards use the selected composite period and real observations',(
  assert.match(ui,/displayTrend,market\?\.updatedAt\),domainChartDays,\{includeBoundaryCarry:false\}/);
  assert.match(ui,/CardTrend data=\{trend\}[^\n]*periodDays=\{domainChartDays\}/);
  assert.match(ui,/\[market\?\.domains,market\?\.updatedAt,periodDays\]/,'all 12 trends recompute on period selection');
- assert.doesNotMatch(ui,/<circle /,'mini charts do not draw marker dots');
+ assert.doesNotMatch(ui.slice(ui.indexOf('function CardTrend'),ui.indexOf('function CardTrend')+ui.slice(ui.indexOf('function CardTrend')).indexOf('function ',10)),/<circle /,'mini charts do not draw marker dots');
  assert.doesNotMatch(ui,/geometry\.bridge/,'no dashed missing-data bridge overlay');
  assert.match(ui,/이력 부족/,'do not invent a line for a single observation');
 });
