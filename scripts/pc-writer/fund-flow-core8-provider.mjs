@@ -54,3 +54,18 @@ export async function collectCore8Fred({store,quotaFetch,fredApiKey,now=Date.now
  }
  return saveCore8FredCandidate(store,payloads,now);
 }
+
+export async function collectCore8Funding({store,quotaFetch,now=Date.now(),n=1300}={}){
+ const {saveFundingBatch,FUNDING_BATCH}=await import('./fund-flow-core8-funding-storage.mjs');
+ const {srfExpectedSessions}=await import('../../lib/market-score/fund-flow-core8-srf-calendar.mjs');
+ const prior=await store.readInput(FUNDING_BATCH);
+ if(prior&&now>=prior.storedAt&&now-prior.storedAt<86400000)return {status:'SKIPPED_RECENT_BATCH'};
+ const requests=[['SOFR',NY+'/api/rates/secured/sofr/last/'+n+'.json'],['SRF',NY+'/api/rp/repo/all/results/last/'+n+'.json'],...OFR_IDS.map(id=>[id,OFR+'?'+new URLSearchParams({mnemonic:id})])];
+ const payloads={};
+ for(const [id,url] of requests){
+  const response=await quotaFetch(assertCore8Url(url),{redirect:'error',signal:AbortSignal.timeout(20000)});
+  if(!response.ok)throw Error('CORE8_PROVIDER_HTTP_'+response.status);
+  payloads[id]=await response.json();
+ }
+ return saveFundingBatch(store,payloads,{now,expectedSessions:srfExpectedSessions});
+}
