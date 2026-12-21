@@ -77,7 +77,7 @@ try {
      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
      if(expected===null){await badge.waitFor({state:'detached'});return;}
      await page.waitForFunction(({expected,direction})=>{const e=document.querySelector('.usa-target-card .usa-score-delta');return e?.textContent===expected&&e.classList.contains(direction);},{expected,direction});
-     await page.waitForFunction(()=>{const e=document.querySelector('.usa-target-card .usa-score-delta');return e&&getComputedStyle(e).color===getComputedStyle(e.querySelector('.delta-arrow')).color;});
+     await page.waitForFunction(({direction})=>{const e=document.querySelector('.usa-target-card .usa-score-delta');const expected={up:'rgb(52, 211, 153)',down:'rgb(248, 113, 113)',flat:'rgb(148, 163, 184)'}[direction];return e&&getComputedStyle(e).color===expected&&getComputedStyle(e.querySelector('.delta-arrow')).color===expected;},{direction},{timeout:3000});
      const colors=await badge.evaluate(e=>({badge:getComputedStyle(e).color,arrow:getComputedStyle(e.querySelector('.delta-arrow')).color}));
      assert.equal(colors.badge,{up:'rgb(52, 211, 153)',down:'rgb(248, 113, 113)',flat:'rgb(148, 163, 184)'}[direction]);
      assert.equal(colors.arrow,colors.badge);
