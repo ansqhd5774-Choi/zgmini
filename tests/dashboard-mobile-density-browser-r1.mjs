@@ -99,6 +99,9 @@ try {
      if(market==='usa'){
       assert.equal(await selector.locator('[data-us-market="usa"]').isVisible(),false);
       for(const id of ['nasdaq','dow','russell'])assert.equal(await selector.locator('[data-us-market="'+id+'"]').isVisible(),true,id+' preserved');
+      const selectorGeometry=await selector.evaluate(e=>{const r=n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right,width:b.width}};return {slot:r(e),card:r(e.closest('.usa-target-card')),tabs:[...e.querySelectorAll('[data-us-market]')].filter(n=>n.getClientRects().length).map(n=>({id:n.dataset.usMarket,box:r(n),score:r(n.querySelector('[data-market-score-text]')),toggle:getComputedStyle(n,'::after').width}))}});
+      console.log('DESKTOP_US_SELECTOR_GEOMETRY',JSON.stringify({width,selectorGeometry}));
+      for(const tab of selectorGeometry.tabs){assert(tab.box.right<=Math.min(selectorGeometry.slot.right,selectorGeometry.card.right)+1,tab.id+' full button inside card');assert(tab.score.right<=tab.box.right+1,tab.id+' full score inside button');}
      }
      assert(bounds.score.bottom<=bounds.badges[0].top+1&&bounds.badges[0].bottom<=bounds.badges[1].top+1&&bounds.badges[1].bottom<=bounds.dial.bottom+1,market+' badge clearance');
 
