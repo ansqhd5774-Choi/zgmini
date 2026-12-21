@@ -93,7 +93,8 @@ try {
      console.log('DESKTOP_DIAL_GEOMETRY',JSON.stringify({width,market,d,m,bounds}));
      await card.screenshot({path:output+'/'+width+'-'+market+'-desktop-dial.png'});
     }
-   });}
+   }
+   if(mobile){
    const usaBadgeCard=page.locator('.usa-target-card').first();
    const badge=usaBadgeCard.locator('.usa-score-delta');
    await badge.waitFor({state:'visible'});
@@ -135,6 +136,7 @@ try {
     await refresh(38.5,'+1.5▲','up');
     assert.equal(await badge.evaluate(e=>e.classList.contains('is-updated')),false);
     console.log('USA_DELTA_REFRESH_PASS',width);
+   }
    }
    // Sector charts are intentionally lazy-mounted by IntersectionObserver.
    await page.locator('#strength').scrollIntoViewIfNeeded();
