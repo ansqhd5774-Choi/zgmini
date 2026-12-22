@@ -258,3 +258,9 @@
 - Head 686096244ada045aa1c3b24d180c553e248b3ebe: CI 5/5 PASS (50957890308,50957890436,50957890520,50957890310,50957890327). Node job 157312959517 TIC 신규 시험 4/4 PASS, SQLite 재개방 및 실패 보존 포함. 전체 regression shard 3개 실패 0.
 - FRED 공식 공개 메타데이터 3종 확인: 월간, Millions of Dollars, 시장가치 보유액. https://fred.stlouisfed.org/series/FORLTEQTYPOS99996 ; https://fred.stlouisfed.org/series/FORTREASPOS99990 ; https://fred.stlouisfed.org/series/FORTREASPOS99991 .
 - 실제 JSON Hosted 백테스트 실행 영수증 미확보. 4개 스트레스 구간 미완료. 최신 개정 자료 기반 소급 검증과 당시 발표자료 기반 PIT 검증을 구분한다. M4 완료 및 Core8 활성화 보류, ZIP 자동 수집 금지 유지.
+
+
+### M4 — 운영 저장자료 조사 #8291 (2026-12-22)
+- Research source `50d94d229d4229acec7341c08fbed2bee478a4fb`; official receipt #8291 PASS / RESEARCH_COMPLETED / INPUTS_MISSING; private delivery DELIVERED; result SHA256 `98fab74cca2baeb36eb5ee48507b36e7e438984c70c372f28854b7d4798ce898`.
+- Read-only core.sqlite census inspected 82 macro/TIC batches (limit 100); array-shaped series FORLTEQTYPOS99996, FORTREASPOS99990, FORTREASPOS99991 each absent (count 0); no first/last date. This is scoped to the inspected keys and shape, not a full database census.
+- Four stress windows not executed; no synthetic substitution or phase2 activation. Existing Research prohibits network and credential inheritance; current Hosted workflows have no FRED credential reference. Existing Writer candidate uses env.FRED_API_KEY and existing fetch wrapper. Next: verify approved external acquisition contract or separately approved Writer collection path; preserve JSON-only approach. Operational writes 0, publicationAllowed false.
