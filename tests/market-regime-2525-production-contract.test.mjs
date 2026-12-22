@@ -17,7 +17,10 @@ function validResponse(){
 
 test('accepts a ready market regime API response and returns its public summary',()=>{
  const result=inspectMarketScore(validResponse());
- assert.deepEqual(result,{ok:true,errors:[],summary:{
+ assert.deepEqual(result,{ok:true,errors:[],diagnostics:{
+  apiStatus:'SUCCESS',asOfDate:'2026-01-11',overallStatus:'READY',trendCount:2,
+  regimeStatus:'READY',currentDate:'2026-01-11',displayState:10,provisional:false,pointCount:11
+ },summary:{
   asOfDate:'2026-01-11',displayState:10,provisional:false,pointCount:11,trendCount:2
  }});
  assert.equal(REGIME_LABELS.length,16);
@@ -45,6 +48,17 @@ test('rejects mismatched current dates, out-of-range states, and incomplete hist
  assert(result.errors.includes('REGIME_DISPLAY_STATE_INVALID'));
  assert(result.errors.includes('REGIME_HISTORY_TOO_SHORT'));
  assert.equal(result.summary,null);
+});
+
+test('reports only contract status fields when Production regime data is absent',()=>{
+ const body=validResponse();
+ delete body.marketRegime;
+ const result=inspectMarketScore(body);
+ assert.equal(result.ok,false);
+ assert.deepEqual(result.diagnostics,{
+  apiStatus:'SUCCESS',asOfDate:'2026-01-11',overallStatus:'READY',trendCount:2,
+  regimeStatus:null,currentDate:null,displayState:null,provisional:null,pointCount:0
+ });
 });
 
 test('rejects unsorted dates',()=>{
