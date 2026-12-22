@@ -14,7 +14,7 @@ permissions:
 jobs:
   verify-production:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     env:
       CI: 'true'
     steps:
@@ -50,6 +50,29 @@ jobs:
             node "$cli" install-deps chromium
             probe
           fi
+      - name: Install locked application dependencies for branch fixture
+        if: github.event_name == 'pull_request'
+        run: npm ci
+      - name: Verify branch dashboard with existing isolated fixture
+        if: github.event_name == 'pull_request'
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > "$RUNNER_TEMP/market-regime-local.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:5173/ -o /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:5173/ -o /dev/null || { cat "$RUNNER_TEMP/market-regime-local.log"; exit 1; }
+          CHAT_PREVIEW_URL=http://127.0.0.1:5173 node tests/dashboard-mobile-density-browser-r1.mjs
+      - name: Upload branch fixture evidence
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-regime-2525-branch-fixture
+          path: artifacts/dashboard-mobile-density/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Test market regime response contract
         run: node --test tests/market-regime-2525-production-contract.test.mjs
       - name: Check Production verifier syntax
