@@ -34,7 +34,7 @@ test('missing and invalid threshold',()=>{
 const series=()=>Array.from({length:8},(_,i)=>({date:new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10),lineage:'a',l:50,c:50,iqr:0,scores:Array(12).fill(50)}));
 test('lineage change resets run and requires full window',()=>{
  const p=series();for(let i=4;i<p.length;i++)p[i].lineage='b';
- const r=evaluateRegimeSeries(p,{lag:1});
+ const r=evaluateRegimeSeries(p,{lag:1,requireLineage:true});
  assert.deepEqual(r.points.map(x=>x.run),[1,2,1,2]);
 });
 test('calendar gap resets run and requires full window',()=>{
@@ -72,4 +72,21 @@ test('stable evaluator rejects invalid parameters and missing scores',()=>{
  const p=series();p[4].scores=null;
  const r=evaluateStableRegimeSeries(p,{lag:1});
  assert.deepEqual(r.points.map(x=>x.state),[null,8,null]);
+});
+
+test('stored final scores need no methodology lineage',()=>{
+ const p=series();for(let i=0;i<p.length;i++)p[i].lineage=i<4?undefined:'changed';
+ assert.deepEqual(evaluateRegimeSeries(p,{lag:1}).points.map(x=>x.run),[1,2,3,4,5,6]);
+ assert.equal(evaluateStableRegimeSeries(p,{lag:1}).points.at(-1).run,5);
+});
+test('invalid score and invalid date break full window',()=>{
+ for(const mutate of [p=>p.scores=null,p=>p.scores[0]=101,p=>p.date='2026-02-30']){
+  const p=series();mutate(p[4]);
+  assert.deepEqual(evaluateRegimeSeries(p,{lag:1}).points.map(x=>x.run),[1,2,1]);
+ }
+});
+test('future appended observations cannot alter past classification',()=>{
+ const p=series();p[7].scores=Array(12).fill(99);p[7].l=99;p[7].c=99;
+ assert.deepEqual(evaluateRegimeSeries(p,{lag:1}).points.slice(0,-1),evaluateRegimeSeries(p.slice(0,-1),{lag:1}).points);
+ assert.deepEqual(evaluateStableRegimeSeries(p,{lag:1}).points.slice(0,-1),evaluateStableRegimeSeries(p.slice(0,-1),{lag:1}).points);
 });
