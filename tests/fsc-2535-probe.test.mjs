@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fetchFscRows,summarizeOptions,probeIndexHistory} from '../scripts/pc-writer/fsc-2535-probe.mjs';
+const env={FSC_API_KEY:'fixture%2Bkey'};
+const date='20260807';
+const row=(side,id,volume)=>({basDt:date,prdCtg:'파생 옵션 코스피200',itmsNm:'코스피200 '+side+' 202608 625.0',isinCd:id,trqu:volume});
+const reply=(page,total,item)=>({ok:true,json:async()=>({response:{header:{resultCode:'00'},body:{pageNo:page,totalCount:total,items:{item}}}})});
+test('pagination and key encoding',async()=>{const x=await fetchFscRows(env,'options',{basDt:date},{pageSize:1,fetchImpl:async u=>{assert.equal(u.searchParams.get('serviceKey'),'fixture+key');const p=Number(u.searchParams.get('pageNo'));return reply(p,2,row('C',String(p),'0'))}});assert.equal(x.rows.length,2);assert.equal(x.requests,2)});
+test('missing page rejected',async()=>{await assert.rejects(fetchFscRows(env,'options',{}, {fetchImpl:async()=>reply(1,2,[])}),/FSC_INCOMPLETE/)});
+test('changing total rejected',async()=>{await assert.rejects(fetchFscRows(env,'options',{}, {fetchImpl:async u=>{const p=Number(u.searchParams.get('pageNo'));return reply(p,p===1?2:3,row('C',String(p),'0'))}}),/FSC_PAGE_CONTRACT/)});
+test('put call ratio and valid zero',()=>{assert.equal(summarizeOptions([row('P','p','0'),row('C','c','10')],date).ratio,0)});
+test('zero denominator unavailable',()=>{assert.equal(summarizeOptions([row('P','p','1'),row('C','c','0')],date).ratio,null)});
+test('duplicate rejected',()=>assert.throws(()=>summarizeOptions([row('P','p','1'),row('C','p','2')],date),/FSC_DUPLICATE/));
+test('missing volume rejected',()=>assert.throws(()=>summarizeOptions([row('P','p',null)],date),/FSC_VOLUME_INVALID/));
+test('unknown side blocks ratio',()=>assert.equal(summarizeOptions([row('X','x','1'),row('P','p','1'),row('C','c','2')],date).ratio,null));
+test('wrong date rejected',()=>assert.throws(()=>summarizeOptions([row('P','p','1')],'20260806'),/FSC_DATE_MISMATCH/));
+test('history counts valid dates',async()=>{const x=await probeIndexHistory(env,'bond','test','20260101','20270101',{fetchImpl:async()=>reply(1,1,{idxNm:'test',basDt:date,totBnfIdxClpr:'100'})});assert.equal(x.observations,1);assert.equal(x.meets1030,false)});
+test('history missing value rejected',async()=>await assert.rejects(probeIndexHistory(env,'bond','test','20260101','20270101',{fetchImpl:async()=>reply(1,1,{idxNm:'test',basDt:date})}),/FSC_HISTORY_CONTRACT/));
