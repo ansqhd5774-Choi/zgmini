@@ -165,7 +165,7 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
       const value=point?.value;
       return <div className="cnn-history-tooltip">
        <ChartInspectionObserver date={point?.label??null} score={value} onInspectPoint={touching.current?undefined:onInspectPoint}/>
-       <span>{point?.label?summaryTooltipDate(point):'—'}</span>
+       <span>{point?summaryTooltipDate(point):'—'}</span>
        <strong style={{color:typeof value==='number'&&Number.isFinite(value)?scoreColor(value):'#94a3b8'}}>{typeof value==='number'&&Number.isFinite(value)?value.toFixed(1):'—'}</strong>
       </div>;
      }}
