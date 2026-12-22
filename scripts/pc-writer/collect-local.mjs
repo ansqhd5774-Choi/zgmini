@@ -162,6 +162,14 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
     core8Fred=await collectCore8Fred({store:marketOperationalStore(core),quotaFetch:globalThis.fetch,fredApiKey:env.FRED_API_KEY});
    }catch{core8Fred={status:'FAILED_PRESERVE_EXISTING'};}
   }
+  let core8Tic={status:'SKIPPED_NON_MACRO'};
+  if(lane==='core'&&result.job==='macro'&&result.status==='COMPLETE'){
+   try{
+    const {marketOperationalStore}=await import('../../worker/market-operational-store.mjs');
+    const {collectCore8Tic}=await import('./fund-flow-core8-provider.mjs');
+    core8Tic=await collectCore8Tic({store:marketOperationalStore(core),quotaFetch:globalThis.fetch,fredApiKey:env.FRED_API_KEY});
+   }catch{core8Tic={status:'FAILED_PRESERVE_EXISTING'};}
+  }
   let core8SecUsd={status:'SKIPPED_NON_FUND_FLOW'};
   if(lane==='core'&&result.job==='fundFlows'&&result.status==='COMPLETE'){
    try{
@@ -199,6 +207,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   if(secGuardRuntime)report.secGuardRuntime=secGuardRuntime;
   for(const key of ['phase','reason','sourceStatus'])if(typeof result?.[key]==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(result[key]))report[key]=result[key];
   report.core8Fred=core8Fred;
+  report.core8Tic=core8Tic;
   report.core8Funding=core8Funding;
   report.core8SecUsd=core8SecUsd;
   report.releaseCalendar=releaseCalendar;
