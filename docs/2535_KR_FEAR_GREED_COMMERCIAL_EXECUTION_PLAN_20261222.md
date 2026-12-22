@@ -1,7 +1,7 @@
 # 한국 시장 공포탐욕지수 상업용 데이터 전환 및 코스피·코스닥 개별 지표 구축 작업 계획서 (#2535)
 
 > 문서 작성일: 2026-12-22 KST
-> 상태: **M1 완료 (15% 누적)**. 기능 코드 변경·API 실측·배포 없음.
+> 상태: **M0·M1 완료 (15% 확정 누적)**. M2 공급원 확정 잔여, M3 검증 코드 구현 중. 실제 API 호출·배포 미실행.
 
 ## 1. 개요 및 고정 기준
 
@@ -198,19 +198,26 @@
 
 - 정정: M2 IN_PROGRESS. 실제 HTTP 호출 미실행은 장애가 아니며 확인된 외부 장애 없음. 이전 BLOCKED 판정 철회. 누적 15% 유지.
 
-## M2 FSC 검증 구현
+## M3 FSC 검증 구현
 - 11f9d8ce: 읽기 전용 지수/옵션 페이지 및 이력 검증 함수.
 - bbc4c620: 회귀시험 11개 추가, 실행 미확인.
 - 63ce9ff9: 기존 loadLocalProviders 연결. 운영 쓰기/게시 없음.
 - 실제 HTTP 실행 및 반환 종목 확인 미실행. M2 IN_PROGRESS, 누적 15%. 다음: 실제 시험 실행 및 승인된 HTTP 실행 경로 확인.
 
-## M2 CI 검증 증거
+## M3 CI 검증 증거
 - Draft PR #2544, tested head 2a231918717fb0a228f75e1f175db96d123d9c10.
 - Node CI 50991726238: 6/6 jobs success. Job 157423635319 original logs confirm all 11 FSC tests PASS.
 - Controller main config/operations.json and controller/operations.mjs reviewed: no generic FSC authenticated HTTP probe operation identified. Existing provider-activity-runtime-readonly inspects stored activity, not a new request. No authorization bypass attempted.
 - Live FSC calls not executed; M2 IN_PROGRESS, cumulative 15%. No operational writes.
 
-## M2 isolated FSC entry
+## M3 isolated FSC entry
 - 0c3c4d2: explicit --fsc-probe YYYYMMDD CLI before collectLocal, separate failure handling, no operational DB or publication path.
 - af092de: two focused regression tests added; execution pending.
 - Existing remote admission does not yet expose this CLI. No live call or install performed. Historical coverage arguments not yet wired to CLI. M2 IN_PROGRESS, cumulative 15%.
+
+
+## M2/M3 단계 분류 정정 — 2026-12-22
+- M2는 이용권 및 대체 공급원 확정, M3는 실제 호출·이력·한도 검증이다. 위 M3 구현 기록의 M2 상태 표기는 당시 오분류이며 M3 구현 증거로 해석한다.
+- FSC 지수시세 공식 명세 https://www.data.go.kr/data/15094807/openapi.do : 2020-01-01 이후 제공 명시, T+1 13시 이후, 개발계정 10000, 무료. 실제 유효 관측치 및 호출량은 미검증.
+- Source PR #2544, Controller PR #8296 모두 Draft 미병합 확인. Controller 신규 실행 경로는 M3의 보조 수단이며 필수 선행 조건이 아니다. 기존 승인 경로 우선, 보호 계약 우회 금지.
+- M2/M3 IN_PROGRESS, M4 완료 증거 미확보, 확정 누적 15%. 다음: 기존 승인 실행 경로의 인증 HTTP 지원 여부 확인, 가능한 경로로 실측. 실제 호출·설치·운영 쓰기 없음.
