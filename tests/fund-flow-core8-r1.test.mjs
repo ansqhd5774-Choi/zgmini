@@ -97,3 +97,19 @@ test('saved SEC C4 and C5 retain ratio raw data without unapproved score or doll
  assert.equal(c4.score,null);
  assert.equal(c4.weight_effective,0);
 });
+
+test('NY Fed date range accepts only exact paths and valid ordered dates',()=>{
+ const base='https://markets.newyorkfed.org/api/rates/secured/sofr/search.json';
+ const valid=base+'?startDate=2024-02-29&endDate=2026-12-22';
+ assert.equal(assertCore8Url(valid),valid);
+ for(const suffix of ['?startDate=2025-02-29&endDate=2026-12-22','?startDate=2026-12-23&endDate=2026-12-22','?startDate=2026-12-01','?startDate=2026-12-01&endDate=2026-12-22&extra=1','?startDate=2026-12-01&startDate=2026-12-22','?startDate=2026-12-01&endDate=2026-12-22#fragment'])assert.throws(()=>assertCore8Url(base+suffix),/CORE8_NYFED_PATH_DENIED/);
+ assert.throws(()=>assertCore8Url(base.replace('search.json','last/1300.json')),/CORE8_NYFED_PATH_DENIED/);
+ assert.throws(()=>assertCore8Url(base.replace('secured/sofr','secured/other')+'?startDate=2026-12-01&endDate=2026-12-22'),/CORE8_NYFED_PATH_DENIED/);
+});
+test('candidate uses deterministic date range for both NY Fed endpoints',async()=>{
+ const urls=[];
+ await collectCore8Candidate({fredApiKey:'fixture',now:Date.parse('2026-12-22T00:00:00Z'),n:5,quotaFetch:async u=>{urls.push(new URL(u));return {ok:true,json:async()=>({})};}});
+ const ny=urls.filter(u=>u.hostname==='markets.newyorkfed.org');
+ assert.deepEqual(ny.map(u=>u.pathname),['/api/rates/secured/sofr/search.json','/api/rp/repo/all/results/search.json']);
+ for(const u of ny){assert.equal(u.searchParams.get('startDate'),'2026-12-01');assert.equal(u.searchParams.get('endDate'),'2026-12-22');}
+});
