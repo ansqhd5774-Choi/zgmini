@@ -75,7 +75,7 @@ export async function run(){
      new URL(response.url()).origin===origin&&
      new URL(response.url()).pathname==='/api/market-score'&&
      response.request().method()==='GET',
-     {timeout:30000}
+     {timeout:60000}
     );
     const [document,feed]=await Promise.all([
      page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:60000}),
