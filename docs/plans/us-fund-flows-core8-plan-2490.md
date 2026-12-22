@@ -323,3 +323,10 @@
 - Retain verified #8312 merge and CI evidence above. Controller install, bundle registration and live probe remain externally dependent and incomplete; no operational changes made.
 - Continue independent work: recover exact 60-file manifest bytes and verify SHA256; validate integrated liquidity/FRED/TIC reader; implement isolated real-data backtest execution contract; implement Core8 API/publication contracts and regression tests without enabling publication before validation. Preserve official R54 weights and existing operational schema.
 - Overall 4/6 milestones (66.7%); M4 incomplete. No new implementation/test execution claimed by this ledger-only update.
+
+
+### 2026-12-22 — M4 independent development evidence
+- Controller PR #8326 Hosted CI 6/6 at 8088a73; run 51082193781 job 157729964208 recovered exact manifest bytes (7275 bytes, 60 files, 298411 source bytes, zero missing imports). Independent SHA256 recomputation matched ecd7c32c0df685a88b56f46f582a3a9b404ddd25e556a8c78cbc668709596910. Manifest file committed on codex/2490-manifest-recovery at 71f04ec43be307d0d4a756aef8f7db9532d5ea4a; not merged or registered on host.
+- Integrated reader tests committed 9d7239e664f7f333edd1d655cad0df6db75a4867; source CI 5/5, Node run 51082604811 job 157731418921 confirms both new tests PASS.
+- Read-only weekly four-window stress runner committed c08dd70d26f4f3f095553ed22d19a98af34afb8f. Wednesday sampling selected for weekly alignment; current-vintage only, no publication, no live execution or CI confirmation yet. Coverage and historical funding handling require further tests. API publication and R54 isolation tests pending.
+- Overall 66.7% (4/6); no operational writes. Next: runner regression tests, API publication guard/R54 isolation, CI and manifest PR verification, actual input coverage and live probe when available.
