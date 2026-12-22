@@ -22,6 +22,7 @@ import {inflationChartDisplay} from '../lib/economic-inflation-stored-display-r4
 import {verifiedConsumptionGapDisplay,consumptionGapDisplayIndicators} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {useChartCalendarDay} from '../hooks/use-chart-calendar-day';
 import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
+import {economicCreditCalendarDisplayWindow} from '../lib/economic-credit-calendar-display-r1.mjs';
 import {consumptionAcceptedDisplayWindow,consumptionReadyDisplayWindow} from '../lib/consumption-accepted-display-window.mjs';
 import {miniTrendGeometry,miniTrendLastPointMetadata} from '../lib/market-score/mini-trend-geometry.mjs';
 import {amplifyCompositeDisplayScore,amplifyCompositeDisplayTrend} from '../lib/market-score/composite-display-sensitivity-r1.mjs';
@@ -287,7 +288,13 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
   const asOf=earningsDomain.asOfDate??market?.asOfDate;
   return readyEconomicCalendarDisplayWindow(earningsDomain,asOf,calendarDay??asOf,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError));
  },[earningsDomain,market?.asOfDate,calendarDay,periodDays,marketError]);
- const hasDatedHistory=overallTrend.length>1||Boolean(growthCalendar?.mini.path||growthCalendar?.mini.retainedPath)||Boolean(earningsCalendar?.mini.path||earningsCalendar?.mini.retainedPath)||Boolean(consumptionCalendar?.mini.retainedPath)||
+ const creditDomain=market?.domains?.find(d=>d.id==='credit');
+ const creditCalendar=useMemo(()=>{
+  if(!creditDomain)return null;
+  const asOf=creditDomain.asOfDate??market?.asOfDate;
+  return economicCreditCalendarDisplayWindow(creditDomain,asOf,calendarDay??asOf,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError));
+ },[creditDomain,market?.asOfDate,calendarDay,periodDays,marketError]);
+ const hasDatedHistory=overallTrend.length>1||Boolean(growthCalendar?.mini.path||growthCalendar?.mini.retainedPath)||Boolean(earningsCalendar?.mini.path||earningsCalendar?.mini.retainedPath)||Boolean(creditCalendar?.mini.path||creditCalendar?.mini.retainedPath)||Boolean(consumptionCalendar?.mini.retainedPath)||
   [verifiedOverallHistory,...(market?.domains??[]).map(d=>d.trend)].some(data=>marketTrendWindow(normalizeMarketTrendPointsR4(data,market?.updatedAt),365).length>1);
  // Independent diagnostic responses and arrow expiry do not change these histories.
  // All 12 domain charts use the same selected period as the composite chart.
@@ -397,7 +404,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
        const Icon=m.Icon;
        const domain=market?.domains?.find(d=>d.id===r55DomainIds[index]);
        const score=domain?.status==='READY'&&validPublicScore(domain.score)?domain.score:null;
-       const calendar=r55DomainIds[index]==='consumption'?consumptionCalendar:r55DomainIds[index]==='growth'?growthCalendar:r55DomainIds[index]==='earnings'?earningsCalendar:null;
+       const calendar=r55DomainIds[index]==='credit'?creditCalendar:r55DomainIds[index]==='consumption'?consumptionCalendar:r55DomainIds[index]==='growth'?growthCalendar:r55DomainIds[index]==='earnings'?earningsCalendar:null;
        const trend=calendar?calendar.points.flatMap((p:{date:string;score:number|null})=>typeof p.score==='number'?[{label:p.date,value:p.score}]:[]):domainChartTrends[index];
        const gap=r55DomainIds[index]==='consumption'?verifiedConsumptionGapDisplay(domain,domain?.asOfDate):null;
        const lastAccepted=gap?.lastAccepted??null;
