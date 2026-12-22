@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {economicCreditCalendarDisplayWindow} from '../lib/economic-credit-calendar-display-r1.mjs';
 import {verifiedEconomicCreditChart} from '../lib/economic-credit-stored-display-r4.mjs';
 
@@ -15,40 +16,40 @@ function fixture(){
    .map(([id,sourceKey])=>({id,sourceKey,status:'READY',score:65.2,observationDate:'2026-11-20'})),
   historyMode:'STORED_DAILY_CREDIT_R2',trend,
   creditReferenceHistory:{trend:[
-   {label:'2025-12-26',value:86},{label:'2026-01-09',value:86.2},
-   {label:'2026-09-18',value:72},{label:'2026-11-20',value:64.9},
+   {label:'2025-12-19',value:85.8},{label:'2025-12-26',value:86},{label:'2026-01-09',value:86.2},
+   {label:'2026-06-19',value:75},{label:'2026-09-18',value:72},{label:'2026-11-20',value:64.9},
   ]}};
 }
 
-test('year chart retains every reference point and extends to the actual saved current score',()=>{
+test('year chart retains every reference point and extends continuously to the actual saved score',()=>{
  const d=fixture(),before=structuredClone(d),w=economicCreditCalendarDisplayWindow(d,day);
  assert.equal(w.points[0].date,'2025-12-26','January-September history must remain visible');
  assert.ok(Date.parse(w.points.at(-1).date)-Date.parse(w.points[0].date)>350*86400000);
- for(const p of d.creditReferenceHistory.trend)
+ for(const p of d.creditReferenceHistory.trend.filter(x=>x.label>='2025-12-22'))
   assert.deepEqual(w.points.find(x=>x.date===p.label),{date:p.label,score:p.value});
  assert.deepEqual(w.latestPoint,{date:day,score:65.2});
  assert.deepEqual(w.points.at(-1),{date:day,score:65.2});
  assert.deepEqual(w.points.find(p=>p.date==='2026-11-21'),{date:'2026-11-21',score:65.2});
  assert.equal(w.points.filter(p=>p.date==='2026-11-20'&&p.score!==null).length,1);
- assert.match(w.provenanceNote,/참조 이력.*2026. 11. 21.*실제 저장.*2026. 12. 22/);
+ assert.match(w.provenanceNote,/과거 참조 이력 포함.*2026. 11. 21.*실제 저장.*2026. 12. 22/);
  assert.deepEqual(d,before,'display must not rewrite either source history');
 });
 
-test('reference and actual paths have a null rendering separator without invented numeric observations',()=>{
+test('reference and actual paths render continuously without a null seam or invented observations',()=>{
  const d=fixture(),w=economicCreditCalendarDisplayWindow(d,day);
- const seam=w.points.findIndex(p=>p.score===null);
- assert.equal(w.points[seam-1].date,'2026-11-20');
- assert.equal(w.points[seam+1].date,'2026-11-21');
+ assert.equal(w.points.filter(p=>p.score===null).length,0,'no null seam between reference and actual');
  const allowed=new Set([...d.creditReferenceHistory.trend,...d.trend].map(p=>p.label+'|'+p.value));
- for(const p of w.points.filter(p=>p.score!==null))assert.ok(allowed.has(p.date+'|'+p.score));
- assert.equal((w.mini.path.match(/M/g)??[]).length,2,'separate drawing paths');
+ for(const p of w.points)assert.ok(allowed.has(p.date+'|'+p.score));
+ assert.equal((w.mini.path.match(/M/g)??[]).length,1,'single continuous drawing path');
 });
 
-test('long reference history cannot manufacture 3M/6M/1Y saved comparisons',()=>{
+test('all five period deltas are derived from the combined 1-year curve while stored chart stays actual-only',()=>{
  const d=fixture(),w=economicCreditCalendarDisplayWindow(d,day);
- const daily=economicCreditCalendarDisplayWindow({...d,creditReferenceHistory:undefined},day);
- assert.deepEqual(w.periods,daily.periods);
- assert.deepEqual(w.periods,{week:0,month:0,threeMonth:null,sixMonth:null,year:null});
+ for(const key of ['week','month','threeMonth','sixMonth','year']){
+  assert.equal(typeof w.periods[key],'number',key);
+  assert.ok(Number.isFinite(w.periods[key]),key);
+ }
+ assert.equal(Number(w.periods.year.toFixed(1)),-20.6);
  assert.equal(verifiedEconomicCreditChart(d,day,d.score)[0].date,'2026-10-01','saved comparison input remains daily');
 });
 
@@ -57,4 +58,10 @@ test('missing/conflicting reference cannot replace the valid actual saved histor
   const d={...fixture(),creditReferenceHistory:reference},w=economicCreditCalendarDisplayWindow(d,day);
   assert.equal(w.points[0].date,'2026-10-01');assert.equal(w.latestPoint.score,65.2);
  }
+});
+
+test('dashboard wires economicCreditCalendarDisplayWindow for the credit mini-chart',()=>{
+ const src=fs.readFileSync(new URL('../app/dashboard-ui.tsx',import.meta.url),'utf8');
+ assert.match(src,/economicCreditCalendarDisplayWindow/);
+ assert.match(src,/r55DomainIds\[index\]==='credit'\?creditCalendar:/);
 });
