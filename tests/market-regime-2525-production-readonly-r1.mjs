@@ -72,7 +72,9 @@ export async function run(){
     assert.equal(feed.status(),200,'dashboard market-score API HTTP 200');
     const dashboardBody=parseMarketScoreResponse(await feed.text(),feed.headers()['content-type']??'');
     const dashboardContract=inspectMarketScore(dashboardBody);
-    assert.equal(dashboardContract.ok,true,'dashboard API contract: '+dashboardContract.errors.join(','));
+    assert.equal(dashboardContract.ok,true,'dashboard API contract: '+JSON.stringify({
+     errors:dashboardContract.errors,diagnostics:dashboardContract.diagnostics
+    }));
     assert.deepEqual(dashboardContract.summary,contract.summary,'API and dashboard render the same regime payload');
 
     const intro=page.locator('#zg-about-intro-dialog');
