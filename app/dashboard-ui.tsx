@@ -359,7 +359,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
          </>;
         })()}
        </svg>
-       <div className="zg-composite-gauge-value"><LiveScoreValue value={gaugeScore}>{gaugeScore===null?'—':gaugeScore.toFixed(1)}</LiveScoreValue></div>
+       <div className="zg-composite-gauge-value"><LiveScoreValue value={gaugeScore}>{inspectedScore!==null?inspectedScore.toFixed(1):overallScore===null?'—':overallScore.toFixed(1)}</LiveScoreValue></div>
        <span className="zg-composite-gauge-regime" style={{color:regimeColors[regimeIndex]??'#94a3b8'}}>{regimeIndex>=0?regimeLabels[regimeIndex]+(regimeCurrent?.provisional?' (잠정)':''):'국면 데이터 준비 중'}</span>
        <span className="zg-composite-gauge-status" data-zone={gaugeScore===null?'unknown':gaugeScore>=75?'overheat':gaugeScore<=35?'fear':gaugeScore>=60?'greed':'neutral'}>{gaugeScore===null?overallStatus:gaugeScore>=75?'과열':gaugeScore<=35?'공포':gaugeScore>=60?'탐욕':'중립'}</span>
       </div>
@@ -367,7 +367,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
 
      <div className="zg-r55-summary-chart">
       {overallTrend.length>0
-       ?<SummaryTrend onInspectPoint={onInspectPoint} regimePoints={retiredCompositeHistory?[]:market?.marketRegime?.points} data={overallTrend} calendarEndDay={calendarDay} label="종합 시장 점수" color={overallScore===null?'#94a3b8':scoreColor(overallScore)} periodDays={periodDays}
+       ?<SummaryTrend regimePoints={retiredCompositeHistory?[]:market?.marketRegime?.points} data={overallTrend} calendarEndDay={calendarDay} label="종합 시장 점수" color={overallScore===null?'#94a3b8':scoreColor(overallScore)} periodDays={periodDays} onInspectPoint={onInspectPoint}
         currentPublished={overallScore!==null&&market?.updatedAt&&typeof market?.modelVersion==='string'
          ?{updatedAt:market.updatedAt,displayScore:overallScore,modelVersion:market.modelVersion}:null}/>
        :<div className="zg-r55-empty-spark" aria-label="종합 추이 데이터 없음">추이 데이터 준비 중</div>}
