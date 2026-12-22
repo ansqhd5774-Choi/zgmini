@@ -97,8 +97,8 @@ test('#29 domain cards do not plot an unverified future daily point ahead of the
 test('#29 dashboard binds the same accepted publication timestamp to history, comparisons, domains and period availability',()=>{
  const ui=readFileSync(new URL('../app/dashboard-ui.tsx',import.meta.url),'utf8');
  assert.match(ui,/normalizeMarketTrendPointsR4\(market\?\.overall\?\.trend,market\?\.updatedAt\)/);
- assert.match(ui,/compositeDayDelta\(verifiedOverallHistory,overallRawScore\)/);
- assert.match(ui,/compositePeriodDelta\(verifiedOverallHistory,overallRawScore,periodDays\)/);
+ assert.doesNotMatch(ui,/compositeDayDelta\(verifiedOverallHistory,overallRawScore\)/);
+ assert.doesNotMatch(ui,/compositePeriodDelta\(verifiedOverallHistory,overallRawScore,periodDays\)/);
  assert.match(ui,/marketTrendWindowR1\(amplifyCompositeDisplayTrend\(verifiedOverallHistory\),periodDays,\{includeBoundaryCarry:false\}\)/);
  assert.match(ui,/normalizeMarketTrendPointsR4\(displayTrend,market\?\.updatedAt\)/);
  assert.match(ui,/normalizeMarketTrendPointsR4\(data,market\?\.updatedAt\)/);

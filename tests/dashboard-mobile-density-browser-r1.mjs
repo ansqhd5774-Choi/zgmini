@@ -33,7 +33,8 @@ try {
    await page.route('**/api/**',route=>{
     const url=new URL(route.request().url());
     const body=url.pathname==='/api/sector-rotation'?{status:'READY',version:'SECTOR-ROTATION-R2-ACTIVITY-7-85-15',history:activeRotationFixture}:url.pathname==='/api/sector-fear-greed'?{status:'READY',history:rotationFixture.map(p=>({date:p.date,communication:50}))}:url.pathname==='/api/market-score'?{
-     status:'SUCCESS',updatedAt:'2026-11-23T00:37:20.887Z',
+     status:'SUCCESS',asOfDate:'2026-11-23',updatedAt:'2026-11-23T00:37:20.887Z',
+     marketRegime:{status:'READY',current:{date:'2026-11-23',displayState:10,provisional:false},points:[21,22,23].map((d,i)=>({date:'2026-11-'+d,leading:30+i*5,lagging:65-i*5,q1:20+i,q3:75-i}))},
      overall:{status:'READY',score:input.at(-1).score,trend:[{label:'2026-11-21',value:35},{label:'2026-11-22',value:65},{label:'2026-11-23',value:45.137344974152676}]},
      domains:modules.map(id=>({id,status:'READY',score:50,trend:[]})),
      diagnostics8:{recessionDefense:{status:'READY',score:29},creditRiskDefense:{status:'READY',score:69},earningsRecessionDefense:{status:'READY',score:86},debtRiskSafety:{status:'READY',score:13}},
@@ -239,6 +240,13 @@ try {
    for(const a of axisGeometry.averages)for(const tick of axisGeometry.ticks){
     assert(a.bottom<=tick.top||tick.bottom<=a.top,'mean and fixed axis labels must not overlap vertically');
    }
+   const arrows=await sector.evaluate(e=>{const rect=n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom}};const svg=e.querySelector('.zg-sector-chart-plot svg.recharts-surface')??e.querySelector('svg.recharts-surface');const clip=svg?.querySelector('clipPath rect');const plotRight=clip?new DOMPoint(Number(clip.getAttribute('x'))+Number(clip.getAttribute('width')),0).matrixTransform(svg.getScreenCTM()).x:null;return {plotRight,svg:rect(svg),headerColor:getComputedStyle(e.querySelector('[data-market-score]>span')).color,labels:[...e.querySelectorAll('[data-rotation-current-arrow],[data-rotation-band-arrow]')].map(n=>({kind:n.hasAttribute('data-rotation-current-arrow')?'current':'band',box:rect(n),text:rect(n.querySelector('text')),color:getComputedStyle(n.querySelector('text')).fill,background:getComputedStyle(n.querySelector('path')).fill}))}});
+   console.log('ROTATION_ARROW_GEOMETRY',width,JSON.stringify(arrows));
+   assert.equal(arrows.labels.filter(a=>a.kind==='current').length,1,'current arrow');
+   assert.equal(arrows.labels.filter(a=>a.kind==='band').length,mobile?0:2,'desktop band arrows');
+   for(const a of arrows.labels){assert(a.box.right<=arrows.svg.right+1&&a.box.top>=arrows.svg.top-1&&a.box.bottom<=arrows.svg.bottom+1,'arrow clipping');assert(arrows.plotRight!==null&&a.box.left>=arrows.plotRight-1,'arrow outside plot');assert(a.text.left>=a.box.left&&a.text.right<=a.box.right,'arrow text inside box');}
+   const current=arrows.labels.find(a=>a.kind==='current');assert.equal(current.color,arrows.headerColor,'existing score color retained');
+   for(let i=0;i<arrows.labels.length;i++)for(let j=i+1;j<arrows.labels.length;j++){const a=arrows.labels[i].box,b=arrows.labels[j].box;assert(a.bottom<=b.top||b.bottom<=a.top||a.right<=b.left||b.right<=a.left,'arrow overlap');}
    console.log('ROTATION_AXIS_GEOMETRY',width,JSON.stringify(axisGeometry));
    await sector.screenshot({path:output+'/'+width+'-rotation.png'});
    await rotation.click();
@@ -295,7 +303,7 @@ try {
    if(mobile){
     const railStyles=await page.locator('.fg-card.fg-shared-shell .cnn-period-toolbar').evaluateAll(rails=>rails.map(rail=>({background:getComputedStyle(rail).backgroundColor,border:getComputedStyle(rail).borderTopColor,inactive:[...rail.querySelectorAll('[aria-pressed=false]')].map(b=>getComputedStyle(b).backgroundColor),active:[...rail.querySelectorAll('[aria-pressed=true]')].map(b=>{const s=getComputedStyle(b,'::before'),r=b.getBoundingClientRect(),other=rail.querySelector('[aria-pressed=false]').getBoundingClientRect();return {background:getComputedStyle(b).backgroundColor,paint:s.backgroundColor,width:s.width,height:s.height,radius:s.borderRadius,pointer:s.pointerEvents,hitWidth:r.width,hitHeight:r.height,otherWidth:other.width,otherHeight:other.height}})})));
     assert(railStyles.length>=2,'market period rails present');
-    for(const s of railStyles){assert.equal(s.background,'rgba(0, 0, 0, 0)');assert.equal(s.border,'rgba(0, 0, 0, 0)');assert(s.inactive.every(c=>c==='rgba(0, 0, 0, 0)'),'inactive period backgrounds transparent');assert(s.active.length>0,'selected period exists');for(const a of s.active){assert.equal(a.background,'rgba(0, 0, 0, 0)');assert.equal(a.paint,'rgb(250, 188, 66)');assert.equal(a.width,'22px');assert.equal(a.height,'16px');assert.equal(a.radius,'3px');assert.equal(a.pointer,'none');assert.equal(a.hitWidth,a.otherWidth);assert.equal(a.hitHeight,a.otherHeight);assert.equal(a.hitHeight,28);assert.equal(a.hitWidth,28);}}
+    for(const s of railStyles){assert.equal(s.background,'rgba(0, 0, 0, 0)');assert.equal(s.border,'rgba(0, 0, 0, 0)');assert(s.inactive.every(c=>c==='rgba(0, 0, 0, 0)'),'inactive period backgrounds transparent');assert(s.active.length>0,'selected period exists');for(const a of s.active){assert.equal(a.background,'rgba(0, 0, 0, 0)');assert.equal(a.paint,'rgb(250, 188, 66)');assert.equal(a.width,'22px');assert.equal(a.height,'16px');assert.equal(a.radius,'3px');assert.equal(a.pointer,'none');assert.equal(a.hitWidth,a.otherWidth);assert.equal(a.hitHeight,a.otherHeight);assert.equal(a.hitHeight,28);assert.equal(a.hitWidth,width<=359?25:28);}}
     result.marketHeaders=await page.locator('.fg-card.fg-shared-shell').evaluateAll(cards=>cards.map(card=>{
      const rect=s=>{const e=card.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height}};
      return {flag:rect('.cnn-market-title img'),title:rect('.cnn-market-title h2'),name:rect('.fg-market-name-link'),arrow:rect('.fg-market-detail-link'),help:rect('.zg-market-title-help .zg-help-trigger'),rail:rect('.cnn-period-toolbar')};
@@ -380,7 +388,15 @@ try {
    assert.deepEqual(await states(),Array(12).fill('false'));
    const chart=page.locator('.zg-r55-summary-mini-chart').first();
    await chart.scrollIntoViewIfNeeded();
-   await chart.locator('svg.recharts-surface .recharts-area-curve').waitFor({state:'attached',timeout:30000});
+   await chart.locator('svg.recharts-surface .recharts-area-curve[stroke-width="2.1"]').waitFor({state:'attached',timeout:30000});
+   for(const name of ['선행','후행']){
+    const curve=chart.locator('svg.recharts-surface .recharts-area-curve[name="'+name+'"]');
+    await curve.waitFor({state:'attached',timeout:30000});
+    assert(await curve.evaluate(e=>e.getTotalLength()>0),name+' curve rendered');
+   }
+   const band=chart.locator('svg.recharts-surface .recharts-area-area[fill="#94a3b8"]');
+   await band.waitFor({state:'attached',timeout:30000});
+   assert(await band.evaluate(e=>e.getTotalLength()>0),'Q1–Q3 range rendered');
    result.summaryChart=await chart.evaluate(e=>{
     const svg=e.querySelector('svg.recharts-surface'), bounds=svg.getBoundingClientRect();
     const plot=svg.querySelector('clipPath rect');
@@ -388,8 +404,8 @@ try {
     return {width:bounds.width,height:bounds.height,plotWidth:Number(plot.getAttribute('width')),plotHeight:Number(plot.getAttribute('height')),ticks:[...svg.querySelectorAll('.recharts-cartesian-axis-tick-value')].map(measure),extrema:[...svg.querySelectorAll('.zg-chart-extremum text')].map(measure)};
    });
    const c=result.summaryChart;
-   assert(Math.abs(c.height-120)<=1,'summary surface height');
-   assert(Math.abs(c.plotHeight-(mobile?96:74))<=1,'summary plot height');
+   assert(Math.abs(c.height-(mobile?120:149))<=1,'summary surface height');
+   assert(Math.abs(c.plotHeight-(mobile?96:120))<=1,'summary plot height');
    assert(Math.abs(c.plotWidth-(c.width-(mobile?28:46)))<=1,'summary plot width');
    assert(c.ticks.length>=3,'axis ticks present');
    assert(c.extrema.length>=2,'extrema labels present');
@@ -402,9 +418,62 @@ try {
     await tip.waitFor({state:'visible'});
     const tb=await tip.boundingBox(),cb=await chart.boundingBox();
     assert(tb&&cb&&tb.x>=cb.x-1&&tb.y>=cb.y-1&&tb.x+tb.width<=cb.x+cb.width+1&&tb.y+tb.height<=cb.y+cb.height+1,'touch tooltip clipping');
+    assert(tb.x+tb.width<=cb.x+cb.width-22,'touch tooltip clear of right axis');
     result.summaryChart.touchTooltip=true;
    }
    await chart.screenshot({path:output+'/'+width+'-summary-chart.png'});
+   const week=page.locator('#market .zg-r55-period').getByRole('button',{name:'1W',exact:true});
+   await week.click();
+   assert.equal(await week.getAttribute('aria-pressed'),'true');
+   const regimeGeometry=()=>chart.evaluate(e=>{
+    const svg=e.querySelector('svg.recharts-surface'),plot=svg.querySelector('clipPath rect');
+    const measure=n=>{if(!n)return null;const b=n.getBBox();return {width:b.width,height:b.height,length:n.getTotalLength()};};
+    return {plotWidth:Number(plot.getAttribute('width')),leading:measure(svg.querySelector('.recharts-area-curve[name="선행"]')),lagging:measure(svg.querySelector('.recharts-area-curve[name="후행"]')),band:measure(svg.querySelector('.recharts-area-area[fill="#94a3b8"]'))};
+   });
+   let rg=await regimeGeometry();
+   for(let attempt=0;attempt<40&&(!rg.leading||!rg.lagging||!rg.band||rg.leading.width<rg.plotWidth*.2||rg.lagging.width<rg.plotWidth*.2||rg.band.width<rg.plotWidth*.2);attempt++){await page.waitForTimeout(100);rg=await regimeGeometry();}
+   for(const key of ['leading','lagging','band'])assert(rg[key]&&rg[key].width>=rg.plotWidth*.2&&rg[key].height>0&&rg[key].length>0,'weekly regime geometry '+key+' '+JSON.stringify(rg));
+   assert(rg.band.width*rg.band.height>=rg.plotWidth*2,'weekly regime band bounding area');
+   result.weeklyRegime=rg;
+   console.log('WEEKLY_REGIME_GEOMETRY',width,JSON.stringify(rg));
+   await chart.screenshot({path:output+'/'+width+'-weekly-regime.png'});
+   const year=page.locator('#market .zg-r55-period').getByRole('button',{name:'1Y',exact:true});
+   await year.click();
+   assert.equal(await year.getAttribute('aria-pressed'),'true');
+   const summary=page.locator('.zg-r55-summary').first();
+   const gauge=summary.locator('.zg-composite-gauge');
+   const controls=summary.locator('.zg-composite-overlay-controls');
+   await gauge.waitFor({state:'visible'});
+   await controls.waitFor({state:'visible'});
+   const bounds=await summary.evaluate(e=>{
+    const rect=n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+    return {panel:rect(e),gauge:rect(e.querySelector('.zg-composite-gauge')),score:rect(e.querySelector('.zg-composite-gauge-value')),status:rect(e.querySelector('.zg-composite-gauge-status')),chart:rect(e.querySelector('.zg-r55-summary-mini-chart')),controls:rect(e.querySelector('.zg-composite-overlay-controls'))};
+   });
+   for(const key of ['gauge','score','status','chart','controls']){
+    const b=bounds[key];assert(b.width>0&&b.height>0&&b.left>=bounds.panel.left-1&&b.right<=bounds.panel.right+1&&b.top>=bounds.panel.top-1&&b.bottom<=bounds.panel.bottom+1,key+' panel clipping');
+   }
+   assert(bounds.score.bottom+2<=bounds.status.top,'score/status overlap');
+   assert(bounds.gauge.right<=bounds.chart.left+1,'gauge/chart overlap');
+   assert(bounds.gauge.right<=bounds.controls.left+1,'controls beside gauge');
+   assert(bounds.controls.right<=bounds.chart.left+1,'controls left of chart');
+   if(!mobile){const risk=await page.getByTestId('risk-panel').boundingBox();assert(risk&&Math.abs(risk.height-bounds.panel.height)<=1,'equal panel heights');console.log('DESKTOP_COMPOSITE_BOX',width,JSON.stringify({bounds,risk,styles:await summary.evaluate(e=>[e,e.querySelector('.zg-r55-summary-top'),e.querySelector('.zg-composite-overlay-controls'),document.querySelector('.zg-r55-risk-panel'),document.querySelector('.zg-r55-risk-panel .zg-r55-subscore-grid'),document.querySelector('.zg-r55-risk-panel .zg-r55-subscore')].map(n=>{const s=getComputedStyle(n);return {class:n.className,height:n.getBoundingClientRect().height,padding:s.padding,border:s.borderWidth,rows:s.gridTemplateRows,gap:s.gap,minHeight:s.minHeight,boxSizing:s.boxSizing}}))}));assert(bounds.panel.height<=164,'compact desktop panel');}
+   assert(bounds.gauge.height>= (mobile?119:145),'gauge full height');
+   for(const id of ['usa','korea','sp500','kospi']){
+    const button=controls.locator('[data-series="'+id+'"]');
+    assert.equal(await button.getAttribute('aria-pressed'),'false');
+    await button.click();assert.equal(await button.getAttribute('aria-pressed'),'true');
+   }
+   assert.equal(await controls.locator('[aria-pressed="true"]').count(),4);
+   for(const button of await controls.locator('button').all())await button.click();
+   assert.equal(await controls.locator('[aria-pressed="true"]').count(),0);
+   assert.equal(await gauge.locator('svg path[stroke-width="4"]').count(),16,'sixteen outer segments');
+   const regimeLabel=gauge.locator('svg text').filter({hasText:'회복 조짐'});
+   assert.equal(await regimeLabel.count(),1,'independent regime label');
+   const labelBox=await regimeLabel.boundingBox();assert(labelBox&&labelBox.y+labelBox.height<=bounds.gauge.bottom+1,'regime label inside gauge');
+   result.compositeGauge=bounds;
+   console.log('COMPOSITE_GAUGE_GEOMETRY',width,JSON.stringify(bounds));
+   await summary.screenshot({path:output+'/'+width+'-composite-gauge.png'});
+
    const sectorCards=page.locator('.zg-sector-chart.zg-sector-score-card,.zg-sector-chart.zg-theme-score-card');
    await sectorCards.last().waitFor({state:'visible'});
    assert.equal(await sectorCards.count(),2);

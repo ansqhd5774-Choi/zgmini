@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {inspectMarketScore,parseMarketScoreResponse,REGIME_LABELS} from '../lib/market-score/market-regime-2525-production-contract.mjs';
+
+export const base='https://zgmini.kr';
+const origin=new URL(base).origin;
+const viewports=[320,375,390,430,540,1280,1440].map(width=>({
+ width,height:900,isMobile:width<=540,hasTouch:width<=540
+}));
+const artifactDirectory='artifacts/market-regime-2525-production-readonly';
+
+export async function run(){
+ await mkdir(artifactDirectory,{recursive:true});
+ const result={
+  checkedAt:new Date().toISOString(),
+  sha:process.env.GITHUB_SHA??null,
+  runId:process.env.GITHUB_RUN_ID??null,
+  pass:false,
+  api:null,
+  viewports:[]
+ };
+ let browser;
+ try{
+  const response=await fetch(base+'/api/market-score',{
+   method:'GET',
+   headers:{accept:'application/json','cache-control':'no-cache'},
+   cache:'no-store',
+   redirect:'error',
+   signal:AbortSignal.timeout(30000)
+  });
+  const text=await response.text();
+  assert(Buffer.byteLength(text)<=2_000_000,'market-score response exceeded 2MB');
+  const body=parseMarketScoreResponse(text,response.headers.get('content-type')??'');
+  const contract=inspectMarketScore(body);
+  result.api={httpStatus:response.status,...contract};
+  assert.equal(response.status,200,'Production market-score API HTTP 200');
+  assert.equal(contract.ok,true,'Production market-score contract: '+contract.errors.join(','));
+
+  const {chromium}=await import('playwright');
+  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+
+  for(const viewport of viewports){
+   const context=await browser.newContext({
+    viewport:{width:viewport.width,height:viewport.height},
+    locale:'ko-KR',
+    timezoneId:'Asia/Seoul',
+    serviceWorkers:'block',
+    hasTouch:viewport.hasTouch,
+    isMobile:viewport.isMobile
+   });
+   try{
+    const page=await context.newPage();
+    const pageErrors=[];
+    page.on('pageerror',error=>pageErrors.push(error.message));
+    await page.route('**/*',route=>{
+     const request=route.request();
+     if(!['GET','HEAD'].includes(request.method()))return route.abort();
+     return new URL(request.url()).origin===origin?route.continue():route.abort();
+    });
+    const marketResponse=page.waitForResponse(response=>
+     new URL(response.url()).origin===origin&&
+     new URL(response.url()).pathname==='/api/market-score'&&
+     response.request().method()==='GET',
+     {timeout:30000}
+    );
+    const [document,feed]=await Promise.all([
+     page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:60000}),
+     marketResponse
+    ]);
+    assert.equal(document?.status(),200,'Production homepage HTTP 200');
+    assert.equal(feed.status(),200,'dashboard market-score API HTTP 200');
+    const dashboardBody=parseMarketScoreResponse(await feed.text(),feed.headers()['content-type']??'');
+    const dashboardContract=inspectMarketScore(dashboardBody);
+    assert.equal(dashboardContract.ok,true,'dashboard API contract: '+dashboardContract.errors.join(','));
+    assert.deepEqual(dashboardContract.summary,contract.summary,'API and dashboard render the same regime payload');
+
+    const intro=page.locator('#zg-about-intro-dialog');
+    if(await intro.isVisible()){
+     await intro.getByRole('button',{name:'닫기',exact:true}).click();
+     await intro.waitFor({state:'hidden',timeout:10000});
+    }
+    const gauge=page.locator('.zg-composite-gauge');
+    await gauge.waitFor({state:'visible',timeout:30000});
+    const label=REGIME_LABELS[dashboardBody.marketRegime.current.displayState-1]+
+     (dashboardBody.marketRegime.current.provisional?' (잠정)':'');
+    const stateLabel=gauge.locator('svg text').first();
+    await stateLabel.waitFor({state:'visible',timeout:30000});
+    assert.equal((await stateLabel.textContent())?.trim(),label,'Production gauge displays API market regime');
+    assert.equal(await gauge.locator('svg path[stroke-width="4"]').count(),16,'all 16 regime segments render');
+    assert.equal(await gauge.locator('svg circle[r="4.5"]').count(),1,'current regime marker renders');
+
+    const chart=page.locator('.zg-r55-summary-chart');
+    await chart.locator('svg.recharts-surface').waitFor({state:'visible',timeout:30000});
+    await chart.scrollIntoViewIfNeeded();
+    await page.waitForFunction(()=>{
+     const chart=document.querySelector('.zg-r55-summary-chart');
+     const paths=['선행','후행'].map(name=>
+      chart?.querySelector(`.recharts-area-curve[name="${name}"]`)
+     );
+     return paths.every(path=>{
+      if(!path)return false;
+      try{return path.getTotalLength()>0;}catch{return false;}
+     })&&Boolean(chart?.querySelector('.recharts-area-area[fill="#94a3b8"]'));
+    },null,{timeout:20000});
+
+    const metrics=await page.evaluate(()=>{
+     const gauge=document.querySelector('.zg-composite-gauge');
+     const svg=gauge?.querySelector('svg');
+     const label=svg?.querySelector('text');
+     const chart=document.querySelector('.zg-r55-summary-chart');
+     const rect=node=>{
+      const box=node.getBoundingClientRect();
+      return {left:box.left,right:box.right,top:box.top,bottom:box.bottom,width:box.width,height:box.height};
+     };
+     return {
+      viewportWidth:innerWidth,
+      documentWidth:document.documentElement.scrollWidth,
+      gauge:gauge?rect(gauge):null,
+      svg:svg?rect(svg):null,
+      label:label?rect(label):null,
+      chart:chart?rect(chart):null
+     };
+    });
+    assert.equal(metrics.viewportWidth,viewport.width,'tested viewport width');
+    assert(metrics.documentWidth<=viewport.width+2,viewport.width+'px viewport has no horizontal overflow');
+    assert(metrics.gauge&&metrics.svg&&metrics.label&&metrics.chart,'gauge and chart have layout boxes');
+    assert(metrics.label.width>0&&metrics.label.height>0,viewport.width+'px regime label is visible');
+    assert(metrics.label.left>=metrics.svg.left-1&&metrics.label.right<=metrics.svg.right+1,
+     viewport.width+'px regime label fits within gauge SVG');
+    assert(metrics.label.bottom<=metrics.svg.bottom+1,viewport.width+'px regime label is not clipped');
+
+    await page.locator('.zg-r55-summary').screenshot({
+     path:artifactDirectory+'/'+viewport.width+'.png',
+     timeout:20000
+    });
+    assert.deepEqual(pageErrors,[],'Production page has no uncaught JavaScript errors');
+    result.viewports.push({...metrics,screenshot:viewport.width+'.png'});
+   }finally{
+    await context.close();
+   }
+  }
+  result.pass=true;
+ }finally{
+  if(browser)await browser.close();
+  result.completedAt=new Date().toISOString();
+  await writeFile(artifactDirectory+'/result.json',JSON.stringify(result,null,2));
+  console.log('MARKET_REGIME_2525_PRODUCTION_READONLY '+JSON.stringify(result));
+ }
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await run();

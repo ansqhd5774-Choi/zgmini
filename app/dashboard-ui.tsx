@@ -2,7 +2,6 @@
 import {LiveScoreValue} from '../components/live-score-value';
 import {useDashboardChartStartup} from '../hooks/use-dashboard-chart-startup';
 import {domainObservationDelta} from '../lib/market-score/domain-observation-delta.mjs';
-import {compositeDayDelta,compositePeriodDelta} from '../lib/market-score/composite-day-delta.mjs';
 
 // Cloudflare Git Integration deployment marker: plain-language macro labels R1
 import {lazy,Suspense,memo,startTransition,useEffect,useMemo,useRef,useState,type ReactNode,type CSSProperties} from 'react';
@@ -23,6 +22,7 @@ import {inflationChartDisplay} from '../lib/economic-inflation-stored-display-r4
 import {verifiedConsumptionGapDisplay,consumptionGapDisplayIndicators} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {useChartCalendarDay} from '../hooks/use-chart-calendar-day';
 import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
+import {economicCreditCalendarDisplayWindow} from '../lib/economic-credit-calendar-display-r1.mjs';
 import {consumptionAcceptedDisplayWindow,consumptionReadyDisplayWindow} from '../lib/consumption-accepted-display-window.mjs';
 import {miniTrendGeometry,miniTrendLastPointMetadata} from '../lib/market-score/mini-trend-geometry.mjs';
 import {amplifyCompositeDisplayScore,amplifyCompositeDisplayTrend} from '../lib/market-score/composite-display-sensitivity-r1.mjs';
@@ -66,7 +66,7 @@ const CardTrend=memo(function CardTrend({data,label,color,periodDays,missingDate
 });
 
 const LazySummaryTrend=lazy(()=>import('../components/dashboard-summary-chart'));
-const SummaryTrend=memo(function SummaryTrend(props:{data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
+const SummaryTrend=memo(function SummaryTrend(props:{regimePoints?:{date:string;leading:number;lagging:number;q1:number;q3:number}[];data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const ready=useDashboardChartStartup();
  const placeholder=<div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:120,minHeight:120,maxHeight:120}} aria-label={`${props.label} 관측 추이`}/>;
  return ready?<Suspense fallback={placeholder}><LazySummaryTrend {...props}/></Suspense>:placeholder;
@@ -97,7 +97,10 @@ type MarketScoreDomain={
  updatedAt?:string|null;
  missingFactors?:string[];
 };
+const regimeColors=["#EF4444","#FB7185","#FDA4AF","#FB923C","#FBBF24","#FACC15","#FDE047","#94A3B8","#A5B4FC","#7DD3FC","#38BDF8","#0EA5E9","#2DD4BF","#86EFAC","#4ADE80","#22C55E"];
+const regimeLabels=["하락세 가속","하락세 진입","하락세 확산","하락 위험 증가","하락 전환","하락 조짐","상승세 약화","방향성 불확실","하락세 완화","회복 조짐","회복 시작","회복세 강화","회복세 확산","상승세 진입","상승세 강화","상승세 가속"];
 type MarketScoreResponse={
+ marketRegime?:{status:string;current?:{displayState:number;provisional:boolean;date:string}|null;points?:{date:string;leading:number;lagging:number;q1:number;q3:number}[]};
  status:string;
  asOfDate?:string|null;
  modelVersion?:string;
@@ -250,10 +253,8 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const overallScore=overallRawScore===null?null:amplifyCompositeDisplayScore(overallRawScore);
  const verifiedOverallHistory=useMemo(()=>normalizeMarketTrendPointsR4(market?.overall?.trend,market?.updatedAt),
   [market?.overall?.trend,market?.updatedAt]);
- const overallDayChange=compositeDayDelta(verifiedOverallHistory,overallRawScore);
- const overallPeriodChange=compositePeriodDelta(verifiedOverallHistory,overallRawScore,periodDays);
- const overallArrows=arrows('composite',overallScore);
- const overallComparisons=[{label:'전일',change:overallDayChange},{label:({'1':'1일','7':'1주','30':'1개월','90':'3개월','180':'6개월','365':'1년'} as Record<string,string>)[String(periodDays)]??`${periodDays}일`,change:overallPeriodChange}];
+ const regimeCurrent=market?.marketRegime?.status==='READY'&&market.marketRegime.current?.date===market.asOfDate?market.marketRegime.current:null;
+ const regimeIndex=regimeCurrent&&Number.isInteger(regimeCurrent.displayState)&&regimeCurrent.displayState>=1&&regimeCurrent.displayState<=16?regimeCurrent.displayState-1:-1;
  const overallStatus=busy?'불러오는 중':marketError?'데이터 확인 중':publicStatusLabel(market?.overall?.status);
  const readyDomains=market?.dataQuality?.readyDomains??0;
  const totalDomains=market?.dataQuality?.totalDomains??12;
@@ -292,7 +293,13 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
   const asOf=earningsDomain.asOfDate??market?.asOfDate;
   return readyEconomicCalendarDisplayWindow(earningsDomain,asOf,calendarDay??asOf,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError));
  },[earningsDomain,market?.asOfDate,calendarDay,periodDays,marketError]);
- const hasDatedHistory=overallTrend.length>1||Boolean(growthCalendar?.mini.path||growthCalendar?.mini.retainedPath)||Boolean(earningsCalendar?.mini.path||earningsCalendar?.mini.retainedPath)||Boolean(consumptionCalendar?.mini.retainedPath)||
+ const creditDomain=market?.domains?.find(d=>d.id==='credit');
+ const creditCalendar=useMemo(()=>{
+  if(!creditDomain)return null;
+  const asOf=creditDomain.asOfDate??market?.asOfDate;
+  return economicCreditCalendarDisplayWindow(creditDomain,asOf,calendarDay??asOf,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError));
+ },[creditDomain,market?.asOfDate,calendarDay,periodDays,marketError]);
+ const hasDatedHistory=overallTrend.length>1||Boolean(growthCalendar?.mini.path||growthCalendar?.mini.retainedPath)||Boolean(earningsCalendar?.mini.path||earningsCalendar?.mini.retainedPath)||Boolean(creditCalendar?.mini.path||creditCalendar?.mini.retainedPath)||Boolean(consumptionCalendar?.mini.retainedPath)||
   [verifiedOverallHistory,...(market?.domains??[]).map(d=>d.trend)].some(data=>marketTrendWindow(normalizeMarketTrendPointsR4(data,market?.updatedAt),365).length>1);
  // Independent diagnostic responses and arrow expiry do not change these histories.
  // All 12 domain charts use the same selected period as the composite chart.
@@ -331,19 +338,32 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
     <article className="zg-r55-summary" data-testid="composite-panel">
      <div className="zg-r55-primary-zone">
      <div className="zg-r55-summary-top" role="img" aria-label={`종합 시장 점수 ${overallScore===null?overallStatus:`${overallScore.toFixed(1)}점`}`}>
-      <div className="zg-r55-master-number" data-score-mode="number-only">
-       <LiveScoreValue value={overallScore} style={{color:overallScore===null?'#94a3b8':scoreColor(overallScore)}}>{overallScore===null?'—':<>{overallScore.toFixed(1).split('.')[0]}<span className="zg-composite-fraction">.{overallScore.toFixed(1).split('.')[1]}</span></>}</LiveScoreValue>
-       <div className="zg-composite-comparisons" aria-label="종합 시장 점수 변화량">
-        {overallComparisons.map(({label,change})=><div key={label} className="zg-composite-day-comparison" title={change?`${change.previousDate} 대비 · 점수 차이`:'비교할 저장 점수 없음'}>
-         <span>{label}{label!=='전일'?<span className="zg-composite-pc-only">전</span>:null}</span><b data-direction={change?(change.delta>0?'up':change.delta<0?'down':'flat'):'unknown'}>{change?`${change.delta>0?'+':''}${change.delta.toFixed(1)}`:'—'}{change?.delta===0?<i className="zg-composite-pc-only" aria-hidden="true">−</i>:null}{overallArrows&&change&&change.delta!==0?<i aria-hidden="true">{change.delta>0?'▲':'▼'}</i>:null}</b>
-        </div>)}
-       </div>
+      <div className="zg-composite-gauge">
+       <svg viewBox="0 0 220 190" aria-hidden="true">
+        {(()=>{
+         const polar=(r:number,v:number)=>({x:110+r*Math.cos((135+v*2.7)*Math.PI/180),y:105+r*Math.sin((135+v*2.7)*Math.PI/180)});
+         const arc=(r:number,a:number,b:number)=>{const p=polar(r,a),q=polar(r,b);return `M ${p.x} ${p.y} A ${r} ${r} 0 ${(b-a)*2.7>180?1:0} 1 ${q.x} ${q.y}`;};
+         const value=overallScore===null?null:Math.max(0,Math.min(100,overallScore));
+         return <>
+          {regimeColors.map((c,i)=><path key={i} d={arc(98,i*6.25+.35,(i+1)*6.25-.35)} stroke={c} strokeWidth="4" fill="none"/>)}
+          {regimeIndex>=0&&<circle cx={polar(98,(regimeIndex+.5)*6.25).x} cy={polar(98,(regimeIndex+.5)*6.25).y} r="4.5" fill={regimeColors[regimeIndex]} stroke="#fff" strokeWidth="1.5"/>}
+          <text x="110" y="181" textAnchor="middle" fontSize="10" fill={regimeColors[regimeIndex]??'#94a3b8'}>{regimeIndex>=0?regimeLabels[regimeIndex]+(regimeCurrent?.provisional?' (잠정)':''):'국면 데이터 준비 중'}</text>
+          <path d={arc(84,0,100)} stroke="#162b3e" strokeWidth="11" fill="none" strokeLinecap="round"/>
+          {value!==null&&value>0&&<path d={arc(84,0,value)} stroke={value>=75?'#10b981':value<=35?'#ef4444':'#94a3b8'} strokeWidth="11" fill="none" strokeLinecap="round"/>}
+          {Array.from({length:41},(_,i)=>{const v=i*2.5,major=[0,35,50,75,100].includes(v),p=polar(73,v),q=polar(major?65:69,v);return <line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={major?'#94a3b8':'#334e68'} strokeWidth={major?1.8:1.1}/>;})}
+          {[0,35,50,75,100].map(v=>{const p=polar(54,v);return <text key={v} x={p.x} y={p.y+3.5} textAnchor="middle" fontSize="10.5" fill="#94a3b8">{v}</text>;})}
+          {value!==null&&<circle cx={polar(84,value).x} cy={polar(84,value).y} r="5" fill="#fff"/>}
+         </>;
+        })()}
+       </svg>
+       <div className="zg-composite-gauge-value"><LiveScoreValue value={overallScore}>{overallScore===null?'—':overallScore.toFixed(1)}</LiveScoreValue></div>
+       <span className="zg-composite-gauge-status" data-zone={overallScore===null?'unknown':overallScore>=75?'overheat':overallScore<=35?'fear':overallScore>=60?'greed':'neutral'}>{overallScore===null?overallStatus:overallScore>=75?'과열':overallScore<=35?'공포':overallScore>=60?'탐욕':'중립'}</span>
       </div>
      </div>
 
      <div className="zg-r55-summary-chart">
       {overallTrend.length>0
-       ?<SummaryTrend data={overallTrend} calendarEndDay={calendarDay} label="종합 시장 점수" color={overallScore===null?'#94a3b8':scoreColor(overallScore)} periodDays={periodDays}
+       ?<SummaryTrend regimePoints={retiredCompositeHistory?[]:market?.marketRegime?.points} data={overallTrend} calendarEndDay={calendarDay} label="종합 시장 점수" color={overallScore===null?'#94a3b8':scoreColor(overallScore)} periodDays={periodDays}
         currentPublished={overallScore!==null&&market?.updatedAt&&typeof market?.modelVersion==='string'
          ?{updatedAt:market.updatedAt,displayScore:overallScore,modelVersion:market.modelVersion}:null}/>
        :<div className="zg-r55-empty-spark" aria-label="종합 추이 데이터 없음">추이 데이터 준비 중</div>}
@@ -391,7 +411,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
        const Icon=m.Icon;
        const domain=market?.domains?.find(d=>d.id===r55DomainIds[index]);
        const score=domain?.status==='READY'&&validPublicScore(domain.score)?domain.score:null;
-       const calendar=r55DomainIds[index]==='consumption'?consumptionCalendar:r55DomainIds[index]==='growth'?growthCalendar:r55DomainIds[index]==='earnings'?earningsCalendar:null;
+       const calendar=r55DomainIds[index]==='credit'?creditCalendar:r55DomainIds[index]==='consumption'?consumptionCalendar:r55DomainIds[index]==='growth'?growthCalendar:r55DomainIds[index]==='earnings'?earningsCalendar:null;
        const trend=calendar?calendar.points.flatMap((p:{date:string;score:number|null})=>typeof p.score==='number'?[{label:p.date,value:p.score}]:[]):domainChartTrends[index];
        const gap=r55DomainIds[index]==='consumption'?verifiedConsumptionGapDisplay(domain,domain?.asOfDate):null;
        const lastAccepted=gap?.lastAccepted??null;

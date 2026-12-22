@@ -1,4 +1,5 @@
 import {PUBLIC_DISPLAY_MAX_AGE_MS} from './public-display-freshness.mjs';
+import {CREDIT_MACRO_KEY} from '../lib/credit-macro-registry.mjs';
 export const PUBLIC_PROJECTION_KEYS=Object.freeze({
   inflation:'detail:inflation:v1',
   recession:'detail:recession:v1',
@@ -11,7 +12,8 @@ export const PUBLIC_PROJECTION_KEYS=Object.freeze({
   koreaFearGreed:'public:korea-fear-greed:v1',
 });
 
-const KEY_SET=new Set(Object.values(PUBLIC_PROJECTION_KEYS));
+// Supplementary saved-only view; not a new score projection/calculation job.
+const KEY_SET=new Set([...Object.values(PUBLIC_PROJECTION_KEYS),CREDIT_MACRO_KEY]);
 const validKey=key=>typeof key==='string'&&KEY_SET.has(key);
 
 export function publicProjectionStore(db,{onRead}={}){

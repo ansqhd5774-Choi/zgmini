@@ -96,6 +96,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   let result,releaseCalendar={status:'SKIPPED_KOREA_LANE',providerRequests:0},sectorFearGreedEtf={status:lane==='core'?'RETIRED_LEGACY_ALPACA':'SKIPPED_KOREA_LANE',providerRequests:0};
   let deltaScreener={status:'SKIPPED_KOREA_LANE',providerRequests:0};
   let employmentR6Collection={status:'DISABLED',providerRequests:0};
+  let creditMacro={status:'SKIPPED_NON_CORE',providerRequests:0};
   let ionqSubmissions={status:'SKIPPED_NON_CORE',providerRequests:0};
   let ionqSubmissionsRefresh={status:'SKIPPED_NON_CORE',providerRequests:0};
   if(lane==='korea')result=await refreshKoreaRev7({env:{...env,DB:history},store:new Rev7D1Store(history,{leaseMs:600000}),now:new Date(),maxDates:1,deferCalculation:true});
@@ -121,6 +122,11 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
     employmentR6Collection={status:'FAILED_PRESERVE_EXISTING',providerRequests:0,
      code:/^EMPLOYMENT_R6_[A-Z_]+$/.test(code)?code:'EMPLOYMENT_R6_COLLECTION_FAILED'};
    }
+   // #2307 supplementary observations, isolated from the existing Credit score.
+   try{
+    const {collectCreditMacro}=await import('./credit-macro-collector.mjs');
+    creditMacro=await collectCreditMacro({db:core,env,fetchImpl:globalThis.fetch});
+   }catch{creditMacro={status:'FAILED_PRESERVE_EXISTING',providerRequests:null};}
    // Independent calendar failures cannot block market collection/publication.
    try{releaseCalendar=await collectReleaseCalendar(core,{fetchImpl:globalThis.fetch,onResourceAssessment:observeResource});}catch{releaseCalendar={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}
    // Immutable dated market-cap source: one request ever, private input only.
@@ -201,6 +207,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   if(marketJobEvidence)Object.assign(report,marketJobEvidence);
   report.coreCycleId=coreCycleIdFromEnv();
   report.employmentR6Collection=employmentR6Collection;
+  report.creditMacro=creditMacro;
   report.ionqSubmissions=ionqSubmissions;
   report.ionqSubmissionsRefresh=ionqSubmissionsRefresh;
   report.companySubmissions=companySubmissions;

@@ -1,0 +1,35 @@
+name: Credit macro stress contracts
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'lib/credit-macro-*.mjs'
+      - 'scripts/pc-writer/credit-macro-*.mjs'
+      - 'lib/diagnostic-layer/nyfed-worldbank-adapters.mjs'
+      - 'scripts/pc-writer/collect-local.mjs'
+      - 'scripts/pc-writer/run-local.mjs'
+      - 'worker/market-public-projection-store.mjs'
+      - 'app/api/credit-macro-stress/**'
+      - 'app/economic-indicators/credit/**'
+      - 'app/economic-indicators/economic-detail-panel.tsx'
+      - 'tests/credit-macro-*.mjs'
+      - '.github/workflows/credit-macro-stress-tests.yml'
+permissions:
+  contents: read
+concurrency:
+  group: credit-macro-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24.19.0'
+          package-manager-cache: false
+      - name: Verify official input, stored calculation and publication contracts
+        run: node --test tests/credit-macro-parsers.test.mjs tests/credit-macro-derived.test.mjs tests/credit-macro-collector.test.mjs tests/credit-macro-table-rows.test.mjs tests/credit-r2.test.mjs tests/credit-input-preservation.test.mjs tests/credit-current-score-anchor-r1.test.mjs tests/market-public-projection-store.test.mjs tests/diagnostic-layer-nyfed-worldbank.test.mjs

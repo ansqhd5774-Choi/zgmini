@@ -34,6 +34,7 @@ import {EconomicFavoriteButton} from "./economic-favorite-button";
 import InflationCandidate7Inputs from "./inflation-candidate-7-inputs";
 import {buildResearchInputRows,researchObservationPeriod} from "../../lib/inflation-research-table-rows.mjs";
 import {inflationResearchReleaseInfo} from "../../lib/inflation-research-release-calendar.mjs";
+import {creditMacroTableRows} from "../../lib/credit-macro-table-rows.mjs";
 
 type Point={date?:string;label?:string;score?:number|null;value?:number|null;breakBefore?:boolean};
 type Indicator={
@@ -157,6 +158,7 @@ function indicatorTrend(item:Indicator):InflationMiniTrendPoint[]{
 function IndicatorHelp({item,title}:{item:Indicator;title:string}){
  const href=typeof item.sourceUrl==="string"&&/^https:\/\//.test(item.sourceUrl)?item.sourceUrl:null;
  return <ContentHelp label={title+" 도움말"}><p>{indicatorDescription(item,title)}</p>
+  {item.id?.startsWith("credit-macro-")&&<p>{item.description}</p>}
   <p>원자료와 0~100점은 서로 다른 값입니다. 결측은 0점이 아닙니다.</p>
   <p>관측일: {dateLabel(item.observationDate??item.asOfDate)} · 출처: {technicalSource(item.source)}</p>
   {item.source==="Federal Reserve / RRPONTSYD active transform"&&<p>ZGMINI의 RRPONTSYD 자체 계산 파생 점수이며 New York Fed의 공식 점수나 승인·추천이 아닙니다. © 2026 Federal Reserve Bank of New York. Content from the New York Fed subject to the Terms of Use at newyorkfed.org.</p>}
@@ -170,6 +172,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const {payload:researchPayload,loading:researchLoading,error:researchError}=useStoredIndex<ResearchSnapshot>("/api/inflation-causal-inputs",null,id==="inflation");
  const {payload:releaseCalendar}=useStoredIndex<ReleaseCalendar>("/api/release-calendar",null,id==="inflation");
  const {payload:employmentData,loading:employmentLoading,error:employmentError}=useStoredIndex<EmploymentR6Display>("/api/employment-r6/observations",null,id==="employment");
+ const {payload:creditMacroData,error:creditMacroError}=useStoredIndex<unknown>("/api/credit-macro-stress/",null,id==="credit");
  const domain=payload?.domains?.find(item=>item.id===id);
  const liquidityDiagnostic=payload?.diagnostics8?.liquidityCrisisDefense;
  const calendarDay=useChartCalendarDay();
@@ -260,6 +263,7 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
    return {...item,nextReleaseDate:release.nextReleaseDate,releaseNotice:release.text,releaseShortNotice:release.shortText,releaseSourceUrl:release.sourceUrl};
  }):[];
  const displayObservations=id==="inflation"?researchRows:id==="employment"?employmentListRows(employmentData?.indicators??[]):observations;
+ const creditDisplayRows:Indicator[]=id==="credit"?[...observations,...creditMacroTableRows(creditMacroData)]:displayObservations;
  const researchReady=researchRows.filter(x=>x.status==="READY").length;
  const scored=storedObservations.filter(item=>item.status==="READY"&&validScore(item.score));
  const ranked=[...scored].sort((a,b)=>(b.score??0)-(a.score??0));
@@ -292,7 +296,7 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
     <div className="fg-score-slot"><MarketScoreOrb score={loading||displayScore===null?"—":displayScore.toFixed(1)} state={loading?"확인 중":stage(displayScore)} variant="hero" comparisonItems={comparisons} comparisonAriaLabel={config.name+" 시장 우호점수 기간별 변화"+(inflationDisplayComparisons||consumptionDisplayComparisons||growthReconstructed?" (재계산 이력 포함, 당시 저장 점수 아님)":"")}/>{v9&&score!==null&&<div className="economic-v9-status" data-testid="breadth-v9-update"><span>{v9Pending?"집계 중":"자료 반영"} · 관측 {dateLabel(observed)}</span>{v9Delta!==null&&Math.abs(v9Delta)>0.0000001&&<strong data-move={v9Delta>0?"up":"down"}>{v9Delta>0?"▲":"▽"}{Math.abs(v9Delta).toFixed(1)}</strong>}</div>}</div>
     <MarketTrendFrame className="fg-analysis-slot"><div className="fg-chart-slot"><div className="fg-renderer"><MarketFearGreedChart data={displayChart} axisTicks={axisTicks} axisLabels={axisLabels} latestPoint={latestPoint} timeAxis={calendarWindow?.timeAxis} leftRenderPredecessor={id==='consumption'&&consumptionWindow&&'leftRenderPredecessor' in consumptionWindow?consumptionWindow.leftRenderPredecessor as MarketFearGreedChartValidPoint|null:undefined} retentionSegments={calendarWindow?.retentionSegments as MarketRetentionSegment[]|undefined} calendarAxisInspection={Boolean(calendarWindow)} gapGuides={id==="consumption"||id==="inflation"?consumptionGapGuides(displayChart):undefined} showIsolatedPoints={id==="consumption"||id==="inflation"||earningsReferenceComparisons} showLatestPointTouchTooltip={id==="employment"} showExtrema={displayChart.filter(point=>validScore(point.score)).length>=3} instanceKey={"economic-"+id} gradientId={"economic-"+id+"-fill"} color={color} formatTooltipLabel={dateLabel} marketScoreBands={id!=="inflation"} emptyLabel={loading?"불러오는 중":"저장된 점수 이력 없음"}/></div></div></MarketTrendFrame>
    </div>
-   {!(id==="inflation"&&inflationDisplay.reconstructed)&&<div className="fg-footer-slot"><div className="cnn-panel-note"><span>{v9?"관측 기준":"차트 원칙"}</span><strong>{earningsReferenceComparisons?"실제 저장 E1-R5 점수 우선 · 과거 참조 이력은 현재 빈티지 관측기간 재구성(NOT PIT)":growthReconstructed?"관측기간 기준 과거 재계산(PIT 아님) · 기간 비교도 재계산 이력 포함":id==="consumption"&&consumptionWindow&&'reconstructed' in consumptionWindow&&consumptionWindow.reconstructed?"발표일 기준 과거 재계산(PIT 아님) · 기간 비교도 재계산 이력 포함":id==="consumption"&&verifiedConsumptionGapDisplay(domain,payload?.asOfDate)?"관측기간 재계산, 당시 저장 점수 아님 · 최신 종합점수 결측":v9?`${dateLabel(date)} 기준 · ${dateLabel(observed)} 관측 점수${v9Pending?" 유지 · 신규 자료 반영 시 갱신":""}`:periodSourceMismatch&&lastSavedHistory&&score!==null?`현재 ${score.toFixed(1)}점(${dateLabel(date)}) · 이력 마지막 ${lastSavedHistory.value.toFixed(1)}점(${dateLabel(lastSavedHistory.label)}) · ${hasVerifiedPeriodComparisons?"기간 비교는 검증된 별도 저장 점수 기준":"서로 달라 기간별 비교 보류"}`:lastSavedHistory?`저장 이력 마지막 ${dateLabel(lastSavedHistory.label)} · 확인된 비교기간만 표시`:"저장 점수 이력 없음 · 비교 불가 기간은 —"}</strong></div></div>}
+   {!(id==="inflation"&&inflationDisplay.reconstructed)&&<div className="fg-footer-slot"><div className="cnn-panel-note"><span>{v9?"관측 기준":"차트 원칙"}</span><strong>{earningsReferenceComparisons?"실제 저장 E1-R5 점수 우선 · 과거 참조 이력은 현재 빈티지 관측기간 재구성(NOT PIT)":growthReconstructed?"관측기간 기준 과거 재계산(PIT 아님) · 기간 비교도 재계산 이력 포함":id==="consumption"&&consumptionWindow&&'reconstructed' in consumptionWindow&&consumptionWindow.reconstructed?"발표일 기준 과거 재계산(PIT 아님) · 기간 비교도 재계산 이력 포함":id==="consumption"&&verifiedConsumptionGapDisplay(domain,payload?.asOfDate)?"관측기간 재계산, 당시 저장 점수 아님 · 최신 종합점수 결측":v9?`${dateLabel(date)} 기준 · ${dateLabel(observed)} 관측 점수${v9Pending?" 유지 · 신규 자료 반영 시 갱신":""}`:id==="credit"&&creditCalendarWindow&&"provenanceNote" in creditCalendarWindow&&typeof creditCalendarWindow.provenanceNote==="string"?creditCalendarWindow.provenanceNote:periodSourceMismatch&&lastSavedHistory&&score!==null?`현재 ${score.toFixed(1)}점(${dateLabel(date)}) · 이력 마지막 ${lastSavedHistory.value.toFixed(1)}점(${dateLabel(lastSavedHistory.label)}) · ${hasVerifiedPeriodComparisons?"기간 비교는 검증된 별도 저장 점수 기준":"서로 달라 기간별 비교 보류"}`:lastSavedHistory?`저장 이력 마지막 ${dateLabel(lastSavedHistory.label)} · 확인된 비교기간만 표시`:"저장 점수 이력 없음 · 비교 불가 기간은 —"}</strong></div></div>}
   </section>
   <section className="economic-beginner" data-testid={"economic-"+id+"-guide"}>
    <p className="cnn-eyebrow">BEGINNER GUIDE</p>
@@ -319,9 +323,10 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
    <p>{config.description}</p>
    <div className="economic-reading-strips"><span><b>점수 읽기</b>{config.reading}</span><span><b>시장과의 관계</b>{config.impact}</span></div>
   </section>
+  {((displayObservations:Indicator[])=> (
   <section className="inflation-indicator-section inflation-r2-indicators economic-indicators" aria-labelledby={"economic-"+id+"-indicators"}>
-   <header><div><p className="cnn-eyebrow">ECONOMIC INDICATORS</p><h2 id={"economic-"+id+"-indicators"}>{id==="inflation"?"물가 관련 지표 (원자료 19개)":<>{config.name} 구성 지표 ({id==="employment"?displayObservations.length:id==="growth"?observations.length+"/24":observations.length}개)</>}</h2></div><p>{id==="employment"?employmentData?`R6 저장 원자료 · 1년 차트 ${employmentData.summary.chartReadyFeatures}/29개 (과거 이력 ${employmentData.summary.chartPartialFeatures}개) · 최근 평가 ${employmentData.summary.recentlyScoredFeatures}/29개. 상단 점수는 별도 저장값입니다.`:employmentLoading?"R6 공개 저장값 확인 중":"R6 공개 저장값 게시 대기 · 수치는 확인된 값만 표시":id==="inflation"?<>연구용 원자료 19개 · 판단은 <b>직전 관측값 대비 참고 방향</b>이며 공식 점수가 아닙니다.</>:<>승인된 저장 지표만 표시합니다. 이전 원자료·공식 다음 발표일·미니차트가 없으면 <b>—</b>로 구분하며 임의로 보완하지 않습니다.</>}{id==="growth"&&observations.length!==24?" 산출요인 24개 중 아직 공개되지 않은 항목이 있습니다.":""}</p></header>
-   {(error||(id==="employment"&&employmentError))&&<p className="economic-data-notice" role="status">최근 데이터 조회가 지연되고 있습니다. 저장 자료는 갱신 확인 후 표시됩니다.</p>}
+   <header><div><p className="cnn-eyebrow">ECONOMIC INDICATORS</p><h2 id={"economic-"+id+"-indicators"}>{id==="inflation"?"물가 관련 지표 (원자료 19개)":<>{config.name} 구성 지표 ({id==="credit"?displayObservations.length:id==="employment"?displayObservations.length:id==="growth"?observations.length+"/24":observations.length}개)</>}</h2></div><p>{id==="employment"?employmentData?`R6 저장 원자료 · 1년 차트 ${employmentData.summary.chartReadyFeatures}/29개 (과거 이력 ${employmentData.summary.chartPartialFeatures}개) · 최근 평가 ${employmentData.summary.recentlyScoredFeatures}/29개. 상단 점수는 별도 저장값입니다.`:employmentLoading?"R6 공개 저장값 확인 중":"R6 공개 저장값 게시 대기 · 수치는 확인된 값만 표시":id==="inflation"?<>연구용 원자료 19개 · 판단은 <b>직전 관측값 대비 참고 방향</b>이며 공식 점수가 아닙니다.</>:<>승인된 저장 지표만 표시합니다. 이전 원자료·공식 다음 발표일·미니차트가 없으면 <b>—</b>로 구분하며 임의로 보완하지 않습니다.</>}{id==="growth"&&observations.length!==24?" 산출요인 24개 중 아직 공개되지 않은 항목이 있습니다.":""}</p></header>
+   {(error||(id==="employment"&&employmentError)||(id==="credit"&&creditMacroError))&&<p className="economic-data-notice" role="status">최근 데이터 조회가 지연되고 있습니다. 저장 자료는 갱신 확인 후 표시됩니다.</p>}
    {id==="inflation"&&(researchError||researchLoading)&&<p className="economic-data-notice" role="status">{researchLoading?"연구용 원자료 19개 공개값 확인 중":"연구용 원자료 조회가 지연됩니다. 종합점수는 유지됩니다."}</p>}
    <div className="inflation-table-wrap inflation-r2-table-wrap">
     <table className="inflation-indicator-table inflation-indicator-table-r2 economic-table">
@@ -366,6 +371,7 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
    {id==="employment"&&<p className="economic-reason-note">출처: 미국 BLS·DOL 공식 통계. 지표별 원천 조회일은 ⓘ에서 확인할 수 있습니다. 가공 지표와 점수는 ZGMINI의 분석입니다. <a href="https://www.bls.gov/developers/termsOfService.htm" target="_blank" rel="noopener noreferrer">BLS API 이용약관</a>: “BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.”</p>}
    {!loading&&id!=="inflation"&&!displayObservations.length&&<p className="economic-data-notice">구성 지표가 아직 저장되지 않았습니다. 없는 항목을 가상의 지표로 채우지 않습니다.</p>}
   </section>
+  ))(creditDisplayRows)}
   {id==="inflation"&&<InflationCandidate7Inputs/>}
   <Link className="cnn-return-cta economic-back-button" href="/">← 메인 대시보드로 돌아가기</Link>
  </div>;

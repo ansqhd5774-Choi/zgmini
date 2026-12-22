@@ -30,6 +30,7 @@ import {prepareStagflation,publishStagflation} from './stagflation-publication.m
 import {assertCompleteMarket} from './market-publication-safety.mjs';
 import {updateDataAlert} from './local-data-alert.mjs';
 import {prepareLatestStagflation,publishLatestStagflation} from './stagflation-latest-publication.mjs';
+import {prepareCreditMacro,publishCreditMacro} from './credit-macro-publication.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const base=process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer');
@@ -125,6 +126,11 @@ try{
  });
  // Reuse the published daily score history already read for the overall chart.
  const storedHistory=await marketOperationalStore(core).readScoreHistory({sinceDate:oneYearHistoryStart(now),limit:370});
+ // Additive projection from existing final-score snapshots; never alter overall or domains.
+ try{
+  const {projectMarketRegime}=await import('../../lib/market-score/market-regime-2525.mjs');
+  body.marketRegime=projectMarketRegime(storedHistory,body,now);
+ }catch{body.marketRegime={status:'UNAVAILABLE',points:[],current:null};}
  const currentInflation=body.domains?.find(d=>d.id==='inflation')??null;
  const currentBreadth=body.domains?.find(d=>d.id==='breadth');
 
@@ -256,6 +262,9 @@ try{
  let stagflationLatest={status:'DISABLED',prepared:false};
  try{stagflationLatest=await prepareLatestStagflation(core,{enabled:config.latestStagflationPublication===true,now});}catch{stagflationLatest={status:'PARTIAL',prepared:false};}
  report.stagflationLatest={status:stagflationLatest.status,score:stagflationLatest.body?.score??null};
+ let creditMacro={prepared:false,status:'PENDING'};
+ await attemptOutput(report,'credit-macro-preparation',async()=>{creditMacro=await prepareCreditMacro(core);});
+ report.creditMacro={status:creditMacro.status};
  await attemptOutput(report,'korea-calculation',async()=>{
  const koreaStore=new Rev7D1Store(history,{leaseMs:600000});
  const latest=await koreaStore.getLatestCompleteDate();
@@ -494,6 +503,7 @@ try{
   await attemptOutput(report,'rate-sentiment-publication',async()=>{report.rateSentiment.publication=(await publishPublicRateSentiment(remote,config.core,rateSentiment)).status;});
   try{report.stagflation.publication=(await publishStagflation(remote,config.core,stagflation)).status;}catch(error){report.stagflation.publication='UNVERIFIED';report.stagflation.reason=/^STAGFLATION_[A-Z_]+$/.test(error.message??'')?error.message:'STAGFLATION_PUBLICATION_FAILED';}
   try{report.stagflationLatest.publication=await publishLatestStagflation(remote,config.core,stagflationLatest);}catch{report.stagflationLatest.publication={status:'UNVERIFIED'};}
+  await attemptOutput(report,'credit-macro-publication',async()=>{report.creditMacro.publication=await publishCreditMacro(remote,config.core,creditMacro);});
   report.koreaPublication={status:'UNVERIFIED',reason:'KOREA_PUBLICATION_NOT_COMPLETED'};
   await attemptOutput(report,'korea-publication',async()=>{
    const snapshot=await history.prepare('SELECT * FROM kfg_rev7_snapshots ORDER BY date DESC LIMIT 1').first();
