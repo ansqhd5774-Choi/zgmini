@@ -12,6 +12,10 @@
 네 구성 지표의 출처·날짜·가중 합 일치를 기존 검증기로 확인한다. 현재 끝점도
 GET 시점이 아니라 실제 저장된 current 평가의 날짜와 점수다.
 
+실제 Worker 빌드는 `candidate-import-boundary`를 통해 앱의 저장소 import를
+SELECT-only 어댑터로 전환한다. 일반 어댑터와 이 실제 빌드 어댑터 모두에 같은
+연결을 적용한다. 테스트도 실제 import 변환으로 선택된 어댑터를 실행한다.
+
 - 산식·방향·정규화·방법론 버전·비중(HY 35%, IG 35%, NFCICREDIT 10%, 국채 변동성 20%) 변경 없음.
 - 현재 도메인 점수·구성 지표·종합 점수·다른 도메인 변경 없음.
 - 원래 current-vintage 곡선은 `creditReferenceHistory`에 보존한다. 서로 다른 이력은 혼합하지 않는다.

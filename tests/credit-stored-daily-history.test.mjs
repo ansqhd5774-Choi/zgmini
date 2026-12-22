@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {candidateImportBoundary} from '../scripts/candidate-import-boundary.mjs';
 import {overlayStoredCreditDailyHistory,readCreditScoreHistory} from '../worker/credit-stored-daily-history.mjs';
 import {marketOperationalStore,storedMarketResponse} from '../worker/market-operational-store.mjs';
 import {verifiedEconomicCreditChart,isEconomicCreditChartCurrent} from '../lib/economic-credit-stored-display-r4.mjs';
@@ -75,19 +78,28 @@ test('SQLite SELECT-only history query and JSON/NDJSON GET return the same verif
   insert.run(day,JSON.stringify(body()),at);insert.run('current',JSON.stringify(body()),at);
   const before=sqlite.prepare('SELECT * FROM market_public_snapshots_v1 ORDER BY snapshot_key').all();
   sqlite.exec('PRAGMA query_only=ON');
-  const db=adapter(sqlite),store=marketOperationalStore(db);
+  const db=adapter(sqlite);
   const rows=await readCreditScoreHistory(db,{sinceDate:'2025-12-22',beforeDate:day,storedAt:at});
   assert.equal(rows.length,1);assert.equal(rows[0].domain.id,'credit');
   assert.equal(rows[0].domain.trend,undefined);assert(!JSON.stringify(rows).includes('MUST_NOT_PROJECT'));
+  // Use the same build import rewrite as the public Worker, not just the
+  // source route's untransformed (write-capable) operational adapter.
+  const route=fileURLToPath(new URL('../app/api/market-score/route.ts',import.meta.url));
+  const transformed=candidateImportBoundary(fileURLToPath(new URL('../',import.meta.url))).transform(readFileSync(route,'utf8'),route);
+  const selected=transformed.code.match(/from\s+"([^"]*candidate-market-operational-store\.mjs)"/);
+  assert.ok(selected,'public build must select its actual SELECT-only store');
+  const built=await import(pathToFileURL(selected[1]).href);
   const responses=[];
+  for(const api of [{marketOperationalStore,storedMarketResponse},built]){
+  const store=api.marketOperationalStore(db);
   for(const accept of ['application/json','application/x-ndjson']){
-   const response=await storedMarketResponse(new Request('https://zgmini.kr/api/market-score/',{headers:{accept}}),{store,now:at+1000});
+   const response=await api.storedMarketResponse(new Request('https://zgmini.kr/api/market-score/',{headers:{accept}}),{store,now:at+1000});
    assert.equal(response.status,200);assert.equal(response.headers.get('x-market-snapshot-at'),new Date(at).toISOString());
    const parsed=JSON.parse(await response.text()),result=parsed.body??parsed;
    assert.deepEqual(result.domains[1].trend,[{label:'2026-12-21',value:66},{label:day,value:65.2}]);
    assert.deepEqual(result.overall,body().overall);responses.push(result);
-  }
-  assert.deepEqual(responses[0],responses[1]);
+  }}
+  for(const result of responses)assert.deepEqual(result,responses[0]);
   assert.deepEqual(sqlite.prepare('SELECT * FROM market_public_snapshots_v1 ORDER BY snapshot_key').all(),before);
  }finally{sqlite.close();}
 });
