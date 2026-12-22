@@ -19,8 +19,9 @@ const valid={macro:fullMacro('2026-10-23'),credit:{external:{dvpRepoRows:[row],t
 for(const [key,selector] of Object.entries({bisDsr:BIS_DEBT_SELECTORS.dsr,bisTc:BIS_DEBT_SELECTORS.debtGdp}))valid[key]={external:{[key==='bisDsr'?'bisDsrParsed':'bisDebtGdpParsed']:{series:[{metadata:selector,rows:Array.from({length:24},(_,i)=>({observationDate:`${2000+i}-01-01`,value:i}))}]}}};
 valid.fundFlowCore8={method:'FUND_FLOW_CORE8_R1',series:{WRMFNS:[row],DPSACBW027SBOG:[row]}};
 valid.fundFlowCore8Funding={method:'FUND_FLOW_CORE8_R1',series:Object.fromEntries(['SOFR','SRF','REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P'].map(id=>[id,[row]]))};
+valid.fundFlowCore8Tic={method:'FUND_FLOW_CORE8_R1',frequency:'monthly',unit:'USD_M',series:Object.fromEntries(['FORLTEQTYPOS99996','FORTREASPOS99990','FORTREASPOS99991'].map(id=>[id,[{observationDate:'2026-09-01',value:123}]]))};
 function fixture(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'validated-pipeline-')),db=localDatabase(path.join(dir,'core.sqlite'));t.after(()=>{db.close();fs.rmSync(dir,{recursive:true,force:true});});return {db,store:marketOperationalStore(db)};}
-test('all nine batch boundaries reject empty and partial replacement before changing either values or clocks',async t=>{
+test('all ten batch boundaries reject empty and partial replacement before changing either values or clocks',async t=>{
  for(const key of VALIDATED_INPUT_KEYS){
   const {db,store}=fixture(t);await store.writeInput(key,valid[key],at);
   for(const bad of [{},{series:{}},{external:{}},{rateR2:{status:'READY',series:{}}}])await assert.rejects(store.writeInput(key,bad,at+1000),/INPUT_NOT_VALID/);
