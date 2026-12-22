@@ -330,3 +330,11 @@
 - Integrated reader tests committed 9d7239e664f7f333edd1d655cad0df6db75a4867; source CI 5/5, Node run 51082604811 job 157731418921 confirms both new tests PASS.
 - Read-only weekly four-window stress runner committed c08dd70d26f4f3f095553ed22d19a98af34afb8f. Wednesday sampling selected for weekly alignment; current-vintage only, no publication, no live execution or CI confirmation yet. Coverage and historical funding handling require further tests. API publication and R54 isolation tests pending.
 - Overall 66.7% (4/6); no operational writes. Next: runner regression tests, API publication guard/R54 isolation, CI and manifest PR verification, actual input coverage and live probe when available.
+
+
+### 2026-12-22 — M4 ledger reconciliation
+- Controller PR #8326 merged after 7/7 CI at 71f04ec43be307d0d4a756aef8f7db9532d5ea4a; squash merge 6276314cf05185653f47b67fc030ebb7037af4dc. Pinned manifest SHA256 ecd7c32c0df685a88b56f46f582a3a9b404ddd25e556a8c78cbc668709596910; host registration and installation remain unverified.
+- Four-window missing-input regression 8187c28dc1c31cd374890a6787a7fe0f79bac602: CI 5/5 PASS; run 51084640266 job 157738472214 confirms dedicated test PASS. This is not real-data backtesting.
+- Candidate publication projection 3a553d9e1faa764f4ee1bb1d91bc9d9fa5d56fc3 and R54 preservation test 218b9dd995f6891ad98da436c2fc022947412bbe committed. Latest CI and actual market.mjs integration not yet verified. No production publication authorization inferred from these commits.
+- M0–M3 complete; M4 open; M5 pending. Overall 4/6 = 66.7%. No new operational writes or live provider evidence in this workstream. Common Controller recovery remains outside #2490 scope.
+- Next: connect fail-closed projection to market.mjs without modifying official R54 score; verify latest CI and dedicated tests; follow existing approved host registration contract; verify actual input coverage and run four-window backtest; record evidence before M4 completion.
