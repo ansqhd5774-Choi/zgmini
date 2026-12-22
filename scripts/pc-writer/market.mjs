@@ -132,7 +132,9 @@ export async function calculateMarket(root,db,now,{onInputEvidence,onInflation30
  try{
   const {readSavedCore8Score}=await import('./fund-flow-core8-funding-storage.mjs');
   const candidate=await readSavedCore8Score(store, {asOf:new Date(now).toISOString(),mode:'phase1'});
-  body.fundFlowCore8=candidate;
+  const {attachCore8Candidate}=await import('../../lib/market-score/fund-flow-core8-publication.mjs');
+  const projected=attachCore8Candidate(body,candidate,{publicationAllowed:false});
+  if(projected!==body)body.fundFlowCore8=projected.fundFlowCore8;
   onCore8Evidence?.(candidate);
  }catch{try{onCore8Evidence?.({status:'CALCULATION_FAILED'});}catch{}}
  return body;
