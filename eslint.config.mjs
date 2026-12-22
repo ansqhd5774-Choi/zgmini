@@ -12,8 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Reviewed, hash-pinned third-party source; own adapter is linted normally.
-    "scripts/pc-writer/vendor/sheetjs-0.20.3.mjs",
   ]),
   {
     files: ["components/ui/**/*.{ts,tsx}", "hooks/use-mobile.ts"],

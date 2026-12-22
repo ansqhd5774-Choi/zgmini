@@ -1,4 +1,4 @@
-import {read,utils} from './vendor/sheetjs-0.20.3.mjs';
+import {readBoundedBiff8Sheet} from '../../lib/diagnostic-layer/nyfed-worldbank-adapters.mjs';
 import {normalizeCreditMacroRows} from '../../lib/credit-macro-parsers.mjs';
 import {creditMacroNumber as number} from '../../lib/credit-macro-registry.mjs';
 const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -6,9 +6,7 @@ const stop=()=>{throw Error('CREDIT_MACRO_HQM_SCHEMA_INVALID');};
 const monthDate=(year,month)=>new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
 export function parseCreditMacroHqm(bytes,kind,asOf){
  if(!['AVG','EOM','SPOT'].includes(kind)||!(bytes instanceof Uint8Array)||bytes.length<512||bytes.length>2_000_000||Buffer.from(bytes.subarray(0,8)).toString('hex')!=='d0cf11e0a1b11ae1')stop();
- const book=read(bytes,{type:'buffer',cellFormula:false,cellHTML:false,cellStyles:false,bookVBA:false,sheetRows:1200});
- if(book.SheetNames.length!==1||book.SheetNames[0]!=='Sheet1')stop();
- const rows=utils.sheet_to_json(book.Sheets.Sheet1,{header:1,raw:true,defval:null,blankrows:true});
+ let rows;try{rows=readBoundedBiff8Sheet(bytes);}catch{stop();}
  const title='The Treasury High Quality Market (HQM) Corporate Bond Yield Curve';
  const subtitle=kind==='AVG'?'Monthly Average Par Yields, Percent':kind==='EOM'?'End of Month Par Yields, Percent':'Monthly Average Spot Rates, Percent';
  if(rows[0]?.[0]!==title||rows[1]?.[0]!==subtitle)stop();const out=[];

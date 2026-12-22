@@ -5,7 +5,7 @@ on:
     paths:
       - 'lib/credit-macro-*.mjs'
       - 'scripts/pc-writer/credit-macro-*.mjs'
-      - 'scripts/pc-writer/vendor/sheetjs-0.20.3*'
+      - 'lib/diagnostic-layer/nyfed-worldbank-adapters.mjs'
       - 'scripts/pc-writer/collect-local.mjs'
       - 'scripts/pc-writer/run-local.mjs'
       - 'worker/market-public-projection-store.mjs'
@@ -32,4 +32,4 @@ jobs:
           node-version: '24.19.0'
           package-manager-cache: false
       - name: Verify official input, stored calculation and publication contracts
-        run: node --test tests/credit-macro-parsers.test.mjs tests/credit-macro-derived.test.mjs tests/credit-macro-collector.test.mjs tests/credit-macro-table-rows.test.mjs tests/credit-r2.test.mjs tests/credit-input-preservation.test.mjs tests/credit-current-score-anchor-r1.test.mjs tests/market-public-projection-store.test.mjs
+        run: node --test tests/credit-macro-parsers.test.mjs tests/credit-macro-derived.test.mjs tests/credit-macro-collector.test.mjs tests/credit-macro-table-rows.test.mjs tests/credit-r2.test.mjs tests/credit-input-preservation.test.mjs tests/credit-current-score-anchor-r1.test.mjs tests/market-public-projection-store.test.mjs tests/diagnostic-layer-nyfed-worldbank.test.mjs

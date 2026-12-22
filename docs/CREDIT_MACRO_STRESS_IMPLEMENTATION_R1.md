@@ -29,8 +29,9 @@
 
 FRED 8개 계열 모두 공식 metadata와 `public domain: citation requested` tag를 직접 확인했다.
 OFR의 공개 FSI/기여도와 Treasury 자체 공개 HQM만 사용하며, 구성 원시 민간 시계열은 수집하지 않는다.
-SheetJS CE 0.20.3을 공식 CDN에서 byte/hash 고정·Apache-2.0 고지와 함께 동봉했다.
-구형 npm xlsx 및 Windows Excel COM 설치에 의존하지 않는다.
+HQM은 기존 `nyfed-worldbank-adapters.mjs`의 OLE/SST/RK 구현을 재사용하는 bounded BIFF8
+읽기 경로를 사용한다. 문자열·숫자 및 수식의 저장된 숫자 결과만 읽으며 HTML 변환·수식 평가·
+매크로 실행은 없다. 범용 SheetJS 번들은 제거했으며 외부 패키지·Windows Excel COM에 의존하지 않는다.
 
 ## 실행·보존·품질
 
@@ -176,3 +177,20 @@ DDP를 사용하지 않으므로 DDP 임시 의존을 전제로 한 향후 알�
 - 다음 작업: 외부 패키지 없이 CFB/BIFF8 최소 읽기 파서 및 독립 XLS fixture 구현, 기존 기능 검증 유지, SheetJS 소스 대체. 기존 파일 내용 교체 계약 활용; 삭제 지원은 미확인. 보안 검사 우회 금지. 격리 Verify PASS 후 Publish, 원격 커밋 및 CodeQL 검증.
 - 최신 사용자 범위는 위 두 수정 작업 및 Verify/Publish까지. Main 병합/운영 설치는 별도 지시 전 실행하지 않는다. 3일 운영 검증 제외 유지. 임의 merge/rebase 금지.
 - 원장 갱신은 문서만 변경하며 코드 시험 성공이나 운영 완료를 의미하지 않는다.
+
+## 2026-12-22 재개 후 수정
+
+- 최신 PR 원격 `295964f14948fc389ef3c9bd355cbcdec4bed907`의 기존 선택식 복원 작업을
+  보존했다. 지표 표 JSX를 원래 구역 위치에 유지하여 구역 순서 회귀를 수정했다.
+  기존 도메인 회귀 테스트·CSS·표의 10개 열은 변경하지 않았다.
+- 이미 검증된 OLE/SST/RK 파서를 재사용하는 `readBoundedBiff8Sheet`를 추가했다.
+  2MB·1,200행·64열 상한, BIFF8/Sheet1 확인, 손상된 allocation chain·레코드·SST 거부,
+  Unicode/CONTINUE·mini stream·NUMBER/RK/MULRK·저장된 수식 숫자 결과를 처리한다.
+  RK의 음수 부동소수점 상위 워드를 unsigned로 복원한다. 기존 GSCPI 호출 계약은 유지한다.
+- SheetJS 소스·라이선스·설명 및 해당 파일의 ESLint 예외를 제거했다.
+  CodeQL 설정·검사 범위·경고 판정은 완화하지 않았다. 시험용 XLS도 독립 fixture writer로 생성한다.
+- 저장된 공식 HQM 월평균/월말/Spot 파일 3개의 관측값 4,260개를 이전 검산 SQLite와
+  정확 대조했다. 기존 원문을 재사용했고 Production DB 쓰기·공급자 재호출은 없었다.
+- 관련 계약·GSCPI 회귀 61/61, 기존 화면 회귀를 포함한 별도 검사 29/29 PASS.
+  최종 원격 CI·빌드·PC/모바일 검증은 결과가 확보된 뒤 별도로 기록한다.
+- Main 병합·Cloudflare 배포·Native 설치는 미실행이며 보류 기록을 유지한다.

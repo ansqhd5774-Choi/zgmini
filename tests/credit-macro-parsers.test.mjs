@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import fs from 'node:fs';import {createHash} from 'node:crypto';
 import {parseOfrFsi,parseEbp,parseTreasuryCmt,parseCreditMacroFred} from '../lib/credit-macro-parsers.mjs';
 import {creditMacroDate,creditMacroNumber} from '../lib/credit-macro-registry.mjs';
 import {parseCreditMacroHqm} from '../scripts/pc-writer/credit-macro-hqm.mjs';
-import {ofrFixture,ebpFixture,cmtFixture,hqmFixture,AS_OF} from './credit-macro-fixtures.mjs';
+import {ofrFixture,ebpFixture,cmtFixture,hqmFixture,biff8Fixture,AS_OF} from './credit-macro-fixtures.mjs';
+import {readBoundedBiff8Sheet} from '../lib/diagnostic-layer/nyfed-worldbank-adapters.mjs';
 test('official fixed CSV schemas preserve 0, negative values, monthly dates and missing values',()=>{
  const ofr=parseOfrFsi(ofrFixture,AS_OF);assert.equal(ofr.length,9);assert.equal(ofr.find(r=>r.seriesId==='OFR_FSI').value,0);assert.equal(ofr.find(r=>r.seriesId==='OFR_CREDIT').value,-.1);
  const ebp=parseEbp(ebpFixture,AS_OF);assert.equal(ebp.length,3);assert.equal(ebp.find(r=>r.seriesId==='EBP_RECESSION_PROB').value,.2);
@@ -29,6 +29,27 @@ for(const kind of['AVG','EOM','SPOT'])test('HQM '+kind+' parses actual BIFF layo
 test('HQM workbook drift and non-XLS payloads fail closed',()=>{
  assert.throws(()=>parseCreditMacroHqm(hqmFixture('AVG',true),'AVG',AS_OF));assert.throws(()=>parseCreditMacroHqm(hqmFixture('EOM'),'AVG',AS_OF));assert.throws(()=>parseCreditMacroHqm(Buffer.from('not xls'),'AVG',AS_OF));
 });
-test('the vendored XLS reader matches the reviewed official version bytes',()=>{
- assert.equal(createHash('sha256').update(fs.readFileSync(new URL('../scripts/pc-writer/vendor/sheetjs-0.20.3.mjs',import.meta.url))).digest('hex'),'1a0fb062ee9781b13f6687371b202aaefc53b6ce55b530c027e01f9c087b77db');
+
+test('bounded BIFF reader preserves Unicode, SST continuations, mini streams and numeric record forms',()=>{
+ const rows=[['금융 데이터 / Treasury',null,'Sheet1'],[0,-1.25,5.5]];
+ for(const options of[{},{inlineLabels:true},{segmentLimit:24},{miniStream:true},{numericRecord:'RK'},{numericRecord:'RK_FLOAT'},{numericRecord:'MULRK'},{numericRecord:'FORMULA'}])assert.deepEqual(readBoundedBiff8Sheet(biff8Fixture(rows,options)),rows);
+});
+
+test('malformed OLE allocation, workbook bounds and truncated BIFF cannot yield partial numeric output',()=>{
+ const original=hqmFixture('AVG');
+ const fatCycle=Buffer.from(original);fatCycle.writeUInt32LE(2,512+2*4);
+ const wrongSize=Buffer.from(original);wrongSize.writeUInt32LE(2_000_001,1024+128+120);
+ const wrongOffset=Buffer.from(original);wrongOffset.writeUInt32LE(0,1536+20+4);
+ const wrongByteOrder=Buffer.from(original);wrongByteOrder.writeUInt16LE(0,28);
+ for(const bytes of[fatCycle,wrongSize,wrongOffset,wrongByteOrder,original.subarray(0,original.length-1)])assert.throws(()=>parseCreditMacroHqm(bytes,'AVG',AS_OF));
+ assert.throws(()=>readBoundedBiff8Sheet(biff8Fixture([['a'],[0]]),{maxRows:1}));
+ assert.throws(()=>readBoundedBiff8Sheet(biff8Fixture([['a',0]]),{maxColumns:1}));
+});
+
+test('XLS strings cannot enter numeric observations and schema failures preserve a zero distinctly from missing',()=>{
+ const title='The Treasury High Quality Market (HQM) Corporate Bond Yield Curve';
+ const rows=[[title],['Monthly Average Par Yields, Percent'],[],['Date',null,'Maturity'],[null,null,'2 Years','5 Years','10 Years','30 Years'],[],['Nov 2026',null,0,null,-1.25,5]];
+ const values=parseCreditMacroHqm(biff8Fixture(rows),'AVG',AS_OF);
+ assert.equal(values.find(p=>p.seriesId==='HQM_AVG_2Y').value,0);assert.equal(values.find(p=>p.seriesId==='HQM_AVG_5Y'),undefined);assert.equal(values.find(p=>p.seriesId==='HQM_AVG_10Y').value,-1.25);
+ for(const invalid of['<script>alert(1)</script>',false,Infinity]){rows[6][2]=invalid;assert.throws(()=>parseCreditMacroHqm(biff8Fixture(rows),'AVG',AS_OF));}
 });
