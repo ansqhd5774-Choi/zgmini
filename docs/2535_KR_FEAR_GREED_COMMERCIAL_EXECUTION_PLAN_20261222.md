@@ -189,3 +189,9 @@
 - worker/index.ts:114 -> koreaFunds; projection-runtime-r52.mjs 동일 공개 route 매핑. korea-funds.mjs 기존 snapshot reader, GET only, query 거부, 270개, KRX/ECOS attribution. app/korea-composite-view.tsx:346,357 PC/모바일 코스피·코스닥 버튼 disabled 및 점수 — 확인. app/korea-funds-store.ts 기존 API 소비.
 - 미국 3개 app/api/fear-greed/{nasdaq,dow,russell}/route.ts 모두 readPreferredEtfScore 사용. observations/route.ts CNN 저장 원장 조회, 공급자 호출 없음. cnn-panel.tsx:573~584 READY/revision 확인 후 토글 활성화. 한국 별도 Next route 추정 경로 404, worker route 확인됨. 실제 운영 배포 라우팅 및 실데이터는 M9/M10 검증 대상.
 - M1 소스 조사 완료, 누적 15%. M2 다음: 이용권 대장 및 기존 FSC 수집 모듈 확인, 6개 제한 의존성별 직접 대체 자료 검증. 기능 코드/시험/CI/운영 변경 없음.
+
+
+## M2 중간 검증 — 2026-12-22
+- 신규 파생상품 API 신청 정보 확보. 공식 가이드 3/10/13~15쪽 확인: 상업 이용 허용, T+1 13시 이후, 옵션 상품명/거래량/종목코드, 최대 10000행/페이지. 예제 24242행은 3페이지, 1030일 동일 규모 가정 3090회(실측 아님).
+- 이용권 대장 커밋 0a1c40a8c762a6e61277949b3da59a0bfae85e5c. 기존 7개 FSC 신청 확보. KRX 6종 중 4종 명세 후보 확인, VKOSPI 및 KTB 총수익지수 정확한 반환 종목 미확인. 옵션 PUT/CALL 실제 범위 및 1030일 이력 미검증.
+- M2 BLOCKED: 승인된 비밀키 사용 실행 경로에서 실제 호출 증거 미확보. 누적 확정 15% 유지. M3 미착수. 기능 코드/시험/CI/운영 변경 없음. 다음: 기존 승인 읽기 전용 실행 경로에서 지수/옵션/과거 날짜 검증. 인증키 공개 기록 금지.
