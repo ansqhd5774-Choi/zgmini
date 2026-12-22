@@ -7,8 +7,9 @@
 
 - 기존 Credit 종합점수·4요인·가중치·방향·정규화·과거 점수는 변경하지 않는다.
 - 새 자료는 별도 모니터링용 37개 공식 계열과 20개 단순 파생계열이다.
-- PC SQLite의 `credit_macro_sources_meta`, `credit_macro_raw_observations`,
-  `credit_macro_derived_metrics`만 새로 사용한다. 기존 Core lifecycle/공유 잠금을 재사용한다.
+- 기존 PC SQLite `public_feed_snapshots_v1`의 `kind=credit-macro-private-v1` 전용 영역에
+  원자료·메타데이터·파생 이력을 저장한다. 신규 테이블이나 스키마 변경은 없다.
+  기존 Core lifecycle/공유 잠금을 재사용한다. 공개 input/output feed와 분리되며 원자료를 D1에 게시하지 않는다.
 - D1에는 기존 `market_public_snapshots_v1`의 고정 key
   `detail:credit-macro-stress:v1`로 공개용 bounded projection만 게시한다.
 - `/api/credit-macro-stress/` GET은 저장 결과만 읽는다. 수집·외부 API·산식 실행 없음.
@@ -194,3 +195,17 @@ DDP를 사용하지 않으므로 DDP 임시 의존을 전제로 한 향후 알�
 - 관련 계약·GSCPI 회귀 61/61, 기존 화면 회귀를 포함한 별도 검사 29/29 PASS.
   최종 원격 CI·빌드·PC/모바일 검증은 결과가 확보된 뒤 별도로 기록한다.
 - Main 병합·Cloudflare 배포·Native 설치는 미실행이며 보류 기록을 유지한다.
+
+## 실제 운영 반영 중 저장 계약 조정
+
+- 사용자 지시로 제품 #2486을 Main에 병합하고 자동 배포했다. Native B #8279는
+  `WRITER_NATIVE_DATA_CONTRACT_CHANGE_USE_MAINTENANCE`로 설치 전 차단됐다.
+  `automaticRetryAllowed=false`인 원본 요청을 재실행하지 않는다.
+- DB 스키마 변경을 없애고 기존 PC SQLite 테이블의 전용 private kind를 재사용한다.
+  원자료는 `raw:<series_id>`/관측일, 파생 자료는 `derived:<metric_id>`/관측일,
+  메타데이터는 `meta`/고정 ID로 저장한다. 기존 PK·batch transaction·공개 읽기 경계를 유지한다.
+- 실행 중에는 기존 테이블 유무를 읽기만 확인한다. 기본 테이블 부재 시 실패하며 스키마를 생성하지 않는다.
+  값 변경 시에만 원자료·파생 자료를 UPSERT하며 source metadata는 같은 transaction으로 저장한다.
+- 관련 검증은 기존 값/실패 보존·백필 freshness·0/결측 외에 기존 feed 불변, 공개 input/output에서
+  private 행 미노출, 실제 transaction rollback, 기본 스키마 부재 시 변경 없음까지 포함한다.
+- 산식·공개 projection/API/UI 계약은 동일하다. Controller 보호 검사와 설치기 코드는 변경하지 않는다.
