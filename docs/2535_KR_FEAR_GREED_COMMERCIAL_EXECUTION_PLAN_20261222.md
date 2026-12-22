@@ -234,3 +234,11 @@
 - #8318 SUCCEEDED / BUNDLE_REGISTERED / HOST_CAS_READBACK / FIRST_FAIL NONE. 공식 JSON 및 #8074 교차 확인. CAS 전후 해시 원문 미반환.
 - Controller #8296 Head 422580110f23fc1aaf6a0d71a44e98701e59c11b CI 12/12 PASS. 병합 가능 상태 미충족. 설치 및 FSC 실호출 미실행.
 - M2/M3 IN_PROGRESS, 전체 15% 유지.
+
+
+### 2026-12-22 — Controller 설치 및 재현시험 정산
+- Controller #8296 merged 5864daa8c6e7748146296cf900d00c01d9e0de0d; #8323, #8324, #8325 merged. FSC six-file atomic candidate be65b0ea2b102f481e461356ba400a07a1483bd4; hosted tests 12/12, approval preflight PASS.
+- #8327 BLOCKED / UPDATE_VALIDATE_FAILED / RECEIVED; actual Controller 231819afa831308993ed3d521bf271cec881a669 unchanged; protected state UNVERIFIED. No duplicate effect submitted.
+- #8270 official SUCCEEDED confirms prior selective overlay; #8252 handoff PASS identifies receiver 6478d1de779c1eab4a486fc73c62f91f757a4da2. Current receiver runtime file hashes not independently measured.
+- #8329 head 69016b175323cf42cc08e03db6b51b0f00c70699, CI 6/6, run 51084842627: ORIGINAL_PASS and PREPARED_PASS using exact receiver source; raw manifest SHA256 1dd6af3e06b977d80ac6fe3af534c13b8b74818cf66235239ecb9c0dc109fd2d. Earlier selectiveSource/chatId incompatibility hypothesis withdrawn.
+- #8074 snapshot 14:39:33Z Controller integrity 153/153, receiver LISTENING, active installs 0. Internal operational validation error not yet recovered. No new B, no FSC live HTTP, no publication. M2/M3 IN_PROGRESS; cumulative 15%. Next: existing read-only diagnostic path for actual receiver/updater validation evidence; correct proven mismatch only, then B and FSC live probe.
