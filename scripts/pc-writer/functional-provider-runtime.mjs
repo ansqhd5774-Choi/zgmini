@@ -1,4 +1,5 @@
-import fs from 'node:fs';import path from 'node:path';import {execFileSync} from 'node:child_process';import {createHash} from 'node:crypto';
+import fs from 'node:fs';import path from 'node:path';import {execFileSync} from 'node:child_process';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';
+import {providerForUrl} from './quota-policy.mjs';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {PUBLIC_DISPLAY_MAX_AGE_MS} from '../../worker/public-display-freshness.mjs';
 import {MARKET_COLLECTION_JOBS} from '../../worker/market-collection-jobs.mjs';
@@ -70,9 +71,38 @@ export function readFunctionalCollectionEvents(home){
   return lines.slice(-16000).flatMap(x=>{try{return [JSON.parse(x)];}catch{return [];}});
  }catch{return [];}finally{if(fd!==undefined)fs.closeSync(fd);}
 }
+const AUTO_HOST_EXCLUDE=new Set(['zgmini.kr','api.cloudflare.com','api.github.com','github.com','localhost']);
+const AUTO_HOST_PATTERN=/^[a-z0-9][a-z0-9.-]{0,179}$/;
+const AUTO_API_PREFIX=/^(?:apis?|data|openapi|apps|ecos|markets)\./;
+let cachedDeclaredCollectorHosts=null;
+export function readDeclaredCollectorHosts(){
+ if(cachedDeclaredCollectorHosts)return cachedDeclaredCollectorHosts;
+ const hosts=new Set(),dir=path.dirname(fileURLToPath(import.meta.url));
+ try{
+  for(const name of fs.readdirSync(dir)){
+   if(!name.endsWith('.mjs')||name.endsWith('.test.mjs'))continue;
+   const file=path.join(dir,name),stat=fs.lstatSync(file);
+   if(!stat.isFile()||stat.isSymbolicLink()||stat.size>1024*1024)continue;
+   const text=fs.readFileSync(file,'utf8');
+   for(const match of text.matchAll(/https:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)){
+    const host=match[1].toLowerCase();
+    if(!AUTO_HOST_PATTERN.test(host)||host.includes('..')||host.endsWith('.'))continue;
+    if(AUTO_HOST_EXCLUDE.has(host)||host.endsWith('.example'))continue;
+    hosts.add(host);
+   }
+  }
+ }catch{}
+ cachedDeclaredCollectorHosts=hosts;
+ return hosts;
+}
+function isApprovedObservedHost(host,declaredHosts){
+ if(typeof host!=='string'||!AUTO_HOST_PATTERN.test(host)||host.includes('..')||host.endsWith('.'))return false;
+ if(AUTO_HOST_EXCLUDE.has(host)||host.endsWith('.example'))return false;
+ return providerForUrl('https://'+host)!==null||declaredHosts.has(host);
+}
 // Source-specific consumer success is reused; HTTP status alone never proves
 // parsing, persistence or output. An unlinked role stays UNKNOWN.
-export function assembleRuntimeProviderEvidence({events=[],jobs={},calendar=null,paid={},sources=[],storedRoles=[],retirements=[],tasks,observedHosts=[],now=Date.now()}={}){
+export function assembleRuntimeProviderEvidence({events=[],jobs={},calendar=null,paid={},sources=[],storedRoles=[],retirements=[],tasks,observedHosts=[],declaredHosts=readDeclaredCollectorHosts(),now=Date.now()}={}){
  const roster=providerRoleDefinitions.map(([method,host,roles])=>({method,host,requiredRoles:[...roles],lifecycle:'ACTIVE'}));
  // The installed consumer is RATE_R2_PROVIDER_URLS.h15Nominal/h15Real,
  // not the FRED macro API. Keep the historical audit separate from this binding.
@@ -83,14 +113,32 @@ export function assembleRuntimeProviderEvidence({events=[],jobs={},calendar=null
  roster.push({host:'bars.sophostechne.com',method:'HTTP',requiredRoles:['breadth-bars'],lifecycle:'ACTIVE'});
  for(const r of retirements){const row=roster.find(x=>x.host===r.host&&x.method===r.method);if(row)Object.assign(row,{lifecycle:'RETIRED',retirementReason:r.retirementReason,retiredAt:r.retiredAt,retirementVerified:r.retirementVerified});}
  if(roster.some(r=>r.host==='fred.stlouisfed.org'&&r.lifecycle==='RETIRED'&&r.retirementReason==='REPLACED'&&r.retirementVerified===true))roster.find(r=>r.host==='api.stlouisfed.org'&&r.method==='API').requiredRoles.push('supply-consumption');
- const evidence=[],known=new Set(roster.map(r=>r.host));
+ const evidence=[],known=new Set(roster.map(r=>r.host)),autoHosts=[];
  const currentEvents=events.filter(e=>stamp(e.at)>now-14*86400000&&stamp(e.at)<=now);
- const unknownHosts=[...new Set([...observedHosts,...currentEvents.flatMap(e=>Object.keys(e.providers??{}))])].filter(h=>!known.has(h)&&h!=='data.nass.usda.gov');
+ const observedCandidates=[...new Set([...observedHosts,...currentEvents.flatMap(e=>Object.keys(e.providers??{}))])].filter(h=>!known.has(h)&&h!=='data.nass.usda.gov');
+ const unknownHosts=[];
+ for(const host of observedCandidates){
+  if(isApprovedObservedHost(host,declaredHosts)){
+   const method=AUTO_API_PREFIX.test(host)?'API':'HTTP',role='auto:'+host;
+   roster.push({host,method,requiredRoles:[role],lifecycle:'ACTIVE'});
+   known.add(host);
+   autoHosts.push({host,method,role});
+  }else unknownHosts.push(host);
+ }
  const add=(host,method,role,verdict,time,verified=false,validFor=PUBLIC_DISPLAY_MAX_AGE_MS)=>{
   const at=stamp(time),row=roster.find(x=>x.host===host&&x.method===method);
   if(!row?.requiredRoles.includes(role)||!Number.isSafeInteger(at)||at<=0||at>now)return;
   evidence.push({host,method,role,verdict,observedAt:at,validThrough:at+validFor,outputVerified:verified});
  };
+ for(const {host,method,role} of autoHosts){
+  const latest=currentEvents.filter(e=>e.providers?.[host]?.requests>0).sort((a,b)=>stamp(b.at)-stamp(a.at))[0];
+  if(!latest)continue;
+  const statuses=latest.providers[host]?.statuses??{};
+  const hasSuccess=Object.keys(statuses).some(s=>(/^2\d\d$/.test(s)||s==='304')&&statuses[s]>0);
+  const hasFailure=Object.keys(statuses).some(s=>(/^[45]\d\d$/.test(s)||s==='NETWORK_ERROR'||s==='TIMEOUT')&&statuses[s]>0);
+  if(latest.status==='COMPLETE'&&hasSuccess&&!hasFailure)add(host,method,role,'NORMAL',latest.at,true);
+  else if(hasFailure)add(host,method,role,'FAILED',latest.at,false);
+ }
  const roleJob={macro:'macro',growth:'growth',employment:'employment',inflation:'inflation',consumption:'consumption',credit:'credit',rates:'rates',earnings:'earnings','earnings-universe':'earnings','growth-history':'growth','commodity-history':'supply',fundflows:'fundFlows',bisdsr:'bisDsr',bistc:'bisTc','breadth-bars':'breadth'};
  for(const row of roster)for(const role of row.requiredRoles){
   const job=roleJob[role];if(!job)continue;
