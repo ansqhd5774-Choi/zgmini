@@ -204,12 +204,18 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
  }
 }
 export async function runFscProbeOnly(base,args,{probe}={}){
- if(args.length!==2||args[0]!=='--fsc-probe'||!/^\d{8}$/.test(args[1]))throw Error('FSC_PROBE_SCOPE');
+ if(![2,6].includes(args.length)||args[0]!=='--fsc-probe'||!/^\d{8}$/.test(args[1]))throw Error('FSC_PROBE_SCOPE');
  const date=args[1];
  const parsed=new Date(date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8)+'T00:00:00Z');
  if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10).replaceAll('-','')!==date)throw Error('FSC_PROBE_SCOPE');
+ const history=[];
+ if(args.length===6){
+  const [kind,idxNm,beginBasDt,endBasDt]=args.slice(2);
+  if(!['stock','bond','derivative'].includes(kind)||!idxNm||idxNm.length>100||!/^\d{8}$/.test(beginBasDt)||!/^\d{8}$/.test(endBasDt)||beginBasDt>=endBasDt)throw Error('FSC_PROBE_SCOPE');
+  history.push({kind,idxNm,beginBasDt,endBasDt});
+ }
  const run=probe??(await import('./fsc-2535-probe-local.mjs')).probeLocalFsc;
- return {status:'PASS',result:await run(base,date),operationalWrites:0,publicationAllowed:false};
+ return {status:'PASS',result:await run(base,date,history),operationalWrites:0,publicationAllowed:false};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  if(process.argv.includes('--fsc-probe')){
