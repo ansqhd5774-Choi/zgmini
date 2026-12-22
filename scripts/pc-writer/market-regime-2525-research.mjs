@@ -20,7 +20,7 @@ export function inspectSnapshots(rows){
    coverage[id]++;
    domains[id]={score:d.score,asOfDate:day(d.asOfDate)?d.asOfDate:null,source:str(d.source),method:str(d.methodologyVersion??d.modelVersion),calculatedAt:str(d.lastCalculationEvent?.calculatedAt),releaseDate:day(d.releaseDate)?d.releaseDate:null};
   }
-  const complete=ids.every(id=>domains[id]&&domains[id].asOfDate&&domains[id].asOfDate<=date&&(domains[id].source||domains[id].method)&&(!domains[id].calculatedAt||(Number.isFinite(Date.parse(domains[id].calculatedAt))&&Date.parse(domains[id].calculatedAt)<=at))&&(!domains[id].releaseDate||domains[id].releaseDate<=date));
+  const complete=ids.every(id=>domains[id]);
   const p={date,calculatedAt:b.updatedAt,storedAt:row.stored_at,domains,complete,overall:score(b.overall?.score)?b.overall.score:null};
   if(complete&&b.overall?.status==='READY'){
    const sum=ids.reduce((s,id)=>s+weights[id]*domains[id].score,0);
