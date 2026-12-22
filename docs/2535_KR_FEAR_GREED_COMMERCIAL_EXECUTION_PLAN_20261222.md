@@ -250,3 +250,7 @@
 ### 2026-12-22 — execution-source provenance correction
 - #8324 merge lacks selective pin (404); #8325 merge contains it. Installed receiver 6478d1de verifyControllerExecutionSource reads pin at approval PR merge SHA; validateControllerSelectivePin requires matching approvalRef. Corrected both references to #8331, CI 4/4 PASS, merged 20728420ab8f2726c4bc1a1479e00ab0d57ecc6e. Both records verified at merge SHA; six payload hashes unchanged.
 - New raw manifest SHA256 3d33d8ddc57727c16ac02b076b183e893bf93f400edf65cdc1583f80f3db8040. B #8333 submitted with required labels; receipt pending. Owner directed #8309 settlement not to be a prerequisite. M2/M3 remain IN_PROGRESS, 15%; next verify installation then live FSC probe and history.
+
+### 2026-12-23 KST — Controller installation succeeded
+- #8333 official JSON verified: SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED, target=actual be65b0ea2b102f481e461356ba400a07a1483bd4, protectedStateUnchanged=true, workflowEnabled=true, no recovery, idle wait 3915ms, retries 0.
+- A #8335 submitted fsc-2535-isolated-probe, fixed registered source 29642dccc513997958b76c0730225c481cd47ace, observation date 20261221. Snapshot first to discover exact index names; history requests follow verified names. M2/M3 IN_PROGRESS, 15%, live result pending.
