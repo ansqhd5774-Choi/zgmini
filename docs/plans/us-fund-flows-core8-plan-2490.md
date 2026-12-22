@@ -306,3 +306,5 @@
 - Tested source HEAD `0bacffc8d0011a0c1586c01d87283edbe7ddee5d`: five observed PR workflows PASS (51044152690, 51044152682, 51044152727, 51044152688, 51044152672).
 - Node CI six jobs PASS, including all three regression shards. Job 157599714896 explicitly passed both new NY Fed date-range tests.
 - Live SOFR/SRF/OFR collection and isolated SQLite reopen/unit validation remain unverified; no new live evidence or operational writes. M4 remains incomplete; no publication or merge authorization inferred. Cumulative milestone completion unchanged (4/6, 66.7%).
+
+- Live acquisition attempt from current assistant sandbox: Node v22.16.0; direct NY Fed SOFR date-range HTTPS probe failed before HTTP with curl exit 6 (DNS resolution). This is not evidence of a provider outage or of the original development host's availability. No live payload, SQLite write, or integrated backtest obtained. M4 remains incomplete.
