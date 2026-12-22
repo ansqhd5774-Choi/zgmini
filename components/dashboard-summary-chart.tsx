@@ -1,6 +1,6 @@
 'use client';
 import ChartInspectionObserver,{type ChartInspectionHandler} from './chart-inspection-observer';
-import {memo,useId,useState,useRef} from 'react';
+import {memo,useId,useState,useRef,useCallback} from 'react';
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import ChartExtremumPoint from './chart-extremum-point';
 import {regimeChartRows} from '../lib/market-score/market-regime-chart-2525.mjs';
@@ -111,6 +111,7 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number
 const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calendarEndDay,regimePoints,onInspectPoint}:{onInspectPoint?:ChartInspectionHandler;regimePoints?:{date:string;leading:number;lagging:number;q1:number;q3:number}[];data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const mobileAxisRight=useDashboardMobileAxis();
  const touching=useRef(false);
+ const reportHover=useCallback<ChartInspectionHandler>(point=>{if(!touching.current)onInspectPoint?.(point);},[onInspectPoint]);
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
  const scaled=calendarEndDay?timeScaledCalendarTrend(data,periodDays,calendarEndDay):timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,scaled.start,scaled.end,periodDays);
  const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}점`:null;
@@ -133,7 +134,8 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
  };
  return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative",touchAction:"pan-y"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
   onTouchMove={inspectTouch}
-  onMouseLeave={()=>onInspectPoint?.(null)} onTouchEnd={()=>{touching.current=false;onInspectPoint?.(null)}} onTouchCancel={()=>{touching.current=false;onInspectPoint?.(null)}}
+  onPointerMove={event=>{if(event.pointerType==='mouse')touching.current=false;}}
+  onMouseLeave={()=>onInspectPoint?.(null)} onTouchEnd={()=>{onInspectPoint?.(null)}} onTouchCancel={()=>{onInspectPoint?.(null)}}
   onClick={event=>{if(latest&&touchedLatestAt===latest.ts)event.stopPropagation();}}
   onTouchStart={event=>{
    touching.current=true;inspectTouch(event);
@@ -160,11 +162,11 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
      isAnimationActive={false}
      cursor={{stroke:'var(--zg-chart-crosshair,#aab2bc)',strokeDasharray:'3 4'}}
      content={({active,payload})=>{
-      if(!active||!payload?.length)return <ChartInspectionObserver date={null} onInspectPoint={touching.current?undefined:onInspectPoint}/>;
+      if(!active||!payload?.length)return <ChartInspectionObserver date={null} onInspectPoint={reportHover}/>;
       const point=payload[0]?.payload as DashboardPoint&{ts:number;calculatedValue:number|null;reconstructedValue:number|null};
       const value=point?.value;
       return <div className="cnn-history-tooltip">
-       <ChartInspectionObserver date={point?.label??null} score={value} onInspectPoint={touching.current?undefined:onInspectPoint}/>
+       <ChartInspectionObserver date={point?.label??null} score={value} onInspectPoint={reportHover}/>
        <span>{point?summaryTooltipDate(point):'—'}</span>
        <strong style={{color:typeof value==='number'&&Number.isFinite(value)?scoreColor(value):'#94a3b8'}}>{typeof value==='number'&&Number.isFinite(value)?value.toFixed(1):'—'}</strong>
       </div>;
