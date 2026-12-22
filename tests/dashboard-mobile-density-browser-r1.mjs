@@ -471,6 +471,34 @@ try {
    assert.equal(await regimeLabel.count(),1,'independent regime label');
    assert.equal(await regimeLabel.evaluate(e=>getComputedStyle(e).fontSize),await gauge.locator('.zg-composite-gauge-status').evaluate(e=>getComputedStyle(e).fontSize),'regime and neutral font size match');
    const labelBox=await regimeLabel.boundingBox();assert(labelBox&&labelBox.y+labelBox.height<=bounds.gauge.bottom+1,'regime label inside gauge');
+   await week.click();
+   await chart.scrollIntoViewIfNeeded();
+   await page.mouse.move(1,1);
+   const scoreLabel=summary.locator('.zg-r55-summary-top');
+   const currentLabel=await scoreLabel.getAttribute('aria-label');
+   const plot=chart.locator('svg.recharts-surface clipPath rect').first();
+   const plotBox=await plot.evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};});
+   assert(plotBox.width>0&&plotBox.height>0,'inspection plot geometry');
+   const x=plotBox.x+plotBox.width*.68,y=plotBox.y+plotBox.height*.5;
+   if(mobile){
+    const cdp=await context.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-3,y}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
+    await page.waitForFunction(({current})=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')!==current,{current:currentLabel});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await cdp.detach();
+   }else{
+    await page.mouse.move(x,y);
+    await page.waitForFunction(({current})=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')!==current,{current:currentLabel});
+    const tooltip=chart.locator('.cnn-history-tooltip strong').first();
+    const inspected=await tooltip.textContent();
+    assert.equal(await scoreLabel.getAttribute('aria-label'),'종합 시장 점수 '+inspected+'점','gauge matches inspected tooltip');
+    await page.mouse.move(1,1);
+   }
+   await page.waitForFunction(({current})=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')===current,{current:currentLabel});
+   result.gaugeInspection=mobile?'touch':'mouse';
+   console.log('COMPOSITE_GAUGE_INSPECTION',width,result.gaugeInspection,'PASS');
+   await year.click();
    result.compositeGauge=bounds;
    console.log('COMPOSITE_GAUGE_GEOMETRY',width,JSON.stringify(bounds));
    await summary.screenshot({path:output+'/'+width+'-composite-gauge.png'});
