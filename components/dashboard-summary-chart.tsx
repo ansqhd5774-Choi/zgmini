@@ -38,7 +38,7 @@ function summaryDateParts(ts:number){
  return {year:date.getUTCFullYear(),month:date.getUTCMonth()+1,monthText:String(date.getUTCMonth()+1).padStart(2,'0'),dayText:String(date.getUTCDate()).padStart(2,'0')};
 }
 function summaryTooltipDate(point:DashboardPoint&{ts:number}){
- if(point.label?.includes('T'))return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(point.ts));
+ if(typeof point.label==='string'&&point.label.includes('T'))return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(point.ts));
  const parts=summaryDateParts(point.ts);
  return parts?`${parts.year}. ${parts.monthText}. ${parts.dayText}.`:point.label;
 }
@@ -120,6 +120,14 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
  const [selected,setSelected]=useState<string[]>([]);
  const groups=[{label:"공포·탐욕",items:[{id:"usa",label:"미국",color:"#fbbf24"},{id:"korea",label:"한국",color:"#a78bfa"}]},{label:"주가지수",items:[{id:"sp500",label:"S&P",color:"#38bdf8"},{id:"kospi",label:"코스피",color:"#fb7185"}]}];
  return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
+  onTouchMove={event=>{
+   const touch=event.touches.item(0),plot=event.currentTarget.querySelector('svg.recharts-surface clipPath rect');
+   if(!touch||!plot||!scaled.points.length)return;
+   const box=plot.getBoundingClientRect();if(box.width<=0)return;
+   const ts=scaled.start+Math.max(0,Math.min(1,(touch.clientX-box.left)/box.width))*(scaled.end-scaled.start);
+   const point=scaled.points.reduce((a,b)=>Math.abs(a.ts-ts)<=Math.abs(b.ts-ts)?a:b);
+   onInspectPoint?.({date:point.label,score:point.value});
+  }}
   onMouseLeave={()=>onInspectPoint?.(null)} onTouchEnd={()=>onInspectPoint?.(null)} onTouchCancel={()=>onInspectPoint?.(null)}
   onClick={event=>{if(latest&&touchedLatestAt===latest.ts)event.stopPropagation();}}
   onTouchStart={event=>{
