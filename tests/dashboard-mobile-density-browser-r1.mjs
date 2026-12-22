@@ -467,8 +467,9 @@ try {
    for(const button of await controls.locator('button').all())await button.click();
    assert.equal(await controls.locator('[aria-pressed="true"]').count(),0);
    assert.equal(await gauge.locator('svg path[stroke-width="4"]').count(),16,'sixteen outer segments');
-   const regimeLabel=gauge.locator('svg text').filter({hasText:'회복 조짐'});
+   const regimeLabel=gauge.locator('.zg-composite-gauge-regime').filter({hasText:'회복 조짐'});
    assert.equal(await regimeLabel.count(),1,'independent regime label');
+   assert.equal(await regimeLabel.evaluate(e=>getComputedStyle(e).fontSize),await gauge.locator('.zg-composite-gauge-status').evaluate(e=>getComputedStyle(e).fontSize),'regime and neutral font size match');
    const labelBox=await regimeLabel.boundingBox();assert(labelBox&&labelBox.y+labelBox.height<=bounds.gauge.bottom+1,'regime label inside gauge');
    result.compositeGauge=bounds;
    console.log('COMPOSITE_GAUGE_GEOMETRY',width,JSON.stringify(bounds));
