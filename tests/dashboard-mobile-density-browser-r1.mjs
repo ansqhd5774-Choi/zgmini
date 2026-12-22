@@ -388,7 +388,15 @@ try {
    assert.deepEqual(await states(),Array(12).fill('false'));
    const chart=page.locator('.zg-r55-summary-mini-chart').first();
    await chart.scrollIntoViewIfNeeded();
-   await chart.locator('svg.recharts-surface .recharts-area-curve').waitFor({state:'attached',timeout:30000});
+   await chart.locator('svg.recharts-surface .recharts-area-curve[stroke-width="2.1"]').waitFor({state:'attached',timeout:30000});
+   for(const name of ['선행','후행']){
+    const curve=chart.locator('svg.recharts-surface .recharts-area-curve[name="'+name+'"]');
+    await curve.waitFor({state:'attached',timeout:30000});
+    assert(await curve.evaluate(e=>e.getTotalLength()>0),name+' curve rendered');
+   }
+   const band=chart.locator('svg.recharts-surface .recharts-area-area[fill="#94a3b8"]');
+   await band.waitFor({state:'attached',timeout:30000});
+   assert(await band.evaluate(e=>e.getTotalLength()>0),'Q1–Q3 range rendered');
    result.summaryChart=await chart.evaluate(e=>{
     const svg=e.querySelector('svg.recharts-surface'), bounds=svg.getBoundingClientRect();
     const plot=svg.querySelector('clipPath rect');
