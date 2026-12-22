@@ -203,3 +203,9 @@
 - bbc4c620: 회귀시험 11개 추가, 실행 미확인.
 - 63ce9ff9: 기존 loadLocalProviders 연결. 운영 쓰기/게시 없음.
 - 실제 HTTP 실행 및 반환 종목 확인 미실행. M2 IN_PROGRESS, 누적 15%. 다음: 실제 시험 실행 및 승인된 HTTP 실행 경로 확인.
+
+## M2 CI 검증 증거
+- Draft PR #2544, tested head 2a231918717fb0a228f75e1f175db96d123d9c10.
+- Node CI 50991726238: 6/6 jobs success. Job 157423635319 original logs confirm all 11 FSC tests PASS.
+- Controller main config/operations.json and controller/operations.mjs reviewed: no generic FSC authenticated HTTP probe operation identified. Existing provider-activity-runtime-readonly inspects stored activity, not a new request. No authorization bypass attempted.
+- Live FSC calls not executed; M2 IN_PROGRESS, cumulative 15%. No operational writes.
