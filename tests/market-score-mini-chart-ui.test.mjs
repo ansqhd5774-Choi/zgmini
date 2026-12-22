@@ -46,7 +46,7 @@ test("domain mini charts keep the fixed 0-100 score scale while time spacing is 
   assert.match(card,/viewBox="0 0 220 60"/);
   assert.doesNotMatch(card,/\[0,25,50,75,100\]/,'no 25 or 75 guide lines in compact domain charts');
   assert.match(summarySource,/regimeChartRows\(scaled\.points/);
-  assert.match(summarySource,/y=\{b.mean\}/);
+  assert.match(summarySource,/dataKey="regimeBand"/);
   const chart=miniTrendGeometry([{label:'2026-01-01',value:0},{label:'2026-01-03',value:100}],2);
   assert.equal(chart.path,'M6.000,57.000L214.000,3.000');
   assert.deepEqual(chart.last,{x:214,y:3});
