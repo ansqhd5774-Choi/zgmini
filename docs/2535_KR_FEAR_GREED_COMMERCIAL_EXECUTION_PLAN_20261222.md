@@ -1,7 +1,7 @@
 # 한국 시장 공포탐욕지수 상업용 데이터 전환 및 코스피·코스닥 개별 지표 구축 작업 계획서 (#2535)
 
 > 문서 작성일: 2026-12-22 KST
-> 상태: **M0 완료 (5% — 계획·브랜치·검증 경로·지시문 확정)**. 기능 코드 변경·API 실측·배포 없음.
+> 상태: **M1 진행 중 (11% 누적)**. 기능 코드 변경·API 실측·배포 없음.
 
 ## 1. 개요 및 고정 기준
 
@@ -63,7 +63,7 @@
 | 단계 | 완료 조건 | 비중 | 진행률 | 실전 가드레일 |
 | --- | --- | ---: | ---: | --- |
 | M0 | 이슈·전용 브랜치·계획·검증 경로·지시문 등록 | 5% | 100% | 본 문서 및 `#2535` 본문·댓글 반영 완료 |
-| M1 | 한국 공탐 실제 원천 URL·수집/저장/계산/게시 경로 및 미국 산식 조사 | 10% | 0% | §2 파일 목록을 출발점으로 전수 감사 및 미국 산식 대조 |
+| M1 | 한국 공탐 실제 원천 URL·수집/저장/계산/게시 경로 및 미국 산식 조사 | 10% | 60% | §2 파일 목록을 출발점으로 전수 감사 및 미국 산식 대조 |
 | M2 | 이용권 대장 대조, 제한 자료 전수 식별, 허용 대체 공급원 확정 | 10% | 0% | `docs/API_SOURCE_RIGHTS_REGISTRY.md` 기준 분류(거절/미확인 재문의 금지) |
 | M3 | API 실제 호출, 필드·단위·발표일·과거 범위·한도 검증 | 10% | 0% | §3.2 4항목 최우선 실측; 미달 시 즉시 STOP 보고 |
 | M4 | 제한 수집 경로 제거, 기존 수집기에 허용 자료 연결 | 15% | 0% | 제한 원천 활성 의존성 0건; `researchOnly` 플래그 사실 기반 갱신 |
@@ -74,7 +74,7 @@
 | M9 | 기존 UI 데이터 연결, PC/모바일 Chromium 실측 | 5% | 0% | 기존 UI 변경 금지. 대표 모바일(`390`)·데스크톱(`1280`) 필수 실측, 필요 시 `320/375/430/540/1440` 확장 검증 |
 | M10 | 영향 범위 기존 CI exact Head PASS, PR 병합, Cloudflare 및 실제 운영 검증, 종결 | 5% | 0% | Source/CI/배포/설치/자동실행/실API·UI 각각 분리 증거 기록 |
 
-- **전체 진행률**: **5%** (계획 가중치 기준).
+- **전체 진행률**: **11%** (계획 가중치 기준).
 
 ## 5. 검증된 작업·실행·배포 경로 (Verified Paths)
 
@@ -171,3 +171,14 @@
 - 브랜치·HEAD SHA / 수정 파일 목록 / 시험 결과 / CI Run / PR·설치 요청 ID
 - 장애·미검증 항목 및 다음 단계
 ```
+
+
+## M1 원본 조사 기록 — 2026-12-22
+- 조사 기준 HEAD c39d7a084dc85b523c1dc6d45915c9ca39982237, main 69574b38462ba2132321eb63f104ea6c1ad2e6fb. 기능 변경 없음.
+- provider 0a68d843: 정상 거래일 KRX 5회+ECOS 2회. KOSPI close, VKOSPI close, KTB total return, prime total return(보조), KOSPI 종목 OHLC 중 H/L/C 및 등락액·거래량, 표준 KOSPI200 옵션 PUT/CALL 거래량, ECOS AA-/BBB- 3년. KOSDAQ 원천 없음. ECOS exact TIME 실패 시 첫 행 fallback 존재, 향후 날짜 검증 필요.
+- engine 89c9aac: momentum close/SMA125-1; strength 이전 251관측 high/low 비교 신고가-신저가; breadth 상승-하락 거래량 EMA19-EMA39 누적; putCall SMA5; volatility VKOSPI/SMA50-1; safeHaven 주식-국채 20관측 수익률; junkBond BBB--AA-. 504 유효 관측 sample Z/CDF, 역방향 3종, 7개 모두 READY 필요. 1030~2000일 저장 입력 계약 유지.
+- 실제 SQLite 경로 확인: local-cycle -> collect-local --korea -> refreshKoreaRev7(maxDates=1,deferCalculation=true) -> Rev7D1Store(history.sqlite); run-local -> calculateKorea(local query) -> saveSnapshot -> projection(history) -> core 공개 snapshot. korea.mjs는 D1형 인터페이스지만 실제 local history 사용. 기존 refresh 18시 당일 선택은 T+1 신규 공급자에 그대로 사용 불가. 기존 date PK/immutable insert 충돌은 M5에서 검토.
+- UI: korea-funds-store.ts -> /api/indicators/korea-funds -> KoreanCountryCard; 기존 projection 270개, 연구 플래그 유지. 현재 브랜치 UI 개별 시장 연결 및 API 라우팅 세부 추적 잔여.
+- 미국 개별 GF 원본 lib/etf-market-fear-greed-gf-r1.mjs 2cee22dd: 7개 ETF 신호 15/10/20/15/20/10/10, F 90%+credit 10%, 252 prior 및 63/252 rank+robust logistic, 250 공개 이력. ETF cycle -> stored history -> 시장별 D1 key -> reader/selector. 한국에 미국 가중치 이식 금지.
+- M1 부분 진행: 원천/산식/로컬 수집저장 경로 확인, 공개 라우팅 및 미국 종합/개별 활성 계약 추가 추적 잔여. M1 60% (5개 조사 영역 중 원천·한국 산식·로컬 저장 3개 완료), 누적 11%. M2~M10 미착수. 실제 API 호출/시험/CI/운영 변경 없음.
+- 다음: 공개 API 라우팅 및 UI 토글 실코드, 미국 종합/개별 활성 reader 계약 확인 후 M1 완료 판정. 이후 이용권 대장 및 공식 공급자 대체표.
