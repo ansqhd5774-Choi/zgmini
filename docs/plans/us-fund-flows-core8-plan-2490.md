@@ -300,3 +300,9 @@
 - 금지: 운영 체크아웃 및 보호 경로 직접 수정, marketparquet.com, OFR 금지 403 경로 4종, 가짜 값·시험 약화·키/토큰 출력/커밋, git add . / -A / reset / clean / rebase / force push. PowerShell 5.1 Continue, LASTEXITCODE 검사, &&/|| 금지, gh --body-file UTF-8 no-BOM 및 절대 경로.
 - STOP: R54/종합점수 가중치 변경 필요, SQLite 스키마 변경 불가피로 B 설치 차단, 동일 명령·동일 오류 2회 연속. 코드/시험/CI/병합/배포/설치/자동실행/라이브 API·화면 증거 분리 보고.
 - 진행률: M0~M3 완료(4/6 단계), M4 부분 완료(TIC만 완료), M5 미완료. 완료 단계 기준 66.7% (M0~M5 동일 단계 집계, M4 부분 실적 별도; 기존 공식 가중치로 주장하지 않음). 잔여 5개 실행 묶음 완료 0/5. 이번 변경은 문서만이며 신규 코드·시험·운영 실행 없음.
+
+
+### M4 verification — 2026-12-22
+- Tested source HEAD `0bacffc8d0011a0c1586c01d87283edbe7ddee5d`: five observed PR workflows PASS (51044152690, 51044152682, 51044152727, 51044152688, 51044152672).
+- Node CI six jobs PASS, including all three regression shards. Job 157599714896 explicitly passed both new NY Fed date-range tests.
+- Live SOFR/SRF/OFR collection and isolated SQLite reopen/unit validation remain unverified; no new live evidence or operational writes. M4 remains incomplete; no publication or merge authorization inferred. Cumulative milestone completion unchanged (4/6, 66.7%).
