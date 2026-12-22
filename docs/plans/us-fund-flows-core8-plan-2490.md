@@ -36,8 +36,9 @@
    - 단건: `https://data.financialresearch.gov/v1/series/timeseries?mnemonic={MNEMONIC}` (`REPO-DVP_OV_LE30-P`, `REPO-DVP_OV_G30-P`)
    - 카탈로그 1회 덤프(요청마다 호출 금지): `?dataset=repo`, `?dataset=mmf`
    - **금지 경로(403 Missing Authentication Token)**: `/v1/series/search`, `/v1/series/metadata`, `/v1/metadata/series`, `/v1/series/datasets`
-4. **Treasury TIC (`home.treasury.gov`)**
-   - 월간 릴리스 ZIP 아카이브: `https://home.treasury.gov/archives-of-tic-monthly-data-releases` (`slt_table#`, `mfhhis`)
+4. **Treasury TIC (FRED JSON 우선)**
+   - 기본 수집: 기존 FRED JSON API `FORLTEQTYPOS99996`, `FORTREASPOS99990`, `FORTREASPOS99991` (월간, USD_M). ZIP은 자동 수집에서 제외하고 교차검증에만 사용한다.
+   - 보조 교차검증 ZIP 아카이브: `https://home.treasury.gov/archives-of-tic-monthly-data-releases` (`slt_table#`, `mfhhis`)
 5. **Fed DDP (`www.federalreserve.gov`)**
    - H.4.1(`rel=H41`), H.8(`rel=h8`), Z.1(`rel=Z.1`) 교차검증·백필 보조
 6. **SEC (`www.sec.gov`)**
@@ -57,8 +58,8 @@
 | 유동성·대기자금 (35%) | `C3_BANK_DEPOSITS` | FRED `DPSACBW027SBOG` | 7% | 15% | 재정규화 |
 | 등록펀드 수급 (30%) | `C4_FUND_NET_FLOW` | SEC `All - Net`, `All - Net MoM` | 18% | 0% | 재정규화 |
 | 등록펀드 수급 (30%) | `C5_INDEX_NONINDEX_OUTFLOW` | SEC `Index+Non-Index`, `All - Outflow` | 12% | 0% | 재정규화 |
-| 해외 자금 유입 (20%) | `C6_TIC_TOTAL_FLOW` | TIC ZIP `slt_table#` | 12% | 0% | 재정규화 |
-| 해외 자금 유입 (20%) | `C7_TIC_MFH` | TIC ZIP `mfhhis` | 8% | 0% | 재정규화 |
+| 해외 자금 유입 (20%) | `C6_TIC_TOTAL_FLOW` | FRED JSON `FORLTEQTYPOS99996` | 12% | 0% | 재정규화 |
+| 해외 자금 유입 (20%) | `C7_TIC_MFH` | FRED JSON `FORTREASPOS99990` · `FORTREASPOS99991` | 8% | 0% | 재정규화 |
 | 단기자금 압력 (15%) | `C8_SHORT_FUNDING` | NY Fed SOFR/SRF + OFR `LE30`/`G30` | 15% | 30% | 재정규화 |
 | 포지셔닝 (선택) | `E1_CFTC_COT` | CFTC 금융선물 ZIP | 0% | 0% | 10% 기준 재정규화 |
 | **합계** | — | — | **100%** | **100%** | **100%** |
@@ -104,7 +105,7 @@
 - **M1**: 계획서·계약 확정 (본 문서 + `#2490`), `market-score` 공식 종합점수 가중치 무영향 범위 유지 (`FUND_FLOW_CORE8_R1` 독립 버전)
 - **M2**: Phase 1 API 수집·계산기 (`WRMFNS`, `DPSACBW027SBOG`, 기존 `WALCL`/`WTREGEN`/`RRPONTSYD` 재사용, NY Fed SOFR/SRF, OFR `LE30`/`G30` 403 가드, SEC 4항목 재사용) + 12필드 JSON + 단위 테스트
 - **M3**: UI/표시 검증기 개편 (`data_status` 3상태, `previous_raw`, 날짜 3필드, `unit`, `word-break: keep-all`) + PC/모바일 회귀 테스트
-- **M4**: Treasury TIC 월간 ZIP 파서(`slt_table#`, `mfhhis`) 추가 → Core 8 100% 완성 + 4개 스트레스 구간 백테스트
+- **M4**: FRED JSON TIC 3종 연동 (ZIP 기본 수집 제외) → Core 8 100% 완성 + 4개 스트레스 구간 백테스트
 - **M5**: PR/CI 병합 → 정규 Native Core B 설치 → `shared-ops-pc-watcher.mjs` Idle 1회 자동 실행 확인(`zgmini#2482`) → `/economic-indicators/fund-flows/` 라이브 API/화면 Readback
 
 ---
@@ -190,8 +191,8 @@
      - `word-break: keep-all;` 적용
   3. 기존 `tests/r4-economic-fund-flow-stored-display-57.test.mjs`, `tests/market-score-fund-flow-presentation.test.mjs` 및 신규 UI/스키마 회귀 테스트를 모두 통과시킨다.
 
-- **M4 — Treasury TIC 월간 ZIP 파서(Core 8 완성) + 4개 스트레스 구간 백테스트**
-  1. `home.treasury.gov` 월간 릴리스 ZIP(`slt_table#`, `mfhhis`) 파서를 구현해 `C6_TIC_TOTAL_FLOW`, `C7_TIC_MFH`를 연동한다.
+- **M4 — FRED JSON TIC 3종 연동(Core 8 완성) + 4개 스트레스 구간 백테스트**
+  1. 기존 FRED JSON 수집기로 `FORLTEQTYPOS99996`, `FORTREASPOS99990`, `FORTREASPOS99991`을 수집하고 `C6_TIC_TOTAL_FLOW`, `C7_TIC_MFH`에 연결한다. ZIP은 보조 교차검증 전용이다.
   2. 섹션 5의 4개 구간(**2020-03 충격 / 2022 긴축 / 2023-03 SVB / 2025-12 QT 종료~2026**)에서 방향성·단위(1000배 오차 0)·`is_stale`·Phase 1 ↔ Core 8 가중치 합계 `1.0`을 검증한다.
 
 - **M5 — PR/CI 병합 → 정규 B 설치 → 자동 실행 확인 → 라이브 Readback**
@@ -244,3 +245,11 @@
 - Head 4c7e94c CI 5/5 PASS: 50943020125, 50943020123, 50943020166, 50943020126, 50943020136. Node 원본 로그 157263541502 및 157263541642에서 신규 2건과 기존 수정 2건 PASS, 전체 3개 shard 실패 0.
 - C2/C3 두 기간 percentile 50:50 (원문 내부 배합 미지정에 따른 구현 선택), 최소 표본 유지. SEC Table 3.2 비율 폴백 단위 보존, Phase1 C4/C5 가중치 0. USD 실자료 미검증은 별도 제한으로 유지.
 - M2 개발/격리시험 완료. M4 Treasury TIC ZIP 및 스트레스 백테스트 착수. M5 운영 설치/검증 미완료, Draft 유지.
+
+
+### M4 개정 계약 — 2026-12-22
+
+- 사용자 수정본에 따라 FRED JSON 우선 수집으로 전환한다. 기존 SQLite 및 quota-fetch 재사용, 신규 도메인 0개.
+- C6는 해외 미국 주식 보유액 기반 대리지표이며 순매수액이 아니다. 평가손익 포함 가능성을 UI에 명시한다. C7은 동일 관측월의 공공·민간 국채 보유액 합계로 계산한다. 월간 및 3개월 변화율은 직전 1개월 및 3개월의 유효한 동일 기준월 자료가 있을 때만 산출한다. 분모 0 또는 결측은 null. 점수 배합 및 시리즈 의미는 원자료 검증 후 확정한다.
+- C2/C3 두 기간 percentile 50:50 유지. SEC 403 미해결 동안 Phase 1 C4/C5 가중치 0 유지.
+- 이번 기록은 계획 개정이며 수집기 구현, CI, 백테스트 완료를 주장하지 않는다.
