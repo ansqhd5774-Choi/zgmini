@@ -242,3 +242,7 @@
 - #8270 official SUCCEEDED confirms prior selective overlay; #8252 handoff PASS identifies receiver 6478d1de779c1eab4a486fc73c62f91f757a4da2. Current receiver runtime file hashes not independently measured.
 - #8329 head 69016b175323cf42cc08e03db6b51b0f00c70699, CI 6/6, run 51084842627: ORIGINAL_PASS and PREPARED_PASS using exact receiver source; raw manifest SHA256 1dd6af3e06b977d80ac6fe3af534c13b8b74818cf66235239ecb9c0dc109fd2d. Earlier selectiveSource/chatId incompatibility hypothesis withdrawn.
 - #8074 snapshot 14:39:33Z Controller integrity 153/153, receiver LISTENING, active installs 0. Internal operational validation error not yet recovered. No new B, no FSC live HTTP, no publication. M2/M3 IN_PROGRESS; cumulative 15%. Next: existing read-only diagnostic path for actual receiver/updater validation evidence; correct proven mismatch only, then B and FSC live probe.
+
+### 2026-12-22 — #8330 post-failure operating diagnosis
+- Run 51085876279 JSON/TXT verified, request 25350000-2535-4e7c-9a51-202612220003. Observed 14:45:06Z: receiver 6478d1de integrity VERIFIED, Controller 231819a, lock false, recovery false, six runners online, HEALTHY. Operational writes/retries zero.
+- ORPHAN_EXECUTION_LEDGER persists: four identical hashes to #8317. No direct #8327 exception evidence returned. No duplicate B submitted. M2/M3 IN_PROGRESS, 15%. Next: shared maintenance settlement and targeted validation error evidence, not another general inventory.
