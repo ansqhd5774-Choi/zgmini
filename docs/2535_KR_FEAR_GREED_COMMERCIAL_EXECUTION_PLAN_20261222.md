@@ -1,0 +1,173 @@
+# 한국 시장 공포탐욕지수 상업용 데이터 전환 및 코스피·코스닥 개별 지표 구축 작업 계획서 (#2535)
+
+> 문서 작성일: 2026-12-22 KST
+> 상태: **M0 완료 (5% — 계획·브랜치·검증 경로·지시문 확정)**. 기능 코드 변경·API 실측·배포 없음.
+
+## 1. 개요 및 고정 기준
+
+| 항목 | 확정 값 |
+| --- | --- |
+| 이슈 | [`ansqhd5774-Choi/zgmini#2535`](https://github.com/ansqhd5774-Choi/zgmini/issues/2535) |
+| 전용 브랜치 | [`feat/2535-kr-fear-greed-commercial-data-20261222`](https://github.com/ansqhd5774-Choi/zgmini/tree/feat/2535-kr-fear-greed-commercial-data-20261222) |
+| 기준 `main` SHA | `69574b38462ba2132321eb63f104ea6c1ad2e6fb` |
+| 목표 | 상업적 이용 불가 한국 공탐 원천 자료 전량 제거 및 무료 상업용 자료 대체. 한국 종합 공탐 유지, 코스피·코스닥 개별 점수와 기존 차트 연결. 기존 UI/색상/게이지/토글/기간/레이아웃 무변경. |
+| 지침 정본 | [`AGENTS.md`](../AGENTS.md), [`docs/API_SOURCE_RIGHTS_REGISTRY.md`](./API_SOURCE_RIGHTS_REGISTRY.md), [`docs/CLINE_GLOBAL_RULES.md`](./CLINE_GLOBAL_RULES.md) |
+| 원칙 | 기존 무료 실행 경로와 수집기/SQLite Writer·Reader 재사용. 새 전역 Gate/유료 도구 금지. |
+
+## 2. 사전 확인된 현행 코드·저장·권리 구조 (M1 시작점)
+
+### 2.1 수집 공급자 (`worker/korea-rev7-provider.mjs`)
+- **KRX Open API** (`https://data-dbg.krx.co.kr/svc/apis/`):
+  - `idx/kospi_dd_trd` (코스피 지수)
+  - `idx/bon_dd_trd` (KTB 지수 / 국고채프라임지수)
+  - `idx/drvprod_dd_trd` (코스피 200 변동성지수)
+  - `sto/stk_bydd_trd` (유가증권 종목별 시세)
+  - `drv/opt_bydd_trd` (코스피200 옵션)
+  - 코드상 `researchOnly: true, productionEligible: false` 명시.
+- **한국은행 ECOS** (`https://ecos.bok.or.kr/api/`):
+  - 통계표 `817Y002`: `010300000` (AA- 3년), `010320000` (BBB- 3년).
+
+### 2.2 엔진·저장·게시·투영
+- 산출 엔진: `worker/korea-rev7-engine.mjs` (7개 신호 1/7 동일가중, 504관측 정규화 창)
+- 로컬 계산/수집: `scripts/pc-writer/korea.mjs` (`1030 <= dates.length <= 2000`, `REV7_VERSION` 일치 검사)
+- 게시/Readback 검증: `scripts/pc-writer/korea-publication.mjs` (`ON CONFLICT(date) DO NOTHING`, 기존 날짜 불변, readback 검증)
+- D1/백필/갱신: `worker/korea-rev7-d1.mjs`, `worker/korea-rev7-backfill.mjs`, `worker/korea-rev7-refresh.mjs`
+- 공개 투영: `worker/projection-builders/koreaFearGreed.mjs` (7개 신호: `momentum`, `strength`, `breadth`, `putCall`, `volatility`, `safeHaven`, `junkBond`, `PUBLIC_HISTORY_LIMIT=270`)
+- 현행 테이블: `kfg_rev7_market_dates`, `kfg_rev7_kospi_rows`, `kfg_rev7_daily_series`, `kfg_rev7_snapshots`
+
+### 2.3 화면 (`app/fear-greed/korea/page.tsx` 및 기존 데이터 패널)
+- 경로: `https://zgmini.kr/fear-greed/korea/`
+- 본문 하단 출처 표기 및 안내 문구는 현재 KRX 통계정보 / 한국은행 ECOS 기준이므로, 실제 데이터 전환 완료 시 권리·출처 표기만 사실에 맞게 동기화하되 레이아웃·색상·게이지·토글·기간 UI는 변경하지 않는다.
+
+## 3. 확보 API 6종 및 M3 최우선 실측 체크리스트
+
+### 3.1 사전 확보 API (사용자 확보 확인, 실제 호출 미검증)
+1. 지수시세정보
+2. 주식시세정보
+3. KRX상장종목정보
+4. 증권상품시세정보
+5. 금융투자협회종합통계정보
+6. 공시정보
+
+- 공공누리 1유형 / CC BY-SA 적용 자료는 **출처 및 해당 라이선스 표기 준수** 하에 상업 이용 허용으로 분류한다.
+- **API 키/토큰 공개·커밋·로그 출력 절대 금지.**
+
+### 3.2 M3 최우선 확인 4항목
+1. **일일 트래픽 한도 vs 전 종목 호출량**: 코스피+코스닥 전 종목(~2,500개)의 시세·52주 신고가/신저가·등락폭 조회 시 페이지네이션 포함 실제 호출 건수가 일일 무료 한도를 초과하지 않는지 검증한다.
+2. **전영업일 종가(T+1) 제공 지연 시점**: 기준일·제공 시각·영업일 지연을 실측하고 실시간으로 오표기하지 않는다.
+3. **과거 백필 가능 연수**: 상단 1년 차트 및 3개월/6개월/1년 변화량 공백 방지를 위한 최소 1년+ 과거 데이터와, 기존 504관측 정규화 기준창(및 `dates.length` 요건) 충족 여부를 확인한다.
+4. **VKOSPI / 풋콜 / 국채 / 신용스프레드 직접 대체 가능 여부**: 직접 대체 가능한 공식 상업용 자료를 우선 조사하고, 대리지표는 검증 전 채택 금지한다.
+
+## 4. 작업 계획 및 진행원장 (M0~M10)
+
+| 단계 | 완료 조건 | 비중 | 진행률 | 실전 가드레일 |
+| --- | --- | ---: | ---: | --- |
+| M0 | 이슈·전용 브랜치·계획·검증 경로·지시문 등록 | 5% | 100% | 본 문서 및 `#2535` 본문·댓글 반영 완료 |
+| M1 | 한국 공탐 실제 원천 URL·수집/저장/계산/게시 경로 및 미국 산식 조사 | 10% | 0% | §2 파일 목록을 출발점으로 전수 감사 및 미국 산식 대조 |
+| M2 | 이용권 대장 대조, 제한 자료 전수 식별, 허용 대체 공급원 확정 | 10% | 0% | `docs/API_SOURCE_RIGHTS_REGISTRY.md` 기준 분류(거절/미확인 재문의 금지) |
+| M3 | API 실제 호출, 필드·단위·발표일·과거 범위·한도 검증 | 10% | 0% | §3.2 4항목 최우선 실측; 미달 시 즉시 STOP 보고 |
+| M4 | 제한 수집 경로 제거, 기존 수집기에 허용 자료 연결 | 15% | 0% | 제한 원천 활성 의존성 0건; `researchOnly` 플래그 사실 기반 갱신 |
+| M5 | SQLite Writer/Reader 재사용, 제한 이력 활성 사용 제거 및 허용 자료 재구축, 정상 이력 보존 | 10% | 0% | **스키마 가드레일**: 기존 PC SQLite 테이블 스키마 변경 시 Native Core B 설치가 `WRITER_NATIVE_DATA_CONTRACT_CHANGE_USE_MAINTENANCE`로 차단되므로 기존 테이블/private kind 재사용 우선 검토 |
+| M6 | 기존 종합 공탐 산식 최대 보존, 필요한 대체만 검증 | 10% | 0% | 기존 공식/미국 구조 확인 전 임의 가중치 변경 금지 |
+| M7 | 코스피·코스닥 개별 공탐 및 저장/API 계약 연결 | 10% | 0% | 시장별 원자료·계산·결측 상태 분리 검증 |
+| M8 | 실제 이력 백테스트, 결측·중복·단위·시점·저장·회귀시험 | 10% | 0% | 0/null/missing 구분, 유효 성공+비정상 거부 결과 기반 회귀시험 |
+| M9 | 기존 UI 데이터 연결, PC/모바일 Chromium 실측 | 5% | 0% | 기존 UI 변경 금지. 대표 모바일(`390`)·데스크톱(`1280`) 필수 실측, 필요 시 `320/375/430/540/1440` 확장 검증 |
+| M10 | 영향 범위 기존 CI exact Head PASS, PR 병합, Cloudflare 및 실제 운영 검증, 종결 | 5% | 0% | Source/CI/배포/설치/자동실행/실API·UI 각각 분리 증거 기록 |
+
+- **전체 진행률**: **5%** (계획 가중치 기준).
+
+## 5. 검증된 작업·실행·배포 경로 (Verified Paths)
+
+### 경로 A — 로컬 격리 워크트리 개발·검증 (권장 기본)
+- 운영 체크아웃(`E:\ZGmini\VScode\zgmini`) 및 보호 경로(`E:\ZGmini\automation\pc-control`, `pc-maintenance`, `pc-watchdog`, `shared-ops-8074`, `data\pc-writer`)를 수정하지 않는 외부 워크트리에서 `feat/2535-kr-fear-greed-commercial-data-20261222`를 작업한다.
+- 실행 도구 절대 경로:
+  - Node: `E:\ZGmini\runtime\node.exe`
+  - Git: `C:\Program Files\Git\cmd\git.exe`
+  - GitHub CLI: `C:\Program Files\GitHub CLI\gh.exe`
+- 로컬 검증 명령:
+  - 관련 테스트: `E:\ZGmini\runtime\node.exe --test <관련 테스트 파일들>`
+  - 품질 검사: `npm run lint`, `npm run typecheck`, `npm run build`
+- PowerShell 5.1 규칙: `$ErrorActionPreference = 'Continue'`, `$LASTEXITCODE -ne 0`으로 실패 판정, `&&`/`||` 금지, `gh --body-file`은 UTF-8 no-BOM 사용.
+
+### 경로 B — 원격 격리 개발 검증·푸시 (`zgmini-pc-control` `pc-job`, Live Controller `231819af`)
+- **`cline-development-isolated-publish`**: `codex/*`·`fix/*`·`feat/*` 브랜치를 허용한다 (`node --test` `PASS` 시에만 커밋·푸시; `main`/`master`/`--force`/임의 `merge`·`rebase` 금지, 필수 추가 필드 `commitMessage` 단일 행 4~200자).
+- **`cline-development-isolated-verify` (브랜치명 주의)**:
+  - 현재 `zgmini-pc-control`의 `controller/cline-development-request-contract.mjs` (`DEVELOPMENT_BRANCH`)는 **`codex/*`·`fix/*`만 허용**한다.
+  - 따라서 원격 GPT가 `isolated-verify`를 호출해야 하는 경우, `feat/2535-kr-fear-greed-commercial-data-20261222`에서는 `UNAPPROVED_TARGET_BRANCH`로 차단된다.
+  - 대응 방법: (1) 로컬(경로 A) 및 GitHub PR CI(경로 C)로 검증하거나, (2) 원격 `isolated-verify`가 필수일 때만 `codex/2535-kr-fear-greed-commercial-data-20261222` 보조 브랜치를 사용한다.
+
+### 경로 C — GitHub PR 병렬 CI 검증 (exact-HEAD)
+- `Node.js CI / check`: `lint_typecheck` + `build_bundle` + `regression_tests` 3-shard 병렬 실행
+- `Economic Earnings Footer Readonly / chromium-readonly`: `earnings-footer-css` + `dashboard-density` 병렬 실행
+- `CodeQL`, `Source Secret Scan` 등 PR 필수 체크 전부 `SUCCESS` 확인 (최신 Head 기준).
+
+### 경로 D — `main` 병합 및 실제 운영 반영·검증
+1. Draft PR 생성 → 코드/CI 확인 후 Ready 전환 → `main` squash 병합.
+2. Cloudflare Pages/Worker 자동 배포 결과 확인.
+3. PC Writer 코드(`scripts/pc-writer/*`, `worker/*` 등 Core 포함 파일)가 변경된 경우:
+   - `zgmini-pc-control`의 정규 **Native Core B 설치** 절차(`docs/operations/immutable-core-release.md`, 64자 SHA-256, 릴리스 등록 PR → 사전 검증 `pc-job` → 설치 요청 `pc-job`)를 사용한다.
+   - 설치 후 운영 PC `shared-ops-pc-watcher.mjs`의 `ZGMINI-PC-Local-Core` Idle 1회 자동 실행 결과로 SQLite / D1 / 공개 API / `https://zgmini.kr/fear-greed/korea/` 실측을 확인한다.
+   - `#8074` 공통 최신 정보 창구를 우선 조회하되 `tools/shared-ops-*` 및 워처 설정은 절대 수정하지 않는다.
+   - 정규 수집 주기를 짧게(예: 5분) 변경하지 않는다.
+
+## 6. 복사·전달용 작업 지시문 (표준 작업자 프롬프트)
+
+```text
+대상: ansqhd5774-Choi/zgmini #2535
+작업 제목: 한국 시장 공포탐욕지수 상업용 데이터 전환 및 코스피·코스닥 개별 지표 구축
+전용 브랜치: feat/2535-kr-fear-greed-commercial-data-20261222
+기준 main SHA: 69574b38462ba2132321eb63f104ea6c1ad2e6fb
+계획서 정본: docs/2535_KR_FEAR_GREED_COMMERCIAL_EXECUTION_PLAN_20261222.md
+
+[사전 확인된 현행 파일·구조 (M1 출발점)]
+- 수집 공급자: worker/korea-rev7-provider.mjs
+  - KRX Open API (https://data-dbg.krx.co.kr/svc/apis/): idx/kospi_dd_trd, idx/bon_dd_trd, idx/drvprod_dd_trd, sto/stk_bydd_trd, drv/opt_bydd_trd (researchOnly: true, productionEligible: false)
+  - BOK ECOS (https://ecos.bok.or.kr/api/): 통계표 817Y002 (010300000 AA- 3년, 010320000 BBB- 3년)
+- 엔진/저장/게시/투영: worker/korea-rev7-engine.mjs, scripts/pc-writer/korea.mjs, scripts/pc-writer/korea-publication.mjs, worker/korea-rev7-d1.mjs, worker/korea-rev7-backfill.mjs, worker/korea-rev7-refresh.mjs, worker/projection-builders/koreaFearGreed.mjs
+- 현행 테이블/창: kfg_rev7_market_dates, kfg_rev7_kospi_rows, kfg_rev7_daily_series, kfg_rev7_snapshots (1030<=dates.length<=2000, 7신호 1/7 동일가중, 504관측 정규화 창, ON CONFLICT(date) DO NOTHING readback)
+- 화면: app/fear-greed/korea/page.tsx (https://zgmini.kr/fear-greed/korea/)
+- 사전 확보 API 6종(실호출 미검증): 지수시세정보, 주식시세정보, KRX상장종목정보, 증권상품시세정보, 금융투자협회종합통계정보, 공시정보
+
+[단계별 수행 순서 M1~M10]
+1. M1: 현행 한국 공탐 원천 URL·수집/저장/계산/게시 경로 및 미국 공탐 산식 전수 조사.
+2. M2: docs/API_SOURCE_RIGHTS_REGISTRY.md 대조, 제한 자료 전수 식별, 허용 대체 공급원 확정(공공누리 1/CC BY-SA 출처·라이선스 준수 분류).
+3. M3: 확보 API 6종 실제 호출 검증. 아래 4항목을 최우선 실측한다:
+   (a) 일일 트래픽 한도 vs 코스피+코스닥 전 종목(~2,500개) 페이지네이션 호출량
+   (b) 전영업일 종가(T+1) 제공 지연 시점 (실시간 오표기 금지)
+   (c) 과거 백필 가능 연수(최소 1년+ 차트/3M·6M·1Y 변화량 및 504관측 기준창 충족 여부)
+   (d) VKOSPI/풋콜/국채/신용스프레드 직접 대체 가능 여부(검증 전 대리지표 채택 금지)
+4. M4: 제한 수집 경로 활성 의존성 전량 제거 및 기존 수집기에 허용 자료 연결.
+5. M5: SQLite Writer/Reader 재사용, 제한 이력 활성 사용 제거·허용 자료 재구축·정상 이력 보존(기존 PC SQLite 테이블 스키마 변경 금지 원칙 우선, 필요 시 기존 테이블/private kind 재사용).
+6. M6: 기존 종합 공탐 산식 최대 보존, 필요한 대체만 검증(임의 가중치 변경 금지).
+7. M7: 코스피·코스닥 개별 공탐 및 저장/API 계약 연결.
+8. M8: 실제 이력 백테스트, 결측·중복·단위·시점·저장·결과 기반 회귀시험(유효 성공+비정상 거부).
+9. M9: 기존 UI 데이터 연결(레이아웃/색상/게이지/토글/기간 변경 금지) 및 Chromium 실측(대표 390/1280 필수, 필요 시 320/375/430/540/1440 확장).
+10. M10: PR exact-HEAD 필수 CI(Node.js CI / check, chromium-readonly, CodeQL, Source Secret Scan) 전부 PASS → Ready/squash 병합 → Cloudflare 배포 확인 → PC Writer 변경 시 zgmini-pc-control 정규 Native Core B 설치(64자 SHA-256) 및 Idle 1회 자동 실행 후 SQLite/D1/API/라이브 화면 실측 → #2535 종결.
+
+[검증된 작업·실행·배포 경로]
+- 경로 A(권장 기본): 운영 체크아웃 외부 격리 워크트리 + E:\ZGmini\runtime\node.exe --test / lint / typecheck / build.
+- 경로 B(원격 pc-job, Live Controller 231819af):
+  - cline-development-isolated-publish: feat/* 포함 허용(node --test PASS 시에만 커밋·푸시, commitMessage 단일 행 4~200자).
+  - cline-development-isolated-verify: codex/*·fix/*만 허용되므로 feat/2535-...에서 UNAPPROVED_TARGET_BRANCH 발생 주의(로컬/CI 검증 또는 필요 시 codex/2535-... 보조 브랜치 사용).
+- 경로 C: GitHub PR 병렬 CI exact-HEAD PASS.
+- 경로 D: main 병합 + Cloudflare 배포 + 필요 시 zgmini-pc-control 정규 Native Core B 설치 및 #8074 조회(수정 금지).
+
+[절대 금지 / 운영 환경 규칙]
+- 운영 체크아웃(E:\ZGmini\VScode\zgmini) 및 보호 경로(E:\ZGmini\automation\pc-control, pc-maintenance, pc-watchdog, shared-ops-8074, data\pc-writer) 직접 수정 금지.
+- 기존 UI/색상/게이지/토글/기간/레이아웃 변경 금지, 무관 DB 초기화 금지, 정규 수집 주기 단축(예: 5분) 금지.
+- API 키/토큰 출력·커밋 금지, 발표 전 자료 사용 금지, 0/null/missing 혼동 금지, 일간 지연의 실시간 오표기 금지.
+- PowerShell 5.1: $ErrorActionPreference='Continue', $LASTEXITCODE 확인, &&/|| 금지, gh --body-file UTF-8 no-BOM, 절대 경로 사용.
+- Source/CI 통과를 운영 완료로 혼동 보고하지 말고 코드/시험/CI/병합/배포/설치/실운영을 각각 구분 보고할 것.
+
+[STOP 조건]
+- 필수 상업용 원천 자료 부족으로 사용자의 추가 API 신청이 필요한 경우
+- 일일 트래픽 한도 초과 또는 과거 백필 범위가 1년 미만·504관측 미달로 확인된 경우
+- 기존 PC SQLite 테이블 스키마 변경이 불가피하여 Maintenance 경로가 필요한 경우(WRITER_NATIVE_DATA_CONTRACT_CHANGE_USE_MAINTENANCE)
+- 동일 명령·동일 오류가 2회 연속 재현되는 경우
+
+[보고 형식]
+각 단계 완료 시 실제 관측값으로 보고:
+- 단계 / 진행률(누적 %) / 상태(PASS|BLOCKED|STOP)
+- 브랜치·HEAD SHA / 수정 파일 목록 / 시험 결과 / CI Run / PR·설치 요청 ID
+- 장애·미검증 항목 및 다음 단계
+```
