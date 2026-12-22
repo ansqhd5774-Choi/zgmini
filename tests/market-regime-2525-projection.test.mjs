@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {projectMarketRegime} from '../lib/market-score/market-regime-2525.mjs';
+const ids=['rates','credit','liquidity','fundFlows','breadth','dollarFx','inflation','employment','growth','consumption','earnings','commodities'];
+const row=i=>{const date=new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10),updatedAt=date+'T12:00:00.000Z',score=40+i;return {date,storedAt:Date.parse(updatedAt),body:{status:'SUCCESS',asOfDate:date,updatedAt,overall:{status:'READY',score},domains:ids.map(id=>({id,status:'READY',score}))}}};
+const rows=Array.from({length:13},(_,i)=>row(i));
+test('final score projection preserves input and confirms current regime',()=>{const a=structuredClone(rows),last=a.at(-1),before=JSON.stringify(a),r=projectMarketRegime(a.slice(0,-1),last.body,last.storedAt);assert.equal(r.status,'READY');assert.equal(r.points.length,13);assert.equal(r.current.provisional,false);assert.equal(JSON.stringify(a),before);assert.equal(r.points.at(-1).leading,57);});
+test('missing day or incomplete current never carries confirmed state',()=>{const a=structuredClone(rows),last=a.at(-1);assert.equal(projectMarketRegime(a.slice(0,-1).filter((_,i)=>i!==5),last.body,last.storedAt).current,null);last.body.domains.pop();assert.equal(projectMarketRegime(a.slice(0,-1),last.body,last.storedAt).current,null);});
+test('future snapshot and duplicate historical date do not contaminate projection',()=>{const a=structuredClone(rows),last=a.at(-1),h=a.slice(0,-1);assert.deepEqual(projectMarketRegime([...h,row(13)],last.body,last.storedAt),projectMarketRegime(h,last.body,last.storedAt));assert.equal(projectMarketRegime([...h,h[5]],last.body,last.storedAt).current,null);});
+test('stale current date cannot be presented as fresh',()=>{const last=rows.at(-1);assert.equal(projectMarketRegime(rows,last.body,last.storedAt+86400000).status,'UNAVAILABLE');});

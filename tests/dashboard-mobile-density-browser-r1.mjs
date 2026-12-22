@@ -33,7 +33,8 @@ try {
    await page.route('**/api/**',route=>{
     const url=new URL(route.request().url());
     const body=url.pathname==='/api/sector-rotation'?{status:'READY',version:'SECTOR-ROTATION-R2-ACTIVITY-7-85-15',history:activeRotationFixture}:url.pathname==='/api/sector-fear-greed'?{status:'READY',history:rotationFixture.map(p=>({date:p.date,communication:50}))}:url.pathname==='/api/market-score'?{
-     status:'SUCCESS',updatedAt:'2026-11-23T00:37:20.887Z',
+     status:'SUCCESS',asOfDate:'2026-11-23',updatedAt:'2026-11-23T00:37:20.887Z',
+     marketRegime:{status:'READY',current:{date:'2026-11-23',displayState:10,provisional:false},points:[21,22,23].map((d,i)=>({date:'2026-11-'+d,leading:30+i*5,lagging:65-i*5,q1:20+i,q3:75-i}))},
      overall:{status:'READY',score:input.at(-1).score,trend:[{label:'2026-11-21',value:35},{label:'2026-11-22',value:65},{label:'2026-11-23',value:45.137344974152676}]},
      domains:modules.map(id=>({id,status:'READY',score:50,trend:[]})),
      diagnostics8:{recessionDefense:{status:'READY',score:29},creditRiskDefense:{status:'READY',score:69},earningsRecessionDefense:{status:'READY',score:86},debtRiskSafety:{status:'READY',score:13}},
@@ -387,7 +388,15 @@ try {
    assert.deepEqual(await states(),Array(12).fill('false'));
    const chart=page.locator('.zg-r55-summary-mini-chart').first();
    await chart.scrollIntoViewIfNeeded();
-   await chart.locator('svg.recharts-surface .recharts-area-curve').waitFor({state:'attached',timeout:30000});
+   await chart.locator('svg.recharts-surface .recharts-area-curve[stroke-width="2.1"]').waitFor({state:'attached',timeout:30000});
+   for(const name of ['선행','후행']){
+    const curve=chart.locator('svg.recharts-surface .recharts-area-curve[name="'+name+'"]');
+    await curve.waitFor({state:'attached',timeout:30000});
+    assert(await curve.evaluate(e=>e.getTotalLength()>0),name+' curve rendered');
+   }
+   const band=chart.locator('svg.recharts-surface .recharts-area-area[fill="#94a3b8"]');
+   await band.waitFor({state:'attached',timeout:30000});
+   assert(await band.evaluate(e=>e.getTotalLength()>0),'Q1–Q3 range rendered');
    result.summaryChart=await chart.evaluate(e=>{
     const svg=e.querySelector('svg.recharts-surface'), bounds=svg.getBoundingClientRect();
     const plot=svg.querySelector('clipPath rect');
@@ -413,6 +422,24 @@ try {
     result.summaryChart.touchTooltip=true;
    }
    await chart.screenshot({path:output+'/'+width+'-summary-chart.png'});
+   const week=page.locator('#market .zg-r55-period').getByRole('button',{name:'1W',exact:true});
+   await week.click();
+   assert.equal(await week.getAttribute('aria-pressed'),'true');
+   const regimeGeometry=()=>chart.evaluate(e=>{
+    const svg=e.querySelector('svg.recharts-surface'),plot=svg.querySelector('clipPath rect');
+    const measure=n=>{if(!n)return null;const b=n.getBBox();return {width:b.width,height:b.height,length:n.getTotalLength()};};
+    return {plotWidth:Number(plot.getAttribute('width')),leading:measure(svg.querySelector('.recharts-area-curve[name="선행"]')),lagging:measure(svg.querySelector('.recharts-area-curve[name="후행"]')),band:measure(svg.querySelector('.recharts-area-area[fill="#94a3b8"]'))};
+   });
+   let rg=await regimeGeometry();
+   for(let attempt=0;attempt<40&&(!rg.leading||!rg.lagging||!rg.band||rg.leading.width<rg.plotWidth*.2||rg.lagging.width<rg.plotWidth*.2||rg.band.width<rg.plotWidth*.2);attempt++){await page.waitForTimeout(100);rg=await regimeGeometry();}
+   for(const key of ['leading','lagging','band'])assert(rg[key]&&rg[key].width>=rg.plotWidth*.2&&rg[key].height>0&&rg[key].length>0,'weekly regime geometry '+key+' '+JSON.stringify(rg));
+   assert(rg.band.width*rg.band.height>=rg.plotWidth*2,'weekly regime band bounding area');
+   result.weeklyRegime=rg;
+   console.log('WEEKLY_REGIME_GEOMETRY',width,JSON.stringify(rg));
+   await chart.screenshot({path:output+'/'+width+'-weekly-regime.png'});
+   const year=page.locator('#market .zg-r55-period').getByRole('button',{name:'1Y',exact:true});
+   await year.click();
+   assert.equal(await year.getAttribute('aria-pressed'),'true');
    const summary=page.locator('.zg-r55-summary').first();
    const gauge=summary.locator('.zg-composite-gauge');
    const controls=summary.locator('.zg-composite-overlay-controls');
@@ -439,6 +466,10 @@ try {
    assert.equal(await controls.locator('[aria-pressed="true"]').count(),4);
    for(const button of await controls.locator('button').all())await button.click();
    assert.equal(await controls.locator('[aria-pressed="true"]').count(),0);
+   assert.equal(await gauge.locator('svg path[stroke-width="4"]').count(),16,'sixteen outer segments');
+   const regimeLabel=gauge.locator('svg text').filter({hasText:'회복 조짐'});
+   assert.equal(await regimeLabel.count(),1,'independent regime label');
+   const labelBox=await regimeLabel.boundingBox();assert(labelBox&&labelBox.y+labelBox.height<=bounds.gauge.bottom+1,'regime label inside gauge');
    result.compositeGauge=bounds;
    console.log('COMPOSITE_GAUGE_GEOMETRY',width,JSON.stringify(bounds));
    await summary.screenshot({path:output+'/'+width+'-composite-gauge.png'});

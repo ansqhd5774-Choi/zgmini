@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {stabilizeRegimeSignalsV2 as run} from '../lib/market-score/market-regime-2525-candidate.mjs';
+const s=(a)=>a.map((v,i)=>v===null?null:{date:new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10),lineage:'a',enter:v[0],retain:v[1]});
+test('initial provisional then confirmed',()=>{const p=run(s([[8,8],[8,8]])).points;assert.equal(p[0].displayState,8);assert.equal(p[0].state,null);assert.equal(p[0].provisional,true);assert.equal(p[1].state,8)});
+test('persistent disagreement expires weak retention',()=>{const r=run(s([[8,8],[8,8],[10,8],[10,8],[10,8]]));assert.equal(r.points.at(-1).state,10);assert.equal(r.expirations,1)});
+test('alternating disagreement expires without false confirmation',()=>{const r=run(s([[8,8],[8,8],[10,8],[9,8],[10,8]]));assert.equal(r.points.at(-1).state,null);assert.equal(r.points.at(-1).displayState,10)});
+test('single reversal retained',()=>{assert.equal(run(s([[8,8],[8,8],[10,8],[8,8]])).points.at(-1).state,8)});
+test('gap clears confirmed state',()=>{assert.equal(run(s([[8,8],[8,8],null,[10,10]])).points.at(-1).state,null)});
+test('lineage reset',()=>{const a=s([[8,8],[8,8],[10,10]]);a[2].lineage='b';assert.equal(run(a).points.at(-1).state,null)});
+test('invalid limit rejected',()=>assert.throws(()=>run([],{confirmationDays:3,maxDisagreementDays:2}),RangeError));
