@@ -477,7 +477,7 @@ try {
    const scoreLabel=summary.locator('.zg-r55-summary-top');
    const currentLabel=await scoreLabel.getAttribute('aria-label');
    const plot=chart.locator('svg.recharts-surface clipPath rect').first();
-   const plotBox=await plot.evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};});
+   const plotBox=await plot.evaluate(e=>{const m=e.getScreenCTM();const x=Number(e.getAttribute('x')),y=Number(e.getAttribute('y'));const a=new DOMPoint(x,y).matrixTransform(m),b=new DOMPoint(x+Number(e.getAttribute('width')),y+Number(e.getAttribute('height'))).matrixTransform(m);return {x:a.x,y:a.y,width:b.x-a.x,height:b.y-a.y};});
    assert(plotBox.width>0&&plotBox.height>0,'inspection plot geometry');
    const x=plotBox.x+plotBox.width*.68,y=plotBox.y+plotBox.height*.5;
    if(mobile){
