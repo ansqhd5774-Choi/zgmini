@@ -264,3 +264,23 @@
 - Research source `50d94d229d4229acec7341c08fbed2bee478a4fb`; official receipt #8291 PASS / RESEARCH_COMPLETED / INPUTS_MISSING; private delivery DELIVERED; result SHA256 `98fab74cca2baeb36eb5ee48507b36e7e438984c70c372f28854b7d4798ce898`.
 - Read-only core.sqlite census inspected 82 macro/TIC batches (limit 100); array-shaped series FORLTEQTYPOS99996, FORTREASPOS99990, FORTREASPOS99991 each absent (count 0); no first/last date. This is scoped to the inspected keys and shape, not a full database census.
 - Four stress windows not executed; no synthetic substitution or phase2 activation. Existing Research prohibits network and credential inheritance; current Hosted workflows have no FRED credential reference. Existing Writer candidate uses env.FRED_API_KEY and existing fetch wrapper. Next: verify approved external acquisition contract or separately approved Writer collection path; preserve JSON-only approach. Operational writes 0, publicationAllowed false.
+
+### M4 — TIC 과거 이력 보존·실제 JSON 검산 (2026-12-22 16:19 KST)
+
+- 작업 브랜치 `feat/2490-us-fund-flows-core8-20261222`. 최신 Main `dea67866106f7b19ee39b5cd970ff99cfa6ec1a6`을 병합해 기존 신용 차트·다른 작업을 보존했다.
+- 결함 수정 `3d750de1`: TIC 수집 때 공통 FRED 파서의 5년 필터와 월간 `slice(-60)`이 과거 자료를 제거하고 있었다. 원자료는 최대 1,200개월의 엄격한 날짜·중복 검증 후 보존하고, 점수 계산은 기존 5년/60개월 창을 그대로 적용한다. 주간 파서 기본 동작·현재 TIC 점수·가중치는 변경하지 않았다.
+- 공식 수집기/쿼터 래퍼를 개발 환경에서 사용해 FRED JSON 3종을 각 1회, 총 3회 읽었다. 기존 provider loader로 인증했고 값·인증 URL을 출력/커밋하지 않았다. 독립 Research 실행기의 네트워크·인증 제한은 변경하지 않았다.
+- **실제 자료:** `FORLTEQTYPOS99996`, `FORTREASPOS99990`, `FORTREASPOS99991` 각각 **503개, 1984-12-01~2026-10-01**, `USD_M`. 격리 SQLite에 저장했으며 운영 DB·게시값·Task 변경은 0건이다. #8291의 운영 저장자료 부재 판정은 당시 사실로 보존한다. 이번 자료 확보는 운영 DB 적재 완료를 뜻하지 않는다.
+- 획득 코드 `762ea074c63833af25546d8d41244c3e02041545`, 검산 코드 `922eaa2e488b8ae9d65111e57a5425d1f60fa684`. 격리 배치 SHA256 `3067b40bad7d3c4b5a8a6f35e62f405afc1c1144c73d94fc96407bad76fdd95e`.
+- TIC 전용 스트레스 검산: 2020-01~06 **6/6**, 2022-01~12 **12/12**, 2023-01~06 **6/6**, 2025-12~2026-12-22 **13/13**, 총 **37개 평가일(C6/C7)**. 원자료 금액·공공/민간 합계·단위·점수 유효성·TIC 내 가중치 합·Phase1 TIC 가중치 0을 확인했다. 현재 공개 자료가 10월까지라 마지막 평가일의 두 TIC 지표는 기존 지연 정책에 따라 stale이다.
+- 검산 구분: `TIC_COMPONENTS_ONLY`, `CURRENT_VINTAGE_NOT_PIT`, `fullCore8BacktestComplete=false`, `releaseDatesVerified=false`, `publicationAllowed=false`. 최신 개정 자료로 소급 계산한 결과이며 당시 발표자료 검증이 아니다. **TIC 2개 지표의 검산을 전체 Core8 백테스트 완료로 확대하지 않는다.**
+- 로컬 신규·기존 Core8 및 R54 표시 회귀 **86/86 PASS**. 수집 실패/부분 응답 시 마지막 정상 자료 보존, 2020년 이력 접근, 현재 60개월 점수 동치, 과대 이력 거부를 포함한다. CI 최신 상태는 기존 Draft PR #2493에 연결한다.
+
+#### 남은 범위와 역사 계약
+
+- M4 전체 백테스트와 M5 설치·운영 Readback은 미완료다. 현재 저장 경로의 `macro:2026-12-22`에서 WALCL/WRMFNS/DPSACBW027SBOG가 없고 독립 Core8/Funding batch도 아직 없다. 이는 해당 읽기 경로의 상태이며 DB 전체 부재나 운영 서비스 장애 판정이 아니다.
+- 현행 C8은 동일 날짜의 SOFR-IORB spread/변동성·SRF·OFR 2종을 모두 요구한다. 현재 SRF 달력 코드는 2024-12-30 이전을 미검증으로 거부한다. 누락 값을 0으로 채우거나 부분 합성을 승인 없이 허용하지 않았다.
+- IORB 및 SRF는 2021-07-29 도입이므로 2020년을 현행 전체 C8과 동일하게 검증하는 계약에는 공백이 있다. 2020년은 당시 존재한 구성요소만 검증하고 전체 C8은 지원 시점부터 검증할지, 별도 역사 산식을 확정할지 사용자 결정을 요청했다. 답변 전 해당 산식·완료 기준은 변경하지 않는다.
+  - [Fed IORB 공식 FAQ](https://www.federalreserve.gov/monetarypolicy/IORB-faqs.htm)
+  - [NY Fed SRF 도입 공지](https://www.newyorkfed.org/markets/opolicy/operating_policy_210728)
+- 다음 단계: 역사 검증 기준 확정, 나머지 6개 팩터의 실제 저장 입력/검산 연결, 기존 R54 회귀 유지 및 정확 HEAD CI 확인 후 승인된 정규 설치·공개 검증. 기존 4개 스트레스 체크박스는 전체 검증 전까지 미완료로 유지한다.
