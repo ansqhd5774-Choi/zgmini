@@ -221,3 +221,10 @@
 - FSC 지수시세 공식 명세 https://www.data.go.kr/data/15094807/openapi.do : 2020-01-01 이후 제공 명시, T+1 13시 이후, 개발계정 10000, 무료. 실제 유효 관측치 및 호출량은 미검증.
 - Source PR #2544, Controller PR #8296 모두 Draft 미병합 확인. Controller 신규 실행 경로는 M3의 보조 수단이며 필수 선행 조건이 아니다. 기존 승인 경로 우선, 보호 계약 우회 금지.
 - M2/M3 IN_PROGRESS, M4 완료 증거 미확보, 확정 누적 15%. 다음: 기존 승인 실행 경로의 인증 HTTP 지원 여부 확인, 가능한 경로로 실측. 실제 호출·설치·운영 쓰기 없음.
+
+
+### 2026-12-22 FSC B registration preflight evidence
+- Source `29642dccc513997958b76c0730225c481cd47ace`; Controller `a3f3cc7820b800abc9aab1aad69b7f1c32788e5b`.
+- Controller CI 12/12; FSC tests 12/12; run 51044957802: existing B staging and fixture host CAS plan PASS, isolated import PASS, 4 files / 7270 bytes.
+- Manifest SHA256 `0d4791c4dfac8c1c67fc9b5a53ac77fdd717aa47199dfa28c63adbb2c742ed06`.
+- Operational registration, Controller installation, live FSC calls and history coverage remain pending. M2/M3 IN_PROGRESS; weighted completion 15%. No operational writes or publication.
