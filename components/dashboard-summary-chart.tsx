@@ -38,7 +38,7 @@ function summaryDateParts(ts:number){
  return {year:date.getUTCFullYear(),month:date.getUTCMonth()+1,monthText:String(date.getUTCMonth()+1).padStart(2,'0'),dayText:String(date.getUTCDate()).padStart(2,'0')};
 }
 function summaryTooltipDate(point:DashboardPoint&{ts:number}){
- if(point.label.includes('T'))return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(point.ts));
+ if(point.label?.includes('T'))return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(point.ts));
  const parts=summaryDateParts(point.ts);
  return parts?`${parts.year}. ${parts.monthText}. ${parts.dayText}.`:point.label;
 }
