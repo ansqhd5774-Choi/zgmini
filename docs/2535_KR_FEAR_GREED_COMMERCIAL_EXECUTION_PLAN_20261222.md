@@ -228,3 +228,9 @@
 - Controller CI 12/12; FSC tests 12/12; run 51044957802: existing B staging and fixture host CAS plan PASS, isolated import PASS, 4 files / 7270 bytes.
 - Manifest SHA256 `0d4791c4dfac8c1c67fc9b5a53ac77fdd717aa47199dfa28c63adbb2c742ed06`.
 - Operational registration, Controller installation, live FSC calls and history coverage remain pending. M2/M3 IN_PROGRESS; weighted completion 15%. No operational writes or publication.
+
+
+### 2026-12-22 — 운영 Source Bundle 등록
+- #8318 SUCCEEDED / BUNDLE_REGISTERED / HOST_CAS_READBACK / FIRST_FAIL NONE. 공식 JSON 및 #8074 교차 확인. CAS 전후 해시 원문 미반환.
+- Controller #8296 Head 422580110f23fc1aaf6a0d71a44e98701e59c11b CI 12/12 PASS. 병합 가능 상태 미충족. 설치 및 FSC 실호출 미실행.
+- M2/M3 IN_PROGRESS, 전체 15% 유지.
