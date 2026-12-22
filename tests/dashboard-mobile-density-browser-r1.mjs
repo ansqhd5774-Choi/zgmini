@@ -33,7 +33,8 @@ try {
    await page.route('**/api/**',route=>{
     const url=new URL(route.request().url());
     const body=url.pathname==='/api/sector-rotation'?{status:'READY',version:'SECTOR-ROTATION-R2-ACTIVITY-7-85-15',history:activeRotationFixture}:url.pathname==='/api/sector-fear-greed'?{status:'READY',history:rotationFixture.map(p=>({date:p.date,communication:50}))}:url.pathname==='/api/market-score'?{
-     status:'SUCCESS',updatedAt:'2026-11-23T00:37:20.887Z',
+     status:'SUCCESS',asOfDate:'2026-11-23',updatedAt:'2026-11-23T00:37:20.887Z',
+     marketRegime:{status:'READY',current:{date:'2026-11-23',displayState:10,provisional:false},points:[21,22,23].map((d,i)=>({date:'2026-11-'+d,leading:30+i*5,lagging:65-i*5,q1:20+i,q3:75-i}))},
      overall:{status:'READY',score:input.at(-1).score,trend:[{label:'2026-11-21',value:35},{label:'2026-11-22',value:65},{label:'2026-11-23',value:45.137344974152676}]},
      domains:modules.map(id=>({id,status:'READY',score:50,trend:[]})),
      diagnostics8:{recessionDefense:{status:'READY',score:29},creditRiskDefense:{status:'READY',score:69},earningsRecessionDefense:{status:'READY',score:86},debtRiskSafety:{status:'READY',score:13}},
@@ -439,6 +440,10 @@ try {
    assert.equal(await controls.locator('[aria-pressed="true"]').count(),4);
    for(const button of await controls.locator('button').all())await button.click();
    assert.equal(await controls.locator('[aria-pressed="true"]').count(),0);
+   assert.equal(await gauge.locator('svg path[stroke-width="4"]').count(),16,'sixteen outer segments');
+   const regimeLabel=gauge.locator('svg text').filter({hasText:'회복 조짐'});
+   assert.equal(await regimeLabel.count(),1,'independent regime label');
+   const labelBox=await regimeLabel.boundingBox();assert(labelBox&&labelBox.y+labelBox.height<=bounds.gauge.bottom+1,'regime label inside gauge');
    result.compositeGauge=bounds;
    console.log('COMPOSITE_GAUGE_GEOMETRY',width,JSON.stringify(bounds));
    await summary.screenshot({path:output+'/'+width+'-composite-gauge.png'});
