@@ -1,3 +1,4 @@
+import {scoreTicCore8} from '../../lib/market-score/fund-flow-core8-tic.mjs';
 import {scoreSecCore8,scoreSecUsdCore8} from '../../lib/market-score/fund-flow-core8-sec-score.mjs';
 import {inspectCore8SavedInputs} from './fund-flow-core8-storage.mjs';
 import {buildSavedLiquidityCore8} from '../../lib/market-score/fund-flow-core8-r1.mjs';
@@ -38,5 +39,7 @@ export async function readSavedCore8Score(store,options){
   ?scoreSecCore8(saved.secRows,{asOf:options.asOf.slice(0,10),sourceUrl:summary.sourceUrl??null,releaseDate:summary.sourceReleaseDate??null}):{};
  const usd=await store.readInput('fundFlowCore8SecUsd');
  const c4=scoreSecUsdCore8(usd?.body,{asOf:options.asOf.slice(0,10)});
- return buildSavedLiquidityCore8(saved.series,{...options,inputs:{C4_FUND_NET_FLOW:c4.raw_value!=null?c4:(sec.C4_FUND_NET_FLOW??{}),C5_INDEX_NONINDEX_OUTFLOW:sec.C5_INDEX_NONINDEX_OUTFLOW??{},C8_SHORT_FUNDING:funding}});
+ const tic=await store.readInput('fundFlowCore8Tic');
+ const ticInputs=scoreTicCore8(tic?.body,{asOf:options.asOf.slice(0,10)});
+ return buildSavedLiquidityCore8(saved.series,{...options,inputs:{...ticInputs,C4_FUND_NET_FLOW:c4.raw_value!=null?c4:(sec.C4_FUND_NET_FLOW??{}),C5_INDEX_NONINDEX_OUTFLOW:sec.C5_INDEX_NONINDEX_OUTFLOW??{},C8_SHORT_FUNDING:funding}});
 }
