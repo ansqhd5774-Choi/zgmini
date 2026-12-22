@@ -315,3 +315,11 @@
 - Pinned Source d545a9c6ee4f29d93059d8ac0a372c7b2acd2d3f; bundle 60 files, 298411 bytes, missingImports=0; manifest SHA256 ecd7c32c0df685a88b56f46f582a3a9b404ddd25e556a8c78cbc668709596910. Manifest original bytes not yet registered.
 - #8074 observed 2026-12-22T14:10:26.175Z VALID 31/31, controller installed 231819afa831308993ed3d521bf271cec881a669, Main b816e6db66b457a6fd545140982804763e2d1f4a, integrity 153/153. Shared #8309 remains UNKNOWN/DRAIN_WAIT_TIMEOUT, protected state UNVERIFIED; successor eligibility unverified. No duplicate maintenance request submitted.
 - M4 remains incomplete; overall 4/6 (66.7%). No live API calls, source registration, controller installation or operational writes in this step. Next: official #8309 settlement and successor eligibility; selected overlay install, manifest original recovery and registration, then isolated funding probe and real backtest.
+
+
+### 2026-12-22 — M4 scope correction
+- Owner direction: #2490 owns only Core8 feature work; common Controller recovery/settlement is outside this workstream.
+- Correction to preceding entry: text comment on #8309 is not an automated settlement route (owner-provided clarification). Owner reports prior ledger status/phase RECOVERY_REQUIRED and actualInstalledSha=null; verifiedUntouchedControllerSuccessor requires BLOCKED/BLOCKED and matching installed SHA. Do not retry consumed target 479d4015 or pursue common recovery under #2490. These details are owner-provided, not independently reverified in this update.
+- Retain verified #8312 merge and CI evidence above. Controller install, bundle registration and live probe remain externally dependent and incomplete; no operational changes made.
+- Continue independent work: recover exact 60-file manifest bytes and verify SHA256; validate integrated liquidity/FRED/TIC reader; implement isolated real-data backtest execution contract; implement Core8 API/publication contracts and regression tests without enabling publication before validation. Preserve official R54 weights and existing operational schema.
+- Overall 4/6 milestones (66.7%); M4 incomplete. No new implementation/test execution claimed by this ledger-only update.
