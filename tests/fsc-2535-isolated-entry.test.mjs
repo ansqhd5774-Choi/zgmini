@@ -10,3 +10,9 @@ test('FSC isolated entry rejects mixed options and invalid dates',async()=>{
  await assert.rejects(runFscProbeOnly('unused',args,{probe:()=>assert.fail('must not call')}),/FSC_PROBE_SCOPE/);
  }
 });
+
+test('FSC isolated entry forwards bounded history filter',async()=>{
+ const result=await runFscProbeOnly('unused',['--fsc-probe','20261221','bond','fixture','20200101','20261222'],{probe:async(base,date,history)=>{assert.deepEqual(history,[{kind:'bond',idxNm:'fixture',beginBasDt:'20200101',endBasDt:'20261222'}]);return {fixture:true}}});
+ assert.equal(result.publicationAllowed,false);
+ await assert.rejects(runFscProbeOnly('unused',['--fsc-probe','20261221','options','fixture','20200101','20261222'],{probe:()=>assert.fail('must not call')}),/FSC_PROBE_SCOPE/);
+});
