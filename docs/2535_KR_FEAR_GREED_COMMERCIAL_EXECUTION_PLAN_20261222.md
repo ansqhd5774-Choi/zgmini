@@ -254,3 +254,7 @@
 ### 2026-12-23 KST — Controller installation succeeded
 - #8333 official JSON verified: SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED, target=actual be65b0ea2b102f481e461356ba400a07a1483bd4, protectedStateUnchanged=true, workflowEnabled=true, no recovery, idle wait 3915ms, retries 0.
 - A #8335 submitted fsc-2535-isolated-probe, fixed registered source 29642dccc513997958b76c0730225c481cd47ace, observation date 20261221. Snapshot first to discover exact index names; history requests follow verified names. M2/M3 IN_PROGRESS, 15%, live result pending.
+
+### 2026-12-23 — ordinary PC job route
+- #8335 BLOCKED REQUEST_FIELDS. #8074 observation 2026-12-22T15:34:03.205Z confirms Watchdog 23b0e16, PID 28200, PAUSED, watchdogPredatesControllerInstall=true; installed Controller be65b0ea. Old common.mjs lacks FSC fields; new common.mjs accepts them. In-memory cache is the working diagnosis, not directly inspected.
+- Owner directed existing ordinary pc-job route instead of Watchdog refresh. #8337 submitted with pc-job label, fresh request ID 25350000-2535-4e7c-9a51-202612220006, fixed source 29642dc, date 20261221. No Controller reinstall or Watchdog mutation. M2/M3 pending live evidence, 15%.
