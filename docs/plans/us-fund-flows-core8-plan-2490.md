@@ -308,3 +308,10 @@
 - Live SOFR/SRF/OFR collection and isolated SQLite reopen/unit validation remain unverified; no new live evidence or operational writes. M4 remains incomplete; no publication or merge authorization inferred. Cumulative milestone completion unchanged (4/6, 66.7%).
 
 - Live acquisition attempt from current assistant sandbox: Node v22.16.0; direct NY Fed SOFR date-range HTTPS probe failed before HTTP with curl exit 6 (DNS resolution). This is not evidence of a provider outage or of the original development host's availability. No live payload, SQLite write, or integrated backtest obtained. M4 remains incomplete.
+
+
+### 2026-12-22 23:15 KST — M4 Controller evidence
+- Controller PR #8312 merged: a0737103dbbf38cc53a7cca52b33e176b60c3cf7; tested head 9c2016249e36bc69c64c092f933c43320e01d4d9; CI 12/12, dedicated tests 6/6 (run 51056410116, job 157641265424).
+- Pinned Source d545a9c6ee4f29d93059d8ac0a372c7b2acd2d3f; bundle 60 files, 298411 bytes, missingImports=0; manifest SHA256 ecd7c32c0df685a88b56f46f582a3a9b404ddd25e556a8c78cbc668709596910. Manifest original bytes not yet registered.
+- #8074 observed 2026-12-22T14:10:26.175Z VALID 31/31, controller installed 231819afa831308993ed3d521bf271cec881a669, Main b816e6db66b457a6fd545140982804763e2d1f4a, integrity 153/153. Shared #8309 remains UNKNOWN/DRAIN_WAIT_TIMEOUT, protected state UNVERIFIED; successor eligibility unverified. No duplicate maintenance request submitted.
+- M4 remains incomplete; overall 4/6 (66.7%). No live API calls, source registration, controller installation or operational writes in this step. Next: official #8309 settlement and successor eligibility; selected overlay install, manifest original recovery and registration, then isolated funding probe and real backtest.
