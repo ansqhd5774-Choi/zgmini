@@ -125,6 +125,11 @@ try{
  });
  // Reuse the published daily score history already read for the overall chart.
  const storedHistory=await marketOperationalStore(core).readScoreHistory({sinceDate:oneYearHistoryStart(now),limit:370});
+ // Additive projection from existing final-score snapshots; never alter overall or domains.
+ try{
+  const {projectMarketRegime}=await import('../../lib/market-score/market-regime-2525.mjs');
+  body.marketRegime=projectMarketRegime(storedHistory,body,now);
+ }catch{body.marketRegime={status:'UNAVAILABLE',points:[],current:null};}
  const currentInflation=body.domains?.find(d=>d.id==='inflation')??null;
  const currentBreadth=body.domains?.find(d=>d.id==='breadth');
 
