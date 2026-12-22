@@ -422,6 +422,24 @@ try {
     result.summaryChart.touchTooltip=true;
    }
    await chart.screenshot({path:output+'/'+width+'-summary-chart.png'});
+   const week=page.locator('#market .zg-r55-period').getByRole('button',{name:'1W',exact:true});
+   await week.click();
+   assert.equal(await week.getAttribute('aria-pressed'),'true');
+   const regimeGeometry=()=>chart.evaluate(e=>{
+    const svg=e.querySelector('svg.recharts-surface'),plot=svg.querySelector('clipPath rect');
+    const measure=n=>{if(!n)return null;const b=n.getBBox();return {width:b.width,height:b.height,length:n.getTotalLength()};};
+    return {plotWidth:Number(plot.getAttribute('width')),leading:measure(svg.querySelector('.recharts-area-curve[name="선행"]')),lagging:measure(svg.querySelector('.recharts-area-curve[name="후행"]')),band:measure(svg.querySelector('.recharts-area-area[fill="#94a3b8"]'))};
+   });
+   let rg=await regimeGeometry();
+   for(let attempt=0;attempt<40&&(!rg.leading||!rg.lagging||!rg.band||rg.leading.width<rg.plotWidth*.2||rg.lagging.width<rg.plotWidth*.2||rg.band.width<rg.plotWidth*.2);attempt++){await page.waitForTimeout(100);rg=await regimeGeometry();}
+   for(const key of ['leading','lagging','band'])assert(rg[key]&&rg[key].width>=rg.plotWidth*.2&&rg[key].height>0&&rg[key].length>0,'weekly regime geometry '+key+' '+JSON.stringify(rg));
+   assert(rg.band.width*rg.band.height>=rg.plotWidth*2,'weekly regime band bounding area');
+   result.weeklyRegime=rg;
+   console.log('WEEKLY_REGIME_GEOMETRY',width,JSON.stringify(rg));
+   await chart.screenshot({path:output+'/'+width+'-weekly-regime.png'});
+   const year=page.locator('#market .zg-r55-period').getByRole('button',{name:'1Y',exact:true});
+   await year.click();
+   assert.equal(await year.getAttribute('aria-pressed'),'true');
    const summary=page.locator('.zg-r55-summary').first();
    const gauge=summary.locator('.zg-composite-gauge');
    const controls=summary.locator('.zg-composite-overlay-controls');
