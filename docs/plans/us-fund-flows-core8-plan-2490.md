@@ -253,3 +253,8 @@
 - C6는 해외 미국 주식 보유액 기반 대리지표이며 순매수액이 아니다. 평가손익 포함 가능성을 UI에 명시한다. C7은 동일 관측월의 공공·민간 국채 보유액 합계로 계산한다. 월간 및 3개월 변화율은 직전 1개월 및 3개월의 유효한 동일 기준월 자료가 있을 때만 산출한다. 분모 0 또는 결측은 null. 점수 배합 및 시리즈 의미는 원자료 검증 후 확정한다.
 - C2/C3 두 기간 percentile 50:50 유지. SEC 403 미해결 동안 Phase 1 C4/C5 가중치 0 유지.
 - 이번 기록은 계획 개정이며 수집기 구현, CI, 백테스트 완료를 주장하지 않는다.
+
+### M4 구현 및 격리 회귀 검증
+- Head 686096244ada045aa1c3b24d180c553e248b3ebe: CI 5/5 PASS (50957890308,50957890436,50957890520,50957890310,50957890327). Node job 157312959517 TIC 신규 시험 4/4 PASS, SQLite 재개방 및 실패 보존 포함. 전체 regression shard 3개 실패 0.
+- FRED 공식 공개 메타데이터 3종 확인: 월간, Millions of Dollars, 시장가치 보유액. https://fred.stlouisfed.org/series/FORLTEQTYPOS99996 ; https://fred.stlouisfed.org/series/FORTREASPOS99990 ; https://fred.stlouisfed.org/series/FORTREASPOS99991 .
+- 실제 JSON Hosted 백테스트 실행 영수증 미확보. 4개 스트레스 구간 미완료. 최신 개정 자료 기반 소급 검증과 당시 발표자료 기반 PIT 검증을 구분한다. M4 완료 및 Core8 활성화 보류, ZIP 자동 수집 금지 유지.
