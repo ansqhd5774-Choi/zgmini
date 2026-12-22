@@ -2,6 +2,9 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 import {CONSUMPTION_TRANSIENT_HTTP_FAILURE_THRESHOLD,readStoredProviderProofs} from '../scripts/pc-writer/functional-provider-stored-proofs.mjs';
 import {BLS8_IDS} from '../scripts/pc-writer/inflation-causal-bls8.mjs';
 import {calculateConsumptionR5} from '../lib/market-score/consumption-r5.mjs';
+import {assembleRuntimeProviderEvidence} from '../scripts/pc-writer/functional-provider-runtime.mjs';
+import {summarizeFunctionalProviders} from '../lib/diagnostic-layer/functional-provider-counts.mjs';
+import scope from '../scripts/pc-writer/provider-task-scope-1980.mjs';
 const now=Date.parse('2026-12-07T03:00:00Z'),at=now-3600000;
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 function fixture(resolve=()=>null){
@@ -142,5 +145,38 @@ test('membership and PIT receipts follow the consumed anchor, not the latest pri
   pit.currentDate='2026-12-04';pit.eventDigest='bad';put();assert.equal((await readStoredProviderProofs(f.core,f.home,time)).roles.some(x=>x.host==='press.spglobal.com'),false);
   pit.eventDigest=hash([]);pit.currentMemberHash=hash(['A','C']);put();assert.equal((await readStoredProviderProofs(f.core,f.home,time)).roles.some(x=>x.host==='press.spglobal.com'),false);
   pit.currentMemberHash=hash(['A','B']);put();retrieved=time-5*86400000;r=await readStoredProviderProofs(f.core,f.home,time);assert.equal(r.roles.some(x=>['raw.githubusercontent.com','press.spglobal.com'].includes(x.host)),false);
+ }finally{f.done();}
+});
+
+test('MARKETPARQUET_PRIMARY success retires fallback-only bars.sophostechne.com from active HTTP denominator',async()=>{
+ const f=fixture(sql=>sql.includes('b1_r3_universe')?{trade_date:'2026-12-04',retrieved_at:new Date(at).toISOString(),members_json:'["A","B"]',member_count:2,provenance_json:JSON.stringify({sourceUrl:'https://raw.githubusercontent.com/example/list.csv',methodology:'B1-R7-MARKETPARQUET-PRIMARY-R1'})}:sql.includes('b1_r3_runs')?{status:'SUCCESS',coverage:1,started_at:new Date(at-1000).toISOString(),completed_at:new Date(at+1000).toISOString(),detail_json:JSON.stringify({sourceMode:'MARKETPARQUET_PRIMARY'})}:null);
+ try{
+  const proof=await readStoredProviderProofs(f.core,f.home,now);
+  assert.equal(proof.roles.some(r=>r.host==='bars.sophostechne.com'),false);
+  const ret=proof.retirements.find(r=>r.host==='bars.sophostechne.com');
+  assert.deepEqual(ret,{host:'bars.sophostechne.com',method:'HTTP',retirementReason:'REPLACED',retiredAt:at+1000,retirementVerified:true});
+  const base=summarizeFunctionalProviders({...assembleRuntimeProviderEvidence({tasks:scope.tasks,now}),now});
+  const withRet=summarizeFunctionalProviders({...assembleRuntimeProviderEvidence({tasks:scope.tasks,retirements:proof.retirements,now}),now});
+  assert.equal(withRet.http.total,base.http.total-1);
+  assert.equal(withRet.http.unknown,base.http.unknown-1);
+ }finally{f.done();}
+});
+
+test('reconciled PIT universe verifies sourceCurrentMemberHash against raw anchor and rejects mismatch',async()=>{
+ const time=Date.parse('2026-12-08T05:00:00Z'),retrieved=time-3600000;
+ const f=fixture(sql=>sql.includes('b1_r3_universe')?{trade_date:'2026-12-04',retrieved_at:new Date(retrieved).toISOString(),members_json:'["A","B"]',member_count:2,provenance_json:'{"sourceUrl":"https://raw.githubusercontent.com/datasets/list.csv"}'}:sql.includes('b1_r3_runs')?{status:'SUCCESS',coverage:1,completed_at:new Date(time-1000).toISOString()}:null);
+ const universes=['2026-12-03','2026-12-04'].map(tradeDate=>({tradeDate,memberCount:2,members:['A','C']}));
+ const pit={status:'READY',currentDate:'2026-12-04',last:'2026-12-04',membershipLookAheadSafe:true,currentUniverseSurvivorshipBiasRemoved:true,currentAnchorReconciled:true,currentAnchorRepairCount:1,sourceCurrentMemberHash:hash(['A','B']),releaseAudit:[{url:'https://press.spglobal.com/release'}],events:[],eventDigest:hash([]),currentMemberHash:hash(['A','C']),universes};
+ const put=()=>f.put('local-breadth-r7-pit-universe.json',pit);
+ f.put('local-breadth-r7-pit-universe-last-run.json',{status:'READY',currentDate:'2026-12-04',completedAt:new Date(time-2*86400000).toISOString()});put();
+ try{
+  const ok=await readStoredProviderProofs(f.core,f.home,time);
+  assert.equal(ok.roles.find(x=>x.host==='press.spglobal.com')?.verdict,'NORMAL');
+  pit.sourceCurrentMemberHash=hash(['X','Y']);put();
+  const badHash=await readStoredProviderProofs(f.core,f.home,time);
+  assert.equal(badHash.roles.some(x=>x.host==='press.spglobal.com'),false);
+  pit.sourceCurrentMemberHash=hash(['A','B']);pit.currentAnchorRepairCount=0;put();
+  const badCount=await readStoredProviderProofs(f.core,f.home,time);
+  assert.equal(badCount.roles.some(x=>x.host==='press.spglobal.com'),false);
  }finally{f.done();}
 });
