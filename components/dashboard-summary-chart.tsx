@@ -123,7 +123,10 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
   onTouchMove={event=>{
    const touch=event.touches.item(0),plot=event.currentTarget.querySelector('svg.recharts-surface clipPath rect');
    if(!touch||!plot||!scaled.points.length)return;
-   const box=plot.getBoundingClientRect();if(box.width<=0)return;
+   const matrix=(plot as SVGRectElement).getScreenCTM();if(!matrix)return;
+   const left=new DOMPoint(Number(plot.getAttribute('x')),0).matrixTransform(matrix).x;
+   const right=new DOMPoint(Number(plot.getAttribute('x'))+Number(plot.getAttribute('width')),0).matrixTransform(matrix).x;
+   const box={left,width:right-left};if(box.width<=0)return;
    const ts=scaled.start+Math.max(0,Math.min(1,(touch.clientX-box.left)/box.width))*(scaled.end-scaled.start);
    const point=scaled.points.reduce((a,b)=>Math.abs(a.ts-ts)<=Math.abs(b.ts-ts)?a:b);
    onInspectPoint?.({date:point.label,score:point.value});
