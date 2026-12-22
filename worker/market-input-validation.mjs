@@ -7,7 +7,7 @@ export const VALIDATED_INPUT_KEYS=Object.freeze(['macro','credit','supply','fund
 export function validMarketInput(key,body){
  if(key==='fundFlowCore8Tic')return body?.method==='FUND_FLOW_CORE8_R1'&&body.frequency==='monthly'&&body.unit==='USD_M'&&['FORLTEQTYPOS99996','FORTREASPOS99990','FORTREASPOS99991'].every(id=>{
   const rows=body.series?.[id];
-  return Array.isArray(rows)&&rows.length>0&&rows.length<=60&&rows.every((r,i)=>typeof r.observationDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.observationDate)&&Number.isFinite(Date.parse(r.observationDate))&&Number.isFinite(r.value)&&(i===0||rows[i-1].observationDate.slice(0,7)<r.observationDate.slice(0,7)));
+  return Array.isArray(rows)&&rows.length>0&&rows.length<=1200&&rows.every((r,i)=>typeof r.observationDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.observationDate)&&Number.isFinite(Date.parse(r.observationDate))&&Number.isFinite(r.value)&&(i===0||rows[i-1].observationDate.slice(0,7)<r.observationDate.slice(0,7)));
  });
  if(key==='fundFlowCore8'||key==='fundFlowCore8Funding')return body?.method==='FUND_FLOW_CORE8_R1'&&(key==='fundFlowCore8'?['WRMFNS','DPSACBW027SBOG']:['SOFR','SRF','REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P']).every(id=>{
   const rows=body.series?.[id];

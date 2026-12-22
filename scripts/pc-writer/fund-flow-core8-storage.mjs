@@ -12,7 +12,7 @@ export async function inspectCore8SavedInputs(store){
  evidence:Object.fromEntries(ids.map(id=>[id,{count:Array.isArray(series[id])?series[id].length:0,storedAt:!series[id]?.length?null:independent?.body?.series?.[id]===series[id]?independent.storedAt??null:macro?.body?.seriesStoredAt?.[id]??macro?.storedAt??null}])),
  secRows:sec?.body?.external?.registeredFundFlowRows??[],secSummary:sec?.body?.providerSummary?.secFundFlows??null};
 }
-export function parseCore8Fred(payload,asOf){
+export function parseCore8Fred(payload,asOf,{retainHistory=false}={}){
  if(!validDate(asOf)||!Array.isArray(payload?.observations)||payload.error_code|| (payload.units!==undefined&&payload.units!=='lin'))throw Error('CORE8_FRED_SCHEMA');
  if(Number(payload.offset??0)!==0||Number(payload.count??payload.observations.length)!==payload.observations.length)throw Error('CORE8_FRED_INCOMPLETE');
  const rows=[];
@@ -23,7 +23,15 @@ export function parseCore8Fred(payload,asOf){
   if(value===null)throw Error('CORE8_FRED_VALUE');
   rows.push({observationDate:r.date,value,releaseDate:null});
  }
- const normalized=rollingSamples(rows,asOf,'weekly');
+ let normalized;
+ if(retainHistory){
+  const dates=new Map();
+  for(const row of rows){
+   if(dates.has(row.observationDate)&&dates.get(row.observationDate)!==row.value)throw Error('CORE8_CONFLICTING_OBSERVATION');
+   dates.set(row.observationDate,row.value);
+  }
+  normalized=[...dates].sort(([a],[b])=>a.localeCompare(b)).map(([observationDate,value])=>({observationDate,value}));
+ }else normalized=rollingSamples(rows,asOf,'weekly');
  if(!normalized.length)throw Error('CORE8_FRED_EMPTY');
  return normalized.map(r=>({...r,releaseDate:null}));
 }

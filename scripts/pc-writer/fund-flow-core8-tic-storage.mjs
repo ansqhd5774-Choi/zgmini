@@ -2,10 +2,13 @@ import {TIC_FRED_IDS} from './fund-flow-core8-provider.mjs';
 import {parseCore8Fred} from './fund-flow-core8-storage.mjs';
 export const CORE8_TIC_BATCH='fundFlowCore8Tic';
 export function parseMonthlyTic(payload,asOf){
- const rows=parseCore8Fred(payload,asOf);
+ // The five-year rolling window belongs to the calculation as-of date.
+ // Truncating acquired history here makes the 2020 stress window unreachable.
+ const rows=parseCore8Fred(payload,asOf,{retainHistory:true});
+ if(rows.length>1200)throw Error('CORE8_TIC_HISTORY_LIMIT');
  const months=new Set();
  for(const row of rows){const month=row.observationDate.slice(0,7);if(months.has(month))throw Error('CORE8_TIC_DUPLICATE_MONTH');months.add(month);}
- return rows.slice(-60);
+ return rows;
 }
 export async function saveCore8Tic(store,payloads,now){
  const asOf=new Date(now).toISOString().slice(0,10);
