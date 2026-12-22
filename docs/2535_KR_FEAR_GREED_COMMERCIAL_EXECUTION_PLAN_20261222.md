@@ -209,3 +209,8 @@
 - Node CI 50991726238: 6/6 jobs success. Job 157423635319 original logs confirm all 11 FSC tests PASS.
 - Controller main config/operations.json and controller/operations.mjs reviewed: no generic FSC authenticated HTTP probe operation identified. Existing provider-activity-runtime-readonly inspects stored activity, not a new request. No authorization bypass attempted.
 - Live FSC calls not executed; M2 IN_PROGRESS, cumulative 15%. No operational writes.
+
+## M2 isolated FSC entry
+- 0c3c4d2: explicit --fsc-probe YYYYMMDD CLI before collectLocal, separate failure handling, no operational DB or publication path.
+- af092de: two focused regression tests added; execution pending.
+- Existing remote admission does not yet expose this CLI. No live call or install performed. Historical coverage arguments not yet wired to CLI. M2 IN_PROGRESS, cumulative 15%.
