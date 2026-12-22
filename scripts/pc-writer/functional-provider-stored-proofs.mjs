@@ -110,6 +110,8 @@ export async function readStoredProviderProofs(core,home,now=Date.now(),{events=
    const catalogueAt=stamp(p.catalogueUpdated),started=stamp(r.started_at);
    if(p.methodology==='B1-R3-IEX-HIST-R1'&&detail?.sourceMode==='IEX_HIST_FALLBACK'&&detail.catalogueUpdated===p.catalogueUpdated&&Number.isSafeInteger(catalogueAt)&&catalogueAt<=retrieved&&Number.isSafeInteger(started)&&started<=retrieved&&retrieved<=completed)
     add('bars.sophostechne.com','HTTP','breadth-bars',retrieved,4*86400000,'NORMAL','IEX_CATALOGUE_STORED_RUN_VERIFIED');
+   else if(p.methodology==='B1-R7-MARKETPARQUET-PRIMARY-R1'&&detail?.sourceMode==='MARKETPARQUET_PRIMARY'&&Number.isSafeInteger(started)&&started<=retrieved&&retrieved<=completed)
+    retirements.push({host:'bars.sophostechne.com',method:'HTTP',retirementReason:'REPLACED',retiredAt:completed,retirementVerified:true});
   }
  }catch{}
  // A PARTIAL shared consumption job does not imply BEA acquisition failed.
@@ -208,7 +210,8 @@ export async function readStoredProviderProofs(core,home,now=Date.now(),{events=
    const digest=hash(pit.events.map(({effectiveDate,action,ticker,sourceUrl,releaseDate})=>({effectiveDate,action,ticker,sourceUrl,releaseDate})));
    const current=pit.universes.find(x=>x.tradeDate===verifiedUniverseDate)?.members;
    const rebuilt=reconstructPitUniverses({currentMembers:current,currentDate:verifiedUniverseDate,targetDates:pit.universes.map(x=>x.tradeDate),events:pit.events});
-   if(digest===pit.eventDigest&&pit.currentMemberHash===verifiedUniverseHash&&hash([...current].sort())===pit.currentMemberHash&&!rebuilt.anomalies.length&&hash(rebuilt.universes)===hash(pit.universes))add('press.spglobal.com','HTTP','pit-universe',report.completedAt,4*86400000);
+   const anchorVerified=pit.currentAnchorReconciled===true?(Number.isSafeInteger(pit.currentAnchorRepairCount)&&pit.currentAnchorRepairCount>0&&pit.sourceCurrentMemberHash===verifiedUniverseHash):(pit.currentMemberHash===verifiedUniverseHash);
+   if(digest===pit.eventDigest&&anchorVerified&&hash([...current].sort())===pit.currentMemberHash&&!rebuilt.anomalies.length&&hash(rebuilt.universes)===hash(pit.universes))add('press.spglobal.com','HTTP','pit-universe',report.completedAt,4*86400000);
   }
  }catch{}
  return {roles,conclusions,retirements};
