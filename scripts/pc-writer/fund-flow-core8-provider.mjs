@@ -6,13 +6,22 @@ const OFR='https://data.financialresearch.gov/v1/series/timeseries';
 export const NEW_FRED_IDS=Object.freeze(['WRMFNS','DPSACBW027SBOG']);
 export const TIC_FRED_IDS=Object.freeze(['FORLTEQTYPOS99996','FORTREASPOS99990','FORTREASPOS99991']);
 export const OFR_IDS=Object.freeze(['REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P']);
+function validNyDate(value){
+ return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+}
+function nyRange(path,n,now){
+ if(!Number.isInteger(n)||n<1||n>9999||!Number.isFinite(now))throw Error('CORE8_COLLECTION_CONTEXT');
+ const endDate=new Date(now).toISOString().slice(0,10);
+ const startDate=new Date(now-(Math.ceil(n*7/5)+14)*86400000).toISOString().slice(0,10);
+ return NY+path+'/search.json?'+new URLSearchParams({startDate,endDate});
+}
 export function assertCore8Url(value){
  const u=new URL(value);
  if(u.protocol!=='https:'||u.username||u.password||u.port)throw Error('CORE8_URL_DENIED');
  if(u.hostname==='data.financialresearch.gov'){
   if(u.pathname!=='/v1/series/timeseries'||!OFR_IDS.includes(u.searchParams.get('mnemonic'))||[...u.searchParams].length!==1)throw Error('CORE8_OFR_PATH_DENIED');
  }else if(u.hostname==='markets.newyorkfed.org'){
-  if(!/^\/api\/(rates\/secured\/sofr|rp\/repo\/all\/results)\/last\/[1-9]\d{0,3}\.json$/.test(u.pathname)||u.search)throw Error('CORE8_NYFED_PATH_DENIED');
+  if(!/^\/api\/(rates\/secured\/sofr|rp\/repo\/all\/results)\/search\.json$/.test(u.pathname)||u.hash||[...u.searchParams].length!==2||!validNyDate(u.searchParams.get('startDate'))||!validNyDate(u.searchParams.get('endDate'))||u.searchParams.get('startDate')>u.searchParams.get('endDate'))throw Error('CORE8_NYFED_PATH_DENIED');
  }else if(u.hostname==='api.stlouisfed.org'){
   if(u.pathname!=='/fred/series/observations'||![...NEW_FRED_IDS,...TIC_FRED_IDS].includes(u.searchParams.get('series_id')))throw Error('CORE8_FRED_PATH_DENIED');
  }else if(u.hostname==='www.sec.gov'||u.hostname==='sec.gov'){
@@ -20,12 +29,12 @@ export function assertCore8Url(value){
  }else throw Error('CORE8_URL_DENIED');
  return u.href;
 }
-export async function collectCore8Candidate({quotaFetch,fredApiKey,n=1300}={}){
+export async function collectCore8Candidate({quotaFetch,fredApiKey,n=1300,now=Date.now()}={}){
  if(typeof quotaFetch!=='function'||!fredApiKey||!Number.isInteger(n)||n<1||n>9999)throw Error('CORE8_COLLECTION_CONTEXT');
  const requests=[
  ...NEW_FRED_IDS.map(id=>[id,FRED+'?'+new URLSearchParams({series_id:id,api_key:fredApiKey,file_type:'json'})]),
- ['SOFR',NY+'/api/rates/secured/sofr/last/'+n+'.json'],
- ['SRF',NY+'/api/rp/repo/all/results/last/'+n+'.json'],
+ ['SOFR',nyRange('/api/rates/secured/sofr',n,now)],
+ ['SRF',nyRange('/api/rp/repo/all/results',n,now)],
  ...OFR_IDS.map(id=>[id,OFR+'?'+new URLSearchParams({mnemonic:id})])];
  const result={};
  for(const [id,url] of requests){
@@ -63,7 +72,7 @@ export async function collectCore8Funding({store,quotaFetch,now=Date.now(),n=130
  const {srfExpectedSessions}=await import('../../lib/market-score/fund-flow-core8-srf-calendar.mjs');
  const prior=await store.readInput(FUNDING_BATCH);
  if(prior&&now>=prior.storedAt&&now-prior.storedAt<86400000)return {status:'SKIPPED_RECENT_BATCH'};
- const requests=[['SOFR',NY+'/api/rates/secured/sofr/last/'+n+'.json'],['SRF',NY+'/api/rp/repo/all/results/last/'+n+'.json'],...OFR_IDS.map(id=>[id,OFR+'?'+new URLSearchParams({mnemonic:id})])];
+ const requests=[['SOFR',nyRange('/api/rates/secured/sofr',n,now)],['SRF',nyRange('/api/rp/repo/all/results',n,now)],...OFR_IDS.map(id=>[id,OFR+'?'+new URLSearchParams({mnemonic:id})])];
  const payloads={};
  for(const [id,url] of requests){
   const response=await quotaFetch(assertCore8Url(url),{redirect:'error',signal:AbortSignal.timeout(20000)});
