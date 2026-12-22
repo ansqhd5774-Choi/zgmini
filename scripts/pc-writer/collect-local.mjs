@@ -203,7 +203,19 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   hooks.deregister();core.close();history?.close();
  }
 }
+export async function runFscProbeOnly(base,args,{probe}={}){
+ if(args.length!==2||args[0]!=='--fsc-probe'||!/^\d{8}$/.test(args[1]))throw Error('FSC_PROBE_SCOPE');
+ const date=args[1];
+ const parsed=new Date(date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8)+'T00:00:00Z');
+ if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10).replaceAll('-','')!==date)throw Error('FSC_PROBE_SCOPE');
+ const run=probe??(await import('./fsc-2535-probe-local.mjs')).probeLocalFsc;
+ return {status:'PASS',result:await run(base,date),operationalWrites:0,publicationAllowed:false};
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ if(process.argv.includes('--fsc-probe')){
+  try{console.log(JSON.stringify(await runFscProbeOnly(process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer'),process.argv.slice(2))));}
+  catch{console.log(JSON.stringify({status:'FAIL',code:'FSC_PROBE_FAILED',publicationAllowed:false}));process.exitCode=1;}
+ }else{
  try{
   const jobArg=process.argv.find(arg=>arg.startsWith('--job='));
   const job=jobArg?jobArg.slice('--job='.length):null;
@@ -212,4 +224,5 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   console.log(JSON.stringify(await collectLocal(process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer'),{lane:cnnOnly?'cnn-minute':process.argv.includes('--korea')?'korea':'core',importOnly:process.argv.includes('--import-only'),job})));
  }
  catch(error){const cnnOnly=process.argv.includes('--cnn-minute');const reason=cnnOnly&&['CNN_MINUTE_SCOPE_STOP','CNN_MINUTE_SOURCE_NOT_APPROVED'].includes(error?.code)?error.code:'LOCAL_COLLECTION_FAILED';const report={at:new Date().toISOString(),lane:cnnOnly?'cnn-minute':process.argv.includes('--korea')?'korea':'core',status:'FAILED',coreCycleId:coreCycleIdFromEnv(),reason,failureDiagnostic:safeCollectionFailure(error)};if(!cnnOnly){try{appendCollectionEvent(process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer'),report);}catch{}}console.log(JSON.stringify({...report,...(!cnnOnly&&process.argv.includes('--import-only')?{importError:error.message}:{})}));process.exitCode=1;}
+}
 }
