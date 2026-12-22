@@ -284,3 +284,19 @@
   - [Fed IORB 공식 FAQ](https://www.federalreserve.gov/monetarypolicy/IORB-faqs.htm)
   - [NY Fed SRF 도입 공지](https://www.newyorkfed.org/markets/opolicy/operating_policy_210728)
 - 다음 단계: 역사 검증 기준 확정, 나머지 6개 팩터의 실제 저장 입력/검산 연결, 기존 R54 회귀 유지 및 정확 HEAD CI 확인 후 승인된 정규 설치·공개 검증. 기존 4개 스트레스 체크박스는 전체 검증 전까지 미완료로 유지한다.
+
+
+### 사용자 확정 인수인계 및 재개 원장 — 2026-12-22 KST
+
+- 출발 원격 HEAD `f3fb3bae11e7bffb0da5942687356c39a6059364` (PR #2493 Draft 확인). 사용자 제공 최신 main 기준 d18aa60d 이상은 동기화 직전 재조회한다.
+- M0~M3 완료 및 M4 TIC 3종 각 503개, 37회 검산, 기존 회귀 86/86·CI 13/13 증거 보존; 재작업 금지. 이전 미커밋 WALCL/NY Fed/게시 편집은 원격에 없으므로 재적용한다.
+- 역사 계약 확정: 2021-07-29 이전 미도입 IORB/SRF는 MISSING·가중치 0, 임의 0 대체 금지. 당시 존재한 구성요소의 방향성·단위·정규화 합계 1.0 검증. SEC 403 재시도 금지, Phase1 C4/C5=0 또는 검증된 저장 입력만 사용.
+- 잔여 실행 순서:
+  1. fund-flow-core8-provider.mjs의 assertCore8Url/collectCore8Funding/collectCore8Candidate 및 parser/storage/test에서 NY Fed /last/1300.json HTTP 400을 공식 날짜 구간 조회로 수정. 실제 SOFR/SRF/OFR 2종 저장 검증.
+  2. 기존 macro/FRED WALCL/WTREGEN/RRPONTSYD 및 WRMFNS/DPSACBW027SBOG/Funding/TIC 통합 Reader 연결. 2020-03, 2022, 2023-03, 2025-12~2026 전체 실데이터 검산: 방향성, 1000배 단위 오류 0, is_stale, 가중치 합 1.0. PIT와 최신 vintage 구분.
+  3. scripts/pc-writer/market.mjs 및 출력/표시 계약의 fundFlowCore8 게시/API/UI 연결, mode 및 회귀 검증. R54 및 공식 종합점수 가중치 불변.
+  4. 원장 증거 갱신, 최신 main 동기화, 명시적 파일만 커밋. PR exact HEAD Node.js CI/check, chromium-readonly, CodeQL, Contracts, Source Secret Scan PASS 후 Ready 및 squash merge.
+  5. Cloudflare Pages/Worker 배포 확인, immutable-core-release.md 정규 Native Core B 설치(64자 SHA256), SQLite 스키마 불변. 기존 주기 유지, Idle 1회 또는 진행 회차 완료 및 local-core-completed-last-run.json/D1 확인. 라이브 API 및 PC/모바일 12필드·3상태·previous_raw·날짜 3종·단위·keep-all 검증 후 #2490 증거 기록 및 종결.
+- 금지: 운영 체크아웃 및 보호 경로 직접 수정, marketparquet.com, OFR 금지 403 경로 4종, 가짜 값·시험 약화·키/토큰 출력/커밋, git add . / -A / reset / clean / rebase / force push. PowerShell 5.1 Continue, LASTEXITCODE 검사, &&/|| 금지, gh --body-file UTF-8 no-BOM 및 절대 경로.
+- STOP: R54/종합점수 가중치 변경 필요, SQLite 스키마 변경 불가피로 B 설치 차단, 동일 명령·동일 오류 2회 연속. 코드/시험/CI/병합/배포/설치/자동실행/라이브 API·화면 증거 분리 보고.
+- 진행률: M0~M3 완료(4/6 단계), M4 부분 완료(TIC만 완료), M5 미완료. 완료 단계 기준 66.7% (M0~M5 동일 단계 집계, M4 부분 실적 별도; 기존 공식 가중치로 주장하지 않음). 잔여 5개 실행 묶음 완료 0/5. 이번 변경은 문서만이며 신규 코드·시험·운영 실행 없음.
