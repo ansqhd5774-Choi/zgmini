@@ -128,3 +128,9 @@
 - [Alpaca 공통 호출량 보호](ALPACA_SHARED_QUOTA_R1.md): API quota 관리. **라이선스와 별도**.
 - [데이터 공개 기술 안전 기준](DATA_PUBLICATION_SAFETY.md): 게시 기술 검증. **공급자 이용권과 별도**.
 - BOK ECOS 관련 별도 초안은 실제 발송·회신 증거 없이 이 10개 회사의 확정 답변으로 취급하지 않는다.
+
+
+## 7. 금융위원회 파생상품시세정보 — #2535 (2026-12-22)
+- 공식 활용가이드 15쪽: 공공누리 제1유형, 출처표시 조건 상업적 이용 및 변형 허용. 신청 화면의 CC BY-SA 표시도 적용 범위에 따라 준수. 원자료 재배포는 이번 작업 범위 아님.
+- 사용자 신청 정보: GetDerivativeProductInfoService_V3/getOptionsPriceInfo_V3 및 getStockFuturesPriceInfo_V3, 각각 일 10000회. 공식 가이드 3/10/13/14쪽: T+1 영업일 13시 이후, 최대 10000행/페이지, 30 TPS, prdCtg/itmsNm/isinCd/trqu. 출처: 금융위원회·공공데이터포털.
+- 권리 판정: 상업적 파생 지표 이용 허용. 실제 인증·상품 범위·과거 이력은 미검증. KRX 직접 API 권리를 이 개방 데이터와 혼동하지 않음. 인증키 미기록.
