@@ -33,7 +33,11 @@ export async function run(){
   assert(Buffer.byteLength(text)<=2_000_000,'market-score response exceeded 2MB');
   const body=parseMarketScoreResponse(text,response.headers.get('content-type')??'');
   const contract=inspectMarketScore(body);
-  result.api={httpStatus:response.status,...contract};
+  const regimeDates=[...new Set((body.marketRegime?.points??[]).map(p=>p.date))].sort();
+  const overallDates=[...new Set((body.overall?.trend??[]).map(p=>String(p.date??p.label??'').slice(0,10)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
+  const regimeSet=new Set(regimeDates);
+  result.api={httpStatus:response.status,...contract,historyDates:{regimeDates,overallDates,missingRegimeDates:overallDates.filter(d=>!regimeSet.has(d))}};
+  console.log('MARKET_REGIME_HISTORY_DATES '+JSON.stringify(result.api.historyDates));
   assert.equal(response.status,200,'Production market-score API HTTP 200');
   assert.equal(contract.ok,true,'Production market-score contract: '+contract.errors.join(','));
 
@@ -86,7 +90,7 @@ export async function run(){
     await gauge.waitFor({state:'visible',timeout:30000});
     const label=REGIME_LABELS[dashboardBody.marketRegime.current.displayState-1]+
      (dashboardBody.marketRegime.current.provisional?' (잠정)':'');
-    const stateLabel=gauge.locator('svg text').first();
+    const stateLabel=gauge.locator('.zg-composite-gauge-regime, svg text').first();
     await stateLabel.waitFor({state:'visible',timeout:30000});
     assert.equal((await stateLabel.textContent())?.trim(),label,'Production gauge displays API market regime');
     assert.equal(await gauge.locator('svg path[stroke-width="4"]').count(),16,'all 16 regime segments render');
@@ -109,7 +113,8 @@ export async function run(){
     const metrics=await page.evaluate(()=>{
      const gauge=document.querySelector('.zg-composite-gauge');
      const svg=gauge?.querySelector('svg');
-     const label=svg?.querySelector('text');
+     const label=gauge?.querySelector('.zg-composite-gauge-regime')??svg?.querySelector('text');
+     const neutral=gauge?.querySelector('.zg-composite-gauge-status');
      const chart=document.querySelector('.zg-r55-summary-chart');
      const rect=node=>{
       const box=node.getBoundingClientRect();
@@ -121,12 +126,17 @@ export async function run(){
       gauge:gauge?rect(gauge):null,
       svg:svg?rect(svg):null,
       label:label?rect(label):null,
-      chart:chart?rect(chart):null
+      chart:chart?.querySelector('svg.recharts-surface')?rect(chart.querySelector('svg.recharts-surface')):null,
+      regimeFont:label?getComputedStyle(label).fontSize:null,
+      neutralFont:neutral?getComputedStyle(neutral).fontSize:null,
+      refined:label?.classList.contains('zg-composite-gauge-regime')??false
      };
     });
     assert.equal(metrics.viewportWidth,viewport.width,'tested viewport width');
     assert(metrics.documentWidth<=viewport.width+2,viewport.width+'px viewport has no horizontal overflow');
     assert(metrics.gauge&&metrics.svg&&metrics.label&&metrics.chart,'gauge and chart have layout boxes');
+    assert(metrics.chart.width>0&&metrics.chart.height>0,'chart has nonzero dimensions');
+    if(metrics.refined)assert.equal(metrics.regimeFont,metrics.neutralFont,'regime and neutral typography match');
     assert(metrics.label.width>0&&metrics.label.height>0,viewport.width+'px regime label is visible');
     assert(metrics.label.left>=metrics.svg.left-1&&metrics.label.right<=metrics.svg.right+1,
      viewport.width+'px regime label fits within gauge SVG');
