@@ -246,3 +246,7 @@
 ### 2026-12-22 — #8330 post-failure operating diagnosis
 - Run 51085876279 JSON/TXT verified, request 25350000-2535-4e7c-9a51-202612220003. Observed 14:45:06Z: receiver 6478d1de integrity VERIFIED, Controller 231819a, lock false, recovery false, six runners online, HEALTHY. Operational writes/retries zero.
 - ORPHAN_EXECUTION_LEDGER persists: four identical hashes to #8317. No direct #8327 exception evidence returned. No duplicate B submitted. M2/M3 IN_PROGRESS, 15%. Next: shared maintenance settlement and targeted validation error evidence, not another general inventory.
+
+### 2026-12-22 — execution-source provenance correction
+- #8324 merge lacks selective pin (404); #8325 merge contains it. Installed receiver 6478d1de verifyControllerExecutionSource reads pin at approval PR merge SHA; validateControllerSelectivePin requires matching approvalRef. Corrected both references to #8331, CI 4/4 PASS, merged 20728420ab8f2726c4bc1a1479e00ab0d57ecc6e. Both records verified at merge SHA; six payload hashes unchanged.
+- New raw manifest SHA256 3d33d8ddc57727c16ac02b076b183e893bf93f400edf65cdc1583f80f3db8040. B #8333 submitted with required labels; receipt pending. Owner directed #8309 settlement not to be a prerequisite. M2/M3 remain IN_PROGRESS, 15%; next verify installation then live FSC probe and history.
