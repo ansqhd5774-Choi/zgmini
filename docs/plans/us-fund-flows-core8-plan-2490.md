@@ -239,3 +239,8 @@
 - #2490 §8 M3 기준으로 공통 고정 메뉴/채팅 버튼 및 별도 R54 Chromium 시험을 완료 차단 조건에서 제외한다.
 - 18fa225 Node CI 50926315760 원본 로그: R54 4-factor/CM-R1 allocation, source month, invalid/partial rejection, detail gating, calendar axis 및 fund-flow presentation 회귀 PASS. Core8 JSON/NDJSON PASS. Chromium 50926315794 7/7 PASS, 안내 팝업 제거 PNG 검수 완료.
 - M3 개발 및 격리 검증 완료(100%). 운영 readback은 M5. M2는 SEC Table 3.2 재사용 계약 기준으로 잔여 계산 연결을 확인하며 Table 3.1 실자료 확보를 독립 M2 gate로 추가하지 않는다. M4/M5 미완료, Draft 유지.
+
+### M2 완료 및 M4 착수
+- Head 4c7e94c CI 5/5 PASS: 50943020125, 50943020123, 50943020166, 50943020126, 50943020136. Node 원본 로그 157263541502 및 157263541642에서 신규 2건과 기존 수정 2건 PASS, 전체 3개 shard 실패 0.
+- C2/C3 두 기간 percentile 50:50 (원문 내부 배합 미지정에 따른 구현 선택), 최소 표본 유지. SEC Table 3.2 비율 폴백 단위 보존, Phase1 C4/C5 가중치 0. USD 실자료 미검증은 별도 제한으로 유지.
+- M2 개발/격리시험 완료. M4 Treasury TIC ZIP 및 스트레스 백테스트 착수. M5 운영 설치/검증 미완료, Draft 유지.
