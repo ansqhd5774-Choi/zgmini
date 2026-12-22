@@ -4,6 +4,7 @@ const FRED='https://api.stlouisfed.org/fred/series/observations';
 const NY='https://markets.newyorkfed.org';
 const OFR='https://data.financialresearch.gov/v1/series/timeseries';
 export const NEW_FRED_IDS=Object.freeze(['WRMFNS','DPSACBW027SBOG']);
+export const TIC_FRED_IDS=Object.freeze(['FORLTEQTYPOS99996','FORTREASPOS99990','FORTREASPOS99991']);
 export const OFR_IDS=Object.freeze(['REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P']);
 export function assertCore8Url(value){
  const u=new URL(value);
@@ -13,7 +14,7 @@ export function assertCore8Url(value){
  }else if(u.hostname==='markets.newyorkfed.org'){
   if(!/^\/api\/(rates\/secured\/sofr|rp\/repo\/all\/results)\/last\/[1-9]\d{0,3}\.json$/.test(u.pathname)||u.search)throw Error('CORE8_NYFED_PATH_DENIED');
  }else if(u.hostname==='api.stlouisfed.org'){
-  if(u.pathname!=='/fred/series/observations'||!NEW_FRED_IDS.includes(u.searchParams.get('series_id')))throw Error('CORE8_FRED_PATH_DENIED');
+  if(u.pathname!=='/fred/series/observations'||![...NEW_FRED_IDS,...TIC_FRED_IDS].includes(u.searchParams.get('series_id')))throw Error('CORE8_FRED_PATH_DENIED');
  }else if(u.hostname==='www.sec.gov'||u.hostname==='sec.gov'){
   if(u.pathname!=='/data-research/statistics-data-visualizations/registered-fund-statistics/registered-funds-flows'&&!/^\/files\/\d{4}-\d{2}\/Flows_\d{2}-\d{2}-\d{4}\.json$/.test(u.pathname)||u.search||u.hash)throw Error('CORE8_SEC_PATH_DENIED');
  }else throw Error('CORE8_URL_DENIED');
@@ -97,4 +98,20 @@ export async function collectCore8SecUsd({store,quotaFetch,sourceUrl,env,now=Dat
  if(prior?.body?.rows?.at(-1)?.observationDate>rows.at(-1).observationDate)throw Error('CORE8_SEC_HISTORY_REGRESSION');
  await store.writeInput(CORE8_SEC_USD_BATCH,{method:'FUND_FLOW_CORE8_R1',unit:'USD_B',sourceUrl:url,releaseDate,rows},now);
  return {status:'STORED'};
+}
+
+// Separate monthly lane; never changes the weekly batch or its refresh clock.
+export async function collectCore8Tic({store,quotaFetch,fredApiKey,now=Date.now()}={}){
+ if(!fredApiKey)return {status:'SKIPPED_FRED_KEY_MISSING'};
+ const {saveCore8Tic,CORE8_TIC_BATCH}=await import('./fund-flow-core8-tic-storage.mjs');
+ const prior=await store.readInput(CORE8_TIC_BATCH);
+ if(prior&&now>=prior.storedAt&&now-prior.storedAt<7*86400000)return {status:'SKIPPED_RECENT_BATCH'};
+ const payloads={};
+ for(const id of TIC_FRED_IDS){
+  const url=assertCore8Url(FRED+'?'+new URLSearchParams({series_id:id,api_key:fredApiKey,file_type:'json'}));
+  const response=await quotaFetch(url,{redirect:'error',signal:AbortSignal.timeout(20000)});
+  if(!response.ok)throw Error('CORE8_PROVIDER_HTTP_'+response.status);
+  payloads[id]=await response.json();
+ }
+ return saveCore8Tic(store,payloads,now);
 }
