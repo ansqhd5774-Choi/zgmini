@@ -37,6 +37,15 @@ export async function run(){
   const overallDates=[...new Set((body.overall?.trend??[]).map(p=>String(p.date??p.label??'').slice(0,10)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
   const regimeSet=new Set(regimeDates);
   result.api={httpStatus:response.status,...contract,historyDates:{regimeDates,overallDates,missingRegimeDates:overallDates.filter(d=>!regimeSet.has(d))}};
+  const domainIds=['rates','credit','liquidity','fundFlows','breadth','dollarFx','inflation','employment','growth','consumption','earnings','commodities'];
+  const domainDates=Object.fromEntries(domainIds.map(id=>{
+   const domain=(body.domains??[]).find(d=>d.id===id);
+   const dates=[...new Set((domain?.trend??[]).filter(p=>Number.isFinite(p.score??p.value)).map(p=>String(p.date??p.label??'').slice(0,10)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
+   return [id,dates];
+  }));
+  const sets=domainIds.map(id=>new Set(domainDates[id]));
+  result.api.domainHistory={coverage:Object.fromEntries(domainIds.map(id=>[id,{count:domainDates[id].length,first:domainDates[id][0]??null,last:domainDates[id].at(-1)??null}])),commonDates:overallDates.filter(d=>sets.every(set=>set.has(d))),missingByDate:Object.fromEntries(result.api.historyDates.missingRegimeDates.map(d=>[d,domainIds.filter((id,i)=>!sets[i].has(d))]))};
+  console.log('MARKET_REGIME_DOMAIN_COVERAGE '+JSON.stringify(result.api.domainHistory));
   console.log('MARKET_REGIME_HISTORY_DATES '+JSON.stringify(result.api.historyDates));
   assert.equal(response.status,200,'Production market-score API HTTP 200');
   assert.equal(contract.ok,true,'Production market-score contract: '+contract.errors.join(','));
