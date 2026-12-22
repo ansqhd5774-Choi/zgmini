@@ -41,3 +41,35 @@ test('calendar gap resets run and requires full window',()=>{
  const p=series();for(let i=4;i<p.length;i++)p[i].date=new Date(Date.UTC(2026,0,i+2)).toISOString().slice(0,10);
  assert.deepEqual(evaluateRegimeSeries(p,{lag:1}).points.map(x=>x.run),[1,2,1,2]);
 });
+
+import {stabilizeRegimeSignals,evaluateStableRegimeSeries} from '../lib/market-score/market-regime-2525-candidate.mjs';
+const signals=(states)=>states.map((state,i)=>state===null?null:{date:new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10),lineage:'a',enter:state,retain:state});
+for(const n of [2,3])test('confirmation '+n+' consecutive days',()=>{
+ const r=stabilizeRegimeSignals(signals([8,8,8,10,10,10]),{confirmationDays:n});
+ assert.equal(r.points[n-1].state,8);
+ assert.equal(r.points[3+n-1].state,10);
+ assert.equal(r.points[3+n-1].delay,n-1);
+ assert.equal(r.transitions,1);
+});
+test('single day reversal does not confirm',()=>{
+ assert.deepEqual(stabilizeRegimeSignals(signals([8,8,10,8])).points.map(p=>p.state),[null,8,8,8]);
+});
+test('weaker retention threshold holds confirmed state',()=>{
+ const s=signals([8,8,10,10]);s[2].retain=8;s[3].retain=8;
+ assert.equal(stabilizeRegimeSignals(s).points.at(-1).state,8);
+});
+test('missing clears pending and confirmed state',()=>{
+ assert.deepEqual(stabilizeRegimeSignals(signals([8,8,10,null,10,10])).points.map(p=>p.state),[null,8,8,null,10]);
+});
+test('lineage and calendar discontinuity reset',()=>{
+ const s=signals([8,8,10,10,10]);s[3].lineage='b';s[4].lineage='b';
+ assert.deepEqual(stabilizeRegimeSignals(s).points.map(p=>p.state),[null,8,8,null,10]);
+ const g=signals([8,8,10,10]);g[3].date='2026-01-06';
+ assert.equal(stabilizeRegimeSignals(g).points.at(-1).state,null);
+});
+test('stable evaluator rejects invalid parameters and missing scores',()=>{
+ assert.throws(()=>evaluateStableRegimeSeries(series(),{entryThreshold:.5,exitThreshold:1}),RangeError);
+ const p=series();p[4].scores=null;
+ const r=evaluateStableRegimeSeries(p,{lag:1});
+ assert.deepEqual(r.points.map(x=>x.state),[null,8,null]);
+});
