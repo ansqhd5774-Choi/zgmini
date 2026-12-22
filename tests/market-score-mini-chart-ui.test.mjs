@@ -31,7 +31,7 @@ test("market charts span their actual observations while summary periods retain 
   assert.match(charts,/const start=end-Math\.max\(1,periodDays\)\*86400000/);
   assert.match(charts,/<XAxis dataKey="ts" type="number" domain=\{\[scaled\.start,scaled\.end\]\}/);
   assert.match(charts,/miniTrendGeometry\(data,periodDays,missingDates\)/);
-  assert.match(src,/SummaryTrend data=\{overallTrend\}[^\n]*periodDays=\{periodDays\}/);
+  assert.match(src,/SummaryTrend regimePoints=\{[^}]+\} data=\{overallTrend\}[^\n]*periodDays=\{periodDays\}/);
   assert.match(src,/const domainChartDays=periodDays/);
   assert.match(src,/CardTrend data=\{trend\}[^\n]*periodDays=\{domainChartDays\}/);
  assert.match(src,/inflationDisplay\?\.reconstructed\?inflationDisplay\.points:domain\?\.trend/);
@@ -45,7 +45,7 @@ test("domain mini charts keep the fixed 0-100 score scale while time spacing is 
   assert.match(card,/\[0,50,100\]\.map/,'12 domain charts retain only 0, 50 and 100 guides');
   assert.match(card,/viewBox="0 0 220 60"/);
   assert.doesNotMatch(card,/\[0,25,50,75,100\]/,'no 25 or 75 guide lines in compact domain charts');
-  assert.match(summarySource,/rotationBands\(data\.map/);
+  assert.match(summarySource,/regimeChartRows\(scaled\.points/);
   assert.match(summarySource,/y=\{b.mean\}/);
   const chart=miniTrendGeometry([{label:'2026-01-01',value:0},{label:'2026-01-03',value:100}],2);
   assert.equal(chart.path,'M6.000,57.000L214.000,3.000');
@@ -93,7 +93,7 @@ test("composite uses sentiment area styling without the removed captions",()=>{
   assert.match(summary,/<Area type="linear" dataKey="value" stroke=\{color\} fill="none" strokeWidth=\{2\.1\} dot=\{false\} activeDot=\{false\}/);
   assert.match(summary,/connecting known points does not assert equal model versions/);
   assert.doesNotMatch(summary,/<Area type="linear" dataKey="(?:reconstructedValue|calculatedValue)"/);
-  assert.equal((summary.match(/<Area type="linear"/g)??[]).length,1);
+  assert.equal((summary.match(/<Area type="linear" dataKey="value"/g)??[]).length,1);
   assert.match(summary,/<linearGradient/);
   assert.doesNotMatch(src,/className="zg-r55-main-period"|<span>종합 점수<\/span>|<span>\/ 100<\/span>/);
   assert.match(src,/ArrowUpRight size=\{18\}/);
