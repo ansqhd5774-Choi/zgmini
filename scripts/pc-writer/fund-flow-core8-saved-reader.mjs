@@ -1,10 +1,13 @@
+import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {gunzipSync} from 'node:zlib';
 import {readValidatedInput,VALIDATED_INPUT_KEYS} from '../../worker/market-input-validation.mjs';
 const keys=new Set(['macro','fundFlowCore8','fundFlows','fundFlowCore8SecUsd','fundFlowCore8Tic','fundFlowCore8Funding']);
 const decode=text=>JSON.parse(text.startsWith('gzip:')?gunzipSync(Buffer.from(text.slice(5),'base64'),{maxOutputLength:32000000}).toString('utf8'):text);
 export function openCore8SavedReader(file){
- const sqlite=new DatabaseSync(file,{readOnly:true});
+ if(typeof file!=='string'||!path.isAbsolute(file)||file.includes('\0'))throw Error('SQLITE_READONLY_PATH_INVALID');
+ const sqlite=new DatabaseSync(file,{readOnly:true,timeout:4000});
+ try{sqlite.exec('PRAGMA query_only=ON');sqlite.exec('BEGIN');}catch(error){sqlite.close();throw error;}
  const db={prepare(sql){return {bind(...args){return {async all(){return {results:sqlite.prepare(sql).all(...args)};}};}};}};
  return {
   async readInput(key){
