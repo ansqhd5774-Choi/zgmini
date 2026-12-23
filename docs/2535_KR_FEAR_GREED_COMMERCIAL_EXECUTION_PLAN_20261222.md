@@ -346,3 +346,11 @@
 
 ### M7 implementation acceptance
 - Exact HEAD 2988792eb468cc571c3975641aa2db1778859280: CI 4/4 PASS, Node 51377353198 jobs 6/6; job 158737747300 confirms SQLite calculation/storage/API round trip and both publication fences PASS. API market projection connected; production authorization remains protected. Actual FSC KOSDAQ option category and operational data backtest remain unverified. M7 100%, cumulative 80%; M8 started.
+
+
+### 2026-12-24 M4 checkpoint
+- Official progress: 35%; M4 remains open pending exact-HEAD CI.
+- Main synchronization: `7de223a7cb1bb148b2715c6438fdd469eda29e71` (behind 0 at verification).
+- Native Core collection wiring and retired legacy lane guard: `09de87529e5470d48784950958b09903faddb7a3`.
+- Static isolation and US publication regression: `b14a21d66c5979bc2dc28a3ce5bf854fead8ec21`.
+- No operational installation, schema changes, or additional Controller probes. CI and runtime verification remain pending.
