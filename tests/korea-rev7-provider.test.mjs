@@ -23,6 +23,10 @@ function fixtureFetch(calls) {
       {basDt:date,idxNm:'국고채프라임지수',totBnfIdxClpr:'200'},
     ]));
     if(u.pathname.endsWith('/getDerivationProductMarketIndex_V3')) return response(rows([{basDt:date,idxNm:'코스피 200 변동성지수',clpr:'22.5'}]));
+    if(u.pathname.endsWith('/getOptionsPriceInfo_V3')&&u.searchParams.get('prdCtg')==='파생 옵션 코스닥150')return response(rows([
+      {basDt:date,prdCtg:'파생 옵션 코스닥150',itmsNm:'코스닥150 P 202609 1200',isinCd:'KP',trqu:'20'},
+      {basDt:date,prdCtg:'파생 옵션 코스닥150',itmsNm:'코스닥150 C 202609 1200',isinCd:'KC',trqu:'40'},
+    ]));
     if(u.pathname.endsWith('/getOptionsPriceInfo_V3')) return response(rows([
       {basDt:date,prdCtg:'파생 옵션 코스피200',itmsNm:'코스피200 C 202609 300',isinCd:'C1',trqu:'100'},
       {basDt:date,prdCtg:'파생 옵션 코스피200',itmsNm:'코스피200 P 202609 300',isinCd:'P1',trqu:'75'},
@@ -39,7 +43,8 @@ test('exact FSC/BOK primary series and standard KOSPI200 option are selected',as
   const calls=[];
   const out=await fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:fixtureFetch(calls)});
   assert.equal(out.status,'SUCCESS');
-  assert.equal(out.fscRequestCount,5);
+  assert.equal(out.fscRequestCount,6);
+  assert.equal(out.marketInputs.KOSDAQ.putCallRatio,.5);
   assert.equal(out.bokRequestCount,2);
   assert.equal(out.rows.length,501);
   assert.equal(out.series.kospiClose,3000);
