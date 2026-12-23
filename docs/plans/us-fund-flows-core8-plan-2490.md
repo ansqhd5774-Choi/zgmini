@@ -350,3 +350,9 @@
 - Official result: BLOCKED / UPDATE_EXECUTION_SPEC_INVALID; LAST_PASS NONE. Target 7bd5fd6867d6394395e4f9a25e1d28bf0817d1bf. Actual installed SHA and protected state unverified by receipt.
 - M4 remains open; overall 66.7%. No repeat execution or publication. Diagnose installed maintenance contract before new approval.
 - Evidence: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8375#issuecomment-7982997943
+
+
+### 2026-12-23 — Core8 Bundle registration and regular PC Job
+- #8383 official JSON: SUCCEEDED / BUNDLE_REGISTERED / HOST_CAS_READBACK / FIRST_FAIL NONE; installed Controller `7bd5fd6867d6394395e4f9a25e1d28bf0817d1bf`.
+- Approved source `d545a9c6ee4f29d93059d8ac0a372c7b2acd2d3f`; approved source manifest SHA256 `ecd7c32c0df685a88b56f46f582a3a9b404ddd25e556a8c78cbc668709596910`. Receipt does not separately expose source digest or protected-state/workflow attestation.
+- Regular pc-job #8385 submitted (request `24900000-2490-4e7c-9a51-202612230005`); actual collection and backtest evidence pending. M4 remains OPEN, overall 66.7%; R54 production independence not yet attested.
