@@ -41,3 +41,16 @@ export function inspectStoredMarketInputs(root){
  return {status:'READ',batchKey:row.batch_key,storedAt:row.stored_at,series:Object.fromEntries(ids.map(id=>[id,stats(b.series?.[id])])),cmdi:{...stats(b.external?.cmdiRows,['hy','ig','total']),fieldNames:Object.keys(b.external?.cmdiRows?.[0]??{})},externalKeys:Object.keys(b.external??{})};
  }finally{db.close();}
 }
+
+import {validCreditInput} from '../../worker/credit-input-policy.mjs';
+export function inspectCreditBatches(root){
+ const db=new DatabaseSync(path.join(root,'storage','core.sqlite'),{readOnly:true});
+ const times=['2026-12-23T14:08:13.513Z','2026-12-23T14:18:54.561Z','2026-12-23T14:37:13.527Z'];
+ const decode=s=>JSON.parse(s.startsWith('gzip:')?gunzipSync(Buffer.from(s.slice(5),'base64'),{maxOutputLength:32000000}).toString('utf8'):s);
+ const stats=(rows,fields)=>{rows=Array.isArray(rows)?rows:[];const dates=rows.map(r=>r.observationDate).filter(d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();return {count:rows.length,first:dates[0]??null,last:dates.at(-1)??null,valid:rows.filter(r=>fields.every(k=>Number.isFinite(r[k]))).length};};
+ try{
+ db.exec('PRAGMA query_only=ON');
+ const query=db.prepare('SELECT batch_key,body,stored_at FROM market_input_batches_v1 WHERE batch_key LIKE ? AND stored_at<=? ORDER BY stored_at DESC LIMIT 10');
+ return {runs:times.map(at=>{const now=Date.parse(at);const credit=query.all('credit:%',now).map(r=>{const b=decode(r.body),e=b.external??{};return {key:r.batch_key,storedAt:r.stored_at,ageHours:(now-r.stored_at)/3600000,within36h:now-r.stored_at<36*3600000,valid:validCreditInput(b),cmdi:stats(e.cmdiRows,['market','ig','hy']),dvp:stats(e.dvpRepoRows,['value']),triParty:stats(e.triPartyRepoRows,['value'])};});const m=query.get('macro:%',now);const b=m?decode(m.body):{};const stamp=b.seriesStoredAt?.WLCFLSCL??m?.stored_at??null;return {at,credit,selected:credit.find(x=>x.valid)??null,secondaryCredit:{...stats(b.series?.WLCFLSCL,['value']),storedAt:stamp,within36h:stamp!==null&&now>=stamp&&now-stamp<36*3600000}};})};
+ }finally{db.close();}
+}
