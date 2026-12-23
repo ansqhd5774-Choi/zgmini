@@ -7,7 +7,7 @@ export async function fetchFscRows(env,kind,filters,{fetchImpl=globalThis.fetch,
  for(let page=1;page<=maxPages;page++){
   const url=new URL('https://apis.data.go.kr/1160100/'+op.join('/'));
   url.search=new URLSearchParams({...filters,serviceKey:key,resultType:'json',pageNo:String(page),numOfRows:String(pageSize)});
-  let res;try{res=await fetchImpl(url,{signal:AbortSignal.timeout(30000),redirect:'error'})}catch{throw Error('FSC_NETWORK_ERROR')}
+  let res;try{res=await fetchImpl(url,{signal:AbortSignal.timeout(30000),redirect:'error'})}catch(e){if(e?.message==='FSC_REQUEST_BUDGET_EXHAUSTED')throw e;throw Error('FSC_NETWORK_ERROR')}
   if(!res.ok)throw Error('FSC_HTTP_'+res.status);
   let data;try{data=(await res.json()).response}catch{throw Error('FSC_JSON_ERROR')}
   if(String(data?.header?.resultCode)!=='00')throw Error('FSC_API_ERROR');
@@ -74,8 +74,19 @@ export async function probeEquities(env,date,options={}){
  if(!markets.KOSPI||!markets.KOSDAQ)throw Error('FSC_EQUITY_MARKET_MISSING');
  return {date,totalCount,requests,markets,other:totalCount-markets.KOSPI-markets.KOSDAQ,publicationAllowed:false};
 }
-export async function probeOptionContinuity(env,beginBasDt,endBasDt,{maxDates=20,fetchImpl=globalThis.fetch}={}){
- if(!/^\d{8}$/.test(beginBasDt)||!/^\d{8}$/.test(endBasDt)||beginBasDt>=endBasDt||!Number.isInteger(maxDates)||maxDates<1||maxDates>20)throw Error('FSC_CONTINUITY_RANGE');
+export function createFscRequestBudget(fetchImpl,maxRequests){
+ if(!Number.isSafeInteger(maxRequests)||maxRequests<1||maxRequests>2000)throw Error('FSC_REQUEST_BUDGET');
+ let attempted=0;
+ return {get attempted(){return attempted},fetch:async (...args)=>{
+  if(attempted>=maxRequests)throw Error('FSC_REQUEST_BUDGET_EXHAUSTED');
+  attempted++;
+  return fetchImpl(...args);
+ }};
+}
+export async function probeOptionContinuity(env,beginBasDt,endBasDt,{maxDates=20,maxRequests=100,fetchImpl=globalThis.fetch}={}){
+ const budget=createFscRequestBudget(fetchImpl,maxRequests);
+ fetchImpl=budget.fetch;
+ if(!/^\d{8}$/.test(beginBasDt)||!/^\d{8}$/.test(endBasDt)||beginBasDt>=endBasDt||!Number.isInteger(maxDates)||maxDates<1||maxDates>1030)throw Error('FSC_CONTINUITY_RANGE');
  const calendar=await fetchFscRows(env,'stock',{idxNm:'코스피',beginBasDt,endBasDt},{fetchImpl});
  const dates=calendar.rows.map(r=>{if(r.idxNm!=='코스피'||!/^\d{8}$/.test(r.basDt)||r.basDt<beginBasDt||r.basDt>=endBasDt)throw Error('FSC_CALENDAR_CONTRACT');return r.basDt;}).sort();
  if(!dates.length||dates.length>maxDates||new Set(dates).size!==dates.length)throw Error('FSC_CALENDAR_LIMIT');
