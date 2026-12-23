@@ -6,7 +6,11 @@ export const STRESS_WINDOWS=Object.freeze([
  ['QT_END','2025-12-01','2026-12-22']
 ].map(Object.freeze));
 export async function evaluateCore8Stress(store,{mode='phase1',holidays=[]}={}){
- const reader={readInput:key=>store.readInput(key)};
+ const cache=new Map();
+ const reader={readInput(key){
+  if(!cache.has(key))cache.set(key,Promise.resolve().then(()=>store.readInput(key)));
+  return cache.get(key);
+ }};
  const windows=[];
  for(const [id,start,end] of STRESS_WINDOWS){
   const evaluations=[];
