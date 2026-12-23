@@ -161,7 +161,7 @@ export async function run(){
     // Establish an uninspected baseline using a real pointer exit.
     await page.mouse.move(1,1);
     // Explicitly cross the chart boundary, including on touch-emulated contexts.
-    const boundary=await chart.boundingBox();
+    const boundary=await chart.locator('svg.recharts-surface').boundingBox();
     assert(boundary,'chart boundary available');
     await page.mouse.move(boundary.x+boundary.width/2,boundary.y+boundary.height/2);
     await page.mouse.move(1,1);
