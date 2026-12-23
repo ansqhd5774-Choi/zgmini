@@ -160,7 +160,17 @@ export async function run(){
     // Intro dismissal and scrolling may leave the emulated mouse over the plot.
     // Establish an uninspected baseline using a real pointer exit.
     await page.mouse.move(1,1);
-    await page.waitForFunction(expected=>document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label')===expected,currentLabel,{timeout:20000});
+    // Explicitly cross the chart boundary, including on touch-emulated contexts.
+    const boundary=await chart.boundingBox();
+    assert(boundary,'chart boundary available');
+    await page.mouse.move(boundary.x+boundary.width/2,boundary.y+boundary.height/2);
+    await page.mouse.move(1,1);
+    try{
+     await page.waitForFunction(expected=>document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label')===expected,currentLabel,{timeout:20000});
+    }catch(error){
+     console.log('LIVE_INSPECTION_BASELINE_FAILED',viewport.width,JSON.stringify({expected:currentLabel,actual:await scoreLabel.getAttribute('aria-label'),boundary,tooltip:await chart.locator('.cnn-history-tooltip').count()}));
+     throw error;
+    }
     console.log('LIVE_INSPECTION_START',viewport.width,currentLabel);
     const plot=chart.locator('svg.recharts-surface clipPath rect').first();
     const box=await plot.evaluate(e=>{const m=e.getScreenCTM();const x=Number(e.getAttribute('x')),y=Number(e.getAttribute('y'));const a=new DOMPoint(x,y).matrixTransform(m),b=new DOMPoint(x+Number(e.getAttribute('width')),y+Number(e.getAttribute('height'))).matrixTransform(m);return {x:a.x,y:a.y,width:b.x-a.x,height:b.y-a.y};});
