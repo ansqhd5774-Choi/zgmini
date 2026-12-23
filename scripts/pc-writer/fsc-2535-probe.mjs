@@ -26,7 +26,7 @@ export function summarizeOptions(rows,date){
  for(const r of rows){
   if(r.basDt!==date)throw Error('FSC_DATE_MISMATCH');
   if(r.prdCtg!=='파생 옵션 코스피200')continue;
-  const m=/^코스피200 ([CP]) \d{6} \d+(?:\.\d+)?$/.exec(r.itmsNm);
+  const m=/^코스피200\s+([CP])\s+\d{6}\s+(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.exec(r.itmsNm);
   if(!m){unknown.push(r.itmsNm);continue;}
   if(!r.isinCd||seen.has(r.isinCd))throw Error('FSC_DUPLICATE_OR_MISSING_ID');
   seen.add(r.isinCd);
