@@ -79,8 +79,9 @@ export async function runRev7Backfill({
     examined=0,skippedWeekends=0,noObservations=0,reusedDates=0,snapshotWritten=false;
   let failureCode=null,output=null;
   try {
-    await store.markBackfillStatus('RUNNING',null);
     let progress=await store.getBackfillProgress();
+    if(hourlyCollector&&typeof store.claimHourlyBackfill==='function'&&!await store.claimHourlyBackfill())return output={status:'HOURLY_WAIT',providerRequests:0,leaseReleased:false};
+    await store.markBackfillStatus('RUNNING',null);
     let date=progress?.oldestProcessedDate
       ? previousRev7Candidate(progress.oldestProcessedDate)
       : anchor;
@@ -93,7 +94,7 @@ export async function runRev7Backfill({
       let existing=await store.getDate(date);
       if(existing) {
         reusedDates++;
-        if(existing.status==='SUCCESS') additional++;
+        // Existing dates are already counted in the durable checkpoint.
         date=previousRev7Candidate(date);
         continue;
       }
@@ -107,7 +108,7 @@ export async function runRev7Backfill({
         await store.markBackfillStatus('ERROR',failureCode);
         return output={
           researchOnly:true,productionEligible:false,status:'ERROR',failureCode,
-          providerRequests,krxRequests,bokRequests,additionalSuccessfulDates:additional,
+          providerRequests:Math.max(providerRequests,attempted),krxRequests,bokRequests,additionalSuccessfulDates:additional,
           rowsStored,snapshotWritten,examined,skippedWeekends,noObservationDates:noObservations,reusedDates,
           progress:await store.getBackfillProgress(),leaseReleased:false,
         };
