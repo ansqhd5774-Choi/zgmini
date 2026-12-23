@@ -53,3 +53,33 @@ test('stress snapshot matches uncached scores and reads each key once',async()=>
  assert.ok([...counts.values()].every(n=>n===1));
  console.log(JSON.stringify({evaluations,sourceReads:Object.fromEntries(counts),cachedMs,referenceMs:performance.now()-referenceStart}));
 });
+
+test('nonempty SQLite snapshot matches uncached weekly evaluation',async()=>{
+ const {evaluateCore8Stress}=await import('../scripts/pc-writer/fund-flow-core8-backtest.mjs');
+ const {readSavedCore8Score}=await import('../scripts/pc-writer/fund-flow-core8-funding-storage.mjs');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'core8-stress-'));
+ const file=path.join(dir,'input.sqlite');
+ try{
+  const db=new DatabaseSync(file);
+  db.exec('CREATE TABLE market_input_batches_v1(batch_key TEXT PRIMARY KEY,body TEXT,stored_at INTEGER)');
+  const rows=Array.from({length:400},(_,i)=>({observationDate:new Date(Date.UTC(2019,0,2+i*7)).toISOString().slice(0,10),value:100+i+Math.sin(i)*10}));
+  const body={method:'FUND_FLOW_CORE8_R1',series:{WRMFNS:rows,DPSACBW027SBOG:rows}};
+  db.prepare('INSERT INTO market_input_batches_v1 VALUES(?,?,?)').run('fundFlowCore8:2026-12-22','gzip:'+gzipSync(JSON.stringify(body)).toString('base64'),1);
+  db.close();
+  const before=fs.readFileSync(file);
+  const reader=openCore8SavedReader(file);
+  try{
+   assert.deepEqual((await reader.readInput('fundFlowCore8')).body,body);
+   const metrics={};
+   const actual=await evaluateCore8Stress(reader,{metrics});
+   assert.equal(metrics.reads,6);
+   assert.ok(metrics.readMs>=0&&metrics.calculationMs>=0);
+   for(const w of actual.windows)for(const e of w.evaluations){
+    assert.deepEqual(e,{asOf:e.asOf,...await readSavedCore8Score(reader,{asOf:e.asOf,mode:'phase1',holidays:[]})});
+   }
+   assert.ok(actual.windows.some(w=>w.evaluations.some(e=>Object.values(e.rows).some(row=>row.raw_value!=null))));
+   console.log(JSON.stringify(metrics));
+  }finally{reader.close();}
+  assert.deepEqual(fs.readFileSync(file),before);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
