@@ -16,7 +16,7 @@ export async function inspectCore8Coverage(file){
    batches[key]={present:!!batch,storedAt:batch?.storedAt??null,series};
   }
   const reports={};
-  for(const mode of ['phase1','core8']){
+  for(const mode of ['phase1','core']){
    const result=await evaluateCore8Stress(reader,{mode});
    reports[mode]=result.windows.map(w=>({id:w.id,evaluations:w.evaluations.length,validScores:w.evaluations.filter(e=>Number.isFinite(e.score)).length,components:Object.fromEntries(Object.keys(w.evaluations[0].rows).map(id=>[id,{rawCount:w.evaluations.filter(e=>e.rows[id].raw_value!=null).length,scoreCount:w.evaluations.filter(e=>Number.isFinite(e.rows[id].score)).length,weightedCount:w.evaluations.filter(e=>e.rows[id].weight_effective>0).length}]))}));
   }
