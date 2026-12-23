@@ -276,3 +276,10 @@
 - M2/M3 remain IN_PROGRESS; overall 15%. M4 not started. Completion requires original evidence, exact index names, options coverage and historical validation.
 
 - #8351 run 51260521175: FAIL FSC_DELIVERY_PENDING; second run 51260521807 reused=true. Installed SHA 7c4fc35155df6772a6c24e9fd34fc47ec55a4221 verified. Local ledger and expected SHA validation precede transport in installed code; failure is in gh invocation/JSON transport, exact cause not exposed. No provider calls, operational writes or D1 writes. Do not repeat unchanged request. M2/M3 remain IN_PROGRESS, overall 15%. Next: reuse approved parent-only authenticated private delivery route; verify original remote bytes before historical validation.
+
+
+### 2026-12-23 — FSC parent delivery approval
+- #8356 merged `624ccab85eace95777a47393389f152e822dadb1`; CI 7/7, preflight 9/9, overlay 26/26.
+- Atomic target `26c1332060e8a19ddcf76ce490870aa93b31141c`, direct parent `7c4fc35155df6772a6c24e9fd34fc47ec55a4221`.
+- Manifest raw SHA256 `fd94a4f913514de099e2ac6098bfd3ceb5f33e96a74632fe4e08f3d6fcae4bc4`.
+- B installation request #8359 submitted; receipt pending. Original FSC recovery and live validation pending. M2/M3 IN_PROGRESS; overall 15% unchanged.
