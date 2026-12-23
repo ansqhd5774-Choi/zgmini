@@ -30,3 +30,9 @@ test("collect-local explicit-job CLI remains syntactically valid",()=>{
   const target=path.resolve(here,"../scripts/pc-writer/collect-local.mjs");
   assert.doesNotThrow(()=>execFileSync(process.execPath,["--check",target],{stdio:"pipe"}));
 });
+
+ test('SEC collection forwards provider unit without inventing missing metadata',()=>{
+ const src=fs.readFileSync(new URL('../worker/diagnostic-v1-canary.mjs',import.meta.url),'utf8');
+ const block=src.match(/secFundFlows: \{([\s\S]*?)\n\s*\},/)?.[1]??'';
+ assert.match(block,/unit: fundFlows\?\.unit \?\? null/);
+ });
