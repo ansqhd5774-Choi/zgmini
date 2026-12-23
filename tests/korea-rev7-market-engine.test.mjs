@@ -29,3 +29,12 @@ test('RV20 uses twenty trailing returns and preserves missing prices',()=>{
  assert.equal(realizedVolatility20(series)[20],rv[20]);
  assert.equal(realizedVolatility20(series)[21],null);
 });
+
+test('both markets retain seven equal weights and RV20 sample annualization',()=>{
+ const markets=calculateRev7Markets(fixtures());
+ for(const market of Object.values(markets)){assert.equal(Object.keys(market.weights).length,7);for(const weight of Object.values(market.weights))assert.equal(weight,1/7);}
+ const series=Array.from({length:21},(_,i)=>({kospiClose:100*Math.exp(i%2?0.01:0)}));
+ const expected=Math.sqrt(20*0.01**2/19*252);
+ assert.ok(Math.abs(realizedVolatility20(series)[20]-expected)<1e-12);
+ series[10].kospiClose=0;assert.equal(realizedVolatility20(series)[20],null);
+});
