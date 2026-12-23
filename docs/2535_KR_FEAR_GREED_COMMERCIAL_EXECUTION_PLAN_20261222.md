@@ -267,3 +267,10 @@
 ### 2026-12-23 — FSC live probe execution PASS
 - #8340 run 51248563117 seat 6 official JSON independently read: PASS, ALLOWLISTED_OPERATION_COMPLETED, actual Controller be65b0ea, 1.685s, operationalWrites=0, d1Writes=0. Stock 172, bond 3, derivative 328, options 4178. Public projection removes index names/values; protectedFieldCount=4403. Outer providerCalls=0 is not HTTP request accounting. Raw HTTP payload not recovered.
 - Options putCount=0, callCount=0, ratio=null, unknown=[]; source summarizeOptions skips rows unless prdCtg exactly matches the literal. Actual category field/value not established. History coverage=[]; no 1030-day evidence or measured quota. M2/M3 IN_PROGRESS, 15%; M4 not started. Next: approved private evidence retrieval or bounded field projection; verify category and names before history and collector replacement.
+
+
+### 2026-12-23 — FSC recovery installation and execution
+- Controller approval PR #8348 merged at `9ba158d00f4a6ecfa071710395ab526e54a4259c`; CI 7/7, candidate tests 21/21 PASS.
+- [#8349](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8349): official JSON verified SUCCEEDED; target and actual `7c4fc35155df6772a6c24e9fd34fc47ec55a4221`, protectedStateUnchanged=true, workflowEnabled=true, recoverySha=null.
+- [#8351](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8351): ordinary pc-job submitted for fixed FSC ledger recovery; execution and original hash verification pending. No repeat installation or FSC provider call requested.
+- M2/M3 remain IN_PROGRESS; overall 15%. M4 not started. Completion requires original evidence, exact index names, options coverage and historical validation.
