@@ -38,3 +38,6 @@ test('option continuity complete',async()=>{
  const x=await probeOptionContinuity(env,'20260806','20260808',{fetchImpl:async u=>u.pathname.includes('getStockMarketIndex')?reply(1,2,calendar):reply(1,2,[row('P','p','1'),row('C','c','2')].map(r=>({...r,basDt:u.searchParams.get('basDt')})))});
  assert.equal(x.observed,2);assert.deepEqual(x.missing,[]);
 });
+
+test('option continuity cumulative budget blocks extra HTTP request',async()=>{let calls=0;await assert.rejects(probeOptionContinuity(env,'20260806','20260808',{maxRequests:2,fetchImpl:async u=>{calls++;return u.pathname.includes('getStockMarketIndex')?reply(1,2,calendar):reply(1,0,[])}}),/FSC_REQUEST_BUDGET_EXHAUSTED/);assert.equal(calls,2)});
+test('option continuity rejects excessive budget before network',async()=>{let calls=0;await assert.rejects(probeOptionContinuity(env,'20260806','20260808',{maxRequests:2001,fetchImpl:async()=>{calls++}}),/FSC_REQUEST_BUDGET/);assert.equal(calls,0)});
