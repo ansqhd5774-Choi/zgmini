@@ -344,3 +344,9 @@
 - Writer fail-closed publication guard connected in 3920dfc7af2b6014d39cb9c42abbc08f5c5ef598; CI 5/5 PASS (Node run 51089200346). R54 independence test PASS on preceding commit, job 157744885693.
 - #8074 observed 2026-12-23T04:30:17.176Z: VALID 31/31, installed Controller be65b0ea2b102f481e461356ba400a07a1483bd4, integrity 156/156, no active install/recovery. Installed config/operations.json did not list core8-2490-isolated-probe. Source bundle B approval contract verified; approval manifest, registration request and receipt remain outstanding. Common Controller installation is outside this workstream.
 - M4 remains open, M5 pending, overall 4/6 (66.7%). No new live collection or real-data backtest evidence. Next: B approval and registration, request dedicated Operation deployment through existing maintenance owner, collect actual inputs, run four stress windows and reconcile evidence before M4 completion.
+
+
+### 2026-12-23 — #8375 installation blocked
+- Official result: BLOCKED / UPDATE_EXECUTION_SPEC_INVALID; LAST_PASS NONE. Target 7bd5fd6867d6394395e4f9a25e1d28bf0817d1bf. Actual installed SHA and protected state unverified by receipt.
+- M4 remains open; overall 66.7%. No repeat execution or publication. Diagnose installed maintenance contract before new approval.
+- Evidence: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8375#issuecomment-7982997943
