@@ -25,3 +25,16 @@ export function inspectCoreCoverage(base,fromDay,toDay){
  return {tables,gaps,trends,snapshotCount:rows.length,operationalWrites:0,providerCalls:0};
  }finally{db.close();}
 }
+
+export function inspectAdditionalDomainHistory(base,fromDay,toDay){
+ const db=new DatabaseSync(path.join(base,'storage','core.sqlite'),{readOnly:true});
+ try{
+ const liquidity=db.prepare('SELECT methodology_version,COUNT(*) AS count,MIN(as_of_date) AS first,MAX(as_of_date) AS last FROM market_liquidity_active_history_v1 GROUP BY methodology_version').all();
+ const candidates=db.prepare('SELECT revision,candidate_id,COUNT(*) AS count,MIN(score_date) AS first,MAX(score_date) AS last FROM c1_r3_candidate_scores_v1 GROUP BY revision,candidate_id').all();
+ const datasets=db.prepare('SELECT provider,dataset,COUNT(*) AS count,MIN(first_observation_date) AS first,MAX(last_observation_date) AS last,SUM(row_count) AS rows FROM api_history_chunks_v1 GROUP BY provider,dataset').all();
+ const rows=db.prepare("SELECT snapshot_key,body FROM market_public_snapshots_v1 WHERE snapshot_key BETWEEN ? AND ? ORDER BY snapshot_key").all(fromDay,toDay);
+ const domains={};
+ for(const row of rows){const b=JSON.parse(row.body);for(const d of b.domains??[]){if(!d.id)continue;const m=domains[d.id]??={};for(const p of d.trend??[]){const date=p.label??p.date;if(typeof date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||date>row.snapshot_key||!Number.isFinite(p.value)||p.value<0||p.value>100)continue; m[date]={value:p.value,snapshotDate:row.snapshot_key};}}}
+ return {liquidity,candidates,datasets,domains,operationalWrites:0,providerCalls:0};
+ }finally{db.close();}
+}
