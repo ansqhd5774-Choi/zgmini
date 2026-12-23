@@ -54,3 +54,8 @@ export function inspectCreditBatches(root){
  return {runs:times.map(at=>{const now=Date.parse(at);const credit=query.all('credit:%',now).map(r=>{const b=decode(r.body),e=b.external??{};return {key:r.batch_key,storedAt:r.stored_at,ageHours:(now-r.stored_at)/3600000,within36h:now-r.stored_at<36*3600000,valid:validCreditInput(b),cmdi:stats(e.cmdiRows,['market','ig','hy']),dvp:stats(e.dvpRepoRows,['value']),triParty:stats(e.triPartyRepoRows,['value'])};});const m=query.get('macro:%',now);const b=m?decode(m.body):{};const stamp=b.seriesStoredAt?.WLCFLSCL??m?.stored_at??null;return {at,credit,selected:credit.find(x=>x.valid)??null,secondaryCredit:{...stats(b.series?.WLCFLSCL,['value']),storedAt:stamp,within36h:stamp!==null&&now>=stamp&&now-stamp<36*3600000}};})};
  }finally{db.close();}
 }
+
+export function inspectCreditJob(root){
+ const db=new DatabaseSync(path.join(root,'storage','core.sqlite'),{readOnly:true});
+ try{db.exec('PRAGMA query_only=ON');const job=db.prepare("SELECT finished_at,status FROM market_collection_jobs_v1 WHERE job='credit'").get();const batches=db.prepare("SELECT batch_key,stored_at FROM market_input_batches_v1 WHERE batch_key LIKE 'credit:%' ORDER BY stored_at DESC LIMIT 3").all();return {job,batches,logs:inspectMarketInputs(root)};}finally{db.close();}
+}
