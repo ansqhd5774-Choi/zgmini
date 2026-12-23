@@ -30,7 +30,8 @@ test('composite gauge shares typography and chart inspection contract',()=>{
  const css=readFileSync(new URL('../app/responsive.css',import.meta.url),'utf8');
  assert.ok(ui.includes('const gaugeScore=inspectedScore??overallScore'));
  assert.ok(ui.includes('onInspectPoint={onInspectPoint}'));
- assert.ok(chart.includes('<ChartInspectionObserver date={point?.label??null} score={value}'));
- assert.ok(chart.includes('onMouseLeave={()=>onInspectPoint?.(null)}'));
+ assert.ok(chart.includes('setHoverPoint(point)'));
+ assert.ok(chart.includes('onInspectPoint?.({date:point.label,score:point.value})'));
+ assert.ok(chart.includes('onMouseLeave={()=>{setHoverPoint(null);onInspectPoint?.(null);}}'));
  assert.ok(css.includes('.zg-composite-gauge-status,.zg-composite-gauge-regime{'));
 });

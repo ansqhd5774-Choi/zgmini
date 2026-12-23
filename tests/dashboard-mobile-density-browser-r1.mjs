@@ -34,7 +34,7 @@ try {
     const url=new URL(route.request().url());
     const body=url.pathname==='/api/sector-rotation'?{status:'READY',version:'SECTOR-ROTATION-R2-ACTIVITY-7-85-15',history:activeRotationFixture}:url.pathname==='/api/sector-fear-greed'?{status:'READY',history:rotationFixture.map(p=>({date:p.date,communication:50}))}:url.pathname==='/api/market-score'?{
      status:'SUCCESS',asOfDate:'2026-11-23',updatedAt:'2026-11-23T00:37:20.887Z',
-     marketRegime:{status:'READY',current:{date:'2026-11-23',displayState:10,provisional:false},points:[21,22,23].map((d,i)=>({date:'2026-11-'+d,leading:30+i*5,lagging:65-i*5,q1:20+i,q3:75-i}))},
+     marketRegime:{status:'READY',current:{date:'2026-11-23',displayState:10,provisional:false},points:[21,22,23].map((d,i)=>({date:'2026-11-'+d,leading:30+i*5,lagging:65-i*5,q1:20+i,q3:75-i,displayState:[4,12,10][i],provisional:false,sourceMode:i===0?'REFERENCE_NOT_PIT':'ACTUAL'}))},
      overall:{status:'READY',score:input.at(-1).score,trend:[{label:'2026-11-21',value:35},{label:'2026-11-22',value:65},{label:'2026-11-23',value:45.137344974152676}]},
      domains:modules.map(id=>({id,status:'READY',score:50,trend:[]})),
      diagnostics8:{recessionDefense:{status:'READY',score:29},creditRiskDefense:{status:'READY',score:69},earningsRecessionDefense:{status:'READY',score:86},debtRiskSafety:{status:'READY',score:13}},
@@ -485,18 +485,20 @@ try {
     const cdp=await context.newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-3,y}]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
-    await page.waitForFunction(({current})=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')!==current,{current:currentLabel});
+    await page.waitForFunction(({current})=>{const label=document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label');return !!label&&label!==current;},{current:currentLabel});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await cdp.detach();
    }else{
-    await page.mouse.move(x,y);
-    await page.waitForFunction(({current})=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')!==current,{current:currentLabel});
+    await page.mouse.move(x,y,{steps:8});
+    await page.waitForFunction(({current})=>{const label=document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label');return !!label&&label!==current;},{current:currentLabel});
     const tooltip=chart.locator('.cnn-history-tooltip strong').first();
     const inspected=await tooltip.textContent();
     assert.equal(await scoreLabel.getAttribute('aria-label'),'종합 시장 점수 '+inspected+'점','gauge matches inspected tooltip');
     await page.mouse.move(1,1);
    }
    await page.waitForFunction(({current})=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')===current,{current:currentLabel});
+   assert.equal(await gauge.locator('.zg-composite-gauge-regime').textContent(),'회복 조짐','current regime restored after inspection');
+   assert.equal(await gauge.locator('svg circle[stroke-width="1.5"]').count(),1,'current outer marker restored');
    result.gaugeInspection=mobile?'touch':'mouse';
    console.log('COMPOSITE_GAUGE_INSPECTION',width,result.gaugeInspection,'PASS');
    await year.click();
