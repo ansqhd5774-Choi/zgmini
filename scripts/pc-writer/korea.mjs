@@ -26,3 +26,13 @@ export async function calculateKorea(client,db,directory){
  save(path.join(directory,'result.json'),result);
  return result;
 }
+
+export async function calculateKoreaFsc(store){
+ const before=await store.getBackfillProgress();
+ if(before.successfulTradingDates<1030)throw Error('KOREA_HISTORY_NOT_READY');
+ const result=calculateRev7(await store.getHistory(1030));
+ if(result.status!=='READY'||result.observationDate!==await store.getLatestCompleteDate()||!Number.isFinite(result.score))throw Error('KOREA_SCORE_NOT_READY');
+ const after=await store.getBackfillProgress();
+ if(before.successfulTradingDates!==after.successfulTradingDates||before.latestProcessedDate!==after.latestProcessedDate||before.oldestProcessedDate!==after.oldestProcessedDate)throw Error('KOREA_SOURCE_CHANGED');
+ return result;
+}
