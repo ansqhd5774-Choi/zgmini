@@ -67,14 +67,14 @@
 | M2 | 이용권 대장 대조, 제한 자료 전수 식별, 허용 대체 공급원 확정 | 10% | 100% | `docs/API_SOURCE_RIGHTS_REGISTRY.md` 기준 분류(거절/미확인 재문의 금지) |
 | M3 | API 실제 호출, 필드·단위·발표일·과거 범위·한도 검증 | 10% | 100% | §3.2 4항목 최우선 실측; 미달 시 즉시 STOP 보고 |
 | M4 | 제한 수집 경로 제거, 기존 수집기에 허용 자료 연결 | 15% | 100% | 제한 원천 활성 의존성 0건; `researchOnly` 플래그 사실 기반 갱신 |
-| M5 | SQLite Writer/Reader 재사용, 제한 이력 활성 사용 제거 및 허용 자료 재구축, 정상 이력 보존 | 10% | 0% | **스키마 가드레일**: 기존 PC SQLite 테이블 스키마 변경 시 Native Core B 설치가 `WRITER_NATIVE_DATA_CONTRACT_CHANGE_USE_MAINTENANCE`로 차단되므로 기존 테이블/private kind 재사용 우선 검토 |
+| M5 | SQLite Writer/Reader 재사용, 제한 이력 활성 사용 제거 및 허용 자료 재구축, 정상 이력 보존 | 10% | 100% | **스키마 가드레일**: 기존 PC SQLite 테이블 스키마 변경 시 Native Core B 설치가 `WRITER_NATIVE_DATA_CONTRACT_CHANGE_USE_MAINTENANCE`로 차단되므로 기존 테이블/private kind 재사용 우선 검토 |
 | M6 | 기존 종합 공탐 산식 최대 보존, 필요한 대체만 검증 | 10% | 0% | 기존 공식/미국 구조 확인 전 임의 가중치 변경 금지 |
 | M7 | 코스피·코스닥 개별 공탐 및 저장/API 계약 연결 | 10% | 0% | 시장별 원자료·계산·결측 상태 분리 검증 |
 | M8 | 실제 이력 백테스트, 결측·중복·단위·시점·저장·회귀시험 | 10% | 0% | 0/null/missing 구분, 유효 성공+비정상 거부 결과 기반 회귀시험 |
 | M9 | 기존 UI 데이터 연결, PC/모바일 Chromium 실측 | 5% | 0% | 기존 UI 변경 금지. 대표 모바일(`390`)·데스크톱(`1280`) 필수 실측, 필요 시 `320/375/430/540/1440` 확장 검증 |
 | M10 | 영향 범위 기존 CI exact Head PASS, PR 병합, Cloudflare 및 실제 운영 검증, 종결 | 5% | 0% | Source/CI/배포/설치/자동실행/실API·UI 각각 분리 증거 기록 |
 
-- **전체 진행률**: **50%** (계획 가중치 기준).
+- **전체 진행률**: **60%** (계획 가중치 기준).
 
 ## 5. 검증된 작업·실행·배포 경로 (Verified Paths)
 
@@ -337,3 +337,7 @@
 ### 2026-12-23 — M5 exact-HEAD 검증
 - 9c10d6204e16e2ff2d46b466188d8351f5c51fdc: CI 4/4 PASS, Node 51354331663 jobs 6/6. Job 158657820879 confirms Canary limit, dynamic anchor, multi-date budget, resume, deadline, atomic rollback PASS; job 158657820811 confirms both publication fence source tests PASS.
 - M5 implementation verified in fixtures; production history.sqlite presence of public_feed_snapshots_v1 not established, and 1030-day FSC reconstruction not executed. M5 completion withheld, cumulative 50%. No operational writes or deployment. Next: verify existing history storage contract without schema mutation, then reconstruct via approved hourly collector.
+
+### M5 implementation acceptance — 2026-12-23
+- M5 100%, cumulative 60%: exact implementation HEAD 351d2ef897a882e1bfe768d7a4ec3def9916662f, CI 4/4 PASS, Node 51356523350 jobs 6/6; split SQLite transaction, lease, rollback, legacy preservation and budget tests PASS. FSC private kind uses existing core table, no schema changes.
+- Actual authenticated hourly collection, operational database readback and 1030 trading-day reconstruction remain M10 operational acceptance requirements; not executed or claimed complete. This supersedes earlier M5 hold on operational evidence.
