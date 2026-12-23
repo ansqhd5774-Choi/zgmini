@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
+import {amplifyCompositeDisplayScore} from '../lib/market-score/composite-display-sensitivity-r1.mjs';
 import {inspectMarketScore,parseMarketScoreResponse,REGIME_LABELS} from '../lib/market-score/market-regime-2525-production-contract.mjs';
 
 export const base='https://zgmini.kr';
@@ -155,7 +156,8 @@ export async function run(){
     assert.equal(metrics.refined,true,'refined production gauge required');
     const summary=page.locator('.zg-r55-summary');
     const scoreLabel=summary.locator('.zg-r55-summary-top');
-    const currentLabel=await scoreLabel.getAttribute('aria-label');
+    const currentLabel='종합 시장 점수 '+amplifyCompositeDisplayScore(dashboardBody.overall.score).toFixed(1)+'점';
+    await page.waitForFunction(expected=>document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label')===expected,currentLabel);
     console.log('LIVE_INSPECTION_START',viewport.width,currentLabel);
     const plot=chart.locator('svg.recharts-surface clipPath rect').first();
     const box=await plot.evaluate(e=>{const m=e.getScreenCTM();const x=Number(e.getAttribute('x')),y=Number(e.getAttribute('y'));const a=new DOMPoint(x,y).matrixTransform(m),b=new DOMPoint(x+Number(e.getAttribute('width')),y+Number(e.getAttribute('height'))).matrixTransform(m);return {x:a.x,y:a.y,width:b.x-a.x,height:b.y-a.y};});
