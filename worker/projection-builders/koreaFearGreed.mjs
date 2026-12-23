@@ -1,3 +1,4 @@
+import {buildMarketDisplayProjection,buildHistoricalSnapshotRecords} from '../korea-rev7-public-projection.mjs';
 import {REV7_VERSION,REV7_INDEX_ID,REV7_FACTORS,REV7_DIRECTIONS} from '../korea-rev7-engine.mjs';
 
 export const PUBLIC_VERSION=`${REV7_VERSION}-public-3`;
@@ -74,9 +75,9 @@ function unavailable(reason){
   };
 }
 
-function buildProjectionRaw({progress,rawRows,nowIso}){
+function buildProjectionRaw({progress,rawRows,nowIso,fscCalculated=false}){
   const clock=()=>new Date(nowIso);
-  if(Number(progress?.successfulTradingDates)<1030||!progress){
+  if(!fscCalculated&&(Number(progress?.successfulTradingDates)<1030||!progress)){
     return {
       profileId:'ZGMINI_KR_FG_REV7',methodologyVersion:REV7_VERSION,
       activeMethodologyVersion:REV7_VERSION,snapshotGeneratedAt:clock().toISOString(),
@@ -167,3 +168,12 @@ function buildProjectionRaw({progress,rawRows,nowIso}){
 
 
 export function buildProjection(input){const privateKeys=new Set(['weights','weight','weightedContribution','direction','briefMethodology','briefExplanation']);return JSON.parse(JSON.stringify(buildProjectionRaw(input),(key,value)=>privateKeys.has(key)?undefined:value));}
+
+/** Staged FSC payload for the existing stored-projection API; no publication side effects. */
+export function buildFscProjection(result,nowIso){
+ const rawRows=buildHistoricalSnapshotRecords(result,nowIso).slice(-270).map(r=>({date:r.date,methodology_version:r.methodologyVersion,factors_json:r.factorsJson,composite_json:r.compositeJson,history_mode:r.historyMode,point_in_time_verified:r.pointInTimeVerified,calculated_at:r.calculatedAt}));
+ // Actual calculated history, not the legacy backfill counter, controls this path.
+ const payload=buildProjection({fscCalculated:true,rawRows,nowIso});
+ const attribution='금융위원회 FSC · 한국은행 ECOS · ZGmini 자체 가공';
+ return {...payload,composite:{...payload.composite,sourceAttribution:attribution},sourceAttribution:{label:attribution,url:'https://www.data.go.kr/'},markets:buildMarketDisplayProjection(result)};
+}
