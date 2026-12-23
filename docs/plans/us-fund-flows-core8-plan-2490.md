@@ -356,3 +356,12 @@
 - #8383 official JSON: SUCCEEDED / BUNDLE_REGISTERED / HOST_CAS_READBACK / FIRST_FAIL NONE; installed Controller `7bd5fd6867d6394395e4f9a25e1d28bf0817d1bf`.
 - Approved source `d545a9c6ee4f29d93059d8ac0a372c7b2acd2d3f`; approved source manifest SHA256 `ecd7c32c0df685a88b56f46f582a3a9b404ddd25e556a8c78cbc668709596910`. Receipt does not separately expose source digest or protected-state/workflow attestation.
 - Regular pc-job #8385 submitted (request `24900000-2490-4e7c-9a51-202612230005`); actual collection and backtest evidence pending. M4 remains OPEN, overall 66.7%; R54 production independence not yet attested.
+
+
+### 2026-12-24 KST — Native Core installation preparation ledger
+- Overall 4/6 (66.7%); M0–M3 complete, M4 open, M5 pending. Owner direction supersedes earlier additional Controller probe plans: no further Controller probe development/install; use regular Native Core B and normal Core execution.
+- PR #2493 merged at `458e4fa10f92c23ac3265c3b074dea5fccbe3f5d`; exact final HEAD `3defe784ce467bf98ff7aa1f95f4e912d8f2d5` observed workflows 5/5 successful. Core8 FRED/TIC/Funding collection wiring and stored SEC reuse confirmed in merged collect-local; no SEC HTTP retry.
+- Candidate SHA256 16/16 verified. #8513 fixed-checkout preimage and #8504 Native registration evidence recovered; provisional A11/M5, current Native original identity not verified. Restored originals: 5/5, change hunks applied 7/7, synthesized AFTER SHA256 5/5 calculated; independent recomputation and exact executor validation pending. See #2490 comment 7999688554 for hashes.
+- Existing Controller insert-only-patch.mjs at a7d1565cd8284d16a0b8e9607c8919749b929ec4 supports before/after/replace-exact. No new Controller changes or probes.
+- Next: construct exact insertion arrays, recompute hashes with executor line semantics, validate A11/M5 Effect, commit approved Effect, submit regular B request with three required labels, verify normal Core run, actual SQLite inputs, four stress windows in Phase1/Core, live API/UI and R54 preservation. Pre-introduction IORB/SRF MISSING with zero weight; SEC 403 no retry. Do not close until verified.
+- Ledger-only update: no new implementation, installation, operational writes or real-data verification claimed.
