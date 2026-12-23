@@ -71,3 +71,10 @@ test('evening collection never requests current day under T+1',async()=>{
  const r=await refreshKoreaRev7({env,store:f.store,now:new Date('2026-09-30T09:00:00Z'),fetchDate:async date=>{requested=date;return {requestedDate:date,complete:true,status:'NO_TRADING_OBSERVATION'};},calculate:({date})=>({observationDate:date,score:48})});
  assert.equal(requested,undefined);assert.equal(r.status,'COMPLETE');assert.equal(r.storedDates,0);assert.equal(r.targetDate,'20260929');
 });
+
+test('FSC and ECOS failures retain safe codes and never advance checkpoint',async()=>{
+ for(const code of ['FSC_HTTP_429','FSC_PAGE_CONTRACT','FSC_DATE_MISMATCH','FSC_REQUEST_BUDGET_EXHAUSTED','BOK_KEY_MISSING']){
+  const f=fixture();const result=await refreshKoreaRev7({env,store:f.store,now:new Date('2026-09-17T00:00:00Z'),fetchDate:async()=>{throw Object.assign(Error(code),{fscRequestCount:2,bokRequestCount:1});}});
+  assert.equal(result.reason,code);assert.equal(result.providerRequests,3);assert.deepEqual(f.events,[]);assert.equal(f.lease(),false);
+ }
+});
