@@ -59,7 +59,7 @@ export async function inspectMarketRegimeYearCoverage(base,fromDay,toDay){
 
 // Bounded read-only annual comparison. Caller supplies the approved D1 client.
 export async function compareMarketRegimeAnnualD1(base,remote,core,fromDay,toDay){
- const valid=d=>typeof d==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+ const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
  if(!valid(fromDay)||!valid(toDay)||fromDay>toDay||Date.parse(toDay)-Date.parse(fromDay)>366*86400000)throw Error('INVALID_COVERAGE_RANGE');
  const sql='SELECT snapshot_key,body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key BETWEEN ? AND ? ORDER BY snapshot_key ASC LIMIT 370';
  const db=new DatabaseSync(path.join(base,'storage','core.sqlite'),{readOnly:true});
