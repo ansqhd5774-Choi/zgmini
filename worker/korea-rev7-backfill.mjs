@@ -4,7 +4,7 @@ import {calculateRev7,REV7_VERSION} from './korea-rev7-engine.mjs';
 export const REV7_BACKFILL_POLICY=Object.freeze({
   anchor:'20260915',
   targetHistoryDates:1030,
-  maxAdditionalDatesPerRun:2,
+  maxAdditionalDatesPerRun:16,
   maxCalendarCandidates:16,
   researchOnly:true,
   productionEligible:false,
@@ -15,6 +15,13 @@ export function previousRev7Candidate(date){
   const d=new Date(`${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6,8)}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate()-1);
   return d.toISOString().slice(0,10).replaceAll('-','');
+}
+export function latestFscBackfillCandidate(now=new Date()){
+ const kst=new Date(now.getTime()+9*3600000);
+ let date=previousRev7Candidate(kst.toISOString().slice(0,10).replaceAll('-',''));
+ if(kst.getUTCHours()<13)date=previousRev7Candidate(date);
+ while(weekend(date))date=previousRev7Candidate(date);
+ return date;
 }
 const weekend=date=>[0,6].includes(new Date(`${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6,8)}T00:00:00Z`).getUTCDay());
 
@@ -34,6 +41,8 @@ export async function runRev7Backfill({
   targetAdditionalDates=1,
   maxCalendarCandidates=REV7_BACKFILL_POLICY.maxCalendarCandidates,
   runId,
+  anchor=latestFscBackfillCandidate(new Date(now())),
+  deferCalculation=false,
 }={}) {
   if(!store || typeof store.acquireLease!=='function' || typeof store.getBackfillProgress!=='function' ||
      typeof store.getDate!=='function' || typeof store.saveDate!=='function' ||
@@ -47,6 +56,7 @@ export async function runRev7Backfill({
   if(!Number.isSafeInteger(maxCalendarCandidates)||maxCalendarCandidates<1||maxCalendarCandidates>32)
     throw Error('INVALID_RUN_CONFIGURATION');
 
+  if(!validDate(anchor))throw Error('INVALID_ANCHOR');
   if(!Number.isSafeInteger(maxRequests)||maxRequests<1||!Number.isSafeInteger(maxRunMs)||maxRunMs<1)throw Error('INVALID_RUN_CONFIGURATION');
   const deadline=now()+maxRunMs;
   let attempted=0;
@@ -72,9 +82,9 @@ export async function runRev7Backfill({
     let progress=await store.getBackfillProgress();
     let date=progress?.oldestProcessedDate
       ? previousRev7Candidate(progress.oldestProcessedDate)
-      : REV7_BACKFILL_POLICY.anchor;
+      : anchor;
 
-    while(additional<targetAdditionalDates && examined<maxCalendarCandidates && attempted<maxRequests && now()<deadline) {
+    while((progress?.successfulTradingDates??0)+additional<REV7_BACKFILL_POLICY.targetHistoryDates && additional<targetAdditionalDates && examined<maxCalendarCandidates && attempted<maxRequests && now()<deadline) {
       if(typeof store.renewLease==='function') await store.renewLease();
       examined++;
       if(weekend(date)){skippedWeekends++;date=previousRev7Candidate(date);continue;}
@@ -150,9 +160,9 @@ export async function runRev7Backfill({
 
     const finalProgress=await store.getBackfillProgress();
     if(now()<deadline && (finalProgress?.successfulTradingDates??0)>=REV7_BACKFILL_POLICY.targetHistoryDates) {
-      const history=await store.getHistory(REV7_BACKFILL_POLICY.targetHistoryDates);
+      if(!deferCalculation){const history=await store.getHistory(REV7_BACKFILL_POLICY.targetHistoryDates);
       const calculated=calculateRev7(history);
-      snapshotWritten=await store.saveSnapshot(calculated);
+      snapshotWritten=await store.saveSnapshot(calculated);}
       await store.markBackfillStatus('COMPLETE',null);
     } else {
       await store.markBackfillStatus('PAUSED',null);
