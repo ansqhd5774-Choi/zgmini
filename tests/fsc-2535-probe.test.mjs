@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fetchFscRows,summarizeOptions,probeIndexHistory} from '../scripts/pc-writer/fsc-2535-probe.mjs';
+import {fetchFscRows,summarizeOptions,probeIndexHistory,probeEquities,probeOptionContinuity} from '../scripts/pc-writer/fsc-2535-probe.mjs';
 const env={FSC_API_KEY:'fixture%2Bkey'};
 const date='20260807';
 const row=(side,id,volume)=>({basDt:date,prdCtg:'파생 옵션 코스피200',itmsNm:'코스피200 '+side+' 202608 625.0',isinCd:id,trqu:volume});
@@ -19,3 +19,22 @@ test('history missing value rejected',async()=>await assert.rejects(probeIndexHi
 
 test('FSC padded and grouped strikes preserve volume ratio',()=>{const p={...row('P','p','30'),itmsNm:'코스피200 P 202701   605.0'},c={...row('C','c','20'),itmsNm:'코스피200 C 202701 1,002.5'};const x=summarizeOptions([p,c],date);assert.equal(x.ratio,1.5);assert.equal(x.unknown.length,0)});
 test('malformed grouping blocks ratio',()=>{const p={...row('P','p','30'),itmsNm:'코스피200 P 202701 1,00.0'};assert.equal(summarizeOptions([p,row('C','c','20')],date).ratio,null)});
+
+const equity=(market,id)=>({basDt:date,mrktCtg:market,isinCd:id,clpr:'100',hipr:'110',lopr:'90',mkp:'100',trqu:'0',vs:'-1'});
+test('equity pagination separates markets',async()=>{
+ const x=await probeEquities(env,date,{pageSize:1,fetchImpl:async u=>{assert.match(u.pathname,/getStockPriceInfo_V3$/);const p=Number(u.searchParams.get('pageNo'));return reply(p,2,equity(p===1?'KOSPI':'KOSDAQ',String(p)))}});
+ assert.deepEqual(x.markets,{KOSPI:1,KOSDAQ:1});assert.equal(x.requests,2);
+});
+test('equity missing market rejected',async()=>assert.rejects(probeEquities(env,date,{fetchImpl:async()=>reply(1,1,equity('KOSPI','a'))}),/FSC_EQUITY_MARKET_MISSING/));
+test('equity duplicate rejected',async()=>assert.rejects(probeEquities(env,date,{fetchImpl:async()=>reply(1,2,[equity('KOSPI','a'),equity('KOSDAQ','a')])}),/FSC_EQUITY_ID_DATE/));
+test('equity missing field rejected',async()=>assert.rejects(probeEquities(env,date,{fetchImpl:async()=>reply(1,1,{...equity('KOSPI','a'),hipr:null})}),/FSC_EQUITY_FIELD/));
+const calendar=[{idxNm:'코스피',basDt:'20260806'},{idxNm:'코스피',basDt:date}];
+test('option continuity counts missing day and requests',async()=>{
+ const x=await probeOptionContinuity(env,'20260806','20260808',{fetchImpl:async u=>u.pathname.includes('getStockMarketIndex')?reply(1,2,calendar):u.searchParams.get('basDt')===date?reply(1,2,[row('P','p','1'),row('C','c','2')]):reply(1,0,[])});
+ assert.equal(x.expected,2);assert.equal(x.observed,1);assert.deepEqual(x.missing,['20260806']);assert.equal(x.requests,3);
+});
+test('option continuity duplicate calendar rejected',async()=>assert.rejects(probeOptionContinuity(env,'20260806','20260808',{fetchImpl:async()=>reply(1,2,[calendar[0],calendar[0]])}),/FSC_CALENDAR_LIMIT/));
+test('option continuity complete',async()=>{
+ const x=await probeOptionContinuity(env,'20260806','20260808',{fetchImpl:async u=>u.pathname.includes('getStockMarketIndex')?reply(1,2,calendar):reply(1,2,[row('P','p','1'),row('C','c','2')].map(r=>({...r,basDt:u.searchParams.get('basDt')})))});
+ assert.equal(x.observed,2);assert.deepEqual(x.missing,[]);
+});
