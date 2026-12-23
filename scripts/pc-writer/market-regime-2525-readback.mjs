@@ -56,3 +56,26 @@ export async function inspectMarketRegimeYearCoverage(base,fromDay,toDay){
   return {fromDay,toDay,rows:rows.length,first:rows[0]?.snapshot_key??null,last:rows.at(-1)?.snapshot_key??null,coverage:audit.coverage,rejected:audit.rejected,missing,eligibleDates:eligible.map(p=>p.date),ineligibleDates:rows.map(r=>r.snapshot_key).filter(d=>!eligible.some(p=>p.date===d)),matched:readback.matched,operationalWrites:0,providerCalls:0};
  }finally{db.close()}
 }
+
+// Bounded read-only annual comparison. Caller supplies the approved D1 client.
+export async function compareMarketRegimeAnnualD1(base,remote,core,fromDay,toDay){
+ const valid=d=>typeof d==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+ if(!valid(fromDay)||!valid(toDay)||fromDay>toDay||Date.parse(toDay)-Date.parse(fromDay)>366*86400000)throw Error('INVALID_COVERAGE_RANGE');
+ const sql='SELECT snapshot_key,body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key BETWEEN ? AND ? ORDER BY snapshot_key ASC LIMIT 370';
+ const db=new DatabaseSync(path.join(base,'storage','core.sqlite'),{readOnly:true});
+ let local;try{local=db.prepare(sql).all(fromDay,toDay);}finally{db.close();}
+ const remoteRows=[];
+ for(let t=Date.parse(fromDay);t<=Date.parse(toDay);t+=7*86400000){
+  const end=Math.min(t+6*86400000,Date.parse(toDay));
+  const response=await remote.query(core,sql,[day(t),day(end)]);
+  if(!Array.isArray(response?.results))throw Error('D1_RESULTS_MISSING');
+  remoteRows.push(...response.results);
+ }
+ const a=new Map(local.map(r=>[r.snapshot_key,r])),b=new Map(remoteRows.map(r=>[r.snapshot_key,r]));
+ if(a.size!==local.length||b.size!==remoteRows.length)throw Error('DUPLICATE_SNAPSHOT');
+ const dates=[...new Set([...a.keys(),...b.keys()])].sort();
+ const matched=dates.filter(d=>a.has(d)&&b.has(d)&&a.get(d).stored_at===b.get(d).stored_at&&a.get(d).body===b.get(d).body);
+ const audit=inspectSnapshots(remoteRows),readback=await compareStoredMarketReadback(remoteRows);
+ const verified=new Set(readback.results.filter(r=>r.match).map(r=>r.date));
+ return {fromDay,toDay,localCount:local.length,d1Count:remoteRows.length,matchedDates:matched,localOnly:dates.filter(d=>!b.has(d)),d1Only:dates.filter(d=>!a.has(d)),mismatch:dates.filter(d=>a.has(d)&&b.has(d)&&!matched.includes(d)),d1EligibleDates:audit.points.filter(p=>Number.isFinite(p.leading)&&verified.has(p.date)).map(p=>p.date),operationalWrites:0,d1Writes:0,providerCalls:0};
+}
