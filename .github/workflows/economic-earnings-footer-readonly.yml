@@ -6,6 +6,7 @@ on:
     paths:
       - 'app/economic-indicators/economic-detail.css'
       - 'tests/dashboard-mobile-density-browser-r1.mjs'
+      - 'tests/fund-flow-core8-browser-r1.mjs'
       - 'tests/economic-earnings-footer-note-browser-r1.mjs'
       - '.github/workflows/economic-earnings-footer-readonly.yml'
   workflow_dispatch:
@@ -120,12 +121,15 @@ jobs:
           test -n "$(fc-list :lang=ko)"
           ZG_VIEWPORT_MODE=mobile node tests/dashboard-mobile-density-browser-r1.mjs
           ZG_VIEWPORT_MODE=desktop node tests/dashboard-mobile-density-browser-r1.mjs
+          node tests/fund-flow-core8-browser-r1.mjs
       - name: Upload dashboard density evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: dashboard-mobile-density
-          path: artifacts/dashboard-mobile-density*/
+          path: |
+            artifacts/dashboard-mobile-density*/
+            artifacts/fund-flow-core8-browser/
           retention-days: 7
           if-no-files-found: error
 
