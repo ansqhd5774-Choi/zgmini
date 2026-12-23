@@ -99,7 +99,14 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   let creditMacro={status:'SKIPPED_NON_CORE',providerRequests:0};
   let ionqSubmissions={status:'SKIPPED_NON_CORE',providerRequests:0};
   let ionqSubmissionsRefresh={status:'SKIPPED_NON_CORE',providerRequests:0};
-  if(lane==='korea')result=await refreshKoreaRev7({env:{...env,DB:history},store:new Rev7D1Store(history,{leaseMs:600000}),now:new Date(),maxDates:1,deferCalculation:true});
+  if(lane==='korea'){
+   const store=new Rev7D1Store(history,{leaseMs:600000});
+   result=await refreshKoreaRev7({env:{...env,DB:history},store,now:new Date(),maxDates:1,deferCalculation:true});
+   if(result.status==='HISTORY_NOT_READY'&&env.FSC_API_KEY&&(env.BOK_API_KEY||env.ECOS_API_KEY||env.BOK_ECOS_API_KEY)){
+    const {runRev7Backfill}=await import('../../worker/korea-rev7-backfill.mjs');
+    result=await runRev7Backfill({store,fscKey:env.FSC_API_KEY,bokKey:env.BOK_API_KEY||env.ECOS_API_KEY||env.BOK_ECOS_API_KEY,targetAdditionalDates:1,maxRequests:40,maxRunMs:180000});
+   }
+  }
   else{
    // This side lane is inert unless the installed PC config explicitly opts in
    // and approves the exact source SHA. Existing market collection is isolated.
