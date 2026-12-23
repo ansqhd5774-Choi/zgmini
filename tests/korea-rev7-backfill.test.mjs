@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runRev7Backfill,previousRev7Candidate} from '../worker/korea-rev7-backfill.mjs';
+import {runRev7Backfill,previousRev7Candidate,latestFscBackfillCandidate} from '../worker/korea-rev7-backfill.mjs';
 
 const success=date=>({
   requestedDate:date,status:'SUCCESS',complete:true,
@@ -29,7 +29,7 @@ test('calendar walker handles leap/year boundaries',()=>{
 });
 test('one successful date is bounded and releases lease',async()=>{
   const s=new Store(),calls=[];
-  const r=await runRev7Backfill({store:s,fscKey:'k',bokKey:'b',targetAdditionalDates:1,
+  const r=await runRev7Backfill({anchor:'20260915',store:s,fscKey:'k',bokKey:'b',targetAdditionalDates:1,
     fetchDate:async d=>{calls.push(d);return success(d);}});
   assert.equal(r.status,'CHUNK_COMPLETE');
   assert.equal(r.providerRequests,7);
@@ -44,7 +44,7 @@ test('one successful date is bounded and releases lease',async()=>{
 });
 test('weekend and empty weekday do not increment success',async()=>{
   const s=new Store(),calls=[];
-  const r=await runRev7Backfill({store:s,fscKey:'k',bokKey:'b',targetAdditionalDates:1,maxCalendarCandidates:5,
+  const r=await runRev7Backfill({anchor:'20260915',store:s,fscKey:'k',bokKey:'b',targetAdditionalDates:1,maxCalendarCandidates:5,
     fetchDate:async d=>{calls.push(d);return d==='20260915'?empty(d):success(d);}});
   assert.deepEqual(calls,['20260915','20260914']);
   assert.equal(r.noObservationDates,1);
@@ -54,7 +54,7 @@ test('weekend and empty weekday do not increment success',async()=>{
 test('resume starts before the oldest persisted date and does not refetch it',async()=>{
   const s=new Store();await s.saveDate(success('20260915'));
   const calls=[];
-  const r=await runRev7Backfill({store:s,fscKey:'k',bokKey:'b',targetAdditionalDates:1,fetchDate:async d=>{calls.push(d);return success(d);}});
+  const r=await runRev7Backfill({anchor:'20260915',store:s,fscKey:'k',bokKey:'b',targetAdditionalDates:1,fetchDate:async d=>{calls.push(d);return success(d);}});
   assert.deepEqual(calls,['20260914']);
   assert.equal(r.reusedDates,0);
   assert.equal(r.additionalSuccessfulDates,1);
@@ -64,7 +64,7 @@ test('resume starts before the oldest persisted date and does not refetch it',as
 });
 test('provider failure stops, records ERROR, and releases lease',async()=>{
   const s=new Store();
-  const r=await runRev7Backfill({store:s,fscKey:'k',bokKey:'b',fetchDate:async()=>{throw Error('private');}});
+  const r=await runRev7Backfill({anchor:'20260915',store:s,fscKey:'k',bokKey:'b',fetchDate:async()=>{throw Error('private');}});
   assert.equal(r.status,'ERROR');
   assert.equal(r.failureCode,'PROVIDER_FAILURE');
   assert.equal(s.progress.status,'ERROR');
@@ -74,7 +74,7 @@ test('provider failure stops, records ERROR, and releases lease',async()=>{
 });
 test('second concurrent runner is fenced',async()=>{
   const s=new Store();s.lease=true;
-  const r=await runRev7Backfill({store:s,fscKey:'k',bokKey:'b',fetchDate:async d=>success(d)});
+  const r=await runRev7Backfill({anchor:'20260915',store:s,fscKey:'k',bokKey:'b',fetchDate:async d=>success(d)});
   assert.equal(r.status,'ALREADY_RUNNING');
   assert.equal(r.leaseReleased,false);
 });
@@ -84,17 +84,29 @@ test('request cap leaves unfinished date unstored and resumes without duplicate'
  const fetchImpl=async()=>{calls.push(1);return new Response('{}');};
  const fetchDate=async(d,{fetchImpl:fetch})=>{await fetch('https://example.test');await fetch('https://example.test');return {...success(d),fscRequestCount:2,krxRequestCount:undefined,bokRequestCount:0};};
  const opts={store,fscKey:'k',bokKey:'b',fetchImpl,fetchDate};
- const first=await runRev7Backfill({...opts,maxRequests:1});
+ const first=await runRev7Backfill({anchor:'20260915',...opts,maxRequests:1});
  assert.equal(first.status,'LIMIT_REACHED');assert.equal(calls.length,1);assert.equal(store.data.size,0);assert.equal(first.leaseReleased,true);
- const second=await runRev7Backfill({...opts,maxRequests:2});
+ const second=await runRev7Backfill({anchor:'20260915',...opts,maxRequests:2});
  assert.equal(second.status,'CHUNK_COMPLETE');assert.equal(store.data.size,1);
- await runRev7Backfill({...opts,maxRequests:2});
+ await runRev7Backfill({anchor:'20260915',...opts,maxRequests:2});
  assert.deepEqual([...store.data.keys()],['20260915','20260914']);
 });
 test('deadline stops before another request and preserves checkpoint',async()=>{
  const store=new Store();let clock=0,calls=0;
- const result=await runRev7Backfill({store,fscKey:'k',bokKey:'b',now:()=>clock,maxRunMs:10,
+ const result=await runRev7Backfill({anchor:'20260915',store,fscKey:'k',bokKey:'b',now:()=>clock,maxRunMs:10,
  fetchImpl:async()=>{calls++;clock=11;return new Response('{}');},
  fetchDate:async(d,{fetchImpl})=>{await fetchImpl('https://example.test');await fetchImpl('https://example.test');return success(d);}});
  assert.equal(result.status,'LIMIT_REACHED');assert.equal(calls,1);assert.equal(store.data.size,0);assert.equal(result.leaseReleased,true);
+});
+
+test('FSC anchor respects Korean 13:00 T+1 and weekends',()=>{
+ assert.equal(latestFscBackfillCandidate(new Date('2026-12-23T03:59:00Z')),'20261221');
+ assert.equal(latestFscBackfillCandidate(new Date('2026-12-23T04:00:00Z')),'20261222');
+ assert.equal(latestFscBackfillCandidate(new Date('2026-12-21T04:00:00Z')),'20261218');
+});
+test('multi-date chunk commits only completed dates within shared request budget',async()=>{
+ const store=new Store();
+ const result=await runRev7Backfill({anchor:'20260915',store,targetAdditionalDates:16,maxRequests:5,deferCalculation:true,
+ fetchImpl:async()=>new Response('{}'),fetchDate:async(d,{fetchImpl:fetch})=>{await fetch('https://example.test');await fetch('https://example.test');return {...success(d),fscRequestCount:2,bokRequestCount:0};}});
+ assert.equal(result.status,'LIMIT_REACHED');assert.equal(store.data.size,2);assert.equal(result.providerRequests,5);assert.equal(store.snapshots,0);
 });
