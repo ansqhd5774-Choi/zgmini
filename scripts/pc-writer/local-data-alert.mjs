@@ -196,12 +196,15 @@ export function dueCollectionRecovery(base,now=Date.now(),notify=launchLocalWarn
  }
  return null;
 }
-export function notifyFunctionalProviderFailures(base,input,now=Date.now(),{notify=launchLocalWarning}={}){
+export const FUNCTIONAL_FAILURE_CONFIRM_COUNT=3;
+export function notifyFunctionalProviderFailures(base,input,now=Date.now(),{notify=launchLocalWarning,minConsecutiveFailures=FUNCTIONAL_FAILURE_CONFIRM_COUNT}={}){
  if(input?.publicationEligible!==true||input?.inventoryComplete!==true||input?.historicalAudit===true||Date.parse(input?.observedAt??'')!==now)
   return {status:'FUNCTIONAL_EVIDENCE_UNVERIFIED'};
  let result;try{result=summarizeFunctionalProviders({...input,now});}catch{return {status:'FUNCTIONAL_EVIDENCE_UNVERIFIED'};}
  if(!result.inventoryComplete)return {status:'FUNCTIONAL_EVIDENCE_UNVERIFIED'};
- const state=loadState(base,now),prior=state.functionalAlerts??{},next={...prior},latest=new Map();
+ const threshold=Number.isInteger(minConsecutiveFailures)&&minConsecutiveFailures>=1?minConsecutiveFailures:FUNCTIONAL_FAILURE_CONFIRM_COUNT;
+ const state=loadState(base,now),prior=state.functionalAlerts??{},next={...prior};
+ const priorPending=state.functionalPending??{},nextPending={...priorPending},latest=new Map();
  for(const e of input.evidence){const k=e.host+'|'+e.method+'|'+e.role,p=latest.get(k);if(!p||e.observedAt>p.observedAt)latest.set(k,e);}
  const newKeys=[];
  for(const row of result.rows){
@@ -210,22 +213,35 @@ export function notifyFunctionalProviderFailures(base,input,now=Date.now(),{noti
    const key=row.host+'|'+row.method+'|'+role,e=latest.get(key);
    if(!e||e.validThrough<now)continue;
    if(e.verdict==='FAILED'){
-    next[key]={host:row.host,method:row.method,role,observedAt:e.observedAt,validThrough:e.validThrough};
-    if(!prior[key])newKeys.push(key);
-   }else if(e.verdict==='NORMAL'&&e.outputVerified===true)delete next[key];
+    const prev=nextPending[key];
+    const entry=prev
+     ?(e.observedAt>prev.lastObservedAt
+       ?{...prev,count:(Number.isInteger(prev.count)&&prev.count>=1?prev.count:1)+1,lastObservedAt:e.observedAt,validThrough:e.validThrough}
+       :{...prev,count:Number.isInteger(prev.count)&&prev.count>=1?prev.count:1,validThrough:Math.max(prev.validThrough??0,e.validThrough)})
+     :{host:row.host,method:row.method,role,count:1,firstObservedAt:e.observedAt,lastObservedAt:e.observedAt,validThrough:e.validThrough};
+    nextPending[key]=entry;
+    if(entry.count>=threshold){
+     next[key]={host:row.host,method:row.method,role,observedAt:e.observedAt,validThrough:e.validThrough,consecutiveFailures:entry.count,firstObservedAt:entry.firstObservedAt};
+     if(!prior[key])newKeys.push(key);
+    }
+   }else if(e.verdict==='NORMAL'&&e.outputVerified===true){
+    delete next[key];
+    delete nextPending[key];
+   }
   }
  }
- state.functionalAlerts=next;state.functionalAlertObservedAt=now;writeState(base,state);
+ state.functionalAlerts=next;state.functionalPending=nextPending;state.functionalAlertObservedAt=now;writeState(base,state);
  const rows=Object.values(next).filter(x=>x.validThrough>=now);
+ const pendingRows=Object.values(nextPending).filter(x=>x.validThrough>=now&&!next[x.host+'|'+x.method+'|'+x.role]);
  const text=[rows.length?'ZGMINI 확인된 기능 실패':'ZGMINI 확인된 기능 실패 없음',...rows.map(x=>`${x.host} | ${x.method} | ${x.role} | 관측 ${new Date(x.observedAt).toISOString()}`)];
  fs.writeFileSync(path.join(base,'data-alert-functional-status.txt'),'\ufeff'+text.join('\r\n')+'\r\n','utf8');
- if(!newKeys.length)return {status:rows.length?'FUNCTIONAL_FAILURE_RECORDED':'NO_CONFIRMED_FUNCTIONAL_FAILURE',active:rows.length};
+ if(!newKeys.length)return {status:rows.length?'FUNCTIONAL_FAILURE_RECORDED':pendingRows.length?'FUNCTIONAL_FAILURE_PENDING':'NO_CONFIRMED_FUNCTIONAL_FAILURE',active:rows.length,pending:pendingRows.length};
  let delivery;try{delivery=notify(base);}catch{delivery={status:'WINDOW_FAILED'};}
  if(!['WINDOW_STARTED','WINDOW_ALREADY_OPEN','TEST_ONLY'].includes(delivery?.status)){
   for(const key of newKeys)delete state.functionalAlerts[key];writeState(base,state);
  }
  save(path.join(base,'data-alert-delivery.json'),{...delivery,scope:'FUNCTIONAL_PROVIDER',at:now});
- return {status:delivery?.status??'WINDOW_FAILED',active:rows.length};
+ return {status:delivery?.status??'WINDOW_FAILED',active:rows.length,pending:pendingRows.length};
 }
 // WScript uses a fixed, UTF-16 script, not interpolated shell commands or raw errors.
 export function launchLocalWarning(base){
