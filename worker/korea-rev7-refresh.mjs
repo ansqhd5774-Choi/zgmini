@@ -18,7 +18,7 @@ export async function refreshKoreaRev7({env,store,fetchDate=fetchRev7Date,calcul
  let providerRequests=0,storedDates=0,calculated=false,phase='READ',waitingPublication=false;
  try{
   const progress=await store.getBackfillProgress();
-  if(!progress?.latestProcessedDate||progress.successfulTradingDates<1030)return {status:'HISTORY_NOT_READY',providerRequests};
+  if(!progress?.latestProcessedDate||(!deferCalculation&&progress.successfulTradingDates<1030))return {status:'HISTORY_NOT_READY',providerRequests};
   const koreaNow=new Date(now.getTime()+9*3600000);
   const today=koreaNow.toISOString().slice(0,10).replaceAll('-','');
   // FSC daily observations are collected no earlier than T+1.
