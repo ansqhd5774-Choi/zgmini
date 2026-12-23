@@ -1,4 +1,4 @@
-import {fetchFscRows,summarizeOptions} from './korea-rev7-fsc.mjs';
+import {fetchFscRows,summarizeOptions,summarizeKosdaqOptions} from './korea-rev7-fsc.mjs';
 export const REV7_PROVIDER_POLICY=Object.freeze({
   bokBase:'https://ecos.bok.or.kr/api/',
   timeoutMs:15000,
@@ -93,6 +93,9 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
     bok('010320000'),
   ]);
 
+  // Optional market-specific input must not interrupt the established KOSPI feed.
+  let kosdaqPCR=null;
+  try { kosdaqPCR=summarizeKosdaqOptions(await fsc('options',{prdCtg:'파생 옵션 코스닥150'}),date); } catch { /* missing optional source */ }
   const vkospi=exact(derivativeRows,'idxNm','코스피 200 변동성지수');
   const ktb=exact(bondRows,'idxNm','KTB 지수');
   const prime=exact(bondRows,'idxNm','국고채프라임지수');
@@ -113,7 +116,7 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
     status:'SUCCESS',
     complete:true,
     rows,
-    marketInputs:{KOSPI:{rows,close:kospiClose},KOSDAQ:{rows:kosdaqRows,close:kosdaqClose}},
+    marketInputs:{KOSPI:{rows,close:kospiClose},KOSDAQ:{rows:kosdaqRows,close:kosdaqClose,putCallRatio:kosdaqPCR}},
     series:{
       date,
       kospiClose,
