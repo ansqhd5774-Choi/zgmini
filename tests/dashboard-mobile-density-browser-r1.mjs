@@ -485,12 +485,12 @@ try {
     const cdp=await context.newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-3,y}]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
-    await page.waitForFunction(({current})=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')!==current,{current:currentLabel});
+    await page.waitForFunction(({current})=>{const label=document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label');return !!label&&label!==current;},{current:currentLabel});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await cdp.detach();
    }else{
     await page.mouse.move(x,y);
-    await page.waitForFunction(({current})=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')!==current,{current:currentLabel});
+    await page.waitForFunction(({current})=>{const label=document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label');return !!label&&label!==current;},{current:currentLabel});
     const tooltip=chart.locator('.cnn-history-tooltip strong').first();
     const inspected=await tooltip.textContent();
     assert.equal(await scoreLabel.getAttribute('aria-label'),'종합 시장 점수 '+inspected+'점','gauge matches inspected tooltip');
