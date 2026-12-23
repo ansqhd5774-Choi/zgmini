@@ -3,8 +3,16 @@ import {validCreditInput} from './credit-input-policy.mjs';
 import {bisInputField,validBisInput} from './bis-input-policy.mjs';
 import {groupedInputValid,hasObservations} from './collection-input-safety.mjs';
 import {RATE_R2_PROVIDER_CONTRACT} from '../lib/market-score/rate-r2-provider.mjs';
-export const VALIDATED_INPUT_KEYS=Object.freeze(['macro','credit','supply','fundFlows','bisDsr','bisTc','rates']);
+export const VALIDATED_INPUT_KEYS=Object.freeze(['macro','credit','supply','fundFlows','bisDsr','bisTc','rates','fundFlowCore8','fundFlowCore8Funding','fundFlowCore8Tic']);
 export function validMarketInput(key,body){
+ if(key==='fundFlowCore8Tic')return body?.method==='FUND_FLOW_CORE8_R1'&&body.frequency==='monthly'&&body.unit==='USD_M'&&['FORLTEQTYPOS99996','FORTREASPOS99990','FORTREASPOS99991'].every(id=>{
+  const rows=body.series?.[id];
+  return Array.isArray(rows)&&rows.length>0&&rows.length<=1200&&rows.every((r,i)=>typeof r.observationDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.observationDate)&&Number.isFinite(Date.parse(r.observationDate))&&Number.isFinite(r.value)&&(i===0||rows[i-1].observationDate.slice(0,7)<r.observationDate.slice(0,7)));
+ });
+ if(key==='fundFlowCore8'||key==='fundFlowCore8Funding')return body?.method==='FUND_FLOW_CORE8_R1'&&(key==='fundFlowCore8'?['WRMFNS','DPSACBW027SBOG']:['SOFR','SRF','REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P']).every(id=>{
+  const rows=body.series?.[id];
+  return Array.isArray(rows)&&rows.length>0&&rows.every((row,i)=>typeof row.observationDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(row.observationDate)&&Number.isFinite(Date.parse(row.observationDate))&&new Date(row.observationDate).toISOString().slice(0,10)===row.observationDate&&Number.isFinite(row.value)&&(i===0||rows[i-1].observationDate<row.observationDate));
+ });
  if(key==='macro')return macroCollectionReadiness(body).complete;
  if(key==='credit')return validCreditInput(body);
  if(bisInputField(key))return validBisInput(key,body);

@@ -31,7 +31,7 @@ function decodeStoredBatch(encoded){
 }
 
 // Reuse exactly the deployed candidate credit import transform, not a new formula.
-export async function calculateMarket(root,db,now,{onInputEvidence,onInflation30Evidence}={}){
+export async function calculateMarket(root,db,now,{onInputEvidence,onInflation30Evidence,onCore8Evidence}={}){
  const file=path.join(root,'worker/market-score-r1.mjs'),creditFile=path.join(root,'lib/market-score/credit-r2.mjs');
  const resolve=(code,file)=>code.replace(/from\s*(['"])([^'"]+)\1/g,(_,q,p)=>'from '+JSON.stringify(p.startsWith('.')||path.isAbsolute(p)?pathToFileURL(path.resolve(path.dirname(file),p)).href:p));
  const credit=resolve(candidate2dbImportBoundary(root).transform(fs.readFileSync(creditFile,'utf8'),creditFile).code,creditFile);
@@ -128,5 +128,14 @@ export async function calculateMarket(root,db,now,{onInputEvidence,onInflation30
    evidence:inputEvidence??{status:'UNPROVEN_NO_READER_OBSERVATION'},
    independentEvidence});}catch{}
  }
+ // Independent candidate only: never modify the official score contract.
+ try{
+  const {readSavedCore8Score}=await import('./fund-flow-core8-funding-storage.mjs');
+  const candidate=await readSavedCore8Score(store, {asOf:new Date(now).toISOString(),mode:'phase1'});
+  const {attachCore8Candidate}=await import('../../lib/market-score/fund-flow-core8-publication.mjs');
+  const projected=attachCore8Candidate(body,candidate,{publicationAllowed:false});
+  if(projected!==body)body.fundFlowCore8=projected.fundFlowCore8;
+  onCore8Evidence?.(candidate);
+ }catch{try{onCore8Evidence?.({status:'CALCULATION_FAILED'});}catch{}}
  return body;
 }
