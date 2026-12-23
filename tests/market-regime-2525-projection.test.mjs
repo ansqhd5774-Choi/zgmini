@@ -51,3 +51,14 @@ test('partial reference classification preserves independent actual regime',()=>
  assert.deepEqual(result.points.filter(p=>p.sourceMode==='ACTUAL'),baseline.points);
  const p=result.points.find(p=>p.date==='2025-12-31');assert.equal(p.sourceMode,'REFERENCE_NOT_PIT');assert.ok(p.displayState>=1&&p.displayState<=16);
 });
+
+test('reference age boundary is inclusive and expired or future values are excluded',()=>{
+ const last=structuredClone(rows.at(-1));
+ for(const d of last.body.domains)d.trend=[{date:'2026-01-01',value:45},{date:'2026-01-12',value:60},{date:'2026-01-14',value:99}];
+ const result=projectMarketRegime([],last.body,last.storedAt),byDate=new Map(result.points.map(p=>[p.date,p]));
+ assert.equal(byDate.get('2026-01-05').leading,32.5);
+ assert.equal(byDate.has('2026-01-06'),false);
+ assert.equal(byDate.has('2025-12-31'),false);
+ assert.equal(byDate.get('2026-01-12').leading,85);
+ assert.equal(byDate.has('2026-01-14'),false);
+});
