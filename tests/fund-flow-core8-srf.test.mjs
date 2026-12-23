@@ -19,3 +19,7 @@ test('historical Multiple Price results retain submitted USD amount',()=>{
  const historical=[a,b].map((r,i)=>({...r,operationDate:'2025-10-15',operationId:'RP 101525 '+i,operationMethod:'Multiple Price',totalAmtAccepted:0}));
  assert.deepEqual(parse(historical),[{observationDate:'2025-10-15',value:1.002,releaseDate:null}]);
 });
+
+test('mixed search results exclude reverse repo and non-overnight operations',()=>{
+ assert.deepEqual(parse([a,b,{...a,operationType:'Reverse Repo'},{...b,term:'14-Day'}]),parse([a,b]));
+});
