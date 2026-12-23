@@ -176,17 +176,13 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
     core8Tic=await collectCore8Tic({store:marketOperationalStore(core),quotaFetch:globalThis.fetch,fredApiKey:env.FRED_API_KEY});
    }catch{core8Tic={status:'FAILED_PRESERVE_EXISTING'};}
   }
+  // Core8 reuses stored SEC evidence only; never retry SEC HTTP from this lane.
   let core8SecUsd={status:'SKIPPED_NON_FUND_FLOW'};
   if(lane==='core'&&result.job==='fundFlows'&&result.status==='COMPLETE'){
    try{
     const {marketOperationalStore}=await import('../../worker/market-operational-store.mjs');
-    const {collectCore8SecUsd}=await import('./fund-flow-core8-provider.mjs');
-    const store=marketOperationalStore(core);
-    const saved=await store.readInput('fundFlows');
-    const summary=saved?.body?.providerSummary?.secFundFlows;
-    if(summary?.status==='READY_CURRENT_VINTAGE_RAW'){
-     core8SecUsd=await collectCore8SecUsd({store,quotaFetch:globalThis.fetch,sourceUrl:summary.sourceUrl,env});
-    }else core8SecUsd={status:'SKIPPED_JSON_URL_UNAVAILABLE'};
+    const saved=await marketOperationalStore(core).readInput('fundFlowCore8SecUsd');
+    core8SecUsd={status:saved?.body?.rows?.length?'REUSED_STORED':'SKIPPED_SEC_STORED_UNAVAILABLE'};
    }catch{core8SecUsd={status:'FAILED_PRESERVE_EXISTING'};}
   }
   // D247: registered issuer intake and refresh use the existing guarded Core lane.
