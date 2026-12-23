@@ -37,7 +37,9 @@ test('FRED collector persists through SQLite reopen and preserves last-good on H
  const saved=await store.readInput(CORE8_BATCH);
  assert.equal(saved.storedAt,now);assert.equal(saved.body.series.WRMFNS[0].value,123);
  assert.equal((await collectCore8Fred({store,quotaFetch,fredApiKey:'fixture',now:now+86400000})).status,'SKIPPED_RECENT_BATCH');
- assert.equal(calls,2);
+ assert.equal(calls,3);
+ assert.equal(saved.body.series.WALCL[0].value,123);
+ assert.equal((await inspectCore8SavedInputs(store)).series.WALCL[0].value,123);
  let attempts=0;
  await assert.rejects(collectCore8Fred({store,fredApiKey:'fixture',now:now+8*86400000,quotaFetch:async()=>++attempts===1?{ok:true,json:async()=>({observations:[{date:'2026-12-23',value:'456'}]})}:{ok:false,status:503}}),/CORE8_PROVIDER_HTTP_503/);
  assert.equal(attempts,2);assert.deepEqual(await store.readInput(CORE8_BATCH),saved);
