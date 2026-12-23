@@ -259,6 +259,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const verifiedOverallHistory=useMemo(()=>normalizeMarketTrendPointsR4(market?.overall?.trend,market?.updatedAt),
   [market?.overall?.trend,market?.updatedAt]);
  const regimeCurrent=inspectedPoint?market?.marketRegime?.points?.find(p=>p.date===inspectedPoint.date.slice(0,10))??null:market?.marketRegime?.status==='READY'&&market.marketRegime.current?.date===market.asOfDate?market.marketRegime.current:null;
+ const regimeReference=!!inspectedPoint&&!!market?.marketRegime?.points?.some(p=>p.date===inspectedPoint.date.slice(0,10)&&p.sourceMode==='REFERENCE_NOT_PIT');
  const regimeIndex=regimeCurrent&&typeof regimeCurrent.displayState==='number'&&Number.isInteger(regimeCurrent.displayState)&&regimeCurrent.displayState>=1&&regimeCurrent.displayState<=16?regimeCurrent.displayState-1:-1;
  const overallStatus=busy?'불러오는 중':marketError?'데이터 확인 중':publicStatusLabel(market?.overall?.status);
  const readyDomains=market?.dataQuality?.readyDomains??0;
@@ -361,7 +362,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
         })()}
        </svg>
        <div className="zg-composite-gauge-value"><LiveScoreValue value={gaugeScore}>{inspectedScore!==null?inspectedScore.toFixed(1):overallScore===null?'—':overallScore.toFixed(1)}</LiveScoreValue></div>
-       <span className="zg-composite-gauge-regime" style={{color:regimeColors[regimeIndex]??'#94a3b8'}}>{regimeIndex>=0?regimeLabels[regimeIndex]+(regimeCurrent?.provisional?' (잠정)':''):inspectedPoint?'국면 데이터 없음':'국면 데이터 준비 중'}</span>
+       <span className="zg-composite-gauge-regime" style={{color:regimeColors[regimeIndex]??'#94a3b8'}}>{regimeIndex>=0?regimeLabels[regimeIndex]+(regimeCurrent?.provisional?' (잠정)':'')+(regimeReference?' (참조)':''):inspectedPoint?'국면 데이터 없음':'국면 데이터 준비 중'}</span>
        <span className="zg-composite-gauge-status" data-zone={gaugeScore===null?'unknown':gaugeScore>=75?'overheat':gaugeScore<=35?'fear':gaugeScore>=60?'greed':'neutral'}>{gaugeScore===null?overallStatus:gaugeScore>=75?'과열':gaugeScore<=35?'공포':gaugeScore>=60?'탐욕':'중립'}</span>
       </div>
      </div>
