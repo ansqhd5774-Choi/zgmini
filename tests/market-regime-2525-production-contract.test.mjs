@@ -75,3 +75,22 @@ test('rejects invalid quantile scores',()=>{
  const result=inspectMarketScore(body);
  assert(result.errors.includes('REGIME_HISTORY_SCORE_INVALID'));
 });
+
+test('accepts legacy, actual, reference and null historical state metadata',()=>{
+ const body=validResponse();
+ Object.assign(body.marketRegime.points[0],{displayState:null,provisional:false,sourceMode:'ACTUAL'});
+ Object.assign(body.marketRegime.points[1],{displayState:1,provisional:true,sourceMode:'REFERENCE_NOT_PIT'});
+ Object.assign(body.marketRegime.points[2],{displayState:16,provisional:false,sourceMode:'ACTUAL'});
+ assert.equal(inspectMarketScore(body).ok,true);
+});
+test('rejects invalid historical metadata independently',()=>{
+ for(const [key,value,error] of [
+ ['displayState',0,'REGIME_HISTORY_DISPLAY_STATE_INVALID'],
+ ['displayState',17,'REGIME_HISTORY_DISPLAY_STATE_INVALID'],
+ ['displayState',1.5,'REGIME_HISTORY_DISPLAY_STATE_INVALID'],
+ ['provisional','false','REGIME_HISTORY_PROVISIONAL_INVALID'],
+ ['sourceMode','UNKNOWN','REGIME_HISTORY_SOURCE_MODE_INVALID']]){
+  const body=validResponse();body.marketRegime.points[0][key]=value;
+  assert(inspectMarketScore(body).errors.includes(error));
+ }
+});
