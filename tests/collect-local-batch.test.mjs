@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {CORE_MARKET_JOBS_PER_CYCLE,runCoreMarketJobBatch} from '../scripts/pc-writer/collect-local.mjs';
 
 test('CORE_MARKET_JOBS_PER_CYCLE defaults to 6',()=>{
@@ -75,4 +76,15 @@ test('runCoreMarketJobBatch surfaces a failed job as primary while keeping all r
  });
  assert.deepEqual(runs.map(r=>r.job),['credit','supply','earnings']);
  assert.deepEqual(primary,{job:'supply',status:'SOURCE_FAILED'});
+});
+
+test('collect-local declares marketBatchRuns in outer collectLocal scope',()=>{
+ const src=fs.readFileSync(new URL('../scripts/pc-writer/collect-local.mjs',import.meta.url),'utf8');
+ const declIdx=src.indexOf('let marketBatchRuns=[];');
+ const koreaIdx=src.indexOf("if(lane==='korea')");
+ const macroIdx=src.indexOf('const ranMacroComplete=');
+ assert.ok(declIdx>=0,'marketBatchRuns declaration must exist');
+ assert.ok(koreaIdx>declIdx,'marketBatchRuns must be declared before lane branch');
+ assert.ok(macroIdx>declIdx,'marketBatchRuns must be declared before ranMacroComplete');
+ assert.equal(src.indexOf('let marketBatchRuns=[];',declIdx+1),-1,'marketBatchRuns must not be redeclared');
 });

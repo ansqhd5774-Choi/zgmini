@@ -116,6 +116,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null,m
   let creditMacro={status:'SKIPPED_NON_CORE',providerRequests:0};
   let ionqSubmissions={status:'SKIPPED_NON_CORE',providerRequests:0};
   let ionqSubmissionsRefresh={status:'SKIPPED_NON_CORE',providerRequests:0};
+  let marketBatchRuns=[];
   if(lane==='korea')result=await refreshKoreaRev7({env:{...env,DB:history},store:new Rev7D1Store(history,{leaseMs:600000}),now:new Date(),maxDates:1,deferCalculation:true});
   else{
    // This side lane is inert unless the installed PC config explicitly opts in
@@ -153,7 +154,6 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null,m
    // Historical Alpaca ETF bars stay stored. New paid ETF daily rows are
    // collected once by local-cycle and reused by the Sector rolling reader.
    // Never fall back to the retired independent Alpaca fetch.
-   let marketBatchRuns=[];
    const explicitJob=job!==null;
    let storedPromotionOnly=false;
     const collectors={consumption:()=>collectConsumptionR5({db:core,fetchImpl:globalThis.fetch,storedOnly:storedPromotionOnly}),
