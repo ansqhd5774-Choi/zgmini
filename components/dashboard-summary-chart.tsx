@@ -1,5 +1,6 @@
 'use client';
-import {memo,useId,useState} from 'react';
+import ChartInspectionObserver,{type ChartInspectionHandler} from './chart-inspection-observer';
+import {memo,useId,useState,useRef,useCallback} from 'react';
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import ChartExtremumPoint from './chart-extremum-point';
 import {regimeChartRows} from '../lib/market-score/market-regime-chart-2525.mjs';
@@ -37,7 +38,7 @@ function summaryDateParts(ts:number){
  return {year:date.getUTCFullYear(),month:date.getUTCMonth()+1,monthText:String(date.getUTCMonth()+1).padStart(2,'0'),dayText:String(date.getUTCDate()).padStart(2,'0')};
 }
 function summaryTooltipDate(point:DashboardPoint&{ts:number}){
- if(point.label.includes('T'))return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(point.ts));
+ if(typeof point.label==='string'&&point.label.includes('T'))return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(point.ts));
  const parts=summaryDateParts(point.ts);
  return parts?`${parts.year}. ${parts.monthText}. ${parts.dayText}.`:point.label;
 }
@@ -107,8 +108,10 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number
  return {ticks:[...labels.keys()],labels};
 }
 
-const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calendarEndDay,regimePoints}:{regimePoints?:{date:string;leading:number;lagging:number;q1:number;q3:number}[];data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
+const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calendarEndDay,regimePoints,onInspectPoint}:{onInspectPoint?:ChartInspectionHandler;regimePoints?:{date:string;leading:number;lagging:number;q1:number;q3:number}[];data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const mobileAxisRight=useDashboardMobileAxis();
+ const touching=useRef(false);
+ const reportHover=useCallback<ChartInspectionHandler>(point=>{if(!touching.current)onInspectPoint?.(point);},[onInspectPoint]);
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
  const scaled=calendarEndDay?timeScaledCalendarTrend(data,periodDays,calendarEndDay):timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,scaled.start,scaled.end,periodDays);
  const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}점`:null;
@@ -118,9 +121,24 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
  const chartRows=regimeChartRows(scaled.points,regimePoints??[],scaled.start,scaled.end,periodDays);
  const [selected,setSelected]=useState<string[]>([]);
  const groups=[{label:"공포·탐욕",items:[{id:"usa",label:"미국",color:"#fbbf24"},{id:"korea",label:"한국",color:"#a78bfa"}]},{label:"주가지수",items:[{id:"sp500",label:"S&P",color:"#38bdf8"},{id:"kospi",label:"코스피",color:"#fb7185"}]}];
- return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
+ const inspectTouch=(event:React.TouchEvent<HTMLDivElement>)=>{
+   const touch=event.touches.item(0),plot=event.currentTarget.querySelector('svg.recharts-surface clipPath rect');
+   if(!touch||!plot||!scaled.points.length)return;
+   const matrix=(plot as SVGRectElement).getScreenCTM();if(!matrix)return;
+   const left=new DOMPoint(Number(plot.getAttribute('x')),0).matrixTransform(matrix).x;
+   const right=new DOMPoint(Number(plot.getAttribute('x'))+Number(plot.getAttribute('width')),0).matrixTransform(matrix).x;
+   const box={left,width:right-left};if(box.width<=0)return;
+   const ts=scaled.start+Math.max(0,Math.min(1,(touch.clientX-box.left)/box.width))*(scaled.end-scaled.start);
+   const point=scaled.points.reduce((a,b)=>Math.abs(a.ts-ts)<=Math.abs(b.ts-ts)?a:b);
+   onInspectPoint?.({date:point.label,score:point.value});
+ };
+ return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative",touchAction:"pan-y"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
+  onTouchMove={inspectTouch}
+  onPointerMove={event=>{if(event.pointerType==='mouse')touching.current=false;}}
+  onMouseLeave={()=>onInspectPoint?.(null)} onTouchEnd={()=>{onInspectPoint?.(null)}} onTouchCancel={()=>{onInspectPoint?.(null)}}
   onClick={event=>{if(latest&&touchedLatestAt===latest.ts)event.stopPropagation();}}
   onTouchStart={event=>{
+   touching.current=true;inspectTouch(event);
    // Recharts does not reliably open its hover tooltip for a real touch tap.
    // Keep an invisible touch target at the latest real observation, not a visible dot.
    const touch=event.touches.item(0);
@@ -144,10 +162,11 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
      isAnimationActive={false}
      cursor={{stroke:'var(--zg-chart-crosshair,#aab2bc)',strokeDasharray:'3 4'}}
      content={({active,payload})=>{
-      if(!active||!payload?.length)return null;
+      if(!active||!payload?.length)return <ChartInspectionObserver date={null} onInspectPoint={reportHover}/>;
       const point=payload[0]?.payload as DashboardPoint&{ts:number;calculatedValue:number|null;reconstructedValue:number|null};
       const value=point?.value;
       return <div className="cnn-history-tooltip">
+       <ChartInspectionObserver date={point?.label??null} score={value} onInspectPoint={reportHover}/>
        <span>{point?summaryTooltipDate(point):'—'}</span>
        <strong style={{color:typeof value==='number'&&Number.isFinite(value)?scoreColor(value):'#94a3b8'}}>{typeof value==='number'&&Number.isFinite(value)?value.toFixed(1):'—'}</strong>
       </div>;
