@@ -8,3 +8,29 @@ test('final score projection preserves input and confirms current regime',()=>{c
 test('missing day or incomplete current never carries confirmed state',()=>{const a=structuredClone(rows),last=a.at(-1);assert.equal(projectMarketRegime(a.slice(0,-1).filter((_,i)=>i!==5),last.body,last.storedAt).current,null);last.body.domains.pop();assert.equal(projectMarketRegime(a.slice(0,-1),last.body,last.storedAt).current,null);});
 test('future snapshot and duplicate historical date do not contaminate projection',()=>{const a=structuredClone(rows),last=a.at(-1),h=a.slice(0,-1);assert.deepEqual(projectMarketRegime([...h,row(13)],last.body,last.storedAt),projectMarketRegime(h,last.body,last.storedAt));assert.equal(projectMarketRegime([...h,h[5]],last.body,last.storedAt).current,null);});
 test('stale current date cannot be presented as fresh',()=>{const last=rows.at(-1);assert.equal(projectMarketRegime(rows,last.body,last.storedAt+86400000).status,'UNAVAILABLE');});
+
+test('reference trend never overwrites actual scores or current state',()=>{
+ const a=structuredClone(rows),last=a.at(-1),h=a.slice(0,-1);
+ const baseline=projectMarketRegime(h,last.body,last.storedAt);
+ for(const d of last.body.domains)d.trend=h.map(p=>({label:p.date,value:99}));
+ assert.deepEqual(projectMarketRegime(h,last.body,last.storedAt),baseline);
+});
+test('complete exact-date reference fills missing historical point without changing actual state',()=>{
+ const a=structuredClone(rows),last=a.at(-1),missing=a[5].date,h=a.slice(0,-1).filter(p=>p.date!==missing);
+ const baseline=projectMarketRegime(h,last.body,last.storedAt);
+ for(const d of last.body.domains)d.trend=[{label:missing,value:45}];
+ const result=projectMarketRegime(h,last.body,last.storedAt);
+ assert.deepEqual(result.current,baseline.current);
+ assert.deepEqual(result.points.filter(p=>p.sourceMode==='ACTUAL'),baseline.points);
+ const p=result.points.find(p=>p.date===missing);
+ assert.equal(p.sourceMode,'REFERENCE_NOT_PIT');
+ assert.equal(p.leading,32.5);assert.equal(p.lagging,32.5);
+});
+test('incomplete reference and future observation fail closed without zero substitution',()=>{
+ const a=structuredClone(rows),last=a.at(-1),missing=a[5].date,h=a.slice(0,-1).filter(p=>p.date!==missing);
+ for(const d of last.body.domains)d.trend=[{date:missing,value:45},{date:'2026-01-14',value:90}];
+ last.body.domains[0].trend[0].value=null;
+ const result=projectMarketRegime(h,last.body,last.storedAt);
+ assert.equal(result.points.some(p=>p.date===missing||p.date==='2026-01-14'),false);
+ assert.equal(result.current,null);
+});
