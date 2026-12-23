@@ -308,3 +308,8 @@
 - Source head `5e08151076cd6dab1a7ddc3996172812a5752f8b` CI 4/4 PASS; two new option tests confirmed in logs.
 - Control PR #8371 draft; manifest SHA256 `e59e862e9efe928bc588b42644b7282ea1ed9cc8234482c9c33e4c0c4cfb13ed`; B approval SHA256 `b3b1120623282660b8ef91724f371cf54639bd89a6574e5180c5b9b5d398df76`; approval head `adef0b434b9712e6233ece5a65d847f0e85fb362`.
 - Registration and controller pin update pending approval CI and merge. M2/M3 IN_PROGRESS, overall 15%.
+
+
+### 2026-12-23 — source registration submitted
+- #8371 CI 4/4 PASS, ready and merged `4b0d3de9c08fdee86b95284cdd7730e8e54f8646`. Approval bytes identical to approved head; source manifest blob `64392e5eda07597ad3ed7b9953b4bfe8bd060c85` unchanged.
+- #8374 pc-source-bundle-register submitted, request `pc-25350000-2535-4e7c-9a51-202612230013`; official receipt pending. Controller pin and live option validation pending. M2/M3 IN_PROGRESS; overall 15%.
