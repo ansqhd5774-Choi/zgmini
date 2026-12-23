@@ -7,10 +7,11 @@ import {Rev7FscStore,FSC_HISTORY_KIND} from '../worker/korea-rev7-fsc-store.mjs'
 const migration=await readFile(new URL('../drizzle/0005_kfg_rev7_foundation.sql',import.meta.url),'utf8');
 const sample=date=>({requestedDate:date,complete:true,status:'SUCCESS',rows:[{date,securityId:'1'}],series:{date},fscRequestCount:1});
 test('FSC private transaction preserves checkpoint on failure, fences duplicate and concurrent writer',async()=>{
- const db=localDatabase(':memory:');
+ const db=localDatabase(':memory:'),history=localDatabase(':memory:');
  try{
  await publicFeedStore(db).initialize();
- for(const sql of migration.split('--> statement-breakpoint'))if(sql.trim())await db.prepare(sql.trim()).run();
+ for(const sql of migration.split('--> statement-breakpoint'))if(sql.trim())await history.prepare(sql.trim()).run();
+ const historySchema=(await history.prepare("SELECT name,sql FROM sqlite_master WHERE type='table'").all()).results;
  const schema=(await db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table'").all()).results;
  await db.prepare('INSERT INTO public_feed_snapshots_v1 VALUES(?,?,?,?,?)').bind('legacy-private','raw','20260915','{"legacy":true}',1).run();
  const a=new Rev7FscStore(db),b=new Rev7FscStore(db);
@@ -25,5 +26,7 @@ test('FSC private transaction preserves checkpoint on failure, fences duplicate 
  assert.equal((await db.prepare("SELECT body FROM public_feed_snapshots_v1 WHERE kind='legacy-private'").first()).body,'{"legacy":true}');
  assert.deepEqual((await db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table'").all()).results,schema);
  await b.releaseLease();
- }finally{db.close();}
+ assert.deepEqual((await history.prepare("SELECT name,sql FROM sqlite_master WHERE type='table'").all()).results,historySchema);
+ assert.equal((await history.prepare('SELECT COUNT(*) AS n FROM kfg_rev7_market_dates').first()).n,0);
+ }finally{db.close();history.close();}
 });
