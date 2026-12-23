@@ -338,3 +338,9 @@
 - Candidate publication projection 3a553d9e1faa764f4ee1bb1d91bc9d9fa5d56fc3 and R54 preservation test 218b9dd995f6891ad98da436c2fc022947412bbe committed. Latest CI and actual market.mjs integration not yet verified. No production publication authorization inferred from these commits.
 - M0–M3 complete; M4 open; M5 pending. Overall 4/6 = 66.7%. No new operational writes or live provider evidence in this workstream. Common Controller recovery remains outside #2490 scope.
 - Next: connect fail-closed projection to market.mjs without modifying official R54 score; verify latest CI and dedicated tests; follow existing approved host registration contract; verify actual input coverage and run four-window backtest; record evidence before M4 completion.
+
+
+### 2026-12-23 — M4 status update
+- Writer fail-closed publication guard connected in 3920dfc7af2b6014d39cb9c42abbc08f5c5ef598; CI 5/5 PASS (Node run 51089200346). R54 independence test PASS on preceding commit, job 157744885693.
+- #8074 observed 2026-12-23T04:30:17.176Z: VALID 31/31, installed Controller be65b0ea2b102f481e461356ba400a07a1483bd4, integrity 156/156, no active install/recovery. Installed config/operations.json did not list core8-2490-isolated-probe. Source bundle B approval contract verified; approval manifest, registration request and receipt remain outstanding. Common Controller installation is outside this workstream.
+- M4 remains open, M5 pending, overall 4/6 (66.7%). No new live collection or real-data backtest evidence. Next: B approval and registration, request dedicated Operation deployment through existing maintenance owner, collect actual inputs, run four stress windows and reconcile evidence before M4 completion.
