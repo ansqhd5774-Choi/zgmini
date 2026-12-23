@@ -289,3 +289,10 @@
 - #8359 official JSON independently read: SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED; target and actual `26c1332060e8a19ddcf76ce490870aa93b31141c`; protectedStateUnchanged=true, workflowEnabled=true, recoverySha=null, retryCount=0.
 - Ordinary pc-job #8361 submitted for existing ledger recovery only, request `25350000-2535-4e7c-9a51-202612230008`; original FSC effect not rerun.
 - Private delivery receipt, original report hash and data/history verification pending; M2/M3 IN_PROGRESS, overall 15%.
+
+
+### 2026-12-23 — FSC private recovery PASS
+- #8361 PASS FSC_PRIVATE_DELIVERY_VERIFIED; private report retrieved and parsed; blob SHA `4cf4cb10720a379769282d20b61c3b96b88185e3` matches receipt; receipt SHA256 `33b03a4335a9f6756655c6f86d001a120909054b275de18339b77d7732d503b2`, 142245 bytes. Independent byte-level SHA256 recomputation pending.
+- Snapshot 20261221: stock 172, bond 3, derivative 328, options 4178. Exact names 코스피, 코스닥, 코스피 200, KTB 지수, 코스피 200 변동성지수 confirmed.
+- Option parser rejected 3390 names; whitespace/comma tolerant regex classifies 1695 C and 1695 P, zero unmatched among those names. Raw volume unavailable in recovered summary; ratio not verified. Remaining 788 rows require scope validation.
+- History probes #8362 KOSPI, #8363 KOSDAQ, #8364 KTB, #8365 VKOSPI submitted for 20200101–20261221. Results pending. M2/M3 IN_PROGRESS; overall 15% unchanged.
