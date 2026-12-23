@@ -9,7 +9,7 @@ if(process.argv.length!==3||process.argv[2]!=='--funding-probe'){
   process.stdout.write(JSON.stringify(result)+'\n');
  }catch(e){
   const safe=new Set(['CORE8_QUOTA_INIT_FAILED','CORE8_SQLITE_INIT_FAILED','CORE8_COLLECTION_FAILED','CORE8_SQLITE_READ_FAILED','CORE8_SQLITE_REOPEN_FAILED','CORE8_SERIES_VALIDATION_FAILED']);
-  process.stderr.write((safe.has(e?.code)?e.code:'CORE8_PROBE_FAILED')+'\n');
+  process.stderr.write(((safe.has(e?.code)||/^CORE8_PROVIDER_HTTP_[45][0-9]{2}$/.test(e?.code??''))?e.code:'CORE8_PROBE_FAILED')+'\n');
   process.exitCode=1;
  }
 }
