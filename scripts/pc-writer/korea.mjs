@@ -1,3 +1,4 @@
+import {calculateRev7Markets} from '../../worker/korea-rev7-market-engine.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {hash,save,read} from './d1.mjs';
@@ -30,7 +31,15 @@ export async function calculateKorea(client,db,directory){
 export async function calculateKoreaFsc(store){
  const before=await store.getBackfillProgress();
  if(before.successfulTradingDates<1030)throw Error('KOREA_HISTORY_NOT_READY');
- const result=calculateRev7(await store.getHistory(1030));
+ const snapshots=[];
+ for(const date of (await store.dates()).reverse()){
+  const snapshot=await store.getDate(date);
+  if(snapshot?.status==='SUCCESS')snapshots.push(snapshot);
+  if(snapshots.length>=1030)break;
+ }
+ const ordered=snapshots.reverse();
+ const result=calculateRev7({marketRows:ordered.flatMap(s=>s.rows),dailySeries:ordered.map(s=>s.series)});
+ result.markets=calculateRev7Markets(ordered);
  if(result.status!=='READY'||result.observationDate!==await store.getLatestCompleteDate()||!Number.isFinite(result.score))throw Error('KOREA_SCORE_NOT_READY');
  const after=await store.getBackfillProgress();
  if(before.successfulTradingDates!==after.successfulTradingDates||before.latestProcessedDate!==after.latestProcessedDate||before.oldestProcessedDate!==after.oldestProcessedDate)throw Error('KOREA_SOURCE_CHANGED');
