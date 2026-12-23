@@ -21,7 +21,7 @@ export function assertCore8Url(value){
  if(u.hostname==='data.financialresearch.gov'){
   if(u.pathname!=='/v1/series/timeseries'||!OFR_IDS.includes(u.searchParams.get('mnemonic'))||[...u.searchParams].length!==1)throw Error('CORE8_OFR_PATH_DENIED');
  }else if(u.hostname==='markets.newyorkfed.org'){
-  if(!/^\/api\/(rates\/secured\/sofr|rp\/repo\/all\/results)\/search\.json$/.test(u.pathname)||u.hash||[...u.searchParams].length!==2||!validNyDate(u.searchParams.get('startDate'))||!validNyDate(u.searchParams.get('endDate'))||u.searchParams.get('startDate')>u.searchParams.get('endDate'))throw Error('CORE8_NYFED_PATH_DENIED');
+  if(!/^\/api\/(rates\/secured\/sofr|rp\/results)\/search\.json$/.test(u.pathname)||u.hash||[...u.searchParams].length!==2||!validNyDate(u.searchParams.get('startDate'))||!validNyDate(u.searchParams.get('endDate'))||u.searchParams.get('startDate')>u.searchParams.get('endDate'))throw Error('CORE8_NYFED_PATH_DENIED');
  }else if(u.hostname==='api.stlouisfed.org'){
   if(u.pathname!=='/fred/series/observations'||![...NEW_FRED_IDS,...TIC_FRED_IDS].includes(u.searchParams.get('series_id')))throw Error('CORE8_FRED_PATH_DENIED');
  }else if(u.hostname==='www.sec.gov'||u.hostname==='sec.gov'){
@@ -34,7 +34,7 @@ export async function collectCore8Candidate({quotaFetch,fredApiKey,n=1300,now=Da
  const requests=[
  ...NEW_FRED_IDS.map(id=>[id,FRED+'?'+new URLSearchParams({series_id:id,api_key:fredApiKey,file_type:'json'})]),
  ['SOFR',nyRange('/api/rates/secured/sofr',n,now)],
- ['SRF',nyRange('/api/rp/repo/all/results',n,now)],
+ ['SRF',nyRange('/api/rp/results',n,now)],
  ...OFR_IDS.map(id=>[id,OFR+'?'+new URLSearchParams({mnemonic:id})])];
  const result={};
  for(const [id,url] of requests){
@@ -72,7 +72,7 @@ export async function collectCore8Funding({store,quotaFetch,now=Date.now(),n=130
  const {srfExpectedSessions}=await import('../../lib/market-score/fund-flow-core8-srf-calendar.mjs');
  const prior=await store.readInput(FUNDING_BATCH);
  if(prior&&now>=prior.storedAt&&now-prior.storedAt<86400000)return {status:'SKIPPED_RECENT_BATCH'};
- const requests=[['SOFR',nyRange('/api/rates/secured/sofr',n,now)],['SRF',nyRange('/api/rp/repo/all/results',n,now)],...OFR_IDS.map(id=>[id,OFR+'?'+new URLSearchParams({mnemonic:id})])];
+ const requests=[['SOFR',nyRange('/api/rates/secured/sofr',n,now)],['SRF',nyRange('/api/rp/results',n,now)],...OFR_IDS.map(id=>[id,OFR+'?'+new URLSearchParams({mnemonic:id})])];
  const payloads={};
  for(const [id,url] of requests){
   const response=await quotaFetch(assertCore8Url(url),{redirect:'error',signal:AbortSignal.timeout(20000)});
