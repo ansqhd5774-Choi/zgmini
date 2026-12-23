@@ -313,3 +313,8 @@
 ### 2026-12-23 — source registration submitted
 - #8371 CI 4/4 PASS, ready and merged `4b0d3de9c08fdee86b95284cdd7730e8e54f8646`. Approval bytes identical to approved head; source manifest blob `64392e5eda07597ad3ed7b9953b4bfe8bd060c85` unchanged.
 - #8374 pc-source-bundle-register submitted, request `pc-25350000-2535-4e7c-9a51-202612230013`; official receipt pending. Controller pin and live option validation pending. M2/M3 IN_PROGRESS; overall 15%.
+
+
+### 2026-12-23 — registration rejection and rebound approval
+- #8374 BLOCKED BUNDLE_B_APPROVAL_CONTRACT_INVALID; installed Controller changed. #8074 latest installed `7bd5fd6867d6394395e4f9a25e1d28bf0817d1bf`.
+- #8381 approval candidate `efd88061d7839f30c1698aab26aa3d904dd4ee59`, digest `d7573469e77ff3d278254125a1ad8712954bcd924cd97ea3b1e275fd22e3c74a`; original source manifest SHA256 independently matched. CI/merge and new registration pending; M2/M3 IN_PROGRESS, overall 15%.
