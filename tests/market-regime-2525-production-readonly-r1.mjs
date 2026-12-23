@@ -152,6 +152,32 @@ export async function run(){
      viewport.width+'px regime label fits within gauge SVG');
     assert(metrics.label.bottom<=metrics.svg.bottom+1,viewport.width+'px regime label is not clipped');
 
+    assert.equal(metrics.refined,true,'refined production gauge required');
+    const summary=page.locator('.zg-r55-summary');
+    const scoreLabel=summary.locator('.zg-r55-summary-top');
+    const currentLabel=await scoreLabel.getAttribute('aria-label');
+    const plot=chart.locator('svg.recharts-surface clipPath rect').first();
+    const box=await plot.evaluate(e=>{const m=e.getScreenCTM();const x=Number(e.getAttribute('x')),y=Number(e.getAttribute('y'));const a=new DOMPoint(x,y).matrixTransform(m),b=new DOMPoint(x+Number(e.getAttribute('width')),y+Number(e.getAttribute('height'))).matrixTransform(m);return {x:a.x,y:a.y,width:b.x-a.x,height:b.y-a.y};});
+    assert(box.width>0&&box.height>0,'inspection plot geometry');
+    const x=box.x+box.width*.68,y=box.y+box.height*.5;
+    if(viewport.hasTouch){
+     const cdp=await context.newCDPSession(page);
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-3,y}]});
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
+     await page.waitForFunction(current=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')!==current,currentLabel);
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     await cdp.detach();
+    }else{
+     await page.mouse.move(x,y);
+     await page.waitForFunction(current=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')!==current,currentLabel);
+     const inspected=await chart.locator('.cnn-history-tooltip strong').first().textContent();
+     assert.equal(await scoreLabel.getAttribute('aria-label'),'종합 시장 점수 '+inspected+'점','live gauge matches tooltip');
+     await page.mouse.move(1,1);
+    }
+    await page.waitForFunction(current=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')===current,currentLabel);
+    metrics.inspection=viewport.hasTouch?'touch':'mouse';
+    console.log('LIVE_COMPOSITE_GAUGE_INSPECTION',viewport.width,metrics.inspection,'PASS');
+
     await page.locator('.zg-r55-summary').screenshot({
      path:artifactDirectory+'/'+viewport.width+'.png',
      timeout:20000
