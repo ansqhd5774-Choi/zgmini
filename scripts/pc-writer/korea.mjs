@@ -1,3 +1,4 @@
+import {buildFscProjection} from '../../worker/projection-builders/koreaFearGreed.mjs';
 import {buildMarketDisplayProjection} from '../../worker/korea-rev7-public-projection.mjs';
 import {calculateRev7Markets} from '../../worker/korea-rev7-market-engine.mjs';
 import fs from 'node:fs';
@@ -43,6 +44,7 @@ export async function calculateKoreaFsc(store){
  const result=calculateRev7({marketRows:ordered.flatMap(s=>s.rows),dailySeries:ordered.map(s=>s.series)});
  result.markets=calculateRev7Markets(ordered);
  result.marketDisplay=buildMarketDisplayProjection(result);
+ result.publicProjection=buildFscProjection(result,new Date().toISOString());
  if(result.status!=='READY'||result.observationDate!==await store.getLatestCompleteDate()||!Number.isFinite(result.score))throw Error('KOREA_SCORE_NOT_READY');
  const after=await store.getBackfillProgress();
  if(before.successfulTradingDates!==after.successfulTradingDates||before.latestProcessedDate!==after.latestProcessedDate||before.oldestProcessedDate!==after.oldestProcessedDate)throw Error('KOREA_SOURCE_CHANGED');
