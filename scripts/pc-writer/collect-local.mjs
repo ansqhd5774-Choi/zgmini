@@ -104,7 +104,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
    result=await refreshKoreaRev7({env:{...env,DB:history},store,now:new Date(),maxDates:1,deferCalculation:true});
    if(result.status==='HISTORY_NOT_READY'&&env.FSC_API_KEY&&(env.BOK_API_KEY||env.ECOS_API_KEY||env.BOK_ECOS_API_KEY)){
     const {runRev7Backfill}=await import('../../worker/korea-rev7-backfill.mjs');
-    result=await runRev7Backfill({store,fscKey:env.FSC_API_KEY,bokKey:env.BOK_API_KEY||env.ECOS_API_KEY||env.BOK_ECOS_API_KEY,targetAdditionalDates:1,maxRequests:40,maxRunMs:180000});
+    result=await runRev7Backfill({store,fscKey:env.FSC_API_KEY,bokKey:env.BOK_API_KEY||env.ECOS_API_KEY||env.BOK_ECOS_API_KEY,targetAdditionalDates:16,maxRequests:40,maxRunMs:180000,deferCalculation:true});
    }
   }
   else{
