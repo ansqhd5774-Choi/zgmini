@@ -8,7 +8,11 @@ export async function runFscProbeOnly(base,args,{probe}={}){
  if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10).replaceAll('-','')!==date)throw Error('FSC_PROBE_SCOPE');
  const history=[];
  const extended={};
- if(args.length===6&&args[2]==='extended'){
+ if(args.length===6&&args[2]==='long-options'){
+  const [,, ,begin,end,limit]=args;
+  if(!/^\d{8}$/.test(begin)||!/^\d{8}$/.test(end)||begin>=end||!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>2000)throw Error('FSC_PROBE_SCOPE');
+  extended.longOptions={begin,end,maxRequests:Number(limit)};
+ }else if(args.length===6&&args[2]==='extended'){
   const [,mode,begin,end]=args.slice(2);
   if(mode!=='equities-options'||!/^\d{8}$/.test(begin)||!/^\d{8}$/.test(end)||begin>=end)throw Error('FSC_PROBE_SCOPE');
   extended.equities=true;extended.continuity={begin,end};
