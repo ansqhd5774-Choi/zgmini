@@ -24,7 +24,10 @@ const weekend=date=>[0,6].includes(new Date(`${date.slice(0,4)}-${date.slice(4,6
  */
 export async function runRev7Backfill({
   store,
-  krxKey,
+  fscKey,
+  maxRequests=40,
+  maxRunMs=180000,
+  now=Date.now,
   bokKey,
   fetchImpl=globalThis.fetch,
   fetchDate=fetchRev7Date,
@@ -44,6 +47,16 @@ export async function runRev7Backfill({
   if(!Number.isSafeInteger(maxCalendarCandidates)||maxCalendarCandidates<1||maxCalendarCandidates>32)
     throw Error('INVALID_RUN_CONFIGURATION');
 
+  if(!Number.isSafeInteger(maxRequests)||maxRequests<1||!Number.isSafeInteger(maxRunMs)||maxRunMs<1)throw Error('INVALID_RUN_CONFIGURATION');
+  const deadline=now()+maxRunMs;
+  let attempted=0;
+  const boundedFetch=async (url,options={})=>{
+    const remaining=deadline-now();
+    if(attempted>=maxRequests||remaining<=0)throw Error('FSC_REQUEST_BUDGET_EXHAUSTED');
+    attempted++;
+    const signal=AbortSignal.timeout(remaining);
+    return fetchImpl(url,{...options,signal:options.signal?AbortSignal.any([signal,options.signal]):signal});
+  };
   const acquired=await store.acquireLease(runId);
   if(!acquired) return {
     researchOnly:true,productionEligible:false,status:'ALREADY_RUNNING',
@@ -61,7 +74,7 @@ export async function runRev7Backfill({
       ? previousRev7Candidate(progress.oldestProcessedDate)
       : REV7_BACKFILL_POLICY.anchor;
 
-    while(additional<targetAdditionalDates && examined<maxCalendarCandidates) {
+    while(additional<targetAdditionalDates && examined<maxCalendarCandidates && attempted<maxRequests && now()<deadline) {
       if(typeof store.renewLease==='function') await store.renewLease();
       examined++;
       if(weekend(date)){skippedWeekends++;date=previousRev7Candidate(date);continue;}
@@ -76,8 +89,9 @@ export async function runRev7Backfill({
 
       let snapshot;
       try {
-        snapshot=await fetchDate(date,{krxKey,bokKey,fetchImpl});
-      } catch {
+        snapshot=await fetchDate(date,{fscKey,bokKey,fetchImpl:boundedFetch});
+      } catch (error) {
+        if(attempted>=maxRequests||now()>=deadline||error?.message==='FSC_REQUEST_BUDGET_EXHAUSTED'){providerRequests=Math.max(providerRequests,attempted);break;}
         failureCode='PROVIDER_FAILURE';
         await store.markBackfillStatus('ERROR',failureCode);
         return output={
@@ -88,7 +102,7 @@ export async function runRev7Backfill({
         };
       }
 
-      const k=snapshot?.krxRequestCount??0,b=snapshot?.bokRequestCount??0;
+      const k=snapshot?.fscRequestCount??snapshot?.krxRequestCount??0,b=snapshot?.bokRequestCount??0;
       if(!Number.isSafeInteger(k)||k<0||!Number.isSafeInteger(b)||b<0) {
         failureCode='INVALID_PROVIDER_REQUEST_COUNT';
         await store.markBackfillStatus('ERROR',failureCode);
@@ -135,7 +149,7 @@ export async function runRev7Backfill({
     }
 
     const finalProgress=await store.getBackfillProgress();
-    if((finalProgress?.successfulTradingDates??0)>=REV7_BACKFILL_POLICY.targetHistoryDates) {
+    if(now()<deadline && (finalProgress?.successfulTradingDates??0)>=REV7_BACKFILL_POLICY.targetHistoryDates) {
       const history=await store.getHistory(REV7_BACKFILL_POLICY.targetHistoryDates);
       const calculated=calculateRev7(history);
       snapshotWritten=await store.saveSnapshot(calculated);
