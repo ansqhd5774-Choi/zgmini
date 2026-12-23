@@ -3,6 +3,10 @@ import {probeFsc,probeIndexHistory,probeEquities,probeOptionContinuity} from './
 // Explicit isolated invocation only. Never scheduled or published.
 export async function probeLocalFsc(base,date,history=[],extended={}){
  const env=loadLocalProviders(base);
+ if(extended.longOptions){
+  const {begin,end,maxRequests}=extended.longOptions;
+  return {continuity:await probeOptionContinuity(env,begin,end,{maxDates:1030,maxRequests}),publicationAllowed:false};
+ }
  const snapshot=await probeFsc(env,date);
  const coverage=[];
  for(const {kind,idxNm,beginBasDt,endBasDt} of history)
