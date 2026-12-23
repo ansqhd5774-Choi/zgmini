@@ -29,8 +29,16 @@ test('complete exact-date reference fills missing historical point without chang
 test('incomplete reference and future observation fail closed without zero substitution',()=>{
  const a=structuredClone(rows),last=a.at(-1),missing=a[5].date,h=a.slice(0,-1).filter(p=>p.date!==missing);
  for(const d of last.body.domains)d.trend=[{date:missing,value:45},{date:'2026-01-14',value:90}];
- last.body.domains[0].trend[0].value=null;
+ for(const d of last.body.domains.slice(0,3))d.trend[0].value=null;
  const result=projectMarketRegime(h,last.body,last.storedAt);
  assert.equal(result.points.some(p=>p.date===missing||p.date==='2026-01-14'),false);
  assert.equal(result.current,null);
+});
+
+test('reference group coverage accepts four valid domains and normalizes weights',()=>{
+ const a=structuredClone(rows),last=a.at(-1),missing=a[5].date,h=a.slice(0,-1).filter(p=>p.date!==missing);
+ for(const d of last.body.domains)d.trend=[{date:missing,value:45}];
+ for(const i of [4,5,10,11])last.body.domains[i].trend=[];
+ const p=projectMarketRegime(h,last.body,last.storedAt).points.find(p=>p.date===missing);
+ assert.equal(p.sourceMode,'REFERENCE_NOT_PIT');assert.equal(p.leading,32.5);assert.equal(p.lagging,32.5);
 });
