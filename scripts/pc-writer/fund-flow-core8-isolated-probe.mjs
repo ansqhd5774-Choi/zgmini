@@ -41,5 +41,5 @@ export async function probeCore8Funding({now=Date.now(),fetchImpl=globalThis.fet
    return [id,{count:rows.length,first:rows[0].observationDate,last:rows.at(-1).observationDate}];
   }));
   return {status:'PASS',operationalWrites:0,publicationAllowed:false,result:{publicationAllowed:false,sqliteReopened:true,series,receipts,batchSha256:createHash('sha256').update(JSON.stringify(after.body)).digest('hex')}};
- }catch(e){throw Object.assign(new Error(stage),{code:stage});}finally{if(db)db.close();fs.rmSync(dir,{recursive:true,force:true});}
+ }catch(e){const code=stage==='CORE8_COLLECTION_FAILED'&&/^CORE8_PROVIDER_HTTP_[45][0-9]{2}$/.test(e?.message??'')?e.message:stage;throw Object.assign(new Error(code),{code});}finally{if(db)db.close();fs.rmSync(dir,{recursive:true,force:true});}
 }
