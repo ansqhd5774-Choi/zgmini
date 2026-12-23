@@ -44,3 +44,24 @@ test('funding endpoints preserve SOFR and OFR and use SRF date search',async()=>
  assert.deepEqual(urls.slice(2).map(u=>u.searchParams.get('mnemonic')),['REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P']);
  assert.throws(()=>assertCore8Url(urls[1].href.replace('/rp/results/','/rp/repo/all/results/')),/CORE8_NYFED_PATH_DENIED/);
 });
+
+test('optional saved reader runs all stress windows before cleanup without writes',async()=>{
+ const f=fixture(),keys=new Set();
+ const original={body:{series:{}}},before=JSON.stringify(original);
+ const r=await probeCore8Funding({now,fetchImpl:f.fetchImpl,savedReader:{
+  readInput:async key=>{keys.add(key);return original;},
+  writeInput:async()=>{throw Error('WRITE_FORBIDDEN');}
+ }});
+ assert.equal(JSON.stringify(original),before);
+ assert.deepEqual([...keys].sort(),['fundFlowCore8','fundFlowCore8SecUsd','fundFlowCore8Tic','fundFlows','macro'].sort());
+ const b=r.result.backtest;
+ assert.equal(b.publicationAllowed,false);
+ assert.equal(b.fullCore8BacktestComplete,false);
+ assert.deepEqual(b.windows.map(w=>w.id),['COVID','TIGHTENING','SVB','QT_END']);
+ for(const w of b.windows)for(const e of w.evaluations)for(const row of Object.values(e.rows)){
+  assert.ok(!row.observation_date||row.observation_date<=e.asOf);
+  assert.ok(!row.release_date||row.release_date<=e.asOf);
+  if(row.data_status==='MISSING')assert.equal(row.weight_effective,0);
+ }
+ assert.equal(f.calls.length,4);
+});
