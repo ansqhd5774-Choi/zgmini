@@ -97,6 +97,8 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
   const ktb=exact(bondRows,'idxNm','KTB 지수');
   const prime=exact(bondRows,'idxNm','국고채프라임지수');
   const rows=stockRows(kospiRows.filter(row=>row.mrktCtg==='KOSPI'),date);
+  const kosdaqRows=stockRows(kospiRows.filter(row=>row.mrktCtg==='KOSDAQ'),date);
+  const kosdaqClose=num(exact(indexRows,'idxNm','코스닥')?.clpr);
   if(rows.length<policy.minKospiRows) throw Error('KOSPI_STOCK_ROWS_TOO_LOW');
   const options=summarizeOptions(optionRows,date);
   required(options.ratio,'STANDARD_KOSPI200_OPTION_MISSING');
@@ -111,6 +113,7 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
     status:'SUCCESS',
     complete:true,
     rows,
+    marketInputs:{KOSPI:{rows,close:kospiClose},KOSDAQ:{rows:kosdaqRows,close:kosdaqClose}},
     series:{
       date,
       kospiClose,
