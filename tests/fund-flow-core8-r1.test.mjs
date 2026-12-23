@@ -110,6 +110,6 @@ test('candidate uses deterministic date range for both NY Fed endpoints',async()
  const urls=[];
  await collectCore8Candidate({fredApiKey:'fixture',now:Date.parse('2026-12-22T00:00:00Z'),n:5,quotaFetch:async u=>{urls.push(new URL(u));return {ok:true,json:async()=>({})};}});
  const ny=urls.filter(u=>u.hostname==='markets.newyorkfed.org');
- assert.deepEqual(ny.map(u=>u.pathname),['/api/rates/secured/sofr/search.json','/api/rp/repo/all/results/search.json']);
+ assert.deepEqual(ny.map(u=>u.pathname),['/api/rates/secured/sofr/search.json','/api/rp/results/search.json']);
  for(const u of ny){assert.equal(u.searchParams.get('startDate'),'2026-12-01');assert.equal(u.searchParams.get('endDate'),'2026-12-22');}
 });
