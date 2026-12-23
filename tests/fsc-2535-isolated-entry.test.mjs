@@ -20,3 +20,6 @@ test('FSC isolated entry forwards bounded history filter',async()=>{
 test('FSC extended isolated mode forwards bounded scope',async()=>{
  const x=await runFscProbeOnly('unused',['--fsc-probe','20261221','extended','equities-options','20261201','20261222'],{probe:async(base,date,history,extended)=>{assert.deepEqual(history,[]);assert.deepEqual(extended,{equities:true,continuity:{begin:'20261201',end:'20261222'}});return {fixture:true}}});assert.equal(x.operationalWrites,0);
 });
+
+test('FSC long options forwards explicit request cap',async()=>{const x=await runFscProbeOnly('unused',['--fsc-probe','20261221','long-options','20220101','20261201','1500'],{probe:async(base,date,history,extended)=>{assert.deepEqual(history,[]);assert.deepEqual(extended,{longOptions:{begin:'20220101',end:'20261201',maxRequests:1500}});return {fixture:true}}});assert.equal(x.operationalWrites,0)});
+test('FSC long options rejects invalid request cap',async()=>{for(const limit of ['0','2001','1.5','-1','NaN'])await assert.rejects(runFscProbeOnly('unused',['--fsc-probe','20261221','long-options','20220101','20261201',limit],{probe:()=>assert.fail('must not call')}),/FSC_PROBE_SCOPE/)});
