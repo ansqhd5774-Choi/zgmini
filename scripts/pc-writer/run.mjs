@@ -17,9 +17,7 @@ if(publish){try{execFileSync('git',['diff','--quiet','HEAD','--','worker','lib',
 const {candidate2dbImportBoundary}=await import('../candidate-2db-import-boundary.mjs');
 registerHooks({load(url,context,next){const result=next(url,context);if(url.startsWith('file:')&&url.endsWith('/lib/market-score/earnings-e1-r3-d1-store.mjs')){const file=fileURLToPath(url);return {...result,source:candidate2dbImportBoundary(root).transform(String(result.source),file).code};}return result;}});
 const {calculateMarket}=await import('./market.mjs');
-const {calculateKorea}=await import('./korea.mjs');
 const {claimMarket,releaseMarket,publishMarket}=await import('./publish.mjs');
-const {Rev7D1Store}=await import('../../worker/korea-rev7-d1.mjs');
 const {loadProjectionSource}=await import('../../worker/projection-source-r52.mjs');
 const {readProjectionCheckpoint}=await import('../../worker/projection-checkpoint-r52.mjs');
 const {builders}=await import('../../worker/projection-builders.ts');
@@ -63,26 +61,11 @@ try{
   }finally{if(lease)await releaseMarket(c,config.core,lease);}
  }else report.market={status:'UNCHANGED_RECENT_SNAPSHOT'};
 
- const latest=(await c.query(config.history,"SELECT MAX(date) AS date FROM kfg_rev7_market_dates WHERE status='COMPLETE'")).results?.[0]?.date;
- const snapshot=(await c.query(config.history,'SELECT date FROM kfg_rev7_snapshots ORDER BY date DESC LIMIT 1')).results?.[0]?.date;
- if(!publish||latest>snapshot){
-  const store=new Rev7D1Store(c.adapter(config.history,{allowWrites:publish}),{leaseMs:600000});
-  const leased=publish?await store.acquireLease():false;if(publish&&!leased)throw Error('KOREA_LEASE_BUSY');
-  try{
-   const result=await calculateKorea(c,config.history,path.join(base,'korea-inputs'));
-   report.korea={status:'CALCULATED',date:result.observationDate};
-   if(publish){
-    const file=path.join(base,'korea-ledger.json');save(file,{status:'SUBMITTING',date:result.observationDate,score:result.score,factorsHash:hash(result.history.at(-1).factors)});
-    let error;try{await store.saveSnapshot(result);}catch(e){error=e;}
-    const row=(await c.query(config.history,'SELECT composite_json,factors_json FROM kfg_rev7_snapshots WHERE date=?',[result.observationDate])).results?.[0];
-    if(!row||JSON.parse(row.composite_json).score!==result.score||hash(JSON.parse(row.factors_json))!==hash(result.history.at(-1).factors))throw Error(error?'KOREA_PUBLISH_OUTCOME_UNKNOWN':'KOREA_READBACK_MISMATCH');
-    save(file,{status:'VERIFIED',date:result.observationDate});report.korea.status='VERIFIED';
-   }
-  }finally{if(leased)await store.releaseLease();}
- }else report.korea={status:'UNCHANGED',date:snapshot};
+ report.korea={status:'PREVIOUS_RELEASE_PRESERVED',reason:'FSC_PRIVATE_HISTORY_PUBLICATION_PENDING'};
 
  // One projection at a time, with the existing builders and checkpoint contract.
  for(const id of Object.keys(PUBLIC_PROJECTION_KEYS)){
+  if(id==='koreaFearGreed'){report.projections.push({id,status:'PREVIOUS_RELEASE_PRESERVED'});continue;}
   const core=c.adapter(config.core,{directory:path.join(base,'projection-inputs',id)}),history=c.adapter(config.history,{directory:path.join(base,'projection-inputs',id)});
   const env={DB:id==='koreaFearGreed'?history:core,DB_CORE:core,DB_HISTORY:history};
   const checkpoint=await readProjectionCheckpoint(env,id);
