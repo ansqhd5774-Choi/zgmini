@@ -39,22 +39,22 @@ export async function inspectEarningsReference2258({base,dates=[],reuseBls=false
  const inputCandidates=reuseBls?collectBlsSatelliteInputCandidates(input):null;
  const outputObservations=reuseBls?parseBlsPpiOutputData(output,{series:pc.series}).series:null;
  const baseRows=new Map(),costCache=new Map();
- for(let offset=0;offset<evalDates.length;offset+=batchSize){
- const batchDates=evalDates.slice(offset,offset+batchSize);
- const rows=new Map(batchDates.map(d=>[d,[]]));
+ // Read and parse each issuer's SEC companyfacts/submissions JSON once across all evalDates
+ // instead of repeating disk I/O and parsing per batchSize chunk.
+ const rows=new Map(evalDates.map(d=>[d,[]]));
  for(const member of universe.members){
   const name='CIK'+String(member.cik).padStart(10,'0')+'.json';
   const facts=safe(path.join(incoming,'companyfacts',name)),sub=safe(path.join(incoming,'submissions',name)),sic=sicInfo(sub);
   const context=reuseSec?prepareFiscalIssuer2258(facts):null;
-  for(const d of batchDates){const opts={companyFacts:facts,cik:member.cik,asOf:d,isFinancial:sic.financial,sectorId:sic.sectorId};rows.get(d).push({... (reuseSec?buildPreparedFiscalIssuer2258(context,opts):buildFiscalSecIssuerInputs(opts)),...sic});}
+  for(const d of evalDates){const opts={companyFacts:facts,cik:member.cik,asOf:d,isFinancial:sic.financial,sectorId:sic.sectorId};rows.get(d).push({... (reuseSec?buildPreparedFiscalIssuer2258(context,opts):buildFiscalSecIssuerInputs(opts)),...sic});}
  }
- for(const d of batchDates){
+ for(const d of evalDates){
   const month=d.slice(0,7)+'-01';
   if(!costCache.has(month))costCache.set(month,{input:(reuseBls?selectBlsSatelliteInputCandidates(inputCandidates,{asOf:d}):parseBlsSatelliteInputWorkbook(input,{asOf:d})).series,output:(reuseBls?selectBlsPpiOutputObservations(outputObservations,{asOfMonth:month}):parseBlsPpiOutputData(output,{series:pc.series,asOfMonth:month})).series});
   const cost=costCache.get(month),issuerRows=rows.get(d),s10=buildS10CostPressureCoverage({issuerRows,approvedMapping:mapping,inputSeries:cost.input,outputSeries:cost.output});
   const v=buildEarningsE1R5RawActual({issuerRows,s10Raw:s10.raw,s10Coverage:s10.revenueCoverage});
   baseRows.set(d,Object.fromEntries(keys.map(k=>[k,v.components?.[k]?.raw??null])));
- }
+  rows.delete(d);
  }
  return {beaRows,ulc,baseRows};
  })();

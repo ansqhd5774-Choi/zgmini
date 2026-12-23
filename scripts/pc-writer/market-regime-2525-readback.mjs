@@ -40,3 +40,19 @@ export async function inspectMarketRegimeReadback(base){
   return await compareStoredMarketReadback(rows);
  }finally{db.close()}
 }
+
+// Explicit bounded UTC coverage audit; no writes and no synthetic observations.
+export async function inspectMarketRegimeYearCoverage(base,fromDay,toDay){
+ const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+ if(!valid(fromDay)||!valid(toDay)||Date.parse(toDay)-Date.parse(fromDay)>366*86400000||fromDay>toDay)throw Error('INVALID_COVERAGE_RANGE');
+ const db=new DatabaseSync(path.join(base,'storage','core.sqlite'),{readOnly:true});
+ try{
+  const rows=db.prepare("SELECT snapshot_key,body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key BETWEEN ? AND ? ORDER BY snapshot_key ASC LIMIT 370").all(fromDay,toDay);
+  const audit=inspectSnapshots(rows),readback=await compareStoredMarketReadback(rows);
+  const matched=new Set(readback.results.filter(r=>r.match).map(r=>r.date));
+  const eligible=audit.points.filter(p=>Number.isFinite(p.leading)&&matched.has(p.date));
+  const present=new Set(rows.map(r=>r.snapshot_key)),missing=[];
+  for(let t=Date.parse(fromDay);t<=Date.parse(toDay);t+=86400000){const d=day(t);if(!present.has(d))missing.push(d);}
+  return {fromDay,toDay,rows:rows.length,first:rows[0]?.snapshot_key??null,last:rows.at(-1)?.snapshot_key??null,coverage:audit.coverage,rejected:audit.rejected,missing,eligibleDates:eligible.map(p=>p.date),ineligibleDates:rows.map(r=>r.snapshot_key).filter(d=>!eligible.some(p=>p.date===d)),matched:readback.matched,operationalWrites:0,providerCalls:0};
+ }finally{db.close()}
+}

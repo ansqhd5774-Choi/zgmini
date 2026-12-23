@@ -23,3 +23,14 @@ test('outer gauge independent marker and existing controls retained',()=>{
  for(const key of ['leading','lagging','regimeBand','value'])assert.ok(chart.includes('dataKey="'+key+'"'));
  assert.ok(!chart.includes('activeBands.map'));assert.match(chart,/chartExtrema/);assert.match(chart,/공포·탐욕/);assert.match(chart,/주가지수/);
 });
+
+test('composite gauge shares typography and chart inspection contract',()=>{
+ const ui=readFileSync(new URL('../app/dashboard-ui.tsx',import.meta.url),'utf8');
+ const chart=readFileSync(new URL('../components/dashboard-summary-chart.tsx',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../app/responsive.css',import.meta.url),'utf8');
+ assert.ok(ui.includes('const gaugeScore=inspectedScore??overallScore'));
+ assert.ok(ui.includes('onInspectPoint={onInspectPoint}'));
+ assert.ok(chart.includes('<ChartInspectionObserver date={point?.label??null} score={value}'));
+ assert.ok(chart.includes('onMouseLeave={()=>onInspectPoint?.(null)}'));
+ assert.ok(css.includes('.zg-composite-gauge-status,.zg-composite-gauge-regime{'));
+});
