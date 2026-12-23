@@ -320,3 +320,4 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
  }
  catch(error){const cnnOnly=process.argv.includes('--cnn-minute');const reason=cnnOnly&&['CNN_MINUTE_SCOPE_STOP','CNN_MINUTE_SOURCE_NOT_APPROVED'].includes(error?.code)?error.code:'LOCAL_COLLECTION_FAILED';const report={at:new Date().toISOString(),lane:cnnOnly?'cnn-minute':process.argv.includes('--korea')?'korea':'core',status:'FAILED',coreCycleId:coreCycleIdFromEnv(),reason,failureDiagnostic:safeCollectionFailure(error)};if(!cnnOnly){try{appendCollectionEvent(process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer'),report);}catch{}}console.log(JSON.stringify({...report,...(!cnnOnly&&process.argv.includes('--import-only')?{importError:error.message}:{})}));process.exitCode=1;}
 }
+}
