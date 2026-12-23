@@ -29,7 +29,7 @@ test('calendar walker handles leap/year boundaries',()=>{
 });
 test('one successful date is bounded and releases lease',async()=>{
   const s=new Store(),calls=[];
-  const r=await runRev7Backfill({store:s,krxKey:'k',bokKey:'b',targetAdditionalDates:1,
+  const r=await runRev7Backfill({store:s,fscKey:'k',bokKey:'b',targetAdditionalDates:1,
     fetchDate:async d=>{calls.push(d);return success(d);}});
   assert.equal(r.status,'CHUNK_COMPLETE');
   assert.equal(r.providerRequests,7);
@@ -44,7 +44,7 @@ test('one successful date is bounded and releases lease',async()=>{
 });
 test('weekend and empty weekday do not increment success',async()=>{
   const s=new Store(),calls=[];
-  const r=await runRev7Backfill({store:s,krxKey:'k',bokKey:'b',targetAdditionalDates:1,maxCalendarCandidates:5,
+  const r=await runRev7Backfill({store:s,fscKey:'k',bokKey:'b',targetAdditionalDates:1,maxCalendarCandidates:5,
     fetchDate:async d=>{calls.push(d);return d==='20260915'?empty(d):success(d);}});
   assert.deepEqual(calls,['20260915','20260914']);
   assert.equal(r.noObservationDates,1);
@@ -54,7 +54,7 @@ test('weekend and empty weekday do not increment success',async()=>{
 test('resume starts before the oldest persisted date and does not refetch it',async()=>{
   const s=new Store();await s.saveDate(success('20260915'));
   const calls=[];
-  const r=await runRev7Backfill({store:s,krxKey:'k',bokKey:'b',targetAdditionalDates:1,fetchDate:async d=>{calls.push(d);return success(d);}});
+  const r=await runRev7Backfill({store:s,fscKey:'k',bokKey:'b',targetAdditionalDates:1,fetchDate:async d=>{calls.push(d);return success(d);}});
   assert.deepEqual(calls,['20260914']);
   assert.equal(r.reusedDates,0);
   assert.equal(r.additionalSuccessfulDates,1);
@@ -64,7 +64,7 @@ test('resume starts before the oldest persisted date and does not refetch it',as
 });
 test('provider failure stops, records ERROR, and releases lease',async()=>{
   const s=new Store();
-  const r=await runRev7Backfill({store:s,krxKey:'k',bokKey:'b',fetchDate:async()=>{throw Error('private');}});
+  const r=await runRev7Backfill({store:s,fscKey:'k',bokKey:'b',fetchDate:async()=>{throw Error('private');}});
   assert.equal(r.status,'ERROR');
   assert.equal(r.failureCode,'PROVIDER_FAILURE');
   assert.equal(s.progress.status,'ERROR');
@@ -74,7 +74,27 @@ test('provider failure stops, records ERROR, and releases lease',async()=>{
 });
 test('second concurrent runner is fenced',async()=>{
   const s=new Store();s.lease=true;
-  const r=await runRev7Backfill({store:s,krxKey:'k',bokKey:'b',fetchDate:async d=>success(d)});
+  const r=await runRev7Backfill({store:s,fscKey:'k',bokKey:'b',fetchDate:async d=>success(d)});
   assert.equal(r.status,'ALREADY_RUNNING');
   assert.equal(r.leaseReleased,false);
+});
+
+test('request cap leaves unfinished date unstored and resumes without duplicate',async()=>{
+ const store=new Store(),calls=[];
+ const fetchImpl=async()=>{calls.push(1);return new Response('{}');};
+ const fetchDate=async(d,{fetchImpl:fetch})=>{await fetch('https://example.test');await fetch('https://example.test');return {...success(d),fscRequestCount:2,krxRequestCount:undefined,bokRequestCount:0};};
+ const opts={store,fscKey:'k',bokKey:'b',fetchImpl,fetchDate};
+ const first=await runRev7Backfill({...opts,maxRequests:1});
+ assert.equal(first.status,'LIMIT_REACHED');assert.equal(calls.length,1);assert.equal(store.data.size,0);assert.equal(first.leaseReleased,true);
+ const second=await runRev7Backfill({...opts,maxRequests:2});
+ assert.equal(second.status,'CHUNK_COMPLETE');assert.equal(store.data.size,1);
+ await runRev7Backfill({...opts,maxRequests:2});
+ assert.deepEqual([...store.data.keys()],['20260915','20260914']);
+});
+test('deadline stops before another request and preserves checkpoint',async()=>{
+ const store=new Store();let clock=0,calls=0;
+ const result=await runRev7Backfill({store,fscKey:'k',bokKey:'b',now:()=>clock,maxRunMs:10,
+ fetchImpl:async()=>{calls++;clock=11;return new Response('{}');},
+ fetchDate:async(d,{fetchImpl})=>{await fetchImpl('https://example.test');await fetchImpl('https://example.test');return success(d);}});
+ assert.equal(result.status,'LIMIT_REACHED');assert.equal(calls,1);assert.equal(store.data.size,0);assert.equal(result.leaseReleased,true);
 });
