@@ -99,7 +99,8 @@ export async function run(){
     await gauge.waitFor({state:'visible',timeout:30000});
     const label=REGIME_LABELS[dashboardBody.marketRegime.current.displayState-1]+
      (dashboardBody.marketRegime.current.provisional?' (잠정)':'');
-    const stateLabel=gauge.locator('.zg-composite-gauge-regime, svg text').first();
+    const refinedLabel=gauge.locator('.zg-composite-gauge-regime');
+    const stateLabel=await refinedLabel.count()?refinedLabel:gauge.locator('svg text').filter({hasText:label});
     await stateLabel.waitFor({state:'visible',timeout:30000});
     assert.equal((await stateLabel.textContent())?.trim(),label,'Production gauge displays API market regime');
     assert.equal(await gauge.locator('svg path[stroke-width="4"]').count(),16,'all 16 regime segments render');
