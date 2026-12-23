@@ -156,6 +156,7 @@ export async function run(){
     const summary=page.locator('.zg-r55-summary');
     const scoreLabel=summary.locator('.zg-r55-summary-top');
     const currentLabel=await scoreLabel.getAttribute('aria-label');
+    console.log('LIVE_INSPECTION_START',viewport.width,currentLabel);
     const plot=chart.locator('svg.recharts-surface clipPath rect').first();
     const box=await plot.evaluate(e=>{const m=e.getScreenCTM();const x=Number(e.getAttribute('x')),y=Number(e.getAttribute('y'));const a=new DOMPoint(x,y).matrixTransform(m),b=new DOMPoint(x+Number(e.getAttribute('width')),y+Number(e.getAttribute('height'))).matrixTransform(m);return {x:a.x,y:a.y,width:b.x-a.x,height:b.y-a.y};});
     assert(box.width>0&&box.height>0,'inspection plot geometry');
@@ -165,6 +166,7 @@ export async function run(){
      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-3,y}]});
      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
      await page.waitForFunction(current=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')!==current,currentLabel);
+     console.log('LIVE_INSPECTION_HELD',viewport.width,await scoreLabel.getAttribute('aria-label'));
      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
      await cdp.detach();
     }else{
@@ -174,7 +176,8 @@ export async function run(){
      assert.equal(await scoreLabel.getAttribute('aria-label'),'종합 시장 점수 '+inspected+'점','live gauge matches tooltip');
      await page.mouse.move(1,1);
     }
-    await page.waitForFunction(current=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')===current,currentLabel);
+    try{await page.waitForFunction(current=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')===current,currentLabel);}
+    catch(error){console.log('LIVE_INSPECTION_RESTORE_FAILED',viewport.width,JSON.stringify({expected:currentLabel,actual:await scoreLabel.getAttribute('aria-label')}));throw error;}
     metrics.inspection=viewport.hasTouch?'touch':'mouse';
     console.log('LIVE_COMPOSITE_GAUGE_INSPECTION',viewport.width,metrics.inspection,'PASS');
 
