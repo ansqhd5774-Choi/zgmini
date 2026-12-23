@@ -475,7 +475,8 @@ try {
    await chart.scrollIntoViewIfNeeded();
    await page.mouse.move(1,1);
    const scoreLabel=summary.locator('.zg-r55-summary-top');
-   const currentLabel=await scoreLabel.getAttribute('aria-label');
+   const currentLabel='종합 시장 점수 '+Math.max(0,Math.min(100,50+(45.137344974152676-50)*3.5)).toFixed(1)+'점';
+    await page.waitForFunction(current=>document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label')===current,currentLabel);
    const plot=chart.locator('svg.recharts-surface clipPath rect').first();
    const plotBox=await plot.evaluate(e=>{const m=e.getScreenCTM();const x=Number(e.getAttribute('x')),y=Number(e.getAttribute('y'));const a=new DOMPoint(x,y).matrixTransform(m),b=new DOMPoint(x+Number(e.getAttribute('width')),y+Number(e.getAttribute('height'))).matrixTransform(m);return {x:a.x,y:a.y,width:b.x-a.x,height:b.y-a.y};});
    assert(plotBox.width>0&&plotBox.height>0,'inspection plot geometry');

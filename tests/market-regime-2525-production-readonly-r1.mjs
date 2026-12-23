@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
+import {amplifyCompositeDisplayScore} from '../lib/market-score/composite-display-sensitivity-r1.mjs';
 import {inspectMarketScore,parseMarketScoreResponse,REGIME_LABELS} from '../lib/market-score/market-regime-2525-production-contract.mjs';
 
 export const base='https://zgmini.kr';
@@ -27,7 +28,7 @@ export async function run(){
    headers:{accept:'application/json','cache-control':'no-cache'},
    cache:'no-store',
    redirect:'error',
-   signal:AbortSignal.timeout(30000)
+   signal:AbortSignal.timeout(60000)
   });
   const text=await response.text();
   assert(Buffer.byteLength(text)<=2_000_000,'market-score response exceeded 2MB');
@@ -99,7 +100,8 @@ export async function run(){
     await gauge.waitFor({state:'visible',timeout:30000});
     const label=REGIME_LABELS[dashboardBody.marketRegime.current.displayState-1]+
      (dashboardBody.marketRegime.current.provisional?' (잠정)':'');
-    const stateLabel=gauge.locator('.zg-composite-gauge-regime, svg text').first();
+    const refinedLabel=gauge.locator('.zg-composite-gauge-regime');
+    const stateLabel=await refinedLabel.count()?refinedLabel:gauge.locator('svg text').filter({hasText:label});
     await stateLabel.waitFor({state:'visible',timeout:30000});
     assert.equal((await stateLabel.textContent())?.trim(),label,'Production gauge displays API market regime');
     assert.equal(await gauge.locator('svg path[stroke-width="4"]').count(),16,'all 16 regime segments render');
@@ -150,6 +152,49 @@ export async function run(){
     assert(metrics.label.left>=metrics.svg.left-1&&metrics.label.right<=metrics.svg.right+1,
      viewport.width+'px regime label fits within gauge SVG');
     assert(metrics.label.bottom<=metrics.svg.bottom+1,viewport.width+'px regime label is not clipped');
+
+    assert.equal(metrics.refined,true,'refined production gauge required');
+    const summary=page.locator('.zg-r55-summary');
+    const scoreLabel=summary.locator('.zg-r55-summary-top');
+    const currentLabel='종합 시장 점수 '+amplifyCompositeDisplayScore(dashboardBody.overall.score).toFixed(1)+'점';
+    // Intro dismissal and scrolling may leave the emulated mouse over the plot.
+    // Establish an uninspected baseline using a real pointer exit.
+    await page.mouse.move(1,1);
+    // Explicitly cross the chart boundary, including on touch-emulated contexts.
+    const boundary=await chart.locator('svg.recharts-surface').boundingBox();
+    assert(boundary,'chart boundary available');
+    await page.mouse.move(boundary.x+boundary.width/2,boundary.y+boundary.height/2);
+    await page.mouse.move(1,1);
+    try{
+     await page.waitForFunction(expected=>document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label')===expected,currentLabel,{timeout:20000});
+    }catch(error){
+     console.log('LIVE_INSPECTION_BASELINE_FAILED',viewport.width,JSON.stringify({expected:currentLabel,actual:await scoreLabel.getAttribute('aria-label'),boundary,tooltip:await chart.locator('.cnn-history-tooltip').count()}));
+     throw error;
+    }
+    console.log('LIVE_INSPECTION_START',viewport.width,currentLabel);
+    const plot=chart.locator('svg.recharts-surface clipPath rect').first();
+    const box=await plot.evaluate(e=>{const m=e.getScreenCTM();const x=Number(e.getAttribute('x')),y=Number(e.getAttribute('y'));const a=new DOMPoint(x,y).matrixTransform(m),b=new DOMPoint(x+Number(e.getAttribute('width')),y+Number(e.getAttribute('height'))).matrixTransform(m);return {x:a.x,y:a.y,width:b.x-a.x,height:b.y-a.y};});
+    assert(box.width>0&&box.height>0,'inspection plot geometry');
+    const x=box.x+box.width*.68,y=box.y+box.height*.5;
+    if(viewport.hasTouch){
+     const cdp=await context.newCDPSession(page);
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-3,y}]});
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
+     await page.waitForFunction(current=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')!==current,currentLabel);
+     console.log('LIVE_INSPECTION_HELD',viewport.width,await scoreLabel.getAttribute('aria-label'));
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     await cdp.detach();
+    }else{
+     await page.mouse.move(x,y);
+     await page.waitForFunction(current=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')!==current,currentLabel);
+     const inspected=await chart.locator('.cnn-history-tooltip strong').first().textContent();
+     assert.equal(await scoreLabel.getAttribute('aria-label'),'종합 시장 점수 '+inspected+'점','live gauge matches tooltip');
+     await page.mouse.move(1,1);
+    }
+    try{await page.waitForFunction(current=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')===current,currentLabel);}
+    catch(error){console.log('LIVE_INSPECTION_RESTORE_FAILED',viewport.width,JSON.stringify({expected:currentLabel,actual:await scoreLabel.getAttribute('aria-label')}));throw error;}
+    metrics.inspection=viewport.hasTouch?'touch':'mouse';
+    console.log('LIVE_COMPOSITE_GAUGE_INSPECTION',viewport.width,metrics.inspection,'PASS');
 
     await page.locator('.zg-r55-summary').screenshot({
      path:artifactDirectory+'/'+viewport.width+'.png',
