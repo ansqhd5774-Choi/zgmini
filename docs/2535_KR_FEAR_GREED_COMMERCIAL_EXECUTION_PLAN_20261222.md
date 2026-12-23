@@ -258,3 +258,8 @@
 ### 2026-12-23 — ordinary PC job route
 - #8335 BLOCKED REQUEST_FIELDS. #8074 observation 2026-12-22T15:34:03.205Z confirms Watchdog 23b0e16, PID 28200, PAUSED, watchdogPredatesControllerInstall=true; installed Controller be65b0ea. Old common.mjs lacks FSC fields; new common.mjs accepts them. In-memory cache is the working diagnosis, not directly inspected.
 - Owner directed existing ordinary pc-job route instead of Watchdog refresh. #8337 submitted with pc-job label, fresh request ID 25350000-2535-4e7c-9a51-202612220006, fixed source 29642dc, date 20261221. No Controller reinstall or Watchdog mutation. M2/M3 pending live evidence, 15%.
+
+### 2026-12-23 — Controller lease clearance observed
+- #8337 two LEASE_BUSY receipts, runs 51097766884 and 51097766827; no provider calls or writes. No forced lock deletion.
+- #8339 run 51247653747 JSON/TXT independently read: PASS S6_PRE_DRAIN_INPUTS_OBSERVED_ONLY at 04:32:21Z; relatedLeaseCount=0, relatedLeasesAbsent=true, pendingWorkCount=0, inputClearAtObservation=true. Runner inventory unverified; historical owner not identified. Parallel generic intake TITLE_MISMATCH did not invalidate dedicated inventory PASS.
+- #8340 fresh ordinary pc-job submitted after observed clearance, request 25350000-2535-4e7c-9a51-202612230002, source 29642dccc513997958b76c0730225c481cd47ace, date 20261221. Live result pending; M2/M3 IN_PROGRESS, cumulative 15%. Next: receipt and exact FSC index names, history coverage, quota and rights validation before M4.
