@@ -42,3 +42,12 @@ test('reference group coverage accepts four valid domains and normalizes weights
  const p=projectMarketRegime(h,last.body,last.storedAt).points.find(p=>p.date===missing);
  assert.equal(p.sourceMode,'REFERENCE_NOT_PIT');assert.equal(p.leading,32.5);assert.equal(p.lagging,32.5);
 });
+
+test('partial reference classification preserves independent actual regime',()=>{
+ const a=structuredClone(rows),last=a.at(-1),h=a.slice(0,-1),baseline=projectMarketRegime(h,last.body,last.storedAt);
+ for(const [i,d] of last.body.domains.entries())if(![4,5,10,11].includes(i))d.trend=Array.from({length:13},(_,j)=>({date:new Date(Date.UTC(2025,11,19+j)).toISOString().slice(0,10),value:40+j}));
+ const result=projectMarketRegime(h,last.body,last.storedAt);
+ assert.deepEqual(result.current,baseline.current);
+ assert.deepEqual(result.points.filter(p=>p.sourceMode==='ACTUAL'),baseline.points);
+ const p=result.points.find(p=>p.date==='2025-12-31');assert.equal(p.sourceMode,'REFERENCE_NOT_PIT');assert.ok(p.displayState>=1&&p.displayState<=16);
+});
