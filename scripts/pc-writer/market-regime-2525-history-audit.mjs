@@ -38,3 +38,19 @@ export function inspectAdditionalDomainHistory(base,fromDay,toDay){
  return {liquidity,candidates,datasets,domains,operationalWrites:0,providerCalls:0};
  }finally{db.close();}
 }
+
+export async function inspectReferenceProjection(base){
+ const {projectMarketRegime}=await import('../../lib/market-score/market-regime-2525.mjs');
+ const db=new DatabaseSync(path.join(base,'storage','core.sqlite'),{readOnly:true});
+ try{
+ const current=db.prepare("SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key='current'").get();
+ if(!current)throw new Error('CURRENT_SNAPSHOT_ABSENT');
+ const body=JSON.parse(current.body),now=Number(current.stored_at),end=body.asOfDate;
+ if(!Number.isSafeInteger(now)||!end)throw new Error('INVALID_CURRENT_SNAPSHOT');
+ const start=new Date(Date.parse(end)-364*86400000).toISOString().slice(0,10);
+ const rows=db.prepare("SELECT snapshot_key,body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key BETWEEN ? AND ? ORDER BY snapshot_key").all(start,end).map(r=>({date:r.snapshot_key,body:JSON.parse(r.body),storedAt:Number(r.stored_at)}));
+ const result=projectMarketRegime(rows,body,now),points=result.points.filter(p=>p.date>=start&&p.date<=end);
+ const actual=points.filter(p=>p.sourceMode==='ACTUAL'),reference=points.filter(p=>p.sourceMode==='REFERENCE_NOT_PIT');
+ return {start,end,status:result.status,actual:actual.length,reference:reference.length,missing:365-points.length,actualClassified:actual.filter(p=>p.displayState!==null).length,referenceClassified:reference.filter(p=>p.displayState!==null).length,points,operationalWrites:0,providerCalls:0};
+ }finally{db.close();}
+}
