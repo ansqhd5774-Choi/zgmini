@@ -23,3 +23,13 @@ test('isolated funding probe fails closed on provider error',async()=>{
  const f=fixture(2);await assert.rejects(probeCore8Funding({now,fetchImpl:f.fetchImpl}),/CORE8_PROVIDER_HTTP_503/);
  assert.equal(f.calls.length,2);
 });
+
+for(const [i,provider,seriesId] of [[1,'NY_FED','SOFR'],[2,'NY_FED','SRF'],[3,'OFR','REPO-DVP_OV_LE30-P'],[4,'OFR','REPO-DVP_OV_G30-P']]){
+ test('HTTP 400 identifies '+seriesId,async()=>{
+  const f=fixture();let calls=0;
+  await assert.rejects(probeCore8Funding({now,fetchImpl:async(url,init)=>{
+   const response=await f.fetchImpl(url,init);return ++calls===i?{ok:false,status:400}:response;
+  }}),e=>e.code==='CORE8_PROVIDER_HTTP_400'&&e.provider===provider&&e.seriesId===seriesId&&e.httpStatus===400&&e.providerCalls===i);
+  assert.equal(calls,i);
+ });
+}
