@@ -5,10 +5,12 @@ export const STRESS_WINDOWS=Object.freeze([
  ['SVB','2023-03-01','2023-04-30'],
  ['QT_END','2025-12-01','2026-12-22']
 ].map(Object.freeze));
-export async function evaluateCore8Stress(store,{mode='phase1',holidays=[]}={}){
+export async function evaluateCore8Stress(store,{mode='phase1',holidays=[],metrics=null}={}){
  const cache=new Map();
+ let readMs=0,reads=0;
+ const started=performance.now();
  const reader={readInput(key){
-  if(!cache.has(key))cache.set(key,Promise.resolve().then(()=>store.readInput(key)));
+  if(!cache.has(key))cache.set(key,Promise.resolve().then(async()=>{const t=performance.now();reads++;try{return await store.readInput(key);}finally{readMs+=performance.now()-t;}}));
   return cache.get(key);
  }};
  const windows=[];
@@ -26,5 +28,6 @@ export async function evaluateCore8Stress(store,{mode='phase1',holidays=[]}={}){
   }
   windows.push({id,start,end,evaluations});
  }
+ if(metrics)Object.assign(metrics,{reads,readMs,calculationMs:Math.max(0,performance.now()-started-readMs)});
  return {vintage:'CURRENT_VINTAGE_NOT_PIT',publicationAllowed:false,releaseDatesVerified:false,fullCore8BacktestComplete:false,windows};
 }
