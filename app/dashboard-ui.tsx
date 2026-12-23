@@ -1,5 +1,5 @@
 "use client";
-import {type ChartInspectionHandler} from '../components/chart-inspection-observer';
+import {type ChartInspectionHandler,type ChartInspectionPoint} from '../components/chart-inspection-observer';
 import {LiveScoreValue} from '../components/live-score-value';
 import {useDashboardChartStartup} from '../hooks/use-dashboard-chart-startup';
 import {domainObservationDelta} from '../lib/market-score/domain-observation-delta.mjs';
@@ -67,7 +67,7 @@ const CardTrend=memo(function CardTrend({data,label,color,periodDays,missingDate
 });
 
 const LazySummaryTrend=lazy(()=>import('../components/dashboard-summary-chart'));
-const SummaryTrend=memo(function SummaryTrend(props:{onInspectPoint?:ChartInspectionHandler;regimePoints?:{date:string;leading:number;lagging:number;q1:number;q3:number}[];data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
+const SummaryTrend=memo(function SummaryTrend(props:{onInspectPoint?:ChartInspectionHandler;regimePoints?:{date:string;leading:number;lagging:number;q1:number;q3:number;displayState?:number|null;provisional?:boolean;sourceMode?:'ACTUAL'|'REFERENCE_NOT_PIT'}[];data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const ready=useDashboardChartStartup();
  const placeholder=<div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:120,minHeight:120,maxHeight:120}} aria-label={`${props.label} 관측 추이`}/>;
  return ready?<Suspense fallback={placeholder}><LazySummaryTrend {...props}/></Suspense>:placeholder;
@@ -101,7 +101,7 @@ type MarketScoreDomain={
 const regimeColors=["#EF4444","#FB7185","#FDA4AF","#FB923C","#FBBF24","#FACC15","#FDE047","#94A3B8","#A5B4FC","#7DD3FC","#38BDF8","#0EA5E9","#2DD4BF","#86EFAC","#4ADE80","#22C55E"];
 const regimeLabels=["하락세 가속","하락세 진입","하락세 확산","하락 위험 증가","하락 전환","하락 조짐","상승세 약화","방향성 불확실","하락세 완화","회복 조짐","회복 시작","회복세 강화","회복세 확산","상승세 진입","상승세 강화","상승세 가속"];
 type MarketScoreResponse={
- marketRegime?:{status:string;current?:{displayState:number;provisional:boolean;date:string}|null;points?:{date:string;leading:number;lagging:number;q1:number;q3:number}[]};
+ marketRegime?:{status:string;current?:{displayState:number;provisional:boolean;date:string}|null;points?:{date:string;leading:number;lagging:number;q1:number;q3:number;displayState?:number|null;provisional?:boolean;sourceMode?:'ACTUAL'|'REFERENCE_NOT_PIT'}[]};
  status:string;
  asOfDate?:string|null;
  modelVersion?:string;
@@ -173,8 +173,9 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const mobileToggle=(id:string)=>setMobileExpanded(prev=>({...prev,[id]:!(prev[id]??expanded)}));
  const mobileAllExpanded=(id:string)=>mobileExpanded[id]??expanded;
  const [periodDays,setPeriodDays]=useState(365);
- const [inspectedScore,setInspectedScore]=useState<number|null>(null);
- const onInspectPoint=useCallback<ChartInspectionHandler>(point=>setInspectedScore(typeof point?.score==='number'&&Number.isFinite(point.score)?point.score:null),[]);
+ const [inspectedPoint,setInspectedPoint]=useState<ChartInspectionPoint|null>(null);
+ const inspectedScore=typeof inspectedPoint?.score==='number'&&Number.isFinite(inspectedPoint.score)?inspectedPoint.score:null;
+ const onInspectPoint=useCallback<ChartInspectionHandler>(point=>setInspectedPoint(point),[]);
  const [compositeArchive,setCompositeArchive]=useState<{days:number;points:Array<{observedAt:string;score:number}>}|null>(null);
  useEffect(()=>{
   const label=periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y';
@@ -257,8 +258,8 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const gaugeScore=inspectedScore??overallScore;
  const verifiedOverallHistory=useMemo(()=>normalizeMarketTrendPointsR4(market?.overall?.trend,market?.updatedAt),
   [market?.overall?.trend,market?.updatedAt]);
- const regimeCurrent=market?.marketRegime?.status==='READY'&&market.marketRegime.current?.date===market.asOfDate?market.marketRegime.current:null;
- const regimeIndex=regimeCurrent&&Number.isInteger(regimeCurrent.displayState)&&regimeCurrent.displayState>=1&&regimeCurrent.displayState<=16?regimeCurrent.displayState-1:-1;
+ const regimeCurrent=inspectedPoint?market?.marketRegime?.points?.find(p=>p.date===inspectedPoint.date.slice(0,10))??null:market?.marketRegime?.status==='READY'&&market.marketRegime.current?.date===market.asOfDate?market.marketRegime.current:null;
+ const regimeIndex=regimeCurrent&&typeof regimeCurrent.displayState==='number'&&Number.isInteger(regimeCurrent.displayState)&&regimeCurrent.displayState>=1&&regimeCurrent.displayState<=16?regimeCurrent.displayState-1:-1;
  const overallStatus=busy?'불러오는 중':marketError?'데이터 확인 중':publicStatusLabel(market?.overall?.status);
  const readyDomains=market?.dataQuality?.readyDomains??0;
  const totalDomains=market?.dataQuality?.totalDomains??12;
@@ -360,7 +361,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
         })()}
        </svg>
        <div className="zg-composite-gauge-value"><LiveScoreValue value={gaugeScore}>{inspectedScore!==null?inspectedScore.toFixed(1):overallScore===null?'—':overallScore.toFixed(1)}</LiveScoreValue></div>
-       <span className="zg-composite-gauge-regime" style={{color:regimeColors[regimeIndex]??'#94a3b8'}}>{regimeIndex>=0?regimeLabels[regimeIndex]+(regimeCurrent?.provisional?' (잠정)':''):'국면 데이터 준비 중'}</span>
+       <span className="zg-composite-gauge-regime" style={{color:regimeColors[regimeIndex]??'#94a3b8'}}>{regimeIndex>=0?regimeLabels[regimeIndex]+(regimeCurrent?.provisional?' (잠정)':''):inspectedPoint?'국면 데이터 없음':'국면 데이터 준비 중'}</span>
        <span className="zg-composite-gauge-status" data-zone={gaugeScore===null?'unknown':gaugeScore>=75?'overheat':gaugeScore<=35?'fear':gaugeScore>=60?'greed':'neutral'}>{gaugeScore===null?overallStatus:gaugeScore>=75?'과열':gaugeScore<=35?'공포':gaugeScore>=60?'탐욕':'중립'}</span>
       </div>
      </div>
