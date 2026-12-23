@@ -4,7 +4,7 @@ import {calculateRev7,REV7_VERSION} from './korea-rev7-engine.mjs';
 export const REV7_BACKFILL_POLICY=Object.freeze({
   anchor:'20260915',
   targetHistoryDates:1030,
-  maxAdditionalDatesPerRun:16,
+  maxAdditionalDatesPerRun:2,
   maxCalendarCandidates:16,
   researchOnly:true,
   productionEligible:false,
@@ -43,6 +43,7 @@ export async function runRev7Backfill({
   runId,
   anchor=latestFscBackfillCandidate(new Date(now())),
   deferCalculation=false,
+  hourlyCollector=false,
 }={}) {
   if(!store || typeof store.acquireLease!=='function' || typeof store.getBackfillProgress!=='function' ||
      typeof store.getDate!=='function' || typeof store.saveDate!=='function' ||
@@ -51,7 +52,7 @@ export async function runRev7Backfill({
      typeof fetchDate!=='function')
     throw Error('INVALID_RUN_CONFIGURATION');
   if(!Number.isSafeInteger(targetAdditionalDates)||targetAdditionalDates<1||
-     targetAdditionalDates>REV7_BACKFILL_POLICY.maxAdditionalDatesPerRun)
+     targetAdditionalDates>(hourlyCollector?16:REV7_BACKFILL_POLICY.maxAdditionalDatesPerRun))
     throw Error('INVALID_RUN_CONFIGURATION');
   if(!Number.isSafeInteger(maxCalendarCandidates)||maxCalendarCandidates<1||maxCalendarCandidates>32)
     throw Error('INVALID_RUN_CONFIGURATION');
