@@ -106,7 +106,7 @@ test('FSC anchor respects Korean 13:00 T+1 and weekends',()=>{
 });
 test('multi-date chunk commits only completed dates within shared request budget',async()=>{
  const store=new Store();
- const result=await runRev7Backfill({anchor:'20260915',store,targetAdditionalDates:16,maxRequests:5,deferCalculation:true,
+ const result=await runRev7Backfill({anchor:'20260915',store,targetAdditionalDates:16,hourlyCollector:true,maxRequests:5,deferCalculation:true,
  fetchImpl:async()=>new Response('{}'),fetchDate:async(d,{fetchImpl:fetch})=>{await fetch('https://example.test');await fetch('https://example.test');return {...success(d),fscRequestCount:2,bokRequestCount:0};}});
  assert.equal(result.status,'LIMIT_REACHED');assert.equal(store.data.size,2);assert.equal(result.providerRequests,5);assert.equal(store.snapshots,0);
 });
