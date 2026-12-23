@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {assertCore8Url} from '../scripts/pc-writer/fund-flow-core8-provider.mjs';
 import {probeCore8Funding} from '../scripts/pc-writer/fund-flow-core8-isolated-probe.mjs';
 const now=Date.parse('2026-12-22T00:00:00Z'),d='2026-12-18';
 const op=(operationId,releaseTime)=>({operationId,releaseTime,operationDate:d,operationType:'Repo',operationMethod:'Full Allotment',term:'Overnight',auctionStatus:'Results',totalAmtSubmitted:1000000});
@@ -8,7 +9,7 @@ function fixture(failAt=0){
  return {calls,fetchImpl:async(url,init)=>{
   calls.push(url);assert.equal(init.redirect,'error');assert.ok(init.signal);
   const u=new URL(url);
-  const payload=u.pathname.includes('/sofr/')?{refRates:[{effectiveDate:d,percentRate:4}]}:u.pathname.includes('/repo/')?{repo:{operations:[op('a','08:15'),op('b','13:30')]}}:[[d,2]];
+  const payload=u.pathname.includes('/sofr/')?{refRates:[{effectiveDate:d,percentRate:4}]}:u.pathname==='/api/rp/results/search.json'?{repo:{operations:[op('a','08:15'),op('b','13:30')]}}:[[d,2]];
   return {ok:calls.length!==failAt,status:calls.length===failAt?503:200,json:async()=>payload};
  }};
 }
@@ -33,3 +34,13 @@ for(const [i,provider,seriesId] of [[1,'NY_FED','SOFR'],[2,'NY_FED','SRF'],[3,'O
   assert.equal(calls,i);
  });
 }
+
+test('funding endpoints preserve SOFR and OFR and use SRF date search',async()=>{
+ const f=fixture();await probeCore8Funding({now,fetchImpl:f.fetchImpl});
+ const urls=f.calls.map(x=>new URL(x));
+ assert.deepEqual(urls.map(u=>u.pathname),['/api/rates/secured/sofr/search.json','/api/rp/results/search.json','/v1/series/timeseries','/v1/series/timeseries']);
+ assert.equal(urls[1].search,urls[0].search);
+ assert.equal(urls[1].searchParams.get('endDate'),'2026-12-22');
+ assert.deepEqual(urls.slice(2).map(u=>u.searchParams.get('mnemonic')),['REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P']);
+ assert.throws(()=>assertCore8Url(urls[1].href.replace('/rp/results/','/rp/repo/all/results/')),/CORE8_NYFED_PATH_DENIED/);
+});
