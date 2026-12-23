@@ -1,7 +1,7 @@
 # 한국 시장 공포탐욕지수 상업용 데이터 전환 및 코스피·코스닥 개별 지표 구축 작업 계획서 (#2535)
 
 > 문서 작성일: 2026-12-22 KST
-> 상태: **M0~M6 구현 완료 (70%)**. M7 착수; 공급자 상세 단위 원본 및 운영 실자료 검증은 M10 잔여.
+> 상태: **M0~M7 구현 완료 (80%)**. M8 착수; 공급자 상세 단위 원본 및 운영 실자료 검증은 M10 잔여.
 
 ## 1. 개요 및 고정 기준
 
@@ -69,12 +69,12 @@
 | M4 | 제한 수집 경로 제거, 기존 수집기에 허용 자료 연결 | 15% | 100% | 제한 원천 활성 의존성 0건; `researchOnly` 플래그 사실 기반 갱신 |
 | M5 | SQLite Writer/Reader 재사용, 제한 이력 활성 사용 제거 및 허용 자료 재구축, 정상 이력 보존 | 10% | 100% | **스키마 가드레일**: 기존 PC SQLite 테이블 스키마 변경 시 Native Core B 설치가 `WRITER_NATIVE_DATA_CONTRACT_CHANGE_USE_MAINTENANCE`로 차단되므로 기존 테이블/private kind 재사용 우선 검토 |
 | M6 | 기존 종합 공탐 산식 최대 보존, 필요한 대체만 검증 | 10% | 100% | 기존 공식/미국 구조 확인 전 임의 가중치 변경 금지 |
-| M7 | 코스피·코스닥 개별 공탐 및 저장/API 계약 연결 | 10% | 0% | 시장별 원자료·계산·결측 상태 분리 검증 |
+| M7 | 코스피·코스닥 개별 공탐 및 저장/API 계약 연결 | 10% | 100% | 시장별 원자료·계산·결측 상태 분리 검증 |
 | M8 | 실제 이력 백테스트, 결측·중복·단위·시점·저장·회귀시험 | 10% | 0% | 0/null/missing 구분, 유효 성공+비정상 거부 결과 기반 회귀시험 |
 | M9 | 기존 UI 데이터 연결, PC/모바일 Chromium 실측 | 5% | 0% | 기존 UI 변경 금지. 대표 모바일(`390`)·데스크톱(`1280`) 필수 실측, 필요 시 `320/375/430/540/1440` 확장 검증 |
 | M10 | 영향 범위 기존 CI exact Head PASS, PR 병합, Cloudflare 및 실제 운영 검증, 종결 | 5% | 0% | Source/CI/배포/설치/자동실행/실API·UI 각각 분리 증거 기록 |
 
-- **전체 진행률**: **70%** (계획 가중치 기준).
+- **전체 진행률**: **80%** (계획 가중치 기준).
 
 ## 5. 검증된 작업·실행·배포 경로 (Verified Paths)
 
@@ -343,3 +343,6 @@
 - Actual authenticated hourly collection, operational database readback and 1030 trading-day reconstruction remain M10 operational acceptance requirements; not executed or claimed complete. This supersedes earlier M5 hold on operational evidence.
 
 - M6 implementation acceptance: exact HEAD 0af82b7c CI 4/4, Node jobs 6/6, seven-factor equivalence and zero/null/duplicate/no-lookahead tests PASS. #8424 private blob ddf8e9ee0a8299cb9ecf98debbf9597274a98683 recovered; #8425 confirms 930 rows, 447 put and 447 call identities, not contract volume units. Detailed FSC/ECOS unit documentation not present in recovered evidence; retain as M10 verification item, not a verified fact. No formula or weight change.
+
+### M7 implementation acceptance
+- Exact HEAD 2988792eb468cc571c3975641aa2db1778859280: CI 4/4 PASS, Node 51377353198 jobs 6/6; job 158737747300 confirms SQLite calculation/storage/API round trip and both publication fences PASS. API market projection connected; production authorization remains protected. Actual FSC KOSDAQ option category and operational data backtest remain unverified. M7 100%, cumulative 80%; M8 started.
