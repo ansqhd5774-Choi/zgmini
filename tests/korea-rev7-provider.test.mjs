@@ -93,3 +93,24 @@ test('FSC normalized units preserve all seven legacy factor calculations',async(
  for(const id of REV7_FACTORS){assert.ok(Number.isFinite(next.history.at(-1).factors[id].score));assert.deepEqual(next.history.map(x=>x.factors[id]),old.history.map(x=>x.factors[id]));}
  assert.deepEqual(next,old);
 });
+
+test('zero volume remains zero and missing ECOS observations remain null',async()=>{
+ const base=fixtureFetch([]);
+ const out=await fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>{
+ const u=new URL(url);
+ if(u.hostname==='ecos.bok.or.kr')return response(bok(''));
+ if(u.pathname.endsWith('/getStockPriceInfo_V3'))return response(rows(Array.from({length:501},(_,i)=>({basDt:date,mrktCtg:'KOSPI',isinCd:String(i),clpr:'100',hipr:'105',lopr:'95',vs:'0',trqu:'0'}))));
+ return base(url);
+ }});
+ assert.equal(out.rows[0].shareVolume,0);assert.equal(out.rows[0].changeAmount,0);assert.equal(out.series.junkSpread,null);
+});
+test('duplicate daily series rejects and future observations cannot alter prior factor history',()=>{
+ const series=Array.from({length:800},(_,i)=>({date:new Date(Date.UTC(2022,0,1+i)).toISOString().slice(0,10).replaceAll('-',''),kospiClose:3000+i,vkospi200Close:20+i%7,ktbTotalReturn:15000+i,putCallRatio:.75+i%5/10,junkSpread:2+i%3/10}));
+ const marketRows=series.map((s,i)=>({date:s.date,securityId:'A',close:100+i%20,high:105+i%20,low:95+i%20,changeAmount:i%2?1:-1,shareVolume:1000+i}));
+ assert.throws(()=>calculateRev7({dailySeries:[series[0],series[0]]}),/DUPLICATE_DAILY_SERIES_DATE/);
+ const prefix=calculateRev7({dailySeries:series.slice(0,780),marketRows:marketRows.slice(0,780)});
+ const full=calculateRev7({dailySeries:series,marketRows});
+ assert.equal(prefix.status,'READY');assert.deepEqual(full.history.slice(0,780),prefix.history);
+ const missing=calculateRev7({dailySeries:series.map((s,i)=>i===799?{...s,junkSpread:null}:s),marketRows});
+ assert.equal(missing.history.at(-1).factors.junkBond.raw,null);assert.equal(missing.history.at(-1).composite,null);
+});
