@@ -46,3 +46,12 @@ test('market calculation snapshot survives store reopen without replacing missin
  await reader.releaseLease();
  }finally{db.close();}
 });
+
+test('hourly reservation persists across store instances and blocks early retry',async()=>{
+ const db=localDatabase(':memory:');let clock=10000000;
+ try{await publicFeedStore(db).initialize();
+ const a=new Rev7FscStore(db,{now:()=>clock});await a.acquireLease('a');assert.equal(await a.claimHourlyBackfill(),true);await a.releaseLease();
+ const b=new Rev7FscStore(db,{now:()=>clock});clock+=3599999;await b.acquireLease('b');assert.equal(await b.claimHourlyBackfill(),false);await b.releaseLease();
+ clock++;await b.acquireLease('c');assert.equal(await b.claimHourlyBackfill(),true);await b.releaseLease();
+ }finally{db.close();}
+});
