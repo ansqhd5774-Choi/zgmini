@@ -23,7 +23,7 @@ export function assertCore8Url(value){
  }else if(u.hostname==='markets.newyorkfed.org'){
   if(!/^\/api\/(rates\/secured\/sofr|rp\/results)\/search\.json$/.test(u.pathname)||u.hash||[...u.searchParams].length!==2||!validNyDate(u.searchParams.get('startDate'))||!validNyDate(u.searchParams.get('endDate'))||u.searchParams.get('startDate')>u.searchParams.get('endDate'))throw Error('CORE8_NYFED_PATH_DENIED');
  }else if(u.hostname==='api.stlouisfed.org'){
-  if(u.pathname!=='/fred/series/observations'||![...NEW_FRED_IDS,...TIC_FRED_IDS].includes(u.searchParams.get('series_id')))throw Error('CORE8_FRED_PATH_DENIED');
+  if(u.pathname!=='/fred/series/observations'||!['WALCL',...NEW_FRED_IDS,...TIC_FRED_IDS].includes(u.searchParams.get('series_id')))throw Error('CORE8_FRED_PATH_DENIED');
  }else if(u.hostname==='www.sec.gov'||u.hostname==='sec.gov'){
   if(u.pathname!=='/data-research/statistics-data-visualizations/registered-fund-statistics/registered-funds-flows'&&!/^\/files\/\d{4}-\d{2}\/Flows_\d{2}-\d{2}-\d{4}\.json$/.test(u.pathname)||u.search||u.hash)throw Error('CORE8_SEC_PATH_DENIED');
  }else throw Error('CORE8_URL_DENIED');
@@ -56,9 +56,11 @@ export async function collectCore8Fred({store,quotaFetch,fredApiKey,now=Date.now
  if(!fredApiKey)return {status:'SKIPPED_FRED_KEY_MISSING'};
  const {saveCore8FredCandidate,CORE8_BATCH}=await import('./fund-flow-core8-storage.mjs');
  const prior=await store.readInput(CORE8_BATCH);
- if(prior&&now-prior.storedAt<7*86400000)return {status:'SKIPPED_RECENT_BATCH'};
+ const macro=await store.readInput('macro');
+ const hasWalcl=!!(macro?.body?.series?.WALCL?.length||prior?.body?.series?.WALCL?.length);
+ if(prior&&hasWalcl&&now-prior.storedAt<7*86400000)return {status:'SKIPPED_RECENT_BATCH'};
  const payloads={};
- for(const id of NEW_FRED_IDS){
+ for(const id of [...NEW_FRED_IDS,...(macro?.body?.series?.WALCL?.length?[]:['WALCL'])]){
   const url=assertCore8Url(FRED+'?'+new URLSearchParams({series_id:id,api_key:fredApiKey,file_type:'json'}));
   const response=await quotaFetch(url,{redirect:'error',signal:AbortSignal.timeout(20000)});
   if(!response.ok)throw Error('CORE8_PROVIDER_HTTP_'+response.status);
