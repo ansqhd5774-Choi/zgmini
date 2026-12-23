@@ -354,3 +354,8 @@
 - Native Core collection wiring and retired legacy lane guard: `09de87529e5470d48784950958b09903faddb7a3`.
 - Static isolation and US publication regression: `b14a21d66c5979bc2dc28a3ce5bf854fead8ec21`.
 - No operational installation, schema changes, or additional Controller probes. CI and runtime verification remain pending.
+
+
+### 2026-12-24 — M4 source integration revalidation
+- M4 PASS (source integration scope), cumulative 50% from the latest 35% checkpoint. Exact implementation HEAD `9608cf2420291c3da2f5c464c2469980ebfa6b5f`: workflows 4/4 PASS, Node jobs 6/6 PASS, main regression shards 7429 tests / 7419 pass / 0 fail. Native Core isolation and both publication fence tests passed.
+- M5 verification resumed: existing SQLite private-kind transaction/lease/rollback/legacy-preservation tests retained. Actual authenticated hourly reconstruction and operational SQLite readback remain unverified; no new M5 progress credited in this checkpoint. Publication eligibility remains fenced. No schema changes, additional probes or operational writes.
