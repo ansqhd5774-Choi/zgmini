@@ -1,7 +1,7 @@
 # 한국 시장 공포탐욕지수 상업용 데이터 전환 및 코스피·코스닥 개별 지표 구축 작업 계획서 (#2535)
 
 > 문서 작성일: 2026-12-22 KST
-> 상태: **M0·M1 완료 (15% 확정 누적)**. M2 공급원 확정 잔여, M3 검증 코드 구현 중. 실제 API 호출·배포 미실행.
+> 상태: **M0~M4 완료 (50% 확정 누적)**. M5 구현 CI 통과, 실제 저장 계약 및 장기 이력 재구축 검증 잔여.
 
 ## 1. 개요 및 고정 기준
 
@@ -333,3 +333,7 @@
 - M5: 11ed076d 기존 컬럼 재사용 FSC 카운터 반영; 스키마 변경 없음. 백필 재개 및 수집기 통합 검증 대기.
 
 - M4 PASS (source integration scope), cumulative 50%: FSC/ECOS active collector connection, direct KRX provider removed from refresh path, FSC derived-use rights per registry §7, exact HEAD 8fe6cd41 CI 4/4 PASS. Publication flags remain protected; production approval is separate. M5 lineage isolation and historical reconstruction remain pending.
+
+### 2026-12-23 — M5 exact-HEAD 검증
+- 9c10d6204e16e2ff2d46b466188d8351f5c51fdc: CI 4/4 PASS, Node 51354331663 jobs 6/6. Job 158657820879 confirms Canary limit, dynamic anchor, multi-date budget, resume, deadline, atomic rollback PASS; job 158657820811 confirms both publication fence source tests PASS.
+- M5 implementation verified in fixtures; production history.sqlite presence of public_feed_snapshots_v1 not established, and 1030-day FSC reconstruction not executed. M5 completion withheld, cumulative 50%. No operational writes or deployment. Next: verify existing history storage contract without schema mutation, then reconstruct via approved hourly collector.
