@@ -36,3 +36,20 @@ export function summarizeOptions(rows,date){
  }
  return {put,call,putCount,callCount,unknown,ratio:!unknown.length&&putCount&&callCount&&call>0?put/call:null};
 }
+
+export function summarizeKosdaqOptions(rows,date){
+ let put=0,call=0,putCount=0,callCount=0;
+ const seen=new Set();
+ for(const r of rows){
+  if(r.basDt!==date)throw Error('FSC_DATE_MISMATCH');
+  const name=String(r.itmsNm??'');
+  const match=/^코스닥\s*150\s+([CP])\s+\d{6}\s+(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.exec(name);
+  if(!match)continue;
+  if(!r.isinCd||seen.has(r.isinCd)||!/^\d+$/.test(String(r.trqu)))return null;
+  seen.add(r.isinCd);
+  const volume=Number(r.trqu);
+  if(!Number.isSafeInteger(volume))return null;
+  if(match[1]==='P'){put+=volume;putCount++;}else{call+=volume;callCount++;}
+ }
+ return putCount&&callCount&&call>0?put/call:null;
+}
