@@ -66,7 +66,7 @@
 | M1 | 한국 공탐 실제 원천 URL·수집/저장/계산/게시 경로 및 미국 산식 조사 | 10% | 100% | §2 파일 목록을 출발점으로 전수 감사 및 미국 산식 대조 |
 | M2 | 이용권 대장 대조, 제한 자료 전수 식별, 허용 대체 공급원 확정 | 10% | 100% | `docs/API_SOURCE_RIGHTS_REGISTRY.md` 기준 분류(거절/미확인 재문의 금지) |
 | M3 | API 실제 호출, 필드·단위·발표일·과거 범위·한도 검증 | 10% | 100% | §3.2 4항목 최우선 실측; 미달 시 즉시 STOP 보고 |
-| M4 | 제한 수집 경로 제거, 기존 수집기에 허용 자료 연결 | 15% | 0% | 제한 원천 활성 의존성 0건; `researchOnly` 플래그 사실 기반 갱신 |
+| M4 | 제한 수집 경로 제거, 기존 수집기에 허용 자료 연결 | 15% | 100% | 제한 원천 활성 의존성 0건; `researchOnly` 플래그 사실 기반 갱신 |
 | M5 | SQLite Writer/Reader 재사용, 제한 이력 활성 사용 제거 및 허용 자료 재구축, 정상 이력 보존 | 10% | 0% | **스키마 가드레일**: 기존 PC SQLite 테이블 스키마 변경 시 Native Core B 설치가 `WRITER_NATIVE_DATA_CONTRACT_CHANGE_USE_MAINTENANCE`로 차단되므로 기존 테이블/private kind 재사용 우선 검토 |
 | M6 | 기존 종합 공탐 산식 최대 보존, 필요한 대체만 검증 | 10% | 0% | 기존 공식/미국 구조 확인 전 임의 가중치 변경 금지 |
 | M7 | 코스피·코스닥 개별 공탐 및 저장/API 계약 연결 | 10% | 0% | 시장별 원자료·계산·결측 상태 분리 검증 |
@@ -74,7 +74,7 @@
 | M9 | 기존 UI 데이터 연결, PC/모바일 Chromium 실측 | 5% | 0% | 기존 UI 변경 금지. 대표 모바일(`390`)·데스크톱(`1280`) 필수 실측, 필요 시 `320/375/430/540/1440` 확장 검증 |
 | M10 | 영향 범위 기존 CI exact Head PASS, PR 병합, Cloudflare 및 실제 운영 검증, 종결 | 5% | 0% | Source/CI/배포/설치/자동실행/실API·UI 각각 분리 증거 기록 |
 
-- **전체 진행률**: **35%** (계획 가중치 기준).
+- **전체 진행률**: **50%** (계획 가중치 기준).
 
 ## 5. 검증된 작업·실행·배포 경로 (Verified Paths)
 
@@ -331,3 +331,5 @@
 - 사용자 확정 M2/M3 PASS: Controller #8424 PCR 0.43308, 4개 지수 1030+일; #8425 2020-01-02 930건, put/call 각 447. 누적 35%.
 - M4: #2544 HEAD c8069d20 CI 4/4 PASS (Node 51343613508, CodeQL 51343613653, Secret 51343613480, Credit 51343613473). #2607 Main 동기화 완료 당시 behind=0. 단, productionEligible=false/researchOnly=true 및 기존 수집기 활성 경로 최종 대조 미완료이므로 M4 50% 확정 보류.
 - M5: 11ed076d 기존 컬럼 재사용 FSC 카운터 반영; 스키마 변경 없음. 백필 재개 및 수집기 통합 검증 대기.
+
+- M4 PASS (source integration scope), cumulative 50%: FSC/ECOS active collector connection, direct KRX provider removed from refresh path, FSC derived-use rights per registry §7, exact HEAD 8fe6cd41 CI 4/4 PASS. Publication flags remain protected; production approval is separate. M5 lineage isolation and historical reconstruction remain pending.
