@@ -1,4 +1,4 @@
-import {fetchFscRows,summarizeOptions} from '../scripts/pc-writer/fsc-2535-probe.mjs';
+import {fetchFscRows,summarizeOptions} from './korea-rev7-fsc.mjs';
 export const REV7_PROVIDER_POLICY=Object.freeze({
   bokBase:'https://ecos.bok.or.kr/api/',
   timeoutMs:15000,
