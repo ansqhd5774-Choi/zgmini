@@ -16,3 +16,6 @@ test('unknown side blocks ratio',()=>assert.equal(summarizeOptions([row('X','x',
 test('wrong date rejected',()=>assert.throws(()=>summarizeOptions([row('P','p','1')],'20260806'),/FSC_DATE_MISMATCH/));
 test('history counts valid dates',async()=>{const x=await probeIndexHistory(env,'bond','test','20260101','20270101',{fetchImpl:async()=>reply(1,1,{idxNm:'test',basDt:date,totBnfIdxClpr:'100'})});assert.equal(x.observations,1);assert.equal(x.meets1030,false)});
 test('history missing value rejected',async()=>await assert.rejects(probeIndexHistory(env,'bond','test','20260101','20270101',{fetchImpl:async()=>reply(1,1,{idxNm:'test',basDt:date})}),/FSC_HISTORY_CONTRACT/));
+
+test('FSC padded and grouped strikes preserve volume ratio',()=>{const p={...row('P','p','30'),itmsNm:'코스피200 P 202701   605.0'},c={...row('C','c','20'),itmsNm:'코스피200 C 202701 1,002.5'};const x=summarizeOptions([p,c],date);assert.equal(x.ratio,1.5);assert.equal(x.unknown.length,0)});
+test('malformed grouping blocks ratio',()=>{const p={...row('P','p','30'),itmsNm:'코스피200 P 202701 1,00.0'};assert.equal(summarizeOptions([p,row('C','c','20')],date).ratio,null)});
