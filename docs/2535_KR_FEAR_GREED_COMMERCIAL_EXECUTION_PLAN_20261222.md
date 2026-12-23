@@ -359,3 +359,8 @@
 ### 2026-12-24 — M4 source integration revalidation
 - M4 PASS (source integration scope), cumulative 50% from the latest 35% checkpoint. Exact implementation HEAD `9608cf2420291c3da2f5c464c2469980ebfa6b5f`: workflows 4/4 PASS, Node jobs 6/6 PASS, main regression shards 7429 tests / 7419 pass / 0 fail. Native Core isolation and both publication fence tests passed.
 - M5 verification resumed: existing SQLite private-kind transaction/lease/rollback/legacy-preservation tests retained. Actual authenticated hourly reconstruction and operational SQLite readback remain unverified; no new M5 progress credited in this checkpoint. Publication eligibility remains fenced. No schema changes, additional probes or operational writes.
+
+
+### 2026-12-24 — M5 implementation revalidation
+- M5 PASS (implementation scope), cumulative 60%. Exact HEAD `a6f94a18d58b9c7340f4738636bab79840d3649f`: workflows 4/4 PASS, Node 51430493974 jobs 6/6 PASS. Hourly reservation test job 158921998827 PASS; 1030-date bounded reconstruction simulation job 158921998740 PASS.
+- Existing SQLite private kind reused; no schema change. Actual provider holiday coverage, authenticated reconstruction, operating SQLite readback and deployment remain M10 acceptance gates. M6 formula/API verification resumed; no new M6 credit.
