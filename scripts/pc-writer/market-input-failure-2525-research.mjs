@@ -22,3 +22,22 @@ export function inspectMarketInputs(root) {
  }
  return out;
 }
+
+import {DatabaseSync} from 'node:sqlite';
+import {gunzipSync} from 'node:zlib';
+export function inspectStoredMarketInputs(root){
+ const db=new DatabaseSync(path.join(root,'storage','core.sqlite'),{readOnly:true});
+ try{
+ db.exec('PRAGMA query_only=ON');
+ const row=db.prepare("SELECT batch_key,body,stored_at FROM market_input_batches_v1 WHERE batch_key LIKE 'macro:%' ORDER BY stored_at DESC LIMIT 1").get();
+ if(!row)return {status:'MACRO_BATCH_MISSING'};
+ const b=JSON.parse(row.body.startsWith('gzip:')?gunzipSync(Buffer.from(row.body.slice(5),'base64'),{maxOutputLength:32000000}).toString('utf8'):row.body);
+ function stats(rows,fields=['value']){
+ if(!Array.isArray(rows))return {status:'MISSING',count:0};
+ const dates=rows.map(x=>x?.observationDate??x?.date).filter(x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
+ return {count:rows.length,first:dates[0]??null,last:dates.at(-1)??null,fields:Object.fromEntries(fields.map(k=>[k,{valid:rows.filter(x=>typeof x?.[k]==='number'&&Number.isFinite(x[k])).length,missing:rows.filter(x=>typeof x?.[k]!=='number'||!Number.isFinite(x[k])).length}]))};
+ }
+ const ids=['NFCICREDIT','DGS2','DGS5','DGS10','DGS30','WRESBAL','WTREGEN','RRPONTSYD','M2SL','SOFR','IORB','OBFR','WALCL','WLCFLPCL'];
+ return {status:'READ',batchKey:row.batch_key,storedAt:row.stored_at,series:Object.fromEntries(ids.map(id=>[id,stats(b.series?.[id])])),cmdi:{...stats(b.external?.cmdiRows,['hy','ig','total']),fieldNames:Object.keys(b.external?.cmdiRows?.[0]??{})},externalKeys:Object.keys(b.external??{})};
+ }finally{db.close();}
+}
