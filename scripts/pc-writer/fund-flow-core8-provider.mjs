@@ -76,7 +76,7 @@ export async function collectCore8Funding({store,quotaFetch,now=Date.now(),n=130
  const payloads={};
  for(const [id,url] of requests){
   const response=await quotaFetch(assertCore8Url(url),{redirect:'error',signal:AbortSignal.timeout(20000)});
-  if(!response.ok)throw Error('CORE8_PROVIDER_HTTP_'+response.status);
+  if(!response.ok)throw Object.assign(Error('CORE8_PROVIDER_HTTP_'+response.status),{provider:OFR_IDS.includes(id)?'OFR':'NY_FED',seriesId:id,httpStatus:response.status});
   payloads[id]=await response.json();
  }
  return saveFundingBatch(store,payloads,{now,expectedSessions:srfExpectedSessions});
