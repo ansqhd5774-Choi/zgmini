@@ -489,7 +489,7 @@ try {
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await cdp.detach();
    }else{
-    await page.mouse.move(x,y);
+    await page.mouse.move(x,y,{steps:8});
     await page.waitForFunction(({current})=>{const label=document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label');return !!label&&label!==current;},{current:currentLabel});
     const tooltip=chart.locator('.cnn-history-tooltip strong').first();
     const inspected=await tooltip.textContent();
