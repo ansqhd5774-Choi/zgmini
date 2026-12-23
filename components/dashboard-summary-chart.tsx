@@ -1,6 +1,6 @@
 'use client';
-import ChartInspectionObserver,{type ChartInspectionHandler} from './chart-inspection-observer';
-import {memo,useId,useState,useRef,useCallback} from 'react';
+import {type ChartInspectionHandler} from './chart-inspection-observer';
+import {memo,useId,useState,useRef} from 'react';
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import ChartExtremumPoint from './chart-extremum-point';
 import {regimeChartRows} from '../lib/market-score/market-regime-chart-2525.mjs';
@@ -111,7 +111,7 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number
 const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calendarEndDay,regimePoints,onInspectPoint}:{onInspectPoint?:ChartInspectionHandler;regimePoints?:{date:string;leading:number;lagging:number;q1:number;q3:number}[];data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const mobileAxisRight=useDashboardMobileAxis();
  const touching=useRef(false);
- const reportHover=useCallback<ChartInspectionHandler>(point=>{if(!touching.current)onInspectPoint?.(point);},[onInspectPoint]);
+ const [hoverPoint,setHoverPoint]=useState<(DashboardPoint&{ts:number})|null>(null);
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
  const scaled=calendarEndDay?timeScaledCalendarTrend(data,periodDays,calendarEndDay):timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,scaled.start,scaled.end,periodDays);
  const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}점`:null;
@@ -130,15 +130,16 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
    const box={left,width:right-left};if(box.width<=0)return;
    const ts=scaled.start+Math.max(0,Math.min(1,(clientX-box.left)/box.width))*(scaled.end-scaled.start);
    const point=scaled.points.reduce((a,b)=>Math.abs(a.ts-ts)<=Math.abs(b.ts-ts)?a:b);
+   if(!touching.current)setHoverPoint(point);
    onInspectPoint?.({date:point.label,score:point.value});
  };
  return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative",touchAction:"pan-y"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
   onTouchMove={event=>{const touch=event.touches.item(0);if(touch)inspectCoordinate(event.currentTarget,touch.clientX);}}
   onPointerMove={event=>{if(event.pointerType==='mouse'){touching.current=false;inspectCoordinate(event.currentTarget,event.clientX);}}}
-  onMouseLeave={()=>onInspectPoint?.(null)} onTouchEnd={()=>{onInspectPoint?.(null)}} onTouchCancel={()=>{onInspectPoint?.(null)}}
+  onMouseLeave={()=>{setHoverPoint(null);onInspectPoint?.(null);}} onTouchEnd={()=>{onInspectPoint?.(null)}} onTouchCancel={()=>{onInspectPoint?.(null)}}
   onClick={event=>{if(latest&&touchedLatestAt===latest.ts)event.stopPropagation();}}
   onTouchStart={event=>{
-   touching.current=true;const initialTouch=event.touches.item(0);if(initialTouch)inspectCoordinate(event.currentTarget,initialTouch.clientX);
+   touching.current=true;setHoverPoint(null);const initialTouch=event.touches.item(0);if(initialTouch)inspectCoordinate(event.currentTarget,initialTouch.clientX);
    // Recharts does not reliably open its hover tooltip for a real touch tap.
    // Keep an invisible touch target at the latest real observation, not a visible dot.
    const touch=event.touches.item(0);
@@ -161,16 +162,7 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
     <Tooltip
      isAnimationActive={false}
      cursor={{stroke:'var(--zg-chart-crosshair,#aab2bc)',strokeDasharray:'3 4'}}
-     content={({active,payload})=>{
-      if(!active||!payload?.length)return <ChartInspectionObserver date={null} onInspectPoint={reportHover}/>;
-      const point=payload[0]?.payload as DashboardPoint&{ts:number;calculatedValue:number|null;reconstructedValue:number|null};
-      const value=point?.value;
-      return <div className="cnn-history-tooltip">
-       <ChartInspectionObserver date={point?.label??null} score={value} onInspectPoint={reportHover}/>
-       <span>{point?summaryTooltipDate(point):'—'}</span>
-       <strong style={{color:typeof value==='number'&&Number.isFinite(value)?scoreColor(value):'#94a3b8'}}>{typeof value==='number'&&Number.isFinite(value)?value.toFixed(1):'—'}</strong>
-      </div>;
-     }}
+     content={()=>null}
     />
     {/* Draw one continuous visual path through saved, time-ordered points.
         The individual reconstructed/calculated provenance remains on each point
@@ -181,6 +173,7 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
     {latest&&<ReferenceDot x={latest.ts} y={latest.value} r={8} fill="transparent" stroke="transparent" strokeWidth={0}/>}
    </AreaChart>
   </ResponsiveContainer>
+  {hoverPoint&&<div className="cnn-history-tooltip" data-inspection-date={hoverPoint.label} style={{position:'absolute',top:0,right:4,zIndex:5,pointerEvents:'none'}}><span>{summaryTooltipDate(hoverPoint)}</span><strong style={{color:scoreColor(hoverPoint.value)}}>{hoverPoint.value.toFixed(1)}</strong></div>}
   {latest&&touchedLatestAt===latest.ts&&<div data-testid="w06-touch-tooltip" role="status" aria-live="polite" className="cnn-history-tooltip" style={{position:'absolute',top:mobileAxisRight?12:0,right:mobileAxisRight?26:4,zIndex:5,pointerEvents:'none',boxSizing:'border-box',minWidth:0,width:'max-content',whiteSpace:'normal',overflowWrap:'anywhere',maxWidth:mobileAxisRight?'calc(100% - 30px)':'calc(100% - 8px)'}}>
    <span>{summaryTooltipDate(latest)}</span>
    <strong style={{color:scoreColor(latest.value)}}>{latest.value.toFixed(1)}</strong>
