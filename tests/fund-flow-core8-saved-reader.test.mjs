@@ -83,3 +83,29 @@ test('nonempty SQLite snapshot matches uncached weekly evaluation',async()=>{
   assert.deepEqual(fs.readFileSync(file),before);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('coverage research checks both canonical modes and preserves SQLite bytes',async()=>{
+ const {inspectCore8Coverage}=await import('../scripts/pc-writer/fund-flow-core8-coverage-research.mjs');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'core8-coverage-'));
+ const file=path.join(dir,'input.sqlite');
+ try{
+  const db=new DatabaseSync(file);
+  db.exec('CREATE TABLE market_input_batches_v1(batch_key TEXT PRIMARY KEY,body TEXT,stored_at INTEGER)');
+  const rows=Array.from({length:400},(_,i)=>({observationDate:new Date(Date.UTC(2019,0,2+i*7)).toISOString().slice(0,10),value:100+i}));
+  db.prepare('INSERT INTO market_input_batches_v1 VALUES(?,?,?)').run('fundFlowCore8:2026-12-22',JSON.stringify({method:'FUND_FLOW_CORE8_R1',series:{WRMFNS:rows,DPSACBW027SBOG:rows}}),1);
+  db.close();
+  const before=fs.readFileSync(file);
+  const report=await inspectCore8Coverage(file);
+  assert.equal(report.publicationAllowed,false);
+  assert.equal(Object.keys(report.batches).length,6);
+  assert.equal(report.batches.fundFlowCore8.series.WRMFNS.count,400);
+  assert.equal(report.batches.macro.present,false);
+  assert.deepEqual(Object.keys(report.reports),['phase1','core']);
+  for(const windows of Object.values(report.reports)){
+   assert.deepEqual(windows.map(w=>w.evaluations),[9,52,9,55]);
+   assert.ok(windows.some(w=>w.validScores>0));
+   assert.ok(windows.every(w=>Object.keys(w.components).length===8));
+  }
+  assert.deepEqual(fs.readFileSync(file),before);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
