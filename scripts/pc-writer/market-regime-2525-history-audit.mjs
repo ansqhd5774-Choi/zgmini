@@ -40,7 +40,7 @@ export function inspectAdditionalDomainHistory(base,fromDay,toDay){
 }
 
 export async function inspectReferenceProjection(base){
- const {projectMarketRegime}=await import('../../lib/market-score/market-regime-2525.mjs');
+ const {projectMarketRegime,referenceChartSeries}=await import('../../lib/market-score/market-regime-2525.mjs');
  const db=new DatabaseSync(path.join(base,'storage','core.sqlite'),{readOnly:true});
  try{
  const current=db.prepare("SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key='current'").get();
@@ -51,6 +51,11 @@ export async function inspectReferenceProjection(base){
  const rows=db.prepare("SELECT snapshot_key,body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key BETWEEN ? AND ? ORDER BY snapshot_key").all(start,end).map(r=>({date:r.snapshot_key,body:JSON.parse(r.body),storedAt:Number(r.stored_at)}));
  const result=projectMarketRegime(rows,body,now),points=result.points.filter(p=>p.date>=start&&p.date<=end);
  const actual=points.filter(p=>p.sourceMode==='ACTUAL'),reference=points.filter(p=>p.sourceMode==='REFERENCE_NOT_PIT');
- return {start,end,status:result.status,actual:actual.length,reference:reference.length,missing:365-points.length,actualClassified:actual.filter(p=>p.displayState!==null).length,referenceClassified:reference.filter(p=>p.displayState!==null).length,points,operationalWrites:0,providerCalls:0};
+ const ids=['rates','credit','liquidity','fundFlows','breadth','dollarFx','inflation','employment','growth','consumption','earnings','commodities'];
+ const chartSeries=referenceChartSeries(body).map((series,i)=>({id:ids[i],points:series.map(p=>({date:p.date??p.label,value:p.value??p.score??null}))}));
+ const compositeDates=[...new Set((body.overall?.trend??[]).filter(p=>Number.isFinite(p.value??p.score)).map(p=>(p.label??p.date)?.slice(0,10)).filter(d=>d>=start&&d<=end))].sort();
+ const regimeDates=new Set(points.map(p=>p.date));
+ const gaps=points.slice(1).map((p,i)=>(Date.parse(p.date)-Date.parse(points[i].date))/86400000);
+ return {chartSeries,compositeDates,compositeMatched:compositeDates.filter(d=>regimeDates.has(d)).length,compositeUnmatched:compositeDates.filter(d=>!regimeDates.has(d)),nonDailyIntervals:gaps.filter(g=>g!==1).length,elevenDayWindows:points.filter((p,i)=>i>=10&&gaps.slice(i-10,i).every(g=>g===1)).length,start,end,status:result.status,actual:actual.length,reference:reference.length,missing:365-points.length,actualClassified:actual.filter(p=>p.displayState!==null).length,referenceClassified:reference.filter(p=>p.displayState!==null).length,points,operationalWrites:0,providerCalls:0};
  }finally{db.close();}
 }
