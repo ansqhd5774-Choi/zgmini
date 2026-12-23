@@ -73,7 +73,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   const {runPublicFeeds}=await import('../../worker/public-feed-collectors.ts');
   const {runMarketOperationalRefresh}=await import('../../worker/market-operational-refresh.mjs');
   const {refreshKoreaRev7}=await import('../../worker/korea-rev7-refresh.mjs');
-  const {Rev7D1Store}=await import('../../worker/korea-rev7-d1.mjs');
+  const {Rev7FscStore}=await import('../../worker/korea-rev7-fsc-store.mjs');
   if(importOnly)return {status:'LOCAL_IMPORT_PASS'};
   if(cnnOnly){
    const {collect}=await import('../../worker/feed-collectors/fear-greed.ts');
@@ -100,7 +100,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   let ionqSubmissions={status:'SKIPPED_NON_CORE',providerRequests:0};
   let ionqSubmissionsRefresh={status:'SKIPPED_NON_CORE',providerRequests:0};
   if(lane==='korea'){
-   const store=new Rev7D1Store(history,{leaseMs:600000});
+   const store=new Rev7FscStore(history,{leaseMs:600000});
    result=await refreshKoreaRev7({env:{...env,DB:history},store,now:new Date(),maxDates:1,deferCalculation:true});
    if(result.status==='HISTORY_NOT_READY'&&env.FSC_API_KEY&&(env.BOK_API_KEY||env.ECOS_API_KEY||env.BOK_ECOS_API_KEY)){
     const {runRev7Backfill}=await import('../../worker/korea-rev7-backfill.mjs');
