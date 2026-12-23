@@ -24,8 +24,25 @@ import {collectPinnedDeltaOnce} from './market-calendar-deltascreener-input.mjs'
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {safeResourceAssessment} from '../../lib/collection-resource-assessment.mjs';
 
+export const CORE_MARKET_JOBS_PER_CYCLE=6;
+export async function runCoreMarketJobBatch({maxJobs=CORE_MARKET_JOBS_PER_CYCLE,resolvePriorityJob,runJob}){
+ const limit=Math.max(1,Math.min(14,Number(maxJobs)||CORE_MARKET_JOBS_PER_CYCLE));
+ const seenJobs=new Set(),runs=[];
+ for(let i=0;i<limit;i++){
+  const candidate=await resolvePriorityJob(seenJobs);
+  const priority=candidate?.job&&seenJobs.has(candidate.job)?{job:null,storedPromotionOnly:false}:{job:candidate?.job??null,storedPromotionOnly:Boolean(candidate?.storedPromotionOnly)};
+  const step=await runJob(priority);
+  if(!step?.job||seenJobs.has(step.job)){if(runs.length===0)runs.push(step);break;}
+  seenJobs.add(step.job);
+  runs.push(step);
+  if(['ALREADY_RUNNING','CONFIGURATION_MISSING'].includes(step.status))break;
+ }
+ const primary=runs.find(r=>['ERROR','FAILED','SOURCE_FAILED','CONFIGURATION_MISSING'].includes(r?.status))??runs[runs.length-1]??{status:'NOOP'};
+ return {runs,primary};
+}
+
 // Explicit CNN-only entry for the approved PC runner. No schedule is installed here.
-export async function collectLocal(base,{lane='core',importOnly=false,job=null}={}){
+export async function collectLocal(base,{lane='core',importOnly=false,job=null,maxMarketJobs=CORE_MARKET_JOBS_PER_CYCLE}={}){
  const cnnOnly=lane==='cnn-minute';
  if(cnnOnly){
   if(importOnly||job!==null)throw Object.assign(Error('CNN_MINUTE_SCOPE_STOP'),{code:'CNN_MINUTE_SCOPE_STOP'});
@@ -136,6 +153,8 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
    // Historical Alpaca ETF bars stay stored. New paid ETF daily rows are
    // collected once by local-cycle and reused by the Sector rolling reader.
    // Never fall back to the retired independent Alpaca fetch.
+   let marketBatchRuns=[];
+   const explicitJob=job!==null;
    let storedPromotionOnly=false;
     const collectors={consumption:()=>collectConsumptionR5({db:core,fetchImpl:globalThis.fetch,storedOnly:storedPromotionOnly}),
     earnings:async args=>{const {collectEarningsE1R4ToStore}=await import('../../lib/market-score/sec-earnings-e1-r4-provider.mjs');return collectEarningsE1R4ToStore({...args,db:args.env.DB,onResourceAssessment:observeResource});}};
@@ -146,14 +165,40 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
     job=await overdueConsumptionPromotionJob(core,now);
     storedPromotionOnly=job==='consumption';
    }
-   if(job)result=await runObservedMarket({env,job,now,fetchImpl:globalThis.fetch,collectors,calculate:async()=>({calculation:'PC_PENDING'})});
+   const initialPriority={job,storedPromotionOnly};
+   const resolvePriorityJob=async seen=>{
+    if(seen.size===0&&initialPriority.job)return initialPriority;
+    let nextJob=await overdueRateJob(core,now);
+    if(nextJob&&!seen.has(nextJob))return {job:nextJob,storedPromotionOnly:false};
+    nextJob=dueCollectionRecovery(base,now);
+    if(nextJob&&!seen.has(nextJob))return {job:nextJob,storedPromotionOnly:false};
+    nextJob=await overdueConsumptionPromotionJob(core,now);
+    if(nextJob&&!seen.has(nextJob))return {job:nextJob,storedPromotionOnly:nextJob==='consumption'};
+    return {job:null,storedPromotionOnly:false};
+   };
+   const runObservedBatchJob=async priority=>{
+    storedPromotionOnly=Boolean(priority?.storedPromotionOnly);
+    const stepNow=Date.now(),before=JSON.parse(JSON.stringify(providers));
+    const step=await runObservedMarket({env,...(priority?.job?{job:priority.job}:{}),now:stepNow,fetchImpl:globalThis.fetch,collectors,calculate:async()=>({calculation:'PC_PENDING'})});
+    return {...step,jobStartedAt:stepNow,jobProviders:step?.job?marketJobProviderDelta(before,providers):{}};
+   };
+   const executeMarketBatch=async()=>{
+    const batch=await runCoreMarketJobBatch({maxJobs:maxMarketJobs,resolvePriorityJob,runJob:runObservedBatchJob});
+    marketBatchRuns=batch.runs.filter(r=>r?.job);
+    if(batch.primary?.job)marketJobEvidence={jobStartedAt:batch.primary.jobStartedAt,jobProviders:batch.primary.jobProviders};
+    return batch.primary;
+   };
+   if(explicitJob){
+    if(job)result=await runObservedMarket({env,job,now,fetchImpl:globalThis.fetch,collectors,calculate:async()=>({calculation:'PC_PENDING'})});
+   }else if(job)result=await executeMarketBatch();
    else{
     const feed=await runPublicFeeds({env,maxFeedsPerRun:1});
-    result=feed.attempted>0||feed.status!=='COMPLETE'?{...feed,lane:'public-feed'}:await runObservedMarket({env,now:Date.now(),fetchImpl:globalThis.fetch,collectors,calculate:async()=>({calculation:'PC_PENDING'})});
+    result=feed.attempted>0||feed.status!=='COMPLETE'?{...feed,lane:'public-feed'}:await executeMarketBatch();
    }
   }
+  const ranMacroComplete=lane==='core'&&((result.job==='macro'&&result.status==='COMPLETE')||marketBatchRuns.some(r=>r.job==='macro'&&r.status==='COMPLETE'));
   let core8Funding={status:'SKIPPED_NON_MACRO'};
-  if(lane==='core'&&result.job==='macro'&&result.status==='COMPLETE'){
+  if(ranMacroComplete){
    try{
     const {marketOperationalStore}=await import('../../worker/market-operational-store.mjs');
     const {collectCore8Funding}=await import('./fund-flow-core8-provider.mjs');
@@ -161,7 +206,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
    }catch{core8Funding={status:'FAILED_PRESERVE_EXISTING'};}
   }
   let core8Fred={status:'SKIPPED_NON_MACRO'};
-  if(lane==='core'&&result.job==='macro'&&result.status==='COMPLETE'){
+  if(ranMacroComplete){
    try{
     const {marketOperationalStore}=await import('../../worker/market-operational-store.mjs');
     const {collectCore8Fred}=await import('./fund-flow-core8-provider.mjs');
@@ -169,7 +214,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
    }catch{core8Fred={status:'FAILED_PRESERVE_EXISTING'};}
   }
   let core8Tic={status:'SKIPPED_NON_MACRO'};
-  if(lane==='core'&&result.job==='macro'&&result.status==='COMPLETE'){
+  if(ranMacroComplete){
    try{
     const {marketOperationalStore}=await import('../../worker/market-operational-store.mjs');
     const {collectCore8Tic}=await import('./fund-flow-core8-provider.mjs');
@@ -177,8 +222,9 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
    }catch{core8Tic={status:'FAILED_PRESERVE_EXISTING'};}
   }
   // Core8 reuses stored SEC evidence only; never retry SEC HTTP from this lane.
+  const ranFundFlowsComplete=lane==='core'&&((result.job==='fundFlows'&&result.status==='COMPLETE')||marketBatchRuns.some(r=>r.job==='fundFlows'&&r.status==='COMPLETE'));
   let core8SecUsd={status:'SKIPPED_NON_FUND_FLOW'};
-  if(lane==='core'&&result.job==='fundFlows'&&result.status==='COMPLETE'){
+  if(ranFundFlowsComplete){
    try{
     const {marketOperationalStore}=await import('../../worker/market-operational-store.mjs');
     const saved=await marketOperationalStore(core).readInput('fundFlowCore8SecUsd');
@@ -201,6 +247,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   // Reports contain statuses only; provider URLs, credentials, and exception messages are excluded.
   const report={at:new Date().toISOString(),lane,status:result.status,job:result.job??null,attempted:result.attempted??null,feeds:result.feeds?.map(({key,status})=>({key,status})),sectorFearGreedEtf:{status:sectorFearGreedEtf.status,providerRequests:sectorFearGreedEtf.providerRequests??0,commonLatest:sectorFearGreedEtf.commonLatest??null,code:sectorFearGreedEtf.code??sectorFearGreedEtf.error??null},providers,quota:quota.summary()};
   if(marketJobEvidence)Object.assign(report,marketJobEvidence);
+  if(marketBatchRuns.length)report.marketBatchJobs=marketBatchRuns.map(({job:j,status:s})=>({job:j,status:s}));
   report.coreCycleId=coreCycleIdFromEnv();
   report.employmentR6Collection=employmentR6Collection;
   report.creditMacro=creditMacro;
@@ -227,7 +274,9 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null}=
   // The public/process report remains status-only; the event writer allowlists details.
   appendCollectionEvent(base,{...report,feeds:result.feeds,resourceAssessments:Object.values(resourceAssessments)});
   save(path.join(base,'local-collection-last-run.json'),report);
-  recordCollectionChecks(base,report);
+  if(marketBatchRuns.length){
+   for(const step of marketBatchRuns)recordCollectionChecks(base,{at:report.at,lane:report.lane,job:step.job,status:step.status,providers:step.jobProviders});
+  }else recordCollectionChecks(base,report);
   try{alertCollectionReport(base,report);}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}
   return report;
  }finally{
