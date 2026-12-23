@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {localDatabase} from './local-db.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 import {createQuotaFetch} from './quota-fetch.mjs';
-import {collectCore8Funding,assertCore8Url} from './fund-flow-core8-provider.mjs';
+import {collectCore8Funding,assertCore8Url,OFR_IDS,OFR_SPLIT_IDS} from './fund-flow-core8-provider.mjs';
 import {evaluateCore8Stress} from './fund-flow-core8-backtest.mjs';
 import {FUNDING_BATCH,FUNDING_IDS} from './fund-flow-core8-funding-storage.mjs';
 
@@ -30,7 +30,7 @@ export async function probeCore8Funding({now=Date.now(),fetchImpl=globalThis.fet
   const collectionStart=performance.now();
   const result=await collectCore8Funding({store:marketOperationalStore(db),quotaFetch,now});
   const metrics={collectionMs:performance.now()-collectionStart};
-  if(result.status!=='STORED'||receipts.length!==4)throw Error('CORE8_PROBE_INCOMPLETE');
+  if(result.status!=='STORED'||receipts.length!==2+OFR_IDS.length+OFR_SPLIT_IDS.length)throw Error('CORE8_PROBE_INCOMPLETE');
   stage='CORE8_SQLITE_READ_FAILED';
   const before=await marketOperationalStore(db).readInput(FUNDING_BATCH);
   stage='CORE8_SQLITE_REOPEN_FAILED';
