@@ -13,6 +13,7 @@ export async function probeCore8Funding({now=Date.now(),fetchImpl=globalThis.fet
  const file=path.join(dir,'core.sqlite');
  let db;
  const receipts=[];
+ let stage='CORE8_QUOTA_INIT_FAILED';
  try{
   const {fetch:quotaFetch}=createQuotaFetch({base:dir,mode:'observe',originalFetch:async(url,init)=>{
    const target=new URL(assertCore8Url(url));
@@ -21,19 +22,24 @@ export async function probeCore8Funding({now=Date.now(),fetchImpl=globalThis.fet
    receipts.push({url:target.href,status:response.status});
    return response;
   }});
+  stage='CORE8_SQLITE_INIT_FAILED';
   db=localDatabase(file);
+  stage='CORE8_COLLECTION_FAILED';
   const result=await collectCore8Funding({store:marketOperationalStore(db),quotaFetch,now});
   if(result.status!=='STORED'||receipts.length!==4)throw Error('CORE8_PROBE_INCOMPLETE');
+  stage='CORE8_SQLITE_READ_FAILED';
   const before=await marketOperationalStore(db).readInput(FUNDING_BATCH);
+  stage='CORE8_SQLITE_REOPEN_FAILED';
   db.close();db=null;
   db=localDatabase(file);
   const after=await marketOperationalStore(db).readInput(FUNDING_BATCH);
   if(JSON.stringify(before)!==JSON.stringify(after))throw Error('CORE8_PROBE_READBACK');
+  stage='CORE8_SERIES_VALIDATION_FAILED';
   const series=Object.fromEntries(FUNDING_IDS.map(id=>{
    const rows=after.body.series[id];
    if(!rows.length||rows.some(r=>!Number.isFinite(r.value)))throw Error('CORE8_PROBE_INVALID_SERIES');
    return [id,{count:rows.length,first:rows[0].observationDate,last:rows.at(-1).observationDate}];
   }));
   return {status:'PASS',operationalWrites:0,publicationAllowed:false,result:{publicationAllowed:false,sqliteReopened:true,series,receipts,batchSha256:createHash('sha256').update(JSON.stringify(after.body)).digest('hex')}};
- }finally{if(db)db.close();fs.rmSync(dir,{recursive:true,force:true});}
+ }catch(e){throw Object.assign(new Error(stage),{code:stage});}finally{if(db)db.close();fs.rmSync(dir,{recursive:true,force:true});}
 }

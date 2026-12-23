@@ -7,8 +7,9 @@ if(process.argv.length!==3||process.argv[2]!=='--funding-probe'){
   const result=await probeCore8Funding();
   if(result.status!=='PASS'||result.operationalWrites!==0||result.publicationAllowed!==false||result.result?.sqliteReopened!==true)throw Error('CORE8_CLI_RESULT');
   process.stdout.write(JSON.stringify(result)+'\n');
- }catch{
-  process.stderr.write('CORE8_PROBE_FAILED\n');
+ }catch(e){
+  const safe=new Set(['CORE8_QUOTA_INIT_FAILED','CORE8_SQLITE_INIT_FAILED','CORE8_COLLECTION_FAILED','CORE8_SQLITE_READ_FAILED','CORE8_SQLITE_REOPEN_FAILED','CORE8_SERIES_VALIDATION_FAILED']);
+  process.stderr.write((safe.has(e?.code)?e.code:'CORE8_PROBE_FAILED')+'\n');
   process.exitCode=1;
  }
 }
