@@ -283,3 +283,9 @@
 - Atomic target `26c1332060e8a19ddcf76ce490870aa93b31141c`, direct parent `7c4fc35155df6772a6c24e9fd34fc47ec55a4221`.
 - Manifest raw SHA256 `fd94a4f913514de099e2ac6098bfd3ceb5f33e96a74632fe4e08f3d6fcae4bc4`.
 - B installation request #8359 submitted; receipt pending. Original FSC recovery and live validation pending. M2/M3 IN_PROGRESS; overall 15% unchanged.
+
+
+### 2026-12-23 — verified parent delivery installation
+- #8359 official JSON independently read: SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED; target and actual `26c1332060e8a19ddcf76ce490870aa93b31141c`; protectedStateUnchanged=true, workflowEnabled=true, recoverySha=null, retryCount=0.
+- Ordinary pc-job #8361 submitted for existing ledger recovery only, request `25350000-2535-4e7c-9a51-202612230008`; original FSC effect not rerun.
+- Private delivery receipt, original report hash and data/history verification pending; M2/M3 IN_PROGRESS, overall 15%.
