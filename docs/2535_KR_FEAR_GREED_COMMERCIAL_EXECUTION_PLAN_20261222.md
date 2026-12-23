@@ -318,3 +318,10 @@
 ### 2026-12-23 — registration rejection and rebound approval
 - #8374 BLOCKED BUNDLE_B_APPROVAL_CONTRACT_INVALID; installed Controller changed. #8074 latest installed `7bd5fd6867d6394395e4f9a25e1d28bf0817d1bf`.
 - #8381 approval candidate `efd88061d7839f30c1698aab26aa3d904dd4ee59`, digest `d7573469e77ff3d278254125a1ad8712954bcd924cd97ea3b1e275fd22e3c74a`; original source manifest SHA256 independently matched. CI/merge and new registration pending; M2/M3 IN_PROGRESS, overall 15%.
+
+
+### 2026-12-23 — approval CI status refresh
+- #8381 head `efd88061d7839f30c1698aab26aa3d904dd4ee59`; PR state open, merged=false.
+- CI: [{"name":"ZGMINI Agent Handoff PR Evidence CI","status":"completed","conclusion":"success"},{"name":"Intake focused regression","status":"completed","conclusion":"success"},{"name":"Development lifecycle advisory","status":"completed","conclusion":"success"}].
+- Next: recheck #8074 installed SHA immediately before registration, merge approval if pending, submit new registration, verify BUNDLE_REGISTERED, update controller pin and validate live options/history/quota.
+- M2/M3 IN_PROGRESS; overall 15%. No new registration or live validation claimed in this ledger update.
