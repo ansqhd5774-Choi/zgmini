@@ -30,3 +30,19 @@ test('FSC private transaction preserves checkpoint on failure, fences duplicate 
  assert.equal((await history.prepare('SELECT COUNT(*) AS n FROM kfg_rev7_market_dates').first()).n,0);
  }finally{db.close();history.close();}
 });
+
+test('market calculation snapshot survives store reopen without replacing missing scores',async()=>{
+ const db=localDatabase(':memory:');
+ try{
+ await publicFeedStore(db).initialize();
+ const writer=new Rev7FscStore(db);await writer.acquireLease('market-writer');
+ const result={observationDate:'20260915',score:55,markets:{KOSPI:{status:'READY',score:55,history:[{date:'20260915',composite:55}]},KOSDAQ:{status:'WARMUP',score:null,history:[{date:'20260915',composite:null}]}}};
+ assert.equal(await writer.saveSnapshot(result),true);await writer.releaseLease();
+ const reader=new Rev7FscStore(db);
+ assert.deepEqual((await reader.getLatestSnapshot()).result,result);
+ assert.equal(await reader.acquireLease('market-reader'),true);
+ assert.equal(await reader.saveSnapshot({...result,score:99}),false);
+ assert.deepEqual((await reader.getLatestSnapshot()).result,result);
+ await reader.releaseLease();
+ }finally{db.close();}
+});
