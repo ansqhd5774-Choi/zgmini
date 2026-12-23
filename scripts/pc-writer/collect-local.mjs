@@ -117,14 +117,17 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null,m
   let ionqSubmissions={status:'SKIPPED_NON_CORE',providerRequests:0};
   let ionqSubmissionsRefresh={status:'SKIPPED_NON_CORE',providerRequests:0};
   let marketBatchRuns=[];
-  if(lane==='korea'){
+  const collectKorea=async()=>{
    const store=new Rev7FscStore(core,{leaseMs:600000});
-   result=await refreshKoreaRev7({env:{...env,DB:history},store,now:new Date(),maxDates:1,deferCalculation:true});
+   let result=await refreshKoreaRev7({env:{...env,DB:history},store,now:new Date(),maxDates:1,deferCalculation:true});
    if((result.status==='HISTORY_NOT_READY'||(await store.getBackfillProgress()).successfulTradingDates<1030)&&env.FSC_API_KEY&&(env.BOK_API_KEY||env.ECOS_API_KEY||env.BOK_ECOS_API_KEY)){
     const {runRev7Backfill}=await import('../../worker/korea-rev7-backfill.mjs');
     result=await runRev7Backfill({store,fscKey:env.FSC_API_KEY,bokKey:env.BOK_API_KEY||env.ECOS_API_KEY||env.BOK_ECOS_API_KEY,targetAdditionalDates:16,hourlyCollector:true,maxRequests:40,maxRunMs:180000,deferCalculation:true});
    }
-  }
+   return result;
+  };
+  let koreaRev7={status:'SKIPPED_NON_CORE'};
+  if(lane==='korea')result={status:'RETIRED_LEGACY_KOREA_LANE'};
   else{
    // This side lane is inert unless the installed PC config explicitly opts in
    // and approves the exact source SHA. Existing market collection is isolated.
@@ -238,6 +241,10 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null,m
     core8SecUsd={status:saved?.body?.rows?.length?'REUSED_STORED':'SKIPPED_SEC_STORED_UNAVAILABLE'};
    }catch{core8SecUsd={status:'FAILED_PRESERVE_EXISTING'};}
   }
+  if(lane==='core'&&!job){
+   try{const k=await collectKorea();koreaRev7={status:k.status,providerRequests:k.providerRequests??null};}
+   catch{koreaRev7={status:'FAILED_PRESERVE_EXISTING'};}
+  }
   // D247: registered issuer intake and refresh use the existing guarded Core lane.
   let companySubmissions=[];
   if(lane==='core'){
@@ -263,6 +270,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null,m
   report.companySubmissions=companySubmissions;
   if(secGuardRuntime)report.secGuardRuntime=secGuardRuntime;
   for(const key of ['phase','reason','sourceStatus'])if(typeof result?.[key]==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(result[key]))report[key]=result[key];
+  report.koreaRev7=koreaRev7;
   report.core8Fred=core8Fred;
   report.core8Tic=core8Tic;
   report.core8Funding=core8Funding;
