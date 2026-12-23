@@ -25,3 +25,18 @@ test('integrated Core8 reader normalizes liquidity and excludes future observati
  assert.equal(c.weight_effective,1);assert.equal(Object.values(r.rows).reduce((s,x)=>s+x.weight_effective,0),1);
  assert.equal(r.rows.C8_SHORT_FUNDING.weight_effective,0);
 });
+
+
+test('Core8 production SEC lane only reads stored evidence and never calls SEC HTTP',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const source=await readFile(new URL('../scripts/pc-writer/collect-local.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('  let core8SecUsd=');
+ const end=source.indexOf('  // D247:',start);
+ assert.ok(start>=0&&end>start);
+ const block=source.slice(start,end);
+ assert.doesNotMatch(block,/collectCore8SecUsd|quotaFetch|globalThis\.fetch|sourceUrl/);
+ assert.match(block,/readInput\('fundFlowCore8SecUsd'\)/);
+ assert.match(block,/REUSED_STORED/);
+ assert.match(block,/SKIPPED_SEC_STORED_UNAVAILABLE/);
+ assert.match(block,/FAILED_PRESERVE_EXISTING/);
+});
