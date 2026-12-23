@@ -302,3 +302,9 @@
 - #8362–#8365 all PASS, coverage.meets1030=true; exact counts/dates redacted. Initial lease blocks resolved by subsequent executions.
 - Independently recomputed UTF-8 report SHA256 `33b03a4335a9f6756655c6f86d001a120909054b275de18339b77d7732d503b2`, bytes 142245; matches receipt.
 - Parser correction `ab4352dce4ea5be5cf9fe9574fe80144e4ebe14b`, regression tests `b76b5c6e1083cf2a62387053e8fcf2032ff55396`. New source approval and live volume validation pending. M2/M3 IN_PROGRESS; overall 15%.
+
+
+### 2026-12-23 — corrected source approval candidate
+- Source head `5e08151076cd6dab1a7ddc3996172812a5752f8b` CI 4/4 PASS; two new option tests confirmed in logs.
+- Control PR #8371 draft; manifest SHA256 `e59e862e9efe928bc588b42644b7282ea1ed9cc8234482c9c33e4c0c4cfb13ed`; B approval SHA256 `b3b1120623282660b8ef91724f371cf54639bd89a6574e5180c5b9b5d398df76`; approval head `adef0b434b9712e6233ece5a65d847f0e85fb362`.
+- Registration and controller pin update pending approval CI and merge. M2/M3 IN_PROGRESS, overall 15%.
