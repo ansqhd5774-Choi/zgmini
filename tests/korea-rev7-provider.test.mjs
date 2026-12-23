@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {calculateRev7,REV7_FACTORS} from '../worker/korea-rev7-engine.mjs';
 import {fetchRev7Date} from '../worker/korea-rev7-provider.mjs';
 
 const date='20260915';
@@ -66,4 +67,29 @@ test('ECOS wrong observation date is never substituted',async()=>{
 test('FSC duplicate option identity rejects snapshot',async()=>{
  const base=fixtureFetch([]);
  await assert.rejects(fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>new URL(url).pathname.endsWith('/getOptionsPriceInfo_V3')?response(rows(Array.from({length:2},()=>({basDt:date,prdCtg:'파생 옵션 코스피200',itmsNm:'코스피200 P 202609 300',isinCd:'P1',trqu:'75'})))):base(url)}),/FSC_DUPLICATE_OR_MISSING_ID/);
+});
+
+test('FSC normalized units preserve all seven legacy factor calculations',async()=>{
+ const out=await fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:fixtureFetch([])});
+ assert.deepEqual(out.rows[0],{date,securityId:'000000',shortCode:'000000',close:100,high:105,low:95,changeAmount:-1,shareVolume:1000});
+ assert.equal(out.series.standardPutVolume,75);
+ assert.equal(out.series.standardCallVolume,100);
+ assert.equal(out.series.aaMinus3Y,3.5);
+ assert.equal(out.series.bbbMinus3Y,5.5);
+ const legacy={kospiClose:3000,vkospi200Close:22.5,ktbTotalReturn:15000,governmentPrimeTotalReturn:200,standardPutVolume:75,standardCallVolume:100,putCallRatio:.75,aaMinus3Y:3.5,bbbMinus3Y:5.5,junkSpread:2};
+ const build=(fsc)=>{
+  const marketRows=[],dailySeries=[];
+  for(let i=0;i<800;i++){
+   const d=new Date(Date.UTC(2022,0,1+i)).toISOString().slice(0,10).replaceAll('-','');
+   const base=fsc?out.series:legacy;
+   dailySeries.push({...base,date:d,kospiClose:base.kospiClose+i+Math.sin(i),vkospi200Close:base.vkospi200Close+Math.sin(i),ktbTotalReturn:base.ktbTotalReturn+i*2,putCallRatio:base.putCallRatio+Math.sin(i)/10,junkSpread:base.junkSpread+Math.cos(i)/10});
+   const row=fsc?out.rows[0]:{securityId:'000000',shortCode:'000000',close:100,high:105,low:95,changeAmount:-1,shareVolume:1000};
+   marketRows.push({...row,date:d,close:row.close+i%20,high:row.high+i%20,low:row.low+i%20,changeAmount:i%3?row.changeAmount:1,shareVolume:row.shareVolume+i});
+  }
+  return calculateRev7({marketRows,dailySeries});
+ };
+ const old=build(false),next=build(true);
+ assert.equal(old.status,'READY');assert.equal(next.status,'READY');
+ for(const id of REV7_FACTORS){assert.ok(Number.isFinite(next.history.at(-1).factors[id].score));assert.deepEqual(next.history.map(x=>x.factors[id]),old.history.map(x=>x.factors[id]));}
+ assert.deepEqual(next,old);
 });
