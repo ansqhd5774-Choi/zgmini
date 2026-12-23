@@ -274,7 +274,21 @@ try{
  }else report.korea={status:'UNCHANGED',date:prior.date};
  });
  for(const id of Object.keys(PUBLIC_PROJECTION_KEYS)){
-  if(id==='koreaFearGreed'){report.projections.push({id,status:'PREVIOUS_RELEASE_PRESERVED'});continue;}
+  if(id==='koreaFearGreed'){
+   await attemptOutput(report,'projection:'+id,async()=>{
+    const saved=await new Rev7FscStore(core).getLatestSnapshot();
+    const payload=saved?.result?.publicProjection;
+    // Only the existing approved release lane may publish; research payloads stay private.
+    if(payload?.productionEligible!==true||payload?.researchOnly!==false||payload?.composite?.status!=='READY'){
+     report.projections.push({id,status:'PREVIOUS_RELEASE_PRESERVED'});return;
+    }
+    const sourceStoredAt=Date.parse(payload.snapshotGeneratedAt);
+    if(!Number.isFinite(sourceStoredAt)||sourceStoredAt>Date.now())throw Error('KOREA_PROJECTION_TIMESTAMP_INVALID');
+    await projectionWriter(core).write(id,payload,Date.now(),{sourceStoredAt,sourceVersion:hash(payload)});
+    report.projections.push({id,status:'LOCAL_READY'});
+   });
+   continue;
+  }
   await attemptOutput(report,'projection:'+id,async()=>{
   // Recompute only from saved inputs when the R10 input set is installed.
   // No provider fetch, and failure preserves the previous valid release file.
