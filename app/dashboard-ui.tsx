@@ -1,10 +1,11 @@
 "use client";
+import {type ChartInspectionHandler,type ChartInspectionPoint} from '../components/chart-inspection-observer';
 import {LiveScoreValue} from '../components/live-score-value';
 import {useDashboardChartStartup} from '../hooks/use-dashboard-chart-startup';
 import {domainObservationDelta} from '../lib/market-score/domain-observation-delta.mjs';
 
 // Cloudflare Git Integration deployment marker: plain-language macro labels R1
-import {lazy,Suspense,memo,startTransition,useEffect,useMemo,useRef,useState,type ReactNode,type CSSProperties} from 'react';
+import {lazy,Suspense,memo,startTransition,useCallback,useEffect,useMemo,useRef,useState,type ReactNode,type CSSProperties} from 'react';
 import {Activity,ArrowRight,ArrowUpRight,ChevronLeft,ChevronRight,Info,Radar,Coins,Users,Percent,Droplet,Landmark,ShieldCheck,Factory,ShoppingCart,BriefcaseBusiness,ArrowLeftRight,Network,DollarSign} from 'lucide-react';
 import {readProgressiveMarketResponse} from '../lib/market-score/read-progressive-response.mjs';
 import {useStoredIndex} from '../components/use-stored-index';
@@ -66,7 +67,7 @@ const CardTrend=memo(function CardTrend({data,label,color,periodDays,missingDate
 });
 
 const LazySummaryTrend=lazy(()=>import('../components/dashboard-summary-chart'));
-const SummaryTrend=memo(function SummaryTrend(props:{data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
+const SummaryTrend=memo(function SummaryTrend(props:{onInspectPoint?:ChartInspectionHandler;regimePoints?:{date:string;leading:number;lagging:number;q1:number;q3:number;displayState?:number|null;provisional?:boolean;sourceMode?:'ACTUAL'|'REFERENCE_NOT_PIT'}[];data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const ready=useDashboardChartStartup();
  const placeholder=<div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:120,minHeight:120,maxHeight:120}} aria-label={`${props.label} 관측 추이`}/>;
  return ready?<Suspense fallback={placeholder}><LazySummaryTrend {...props}/></Suspense>:placeholder;
@@ -97,7 +98,10 @@ type MarketScoreDomain={
  updatedAt?:string|null;
  missingFactors?:string[];
 };
+const regimeColors=["#EF4444","#FB7185","#FDA4AF","#FB923C","#FBBF24","#FACC15","#FDE047","#94A3B8","#A5B4FC","#7DD3FC","#38BDF8","#0EA5E9","#2DD4BF","#86EFAC","#4ADE80","#22C55E"];
+const regimeLabels=["하락세 가속","하락세 진입","하락세 확산","하락 위험 증가","하락 전환","하락 조짐","상승세 약화","방향성 불확실","하락세 완화","회복 조짐","회복 시작","회복세 강화","회복세 확산","상승세 진입","상승세 강화","상승세 가속"];
 type MarketScoreResponse={
+ marketRegime?:{status:string;current?:{displayState:number;provisional:boolean;date:string}|null;points?:{date:string;leading:number;lagging:number;q1:number;q3:number;displayState?:number|null;provisional?:boolean;sourceMode?:'ACTUAL'|'REFERENCE_NOT_PIT'}[]};
  status:string;
  asOfDate?:string|null;
  modelVersion?:string;
@@ -169,6 +173,9 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const mobileToggle=(id:string)=>setMobileExpanded(prev=>({...prev,[id]:!(prev[id]??expanded)}));
  const mobileAllExpanded=(id:string)=>mobileExpanded[id]??expanded;
  const [periodDays,setPeriodDays]=useState(365);
+ const [inspectedPoint,setInspectedPoint]=useState<ChartInspectionPoint|null>(null);
+ const inspectedScore=typeof inspectedPoint?.score==='number'&&Number.isFinite(inspectedPoint.score)?inspectedPoint.score:null;
+ const onInspectPoint=useCallback<ChartInspectionHandler>(point=>setInspectedPoint(point),[]);
  const [compositeArchive,setCompositeArchive]=useState<{days:number;points:Array<{observedAt:string;score:number}>}|null>(null);
  useEffect(()=>{
   const label=periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y';
@@ -248,8 +255,12 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const busy=marketLoading;
  const overallRawScore=market?.overall?.status==='READY'&&validPublicScore(market.overall.score)?market.overall.score:null;
  const overallScore=overallRawScore===null?null:amplifyCompositeDisplayScore(overallRawScore);
+ const gaugeScore=inspectedScore??overallScore;
  const verifiedOverallHistory=useMemo(()=>normalizeMarketTrendPointsR4(market?.overall?.trend,market?.updatedAt),
   [market?.overall?.trend,market?.updatedAt]);
+ const regimeCurrent=inspectedPoint?market?.marketRegime?.points?.find(p=>p.date===inspectedPoint.date.slice(0,10))??null:market?.marketRegime?.status==='READY'&&market.marketRegime.current?.date===market.asOfDate?market.marketRegime.current:null;
+ const regimeReference=!!inspectedPoint&&!!market?.marketRegime?.points?.some(p=>p.date===inspectedPoint.date.slice(0,10)&&p.sourceMode==='REFERENCE_NOT_PIT');
+ const regimeIndex=regimeCurrent&&typeof regimeCurrent.displayState==='number'&&Number.isInteger(regimeCurrent.displayState)&&regimeCurrent.displayState>=1&&regimeCurrent.displayState<=16?regimeCurrent.displayState-1:-1;
  const overallStatus=busy?'불러오는 중':marketError?'데이터 확인 중':publicStatusLabel(market?.overall?.status);
  const readyDomains=market?.dataQuality?.readyDomains??0;
  const totalDomains=market?.dataQuality?.totalDomains??12;
@@ -332,15 +343,16 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
    <div className="zg-r55-body">
     <article className="zg-r55-summary" data-testid="composite-panel">
      <div className="zg-r55-primary-zone">
-     <div className="zg-r55-summary-top" role="img" aria-label={`종합 시장 점수 ${overallScore===null?overallStatus:`${overallScore.toFixed(1)}점`}`}>
+     <div className="zg-r55-summary-top" role="img" aria-label={`종합 시장 점수 ${gaugeScore===null?overallStatus:`${gaugeScore.toFixed(1)}점`}`}>
       <div className="zg-composite-gauge">
        <svg viewBox="0 0 220 190" aria-hidden="true">
         {(()=>{
          const polar=(r:number,v:number)=>({x:110+r*Math.cos((135+v*2.7)*Math.PI/180),y:105+r*Math.sin((135+v*2.7)*Math.PI/180)});
          const arc=(r:number,a:number,b:number)=>{const p=polar(r,a),q=polar(r,b);return `M ${p.x} ${p.y} A ${r} ${r} 0 ${(b-a)*2.7>180?1:0} 1 ${q.x} ${q.y}`;};
-         const value=overallScore===null?null:Math.max(0,Math.min(100,overallScore));
+         const value=gaugeScore===null?null:Math.max(0,Math.min(100,gaugeScore));
          return <>
-          {[[0,33.5,'#ef4444'],[36.5,73.5,'#94a3b8'],[76.5,100,'#10b981']].map(([a,b,c])=><path key={a} d={arc(98,Number(a),Number(b))} stroke={String(c)} strokeWidth="4" strokeLinecap="round" fill="none"/>)}
+          {regimeColors.map((c,i)=><path key={i} d={arc(98,i*6.25+.35,(i+1)*6.25-.35)} stroke={c} strokeWidth="4" fill="none"/>)}
+          {regimeIndex>=0&&<circle cx={polar(98,(regimeIndex+.5)*6.25).x} cy={polar(98,(regimeIndex+.5)*6.25).y} r="4.5" fill={regimeColors[regimeIndex]} stroke="#fff" strokeWidth="1.5"/>}
           <path d={arc(84,0,100)} stroke="#162b3e" strokeWidth="11" fill="none" strokeLinecap="round"/>
           {value!==null&&value>0&&<path d={arc(84,0,value)} stroke={value>=75?'#10b981':value<=35?'#ef4444':'#94a3b8'} strokeWidth="11" fill="none" strokeLinecap="round"/>}
           {Array.from({length:41},(_,i)=>{const v=i*2.5,major=[0,35,50,75,100].includes(v),p=polar(73,v),q=polar(major?65:69,v);return <line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={major?'#94a3b8':'#334e68'} strokeWidth={major?1.8:1.1}/>;})}
@@ -349,14 +361,15 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
          </>;
         })()}
        </svg>
-       <div className="zg-composite-gauge-value"><LiveScoreValue value={overallScore}>{overallScore===null?'—':overallScore.toFixed(1)}</LiveScoreValue></div>
-       <span className="zg-composite-gauge-status" data-zone={overallScore===null?'unknown':overallScore>=75?'overheat':overallScore<=35?'fear':overallScore>=60?'greed':'neutral'}>{overallScore===null?overallStatus:overallScore>=75?'과열':overallScore<=35?'공포':overallScore>=60?'탐욕':'중립'}</span>
+       <div className="zg-composite-gauge-value"><LiveScoreValue value={gaugeScore}>{inspectedScore!==null?inspectedScore.toFixed(1):overallScore===null?'—':overallScore.toFixed(1)}</LiveScoreValue></div>
+       <span className="zg-composite-gauge-regime" style={{color:regimeColors[regimeIndex]??'#94a3b8'}}>{regimeIndex>=0?regimeLabels[regimeIndex]+(regimeCurrent?.provisional?' (잠정)':'')+(regimeReference?' (참조)':''):inspectedPoint?'국면 데이터 없음':'국면 데이터 준비 중'}</span>
+       <span className="zg-composite-gauge-status" data-zone={gaugeScore===null?'unknown':gaugeScore>=75?'overheat':gaugeScore<=35?'fear':gaugeScore>=60?'greed':'neutral'}>{gaugeScore===null?overallStatus:gaugeScore>=75?'과열':gaugeScore<=35?'공포':gaugeScore>=60?'탐욕':'중립'}</span>
       </div>
      </div>
 
      <div className="zg-r55-summary-chart">
       {overallTrend.length>0
-       ?<SummaryTrend data={overallTrend} calendarEndDay={calendarDay} label="종합 시장 점수" color={overallScore===null?'#94a3b8':scoreColor(overallScore)} periodDays={periodDays}
+       ?<SummaryTrend regimePoints={retiredCompositeHistory?[]:market?.marketRegime?.points} data={overallTrend} calendarEndDay={calendarDay} label="종합 시장 점수" color={overallScore===null?'#94a3b8':scoreColor(overallScore)} periodDays={periodDays} onInspectPoint={onInspectPoint}
         currentPublished={overallScore!==null&&market?.updatedAt&&typeof market?.modelVersion==='string'
          ?{updatedAt:market.updatedAt,displayScore:overallScore,modelVersion:market.modelVersion}:null}/>
        :<div className="zg-r55-empty-spark" aria-label="종합 추이 데이터 없음">추이 데이터 준비 중</div>}

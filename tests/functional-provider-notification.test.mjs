@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {notifyFunctionalProviderFailures,refreshCommunicationAlerts} from '../scripts/pc-writer/local-data-alert.mjs';
+import {FUNCTIONAL_FAILURE_CONFIRM_COUNT,notifyFunctionalProviderFailures,refreshCommunicationAlerts} from '../scripts/pc-writer/local-data-alert.mjs';
 
 const now=1800000000000;
 function fixture(t){
@@ -24,14 +24,38 @@ test('optional 404/timeout remains recorded while verified normal functions prod
  assert.equal(result.status,'NO_CONFIRMED_FUNCTIONAL_FAILURE');assert.equal(f.calls,0);
  assert.equal(f.state().active[route].detail,'404');assert.equal(f.state().communicationSeen[route].outcome,'FAILED');
 });
-test('confirmed required role failure alerts once even when another role is normal; verified recovery rearms',t=>{
+test('confirmed required role failure alerts once after 3 consecutive distinct failures; verified recovery rearms',t=>{
  const f=fixture(t);
- assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED'),now,{notify:f.notify}).status,'TEST_ONLY');
+ assert.equal(FUNCTIONAL_FAILURE_CONFIRM_COUNT,3);
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now),now,{notify:f.notify}).status,'FUNCTIONAL_FAILURE_PENDING');
+ assert.equal(f.calls,0);assert.deepEqual(f.state().functionalAlerts,{});
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+1),now+1,{notify:f.notify}).status,'FUNCTIONAL_FAILURE_PENDING');
+ assert.equal(f.calls,0);assert.deepEqual(f.state().functionalAlerts,{});
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+2),now+2,{notify:f.notify}).status,'TEST_ONLY');
  assert.equal(f.calls,1);assert.equal(Object.keys(f.state().functionalAlerts).length,1);
- notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+1),now+1,{notify:f.notify});assert.equal(f.calls,1);
- notifyFunctionalProviderFailures(f.base,evidence('UNKNOWN',now+2),now+2,{notify:f.notify});assert.equal(Object.keys(f.state().functionalAlerts).length,1);
- notifyFunctionalProviderFailures(f.base,evidence('NORMAL',now+3),now+3,{notify:f.notify});assert.deepEqual(f.state().functionalAlerts,{});
- notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+4),now+4,{notify:f.notify});assert.equal(f.calls,2);
+ assert.equal(Object.values(f.state().functionalAlerts)[0].consecutiveFailures,3);
+ notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+3),now+3,{notify:f.notify});assert.equal(f.calls,1);
+ notifyFunctionalProviderFailures(f.base,evidence('UNKNOWN',now+4),now+4,{notify:f.notify});assert.equal(Object.keys(f.state().functionalAlerts).length,1);
+ notifyFunctionalProviderFailures(f.base,evidence('NORMAL',now+5),now+5,{notify:f.notify});
+ assert.deepEqual(f.state().functionalAlerts,{});assert.deepEqual(f.state().functionalPending,{});
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+6),now+6,{notify:f.notify}).status,'FUNCTIONAL_FAILURE_PENDING');
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+7),now+7,{notify:f.notify}).status,'FUNCTIONAL_FAILURE_PENDING');
+ assert.equal(f.calls,1);
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+8),now+8,{notify:f.notify}).status,'TEST_ONLY');
+ assert.equal(f.calls,2);
+});
+test('duplicate observedAt does not advance consecutive failure count and recovery after 2 resets pending',t=>{
+ const f=fixture(t);
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now),now,{notify:f.notify}).status,'FUNCTIONAL_FAILURE_PENDING');
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now),now,{notify:f.notify}).status,'FUNCTIONAL_FAILURE_PENDING');
+ assert.equal(Object.values(f.state().functionalPending)[0].count,1);
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+10),now+10,{notify:f.notify}).status,'FUNCTIONAL_FAILURE_PENDING');
+ assert.equal(Object.values(f.state().functionalPending)[0].count,2);
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('NORMAL',now+20),now+20,{notify:f.notify}).status,'NO_CONFIRMED_FUNCTIONAL_FAILURE');
+ assert.deepEqual(f.state().functionalPending,{});
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+30),now+30,{notify:f.notify}).status,'FUNCTIONAL_FAILURE_PENDING');
+ assert.equal(Object.values(f.state().functionalPending)[0].count,1);
+ assert.equal(f.calls,0);
 });
 test('partial, unknown, expired and unverified evidence do not become user-facing failure',t=>{
  const f=fixture(t);
@@ -45,9 +69,13 @@ test('partial, unknown, expired and unverified evidence do not become user-facin
 test('notification delivery failure can retry delivery only without transport replay',t=>{
  const f=fixture(t);let calls=0;
  const notify=()=>{calls++;return {status:calls===1?'WINDOW_FAILED':'TEST_ONLY'};};
- assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED'),now,{notify}).status,'WINDOW_FAILED');
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now),now,{notify}).status,'FUNCTIONAL_FAILURE_PENDING');
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+1),now+1,{notify}).status,'FUNCTIONAL_FAILURE_PENDING');
+ assert.equal(calls,0);
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+2),now+2,{notify}).status,'WINDOW_FAILED');
  assert.deepEqual(f.state().functionalAlerts,{});
- assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED'),now,{notify}).status,'TEST_ONLY');assert.equal(calls,2);
+ assert.equal(Object.values(f.state().functionalPending)[0].count,3);
+ assert.equal(notifyFunctionalProviderFailures(f.base,evidence('FAILED',now+2),now+2,{notify}).status,'TEST_ONLY');assert.equal(calls,2);
  assert.equal(fs.existsSync(path.join(f.base,'provider-endpoint-events.jsonl')),false);
 });
 test('new transport failure alone never invokes the notification callback',t=>{

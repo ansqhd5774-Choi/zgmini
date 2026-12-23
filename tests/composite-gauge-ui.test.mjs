@@ -10,7 +10,7 @@ test('gauge and independent comparison controls retain UI-only contract',()=>{
  for(const id of ['usa','korea','sp500','kospi'])assert.ok(chart.includes('id:"'+id+'"'));
  assert.match(chart,/aria-pressed/);
  assert.match(chart,/setSelected/);
- assert.match(chart,/<AreaChart data=\{scaled\.points\}/);
+ assert.match(chart,/<AreaChart data=\{chartRows\}/);
  assert.doesNotMatch(chart,/useStoredIndex|useKoreaFunds|fetch\(/);
  assert.match(chart,/ticks=\{\[0,25,50,75,100\]\}/);
  assert.match(css,/zg-composite-overlay-controls/);

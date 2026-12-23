@@ -237,3 +237,46 @@ test('fear-greed stored proof survives concurrent cnn-minute input>output and 5-
   assert.equal(futureBad.cnn,'UNKNOWN');
  }finally{assert.ok(root.startsWith(os.tmpdir()));fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('approved observed hosts auto-enroll and auto-retire after leaving the 14-day window while unapproved hosts remain blocked',()=>{
+ const host='www.financialresearch.gov';
+ // 1) Approved host observed without completion event -> auto-added as HTTP, UNKNOWN (no fake NORMAL)
+ const observedOnly=build({tasks,observedHosts:[host],now});
+ assert.equal(observedOnly.inventoryComplete,true);
+ assert.deepEqual(observedOnly.scope.unknownHosts,[]);
+ const observedSummary=summarizeFunctionalProviders({...observedOnly,now});
+ assert.equal(observedSummary.rows.find(r=>r.host===host)?.method,'HTTP');
+ assert.equal(observedSummary.rows.find(r=>r.host===host)?.state,'UNKNOWN');
+ assert.equal(observedSummary.http.total,24);
+
+ // 2) COMPLETE + HTTP 200 event -> NORMAL
+ const okEvent={at:new Date(now-5000).toISOString(),job:'credit-macro',status:'COMPLETE',providers:{[host]:{requests:1,statuses:{200:1}}}};
+ const okSummary=summarizeFunctionalProviders({...build({tasks,events:[okEvent],now}),now});
+ assert.equal(okSummary.inventoryComplete,true);
+ assert.equal(okSummary.rows.find(r=>r.host===host)?.state,'NORMAL');
+
+ // 3) HTTP 503 failure event -> FAILED
+ const failEvent={at:new Date(now-5000).toISOString(),job:'credit-macro',status:'FAILED',providers:{[host]:{requests:1,statuses:{503:1}}}};
+ const failSummary=summarizeFunctionalProviders({...build({tasks,events:[failEvent],now}),now});
+ assert.equal(failSummary.inventoryComplete,true);
+ assert.equal(failSummary.rows.find(r=>r.host===host)?.state,'FAILED');
+
+ // 4) Outside 14-day window -> auto-retired back to baseline denominator
+ const oldEvent={at:new Date(now-15*86400000).toISOString(),job:'credit-macro',status:'COMPLETE',providers:{[host]:{requests:1,statuses:{200:1}}}};
+ const retired=build({tasks,events:[oldEvent],now});
+ const retiredSummary=summarizeFunctionalProviders({...retired,now});
+ assert.equal(retiredSummary.rows.find(r=>r.host===host),undefined);
+ assert.equal(retiredSummary.http.total,23);
+
+ // 5) Newly declared collector host -> auto-added as API
+ const declared='apis.data.go.kr';
+ const declaredEv=build({tasks,observedHosts:[declared],declaredHosts:new Set([declared]),now});
+ assert.equal(declaredEv.inventoryComplete,true);
+ assert.deepEqual(declaredEv.scope.unknownHosts,[]);
+ assert.equal(declaredEv.roster.find(r=>r.host===declared)?.method,'API');
+
+ // 6) Unapproved external host stays blocked
+ const bad=build({tasks,observedHosts:[host,'unknown.example'],now});
+ assert.equal(bad.inventoryComplete,false);
+ assert.deepEqual(bad.scope.unknownHosts,['unknown.example']);
+});

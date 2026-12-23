@@ -1,13 +1,14 @@
 'use client';
-import {memo,useId,useState} from 'react';
+import {type ChartInspectionHandler} from './chart-inspection-observer';
+import {memo,useId,useState,useRef} from 'react';
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import ChartExtremumPoint from './chart-extremum-point';
-import {rotationBands} from '../lib/market-score/sector-rotation-bands.mjs';
+import {regimeChartRows} from '../lib/market-score/market-regime-chart-2525.mjs';
 import {chartExtrema} from '../lib/chart-extrema.mjs';
 import {splitCompositeChartProvenance} from '../lib/market-score/composite-chart-provenance-r4.mjs';
 import {compositeSummaryCalendarWindow,compositeSummaryCalendarPoints} from '../lib/market-score/composite-summary-calendar-axis-r1.mjs';
 import type {DashboardPoint} from '../app/dashboard-ui';
-import {Area,AreaChart,ReferenceArea,ResponsiveContainer,XAxis,YAxis,ReferenceDot,ReferenceLine,Tooltip} from 'recharts';
+import {Area,AreaChart,ResponsiveContainer,XAxis,YAxis,ReferenceDot,ReferenceLine,Tooltip} from 'recharts';
 const scoreColor=(score:number)=>score<25?'#ef4444':score<40?'#f59e0b':score<60?'#94a3b8':score<75?'#22c55e':'#10b981';
 function timeScaledTrend(data:DashboardPoint[],periodDays:number){
  const points=splitCompositeChartProvenance(data).flatMap(point=>{
@@ -37,7 +38,7 @@ function summaryDateParts(ts:number){
  return {year:date.getUTCFullYear(),month:date.getUTCMonth()+1,monthText:String(date.getUTCMonth()+1).padStart(2,'0'),dayText:String(date.getUTCDate()).padStart(2,'0')};
 }
 function summaryTooltipDate(point:DashboardPoint&{ts:number}){
- if(point.label.includes('T'))return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(point.ts));
+ if(typeof point.label==='string'&&point.label.includes('T'))return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(point.ts));
  const parts=summaryDateParts(point.ts);
  return parts?`${parts.year}. ${parts.monthText}. ${parts.dayText}.`:point.label;
 }
@@ -107,21 +108,38 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number
  return {ticks:[...labels.keys()],labels};
 }
 
-const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calendarEndDay}:{data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
+const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calendarEndDay,regimePoints,onInspectPoint}:{onInspectPoint?:ChartInspectionHandler;regimePoints?:{date:string;leading:number;lagging:number;q1:number;q3:number}[];data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const mobileAxisRight=useDashboardMobileAxis();
+ const touching=useRef(false);
+ const [hoverPoint,setHoverPoint]=useState<(DashboardPoint&{ts:number})|null>(null);
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
  const scaled=calendarEndDay?timeScaledCalendarTrend(data,periodDays,calendarEndDay):timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,scaled.start,scaled.end,periodDays);
  const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}점`:null;
  const gradientId=`summary-${useId().replace(/:/g,'')}`;
  // Restore real period-specific minimum/maximum values and dates; no plotted dot markers.
  const extrema=chartExtrema(scaled.points.map(p=>({date:new Date(p.ts).toISOString().slice(0,10),value:p.value})));
- const bands=rotationBands(data.map(p=>({date:p.label.slice(0,10),score:p.value,provisional:p.label.includes('T')})));
- const activeBands=[{band:bands.high,color:'#f87171'},{band:bands.low,color:'#60a5fa'}].flatMap(({band,color})=>band?[{...band,color}]:[]);
+ const chartRows=regimeChartRows(scaled.points,regimePoints??[],scaled.start,scaled.end,periodDays);
  const [selected,setSelected]=useState<string[]>([]);
  const groups=[{label:"공포·탐욕",items:[{id:"usa",label:"미국",color:"#fbbf24"},{id:"korea",label:"한국",color:"#a78bfa"}]},{label:"주가지수",items:[{id:"sp500",label:"S&P",color:"#38bdf8"},{id:"kospi",label:"코스피",color:"#fb7185"}]}];
- return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
+ const inspectCoordinate=(target:HTMLDivElement,clientX:number)=>{
+   const plot=target.querySelector('svg.recharts-surface clipPath rect');
+   if(!plot||!scaled.points.length)return;
+   const matrix=(plot as SVGRectElement).getScreenCTM();if(!matrix)return;
+   const left=new DOMPoint(Number(plot.getAttribute('x')),0).matrixTransform(matrix).x;
+   const right=new DOMPoint(Number(plot.getAttribute('x'))+Number(plot.getAttribute('width')),0).matrixTransform(matrix).x;
+   const box={left,width:right-left};if(box.width<=0)return;
+   const ts=scaled.start+Math.max(0,Math.min(1,(clientX-box.left)/box.width))*(scaled.end-scaled.start);
+   const point=scaled.points.reduce((a,b)=>Math.abs(a.ts-ts)<=Math.abs(b.ts-ts)?a:b);
+   if(!touching.current)setHoverPoint(point);
+   onInspectPoint?.({date:point.label,score:point.value});
+ };
+ return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative",touchAction:"pan-y"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
+  onTouchMove={event=>{const touch=event.touches.item(0);if(touch)inspectCoordinate(event.currentTarget,touch.clientX);}}
+  onPointerMove={event=>{if(event.pointerType==='mouse'){touching.current=false;inspectCoordinate(event.currentTarget,event.clientX);}}}
+  onMouseLeave={()=>{setHoverPoint(null);onInspectPoint?.(null);}} onTouchEnd={()=>{onInspectPoint?.(null)}} onTouchCancel={()=>{onInspectPoint?.(null)}}
   onClick={event=>{if(latest&&touchedLatestAt===latest.ts)event.stopPropagation();}}
   onTouchStart={event=>{
+   touching.current=true;setHoverPoint(null);const initialTouch=event.touches.item(0);if(initialTouch)inspectCoordinate(event.currentTarget,initialTouch.clientX);
    // Recharts does not reliably open its hover tooltip for a real touch tap.
    // Keep an invisible touch target at the latest real observation, not a visible dot.
    const touch=event.touches.item(0);
@@ -133,35 +151,29 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
    setTouchedLatestAt(distance<=24?latest.ts:null);
   }}>
   <ResponsiveContainer width="100%" height="100%" initialDimension={{width:1,height:1}}>
-   <AreaChart data={scaled.points} accessibilityLayer={false} tabIndex={-1} margin={mobileAxisRight?{top:8,right:2,left:4,bottom:0}:{top:8,right:18,left:0,bottom:0}}>
+   <AreaChart data={chartRows} accessibilityLayer={false} tabIndex={-1} margin={mobileAxisRight?{top:8,right:2,left:4,bottom:0}:{top:8,right:18,left:0,bottom:0}}>
     <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".6"/><stop offset="100%" stopColor={color} stopOpacity="0"/></linearGradient></defs>
     <XAxis dataKey="ts" type="number" domain={[scaled.start,scaled.end]} ticks={axis.ticks} interval={mobileAxisRight?'preserveStartEnd':0} minTickGap={5} tickMargin={mobileAxisRight?2:5} tickFormatter={value=>axis.labels.get(Number(value))??''} tick={mobileAxisRight?({x,y,payload,index})=><text x={x} y={y} dy="0.71em" textAnchor={index===0?'start':'middle'} fill='var(--zg-text-meta,#a8bcd0)' fontSize={9}>{axis.labels.get(Number(payload.value))??''}</text>:{fill:'var(--zg-text-meta,#a8bcd0)',fontSize:9}} axisLine={false} tickLine={false} height={mobileAxisRight?16:21}/>
     <YAxis orientation={mobileAxisRight?"right":"left"} domain={[0,100]} ticks={[0,25,50,75,100]} tick={{fill:'#a9bfd1',fontSize:9}} axisLine={false} tickLine={false} width={mobileAxisRight?22:28}/>
-    {activeBands.map(b=><ReferenceArea key={b.color} y1={b.min} y2={b.max} fill={b.color} fillOpacity={0.2} stroke="none" ifOverflow="hidden"/>)}
-    {activeBands.map(b=><ReferenceLine key={b.color} y={b.mean} stroke={b.color} strokeWidth={1}/>)}
+    <Area type="linear" dataKey="regimeBand" name="Q1–Q3" stroke="none" fill="#94a3b8" fillOpacity={.18} dot={false} connectNulls={false} isAnimationActive={false}/>
+    <Area type="linear" dataKey="leading" name="선행" stroke="#38bdf8" fill="none" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/>
+    <Area type="linear" dataKey="lagging" name="후행" stroke="#fbbf24" fill="none" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/>
     <ReferenceLine y={50} stroke="rgba(148,163,184,.20)" strokeDasharray="3 5"/>
     <Tooltip
      isAnimationActive={false}
      cursor={{stroke:'var(--zg-chart-crosshair,#aab2bc)',strokeDasharray:'3 4'}}
-     content={({active,payload})=>{
-      if(!active||!payload?.length)return null;
-      const point=payload[0]?.payload as DashboardPoint&{ts:number;calculatedValue:number|null;reconstructedValue:number|null};
-      const value=point?.value;
-      return <div className="cnn-history-tooltip">
-       <span>{point?summaryTooltipDate(point):'—'}</span>
-       <strong style={{color:typeof value==='number'&&Number.isFinite(value)?scoreColor(value):'#94a3b8'}}>{typeof value==='number'&&Number.isFinite(value)?value.toFixed(1):'—'}</strong>
-      </div>;
-     }}
+     content={()=>null}
     />
     {/* Draw one continuous visual path through saved, time-ordered points.
         The individual reconstructed/calculated provenance remains on each point
         as source metadata; connecting known points does not assert equal model versions
         or create a missing observation between them. */}
-    <Area type="linear" dataKey="value" stroke={color} fill="none" strokeWidth={2.1} dot={false} activeDot={false} connectNulls={false} isAnimationActive={false}/>
+    <Area type="linear" dataKey="value" stroke={color} fill="none" strokeWidth={2.1} dot={false} activeDot={false} connectNulls={true} isAnimationActive={false}/>
     {extrema.map(point=><ReferenceDot key={'extreme-'+point.kind} x={scaled.points[point.index].ts} y={point.value} ifOverflow="visible" shape={<ChartExtremumPoint point={point} peerIndex={extrema.find(p=>p.kind!==point.kind)?.index} samples={scaled.points.map(p=>({x:p.ts,value:p.value}))} count={scaled.points.length} color={color} showMarker={false}/>}/>)}
     {latest&&<ReferenceDot x={latest.ts} y={latest.value} r={8} fill="transparent" stroke="transparent" strokeWidth={0}/>}
    </AreaChart>
   </ResponsiveContainer>
+  {hoverPoint&&<div className="cnn-history-tooltip" data-inspection-date={hoverPoint.label} style={{position:'absolute',top:0,right:4,zIndex:5,pointerEvents:'none'}}><span>{summaryTooltipDate(hoverPoint)}</span><strong style={{color:scoreColor(hoverPoint.value)}}>{hoverPoint.value.toFixed(1)}</strong></div>}
   {latest&&touchedLatestAt===latest.ts&&<div data-testid="w06-touch-tooltip" role="status" aria-live="polite" className="cnn-history-tooltip" style={{position:'absolute',top:mobileAxisRight?12:0,right:mobileAxisRight?26:4,zIndex:5,pointerEvents:'none',boxSizing:'border-box',minWidth:0,width:'max-content',whiteSpace:'normal',overflowWrap:'anywhere',maxWidth:mobileAxisRight?'calc(100% - 30px)':'calc(100% - 8px)'}}>
    <span>{summaryTooltipDate(latest)}</span>
    <strong style={{color:scoreColor(latest.value)}}>{latest.value.toFixed(1)}</strong>
