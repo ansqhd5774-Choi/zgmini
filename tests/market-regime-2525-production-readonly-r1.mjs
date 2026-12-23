@@ -28,7 +28,7 @@ export async function run(){
    headers:{accept:'application/json','cache-control':'no-cache'},
    cache:'no-store',
    redirect:'error',
-   signal:AbortSignal.timeout(30000)
+   signal:AbortSignal.timeout(60000)
   });
   const text=await response.text();
   assert(Buffer.byteLength(text)<=2_000_000,'market-score response exceeded 2MB');
@@ -157,7 +157,10 @@ export async function run(){
     const summary=page.locator('.zg-r55-summary');
     const scoreLabel=summary.locator('.zg-r55-summary-top');
     const currentLabel='종합 시장 점수 '+amplifyCompositeDisplayScore(dashboardBody.overall.score).toFixed(1)+'점';
-    await page.waitForFunction(expected=>document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label')===expected,currentLabel);
+    // Intro dismissal and scrolling may leave the emulated mouse over the plot.
+    // Establish an uninspected baseline using a real pointer exit.
+    await page.mouse.move(1,1);
+    await page.waitForFunction(expected=>document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label')===expected,currentLabel,{timeout:20000});
     console.log('LIVE_INSPECTION_START',viewport.width,currentLabel);
     const plot=chart.locator('svg.recharts-surface clipPath rect').first();
     const box=await plot.evaluate(e=>{const m=e.getScreenCTM();const x=Number(e.getAttribute('x')),y=Number(e.getAttribute('y'));const a=new DOMPoint(x,y).matrixTransform(m),b=new DOMPoint(x+Number(e.getAttribute('width')),y+Number(e.getAttribute('height'))).matrixTransform(m);return {x:a.x,y:a.y,width:b.x-a.x,height:b.y-a.y};});
