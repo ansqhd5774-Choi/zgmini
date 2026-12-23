@@ -6,9 +6,11 @@ import {localDatabase} from './local-db.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 import {createQuotaFetch} from './quota-fetch.mjs';
 import {collectCore8Funding,assertCore8Url} from './fund-flow-core8-provider.mjs';
+import {evaluateCore8Stress} from './fund-flow-core8-backtest.mjs';
 import {FUNDING_BATCH,FUNDING_IDS} from './fund-flow-core8-funding-storage.mjs';
 
-export async function probeCore8Funding({now=Date.now(),fetchImpl=globalThis.fetch}={}){
+export async function probeCore8Funding({now=Date.now(),fetchImpl=globalThis.fetch,savedReader=null}={}){
+ if(savedReader!==null&&typeof savedReader.readInput!=='function')throw Error('CORE8_BACKTEST_READER');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'core8-probe-'));
  const file=path.join(dir,'core.sqlite');
  let db;
@@ -40,6 +42,13 @@ export async function probeCore8Funding({now=Date.now(),fetchImpl=globalThis.fet
    if(!rows.length||rows.some(r=>!Number.isFinite(r.value)))throw Error('CORE8_PROBE_INVALID_SERIES');
    return [id,{count:rows.length,first:rows[0].observationDate,last:rows.at(-1).observationDate}];
   }));
-  return {status:'PASS',operationalWrites:0,publicationAllowed:false,result:{publicationAllowed:false,sqliteReopened:true,series,receipts,batchSha256:createHash('sha256').update(JSON.stringify(after.body)).digest('hex')}};
+  const backtest=savedReader===null?null:await evaluateCore8Stress({
+   readInput:async key=>{
+    if(key===FUNDING_BATCH)return structuredClone(after);
+    if(!['macro','fundFlowCore8','fundFlows','fundFlowCore8SecUsd','fundFlowCore8Tic'].includes(key))throw Error('CORE8_BACKTEST_KEY');
+    return structuredClone(await savedReader.readInput(key));
+   }
+  });
+  return {status:'PASS',operationalWrites:0,publicationAllowed:false,result:{publicationAllowed:false,sqliteReopened:true,series,receipts,...(backtest===null?{}:{backtest}),batchSha256:createHash('sha256').update(JSON.stringify(after.body)).digest('hex')}};
  }catch(e){const code=stage==='CORE8_COLLECTION_FAILED'&&/^CORE8_PROVIDER_HTTP_[45][0-9]{2}$/.test(e?.message??'')?e.message:stage;throw Object.assign(new Error(code),{code,...(/^CORE8_PROVIDER_HTTP_[45][0-9]{2}$/.test(code)?{provider:e.provider,seriesId:e.seriesId,httpStatus:e.httpStatus,providerCalls:receipts.length}:{})});}finally{if(db)db.close();fs.rmSync(dir,{recursive:true,force:true});}
 }
