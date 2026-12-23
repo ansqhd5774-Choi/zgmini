@@ -7,7 +7,7 @@ export async function inspectCore8SavedInputs(store){
  const macro=await store.readInput('macro');
  const sec=await store.readInput('fundFlows');
  const independent=await store.readInput(CORE8_BATCH);
- const series={...macro?.body?.series,...Object.fromEntries(['WRMFNS','DPSACBW027SBOG'].filter(id=>Array.isArray(independent?.body?.series?.[id])).map(id=>[id,independent.body.series[id]]))};
+ const series={...macro?.body?.series,...(Array.isArray(macro?.body?.series?.WALCL)&&macro.body.series.WALCL.length?{}:{WALCL:independent?.body?.series?.WALCL}),...Object.fromEntries(['WRMFNS','DPSACBW027SBOG'].filter(id=>Array.isArray(independent?.body?.series?.[id])).map(id=>[id,independent.body.series[id]]))};
  return {series:Object.fromEntries(ids.map(id=>[id,Array.isArray(series[id])?series[id]:[]])),
  evidence:Object.fromEntries(ids.map(id=>[id,{count:Array.isArray(series[id])?series[id].length:0,storedAt:!series[id]?.length?null:independent?.body?.series?.[id]===series[id]?independent.storedAt??null:macro?.body?.seriesStoredAt?.[id]??macro?.storedAt??null}])),
  secRows:sec?.body?.external?.registeredFundFlowRows??[],secSummary:sec?.body?.providerSummary?.secFundFlows??null};
@@ -39,8 +39,10 @@ export function parseCore8Fred(payload,asOf,{retainHistory=false}={}){
 // Do not replace last-good data on a partial or regressing response.
 export async function saveCore8FredCandidate(store,payloads,now){
  const asOf=new Date(now).toISOString().slice(0,10);
- const series=Object.fromEntries(['WRMFNS','DPSACBW027SBOG'].map(id=>[id,parseCore8Fred(payloads[id],asOf)]));
+ const series=Object.fromEntries(['WRMFNS','DPSACBW027SBOG'].map(id=>[id,parseCore8Fred(payloads[id],asOf,{retainHistory:true})]));
+ if(payloads.WALCL)series.WALCL=parseCore8Fred(payloads.WALCL,asOf,{retainHistory:true});
  const previous=await store.readInput(CORE8_BATCH);
+ if(!series.WALCL&&previous?.body?.series?.WALCL)series.WALCL=previous.body.series.WALCL;
  for(const [id,rows] of Object.entries(series)){
   const last=previous?.body?.series?.[id]?.at(-1)?.observationDate;
   if(last&&rows.at(-1).observationDate<last)throw Error('CORE8_FRED_REGRESSION');
