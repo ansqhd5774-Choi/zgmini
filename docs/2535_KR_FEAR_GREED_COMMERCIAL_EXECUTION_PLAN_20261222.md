@@ -296,3 +296,9 @@
 - Snapshot 20261221: stock 172, bond 3, derivative 328, options 4178. Exact names 코스피, 코스닥, 코스피 200, KTB 지수, 코스피 200 변동성지수 confirmed.
 - Option parser rejected 3390 names; whitespace/comma tolerant regex classifies 1695 C and 1695 P, zero unmatched among those names. Raw volume unavailable in recovered summary; ratio not verified. Remaining 788 rows require scope validation.
 - History probes #8362 KOSPI, #8363 KOSDAQ, #8364 KTB, #8365 VKOSPI submitted for 20200101–20261221. Results pending. M2/M3 IN_PROGRESS; overall 15% unchanged.
+
+
+### 2026-12-23 — history coverage and parser correction
+- #8362–#8365 all PASS, coverage.meets1030=true; exact counts/dates redacted. Initial lease blocks resolved by subsequent executions.
+- Independently recomputed UTF-8 report SHA256 `33b03a4335a9f6756655c6f86d001a120909054b275de18339b77d7732d503b2`, bytes 142245; matches receipt.
+- Parser correction `ab4352dce4ea5be5cf9fe9574fe80144e4ebe14b`, regression tests `b76b5c6e1083cf2a62387053e8fcf2032ff55396`. New source approval and live volume validation pending. M2/M3 IN_PROGRESS; overall 15%.
