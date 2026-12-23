@@ -28,3 +28,28 @@ test('saved reader validates batches and preserves original database bytes',asyn
   assert.deepEqual(fs.readFileSync(file),before);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('stress snapshot matches uncached scores and reads each key once',async()=>{
+ const {evaluateCore8Stress,STRESS_WINDOWS}=await import('../scripts/pc-writer/fund-flow-core8-backtest.mjs');
+ const {readSavedCore8Score}=await import('../scripts/pc-writer/fund-flow-core8-funding-storage.mjs');
+ const counts=new Map();
+ const store={async readInput(key){counts.set(key,(counts.get(key)??0)+1);return null;}};
+ const start=performance.now();
+ const actual=await evaluateCore8Stress(store);
+ const cachedMs=performance.now()-start;
+ const referenceStart=performance.now();
+ let evaluations=0;
+ for(const [i,[id,from,to]] of STRESS_WINDOWS.entries()){
+  const expected=[];
+  for(let t=Date.parse(from);t<=Date.parse(to);t+=86400000){
+   if(new Date(t).getUTCDay()!==3)continue;
+   const asOf=new Date(t).toISOString().slice(0,10);
+   expected.push({asOf,...await readSavedCore8Score({readInput:async()=>null},{asOf,mode:'phase1',holidays:[]})});
+  }
+  evaluations+=expected.length;
+  assert.deepEqual(actual.windows[i],{id,start:from,end:to,evaluations:expected});
+ }
+ assert.equal(counts.size,6);
+ assert.ok([...counts.values()].every(n=>n===1));
+ console.log(JSON.stringify({evaluations,sourceReads:Object.fromEntries(counts),cachedMs,referenceMs:performance.now()-referenceStart}));
+});
