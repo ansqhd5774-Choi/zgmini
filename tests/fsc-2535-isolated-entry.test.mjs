@@ -16,3 +16,7 @@ test('FSC isolated entry forwards bounded history filter',async()=>{
  assert.equal(result.publicationAllowed,false);
  await assert.rejects(runFscProbeOnly('unused',['--fsc-probe','20261221','options','fixture','20200101','20261222'],{probe:()=>assert.fail('must not call')}),/FSC_PROBE_SCOPE/);
 });
+
+test('FSC extended isolated mode forwards bounded scope',async()=>{
+ const x=await runFscProbeOnly('unused',['--fsc-probe','20261221','extended','equities-options','20261201','20261222'],{probe:async(base,date,history,extended)=>{assert.deepEqual(history,[]);assert.deepEqual(extended,{equities:true,continuity:{begin:'20261201',end:'20261222'}});return {fixture:true}}});assert.equal(x.operationalWrites,0);
+});
