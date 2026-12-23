@@ -1,5 +1,5 @@
 // #2535 research-only FSC probe. No database writes or secret output.
-const operations={stock:['GetMarketIndexInfoService_V3','getStockMarketIndex_V3'],bond:['GetMarketIndexInfoService_V3','getBondMarketIndex_V3'],derivative:['GetMarketIndexInfoService_V3','getDerivationProductMarketIndex_V3'],options:['GetDerivativeProductInfoService_V3','getOptionsPriceInfo_V3']};
+const operations={equities:['GetStockSecuritiesInfoService_V3','getStockPriceInfo_V3'],stock:['GetMarketIndexInfoService_V3','getStockMarketIndex_V3'],bond:['GetMarketIndexInfoService_V3','getBondMarketIndex_V3'],derivative:['GetMarketIndexInfoService_V3','getDerivationProductMarketIndex_V3'],options:['GetDerivativeProductInfoService_V3','getOptionsPriceInfo_V3']};
 export async function fetchFscRows(env,kind,filters,{fetchImpl=globalThis.fetch,pageSize=10000,maxPages=100}={}){
  const op=operations[kind]; if(!op||!env.FSC_API_KEY)throw Error('FSC_CONFIGURATION');
  let key;try{key=decodeURIComponent(env.FSC_API_KEY)}catch{throw Error('FSC_KEY_ENCODING')}
@@ -56,4 +56,36 @@ export async function probeIndexHistory(env,kind,idxNm,beginBasDt,endBasDt,optio
   dates.add(r.basDt);
  }
  const sorted=[...dates].sort();return {idxNm,requests,observations:sorted.length,first:sorted[0]??null,last:sorted.at(-1)??null,meets1030:sorted.length>=1030};
+}
+
+export async function probeEquities(env,date,options={}){
+ if(!/^\d{8}$/.test(date))throw Error('FSC_DATE_INVALID');
+ const {rows,totalCount,requests}=await fetchFscRows(env,'equities',{basDt:date},options);
+ const markets={KOSPI:0,KOSDAQ:0},seen=new Set();
+ for(const r of rows){
+  if(r.basDt!==date||!r.isinCd||seen.has(r.isinCd))throw Error('FSC_EQUITY_ID_DATE');
+  seen.add(r.isinCd);
+  if(!Object.hasOwn(markets,r.mrktCtg))continue;
+  for(const k of ['clpr','hipr','lopr','mkp','trqu','vs']){
+   if(r[k]==null||!/^[-+]?\d+$/.test(String(r[k]))||!Number.isSafeInteger(Number(r[k]))||(k!=='vs'&&Number(r[k])<0))throw Error('FSC_EQUITY_FIELD');
+  }
+  markets[r.mrktCtg]++;
+ }
+ if(!markets.KOSPI||!markets.KOSDAQ)throw Error('FSC_EQUITY_MARKET_MISSING');
+ return {date,totalCount,requests,markets,other:totalCount-markets.KOSPI-markets.KOSDAQ,publicationAllowed:false};
+}
+export async function probeOptionContinuity(env,beginBasDt,endBasDt,{maxDates=20,fetchImpl=globalThis.fetch}={}){
+ if(!/^\d{8}$/.test(beginBasDt)||!/^\d{8}$/.test(endBasDt)||beginBasDt>=endBasDt||!Number.isInteger(maxDates)||maxDates<1||maxDates>20)throw Error('FSC_CONTINUITY_RANGE');
+ const calendar=await fetchFscRows(env,'stock',{idxNm:'코스피',beginBasDt,endBasDt},{fetchImpl});
+ const dates=calendar.rows.map(r=>{if(r.idxNm!=='코스피'||!/^\d{8}$/.test(r.basDt)||r.basDt<beginBasDt||r.basDt>=endBasDt)throw Error('FSC_CALENDAR_CONTRACT');return r.basDt;}).sort();
+ if(!dates.length||dates.length>maxDates||new Set(dates).size!==dates.length)throw Error('FSC_CALENDAR_LIMIT');
+ let requests=calendar.requests;const observations=[],missing=[];
+ for(const date of dates){
+  const data=await fetchFscRows(env,'options',{basDt:date,prdCtg:'파생 옵션 코스피200'},{fetchImpl});
+  requests+=data.requests;
+  const summary=summarizeOptions(data.rows,date);
+  if(summary.ratio===null)missing.push(date);
+  else observations.push({date,ratio:summary.ratio,requests:data.requests});
+ }
+ return {expected:dates.length,observed:observations.length,missing,observations,requests,publicationAllowed:false};
 }
