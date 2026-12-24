@@ -174,6 +174,7 @@ export function buildFscProjection(result,nowIso){
  const rawRows=buildHistoricalSnapshotRecords(result,nowIso).slice(-270).map(r=>({date:r.date,methodology_version:r.methodologyVersion,factors_json:r.factorsJson,composite_json:r.compositeJson,history_mode:r.historyMode,point_in_time_verified:r.pointInTimeVerified,calculated_at:r.calculatedAt}));
  // Actual calculated history, not the legacy backfill counter, controls this path.
  const payload=buildProjection({fscCalculated:true,rawRows,nowIso});
- const attribution='금융위원회 FSC · 한국은행 ECOS · ZGmini 자체 가공';
- return {...payload,composite:{...payload.composite,sourceAttribution:attribution},sourceAttribution:{label:attribution,url:'https://www.data.go.kr/'},markets:buildMarketDisplayProjection(result)};
+ const attribution='한국은행 경제통계시스템(ECOS) · 금융투자협회 · 금융위원회(공공데이터포털)';
+ const processingNotice='본 지표는 원자료를 재배포하지 않고 자체 산식으로 가공한 파생 점수(0~100)입니다.';
+ return {...payload,composite:{...payload.composite,sourceAttribution:attribution,processingNotice},sourceAttribution:{label:attribution,url:'https://www.data.go.kr/'},processingNotice,markets:buildMarketDisplayProjection(result)};
 }
