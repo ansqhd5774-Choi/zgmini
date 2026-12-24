@@ -19,7 +19,7 @@ import {verifiedEconomicGrowthScore,verifiedEconomicGrowthChart,isEconomicGrowth
 import {verifiedEconomicConsumptionScore,verifiedEconomicConsumptionChart,isEconomicConsumptionChartCurrent,consumptionGapGuides,consumptionGapDisplayIndicators,verifiedConsumptionGapDisplay} from '../../lib/economic-consumption-stored-display-r4.mjs';
 import {verifiedEconomicEarningsScore,verifiedEconomicEarningsChart,verifiedEconomicEarningsReferenceChart,isEconomicEarningsChartCurrent,economicEarningsSourceDate} from '../../lib/economic-earnings-stored-display-r4.mjs';
 import {verifiedEconomicLiquidityScore,verifiedEconomicLiquidityChart,isEconomicLiquidityChartCurrent} from '../../lib/economic-liquidity-stored-display-r4.mjs';
-import {verifiedEconomicFundFlowScore,verifiedEconomicFundFlowChart,isEconomicFundFlowChartCurrent,economicFundFlowSourceDate} from '../../lib/economic-fund-flow-stored-display-r4.mjs';
+import {verifiedEconomicFundFlowCore8,verifiedEconomicFundFlowScore,verifiedEconomicFundFlowChart,isEconomicFundFlowChartCurrent,economicFundFlowSourceDate} from '../../lib/economic-fund-flow-stored-display-r4.mjs';
 import {verifiedEconomicBreadthScore,verifiedEconomicBreadthChart,isEconomicBreadthChartCurrent,economicBreadthSourceDate} from '../../lib/economic-breadth-stored-display-r4.mjs';
 import {verifiedEconomicDollarFxScore,verifiedEconomicDollarFxChart,isEconomicDollarFxChartCurrent,economicDollarFxSourceDate} from '../../lib/economic-dollar-fx-stored-display-r4.mjs';
 import {verifiedEconomicCommodityScore,verifiedEconomicCommodityChart,isEconomicCommodityChartCurrent,economicCommoditySourceDate} from '../../lib/economic-commodity-stored-display-r4.mjs';
@@ -59,7 +59,7 @@ type Domain={
  indicators?:Indicator[];trend?:Point[];inflationBackcast?:unknown;consumptionDisplay?:unknown;earningsReferenceHistory?:unknown;
  scoreComparisons?:{week?:number|null;month?:number|null;threeMonth?:number|null;sixMonth?:number|null;year?:number|null};
 };
-type Snapshot={status:string;asOfDate?:string|null;domains?:Domain[];diagnostics8?:{liquidityCrisisDefense?:{status?:string;score?:number|null;missingFactors?:string[]}}};
+type Snapshot={fundFlowCore8?:unknown;status:string;asOfDate?:string|null;domains?:Domain[];diagnostics8?:{liquidityCrisisDefense?:{status?:string;score?:number|null;missingFactors?:string[]}}};
 type ResearchSnapshot={schemaVersion?:string;status?:string;indicators?:Array<Record<string,unknown>>};
 type ReleaseCalendar={sources?:Record<string,{status?:string;checkedAt?:string|null}>;events?:Array<{id?:string;source?:string;date?:string;sourceUrl?:string}>};
 type EmploymentR6Display={kind:string;status:string;sourceStoredAt:number;indicators:Indicator[];summary:{chartReadyFeatures:number;chartPartialFeatures:number;scoredFeatures:number;recentlyScoredFeatures:number}};
@@ -172,9 +172,10 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const {payload:employmentData,loading:employmentLoading,error:employmentError}=useStoredIndex<EmploymentR6Display>("/api/employment-r6/observations",null,id==="employment");
  const {payload:creditMacroData,error:creditMacroError}=useStoredIndex<unknown>("/api/credit-macro-stress/",null,id==="credit");
  const domain=payload?.domains?.find(item=>item.id===id);
+ const core8=id==="fundFlows"?verifiedEconomicFundFlowCore8(payload?.fundFlowCore8):null;
  const liquidityDiagnostic=payload?.diagnostics8?.liquidityCrisisDefense;
  const calendarDay=useChartCalendarDay();
- const score=id==="inflation"?verifiedEconomicInflationScore(domain,payload?.asOfDate):id==="employment"?verifiedEconomicEmploymentScore(domain,payload?.asOfDate):id==="rates"?verifiedEconomicRateScore(domain,payload?.asOfDate):id==="credit"?verifiedEconomicCreditScore(domain,payload?.asOfDate):id==="growth"?verifiedEconomicGrowthScore(domain,payload?.asOfDate):id==="consumption"?verifiedEconomicConsumptionScore(domain,payload?.asOfDate):id==="earnings"?verifiedEconomicEarningsScore(domain,payload?.asOfDate):id==="liquidity"?verifiedEconomicLiquidityScore(domain,payload?.asOfDate,liquidityDiagnostic):id==="fundFlows"?verifiedEconomicFundFlowScore(domain,payload?.asOfDate):id==="breadth"?verifiedEconomicBreadthScore(domain,payload?.asOfDate):id==="dollarFx"?verifiedEconomicDollarFxScore(domain,payload?.asOfDate):id==="commodities"?verifiedEconomicCommodityScore(domain,payload?.asOfDate):domain?.status==="READY"&&validScore(domain.score)?domain.score:null;
+ const score=id==="inflation"?verifiedEconomicInflationScore(domain,payload?.asOfDate):id==="employment"?verifiedEconomicEmploymentScore(domain,payload?.asOfDate):id==="rates"?verifiedEconomicRateScore(domain,payload?.asOfDate):id==="credit"?verifiedEconomicCreditScore(domain,payload?.asOfDate):id==="growth"?verifiedEconomicGrowthScore(domain,payload?.asOfDate):id==="consumption"?verifiedEconomicConsumptionScore(domain,payload?.asOfDate):id==="earnings"?verifiedEconomicEarningsScore(domain,payload?.asOfDate):id==="liquidity"?verifiedEconomicLiquidityScore(domain,payload?.asOfDate,liquidityDiagnostic):id==="fundFlows"?(core8?core8.score:verifiedEconomicFundFlowScore(domain,payload?.asOfDate)):id==="breadth"?verifiedEconomicBreadthScore(domain,payload?.asOfDate):id==="dollarFx"?verifiedEconomicDollarFxScore(domain,payload?.asOfDate):id==="commodities"?verifiedEconomicCommodityScore(domain,payload?.asOfDate):domain?.status==="READY"&&validScore(domain.score)?domain.score:null;
  const employmentChart=useMemo(()=>verifiedEconomicEmploymentChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const employmentChartCurrent=isEconomicEmploymentChartCurrent(employmentChart,payload?.asOfDate,score);
  const rateChart=useMemo(()=>verifiedEconomicRateChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
@@ -192,14 +193,14 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const earningsChartCurrent=isEconomicEarningsChartCurrent(earningsChart,domain,payload?.asOfDate,score);
  const liquidityChart=useMemo(()=>verifiedEconomicLiquidityChart(domain,payload?.asOfDate,score,liquidityDiagnostic),[domain,payload?.asOfDate,score,liquidityDiagnostic]);
  const liquidityChartCurrent=isEconomicLiquidityChartCurrent(liquidityChart,domain,payload?.asOfDate,score,liquidityDiagnostic);
- const fundFlowChart=useMemo(()=>verifiedEconomicFundFlowChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
- const fundFlowChartCurrent=isEconomicFundFlowChartCurrent(fundFlowChart,domain,payload?.asOfDate,score);
+ const fundFlowChart=useMemo(()=>core8?[]:verifiedEconomicFundFlowChart(domain,payload?.asOfDate,score),[core8,domain,payload?.asOfDate,score]);
+ const fundFlowChartCurrent=!core8&&isEconomicFundFlowChartCurrent(fundFlowChart,domain,payload?.asOfDate,score);
  const readyCalendarWindow=useMemo(()=>isEconomicCalendarReadyId(id)?readyEconomicCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error),liquidityDiagnostic):null,[id,domain,payload?.asOfDate,calendarDay,error,liquidityDiagnostic]);
   const creditCalendarWindow=useMemo(()=>id==="credit"?economicCreditCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error)):null,[id,domain,payload?.asOfDate,calendarDay,error]);
  const breadthChart=useMemo(()=>verifiedEconomicBreadthChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const breadthChartCurrent=isEconomicBreadthChartCurrent(breadthChart,domain,payload?.asOfDate,score);
  const breadthCalendarWindow=useMemo(()=>id==="breadth"&&breadthChartCurrent?breadthCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error)):null,[id,domain,payload?.asOfDate,breadthChartCurrent,calendarDay,error]);
-const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWindow??readyCalendarWindow;
+const calendarWindow=core8?null:consumptionWindow??creditCalendarWindow??breadthCalendarWindow??readyCalendarWindow;
 
  const dollarFxChart=useMemo(()=>verifiedEconomicDollarFxChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const dollarFxChartCurrent=isEconomicDollarFxChartCurrent(dollarFxChart,domain,payload?.asOfDate,score);
@@ -252,7 +253,9 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
  const comparisons=[{label:"1주",value:comparisonPeriods.week??null},{label:"1개월",value:comparisonPeriods.month??null},{label:"3개월",value:comparisonPeriods.threeMonth??null},{label:"6개월",value:comparisonPeriods.sixMonth??null},{label:"1년",value:comparisonPeriods.year??null}]
   .map(item=>(id==="inflation"&&(score===null||inflationChart.length===0))||(id==="employment"&&(score===null||!employmentChartCurrent))||(id==="rates"&&(score===null||!rateChartCurrent))||(id==="credit"&&(score===null||!creditChartCurrent))||(id==="growth"&&(score===null||(!growthReferenceComparisons&&!growthChartCurrent)))||(id==="consumption"&&!consumptionWindow&&(score===null||!consumptionChartCurrent))||(id==="earnings"&&(score===null||!earningsChartCurrent))||(id==="liquidity"&&(score===null||!liquidityChartCurrent))||(id==="fundFlows"&&(score===null||!fundFlowChartCurrent))||(id==="breadth"&&(score===null||!breadthChartCurrent))||(id==="dollarFx"&&(score===null||!dollarFxChartCurrent))||(id==="commodities"&&(score===null||!commodityChartCurrent))?{...item,value:null}:item);
  const gapIndicators=id==='consumption'?consumptionGapDisplayIndicators(domain,payload?.asOfDate):null;
- const storedObservations:Indicator[]=gapIndicators??((id==="inflation"||id==="employment"||id==="rates"||id==="credit"||id==="growth"||id==="consumption"||id==="earnings"||id==="liquidity"||id==="fundFlows"||id==="breadth"||id==="dollarFx"||id==="commodities")&&score===null?[]:(domain?.indicators??[])).filter((row):row is Indicator=>Boolean(row&&typeof row==="object"));
+ const core8Labels:Record<string,string>={C1_NET_LIQ:"순유동성",C2_RETAIL_MMF:"소매 MMF",C3_BANK_DEPOSITS:"은행 예금",C4_FUND_NET_FLOW:"펀드 순유입",C5_INDEX_NONINDEX_OUTFLOW:"펀드 유출압력",C6_TIC_TOTAL_FLOW:"해외 증권 순매수",C7_TIC_MFH:"해외 국채 보유",C8_SHORT_FUNDING:"단기 자금조달"};
+ const core8Rows:Indicator[]|null=core8?Object.entries(core8.rows as Record<string,{data_status:string;raw_value:number|null;previous_raw:number|null;score:number|null;unit:string|null;observation_date:string|null;release_date:string|null;is_stale:boolean;weight_effective:number;source_url:string|null}>).map(([key,row])=>({id:key,label:core8Labels[key]??key,status:row.score!==null||row.raw_value!==null?"READY":"UNAVAILABLE",score:row.score,value:row.raw_value,previousValue:row.previous_raw,unit:row.unit?" "+row.unit:undefined,rawStatus:row.data_status==="RAW_PRESENT"?(row.is_stale?"STALE":"READY"):"UNAVAILABLE",scoreStatus:row.score===null?"UNAVAILABLE":"READY",observationDate:row.observation_date,source:row.source_url,sourceUrl:row.source_url,criterionLabel:`유효 가중치 ${(row.weight_effective*100).toFixed(1)}%`,description:`${row.data_status}${row.is_stale?" · 지연":""}${row.score!==null?` · 평가 ${row.score.toFixed(1)}점`:""}`,releaseNotice:row.release_date?`실제 발표 ${dateLabel(row.release_date)}`:null})):null;
+ const storedObservations:Indicator[]=core8Rows??gapIndicators??((id==="inflation"||id==="employment"||id==="rates"||id==="credit"||id==="growth"||id==="consumption"||id==="earnings"||id==="liquidity"||id==="fundFlows"||id==="breadth"||id==="dollarFx"||id==="commodities")&&score===null?[]:(domain?.indicators??[])).filter((row):row is Indicator=>Boolean(row&&typeof row==="object"));
  const observations=storedObservations;
  const easternParts=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
  const easternToday=["year","month","day"].map(part=>easternParts.find(item=>item.type===part)?.value??"").join("-");
@@ -268,13 +271,13 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
  const highCount=Math.min(3,Math.ceil(ranked.length/2)),lowCount=Math.min(3,Math.floor(ranked.length/2));
  const strongest=ranked.slice(0,highCount);
  const weakest=ranked.slice(ranked.length-lowCount).reverse();
- const date=id==="commodities"?score!==null?economicCommoditySourceDate(domain,payload?.asOfDate):null:id==="dollarFx"?score!==null?economicDollarFxSourceDate(domain,payload?.asOfDate):null:id==="breadth"?score!==null?economicBreadthSourceDate(domain,payload?.asOfDate):null:id==="earnings"&&score!==null?economicEarningsSourceDate(domain,payload?.asOfDate):id==="fundFlows"?score!==null?economicFundFlowSourceDate(domain,payload?.asOfDate):null:dated(domain?.asOfDate)?domain.asOfDate:dated(payload?.asOfDate)?payload.asOfDate:null;
+ const date=id==="commodities"?score!==null?economicCommoditySourceDate(domain,payload?.asOfDate):null:id==="dollarFx"?score!==null?economicDollarFxSourceDate(domain,payload?.asOfDate):null:id==="breadth"?score!==null?economicBreadthSourceDate(domain,payload?.asOfDate):null:id==="earnings"&&score!==null?economicEarningsSourceDate(domain,payload?.asOfDate):id==="fundFlows"?core8?(Object.values(core8.rows)[0] as {as_of:string}).as_of.slice(0,10):score!==null?economicFundFlowSourceDate(domain,payload?.asOfDate):null:dated(domain?.asOfDate)?domain.asOfDate:dated(payload?.asOfDate)?payload.asOfDate:null;
  const v11=id==="breadth"&&domain?.methodologyVersion==="BREADTH_V11_FIXED_5F_OBSERVED_EMA3_CONTINUITY";
  const v9=v11||(id==="breadth"&&domain?.methodologyVersion==="BREADTH_R10_V9_FIXED_5F_VALID_OBSERVATION_SHADOW");
  const v9Pending=v9&&domain?.dataPhase==="CARRY_FORWARD";
  const observed=dated(domain?.observationDate)?domain.observationDate:null;
  const v9Delta=v9&&finite(domain?.scoreChange)?domain.scoreChange:null;
- const publicNote=v11?"저장 평가 · V11":v9?"저장 평가 · V9":id==="rates"?domain?.modelVersion??"공개 저장 결과":domain?.methodologyVersion??"공개 저장 결과";
+ const publicNote=core8?`Core8 · ${core8.mode}`:v11?"저장 평가 · V11":v9?"저장 평가 · V9":id==="rates"?domain?.modelVersion??"공개 저장 결과":domain?.methodologyVersion??"공개 저장 결과";
  const lastAccepted=id==='consumption'?verifiedConsumptionGapDisplay(domain,payload?.asOfDate)?.lastAccepted??null:null;
  const displayScore=score??lastAccepted?.score??null;
  const color=tone(displayScore);
