@@ -6,7 +6,7 @@ import {fetchRev7Date} from '../worker/korea-rev7-provider.mjs';
 const date='20260915';
 const response=body=>Response.json(body);
 const rows=items=>({response:{header:{resultCode:'00'},body:{totalCount:items.length,pageNo:1,items:{item:items}}}});
-const bok=value=>({StatisticSearch:{row:[{TIME:date,DATA_VALUE:String(value)}]}});
+const bok=value=>({StatisticSearch:{list_total_count:1,row:[{TIME:date,DATA_VALUE:String(value)}]}});
 
 function fixtureFetch(calls) {
   return async url=>{
@@ -66,8 +66,7 @@ test('non-trading day stops after KOSPI index probe',async()=>{
 
 test('ECOS wrong observation date is never substituted',async()=>{
  const base=fixtureFetch([]);
- const out=await fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>new URL(url).hostname==='ecos.bok.or.kr'?response({StatisticSearch:{row:[{TIME:'20260914',DATA_VALUE:'4'}]}}):base(url)});
- assert.equal(out.series.aaMinus3Y,null);assert.equal(out.series.bbbMinus3Y,null);assert.equal(out.series.junkSpread,null);
+ await assert.rejects(fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>new URL(url).hostname==='ecos.bok.or.kr'?response({StatisticSearch:{list_total_count:1,row:[{TIME:'20260914',DATA_VALUE:'4'}]}}):base(url)}),/BOK_ROW_CONTRACT/);
 });
 test('FSC duplicate option identity rejects snapshot',async()=>{
  const base=fixtureFetch([]);
@@ -99,15 +98,15 @@ test('FSC normalized units preserve all seven legacy factor calculations',async(
  assert.deepEqual(next,old);
 });
 
-test('zero volume remains zero and missing ECOS observations remain null',async()=>{
+test('zero volume remains zero with valid ECOS observations',async()=>{
  const base=fixtureFetch([]);
  const out=await fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>{
  const u=new URL(url);
- if(u.hostname==='ecos.bok.or.kr')return response(bok(''));
+ if(u.hostname==='ecos.bok.or.kr')return base(url);
  if(u.pathname.endsWith('/getStockPriceInfo_V3'))return response(rows(Array.from({length:501},(_,i)=>({basDt:date,mrktCtg:'KOSPI',isinCd:String(i),clpr:'100',hipr:'105',lopr:'95',vs:'0',trqu:'0'}))));
  return base(url);
  }});
- assert.equal(out.rows[0].shareVolume,0);assert.equal(out.rows[0].changeAmount,0);assert.equal(out.series.junkSpread,null);
+ assert.equal(out.rows[0].shareVolume,0);assert.equal(out.rows[0].changeAmount,0);assert.equal(out.series.junkSpread,2);
 });
 test('duplicate daily series rejects and future observations cannot alter prior factor history',()=>{
  const series=Array.from({length:800},(_,i)=>({date:new Date(Date.UTC(2022,0,1+i)).toISOString().slice(0,10).replaceAll('-',''),kospiClose:3000+i,vkospi200Close:20+i%7,ktbTotalReturn:15000+i,putCallRatio:.75+i%5/10,junkSpread:2+i%3/10}));
@@ -119,3 +118,6 @@ test('duplicate daily series rejects and future observations cannot alter prior 
  const missing=calculateRev7({dailySeries:series.map((s,i)=>i===799?{...s,junkSpread:null}:s),marketRows});
  assert.equal(missing.history.at(-1).factors.junkBond.raw,null);assert.equal(missing.history.at(-1).composite,null);
 });
+
+test('missing KTB cannot be replaced by prime index',async()=>{const base=fixtureFetch([]);await assert.rejects(fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>new URL(url).pathname.endsWith('/getBondMarketIndex_V3')?response(rows([{basDt:date,idxNm:'국고채프라임지수',totBnfIdxClpr:'200'}])):base(url)}),/KTB_TOTAL_RETURN_MISSING/);});
+test('blank ECOS value cannot become successful snapshot',async()=>{const base=fixtureFetch([]);await assert.rejects(fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>new URL(url).hostname==='ecos.bok.or.kr'?response(bok('')):base(url)}),/BOK_ROW_CONTRACT/);});

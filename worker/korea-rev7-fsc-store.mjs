@@ -16,6 +16,21 @@ export class Rev7FscStore {
  async getDate(date){return this.read('raw',date);}
  async dates(){return (await this.db.prepare('SELECT snapshot_key AS date FROM public_feed_snapshots_v1 WHERE kind=? AND feed_key=? ORDER BY snapshot_key').bind(FSC_HISTORY_KIND,'raw').all()).results.map(r=>r.date);}
  async saveDate(s){if(!s?.complete||!/^\d{8}$/.test(s.requestedDate)||!Number.isSafeInteger(s.fscRequestCount)||s.fscRequestCount<1||!['SUCCESS','NO_TRADING_OBSERVATION'].includes(s.status)||!Array.isArray(s.rows)||s.rows.some(r=>r.date!==s.requestedDate)||new Set(s.rows.map(r=>r.securityId)).size!==s.rows.length||(s.status==='SUCCESS'?s.series?.date!==s.requestedDate:s.rows.length!==0||s.series!==null))throw Error('INVALID_FSC_SNAPSHOT');await this.write('raw',s.requestedDate,s);}
+ async repairBokRates(aa,bbb){
+  if(!this.active)throw Error('LEASE_REQUIRED');
+  const changes=[];
+  for(const date of await this.dates()){
+   const s=await this.getDate(date);if(s.status!=='SUCCESS')continue;
+   const old=s.series;
+   if([old.aaMinus3Y,old.bbbMinus3Y,old.junkSpread].every(Number.isFinite))continue;
+   const a=aa.get(date),b=bbb.get(date);
+   if(!Number.isFinite(a)||!Number.isFinite(b))throw Error('BOK_REPAIR_COVERAGE');
+   if((Number.isFinite(old.aaMinus3Y)&&old.aaMinus3Y!==a)||(Number.isFinite(old.bbbMinus3Y)&&old.bbbMinus3Y!==b))throw Error('BOK_REPAIR_CONFLICT');
+   changes.push([date,{...s,series:{...old,aaMinus3Y:a,bbbMinus3Y:b,junkSpread:b-a}}]);
+  }
+  for(const [date,s] of changes){await this.renewLease();await this.db.batch([this.guard(),this.statement('raw',date,s,true)]);}
+  return {repaired:changes.length};
+ }
  async getBackfillProgress(){const p=await this.read('meta','checkpoint');if(p)return p;const dates=await this.dates();let successfulTradingDates=0;for(const d of dates){if((await this.getDate(d)).status==='SUCCESS')successfulTradingDates++;}return {oldestProcessedDate:dates[0]??null,latestProcessedDate:dates.at(-1)??null,successfulTradingDates,status:'IDLE'};}
  async claimHourlyBackfill(){if(!this.active)throw Error('LEASE_REQUIRED');await this.renewLease();const now=this.now();const prior=await this.read('meta','hourly-backfill');if(Number.isFinite(prior?.startedAt)&&now-prior.startedAt<3600000)return false;await this.db.batch([this.guard(),this.statement('meta','hourly-backfill',{startedAt:now},true)]);return true;}
  async markBackfillStatus(status,lastFailureCode=null){if(!this.active)throw Error('LEASE_REQUIRED');await this.renewLease();const p=await this.getBackfillProgress();await this.db.batch([this.guard(),this.statement('meta','checkpoint',{...p,status,lastFailureCode},true)]);}
