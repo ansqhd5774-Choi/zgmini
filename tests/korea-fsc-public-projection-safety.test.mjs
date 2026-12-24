@@ -7,7 +7,7 @@ test('FSC staged projection exposes scores and attribution, not provider raw dat
  const factors=Object.fromEntries(REV7_FACTORS.map(id=>[id,{score:50,raw:123456789,aaMinus3Y:987654321}]));
  const point={date,composite:50,status:'READY',factors,series:{bbbMinus3Y:987654321}};
  const market={status:'READY',score:50,history:[point]};
- const result={methodologyVersion:REV7_VERSION,observationDate:date,history:[point],markets:{KOSPI:market,KOSDAQ:market},rows:[{securityId:'PRIVATE_SENTINEL'}]};
+ const result={methodologyVersion:'kr-fg-kofia-r7-1.0.0',observationDate:date,history:[point],markets:{KOSPI:market,KOSDAQ:market},rows:[{securityId:'PRIVATE_SENTINEL'}]};
  const out=buildFscProjection(result,'2026-12-24T00:00:00Z');
  assert.equal(out.composite.score,50);
  assert.equal(out.markets.KOSPI.score,50);
@@ -15,10 +15,12 @@ test('FSC staged projection exposes scores and attribution, not provider raw dat
  assert.equal(out.researchOnly,false);
  assert.equal(out.productionEligible,true);
  assert.equal(out.composite.productionEligible,true);
+ assert.equal(buildFscProjection({...result,methodologyVersion:REV7_VERSION},'2026-12-24T00:00:00Z').productionEligible,false);
+ assert.equal(out.composite.components.find(c=>c.id==='junkBond').label,'신용·레버리지 심리');
  const incomplete=buildFscProjection({...result,markets:{KOSPI:market}},'2026-12-24T00:00:00Z');
  assert.equal(incomplete.productionEligible,false);
  assert.match(out.sourceAttribution.label,/금융투자협회/);
- assert.match(out.processingNotice,/원자료를 재배포하지 않고/);
+ assert.match(out.processingNotice,/공공데이터를 자체 산식으로/);
  assert.equal(out.composite.processingNotice,out.processingNotice);
  const json=JSON.stringify(out);
  for(const forbidden of ['123456789','987654321','PRIVATE_SENTINEL','"raw"','"aaMinus3Y"','"bbbMinus3Y"','"series"','"rows"'])assert.ok(!json.includes(forbidden),forbidden);

@@ -87,7 +87,7 @@ function buildProjectionRaw({progress,rawRows,nowIso,fscCalculated=false}){
   }
 
   const rows=rawRows.map(normalizeSnapshotRow)
-    .filter(row=>row.methodologyVersion===REV7_VERSION&&/^\d{8}$/.test(row.date??''));
+    .filter(row=>(row.methodologyVersion===REV7_VERSION||(fscCalculated&&row.methodologyVersion==='kr-fg-kofia-r7-1.0.0'))&&/^\d{8}$/.test(row.date??''));
 
   if(!rows.length){
     return {
@@ -174,10 +174,12 @@ export function buildFscProjection(result,nowIso){
  const rawRows=buildHistoricalSnapshotRecords(result,nowIso).slice(-270).map(r=>({date:r.date,methodology_version:r.methodologyVersion,factors_json:r.factorsJson,composite_json:r.compositeJson,history_mode:r.historyMode,point_in_time_verified:r.pointInTimeVerified,calculated_at:r.calculatedAt}));
  // Actual calculated history, not the legacy backfill counter, controls this path.
  const payload=buildProjection({fscCalculated:true,rawRows,nowIso});
- const attribution='한국은행 경제통계시스템(ECOS) · 금융투자협회 · 금융위원회(공공데이터포털)';
- const processingNotice='본 지표는 원자료를 재배포하지 않고 자체 산식으로 가공한 파생 점수(0~100)입니다.';
+ const attribution='금융위원회(공공데이터포털 · 금융투자협회종합통계정보)';
+ const processingNotice='본 지표는 공공데이터를 자체 산식으로 가공한 파생 점수(0~100)입니다.';
  const markets=buildMarketDisplayProjection(result);
- const eligible=payload.composite.status==='READY'&&['KOSPI','KOSDAQ'].every(m=>markets[m].status==='READY'&&markets[m].observationDate===payload.composite.observationDate)&&markets.KOSPI.score===payload.composite.score;
+ const eligible=result.methodologyVersion==='kr-fg-kofia-r7-1.0.0'&&payload.composite.components?.length===7&&payload.composite.components.every(c=>valid(c.score))&&payload.composite.status==='READY'&&['KOSPI','KOSDAQ'].every(m=>markets[m].status==='READY'&&markets[m].observationDate===payload.composite.observationDate)&&markets.KOSPI.score===payload.composite.score;
  const flags={researchOnly:!eligible,productionEligible:eligible};
- return {...payload,...flags,composite:{...payload.composite,...flags,sourceAttribution:attribution,processingNotice},sourceAttribution:{label:attribution,url:'https://www.data.go.kr/'},processingNotice,markets:Object.fromEntries(Object.entries(markets).map(([m,v])=>[m,{...v,...flags}]))};
+ const rename=(x)=>x.id==='junkBond'?{...x,...('name' in x?{name:'신용·레버리지 심리'}:{label:'신용·레버리지 심리'})}:x;
+ const version={methodologyVersion:result.methodologyVersion,activeMethodologyVersion:result.methodologyVersion};
+ return {...payload,...version,...flags,indicators:payload.indicators.map(rename),composite:{...payload.composite,...version,...flags,components:payload.composite.components.map(rename),sourceAttribution:attribution,processingNotice},sourceAttribution:{label:attribution,url:'https://www.data.go.kr/'},processingNotice,markets:Object.fromEntries(Object.entries(markets).map(([m,v])=>[m,{...v,...flags}]))};
 }
