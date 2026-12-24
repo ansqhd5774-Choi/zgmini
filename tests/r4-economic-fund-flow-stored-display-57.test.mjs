@@ -197,7 +197,7 @@ test('future, malformed dates and partial points are not fabricated as zero',()=
 test('economic detail page gates R54 headline, chart, comparisons, 4 factors and source-month header',()=>{
  const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
  for(const term of [
-  'id==="fundFlows"?verifiedEconomicFundFlowScore(domain,payload?.asOfDate)',
+  'id==="fundFlows"?(core8?core8.score:verifiedEconomicFundFlowScore(domain,payload?.asOfDate))',
   'verifiedEconomicFundFlowChart(domain,payload?.asOfDate,score)',
   'isEconomicFundFlowChartCurrent(fundFlowChart,domain,payload?.asOfDate,score)',
   'id==="fundFlows"?fundFlowChart',
