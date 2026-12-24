@@ -361,7 +361,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
         })()}
        </svg>
        <div className="zg-composite-gauge-value"><LiveScoreValue value={gaugeScore}>{inspectedScore!==null?inspectedScore.toFixed(1):overallScore===null?'—':overallScore.toFixed(1)}</LiveScoreValue></div>
-       <span className="zg-composite-gauge-regime" style={{color:regimeColors[regimeIndex]??'#94a3b8'}}>{regimeIndex>=0?regimeLabels[regimeIndex]+(regimeCurrent?.provisional?' (잠정)':''):inspectedPoint?'국면 데이터 없음':'국면 데이터 준비 중'}</span>
+       <span className="zg-composite-gauge-regime" style={{color:regimeColors[regimeIndex]??'#94a3b8'}}>{regimeIndex>=0?regimeLabels[regimeIndex]:inspectedPoint?'국면 데이터 없음':'국면 데이터 준비 중'}</span>
        <span className="zg-composite-gauge-status" data-zone={gaugeScore===null?'unknown':gaugeScore>=75?'overheat':gaugeScore<=35?'fear':gaugeScore>=60?'greed':'neutral'}>{gaugeScore===null?overallStatus:gaugeScore>=75?'과열':gaugeScore<=35?'공포':gaugeScore>=60?'탐욕':'중립'}</span>
       </div>
      </div>
