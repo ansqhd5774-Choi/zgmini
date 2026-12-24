@@ -75,7 +75,7 @@ test('W06 #37 cards and chart use same valid observation-day guard in real TSX',
  assert.match(src,/composite:valid\?c:null/);
  assert.match(src,/valid&&c\?\.status==='STALE'/);
  assert.match(src,/score=valid\?c!\.displayScore!:null/);
- assert.match(src,/value:hoverScore!==null\?hoverScore\.toFixed\(1\):loading\|\|score===null\?'—':score\.toFixed\(1\)/);
+ assert.match(src,/value:loading\|\|score===null\?'—':score\.toFixed\(1\)/);
 });
 
 
