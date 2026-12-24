@@ -1,3 +1,6 @@
+import {buildFscProjection} from '../../worker/projection-builders/koreaFearGreed.mjs';
+import {buildMarketDisplayProjection} from '../../worker/korea-rev7-public-projection.mjs';
+import {calculateRev7Markets} from '../../worker/korea-rev7-market-engine.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {hash,save,read} from './d1.mjs';
@@ -24,5 +27,26 @@ export async function calculateKorea(client,db,directory){
  const after=await query("SELECT date,rows_stored,fetched_at,methodology_version FROM kfg_rev7_market_dates WHERE status='COMPLETE' ORDER BY date");
  if(hash(dates)!==hash(after))throw Error('KOREA_SOURCE_CHANGED');
  save(path.join(directory,'result.json'),result);
+ return result;
+}
+
+export async function calculateKoreaFsc(store){
+ const before=await store.getBackfillProgress();
+ // Readiness is determined by the actual seven-factor calculation, not a blanket history count.
+ if(!before.successfulTradingDates)throw Error('KOREA_HISTORY_NOT_READY');
+ const snapshots=[];
+ for(const date of (await store.dates()).reverse()){
+  const snapshot=await store.getDate(date);
+  if(snapshot?.status==='SUCCESS')snapshots.push(snapshot);
+  if(snapshots.length>=1030)break;
+ }
+ const ordered=snapshots.reverse();
+ const result=calculateRev7({marketRows:ordered.flatMap(s=>s.rows),dailySeries:ordered.map(s=>s.series)});
+ result.markets=calculateRev7Markets(ordered);
+ result.marketDisplay=buildMarketDisplayProjection(result);
+ result.publicProjection=buildFscProjection(result,new Date().toISOString());
+ if(result.status!=='READY'||result.observationDate!==await store.getLatestCompleteDate()||!Number.isFinite(result.score))throw Error('KOREA_SCORE_NOT_READY');
+ const after=await store.getBackfillProgress();
+ if(before.successfulTradingDates!==after.successfulTradingDates||before.latestProcessedDate!==after.latestProcessedDate||before.oldestProcessedDate!==after.oldestProcessedDate)throw Error('KOREA_SOURCE_CHANGED');
  return result;
 }

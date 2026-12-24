@@ -12,8 +12,9 @@ export type Composite=Omit<Indicator,'briefExplanation'>&{
  researchOnly?:boolean;productionEligible?:boolean;sourcePublishedAt:null;
  sourceAttribution:string;stagePolicy:string;fallbackApplied?:boolean;fallbackReason?:string|null;
 };
-type State={loading:boolean;indicators:Indicator[];composite:Composite|null};
-const empty:State={loading:true,indicators:[],composite:null};
+export type MarketScore={market:'KOSPI'|'KOSDAQ';status:'READY'|'UNAVAILABLE';score:number|null;observationDate:string|null;history:Point[]};
+type State={loading:boolean;indicators:Indicator[];composite:Composite|null;markets:Partial<Record<'KOSPI'|'KOSDAQ',MarketScore>>};
+const empty:State={loading:true,indicators:[],composite:null,markets:{}};
 let state=empty,inFlight:Promise<void>|null=null;
 let lastPayload:unknown=null,stopRefresh:(()=>void)|null=null,subscribers=0;
 const listeners=new Set<()=>void>();
@@ -35,12 +36,12 @@ function load(signal?:AbortSignal):Promise<void>{
   if(controller.signal.aborted)resolve();
  });
  const request=Promise.resolve().then(()=>fetch('/api/indicators/korea-funds',{cache:'no-store',signal:controller.signal}))
-  .then(async r=>{if(!r.ok){if(r.status===503){const failure=await r.json() as {reason?:string};if(!controller.signal.aborted&&/STALE|EXPIRED/.test(failure.reason??'')){lastPayload=null;state={loading:false,indicators:[],composite:null};}}throw Error();}return r.json() as Promise<{indicators?:Indicator[];composite?:Composite}>;})
+  .then(async r=>{if(!r.ok){if(r.status===503){const failure=await r.json() as {reason?:string};if(!controller.signal.aborted&&/STALE|EXPIRED/.test(failure.reason??'')){lastPayload=null;state={loading:false,indicators:[],composite:null,markets:{}};}}throw Error();}return r.json() as Promise<{indicators?:Indicator[];composite?:Composite;markets?:State['markets']}>;})
   .then(d=>{
    if(controller.signal.aborted||!acceptsStoredUpdate(lastPayload,d))return;
    lastPayload=d;
    const accepted=d.composite?.methodologyVersion==='kr-fg-cnn-r7-1.0.0';
-   state={loading:false,indicators:Array.isArray(d.indicators)?d.indicators:[],composite:accepted?d.composite??null:null};
+   state={loading:false,indicators:Array.isArray(d.indicators)?d.indicators:[],composite:accepted?d.composite??null:null,markets:accepted?d.markets??{}:{}};
   })
   .catch(()=>{if(!controller.signal.aborted)state={...state,loading:false};});
  const running=Promise.race([request,cancelled]).finally(()=>{

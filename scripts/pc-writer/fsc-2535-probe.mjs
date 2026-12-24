@@ -1,0 +1,66 @@
+import {fetchFscRows,summarizeOptions} from '../../worker/korea-rev7-fsc.mjs';
+export {fetchFscRows,summarizeOptions};
+export async function probeFsc(env,date,{fetchImpl=globalThis.fetch}={}){
+ if(!/^\d{8}$/.test(date))throw Error('FSC_DATE_INVALID');
+ const result={date,publicationAllowed:false};
+ for(const kind of ['stock','bond','derivative','options']){
+  const {rows,totalCount,requests}=await fetchFscRows(env,kind,{basDt:date,...(kind==='options'?{prdCtg:'파생 옵션 코스피200'}:{})},{fetchImpl});
+  if(rows.some(r=>r.basDt!==date))throw Error('FSC_DATE_MISMATCH');
+  result[kind]={totalCount,requests,...(kind==='options'?summarizeOptions(rows,date):{indices:rows.map(r=>({name:r.idxNm,close:kind==='bond'?r.totBnfIdxClpr:r.clpr}))})};
+ }
+ return result;
+}
+export async function probeIndexHistory(env,kind,idxNm,beginBasDt,endBasDt,options={}){
+ if(kind==='options'||!idxNm||!/^\d{8}$/.test(beginBasDt)||!/^\d{8}$/.test(endBasDt)||beginBasDt>=endBasDt)throw Error('FSC_HISTORY_FILTER');
+ const {rows,requests}=await fetchFscRows(env,kind,{idxNm,beginBasDt,endBasDt},options);
+ const dates=new Set();
+ for(const r of rows){
+  const value=kind==='bond'?r.totBnfIdxClpr:r.clpr;
+  if(r.idxNm!==idxNm||!/^\d{8}$/.test(r.basDt)||r.basDt<beginBasDt||r.basDt>=endBasDt||dates.has(r.basDt)||value==null||String(value).trim()===''||!Number.isFinite(Number(value))||Number(value)<=0)throw Error('FSC_HISTORY_CONTRACT');
+  dates.add(r.basDt);
+ }
+ const sorted=[...dates].sort();return {idxNm,requests,observations:sorted.length,first:sorted[0]??null,last:sorted.at(-1)??null,meets1030:sorted.length>=1030};
+}
+
+export async function probeEquities(env,date,options={}){
+ if(!/^\d{8}$/.test(date))throw Error('FSC_DATE_INVALID');
+ const {rows,totalCount,requests}=await fetchFscRows(env,'equities',{basDt:date},options);
+ const markets={KOSPI:0,KOSDAQ:0},seen=new Set();
+ for(const r of rows){
+  if(r.basDt!==date||!r.isinCd||seen.has(r.isinCd))throw Error('FSC_EQUITY_ID_DATE');
+  seen.add(r.isinCd);
+  if(!Object.hasOwn(markets,r.mrktCtg))continue;
+  for(const k of ['clpr','hipr','lopr','mkp','trqu','vs']){
+   if(r[k]==null||!/^[-+]?\d+$/.test(String(r[k]))||!Number.isSafeInteger(Number(r[k]))||(k!=='vs'&&Number(r[k])<0))throw Error('FSC_EQUITY_FIELD');
+  }
+  markets[r.mrktCtg]++;
+ }
+ if(!markets.KOSPI||!markets.KOSDAQ)throw Error('FSC_EQUITY_MARKET_MISSING');
+ return {date,totalCount,requests,markets,other:totalCount-markets.KOSPI-markets.KOSDAQ,publicationAllowed:false};
+}
+export function createFscRequestBudget(fetchImpl,maxRequests){
+ if(!Number.isSafeInteger(maxRequests)||maxRequests<1||maxRequests>2000)throw Error('FSC_REQUEST_BUDGET');
+ let attempted=0;
+ return {get attempted(){return attempted},fetch:async (...args)=>{
+  if(attempted>=maxRequests)throw Error('FSC_REQUEST_BUDGET_EXHAUSTED');
+  attempted++;
+  return fetchImpl(...args);
+ }};
+}
+export async function probeOptionContinuity(env,beginBasDt,endBasDt,{maxDates=20,maxRequests=100,fetchImpl=globalThis.fetch}={}){
+ const budget=createFscRequestBudget(fetchImpl,maxRequests);
+ fetchImpl=budget.fetch;
+ if(!/^\d{8}$/.test(beginBasDt)||!/^\d{8}$/.test(endBasDt)||beginBasDt>=endBasDt||!Number.isInteger(maxDates)||maxDates<1||maxDates>1030)throw Error('FSC_CONTINUITY_RANGE');
+ const calendar=await fetchFscRows(env,'stock',{idxNm:'코스피',beginBasDt,endBasDt},{fetchImpl});
+ const dates=calendar.rows.map(r=>{if(r.idxNm!=='코스피'||!/^\d{8}$/.test(r.basDt)||r.basDt<beginBasDt||r.basDt>=endBasDt)throw Error('FSC_CALENDAR_CONTRACT');return r.basDt;}).sort();
+ if(!dates.length||dates.length>maxDates||new Set(dates).size!==dates.length)throw Error('FSC_CALENDAR_LIMIT');
+ let requests=calendar.requests;const observations=[],missing=[];
+ for(const date of dates){
+  const data=await fetchFscRows(env,'options',{basDt:date,prdCtg:'파생 옵션 코스피200'},{fetchImpl});
+  requests+=data.requests;
+  const summary=summarizeOptions(data.rows,date);
+  if(summary.ratio===null)missing.push(date);
+  else observations.push({date,ratio:summary.ratio,requests:data.requests});
+ }
+ return {expected:dates.length,observed:observations.length,missing,observations,requests,publicationAllowed:false};
+}

@@ -15,7 +15,6 @@ import {mergeStoredCompositeTrend,oneYearHistoryStart} from '../../worker/compos
 import {attachStoredDomainScoreComparisons,attachStoredEarningsFactorTrends,sameVerifiedLineage} from './market-snapshot-comparisons.mjs';
 import {attachStoredGrowthFactorTrends} from './growth-r2-saved-factor-history.mjs';
 import {publicationCompatibility,recoverPublication,appendPublicationEvent} from './publication-guard.mjs';
-import {verifyKoreaPublication} from './korea-publication.mjs';
 import {readAssetR10Projection} from './asset-r10-projection.mjs';
 import {preservePreviousR10,R10_RECALCULATED_STATUS} from './asset-r10-refresh-gate.mjs';
 import {buildSupplyR10} from './supply-r10.mjs';
@@ -93,9 +92,9 @@ try{
  // Calculation has no API keys and cannot fetch provider data or remote inputs.
  globalThis.fetch=async()=>{report.providerCalls++;throw Error('CALCULATION_NETWORK_FORBIDDEN')};
  const {calculateMarket}=await import('./market.mjs');
- const {calculateKorea}=await import('./korea.mjs');
+ const {calculateKoreaFsc}=await import('./korea.mjs');
  const {marketOperationalStore}=await import('../../worker/market-operational-store.mjs');
- const {Rev7D1Store}=await import('../../worker/korea-rev7-d1.mjs');
+ const {Rev7FscStore}=await import('../../worker/korea-rev7-fsc-store.mjs');
  const {loadProjectionSource}=await import('../../worker/projection-source-r52.mjs');
  const {readProjectionCheckpoint}=await import('../../worker/projection-checkpoint-r52.mjs');
  const {builders}=await import('../../worker/projection-builders.ts');
@@ -265,17 +264,36 @@ try{
  let creditMacro={prepared:false,status:'PENDING'};
  await attemptOutput(report,'credit-macro-preparation',async()=>{creditMacro=await prepareCreditMacro(core);});
  report.creditMacro={status:creditMacro.status};
+ await attemptOutput(report,'korea-stored-backtest',async()=>{
+  const {replayStoredRev7Markets}=await import('../../worker/korea-rev7-market-engine.mjs');
+  report.koreaBacktest=await replayStoredRev7Markets(new Rev7FscStore(core));
+ });
  await attemptOutput(report,'korea-calculation',async()=>{
- const koreaStore=new Rev7D1Store(history,{leaseMs:600000});
+ const koreaStore=new Rev7FscStore(core,{leaseMs:600000});
  const latest=await koreaStore.getLatestCompleteDate();
  const prior=await koreaStore.getLatestSnapshot();
  if(latest>prior?.date||!prior){
   if(!await koreaStore.acquireLease())throw Error('LOCAL_KOREA_LEASE_BUSY');
-  try{const result=await calculateKorea({query:(_db,sql,params=[])=>history.prepare(sql).bind(...params).all()},'local',path.join(base,'korea-inputs'));await koreaStore.saveSnapshot(result);report.korea={status:'LOCAL_STORED',date:result.observationDate};}
+  try{const result=await calculateKoreaFsc(koreaStore);await koreaStore.saveSnapshot(result);report.korea={status:'LOCAL_STORED',date:result.observationDate};}
   finally{await koreaStore.releaseLease();}
  }else report.korea={status:'UNCHANGED',date:prior.date};
  });
  for(const id of Object.keys(PUBLIC_PROJECTION_KEYS)){
+  if(id==='koreaFearGreed'){
+   await attemptOutput(report,'projection:'+id,async()=>{
+    const saved=await new Rev7FscStore(core).getLatestSnapshot();
+    const payload=saved?.result?.publicProjection;
+    // Only the existing approved release lane may publish; research payloads stay private.
+    if(payload?.productionEligible!==true||payload?.researchOnly!==false||payload?.composite?.status!=='READY'){
+     report.projections.push({id,status:'PREVIOUS_RELEASE_PRESERVED'});return;
+    }
+    const sourceStoredAt=Date.parse(payload.snapshotGeneratedAt);
+    if(!Number.isFinite(sourceStoredAt)||sourceStoredAt>Date.now())throw Error('KOREA_PROJECTION_TIMESTAMP_INVALID');
+    await projectionWriter(core).write(id,payload,Date.now(),{sourceStoredAt,sourceVersion:hash(payload)});
+    report.projections.push({id,status:'LOCAL_READY'});
+   });
+   continue;
+  }
   await attemptOutput(report,'projection:'+id,async()=>{
   // Recompute only from saved inputs when the R10 input set is installed.
   // No provider fetch, and failure preserves the previous valid release file.
@@ -505,18 +523,7 @@ try{
   try{report.stagflationLatest.publication=await publishLatestStagflation(remote,config.core,stagflationLatest);}catch{report.stagflationLatest.publication={status:'UNVERIFIED'};}
   await attemptOutput(report,'credit-macro-publication',async()=>{report.creditMacro.publication=await publishCreditMacro(remote,config.core,creditMacro);});
   report.koreaPublication={status:'UNVERIFIED',reason:'KOREA_PUBLICATION_NOT_COMPLETED'};
-  await attemptOutput(report,'korea-publication',async()=>{
-   const snapshot=await history.prepare('SELECT * FROM kfg_rev7_snapshots ORDER BY date DESC LIMIT 1').first();
-   report.koreaPublication=await verifyKoreaPublication({
-    snapshot,
-    readRemote:async date=>(await remote.query(config.history,'SELECT * FROM kfg_rev7_snapshots WHERE date=?',[date])).results[0],
-    readCheckpoint:date=>history.prepare('SELECT * FROM kfg_rev7_market_dates WHERE date=?').bind(date).first(),
-    publish:plan=>remote.request(config.history,plan),
-   });
-   // Preserve the existing failed-new-write contract, without imposing a new
-   // common Writer exit veto for previously unchecked existing/missing rows.
-   if(report.koreaPublication.action==='INSERT'&&report.koreaPublication.status!=='VERIFIED')throw Error('LOCAL_KOREA_PUBLICATION_MISMATCH');
-  });
+  report.koreaPublication={status:'UNVERIFIED',reason:'FSC_PRIVATE_HISTORY_PUBLICATION_PENDING'};
   const outputs=(await core.prepare("SELECT * FROM public_feed_snapshots_v1 WHERE kind='output' AND snapshot_key='current'").all()).results;
   const er1FeedReadbacks=[];
   const r44FeedReadbacks=[];

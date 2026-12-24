@@ -29,7 +29,7 @@ function validate(snapshot) {
   for(const key of ['kospiClose','vkospi200Close','ktbTotalReturn','governmentPrimeTotalReturn',
     'standardPutVolume','standardCallVolume','putCallRatio','aaMinus3Y','bbbMinus3Y','junkSpread'])
     if(!finiteOrNull(snapshot.series[key])) fail('INVALID_REV7_SERIES_NUMERIC');
-  if(!integer(snapshot.krxRequestCount??0)||!integer(snapshot.bokRequestCount??0)) fail('INVALID_REV7_METADATA');
+  if(!integer(snapshot.fscRequestCount??snapshot.krxRequestCount??0)||!integer(snapshot.bokRequestCount??0)) fail('INVALID_REV7_METADATA');
 }
 
 export class Rev7D1Store {
@@ -96,7 +96,7 @@ export class Rev7D1Store {
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     [date,snapshot.status==='SUCCESS'?'COMPLETE':'NO_TRADING_OBSERVATION',
       snapshot.rows.length,q.validHighCount??0,q.validLowCount??0,q.validShareVolumeCount??0,snapshot.rows.length,
-      snapshot.krxRequestCount??0,snapshot.bokRequestCount??0,snapshot.fetchedAt??null,REV7_VERSION]));
+      snapshot.fscRequestCount??snapshot.krxRequestCount??0,snapshot.bokRequestCount??0,snapshot.fetchedAt??null,REV7_VERSION]));
     if(snapshot.status==='SUCCESS') {
       const s=snapshot.series;
       statements.push(this.#statement(`INSERT INTO kfg_rev7_daily_series
@@ -116,7 +116,7 @@ export class Rev7D1Store {
       status='RUNNING',last_attempted_date=?,
       last_successful_date=CASE WHEN ?='SUCCESS' THEN ? ELSE last_successful_date END,last_failure_code=NULL
       WHERE methodology_version=?`,
-    [snapshot.krxRequestCount??0,snapshot.bokRequestCount??0,date,snapshot.status,date,REV7_VERSION]));
+    [snapshot.fscRequestCount??snapshot.krxRequestCount??0,snapshot.bokRequestCount??0,date,snapshot.status,date,REV7_VERSION]));
     await this.#db.batch(statements);
   }
   async getDate(date) {

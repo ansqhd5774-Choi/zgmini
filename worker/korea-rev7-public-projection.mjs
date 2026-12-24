@@ -60,3 +60,18 @@ export async function populateHistoricalSnapshots(env,context={}){
     researchOnly:true,productionEligible:false,
   };
 }
+
+/** Pure display projection. Caller must retain existing publication authorization. */
+export function buildMarketDisplayProjection(result){
+ if(result?.methodologyVersion!==REV7_VERSION)throw Error('REV7_VERSION_MISMATCH');
+ const markets={};
+ const valid=x=>finite(x)&&x>=0&&x<=100;
+ for(const market of ['KOSPI','KOSDAQ']){
+  const source=result.markets?.[market];
+  const history=(source?.history??[]).filter(p=>/^\d{8}$/.test(p.date)&&p.date<=result.observationDate).slice(-270).map(p=>({date:p.date,score:p.status==='READY'&&valid(p.composite)?p.composite:null}));
+  const latest=history.at(-1);
+  const ready=source?.status==='READY'&&latest?.date===result.observationDate&&valid(latest.score)&&latest.score===source.score;
+  markets[market]={market,status:ready?'READY':'UNAVAILABLE',score:ready?latest.score:null,observationDate:ready?latest.date:null,history,researchOnly:true,productionEligible:false};
+ }
+ return markets;
+}

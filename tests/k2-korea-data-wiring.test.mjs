@@ -156,3 +156,10 @@ test('W06 Korea late stale success cannot overwrite a newer Revision 7 snapshot'
  assert.equal(store.snapshot().composite.score,60,'late cancelled response must not regress the current value');
  assert.equal(store.timers.size,0);
 });
+
+test('Korea independent API markets survive store refresh without borrowing composite',async()=>{
+ const markets={KOSPI:{status:'READY',score:0,history:[{date:'20261218',score:0}]},KOSDAQ:{status:'UNAVAILABLE',score:null,history:[]}};
+ const store=koreaStoreForCancellation(async()=>({ok:true,json:async()=>({composite:{methodologyVersion:'kr-fg-cnn-r7-1.0.0',score:60},markets})}));
+ await store.load();assert.equal(store.snapshot().markets.KOSPI.score,0);assert.equal(store.snapshot().markets.KOSDAQ.score,null);assert.equal(store.snapshot().markets.KOSPI.history[0].score,0);
+ const ui=read('app/korea-composite-view.tsx');assert.match(ui,/comparisonLines=\{comparisonLines\}/);assert.match(ui,/markets\[m.key\]\?\.status!=='READY'/);
+});
