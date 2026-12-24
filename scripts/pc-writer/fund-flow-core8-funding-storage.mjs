@@ -4,6 +4,7 @@ import {inspectCore8SavedInputs} from './fund-flow-core8-storage.mjs';
 import {buildSavedLiquidityCore8} from '../../lib/market-score/fund-flow-core8-r1.mjs';
 import {parseCore8Sofr,parseCore8Srf,parseCore8Ofr} from '../../lib/market-score/fund-flow-core8-parsers.mjs';
 import {deriveSofrPressure,buildFundingCore8,scoreCore8Funding} from '../../lib/market-score/fund-flow-core8-funding.mjs';
+export const SEC_CORE8_APPROVED_WEIGHTS=Object.freeze({C4_FUND_NET_FLOW:Object.freeze([0.5,0.5]),C5_INDEX_NONINDEX_OUTFLOW:Object.freeze([0.5,0.5])});
 export const FUNDING_BATCH='fundFlowCore8Funding';
 export const FUNDING_IDS=Object.freeze(['SOFR','SRF','REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P']);
 // OFR retired LE30 after 2025-08-13; both replacement legs are required.
@@ -56,7 +57,7 @@ export async function readSavedCore8Score(store,options){
  // Prefer verified USD amounts; otherwise retain Table 3.2 with its original ratio unit.
  const summary=restoreSecRatioMetadata(saved.secSummary,saved.secRows);
  const sec=summary?.status==='READY_CURRENT_VINTAGE_RAW'&&summary.unit==='PERCENT_OF_LAGGED_NET_ASSETS'
-  ?scoreSecCore8(saved.secRows,{asOf:options.asOf.slice(0,10),sourceUrl:summary.sourceUrl??null,releaseDate:summary.sourceReleaseDate??null}):{};
+  ?scoreSecCore8(saved.secRows,{weights:SEC_CORE8_APPROVED_WEIGHTS,asOf:options.asOf.slice(0,10),sourceUrl:summary.sourceUrl??null,releaseDate:summary.sourceReleaseDate??null}):{};
  const usd=await store.readInput('fundFlowCore8SecUsd');
  const c4=scoreSecUsdCore8(usd?.body,{asOf:options.asOf.slice(0,10)});
  const tic=await store.readInput('fundFlowCore8Tic');
