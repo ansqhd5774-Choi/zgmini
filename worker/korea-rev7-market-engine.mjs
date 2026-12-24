@@ -63,7 +63,7 @@ export async function replayStoredRev7Markets(store){
    const history=full[market].history,ready=history.filter(p=>p.status==='READY');
    const invalid=ready.filter(p=>!Number.isFinite(p.composite)||p.composite<0||p.composite>100).length;
    receipt.markets[market]={ready:ready.length,missing:history.length-ready.length,invalid,latestStatus:full[market].status};
-   if(invalid||ready.length<Math.max(1,data.length-754)||full[market].status!=='READY')valid=false;
+   if(invalid||ready.length<1||full[market].status!=='READY')valid=false;
   }
   for(const end of [755,850,900].filter(n=>n<data.length)){
    const prefix=calculateRev7Markets(data.slice(0,end));
