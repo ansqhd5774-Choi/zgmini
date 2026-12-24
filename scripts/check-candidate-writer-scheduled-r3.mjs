@@ -16,7 +16,7 @@ env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV='false';env.WRANGLER_SEND_METRICS='fal
 const config=JSON.parse(readFileSync('dist/server/wrangler.json','utf8'));
 config.main=resolve('dist/server/index.js');config.assets.directory=resolve('dist/client');
 delete config.configPath;delete config.userConfigPath;delete config.account_id;
-config.name='zgmini-writer-r3-local';config.vars={KRX_API_KEY:'local-fixture-not-a-key',BOK_API_KEY:'local-fixture-not-a-key'};
+config.name='zgmini-writer-r3-local';config.vars={FSC_API_KEY:'local-fixture-not-a-key',BOK_API_KEY:'local-fixture-not-a-key'};
 // Match the pinned local Workerd binary, as in the existing prerender gate.
 // The deployable config's compatibility date is untouched.
 config.compatibility_date='2026-05-22';
