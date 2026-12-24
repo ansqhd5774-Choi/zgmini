@@ -317,7 +317,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const dashboardCore8=verifiedEconomicFundFlowCore8(market?.fundFlowCore8);
  const dashboardCore8History=useMemo(()=>verifiedCore8History(market?.fundFlowCore8History,market?.fundFlowCore8),[market?.fundFlowCore8History,market?.fundFlowCore8]);
  const domainChartTrends=useMemo(()=>r55DomainIds.map(id=>{
-  if(id==='fundFlows'&&dashboardCore8)return marketTrendWindowR1(dashboardCore8History.flatMap(p=>validPublicScore(p.score)?[{label:p.date,value:p.score}]:[]),domainChartDays,{includeBoundaryCarry:false});
+  if(id==='fundFlows'&&dashboardCore8)return marketTrendWindowR1(dashboardCore8History.flatMap((p:{date:string;score:number|null})=>validPublicScore(p.score)?[{label:p.date,value:p.score}]:[]),domainChartDays,{includeBoundaryCarry:false});
   const domain=market?.domains?.find(d=>d.id===id);
   const inflationDisplay=id==='inflation'&&domain?inflationChartDisplay(domain,domain.asOfDate,domain.score):null;
   const gap=id==='consumption'?verifiedConsumptionGapDisplay(domain,domain?.asOfDate):null;
@@ -467,7 +467,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
           <LiveScoreValue value={displayScore===null?null:Math.round(displayScore)} style={{color:displayScore===null?'#94a3b8':scoreColor(displayScore)}}>{displayScore===null?'—':Math.round(displayScore)}</LiveScoreValue>
           <span
             className="zg-r55-day-change"
-            data-arrow-active={v9Breadth||cardCore8?false:arrows('domain:'+r55DomainIds[index],score)}
+            data-arrow-active={v9Breadth?false:cardCore8?false:arrows('domain:'+r55DomainIds[index],score)}
             data-direction={directionDelta===null?'unknown':directionDelta>0?'up':directionDelta<0?'down':'flat'}
             aria-label={v9Breadth?(v9Movement===null?'직전 유효 V9 관측 비교 불가':`직전 유효 V9 관측 대비 ${v9Movement>=0?'+':''}${v9Movement.toFixed(1)}점 · 관측 ${domain?.observationDate??'미확인'}`):publishedDelta!==null?`직전 공개 점수 대비 ${publishedDelta>0?'+':''}${publishedDelta.toFixed(1)}점`:breadthDelta?`${comparison} ${breadthDelta.previousDate} 대비 ${breadthDelta.delta>=0?'+':''}${breadthDelta.delta.toFixed(1)}점`:'직전 관측 대비 확인 불가'}
             title={v9Breadth?'직전 유효 V9 관측 점수 대비':publishedDelta!==null?'직전 공개 점수 대비 · 변동 후 24시간 표시':breadthDelta?`${breadthDelta.previousDate} 대비`:'검증된 직전 관측 비교 점수 없음'}
