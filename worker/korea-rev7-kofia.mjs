@@ -21,7 +21,19 @@ export async function backfillRev7Kofia(store,options={}){
   const dates=[];
   for(const date of (await store.dates()).reverse()){if((await store.getDate(date))?.status==='SUCCESS')dates.push(date);if(dates.length===955)break;}
   if(!dates.length)throw Error('KOFIA_NO_HISTORY');
-  const values=await fetchRev7KofiaHistory(dates.at(-1),dates[0],options);
+  const missing=[];
+  for(const date of dates){const row=await store.getKofiaDate(date);if(!fields.every(f=>Number.isFinite(row?.[f])&&row[f]>=0))missing.push(date);}
+  const values=new Map();
+  // Group adjacent missing trading sessions, never re-fetch a covered session.
+  const groups=[];let group=null;
+  for(const date of dates){if(!missing.includes(date)){group=null;continue;}if(!group){group=[];groups.push(group);}group.push(date);}
+  for(const group of groups){
+   await store.renewLease();
+   const rows=await fetchRev7KofiaHistory(group.at(-1),group[0],options);
+   for(const date of group)if(rows.has(date))values.set(date,rows.get(date));
+   await store.renewLease();
+   await store.saveKofiaHistory(values);values.clear();
+  }
   await store.renewLease();
   return await store.saveKofiaHistory(values);
  }finally{await store.releaseLease();}
