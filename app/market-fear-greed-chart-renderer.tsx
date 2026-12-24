@@ -148,7 +148,8 @@ export function MarketFearGreedChart({
     if(inspectionPointer.current===null)return;
     inspectionPointer.current=null;
     setHeldTouch(null);
-    setTouchReleased(true);setMouseHover(false);setNumericMouseDate(null);
+    if(dateAxis){setTouchReleased(true);setMouseHover(false);}else{setTouchReleased(true);setMouseHover(false);}
+    setNumericMouseDate(null);
     onInspectPoint?.(null);
   };
   useEffect(()=>{
