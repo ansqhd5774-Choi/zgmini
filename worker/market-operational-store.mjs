@@ -92,7 +92,7 @@ export async function storedMarketResponse(request,{store,now=Date.now()}={}){
  if(Array.isArray(publicBody.overall?.trend)&&store.readReconstruction){
   try{const rows=await store.readReconstruction();if(rows.length)publicBody={...publicBody,overall:{...publicBody.overall,trend:mergeReconstruction(publicBody.overall.trend,rows)}};}catch{}
  }
- if(store.readRegimeReconstruction){try{const rows=await store.readRegimeReconstruction();if(rows.length)publicBody={...publicBody,marketRegime:mergeRegimeReconstruction(publicBody.marketRegime,rows)};}catch{}}
+ if(store.readRegimeReconstruction){try{const rows=await store.readRegimeReconstruction();if(rows.length)publicBody={...publicBody,marketRegime:mergeRegimeReconstruction(publicBody.marketRegime,rows)};headers['x-market-regime-reconstruction']=String(rows.length);}catch{headers['x-market-regime-reconstruction']='ERROR';}}
  if(request.headers.get('accept')?.includes('application/x-ndjson'))return new Response(JSON.stringify({type:'complete',body:publicBody,cacheControl:headers['cache-control']})+'\n',{headers:{...headers,'content-type':'application/x-ndjson; charset=utf-8','vary':'Accept'}});
  return Response.json(publicBody,{headers});
 }
