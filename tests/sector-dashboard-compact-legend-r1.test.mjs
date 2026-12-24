@@ -112,7 +112,7 @@ test('numeric labels keep all five fear-greed bands without recoloring series id
  const cases=[[-1,undefined],[0,'extreme-fear'],[24.99,'extreme-fear'],[25,'fear'],[44.99,'fear'],[45,'neutral'],[55,'neutral'],[55.01,'greed'],[75,'greed'],[75.01,'extreme-greed'],[100,'extreme-greed'],[101,undefined],[Number.NaN,undefined],[undefined,undefined]];
  for(const [value,expected] of cases)assert.equal(scoreBand(value),expected,String(value));
  for(const band of ['extreme-fear','fear','neutral','greed','extreme-greed'])assert.match(css,new RegExp('data-score-band="'+band+'"\\]\\{color:var\\(--zg-score-'+band+'\\)'));
- assert.match(chart,/className="zg-theme-legend-score" data-score-band=\{scoreBand\(/);
+ assert.match(chart,/<SectorLegendScore sector=\{item\} latestRow=\{lastObserved\}/);
  assert.match(chart,/className="zg-sector-legend-score" data-score-band=\{scoreBand\(/);
  assert.match(chart,/className="zg-sector-tooltip-score" data-score-band=\{scoreBand\(entries\[0\]\.score\)\}/);
  assert.match(chart,/data-score-band=\{scoreBand\(entry\.score\)\}/);

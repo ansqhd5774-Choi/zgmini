@@ -145,3 +145,10 @@
  .zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab > span:first-child{width:26px;height:14px;flex-basis:26px;border-radius:7px;background:radial-gradient(circle at 7px 50%,#8499a7 0 5px,transparent 5.5px),#304655}
  .zg-sector-chart-heading .zg-sector-rotation-row .zg-sector-rotation-tab[aria-pressed=true] > span:first-child{background:radial-gradient(circle at 19px 50%,#ffffff 0 5px,transparent 5.5px),#9cb8cb}
 }
+
+/* Dashboard title and theme picker alignment */
+.zg-sector-chart-heading h2>a{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.zg-sector-chart-heading h2>a .zg-sector-detail-arrow{flex:none}
+.zg-theme-score-card .zg-theme-picker-options button{display:grid;grid-template-columns:6px minmax(0,1fr) auto;align-items:center}
+.zg-theme-score-card .zg-theme-picker-options button>.zg-theme-picker-name{width:auto;height:auto;border-radius:0;text-align:center;overflow:hidden;text-overflow:ellipsis}
+.zg-theme-score-card .zg-theme-picker-options button>strong{text-align:right;font-variant-numeric:tabular-nums}

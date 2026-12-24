@@ -82,3 +82,8 @@
  .row:is(:global(.zg-sector-rotation-row),:global(.zg-sfg-rotation-row)) .dot{width:18px;height:12px;flex-basis:18px}
  .row:is(:global(.zg-sector-rotation-row),:global(.zg-sfg-rotation-row)) .dot::after{width:6px;height:6px}
 }
+
+@container (max-width:360px){
+ .row:not(:global(.zg-sector-rotation-row)):not(:global(.zg-sfg-rotation-row)) .tab{font-size:min(12px,2.8cqi);gap:.1em}
+ .row:not(:global(.zg-sector-rotation-row)):not(:global(.zg-sfg-rotation-row)) .dot{width:.6em;height:.6em;flex-basis:.6em}
+}

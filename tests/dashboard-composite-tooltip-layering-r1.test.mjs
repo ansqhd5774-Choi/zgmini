@@ -8,8 +8,9 @@ const market=read('app/market-fear-greed-chart-renderer.tsx');
 const css=read('app/responsive.css');
 const globals=read('app/globals.css');
 
-test('composite and USA/Korea share the same opaque history tooltip card',()=>{
- assert.match(summary,/<div className="cnn-history-tooltip" data-inspection-date=\{hoverPoint.label\}[^>]*zIndex:5/);
+test('composite uses axis date while USA/Korea retain opaque history tooltip card',()=>{
+ assert.match(summary,/<MarketHoverAxisDate heldDate=/);
+ assert.ok(!summary.includes('{hoverPoint&&<div'));
  assert.match(market,/<div className="cnn-history-tooltip">/);
  assert.match(globals,/\.cnn-history-tooltip\{[^}]*background:#071a29;/);
  assert.match(globals,/\.cnn-history-tooltip\{[^}]*border:1px solid var\(--zg-border\);/);
