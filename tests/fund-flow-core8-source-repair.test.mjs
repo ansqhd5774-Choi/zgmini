@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spliceOfrTenors,restoreSecRatioMetadata} from '../scripts/pc-writer/fund-flow-core8-funding-storage.mjs';
+import {spliceOfrTenors,restoreSecRatioMetadata,SEC_CORE8_APPROVED_WEIGHTS} from '../scripts/pc-writer/fund-flow-core8-funding-storage.mjs';
 import {assertCore8Url} from '../scripts/pc-writer/fund-flow-core8-provider.mjs';
 test('OFR splice retains old dates and joins only matching replacement observations',()=>{
  const row=(observationDate,value)=>({observationDate,value});
@@ -17,4 +17,18 @@ test('SEC restore is scoped to verified workbook and complete rows',()=>{
  assert.equal(restoreSecRatioMetadata(summary,rows.slice(1)).unit,null);
  assert.equal(restoreSecRatioMetadata({...summary,sourceUrl:'https://example.com/'},rows).unit,null);
  assert.equal(restoreSecRatioMetadata(summary,[...rows.slice(1),rows[1]]).unit,null);
+});
+
+import {scoreSecCore8} from '../lib/market-score/fund-flow-core8-sec-score.mjs';
+test('owner-approved SEC blends average both component percentiles without implicit defaults',()=>{
+ const rows=Array.from({length:60},(_,i)=>({observationDate:new Date(Date.UTC(2021,0+i,1)).toISOString().slice(0,10),allNetRatio:i/100,indexNetRatio:i/50,nonIndexNetRatio:-i/100,allOutflowRatio:-1-i/100,value:i/100}));
+ const options={asOf:'2025-12-31',sourceUrl:'fixture'};
+ const approved=scoreSecCore8(rows,{...options,weights:SEC_CORE8_APPROVED_WEIGHTS});
+ const unapproved=scoreSecCore8(rows,options);
+ for(const id of ['C4_FUND_NET_FLOW','C5_INDEX_NONINDEX_OUTFLOW']){
+  assert.deepEqual(SEC_CORE8_APPROVED_WEIGHTS[id],[0.5,0.5]);
+  assert.ok(approved[id].component_scores.every(Number.isFinite));
+  assert.equal(approved[id].derived_score,approved[id].component_scores.reduce((a,b)=>a+b,0)/2);
+  assert.equal(unapproved[id].derived_score,null);
+ }
 });
