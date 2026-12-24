@@ -14,3 +14,15 @@ export async function fetchRev7KofiaHistory(start,end,{fscKey,fetchImpl=globalTh
  const result=new Map();for(const [date,credit] of maps[0])if(maps[1].has(date))result.set(date,{...credit,...maps[1].get(date)});
  return result;
 }
+
+export async function backfillRev7Kofia(store,options={}){
+ if(!await store.acquireLease())throw Error('LEASE_BUSY');
+ try{
+  const dates=[];
+  for(const date of (await store.dates()).reverse()){if((await store.getDate(date))?.status==='SUCCESS')dates.push(date);if(dates.length===955)break;}
+  if(!dates.length)throw Error('KOFIA_NO_HISTORY');
+  const values=await fetchRev7KofiaHistory(dates.at(-1),dates[0],options);
+  await store.renewLease();
+  return await store.saveKofiaHistory(values);
+ }finally{await store.releaseLease();}
+}
