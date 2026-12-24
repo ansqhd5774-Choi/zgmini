@@ -131,7 +131,7 @@ export async function calculateMarket(root,db,now,{onInputEvidence,onInflation30
  // Publish the validated independent candidate without modifying official R54 scores.
  try{
   const {readSavedCore8Score}=await import('./fund-flow-core8-funding-storage.mjs');
-  const candidate=await readSavedCore8Score(store, {asOf:new Date(now).toISOString(),mode:'phase1'});
+  const candidate=await readSavedCore8Score(store, {asOf:new Date(now).toISOString(),mode:'core'});
   const {attachCore8Candidate}=await import('../../lib/market-score/fund-flow-core8-publication.mjs');
   const publicationAllowed=Number.isFinite(candidate?.score)&&candidate.score>=0&&candidate.score<=100;
   const projected=attachCore8Candidate(body,candidate,{publicationAllowed});
