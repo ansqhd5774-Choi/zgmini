@@ -12,11 +12,9 @@ function fixtureFetch(calls) {
   return async url=>{
     const u=new URL(url);
     calls.push(u.pathname+u.search);
-    if(u.hostname==='ecos.bok.or.kr') {
-      if(u.pathname.endsWith('/010300000')) return response(bok(3.5));
-      if(u.pathname.endsWith('/010320000')) return response(bok(5.5));
-      throw Error('unexpected BOK');
-    }
+    if(u.hostname==='ecos.bok.or.kr')throw Error('unexpected ECOS call');
+    if(u.pathname.endsWith('/getGrantingOfCreditBalanceInfo'))return response(rows([{basDt:date,crdTrFingScrs:'100',crdTrFingKosdaq:'50'}]));
+    if(u.pathname.endsWith('/getSecuritiesMarketTotalCapitalInfo'))return response(rows([{basDt:date,invrDpsgAmt:'200',ucolMnyVsOppsTrdRlImpt:'0'}]));
     if(u.pathname.endsWith('/getStockMarketIndex_V3')) return response(rows([{basDt:date,idxNm:'코스피',clpr:'3000'}]));
     if(u.pathname.endsWith('/getBondMarketIndex_V3')) return response(rows([
       {basDt:date,idxNm:'KTB 지수',totBnfIdxClpr:'15000'},
@@ -39,19 +37,19 @@ function fixtureFetch(calls) {
     throw Error('unexpected '+u);
   };
 }
-test('exact FSC/BOK primary series and standard KOSPI200 option are selected',async()=>{
+test('exact FSC/KOFIA primary series and standard KOSPI200 option are selected',async()=>{
   const calls=[];
   const out=await fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:fixtureFetch(calls)});
   assert.equal(out.status,'SUCCESS');
-  assert.equal(out.fscRequestCount,6);
+  assert.equal(out.fscRequestCount,8);
   assert.equal(out.marketInputs.KOSDAQ.putCallRatio,.5);
-  assert.equal(out.bokRequestCount,2);
+  assert.equal(out.bokRequestCount,0);
   assert.equal(out.rows.length,501);
   assert.equal(out.series.kospiClose,3000);
   assert.equal(out.series.vkospi200Close,22.5);
   assert.equal(out.series.ktbTotalReturn,15000);
   assert.equal(out.series.putCallRatio,.75);
-  assert.equal(out.series.junkSpread,2);
+  assert.equal(out.kofia.ucolMnyVsOppsTrdRlImpt,0);
   assert.equal(out.researchOnly,true);
   assert.equal(out.productionEligible,false);
 });
@@ -64,10 +62,7 @@ test('non-trading day stops after KOSPI index probe',async()=>{
   assert.equal(out.bokRequestCount,0);
 });
 
-test('ECOS wrong observation date is never substituted',async()=>{
- const base=fixtureFetch([]);
- await assert.rejects(fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>new URL(url).hostname==='ecos.bok.or.kr'?response({StatisticSearch:{list_total_count:1,row:[{TIME:'20260914',DATA_VALUE:'4'}]}}):base(url)}),/BOK_ROW_CONTRACT/);
-});
+test('KOFIA wrong observation date is never substituted',async()=>{const base=fixtureFetch([]);await assert.rejects(fetchRev7Date(date,{fscKey:'k',fetchImpl:async url=>new URL(url).pathname.endsWith('/getGrantingOfCreditBalanceInfo')?response(rows([{basDt:'20260914',crdTrFingScrs:100,crdTrFingKosdaq:50}])):base(url)}),/KOFIA_DATE_OR_DUPLICATE/);});
 test('FSC duplicate option identity rejects snapshot',async()=>{
  const base=fixtureFetch([]);
  await assert.rejects(fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>new URL(url).pathname.endsWith('/getOptionsPriceInfo_V3')?response(rows(Array.from({length:2},()=>({basDt:date,prdCtg:'파생 옵션 코스피200',itmsNm:'코스피200 P 202609 300',isinCd:'P1',trqu:'75'})))):base(url)}),/FSC_DUPLICATE_OR_MISSING_ID/);
@@ -78,14 +73,14 @@ test('FSC normalized units preserve all seven legacy factor calculations',async(
  assert.deepEqual(out.rows[0],{date,securityId:'000000',shortCode:'000000',close:100,high:105,low:95,changeAmount:-1,shareVolume:1000});
  assert.equal(out.series.standardPutVolume,75);
  assert.equal(out.series.standardCallVolume,100);
- assert.equal(out.series.aaMinus3Y,3.5);
- assert.equal(out.series.bbbMinus3Y,5.5);
+ assert.equal(out.series.aaMinus3Y,undefined);
+ assert.equal(out.series.bbbMinus3Y,undefined);
  const legacy={kospiClose:3000,vkospi200Close:22.5,ktbTotalReturn:15000,governmentPrimeTotalReturn:200,standardPutVolume:75,standardCallVolume:100,putCallRatio:.75,aaMinus3Y:3.5,bbbMinus3Y:5.5,junkSpread:2};
  const build=(fsc)=>{
   const marketRows=[],dailySeries=[];
   for(let i=0;i<800;i++){
    const d=new Date(Date.UTC(2022,0,1+i)).toISOString().slice(0,10).replaceAll('-','');
-   const base=fsc?out.series:legacy;
+   const base=fsc?{...out.series,junkSpread:2}:legacy;
    dailySeries.push({...base,date:d,kospiClose:base.kospiClose+i+Math.sin(i),vkospi200Close:base.vkospi200Close+Math.sin(i),ktbTotalReturn:base.ktbTotalReturn+i*2,putCallRatio:base.putCallRatio+Math.sin(i)/10,junkSpread:base.junkSpread+Math.cos(i)/10});
    const row=fsc?out.rows[0]:{securityId:'000000',shortCode:'000000',close:100,high:105,low:95,changeAmount:-1,shareVolume:1000};
    marketRows.push({...row,date:d,close:row.close+i%20,high:row.high+i%20,low:row.low+i%20,changeAmount:i%3?row.changeAmount:1,shareVolume:row.shareVolume+i});
@@ -98,7 +93,7 @@ test('FSC normalized units preserve all seven legacy factor calculations',async(
  assert.deepEqual(next,old);
 });
 
-test('zero volume remains zero with valid ECOS observations',async()=>{
+test('zero volume remains zero with valid KOFIA observations',async()=>{
  const base=fixtureFetch([]);
  const out=await fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>{
  const u=new URL(url);
@@ -106,7 +101,7 @@ test('zero volume remains zero with valid ECOS observations',async()=>{
  if(u.pathname.endsWith('/getStockPriceInfo_V3'))return response(rows(Array.from({length:501},(_,i)=>({basDt:date,mrktCtg:'KOSPI',isinCd:String(i),clpr:'100',hipr:'105',lopr:'95',vs:'0',trqu:'0'}))));
  return base(url);
  }});
- assert.equal(out.rows[0].shareVolume,0);assert.equal(out.rows[0].changeAmount,0);assert.equal(out.series.junkSpread,2);
+ assert.equal(out.rows[0].shareVolume,0);assert.equal(out.rows[0].changeAmount,0);assert.equal(out.kofia.ucolMnyVsOppsTrdRlImpt,0);
 });
 test('duplicate daily series rejects and future observations cannot alter prior factor history',()=>{
  const series=Array.from({length:800},(_,i)=>({date:new Date(Date.UTC(2022,0,1+i)).toISOString().slice(0,10).replaceAll('-',''),kospiClose:3000+i,vkospi200Close:20+i%7,ktbTotalReturn:15000+i,putCallRatio:.75+i%5/10,junkSpread:2+i%3/10}));
@@ -120,4 +115,4 @@ test('duplicate daily series rejects and future observations cannot alter prior 
 });
 
 test('missing KTB cannot be replaced by prime index',async()=>{const base=fixtureFetch([]);await assert.rejects(fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>new URL(url).pathname.endsWith('/getBondMarketIndex_V3')?response(rows([{basDt:date,idxNm:'국고채프라임지수',totBnfIdxClpr:'200'}])):base(url)}),/KTB_TOTAL_RETURN_MISSING/);});
-test('blank ECOS value cannot become successful snapshot',async()=>{const base=fixtureFetch([]);await assert.rejects(fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>new URL(url).hostname==='ecos.bok.or.kr'?response(bok('')):base(url)}),/BOK_ROW_CONTRACT/);});
+test('blank KOFIA value cannot become successful snapshot',async()=>{const base=fixtureFetch([]);await assert.rejects(fetchRev7Date(date,{fscKey:'k',fetchImpl:async url=>new URL(url).pathname.endsWith('/getGrantingOfCreditBalanceInfo')?response(rows([{basDt:date,crdTrFingScrs:'',crdTrFingKosdaq:50}])):base(url)}),/KOFIA_MISSING/);});

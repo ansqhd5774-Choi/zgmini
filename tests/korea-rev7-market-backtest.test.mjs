@@ -8,7 +8,7 @@ const fixtures=()=>{
   const date=d.toISOString().slice(0,10).replaceAll('-',''),n=out.length;
   const shock=n>=850&&n<870?.75:1;
   const row=(id,p)=>({date,securityId:id,close:p,high:p+5,low:p-5,changeAmount:n%3?1:-1,shareVolume:1000+n});
-  out.push({status:'SUCCESS',series:{date,vkospi200Close:20+n%7+(shock<1?20:0),putCallRatio:.7+n%5/10,ktbTotalReturn:15000+n,junkSpread:2+n%3/10},marketInputs:{KOSPI:{close:(3000+n)*shock,rows:[row('A',100+n%20)]},KOSDAQ:{close:(800+n%50)*shock,rows:[row('B',200+n%30)],putCallRatio:1+n%7/10}}});
+  out.push({status:'SUCCESS',kofia:{crdTrFingScrs:1000+n,crdTrFingKosdaq:500+n,invrDpsgAmt:2000+n,ucolMnyVsOppsTrdRlImpt:n%7},series:{date,vkospi200Close:20+n%7+(shock<1?20:0),putCallRatio:.7+n%5/10,ktbTotalReturn:15000+n,junkSpread:2+n%3/10},marketInputs:{KOSPI:{close:(3000+n)*shock,rows:[row('A',100+n%20)]},KOSDAQ:{close:(800+n%50)*shock,rows:[row('B',200+n%30)],putCallRatio:1+n%7/10}}});
  }
  return out;
 };
@@ -37,7 +37,7 @@ test('historical replay rejects duplicate dates and isolates missing KOSDAQ PCR'
  assert.deepEqual(missing.KOSDAQ.history.slice(0,-1),baseline.KOSDAQ.history.slice(0,-1));
 });
 
-const stored=data=>({dates:async()=>data.map(x=>x.series.date),getDate:async date=>data.find(x=>x.series.date===date)});
+const stored=data=>({dates:async()=>data.map(x=>x.series.date),getDate:async date=>data.find(x=>x.series.date===date),getKofiaDate:async date=>data.find(x=>x.series.date===date)?.kofia});
 test('stored replay returns bounded counts without exposing raw rows',async()=>{
  const result=await replayStoredRev7Markets(stored(fixtures()));
  assert.equal(result.status,'PASS');assert.equal(result.storedTradingDates,955);assert.equal(result.prefixChecks,6);
@@ -52,3 +52,5 @@ test('stored replay rejects duplicates, missing latest PCR and insufficient hist
  const result=await replayStoredRev7Markets(stored(data));
  assert.equal(result.status,'FAIL');assert.equal(result.markets.KOSPI.latestStatus,'READY');assert.notEqual(result.markets.KOSDAQ.latestStatus,'READY');
 });
+
+test('KOFIA preserves six factors and fails closed on missing latest leverage',()=>{const data=fixtures(),old=calculateRev7Markets(data),next=calculateRev7Markets(data,{kofia:true});for(const m of ['KOSPI','KOSDAQ']){assert.equal(next[m].status,'READY');for(const id of ['momentum','strength','breadth','putCall','volatility','safeHaven'])assert.deepEqual(next[m].history.map(x=>x.factors[id]),old[m].history.map(x=>x.factors[id]));assert.ok(Number.isFinite(next[m].history.at(-1).factors.junkBond.score));}delete data.at(-1).kofia;assert.equal(calculateRev7Markets(data,{kofia:true}).KOSPI.history.at(-1).composite,null);});
