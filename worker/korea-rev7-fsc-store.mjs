@@ -21,12 +21,17 @@ export class Rev7FscStore {
   const dates=[];
   for(const date of (await this.dates()).reverse()){const row=await this.getDate(date);if(row?.status==='SUCCESS')dates.push(date);if(dates.length===955)break;}
   const fields=['crdTrFingScrs','crdTrFingKosdaq','invrDpsgAmt','ucolMnyVsOppsTrdRlImpt'];
-  const missing=dates.filter(date=>!fields.every(f=>Number.isFinite(values.get(date)?.[f])&&values.get(date)[f]>=0));
-  if(missing.length)return {status:'INCOMPLETE',tradingDates:dates.length,missing:missing.length,stored:0};
+  const valid=row=>fields.every(f=>Number.isFinite(row?.[f])&&row[f]>=0);
   if(!dates.length)throw Error('KOFIA_NO_HISTORY');
-  for(const date of dates){await this.renewLease();await this.db.batch([this.guard(),this.statement('kofia',date,{date,...Object.fromEntries(fields.map(f=>[f,values.get(date)[f]]))},true)]);}
-  let verified=0;for(const date of dates){const row=await this.read('kofia',date);if(fields.every(f=>row?.[f]===values.get(date)[f]))verified++;}
-  return {status:verified===dates.length?'PASS':'FAIL',tradingDates:dates.length,missing:dates.length-verified,stored:verified};
+  let added=0;
+  for(const date of dates){
+   if(valid(await this.getKofiaDate(date)))continue;
+   const row=values.get(date);if(!valid(row))continue;
+   await this.renewLease();await this.db.batch([this.guard(),this.statement('kofia',date,{date,...Object.fromEntries(fields.map(f=>[f,row[f]]))},true)]);
+   const saved=await this.read('kofia',date);if(!fields.every(f=>saved?.[f]===row[f]))throw Error('KOFIA_WRITE_VERIFY');added++;
+  }
+  const missingDates=[];for(const date of dates)if(!valid(await this.getKofiaDate(date)))missingDates.push(date);
+  return {status:missingDates.length?'INCOMPLETE':'PASS',tradingDates:dates.length,missing:missingDates.length,missingDates,stored:dates.length-missingDates.length,added};
  }
  async getKofiaDate(date){return (await this.read('kofia',date))??(await this.getDate(date))?.kofia??null;}
  async repairBokRates(aa,bbb){
