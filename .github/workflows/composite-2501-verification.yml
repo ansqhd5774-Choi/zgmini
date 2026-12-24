@@ -1,0 +1,76 @@
+name: Composite baseline and candidate verification
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/composite-2501-verification.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d22b6d8ca6a805f24910b841f3ac4357a2375811
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: bash scripts/ci-browser-tools.sh viewport
+      - run: |
+          node "$ZGMINI_BROWSER_TOOLS_DIR/node_modules/playwright/cli.js" install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+          fc-cache -f
+      - name: Measure original panels without altering product source
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('tests/dashboard-mobile-density-browser-r1.mjs')
+          s=p.read_text()
+          a="   const heading=page.locator('.zg-country-section>.zg-section-heading');"
+          assert a in s
+          start=s.index(a)
+          end=s.index('   assert.deepEqual(errors,[]);',start)
+          s=s[:start]+'''   const panel=page.getByTestId('composite-panel');
+             await panel.locator('svg.recharts-surface .recharts-area-curve').waitFor({state:'attached',timeout:30000});
+             await page.evaluate(()=>document.fonts.ready);
+             const baseline=await panel.boundingBox();
+             const riskBaseline=await page.getByTestId('risk-panel').boundingBox();
+             assert(baseline&&riskBaseline);
+             results.push({width,baseline,riskBaseline});
+             console.log('BASELINE_PANEL',width,JSON.stringify({summary:baseline,risk:riskBaseline}));
+             await panel.screenshot({path:output+'/'+width+'-baseline.png'});
+          '''+s[end:]
+          p.write_text(s)
+          PY
+          npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > "$RUNNER_TEMP/dashboard-dev.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:5173/ -o /dev/null && break; sleep 1; done
+          ZG_VIEWPORT_MODE=desktop node tests/dashboard-mobile-density-browser-r1.mjs
+          ZG_VIEWPORT_MODE=mobile node tests/dashboard-mobile-density-browser-r1.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-panels
+          path: artifacts/dashboard-mobile-density*/
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2cb5513d2d495fa6811a1465516b3093d70c9ccc
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run candidate:build:ci
+        env:
+          WORKERS_CI_BRANCH: main
+          CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
+      - if: failure()
+        run: |
+          for f in work/r7-*.log; do test ! -f "$f" || tail -n 150 "$f"; done
