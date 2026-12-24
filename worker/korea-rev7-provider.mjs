@@ -38,14 +38,31 @@ async function timedFetch(url,options,fetchImpl,policy) {
   catch (error) { if (error?.name==='AbortError') throw Error('TIMEOUT'); throw error; }
   finally { clearTimeout(timer); }
 }
-async function bokValue(item,date,key,fetchImpl,policy) {
+export async function fetchRev7BokHistory(item,start,end,{key,fetchImpl=globalThis.fetch,policy=REV7_PROVIDER_POLICY,pageSize=1000}={}) {
   if(typeof key!=='string'||!key.trim()) throw Error('BOK_KEY_MISSING');
-  const url=new URL(`StatisticSearch/${encodeURIComponent(key.trim())}/json/kr/1/100/817Y002/D/${date}/${date}/${item}`,policy.bokBase);
-  const json=await timedFetch(url,{headers:{Accept:'application/json'}},fetchImpl,policy);
-  const rows=json?.StatisticSearch?.row;
-  if(!Array.isArray(rows)||!rows.length) return null;
-  const exact=rows.find(row=>String(row.TIME??'')===date);
-  return num(exact?.DATA_VALUE);
+  if(!validDate(start)||!validDate(end)||start>end||!['010300000','010320000'].includes(item)||!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>1000) throw Error('BOK_HISTORY_ARGUMENT');
+  const values=new Map(); let total=null;
+  for(let first=1;first<=100000;first+=pageSize){
+    const url=new URL(`StatisticSearch/${encodeURIComponent(key.trim())}/json/kr/${first}/${first+pageSize-1}/817Y002/D/${start}/${end}/${item}`,policy.bokBase);
+    const json=await timedFetch(url,{headers:{Accept:'application/json'}},fetchImpl,policy);
+    const code=json?.RESULT?.CODE??json?.StatisticSearch?.RESULT?.CODE;
+    if(code&&code!=='INFO-000') throw Error(/^ERROR-\d+$/.test(code)?'BOK_'+code:'BOK_API_ERROR');
+    const data=json?.StatisticSearch, rows=data?.row, count=Number(data?.list_total_count);
+    if(!Array.isArray(rows)||data.list_total_count==null||!Number.isSafeInteger(count)||count<1||(total!==null&&count!==total)) throw Error('BOK_PAGE_CONTRACT');
+    total=count;
+    if(rows.length!==Math.min(pageSize,total-first+1)) throw Error('BOK_PAGE_INCOMPLETE');
+    for(const row of rows){
+      const date=String(row.TIME??''),value=num(row.DATA_VALUE);
+      if(!validDate(date)||date<start||date>end||value===null||values.has(date)) throw Error('BOK_ROW_CONTRACT');
+      values.set(date,value);
+    }
+    if(values.size===total)return values;
+  }
+  throw Error('BOK_PAGE_LIMIT');
+}
+async function bokValue(item,date,key,fetchImpl,policy) {
+  const values=await fetchRev7BokHistory(item,date,date,{key,fetchImpl,policy,pageSize:100});
+  return required(values.get(date),'BOK_DAILY_VALUE_MISSING');
 }
 function exact(rows,key,value) { return rows.find(row=>String(row?.[key]??'').trim()===value) ?? null; }
 function stockRows(rows,date) {
