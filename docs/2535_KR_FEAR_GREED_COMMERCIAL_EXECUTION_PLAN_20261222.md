@@ -369,3 +369,8 @@
 ### 2026-12-24 — M6 formula acceptance
 - M6 PASS, cumulative 70% (M0–M6). Exact HEAD `e810545c2792e734accc93064c5399bdc55e54a3`, workflows 4/4 PASS, Node run 51433983579. Seven equal weights, RV20 sample annualization, independent market scores, missing derivative isolation and SQLite/public projection round trip all passed in CI fixtures.
 - M7 API contract verification next; no additional M7 progress credited by this entry. Operational readback remains pending; no production publication or schema mutation.
+
+
+### 2026-12-24 — M6 revalidation
+- M6 PASS, cumulative 70%. Exact implementation HEAD `e810545c2792e734accc93064c5399bdc55e54a3`, workflows 4/4 PASS, Node 51433983579 jobs 6/6 PASS. Seven equal weights and RV20 numerical reference PASS in job 158933916663. No formula changes.
+- M7 verification resumed; SQLite/public projection round trip PASS in job 158933916583. Operational API readback remains M10; no additional M7 credit yet.
