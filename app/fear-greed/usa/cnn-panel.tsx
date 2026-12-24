@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { DEFAULT_MARKET_PERIOD, getMarketPeriodConfig, type MarketPeriod } from "../../market-card-shared";
 import { MarketPeriodControls } from "../../market-period-controls";
@@ -588,6 +588,7 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   // Each chart scope owns an isolated stream. Only the selector subscribes.
   const inspectionStore=useMemo(()=>createChartInspectionStore(),[inspectionScope]);
   const onInspectPoint=inspectionStore.publish;
+  const inspectedPoint=useSyncExternalStore(inspectionStore.subscribe,inspectionStore.getSnapshot,inspectionStore.getServerSnapshot);
   const changePeriod=(period:UsaPeriod)=>{onInspectPoint(null);setSelectedPeriod(period);};
   // In 1D the chart always uses actual CNN source observations in 1-minute buckets.
   // Verified PC checks remain stored separately; they are not 1-minute candles.
@@ -879,6 +880,9 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
   }
   const latestScores={usa:loading?null:score,nasdaq:nasdaqReady?nasdaqPayload.score:null,dow:dowReady?dowPayload.score:null,russell:russellReady?russellPayload.score:null};
   const scoresAtPoint=(point:ChartInspectionPoint)=>inspectedMarketScores(inspectionIndexes,point,comparison?null:activeMarket,comparison?comparisonRows.get(point.date):undefined);
+  const inspectedScore=inspectedPoint&&!showEducation?scoresAtPoint(inspectedPoint)[activeMarket]:null;
+  const hoverScore=typeof inspectedScore==='number'&&Number.isFinite(inspectedScore)?inspectedScore:null;
+  const hoverStage=hoverScore===null?null:hoverScore<25?'극단적 공포':hoverScore<45?'공포':hoverScore<=55?'중립':hoverScore<=75?'탐욕':'극단적 탐욕';
   const selector=!showEducation?<UsMarketSelector active={activeMarkets} nasdaqReady={nasdaqReady} dowReady={dowReady} russellReady={russellReady} scores={latestScores} inspectionStore={inspectionStore} scoresAtPoint={scoresAtPoint} onChange={toggleMarket} statusText={activeMarket==="usa"?chartStatus:null}/>:null;
   const dailyPeriod=selectedPeriod==="1D"?DEFAULT_MARKET_PERIOD:selectedPeriod;
   const etfOnlyComparison=comparison&&activeMarkets.every(id=>id!=="usa");
@@ -919,8 +923,8 @@ export default function CnnPanel({ showEducation = false, showBreadth = false }:
         rightContent: <MarketCardInsight text={marketInsight}/>,
       }}
       score={{arrowId:"usa",
-        value: loading || score === null ? "—" : cnnDisplayScore(score)??"—",
-        state: loading ? "확인 중" : stage,
+        value: hoverScore!==null?hoverScore.toFixed(1):loading || score === null ? "—" : cnnDisplayScore(score)??"—",
+        state: hoverStage??(loading ? "확인 중" : stage),
         caption: "",
         variant: "hero",
         dayDelta,
