@@ -1,4 +1,5 @@
 "use client";
+import type {ChartInspectionPoint} from '../components/chart-inspection-observer';
 import {lazy,Suspense,useMemo,useState} from 'react';
 import {useKoreaFunds,type Composite} from './korea-funds-store';
 import {DEFAULT_KOREA_MARKET_PERIOD,getMarketPeriodConfig,getMarketPeriodDays,type MarketPeriod} from './market-card-shared';
@@ -234,6 +235,7 @@ export function KoreaCompositeView({detail=false}:{detail?:boolean}){
 export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:boolean;showBreadth?:boolean}={}){
  const {composite:c,loading,markets}=useKoreaFunds();
  const [selectedMarkets,setSelectedMarkets]=useState<string[]>([]);
+ const [inspectedPoint,setInspectedPoint]=useState<ChartInspectionPoint|null>(null);
  const marketOptions=([{id:'kospi',key:'KOSPI',label:'코스피',color:'#3b82f6'},{id:'kosdaq',key:'KOSDAQ',label:'코스닥',color:'#fbbf24'}] as const);
  const comparisonLines=marketOptions.filter(m=>selectedMarkets.includes(m.id)&&markets[m.key]?.status==='READY').map(m=>({id:m.id,color:m.color,values:new Map((markets[m.key]?.history??[]).map(p=>[p.date,p.score]))}));
  const [selectedPeriod,setSelectedPeriod]=useState<MarketPeriod>(DEFAULT_KOREA_MARKET_PERIOD);
@@ -254,6 +256,8 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
   [allHistory,c?.observationDate,selectedPeriod],
  );
  const score=valid?c!.displayScore!:null;
+ const hoverScore=!detail&&typeof inspectedPoint?.score==='number'&&Number.isFinite(inspectedPoint.score)?inspectedPoint.score:null;
+ const hoverStage=hoverScore===null?null:hoverScore<25?'극단적 공포':hoverScore<45?'공포':hoverScore<=55?'중립':hoverScore<=75?'탐욕':'극단적 탐욕';
  // Match the USA detail card's 52-week statistics without inventing values
  // when the stored Korean series does not cover the comparison window.
  const extremaObservationDate=c?.observationDate;
@@ -306,8 +310,8 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
    rightContent:<MarketCardInsight text={insight}/>,
   }}
   score={{arrowId:"korea",
-   value:loading||score===null?'—':score.toFixed(1),
-   state:loading?'확인 중':valid?(c!.stageLabel??'확인 불가'):c?.status==='WARMUP'?'준비 중':'확인 불가',
+   value:hoverScore!==null?hoverScore.toFixed(1):loading||score===null?'—':score.toFixed(1),
+   state:hoverStage??(loading?'확인 중':valid?(c!.stageLabel??'확인 불가'):c?.status==='WARMUP'?'준비 중':'확인 불가'),
    caption:"",
    variant:"hero",
    dayDelta,
@@ -343,11 +347,12 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
   </div> : undefined}
   period={<MarketPeriodControls
    activeKey={selectedPeriod}
-   onChange={setSelectedPeriod}
+   onChange={period=>{setInspectedPoint(null);setSelectedPeriod(period);}}
    ariaLabel="한국 공포탐욕 차트 기간"
   />}
   chart={<>{!detail && <div className="kr-desktop-market-selector">{true&&<div className="kr-desktop-market-row" role="group" aria-label="한국 시장 비교 선택">{marketOptions.map(m=><button key={m.id} type="button" data-kr-market={m.id} disabled={markets[m.key]?.status!=='READY'} aria-pressed={selectedMarkets.includes(m.id)&&markets[m.key]?.status==='READY'} onClick={()=>setSelectedMarkets(prev=>prev.includes(m.id)?prev.filter(id=>id!==m.id):[...prev,m.id])}><span aria-hidden="true" style={{background:m.color}}/><span>{m.label}</span><span>{markets[m.key]?.status==='READY'?markets[m.key]?.score?.toFixed(1)??'—':'—'}</span><i className="fg-desktop-toggle" aria-hidden="true"/></button>)}</div>}</div>}<MarketFearGreedChart
    showExtrema
+   onInspectPoint={detail?undefined:setInspectedPoint}
    color={fearGreedStateColor(loading?'확인 중':valid?(c!.stageLabel??'확인 불가'):'확인 불가')}
    data={chartHistory}
    comparisonLines={comparisonLines}
