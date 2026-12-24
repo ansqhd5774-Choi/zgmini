@@ -16,9 +16,9 @@ test('Korean gauge consumes chart inspection and clears on period change',()=>{
 });
 test('US desktop selector has bounded three-column layout',()=>{
  const s=read('app/responsive.css').split('/* US selector stays inside')[1];
- assert.ok(s.includes('margin-inline:28px 14px'));
- assert.ok(s.includes('grid-template-columns:repeat(3,max-content)'));
- assert.ok(s.includes('[data-us-market="russell"]{justify-self:end}'));
+ assert.ok(s.includes('margin-inline:0 14px'));
+ assert.ok(s.includes('grid-template-columns:repeat(3,minmax(0,1fr))'));
+ assert.ok(!s.includes('[data-us-market="russell"]{justify-self:end}'));
 });
 
 test('Korean inspection subscription is confined to the gauge leaf',()=>{
@@ -44,4 +44,15 @@ test('Korean dashboard opts into shared date-only hover and touch presentation',
  const renderer=read('app/market-fear-greed-chart-renderer.tsx');
  assert.ok(renderer.includes('heldTouch&&!dateAxis'));
  assert.ok(renderer.includes('dateAxis&&<MarketHoverAxisDate'));
+});
+
+test('summary inspection clears on touch release and uses explicit markers',()=>{
+ const s=read('components/dashboard-summary-chart.tsx');
+ assert.ok(s.includes('setHoverPoint(point);'));
+ assert.ok(s.includes('onTouchEnd={()=>{touching.current=false;setHoverPoint(null)'));
+ assert.ok(s.includes('hoverPoint&&<ReferenceDot'));
+});
+test('active dots require current inspection',()=>{
+ assert.ok(read('components/sector-sentiment-chart.tsx').includes('dateAxis&&(!mouseHover||heldRow||touchTooltip===false)'));
+ assert.ok(read('app/market-fear-greed-chart-renderer.tsx').includes('dateAxis&&(!mouseHover||touchReleased||touchInspecting)'));
 });
