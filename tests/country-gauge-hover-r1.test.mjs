@@ -17,7 +17,7 @@ test('Korean gauge consumes chart inspection and clears on period change',()=>{
 test('US desktop selector has bounded three-column layout',()=>{
  const s=read('app/responsive.css').split('/* US selector stays inside')[1];
  assert.ok(s.includes('margin-inline:28px 14px'));
- assert.ok(s.includes('grid-template-columns:repeat(3,minmax(0,1fr))'));
+ assert.ok(s.includes('grid-template-columns:repeat(3,max-content)'));
  assert.ok(s.includes('[data-us-market="russell"]{justify-self:end}'));
 });
 
@@ -30,4 +30,11 @@ test('Korean inspection subscription is confined to the gauge leaf',()=>{
  assert.ok(parent.includes('scoreOverride={!detail?<KoreanInspectedGauge'));
  const store=read('components/chart-inspection-observer.tsx');
  assert.ok(store.includes('point.date===next.date&&point.score===next.score'));
+});
+
+test('Dow is pink and desktop switches use mobile palette',()=>{
+ assert.ok(read('app/fear-greed/usa/market-selector.tsx').includes("{id:'dow',label:'다우',color:'#ec4899'}"));
+ const css=read('app/responsive.css').split('/* US selector stays inside')[1];
+ assert.ok(css.includes('gap:6px'));
+ assert.ok(css.includes('#9cb8cb'));
 });
