@@ -264,6 +264,10 @@ try{
  let creditMacro={prepared:false,status:'PENDING'};
  await attemptOutput(report,'credit-macro-preparation',async()=>{creditMacro=await prepareCreditMacro(core);});
  report.creditMacro={status:creditMacro.status};
+ await attemptOutput(report,'korea-stored-backtest',async()=>{
+  const {replayStoredRev7Markets}=await import('../../worker/korea-rev7-market-engine.mjs');
+  report.koreaBacktest=await replayStoredRev7Markets(new Rev7FscStore(core));
+ });
  await attemptOutput(report,'korea-calculation',async()=>{
  const koreaStore=new Rev7FscStore(core,{leaseMs:600000});
  const latest=await koreaStore.getLatestCompleteDate();
