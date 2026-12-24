@@ -19,11 +19,13 @@ export async function inspectCore8Coverage(file){
   const series=funding?.body?.series??{};
   const ids=['REPO-DVP_OV_B27-P','REPO-DVP_OV_B830-P','REPO-DVP_OV_G30-P'];
   const end=series[ids[2]]?.at(-1)?.observationDate;
-  if(!end)throw Error('FUNDING_REFERENCE_MISSING');
+  let continuity={status:'FUNDING_REFERENCE_MISSING'};
+  if(end){
   const start=new Date(Date.parse(end)-365*86400000).toISOString().slice(0,10);
   const dates=Object.fromEntries(ids.map(id=>[id,(series[id]??[]).map(r=>r.observationDate).filter(d=>d>=start&&d<=end)]));
   const reference=new Set(dates[ids[2]]);
-  const continuity={start,end,referenceCount:reference.size,series:Object.fromEntries(ids.slice(0,2).map(id=>{const set=new Set(dates[id]);return [id,{count:set.size,duplicates:dates[id].length-set.size,missing:[...reference].filter(d=>!set.has(d)),extra:[...set].filter(d=>!reference.has(d))}]}))};
+  continuity={start,end,referenceCount:reference.size,series:Object.fromEntries(ids.slice(0,2).map(id=>{const set=new Set(dates[id]);return [id,{count:set.size,duplicates:dates[id].length-set.size,missing:[...reference].filter(d=>!set.has(d)),extra:[...set].filter(d=>!reference.has(d))}]}))};
+  }
   const reports={};
   for(const mode of ['phase1','core']){
    const result=await evaluateCore8Stress(reader,{mode});
