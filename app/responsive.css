@@ -1247,9 +1247,14 @@
 /* US selector stays inside the same plot insets as the Korean selector. */
 @media(min-width:960px){
 .zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot{align-self:stretch;width:auto;min-width:0;max-width:100%;margin-inline:28px 14px}
-.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;min-width:0;box-sizing:border-box;gap:4px}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]{display:grid;grid-template-columns:repeat(3,max-content);justify-content:space-between;width:100%;min-width:0;box-sizing:border-box;gap:6px}
 .zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]>span[aria-hidden="true"]{display:none}
 .zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [data-us-market]{min-width:0;justify-content:center;gap:2px}
 .zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [data-us-market="nasdaq"]{justify-self:start}
 .zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [data-us-market="russell"]{justify-self:end}
+}
+
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [data-us-market]::after{width:24px;height:12px;flex:0 0 24px;border:0;border-radius:6px;background:radial-gradient(circle at 6px 50%,#8499a7 0 4px,transparent 4.5px),#304655}
+.zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [data-us-market][aria-pressed=true]::after{background:radial-gradient(circle at 18px 50%,#ffffff 0 4px,transparent 4.5px),#9cb8cb}
 }
