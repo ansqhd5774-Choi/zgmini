@@ -1,4 +1,5 @@
 'use client';
+import {beginChartPointer,chartPointerMayLeave,endChartPointer} from '../lib/chart-pointer-capture.mjs';
 import {type ChartInspectionHandler} from './chart-inspection-observer';
 import {memo,useId,useState,useRef} from 'react';
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
@@ -112,6 +113,7 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number
 const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calendarEndDay,regimePoints,onInspectPoint}:{onInspectPoint?:ChartInspectionHandler;regimePoints?:{date:string;leading:number;lagging:number;q1:number;q3:number}[];data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const mobileAxisRight=useDashboardMobileAxis();
  const touching=useRef(false);
+ const heldPointer=useRef<number|null>(null);
  const [hoverPoint,setHoverPoint]=useState<(DashboardPoint&{ts:number})|null>(null);
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
  const scaled=calendarEndDay?timeScaledCalendarTrend(data,periodDays,calendarEndDay):timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,scaled.start,scaled.end,periodDays);
@@ -134,10 +136,15 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
    setHoverPoint(point);
    onInspectPoint?.({date:point.label,score:point.value});
  };
- return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative",touchAction:"pan-y"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
+ return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative",touchAction:"none"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
   onTouchMove={event=>{const touch=event.touches.item(0);if(touch)inspectCoordinate(event.currentTarget,touch.clientX);}}
-  onPointerMove={event=>{if(event.pointerType==='mouse'){touching.current=false;inspectCoordinate(event.currentTarget,event.clientX);}}}
-  onMouseLeave={()=>{setHoverPoint(null);onInspectPoint?.(null);}} onTouchEnd={()=>{touching.current=false;setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null)}} onTouchCancel={()=>{touching.current=false;setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null)}}
+  onPointerDown={event=>{if(beginChartPointer(heldPointer,event))inspectCoordinate(event.currentTarget,event.clientX);}}
+  onPointerMove={event=>{if(heldPointer.current===event.pointerId||event.pointerType==='mouse'&&chartPointerMayLeave(heldPointer))inspectCoordinate(event.currentTarget,event.clientX);}}
+  onPointerUp={event=>{if(endChartPointer(heldPointer,event)){setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null);}}}
+  onPointerCancel={event=>{if(endChartPointer(heldPointer,event)){setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null);}}}
+  onLostPointerCapture={event=>{if(endChartPointer(heldPointer,event)){setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null);}}}
+  onPointerLeave={()=>{if(chartPointerMayLeave(heldPointer)){setHoverPoint(null);onInspectPoint?.(null);}}}
+  onMouseLeave={()=>{if(chartPointerMayLeave(heldPointer)){setHoverPoint(null);onInspectPoint?.(null);}}} onTouchEnd={()=>{touching.current=false;setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null)}} onTouchCancel={()=>{touching.current=false;setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null)}}
   onClick={event=>{if(latest&&touchedLatestAt===latest.ts)event.stopPropagation();}}
   onTouchStart={event=>{
    touching.current=true;setHoverPoint(null);const initialTouch=event.touches.item(0);if(initialTouch)inspectCoordinate(event.currentTarget,initialTouch.clientX);
