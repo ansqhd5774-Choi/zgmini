@@ -128,12 +128,13 @@ export async function calculateMarket(root,db,now,{onInputEvidence,onInflation30
    evidence:inputEvidence??{status:'UNPROVEN_NO_READER_OBSERVATION'},
    independentEvidence});}catch{}
  }
- // Independent candidate only: never modify the official score contract.
+ // Publish the validated independent candidate without modifying official R54 scores.
  try{
   const {readSavedCore8Score}=await import('./fund-flow-core8-funding-storage.mjs');
   const candidate=await readSavedCore8Score(store, {asOf:new Date(now).toISOString(),mode:'phase1'});
   const {attachCore8Candidate}=await import('../../lib/market-score/fund-flow-core8-publication.mjs');
-  const projected=attachCore8Candidate(body,candidate,{publicationAllowed:false});
+  const publicationAllowed=Number.isFinite(candidate?.score)&&candidate.score>=0&&candidate.score<=100;
+  const projected=attachCore8Candidate(body,candidate,{publicationAllowed});
   if(projected!==body)body.fundFlowCore8=projected.fundFlowCore8;
   onCore8Evidence?.(candidate);
  }catch{try{onCore8Evidence?.({status:'CALCULATION_FAILED'});}catch{}}
