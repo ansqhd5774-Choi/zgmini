@@ -12,7 +12,7 @@ function useHoverDate({heldDate,suppressHover,numericAxis}:HoverProps){
  const width=useChartWidth();
  const scale=useXAxisScale(0);
  const raw=heldDate??(!suppressHover&&active&&typeof label==='string'?label:null);
- const date=cnnUsMultiDayTooltipDate(raw);
+ const date=cnnUsMultiDayTooltipDate(typeof raw==='string'&&/^\d{8}$/.test(raw)?`${raw.slice(0,4)}-${raw.slice(4,6)}-${raw.slice(6,8)}`:raw);
  const x=heldDate?scale?.(numericAxis?Date.parse(heldDate):heldDate):coordinate?.x;
  const placement=raw&&plot?hoverAxisDatePlacement(x,width,date):null;
  return placement&&plot?{date,placement,y:plot.y+plot.height+5}:null;
