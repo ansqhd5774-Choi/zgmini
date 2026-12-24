@@ -264,11 +264,11 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
   const release=inflationResearchReleaseInfo(item.id?.replace(/^research-/,"")??"",releaseCalendar,easternToday);
    return {...item,nextReleaseDate:release.nextReleaseDate,releaseNotice:release.text,releaseShortNotice:release.shortText,releaseSourceUrl:release.sourceUrl};
  }):[];
- const displayObservations=id==="inflation"?researchRows:id==="employment"?employmentListRows(employmentData?.indicators??[]):core8Rows??observations;
- const creditDisplayRows:Indicator[]=id==="credit"?[...observations,...creditMacroTableRows(creditMacroData)]:displayObservations;
+ const displayObservations=id==="inflation"?researchRows:id==="employment"?employmentListRows(employmentData?.indicators??[]):observations;
+ const creditDisplayRows:Indicator[]=id==="credit"?[...observations,...creditMacroTableRows(creditMacroData)]:core8Rows??displayObservations;
  const researchReady=researchRows.filter(x=>x.status==="READY").length;
- const scored=(core8Rows??storedObservations).filter(item=>item.status==="READY"&&validScore(item.score));
- const ranked=[...scored].sort((a,b)=>(b.score??0)-(a.score??0));
+ const scored=storedObservations.filter(item=>item.status==="READY"&&validScore(item.score));
+ const ranked=[...(core8Rows?core8Rows.filter(item=>item.status==="READY"&&validScore(item.score)):scored)].sort((a,b)=>(b.score??0)-(a.score??0));
  const highCount=Math.min(3,Math.ceil(ranked.length/2)),lowCount=Math.min(3,Math.floor(ranked.length/2));
  const strongest=ranked.slice(0,highCount);
  const weakest=ranked.slice(ranked.length-lowCount).reverse();
