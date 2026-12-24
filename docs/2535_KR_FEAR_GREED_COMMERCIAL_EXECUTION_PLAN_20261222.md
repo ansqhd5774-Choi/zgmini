@@ -382,3 +382,7 @@
 
 ### 2026-12-24 — user-directed UI acceptance change
 - User explicitly waived automated screenshot/resolution inspection (390/1280); visual inspection delegated to user. Existing UI data contract and other CI gates remain mandatory. M8 actual historical replay remains required; synthetic evidence is not live evidence. Cumulative progress remains 80% pending actual replay. No additional Controller probes.
+
+
+### 2026-12-24 — M9 UI implementation acceptance
+- M9 PASS (UI wiring and CI scope; user waived automated viewport inspection), cumulative 85% including M9's 5% while M8 actual-history replay remains pending. Exact implementation HEAD be5eb2ec41da2fbbb0a4cc089c44b6b177a7b434 workflows 4/4 PASS, Node 51494506656 jobs 6/6 PASS; independent API market store regression PASS job 159138201248. No layout/color changes intended. M8 real historical data evidence, M10 merge/install/deploy/readback remain pending.
