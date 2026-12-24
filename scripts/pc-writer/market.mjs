@@ -135,7 +135,16 @@ export async function calculateMarket(root,db,now,{onInputEvidence,onInflation30
   const {attachCore8Candidate}=await import('../../lib/market-score/fund-flow-core8-publication.mjs');
   const publicationAllowed=Number.isFinite(candidate?.score)&&candidate.score>=0&&candidate.score<=100;
   const projected=attachCore8Candidate(body,candidate,{publicationAllowed});
-  if(projected!==body)body.fundFlowCore8=projected.fundFlowCore8;
+  if(projected!==body){
+   body.fundFlowCore8=projected.fundFlowCore8;
+   try{
+    const {reconstructCore8Year}=await import('./fund-flow-core8-history.mjs');
+    const {projectCore8ReferenceHistory}=await import('../../lib/market-score/fund-flow-core8-history-display.mjs');
+    const history=await reconstructCore8Year(store,{asOf:new Date(now).toISOString()});
+    const verified=projectCore8ReferenceHistory(history,body.fundFlowCore8);
+    if(verified)body.fundFlowCore8History=verified;
+   }catch{/* Preserve the verified current candidate if reference history fails. */}
+  }
   onCore8Evidence?.(candidate);
  }catch{try{onCore8Evidence?.({status:'CALCULATION_FAILED'});}catch{}}
  return body;
