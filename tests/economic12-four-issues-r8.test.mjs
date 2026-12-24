@@ -24,7 +24,7 @@ test("economic detail shows all stored indicators, Growth 24/24, and no invented
  assert.ok(panel.includes('const storedObservations:Indicator[]=gapIndicators??((id==="inflation"||id==="employment"||id==="rates"||id==="credit"||id==="growth"||id==="consumption"||id==="earnings"||id==="liquidity"||id==="fundFlows"||id==="breadth"||id==="dollarFx"||id==="commodities")&&score===null?[]:(domain?.indicators??[]))'));
  assert.ok(panel.includes('id==="rates"?verifiedEconomicRateScore(domain,payload?.asOfDate)'));
  assert.ok(panel.includes('id==="inflation"?verifiedEconomicInflationScore(domain,payload?.asOfDate)'));
- assert.ok(panel.includes('const observations=storedObservations;'));
+ assert.ok(panel.includes('const observations=core8Rows??storedObservations;'));
  assert.ok(panel.includes('useStoredIndex<EmploymentR6Display>("/api/employment-r6/observations",null,id==="employment")'),"R6 reads its own published D1 result");
  assert.ok(panel.includes('id==="employment"?employmentListRows(employmentData?.indicators??[]):observations'),"employment fallback preserves 29 approved IDs");
  assert.ok(panel.includes('status:"PENDING"'),"missing employment input remains pending");
