@@ -291,7 +291,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
    <div className="zg-theme-picker-clip">
    <div id="zg-theme-picker-options" className={`zg-theme-picker-panel${pickerOpen?' is-open':''}`} role="region" aria-label="테마 선택" aria-hidden={!pickerOpen} inert={!pickerOpen} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setPickerOpen(false);}}}>
     <div className="zg-theme-picker-options">
-     {series.map(item=><button key={item.id} type="button" aria-pressed={!hidden.has(item.id)} onClick={()=>toggleThemePickerItem(item.id)} title={item.name}><span aria-hidden="true" style={{background:item.color}}/>{item.name}</button>)}
+     {(showDashboardThemeScores?themeLegendSeries:series).map(item=><button key={item.id} type="button" aria-pressed={!hidden.has(item.id)} onClick={()=>toggleThemePickerItem(item.id)} title={item.name}><span aria-hidden="true" style={{background:item.color}}/><span className="zg-theme-picker-name">{item.name}</span>{showDashboardThemeScores&&<SectorLegendScore sector={item} latestRow={rows.findLast(row=>typeof row[item.id]==='number'&&Number.isFinite(row[item.id]))} visibleRows={visibleRows} inspectionStore={inspectionStore}/>}</button>)}
     </div>
    </div>
    </div>
@@ -301,7 +301,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
       const lastObserved=showDashboardThemeScores?rows.findLast(row=>typeof row[item.id]==='number'&&Number.isFinite(row[item.id])):undefined;
       const value=lastObserved?.[item.id];
       const score=typeof value==='number'&&Number.isFinite(value)?String(Math.round(value)):'—';
-      return showDashboardThemeScores?<button key={item.id} type="button" className="zg-theme-selected-label has-score" title={lastObserved?`${item.name} · ${lastObserved.date} 관측`:item.name} aria-label={`${item.name} · ${score==='—'?'점수 결측':`${score}점`}`} aria-pressed={!hidden.has(item.id)} onClick={()=>toggleThemePickerItem(item.id)} style={{borderBottomColor:item.color}}><span className="zg-theme-legend-name">{item.shortName??item.name}</span><span className="zg-theme-legend-color" style={{backgroundColor:item.color}} aria-hidden="true"/><strong className="zg-theme-legend-score" data-score-band={scoreBand(typeof value==='number'?value:undefined)} aria-label={score==='—'?'점수 결측':`${score}점`}>{score}</strong></button>:<span key={item.id} className="zg-theme-selected-label" title={item.name} style={{borderBottomColor:item.color}}>{item.shortName??item.name}</span>;
+      return showDashboardThemeScores?<button key={item.id} type="button" className="zg-theme-selected-label has-score" title={lastObserved?`${item.name} · ${lastObserved.date} 관측`:item.name} aria-label={`${item.name} · ${score==='—'?'점수 결측':`${score}점`}`} aria-pressed={!hidden.has(item.id)} onClick={()=>toggleThemePickerItem(item.id)} style={{borderBottomColor:item.color}}><span className="zg-theme-legend-name">{item.shortName??item.name}</span><span className="zg-theme-legend-color" style={{backgroundColor:item.color}} aria-hidden="true"/><SectorLegendScore sector={item} latestRow={lastObserved} visibleRows={visibleRows} inspectionStore={inspectionStore}/></button>:<span key={item.id} className="zg-theme-selected-label" title={item.name} style={{borderBottomColor:item.color}}>{item.shortName??item.name}</span>;
      })}
      {!showDashboardThemeScores&&!shownSeries.length&&<span className="zg-theme-picker-empty">표시 가능한 테마 없음</span>}
     </div>
