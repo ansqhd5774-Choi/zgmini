@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spliceOfrTenors,restoreSecRatioMetadata,SEC_CORE8_APPROVED_WEIGHTS} from '../scripts/pc-writer/fund-flow-core8-funding-storage.mjs';
-import {assertCore8Url} from '../scripts/pc-writer/fund-flow-core8-provider.mjs';
+import {assertCore8Url,collectCore8Funding,OFR_SPLIT_IDS} from '../scripts/pc-writer/fund-flow-core8-provider.mjs';
 test('OFR splice retains old dates and joins only matching replacement observations',()=>{
  const row=(observationDate,value)=>({observationDate,value});
  assert.deepEqual(spliceOfrTenors([row('2025-08-13',10)],[row('2025-08-15',4),row('2025-08-18',7)],[row('2025-08-15',6)]),[row('2025-08-13',10),row('2025-08-15',10)]);
@@ -31,4 +31,17 @@ test('owner-approved SEC blends average both component percentiles without impli
   assert.equal(approved[id].derived_score,approved[id].component_scores.reduce((a,b)=>a+b,0)/2);
   assert.equal(unapproved[id].derived_score,null);
  }
+});
+
+test('recent funding batch skips only when both replacement series are populated',async()=>{
+ const now=Date.parse('2026-12-24T04:00:00Z');
+ const row=[{observationDate:'2026-12-22',value:1}];
+ for(const series of [{},{[OFR_SPLIT_IDS[0]]:row},{[OFR_SPLIT_IDS[0]]:row,[OFR_SPLIT_IDS[1]]:[]},{[OFR_SPLIT_IDS[0]]:[],[OFR_SPLIT_IDS[1]]:row}]){
+  let calls=0;
+  const store={readInput:async()=>({storedAt:now-1000,body:{series}}),writeInput:async()=>assert.fail('failed fetch must not write')};
+  await assert.rejects(collectCore8Funding({store,now,quotaFetch:async()=>{calls++;return {ok:false,status:503};}}),/CORE8_PROVIDER_HTTP_503/);
+  assert.equal(calls,1);
+ }
+ const store={readInput:async()=>({storedAt:now-1000,body:{series:Object.fromEntries(OFR_SPLIT_IDS.map(id=>[id,row]))}})};
+ assert.deepEqual(await collectCore8Funding({store,now,quotaFetch:async()=>assert.fail('complete recent batch must skip')}),{status:'SKIPPED_RECENT_BATCH'});
 });
