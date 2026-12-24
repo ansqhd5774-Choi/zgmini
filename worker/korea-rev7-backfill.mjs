@@ -3,7 +3,7 @@ import {calculateRev7,REV7_VERSION} from './korea-rev7-engine.mjs';
 
 export const REV7_BACKFILL_POLICY=Object.freeze({
   anchor:'20260915',
-  targetHistoryDates:1030,
+  targetHistoryDates:955,
   maxAdditionalDatesPerRun:2,
   maxCalendarCandidates:16,
   researchOnly:true,

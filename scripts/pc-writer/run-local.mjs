@@ -271,8 +271,8 @@ try{
  await attemptOutput(report,'korea-calculation',async()=>{
  const koreaStore=new Rev7FscStore(core,{leaseMs:600000});
  const progress=await koreaStore.getBackfillProgress();
- if(report.koreaBacktest?.status==='HISTORY_NOT_READY'&&progress.status!=='ERROR'&&!progress.lastFailureCode&&Number.isSafeInteger(progress.successfulTradingDates)&&progress.successfulTradingDates>=0&&progress.successfulTradingDates<1030&&report.koreaBacktest.storedTradingDates===progress.successfulTradingDates&&report.koreaBacktest.invalidDates===0&&report.koreaBacktest.duplicateDates===0){
-  report.korea={status:'HISTORY_NOT_READY',storedTradingDates:progress.successfulTradingDates,requiredTradingDates:1030};
+ if(report.koreaBacktest?.status==='HISTORY_NOT_READY'&&progress.status!=='ERROR'&&!progress.lastFailureCode&&Number.isSafeInteger(progress.successfulTradingDates)&&progress.successfulTradingDates>=0&&progress.successfulTradingDates<755&&report.koreaBacktest.storedTradingDates===progress.successfulTradingDates&&report.koreaBacktest.invalidDates===0&&report.koreaBacktest.duplicateDates===0){
+  report.korea={status:'HISTORY_NOT_READY',storedTradingDates:progress.successfulTradingDates,requiredTradingDates:755};
   return;
  }
  const latest=await koreaStore.getLatestCompleteDate();

@@ -40,8 +40,8 @@ test('historical replay rejects duplicate dates and isolates missing KOSDAQ PCR'
 const stored=data=>({dates:async()=>data.map(x=>x.series.date),getDate:async date=>data.find(x=>x.series.date===date)});
 test('stored replay returns bounded counts without exposing raw rows',async()=>{
  const result=await replayStoredRev7Markets(stored(fixtures()));
- assert.equal(result.status,'PASS');assert.equal(result.storedTradingDates,1030);assert.equal(result.prefixChecks,4);
- assert.ok(result.markets.KOSDAQ.ready>=270);assert.equal(result.markets.KOSPI.invalid,0);
+ assert.equal(result.status,'PASS');assert.equal(result.storedTradingDates,955);assert.equal(result.prefixChecks,6);
+ assert.ok(result.markets.KOSDAQ.ready>=201);assert.equal(result.markets.KOSPI.invalid,0);
  assert.equal(JSON.stringify(result).includes('securityId'),false);
 });
 test('stored replay rejects duplicates, missing latest PCR and insufficient history',async()=>{

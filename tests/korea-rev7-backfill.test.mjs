@@ -111,12 +111,12 @@ test('multi-date chunk commits only completed dates within shared request budget
  assert.equal(result.status,'LIMIT_REACHED');assert.equal(store.data.size,2);assert.equal(result.providerRequests,5);assert.equal(store.snapshots,0);
 });
 
-test('1030-date bounded reconstruction resumes without duplicates or weekday gaps',async()=>{
+test('955-date bounded reconstruction resumes without duplicates or weekday gaps',async()=>{
  const store=new Store(),seen=new Set();let total=0;
- for(let i=0;i<300&&store.progress.successfulTradingDates<1030;i++){
+ for(let i=0;i<300&&store.progress.successfulTradingDates<955;i++){
  const result=await runRev7Backfill({store,anchor:'20261222',hourlyCollector:true,targetAdditionalDates:16,maxRequests:40,deferCalculation:true,fetchImpl:async()=>new Response('{}'),fetchDate:async(d,{fetchImpl:fetch})=>{await fetch('https://example.test');await fetch('https://example.test');assert.equal(seen.has(d),false);seen.add(d);return {...success(d),fscRequestCount:2,bokRequestCount:0};}});
  assert.notEqual(result.status,'ERROR');assert.ok(result.providerRequests<=40);total+=result.providerRequests;
  }
- assert.equal(store.progress.successfulTradingDates,1030);assert.equal(seen.size,1030);assert.equal(total,2060);assert.equal(store.progress.status,'COMPLETE');assert.equal(store.snapshots,0);
+ assert.equal(store.progress.successfulTradingDates,955);assert.equal(seen.size,955);assert.equal(total,1910);assert.equal(store.progress.status,'COMPLETE');assert.equal(store.snapshots,0);
  const dates=[...seen];for(let i=1;i<dates.length;i++){let d=previousRev7Candidate(dates[i-1]);while([0,6].includes(new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T00:00:00Z').getUTCDay()))d=previousRev7Candidate(d);assert.equal(dates[i],d);}
 });
