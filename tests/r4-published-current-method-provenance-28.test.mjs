@@ -86,7 +86,7 @@ test('R4 #28 mapping and identity checks never mutate source points or current p
  assert.deepEqual(current,identity);
 });
 
-test('R4 #28 desktop hover and mobile touch tooltips show date and score only',()=>{
+test('R4 #28 desktop hover uses axis date and mobile touch retains date and score',()=>{
  const chart=readFileSync(new URL('../components/dashboard-summary-chart.tsx',import.meta.url),'utf8');
  assert.match(chart,/splitCompositeChartProvenance\(data\)/,'source provenance classification stays in the data');
  assert.match(chart,/<Area type="linear" dataKey="value"[^>]*connectNulls=\{true\}/);
@@ -94,11 +94,8 @@ test('R4 #28 desktop hover and mobile touch tooltips show date and score only',(
  const dateHelper=chart.split('function summaryTooltipDate(')[1].split('function sampleSummaryPoints')[0];
  assert.match(dateHelper,/timeZone:'Asia\/Seoul',year:'numeric',month:'2-digit',day:'2-digit'/);
  assert.doesNotMatch(dateHelper,/hour:|minute:|계산 시각|modelVersion/);
- const desktop=chart.split('{hoverPoint&&<div className="cnn-history-tooltip"')[1]?.split('</div>}')[0];
- assert.ok(desktop,'desktop hover tooltip exists');
- assert.match(desktop,/<span>\{summaryTooltipDate\(hoverPoint\)\}<\/span>/);
- assert.match(desktop,/<strong[^>]*>\{hoverPoint.value.toFixed\(1\)\}/);
- assert.equal((desktop.match(/<span>/g)??[]).length,1,'one date span on desktop');
+ assert.match(chart,/<MarketHoverAxisDate heldDate=/);
+ assert.ok(!chart.includes('{hoverPoint&&<div'));
  const mobile=chart.split('data-testid="w06-touch-tooltip"')[1]?.split('</div>}')[0];
  assert.ok(mobile,'mobile touch tooltip exists');
  assert.match(mobile,/<span>\{summaryTooltipDate\(latest\)\}<\/span>/);
