@@ -1246,12 +1246,10 @@
 
 /* US selector stays inside the same plot insets as the Korean selector. */
 @media(min-width:960px){
-.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot{align-self:stretch;width:auto;min-width:0;max-width:100%;margin-inline:28px 14px}
-.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]{display:grid;grid-template-columns:repeat(3,max-content);justify-content:space-between;width:100%;min-width:0;box-sizing:border-box;gap:6px}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot{align-self:stretch;width:auto;min-width:0;max-width:100%;margin-inline:0 14px}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));justify-content:center;width:100%;min-width:0;box-sizing:border-box;gap:6px}
 .zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]>span[aria-hidden="true"]{display:none}
-.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [data-us-market]{min-width:0;justify-content:center;gap:2px}
-.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [data-us-market="nasdaq"]{justify-self:start}
-.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [data-us-market="russell"]{justify-self:end}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [data-us-market]{min-width:0;justify-content:center;justify-self:center;gap:2px}
 }
 
 @media(min-width:960px){
