@@ -374,3 +374,7 @@
 ### 2026-12-24 — M6 revalidation
 - M6 PASS, cumulative 70%. Exact implementation HEAD `e810545c2792e734accc93064c5399bdc55e54a3`, workflows 4/4 PASS, Node 51433983579 jobs 6/6 PASS. Seven equal weights and RV20 numerical reference PASS in job 158933916663. No formula changes.
 - M7 verification resumed; SQLite/public projection round trip PASS in job 158933916583. Operational API readback remains M10; no additional M7 credit yet.
+
+
+### 2026-12-24 — M7 revalidation
+- M7 PASS (implementation scope), cumulative 80%. Implementation HEAD e810545c2792e734accc93064c5399bdc55e54a3 CI 4/4 PASS. Projection and API tests PASS in job 158933916578; SQLite round trip PASS in 158933916583. M8 synthetic stress/recovery and duplicate/missing PCR tests PASS; actual historical replay and Chromium 390/1280 remain unverified. Ledger-only HEAD 7e7105e CI was in progress at inspection. No operational writes or deployment.
