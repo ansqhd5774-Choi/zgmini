@@ -360,6 +360,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
   chart={<>{!detail && <div className="kr-desktop-market-selector">{true&&<div className="kr-desktop-market-row" role="group" aria-label="한국 시장 비교 선택">{marketOptions.map(m=><button key={m.id} type="button" data-kr-market={m.id} disabled={markets[m.key]?.status!=='READY'} aria-pressed={selectedMarkets.includes(m.id)&&markets[m.key]?.status==='READY'} onClick={()=>setSelectedMarkets(prev=>prev.includes(m.id)?prev.filter(id=>id!==m.id):[...prev,m.id])}><span aria-hidden="true" style={{background:m.color}}/><span>{m.label}</span><span>{markets[m.key]?.status==='READY'?markets[m.key]?.score?.toFixed(1)??'—':'—'}</span><i className="fg-desktop-toggle" aria-hidden="true"/></button>)}</div>}</div>}<MarketFearGreedChart
    showExtrema
    onInspectPoint={detail?undefined:inspectionStore.publish}
+   axisDateOnly={!detail}
    color={fearGreedStateColor(loading?'확인 중':valid?(c!.stageLabel??'확인 불가'):'확인 불가')}
    data={chartHistory}
    comparisonLines={comparisonLines}
