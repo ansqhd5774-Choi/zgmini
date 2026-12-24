@@ -364,3 +364,8 @@
 ### 2026-12-24 — M5 implementation revalidation
 - M5 PASS (implementation scope), cumulative 60%. Exact HEAD `a6f94a18d58b9c7340f4738636bab79840d3649f`: workflows 4/4 PASS, Node 51430493974 jobs 6/6 PASS. Hourly reservation test job 158921998827 PASS; 1030-date bounded reconstruction simulation job 158921998740 PASS.
 - Existing SQLite private kind reused; no schema change. Actual provider holiday coverage, authenticated reconstruction, operating SQLite readback and deployment remain M10 acceptance gates. M6 formula/API verification resumed; no new M6 credit.
+
+
+### 2026-12-24 — M6 formula acceptance
+- M6 PASS, cumulative 70% (M0–M6). Exact HEAD `e810545c2792e734accc93064c5399bdc55e54a3`, workflows 4/4 PASS, Node run 51433983579. Seven equal weights, RV20 sample annualization, independent market scores, missing derivative isolation and SQLite/public projection round trip all passed in CI fixtures.
+- M7 API contract verification next; no additional M7 progress credited by this entry. Operational readback remains pending; no production publication or schema mutation.
