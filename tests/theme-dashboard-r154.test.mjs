@@ -61,7 +61,7 @@ test('R154 chart passes published API dataset, not the old 30-theme placeholder'
  assert.doesNotMatch(page,/<SectorSentimentChart title="테마별 공포·탐욕" draggable series=/);
  assert.match(wrapper,/useStoredIndex<ThemeStoredPayload>\('\/api\/theme-fear-greed'\)/);
  assert.match(wrapper,/themeEtfDashboardSeries\(error\?null:payload\)/);
- assert.match(wrapper,/<SectorSentimentChart title="테마별 공포·탐욕" draggable themePicker dashboardThemeScores series=\{series\} data=\{data\} provisionalBySeries=\{provisionalBySeries\} showProvisionalNotice=\{false\}\/>/);
+ assert.match(wrapper,/<SectorSentimentChart title="테마별 공포·탐욕" draggable themePicker dashboardThemeScores inspectionStore=\{inspectionStore\} series=\{series\} data=\{data\} provisionalBySeries=\{provisionalBySeries\} showProvisionalNotice=\{false\}\/>/);
  assert.doesNotMatch(wrapper,/\bfetch\s*\(/);
 });
 test('only the dashboard theme legend shows rounded live scores with tighter horizontal spacing',()=>{
@@ -74,7 +74,7 @@ test('only the dashboard theme legend shows rounded live scores with tighter hor
  assert.match(shared,/title=\{lastObserved\?`\$\{item\.name\} · \$\{lastObserved\.date\} 관측`:item\.name\}/);
  assert.match(shared,/className="zg-theme-legend-name"/);
  assert.match(shared,/className="zg-theme-legend-color" style=\{\{backgroundColor:item\.color\}\}/);
- assert.match(shared,/className="zg-theme-legend-score"[^>]*aria-label=/);
+ assert.match(shared,/<SectorLegendScore sector=\{item\} latestRow=\{lastObserved\}/);
  assert.match(shared,/themeLegendSeries\.map\(item=>\{/);
  assert.match(shared,/return showDashboardThemeScores\?<button key=\{item\.id\} type="button" className="zg-theme-selected-label has-score"/);
  assert.match(shared,/aria-pressed=\{!hidden\.has\(item\.id\)\} onClick=\{\(\)=>toggleThemePickerItem\(item\.id\)\}/);
@@ -99,7 +99,7 @@ test('dashboard-only theme legend uses left-to-right descending displayed scores
  assert.match(shared,/\.sort\(\(a,b\)=>b\.score-a\.score\|\|a\.index-b\.index\):\[\];/);
  assert.match(shared,/const themeLegendSeries=showDashboardThemeScores\?rankedThemeEntries\.map\(\(\{item\}\)=>item\):shownSeries;/);
  assert.match(shared,/\{themeLegendSeries\.map\(item=>\{/);
- assert.match(shared,/\{series\.map\(item=><button key=\{item\.id\}/);
+ assert.match(shared,/\{\(showDashboardThemeScores\?themeLegendSeries:series\)\.map\(item=><button key=\{item\.id\}/);
  const sampled=[{item:'방산',index:0,score:46},{item:'AI·반도체',index:1,score:26},{item:'바이오·신약',index:2,score:23},{item:'원전·SMR',index:3,score:26}];
  assert.deepEqual(sampled.sort((a,b)=>b.score-a.score||a.index-b.index).map(({item})=>item),['방산','AI·반도체','원전·SMR','바이오·신약']);
 });
@@ -142,7 +142,7 @@ test('R156 picker applies selections immediately without a chart-view button',()
  assert.doesNotMatch(shared,/draftHidden|applyThemePicker|zg-theme-picker-apply|차트 보기/);
  assert.doesNotMatch(css,/zg-theme-picker-apply/);
  assert.match(css,/\.zg-theme-picker-options\{display:grid;flex:1;/);
- assert.match(shared,/series\.map\(item=><button key=\{item.id\}/);
+ assert.match(shared,/\(showDashboardThemeScores\?themeLegendSeries:series\)\.map\(item=><button key=\{item.id\}/);
  assert.match(css,/\.zg-theme-picker-panel\{position:absolute/);
  assert.match(css,/overflow-y:auto/);
 });
