@@ -165,3 +165,18 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
     throw error;
   }
 }
+
+/** Explicit recovery operation; caller supplies the existing store and credentials. */
+export async function repairRev7BokHistory(store,{bokKey,fetchImpl=globalThis.fetch,policy=REV7_PROVIDER_POLICY}={}){
+ if(!await store.acquireLease())throw Error('LEASE_BUSY');
+ try{
+  const dates=[];
+  for(const date of await store.dates()){const s=await store.getDate(date);if(s.status==='SUCCESS'&&![s.series.aaMinus3Y,s.series.bbbMinus3Y,s.series.junkSpread].every(Number.isFinite))dates.push(date);}
+  if(!dates.length)return {repaired:0};
+  const options={key:bokKey,fetchImpl,policy};
+  const aa=await fetchRev7BokHistory('010300000',dates[0],dates.at(-1),options);
+  await store.renewLease();
+  const bbb=await fetchRev7BokHistory('010320000',dates[0],dates.at(-1),options);
+  return await store.repairBokRates(aa,bbb);
+ }finally{await store.releaseLease();}
+}
