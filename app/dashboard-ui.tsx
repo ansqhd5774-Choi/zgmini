@@ -463,7 +463,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
             data-direction={directionDelta===null?'unknown':directionDelta>0?'up':directionDelta<0?'down':'flat'}
             aria-label={v9Breadth?(v9Movement===null?'직전 유효 V9 관측 비교 불가':`직전 유효 V9 관측 대비 ${v9Movement>=0?'+':''}${v9Movement.toFixed(1)}점 · 관측 ${domain?.observationDate??'미확인'}`):publishedDelta!==null?`직전 공개 점수 대비 ${publishedDelta>0?'+':''}${publishedDelta.toFixed(1)}점`:breadthDelta?`${comparison} ${breadthDelta.previousDate} 대비 ${breadthDelta.delta>=0?'+':''}${breadthDelta.delta.toFixed(1)}점`:'직전 관측 대비 확인 불가'}
             title={v9Breadth?'직전 유효 V9 관측 점수 대비':publishedDelta!==null?'직전 공개 점수 대비 · 변동 후 24시간 표시':breadthDelta?`${breadthDelta.previousDate} 대비`:'검증된 직전 관측 비교 점수 없음'}
-           >{directionDelta===null?'—':directionDelta>0?'▲':directionDelta<0?'▼':'-'}</span>
+           >{directionDelta===null?'—':directionDelta>0?'\u25B2':directionDelta<0?'\u25BC':'-'}</span>
           <div className="zg-r55-card-compact-scale"><ScoreScale score={displayScore} label={`${m.label} ${lastAccepted?'마지막 정상 저장 ':''}점수`} color={displayScore===null?'#64748b':scoreColor(displayScore)}/></div>
          </div>
          <div className="zg-r55-card-visual" title={reconstructed?'과거 재계산 · 당시 발표값 기준(PIT) 아님':undefined}>
