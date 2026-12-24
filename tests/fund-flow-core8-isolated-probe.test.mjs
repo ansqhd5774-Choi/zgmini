@@ -18,7 +18,8 @@ test('isolated funding probe collects six fixtures and verifies reopened SQLite'
  assert.equal(r.status,'PASS');assert.equal(r.operationalWrites,0);assert.equal(r.publicationAllowed,false);
  assert.equal(r.result.sqliteReopened,true);assert.equal(f.calls.length,6);
  assert.match(r.result.batchSha256,/^[a-f0-9]{64}$/);
- assert.deepEqual(Object.values(r.result.series).map(x=>x.count),[1,1,2,1]);
+ assert.deepEqual(Object.values(r.result.series).map(x=>x.count),[1,1,2,1,1,1]);
+ for(const id of ['REPO-DVP_OV_B27-P','REPO-DVP_OV_B830-P'])assert.deepEqual(r.result.splitCoverage[id],{count:1,first:d,last:d,missingPeerDates:[]});
 });
 test('isolated funding probe fails closed on provider error',async()=>{
  const f=fixture(2);await assert.rejects(probeCore8Funding({now,fetchImpl:f.fetchImpl}),/CORE8_PROVIDER_HTTP_503/);
@@ -54,6 +55,9 @@ test('optional saved reader runs all stress windows before cleanup without write
  }});
  assert.equal(JSON.stringify(original),before);
  assert.deepEqual([...keys].sort(),['fundFlowCore8','fundFlowCore8SecUsd','fundFlowCore8Tic','fundFlows','macro'].sort());
+ assert.equal(r.result.coreBacktest.publicationAllowed,false);
+ assert.deepEqual(r.result.coreBacktest.windows.map(w=>[w.id,w.evaluations.length]),r.result.backtest.windows.map(w=>[w.id,w.evaluations.length]));
+ for(const w of r.result.coreBacktest.windows)for(const e of w.evaluations)for(const row of Object.values(e.rows))if(row.data_status==='MISSING')assert.equal(row.weight_effective,0);
  const b=r.result.backtest;
  assert.equal(b.publicationAllowed,false);
  assert.equal(b.fullCore8BacktestComplete,false);
