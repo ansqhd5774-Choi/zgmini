@@ -101,7 +101,7 @@ test('R4 #28 desktop hover uses axis date and mobile touch retains date and scor
  assert.match(mobile,/<span>\{summaryTooltipDate\(latest\)\}<\/span>/);
  assert.match(mobile,/<strong[^>]*>\{latest.value.toFixed\(1\)\}<\/strong>/);
  assert.equal((mobile.match(/<span>/g)??[]).length,1,'one date span on mobile');
- for(const text of [desktop,mobile]){
+ for(const text of [dateHelper,mobile]){
   assert.doesNotMatch(text,/\(계산 시각\)|계산시각|당시 방법론|현재 게시 계산점|modelVersion|hour:|minute:/);
  }
  assert.match(chart,/singlePointLabel=.*summaryTooltipDate\(latest\)/,'single-point fallback also has no time');
