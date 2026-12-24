@@ -1,4 +1,5 @@
 "use client";
+import {beginChartPointer,chartPointerMayLeave,endChartPointer} from '../lib/chart-pointer-capture.mjs';
 
 import {useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent} from 'react';
 import styles from './market-breadth-strip.module.css';
@@ -112,6 +113,7 @@ export function MarketBreadthHistoryChart({history, period}: {history: BreadthCh
     if (!record) return;
     setPointer(bounds.left + scaleX(record.date) / 600 * bounds.width, bounds.top + scaleY(net(record)) / 160 * bounds.height);
   };
+  const heldPointer=useRef<number|null>(null);
   const selectAtPointer = (event: ReactPointerEvent<SVGSVGElement>) => {
     setPointer(event.clientX, event.clientY);
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -146,11 +148,14 @@ export function MarketBreadthHistoryChart({history, period}: {history: BreadthCh
     <div className={styles.historyPlot}>
       <div className={styles.historyPercentAxis} aria-hidden="true"><span>+{bound}</span><span>0%p</span><span>−{bound}</span></div>
       <div className={styles.historySvgWrap} ref={plotRef}>
-      <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" tabIndex={0}
+      <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" tabIndex={0} style={{touchAction:"none"}}
         aria-label={`MarketParquet R2 일별 상승·하락 우세도 ${periodLabel} 확정 비율 이력과 5거래일 후행 단순이동평균. 0%p 위는 상승 우세, 아래는 하락 우세입니다. 마우스·터치 또는 키보드 좌우 방향키로 거래일별 비율을 확인할 수 있습니다.`}
         aria-describedby={selected !== null ? tooltipId : undefined}
-        onPointerEnter={selectAtPointer} onPointerMove={selectAtPointer} onPointerDown={selectAtPointer}
-        onPointerLeave={event => {if (event.pointerType !== 'touch') {lastPointerRef.current = null; setSelected(null);}}}
+        onPointerEnter={selectAtPointer} onPointerMove={selectAtPointer} onPointerDown={event=>{if(beginChartPointer(heldPointer,event))selectAtPointer(event);}}
+          onPointerUp={event=>{if(endChartPointer(heldPointer,event)){lastPointerRef.current=null;setSelected(null);}}}
+          onPointerCancel={event=>{if(endChartPointer(heldPointer,event)){lastPointerRef.current=null;setSelected(null);}}}
+          onLostPointerCapture={event=>{if(endChartPointer(heldPointer,event)){lastPointerRef.current=null;setSelected(null);}}}
+        onPointerLeave={() => {if (chartPointerMayLeave(heldPointer)) {lastPointerRef.current = null; setSelected(null);}}}
         onFocus={event => {const index = Math.min(selected ?? records.length - 1, records.length - 1); setSelected(index); setKeyboardPointer(event.currentTarget, index);}}
         onBlur={() => {lastPointerRef.current = null; setSelected(null);}}
         onKeyDown={selectAtKeyboard}>
