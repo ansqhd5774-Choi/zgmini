@@ -2,6 +2,7 @@
 import {type ChartInspectionHandler} from './chart-inspection-observer';
 import {memo,useId,useState,useRef} from 'react';
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
+import {MarketHoverAxisDate,MarketHoverAxisTick} from './market-hover-axis-date';
 import ChartExtremumPoint from './chart-extremum-point';
 import {regimeChartRows} from '../lib/market-score/market-regime-chart-2525.mjs';
 import {chartExtrema} from '../lib/chart-extrema.mjs';
@@ -153,7 +154,7 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
   <ResponsiveContainer width="100%" height="100%" initialDimension={{width:1,height:1}}>
    <AreaChart data={chartRows} accessibilityLayer={false} tabIndex={-1} margin={mobileAxisRight?{top:8,right:2,left:4,bottom:0}:{top:8,right:18,left:0,bottom:0}}>
     <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".6"/><stop offset="100%" stopColor={color} stopOpacity="0"/></linearGradient></defs>
-    <XAxis dataKey="ts" type="number" domain={[scaled.start,scaled.end]} ticks={axis.ticks} interval={mobileAxisRight?'preserveStartEnd':0} minTickGap={5} tickMargin={mobileAxisRight?2:5} tickFormatter={value=>axis.labels.get(Number(value))??''} tick={mobileAxisRight?({x,y,payload,index})=><text x={x} y={y} dy="0.71em" textAnchor={index===0?'start':'middle'} fill='var(--zg-text-meta,#a8bcd0)' fontSize={9}>{axis.labels.get(Number(payload.value))??''}</text>:{fill:'var(--zg-text-meta,#a8bcd0)',fontSize:9}} axisLine={false} tickLine={false} height={mobileAxisRight?16:21}/>
+    <XAxis dataKey="ts" type="number" domain={[scaled.start,scaled.end]} ticks={axis.ticks} interval={mobileAxisRight?'preserveStartEnd':0} minTickGap={5} tickMargin={mobileAxisRight?2:5} tickFormatter={value=>axis.labels.get(Number(value))??''} tick={<MarketHoverAxisTick heldDate={hoverPoint?.label.slice(0,10)??null} numericAxis formatTick={value=>axis.labels.get(Number(value))??''}/>} axisLine={false} tickLine={false} height={mobileAxisRight?16:21}/>
     <YAxis orientation={mobileAxisRight?"right":"left"} domain={[0,100]} ticks={[0,25,50,75,100]} tick={{fill:'#a9bfd1',fontSize:9}} axisLine={false} tickLine={false} width={mobileAxisRight?22:28}/>
     <Area type="linear" dataKey="regimeBand" name="Q1–Q3" stroke="none" fill="#94a3b8" fillOpacity={.18} dot={false} connectNulls={false} isAnimationActive={false}/>
     <Area type="linear" dataKey="leading" name="선행" stroke="#38bdf8" fill="none" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/>
@@ -164,6 +165,7 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
      cursor={{stroke:'var(--zg-chart-crosshair,#aab2bc)',strokeDasharray:'3 4'}}
      content={()=>null}
     />
+    <MarketHoverAxisDate heldDate={hoverPoint?.label.slice(0,10)??null} numericAxis/>
     {/* Draw one continuous visual path through saved, time-ordered points.
         The individual reconstructed/calculated provenance remains on each point
         as source metadata; connecting known points does not assert equal model versions
@@ -173,7 +175,6 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
     {latest&&<ReferenceDot x={latest.ts} y={latest.value} r={8} fill="transparent" stroke="transparent" strokeWidth={0}/>}
    </AreaChart>
   </ResponsiveContainer>
-  {hoverPoint&&<div className="cnn-history-tooltip" data-inspection-date={hoverPoint.label} style={{position:'absolute',top:0,right:4,zIndex:5,pointerEvents:'none'}}><span>{summaryTooltipDate(hoverPoint)}</span><strong style={{color:scoreColor(hoverPoint.value)}}>{hoverPoint.value.toFixed(1)}</strong></div>}
   {latest&&touchedLatestAt===latest.ts&&<div data-testid="w06-touch-tooltip" role="status" aria-live="polite" className="cnn-history-tooltip" style={{position:'absolute',top:mobileAxisRight?12:0,right:mobileAxisRight?26:4,zIndex:5,pointerEvents:'none',boxSizing:'border-box',minWidth:0,width:'max-content',whiteSpace:'normal',overflowWrap:'anywhere',maxWidth:mobileAxisRight?'calc(100% - 30px)':'calc(100% - 8px)'}}>
    <span>{summaryTooltipDate(latest)}</span>
    <strong style={{color:scoreColor(latest.value)}}>{latest.value.toFixed(1)}</strong>
