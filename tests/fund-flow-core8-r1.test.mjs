@@ -113,3 +113,16 @@ test('candidate uses deterministic date range for both NY Fed endpoints',async()
  assert.deepEqual(ny.map(u=>u.pathname),['/api/rates/secured/sofr/search.json','/api/rp/results/search.json']);
  for(const u of ny){assert.equal(u.searchParams.get('startDate'),'2026-12-01');assert.equal(u.searchParams.get('endDate'),'2026-12-22');}
 });
+
+ test('owner-approved Core8 weights and stale renormalization',async()=>{
+ const {IDS,WEIGHTS}=await import('../lib/market-score/fund-flow-core8-r1.mjs');
+ assert.deepEqual(WEIGHTS.core,[25,7,8,20,5,10,5,20]);
+ const inputs=Object.fromEntries(IDS.map((id,i)=>[id,{derived_score:10*(i+1),frequency:'monthly',observation_date:'2026-12-01'}]));
+ const result=buildCore8(inputs,{asOf:'2026-12-24',mode:'core'});
+ assert.deepEqual(IDS.map(id=>result.rows[id].weight_effective),WEIGHTS.core.map(w=>w/100));
+ assert.ok(Math.abs(result.score-44.8)<1e-9);
+ inputs[IDS[3]].observation_date='2026-06-01';
+ const stale=buildCore8(inputs,{asOf:'2026-12-24',mode:'core'});
+ assert.equal(stale.rows[IDS[3]].weight_effective,0);
+ assert.ok(Math.abs(stale.rows[IDS[0]].weight_effective-25/80)<1e-9);
+ });
