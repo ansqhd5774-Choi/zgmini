@@ -43,6 +43,7 @@ export function MarketBreadthHistoryChart({history, period}: {history: BreadthCh
   const plotRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const lastPointerRef = useRef<{clientX: number; clientY: number} | null>(null);
+  const heldPointer=useRef<number|null>(null);
   const days = period === '1D' ? 1 : getMarketPeriodDays(period);
   const periodLabel = period === '1D' ? '1일' : getMarketPeriodConfig(period).label;
   const maxTime = dateMs(history.lastDate);
@@ -113,7 +114,6 @@ export function MarketBreadthHistoryChart({history, period}: {history: BreadthCh
     if (!record) return;
     setPointer(bounds.left + scaleX(record.date) / 600 * bounds.width, bounds.top + scaleY(net(record)) / 160 * bounds.height);
   };
-  const heldPointer=useRef<number|null>(null);
   const selectAtPointer = (event: ReactPointerEvent<SVGSVGElement>) => {
     setPointer(event.clientX, event.clientY);
     const bounds = event.currentTarget.getBoundingClientRect();
