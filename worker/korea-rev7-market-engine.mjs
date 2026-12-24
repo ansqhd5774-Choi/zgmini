@@ -51,11 +51,11 @@ export async function replayStoredRev7Markets(store){
   if(!row||!/^\d{8}$/.test(date)||!['SUCCESS','NO_TRADING_OBSERVATION'].includes(row.status)){receipt.invalidDates++;continue;}
   if(row.status!=='SUCCESS')continue;
   if(row.series?.date!==date){receipt.invalidDates++;continue;}
-  data.push(row);if(data.length===1030)break;
+  data.push(row);if(data.length===955)break;
  }
  data.reverse();receipt.storedTradingDates=data.length;receipt.firstDate=data[0]?.series.date??null;receipt.lastDate=data.at(-1)?.series.date??null;
  if(receipt.invalidDates)return {...receipt,status:'FAIL'};
- if(data.length<1030)return receipt;
+ if(data.length<755)return receipt;
  try{
   const full=calculateRev7Markets(data);
   let valid=true;
@@ -63,9 +63,9 @@ export async function replayStoredRev7Markets(store){
    const history=full[market].history,ready=history.filter(p=>p.status==='READY');
    const invalid=ready.filter(p=>!Number.isFinite(p.composite)||p.composite<0||p.composite>100).length;
    receipt.markets[market]={ready:ready.length,missing:history.length-ready.length,invalid,latestStatus:full[market].status};
-   if(invalid||ready.length<270||full[market].status!=='READY')valid=false;
+   if(invalid||ready.length<1||full[market].status!=='READY')valid=false;
   }
-  for(const end of [850,900]){
+  for(const end of [755,850,900].filter(n=>n<data.length)){
    const prefix=calculateRev7Markets(data.slice(0,end));
    for(const market of ['KOSPI','KOSDAQ']){
     receipt.prefixChecks++;

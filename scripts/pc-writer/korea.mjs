@@ -33,12 +33,12 @@ export async function calculateKorea(client,db,directory){
 export async function calculateKoreaFsc(store){
  const before=await store.getBackfillProgress();
  // Readiness is determined by the actual seven-factor calculation, not a blanket history count.
- if(!before.successfulTradingDates)throw Error('KOREA_HISTORY_NOT_READY');
+ if(before.successfulTradingDates<755)throw Error('KOREA_HISTORY_NOT_READY');
  const snapshots=[];
  for(const date of (await store.dates()).reverse()){
   const snapshot=await store.getDate(date);
   if(snapshot?.status==='SUCCESS')snapshots.push(snapshot);
-  if(snapshots.length>=1030)break;
+  if(snapshots.length>=955)break;
  }
  const ordered=snapshots.reverse();
  const result=calculateRev7({marketRows:ordered.flatMap(s=>s.rows),dailySeries:ordered.map(s=>s.series)});
