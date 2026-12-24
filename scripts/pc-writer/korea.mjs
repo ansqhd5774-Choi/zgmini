@@ -37,12 +37,12 @@ export async function calculateKoreaFsc(store){
  const snapshots=[];
  for(const date of (await store.dates()).reverse()){
   const snapshot=await store.getDate(date);
-  if(snapshot?.status==='SUCCESS')snapshots.push(snapshot);
+  if(snapshot?.status==='SUCCESS')snapshots.push({...snapshot,kofia:await store.getKofiaDate(date)});
   if(snapshots.length>=955)break;
  }
  const ordered=snapshots.reverse();
- const result=calculateRev7({marketRows:ordered.flatMap(s=>s.rows),dailySeries:ordered.map(s=>s.series)});
- result.markets=calculateRev7Markets(ordered);
+ const markets=calculateRev7Markets(ordered,{kofia:true});
+ const result={...markets.KOSPI,markets};
  result.marketDisplay=buildMarketDisplayProjection(result);
  result.publicProjection=buildFscProjection(result,new Date().toISOString());
  if(result.status!=='READY'||result.observationDate!==await store.getLatestCompleteDate()||!Number.isFinite(result.score))throw Error('KOREA_SCORE_NOT_READY');

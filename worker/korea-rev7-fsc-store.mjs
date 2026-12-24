@@ -28,7 +28,7 @@ export class Rev7FscStore {
   let verified=0;for(const date of dates){const row=await this.read('kofia',date);if(fields.every(f=>row?.[f]===values.get(date)[f]))verified++;}
   return {status:verified===dates.length?'PASS':'FAIL',tradingDates:dates.length,missing:dates.length-verified,stored:verified};
  }
- async getKofiaDate(date){return this.read('kofia',date);}
+ async getKofiaDate(date){return (await this.read('kofia',date))??(await this.getDate(date))?.kofia??null;}
  async repairBokRates(aa,bbb){
   if(!this.active)throw Error('LEASE_REQUIRED');
   const changes=[];

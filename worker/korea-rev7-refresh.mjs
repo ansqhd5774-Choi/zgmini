@@ -11,7 +11,7 @@ const key=(env,names)=>names.map(n=>env?.[n]).find(v=>typeof v==='string'&&v.tri
 export async function refreshKoreaRev7({env,store,fetchDate=fetchRev7Date,calculate=calculateRev7,now=new Date(),maxDates=1,deferCalculation=false}={}){
  const fscKey=key(env,['FSC_API_KEY']);
  const bokKey=key(env,['BOK_API_KEY','ECOS_API_KEY','BOK_ECOS_API_KEY']);
- if(!fscKey||!bokKey||(!store&&!env?.DB))return {status:'CONFIGURATION_MISSING',providerRequests:0};
+ if(!fscKey||(!store&&!env?.DB))return {status:'CONFIGURATION_MISSING',providerRequests:0};
  if(!Number.isInteger(maxDates)||maxDates<1||maxDates>2)throw Error('INVALID_LIMIT');
  store??=new Rev7D1Store(env.DB,{leaseMs:600000});
  if(!await store.acquireLease())return {status:'ALREADY_RUNNING',providerRequests:0};
