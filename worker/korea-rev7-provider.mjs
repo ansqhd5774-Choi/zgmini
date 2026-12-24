@@ -1,3 +1,4 @@
+import {fetchRev7KofiaHistory} from './korea-rev7-kofia.mjs';
 import {fetchFscRows,summarizeOptions,summarizeKosdaqOptions} from './korea-rev7-fsc.mjs';
 export const REV7_PROVIDER_POLICY=Object.freeze({
   bokBase:'https://ecos.bok.or.kr/api/',
@@ -101,13 +102,12 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
     throw Error('KOSPI_EXACT_INDEX_MISSING');
   }
 
-  const [bondRows,derivativeRows,kospiRows,optionRows,aaMinus3Y,bbbMinus3Y]=await Promise.all([
+  const [bondRows,derivativeRows,kospiRows,optionRows,kofiaHistory]=await Promise.all([
     fsc('bond'),
     fsc('derivative'),
     fsc('equities'),
     fsc('options',{prdCtg:'파생 옵션 코스피200'}),
-    bok('010300000'),
-    bok('010320000'),
+    fetchRev7KofiaHistory(date,date,{fscKey,fetchImpl:async (...args)=>{fscRequestCount++;return fetchImpl(...args);}}),
   ]);
 
   // Optional market-specific input must not interrupt the established KOSPI feed.
@@ -126,7 +126,7 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
   const vkospi200Close=required(num(vkospi?.clpr),'VKOSPI200_MISSING');
   const ktbTotalReturn=required(num(ktb?.totBnfIdxClpr),'KTB_TOTAL_RETURN_MISSING');
   const governmentPrimeTotalReturn=num(prime?.totBnfIdxClpr);
-  const junkSpread=Number.isFinite(aaMinus3Y)&&Number.isFinite(bbbMinus3Y)?bbbMinus3Y-aaMinus3Y:null;
+  const kofia=required(kofiaHistory.get(date),'KOFIA_DAILY_MISSING');
 
   return {
     requestedDate:date,
@@ -143,10 +143,9 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
       standardPutVolume:options.put,
       standardCallVolume:options.call,
       putCallRatio:options.ratio,
-      aaMinus3Y,
-      bbbMinus3Y,
-      junkSpread,
+
     },
+    kofia,
     quality:{
       kospiCount:rows.length,
       validHighCount:rows.filter(row=>Number.isFinite(row.high)).length,

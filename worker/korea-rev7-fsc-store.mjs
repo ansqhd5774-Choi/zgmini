@@ -16,6 +16,19 @@ export class Rev7FscStore {
  async getDate(date){return this.read('raw',date);}
  async dates(){return (await this.db.prepare('SELECT snapshot_key AS date FROM public_feed_snapshots_v1 WHERE kind=? AND feed_key=? ORDER BY snapshot_key').bind(FSC_HISTORY_KIND,'raw').all()).results.map(r=>r.date);}
  async saveDate(s){if(!s?.complete||!/^\d{8}$/.test(s.requestedDate)||!Number.isSafeInteger(s.fscRequestCount)||s.fscRequestCount<1||!['SUCCESS','NO_TRADING_OBSERVATION'].includes(s.status)||!Array.isArray(s.rows)||s.rows.some(r=>r.date!==s.requestedDate)||new Set(s.rows.map(r=>r.securityId)).size!==s.rows.length||(s.status==='SUCCESS'?s.series?.date!==s.requestedDate:s.rows.length!==0||s.series!==null))throw Error('INVALID_FSC_SNAPSHOT');await this.write('raw',s.requestedDate,s);}
+ async saveKofiaHistory(values){
+  if(!this.active)throw Error('LEASE_REQUIRED');
+  const dates=[];
+  for(const date of (await this.dates()).reverse()){const row=await this.getDate(date);if(row?.status==='SUCCESS')dates.push(date);if(dates.length===955)break;}
+  const fields=['crdTrFingScrs','crdTrFingKosdaq','invrDpsgAmt','ucolMnyVsOppsTrdRlImpt'];
+  const missing=dates.filter(date=>!fields.every(f=>Number.isFinite(values.get(date)?.[f])&&values.get(date)[f]>=0));
+  if(missing.length)return {status:'INCOMPLETE',tradingDates:dates.length,missing:missing.length,stored:0};
+  if(!dates.length)throw Error('KOFIA_NO_HISTORY');
+  for(const date of dates){await this.renewLease();await this.db.batch([this.guard(),this.statement('kofia',date,{date,...Object.fromEntries(fields.map(f=>[f,values.get(date)[f]]))},true)]);}
+  let verified=0;for(const date of dates){const row=await this.read('kofia',date);if(fields.every(f=>row?.[f]===values.get(date)[f]))verified++;}
+  return {status:verified===dates.length?'PASS':'FAIL',tradingDates:dates.length,missing:dates.length-verified,stored:verified};
+ }
+ async getKofiaDate(date){return (await this.read('kofia',date))??(await this.getDate(date))?.kofia??null;}
  async repairBokRates(aa,bbb){
   if(!this.active)throw Error('LEASE_REQUIRED');
   const changes=[];

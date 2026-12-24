@@ -4,10 +4,10 @@ import {calculateRev7,REV7_VERSION} from './korea-rev7-engine.mjs';
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 
 export function buildHistoricalSnapshotRecords(result,calculatedAt=new Date().toISOString()){
-  if(result?.methodologyVersion!==REV7_VERSION)throw Error('REV7_VERSION_MISMATCH');
+  if(![REV7_VERSION,'kr-fg-kofia-r7-1.0.0'].includes(result?.methodologyVersion))throw Error('REV7_VERSION_MISMATCH');
   return (result.history??[]).filter(point=>finite(point?.composite)).map(point=>({
     date:point.date,
-    methodologyVersion:REV7_VERSION,
+    methodologyVersion:result.methodologyVersion,
     factorsJson:JSON.stringify(point.factors),
     compositeJson:JSON.stringify({
       id:result.id,score:point.composite,status:point.status,
@@ -63,7 +63,7 @@ export async function populateHistoricalSnapshots(env,context={}){
 
 /** Pure display projection. Caller must retain existing publication authorization. */
 export function buildMarketDisplayProjection(result){
- if(result?.methodologyVersion!==REV7_VERSION)throw Error('REV7_VERSION_MISMATCH');
+ if(![REV7_VERSION,'kr-fg-kofia-r7-1.0.0'].includes(result?.methodologyVersion))throw Error('REV7_VERSION_MISMATCH');
  const markets={};
  const valid=x=>finite(x)&&x>=0&&x<=100;
  for(const market of ['KOSPI','KOSDAQ']){
@@ -71,7 +71,7 @@ export function buildMarketDisplayProjection(result){
   const history=(source?.history??[]).filter(p=>/^\d{8}$/.test(p.date)&&p.date<=result.observationDate).slice(-270).map(p=>({date:p.date,score:p.status==='READY'&&valid(p.composite)?p.composite:null}));
   const latest=history.at(-1);
   const ready=source?.status==='READY'&&latest?.date===result.observationDate&&valid(latest.score)&&latest.score===source.score;
-  markets[market]={market,status:ready?'READY':'UNAVAILABLE',score:ready?latest.score:null,observationDate:ready?latest.date:null,history,researchOnly:true,productionEligible:false};
+  markets[market]={market,status:ready?'READY':'UNAVAILABLE',score:ready?latest.score:null,observationDate:ready?latest.date:null,changePoints:ready&&finite(source.changePoints)?source.changePoints:null,history,researchOnly:true,productionEligible:false};
  }
  return markets;
 }

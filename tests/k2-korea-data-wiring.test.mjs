@@ -38,7 +38,7 @@ test('K2 Korean card wires Revision 7 only without USA coupling',()=>{
   assert.match(ui,/c\?\.sourceAttribution/);
   assert.match(ui,/Revision 7/);
   assert.match(ui,/componentModelLabel\(composite/);
-  assert.match(ui,/composite\.methodologyVersion==='kr-fg-cnn-r7-1\.0\.0'/);
+  assert.match(ui,/kr-fg-kofia-r7-1\.0\.0/);assert.match(store,/productionEligible===true/);
   assert.match(ui,/buildKoreaInsight/);
   assert.match(ui,/dayLabel:"이전 대비"/);
   assert.match(ui,/comparisonAriaLabel:"한국 공포탐욕 변화량"/);
