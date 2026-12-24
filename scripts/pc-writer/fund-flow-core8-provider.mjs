@@ -74,7 +74,8 @@ export async function collectCore8Funding({store,quotaFetch,now=Date.now(),n=130
  const {saveFundingBatch,FUNDING_BATCH}=await import('./fund-flow-core8-funding-storage.mjs');
  const {srfExpectedSessions}=await import('../../lib/market-score/fund-flow-core8-srf-calendar.mjs');
  const prior=await store.readInput(FUNDING_BATCH);
- if(prior&&now>=prior.storedAt&&now-prior.storedAt<86400000)return {status:'SKIPPED_RECENT_BATCH'};
+ const splitReady=OFR_SPLIT_IDS.every(id=>Array.isArray(prior?.body?.series?.[id])&&prior.body.series[id].length>0);
+ if(prior&&splitReady&&now>=prior.storedAt&&now-prior.storedAt<86400000)return {status:'SKIPPED_RECENT_BATCH'};
  const requests=[['SOFR',nyRange('/api/rates/secured/sofr',n,now)],['SRF',nyRange('/api/rp/results',n,now)],...[...OFR_IDS,...OFR_SPLIT_IDS].map(id=>[id,OFR+'?'+new URLSearchParams({mnemonic:id})])];
  const payloads={};
  for(const [id,url] of requests){
