@@ -14,3 +14,14 @@ test('unapproved Core8 never modifies official R54 response',()=>{
  candidate.rows.C1_NET_LIQ.previous_raw=0;
  assert.equal(attachCore8Candidate(official,candidate,{publicationAllowed:true}),official);
 });
+
+test('approved projection preserves the complete official payload',()=>{
+ const official={overall:{score:52.25},domains:[{id:'fundFlows',methodologyVersion:'FUND_FLOW_R54_1',score:58.01}]};
+ const before=structuredClone(official);
+ const candidate=buildCore8({}, {asOf:'2026-12-22',mode:'phase1'});
+ const next=attachCore8Candidate(official,candidate,{publicationAllowed:true});
+ const {fundFlowCore8,...rest}=next;
+ assert.deepEqual(rest,before);
+ assert.deepEqual(official,before);
+ assert.equal(Object.keys(fundFlowCore8.rows).length,8);
+});
