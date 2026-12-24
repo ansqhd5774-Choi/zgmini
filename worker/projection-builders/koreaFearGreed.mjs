@@ -176,5 +176,8 @@ export function buildFscProjection(result,nowIso){
  const payload=buildProjection({fscCalculated:true,rawRows,nowIso});
  const attribution='한국은행 경제통계시스템(ECOS) · 금융투자협회 · 금융위원회(공공데이터포털)';
  const processingNotice='본 지표는 원자료를 재배포하지 않고 자체 산식으로 가공한 파생 점수(0~100)입니다.';
- return {...payload,composite:{...payload.composite,sourceAttribution:attribution,processingNotice},sourceAttribution:{label:attribution,url:'https://www.data.go.kr/'},processingNotice,markets:buildMarketDisplayProjection(result)};
+ const markets=buildMarketDisplayProjection(result);
+ const eligible=payload.composite.status==='READY'&&['KOSPI','KOSDAQ'].every(m=>markets[m].status==='READY'&&markets[m].observationDate===payload.composite.observationDate)&&markets.KOSPI.score===payload.composite.score;
+ const flags={researchOnly:!eligible,productionEligible:eligible};
+ return {...payload,...flags,composite:{...payload.composite,...flags,sourceAttribution:attribution,processingNotice},sourceAttribution:{label:attribution,url:'https://www.data.go.kr/'},processingNotice,markets:Object.fromEntries(Object.entries(markets).map(([m,v])=>[m,{...v,...flags}]))};
 }

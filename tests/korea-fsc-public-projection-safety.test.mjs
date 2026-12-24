@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildFscProjection} from '../worker/projection-builders/koreaFearGreed.mjs';
 import {REV7_VERSION,REV7_FACTORS} from '../worker/korea-rev7-engine.mjs';
-test('FSC staged projection exposes scores and attribution, not provider raw data or publication authority',()=>{
+test('FSC staged projection exposes scores and attribution, not provider raw data after owner rights clearance',()=>{
  const date='20261223';
  const factors=Object.fromEntries(REV7_FACTORS.map(id=>[id,{score:50,raw:123456789,aaMinus3Y:987654321}]));
  const point={date,composite:50,status:'READY',factors,series:{bbbMinus3Y:987654321}};
@@ -12,9 +12,11 @@ test('FSC staged projection exposes scores and attribution, not provider raw dat
  assert.equal(out.composite.score,50);
  assert.equal(out.markets.KOSPI.score,50);
  assert.equal(out.markets.KOSDAQ.score,50);
- assert.equal(out.researchOnly,true);
- assert.equal(out.productionEligible,false);
- assert.equal(out.composite.productionEligible,false);
+ assert.equal(out.researchOnly,false);
+ assert.equal(out.productionEligible,true);
+ assert.equal(out.composite.productionEligible,true);
+ const incomplete=buildFscProjection({...result,markets:{KOSPI:market}},'2026-12-24T00:00:00Z');
+ assert.equal(incomplete.productionEligible,false);
  assert.match(out.sourceAttribution.label,/금융투자협회/);
  assert.match(out.processingNotice,/원자료를 재배포하지 않고/);
  assert.equal(out.composite.processingNotice,out.processingNotice);

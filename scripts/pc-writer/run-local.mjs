@@ -277,7 +277,7 @@ try{
  }
  const latest=await koreaStore.getLatestCompleteDate();
  const prior=await koreaStore.getLatestSnapshot();
- if(latest>prior?.date||!prior){
+ if(latest>prior?.date||!prior||prior.result?.publicProjection?.productionEligible!==true){
   if(!await koreaStore.acquireLease())throw Error('LOCAL_KOREA_LEASE_BUSY');
   try{const result=await calculateKoreaFsc(koreaStore);await koreaStore.saveSnapshot(result);report.korea={status:'LOCAL_STORED',date:result.observationDate};}
   finally{await koreaStore.releaseLease();}
