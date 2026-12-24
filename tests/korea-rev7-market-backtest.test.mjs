@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {calculateRev7Markets} from '../worker/korea-rev7-market-engine.mjs';
+import {calculateRev7Markets,replayStoredRev7Markets} from '../worker/korea-rev7-market-engine.mjs';
 const fixtures=()=>{
  const out=[];
  for(let i=0;out.length<1030;i++){
@@ -35,4 +35,20 @@ test('historical replay rejects duplicate dates and isolates missing KOSDAQ PCR'
  assert.equal(missing.KOSDAQ.score,null);
  assert.equal(missing.KOSDAQ.history.at(-1).factors.putCall.raw,null);
  assert.deepEqual(missing.KOSDAQ.history.slice(0,-1),baseline.KOSDAQ.history.slice(0,-1));
+});
+
+const stored=data=>({dates:async()=>data.map(x=>x.series.date),getDate:async date=>data.find(x=>x.series.date===date)});
+test('stored replay returns bounded counts without exposing raw rows',async()=>{
+ const result=await replayStoredRev7Markets(stored(fixtures()));
+ assert.equal(result.status,'PASS');assert.equal(result.storedTradingDates,1030);assert.equal(result.prefixChecks,4);
+ assert.ok(result.markets.KOSDAQ.ready>=270);assert.equal(result.markets.KOSPI.invalid,0);
+ assert.equal(JSON.stringify(result).includes('securityId'),false);
+});
+test('stored replay rejects duplicates, missing latest PCR and insufficient history',async()=>{
+ const data=fixtures();
+ assert.equal((await replayStoredRev7Markets(stored(data.slice(0,100)))).status,'HISTORY_NOT_READY');
+ assert.equal((await replayStoredRev7Markets(stored([...data,data.at(-1)]))).duplicateDates,1);
+ data.at(-1).marketInputs.KOSDAQ.putCallRatio=null;
+ const result=await replayStoredRev7Markets(stored(data));
+ assert.equal(result.status,'FAIL');assert.equal(result.markets.KOSPI.latestStatus,'READY');assert.notEqual(result.markets.KOSDAQ.latestStatus,'READY');
 });
