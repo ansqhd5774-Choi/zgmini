@@ -130,7 +130,7 @@ function buildKoreaAxisTicks(points:ReturnType<typeof normalizeCompositeHistory>
 
 function componentModelLabel(composite:Composite|null){
  if(!composite)return '한국 Revision 7';
- return composite.methodologyVersion==='kr-fg-cnn-r7-1.0.0'
+ return ['kr-fg-cnn-r7-1.0.0','kr-fg-kofia-r7-1.0.0'].includes(composite.methodologyVersion)
   ?'한국 시장 투자심리'
   :'한국 Revision 7';
 }
@@ -296,7 +296,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
  const latestHistoryPoint=validHistory(chartHistory).at(-1)??null;
  const chartAxis=useMemo(()=>buildKoreaAxisTicks(chartHistory,selectedPeriod),[chartHistory,selectedPeriod]);
  const insight=buildKoreaInsight({composite:valid?c:null,dayDelta,periodDelta,periodLabel,loading});
- const source=c?.sourceAttribution??'한국거래소 통계정보 · 한국은행 ECOS · ZGmini 자체 가공';
+ const source=c?.sourceAttribution??'금융위원회(공공데이터포털 · 금융투자협회종합통계정보)';
 
  return <FearGreedCardShell
   className="korea-target-card"
@@ -377,7 +377,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
    href:"/fear-greed/korea/",
    label:"자세히",
    ariaLabel:"한국 공포탐욕지수 상세보기",
-   children:source,
+   children:<>{source}{c?.methodologyVersion==='kr-fg-kofia-r7-1.0.0'&&<span> · 본 지표는 공공데이터를 자체 산식으로 가공한 파생 점수(0~100)입니다.</span>}</>,
   }}
  />;
 }
