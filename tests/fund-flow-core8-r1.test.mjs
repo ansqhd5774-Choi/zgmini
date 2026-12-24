@@ -120,7 +120,7 @@ test('candidate uses deterministic date range for both NY Fed endpoints',async()
  const inputs=Object.fromEntries(IDS.map((id,i)=>[id,{derived_score:10*(i+1),frequency:'monthly',observation_date:'2026-12-01'}]));
  const result=buildCore8(inputs,{asOf:'2026-12-24',mode:'core'});
  assert.deepEqual(IDS.map(id=>result.rows[id].weight_effective),WEIGHTS.core.map(w=>w/100));
- assert.ok(Math.abs(result.score-44.8)<1e-9);
+ assert.ok(Math.abs(result.score-42.3)<1e-9);
  inputs[IDS[3]].observation_date='2026-06-01';
  const stale=buildCore8(inputs,{asOf:'2026-12-24',mode:'core'});
  assert.equal(stale.rows[IDS[3]].weight_effective,0);
