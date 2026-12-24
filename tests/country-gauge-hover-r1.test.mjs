@@ -38,3 +38,10 @@ test('Dow is pink and desktop switches use mobile palette',()=>{
  assert.ok(css.includes('gap:6px'));
  assert.ok(css.includes('#9cb8cb'));
 });
+
+test('Korean dashboard opts into shared date-only hover and touch presentation',()=>{
+ assert.ok(read('app/korea-composite-view.tsx').includes('axisDateOnly={!detail}'));
+ const renderer=read('app/market-fear-greed-chart-renderer.tsx');
+ assert.ok(renderer.includes('heldTouch&&!dateAxis'));
+ assert.ok(renderer.includes('dateAxis&&<MarketHoverAxisDate'));
+});
