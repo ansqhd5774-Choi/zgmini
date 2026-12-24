@@ -378,3 +378,7 @@
 
 ### 2026-12-24 — M7 revalidation
 - M7 PASS (implementation scope), cumulative 80%. Implementation HEAD e810545c2792e734accc93064c5399bdc55e54a3 CI 4/4 PASS. Projection and API tests PASS in job 158933916578; SQLite round trip PASS in 158933916583. M8 synthetic stress/recovery and duplicate/missing PCR tests PASS; actual historical replay and Chromium 390/1280 remain unverified. Ledger-only HEAD 7e7105e CI was in progress at inspection. No operational writes or deployment.
+
+
+### 2026-12-24 — user-directed UI acceptance change
+- User explicitly waived automated screenshot/resolution inspection (390/1280); visual inspection delegated to user. Existing UI data contract and other CI gates remain mandatory. M8 actual historical replay remains required; synthetic evidence is not live evidence. Cumulative progress remains 80% pending actual replay. No additional Controller probes.
