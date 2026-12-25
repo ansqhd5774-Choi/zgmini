@@ -5,13 +5,14 @@ import {midrank,aggregateSectors,sectorScores,calculateCommodities} from '../lib
 test('catalog: 25 items, 5 daily, 20 monthly, 100% weight',()=>{
  assert.equal(items.length,25);assert.equal(new Set(items.map(i=>i.id)).size,25);
  assert.equal(items.filter(i=>i.window===756).length,5);assert.equal(items.filter(i=>i.window===36).length,20);
- assert.equal(sectors.reduce((s,i)=>s+i.weight,0),1);
+ assert.ok(Math.abs(sectors.reduce((s,i)=>s+i.weight,0)-1)<1e-12);
 });
 for(const [name,values,expected,favorable] of [['A',[92,78,70,90,65],83,17],['B',[12,18,62,28,15],23.6,76.4],['C',[45,88,75,40,60],58.75,41.25],['D',[40,30,55,92,50],55.6,44.4]]){
  test('fixed scenario '+name,()=>{
  const r=aggregateSectors(Object.fromEntries(sectors.map((s,i)=>[s.id,values[i]])));
  assert.equal(r.overheat,expected);assert.equal(r.marketFavorable,favorable);
  assert.equal(Math.round(r.overheat*10)/10,name==='C'?58.8:expected);
+ assert.equal(Math.round(r.marketFavorable*10)/10,name==='C'?41.3:favorable);
  });
 }
 test('midrank ties, missing values, exact windows',()=>{
