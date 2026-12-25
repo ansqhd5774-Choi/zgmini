@@ -13,6 +13,7 @@ import {fullMacro,fullMarket} from './helpers/validated-market-fixtures.mjs';
 import {attemptOutput} from '../scripts/pc-writer/independent-publication.mjs';
 import {PUBLIC_DISPLAY_MAX_AGE_MS} from '../worker/public-display-freshness.mjs';
 import {collectionDisposition} from '../worker/collection-result-contract.mjs';
+import {COMMODITIES_FRED_IDS} from '../scripts/pc-writer/commodities-v11-collector.mjs';
 const at=Date.parse('2026-10-24T12:00:00Z');
 const row={observationDate:'2026-10-23',value:0};
 const valid={macro:fullMacro('2026-10-23'),credit:{external:{dvpRepoRows:[row],triPartyRepoRows:[row],cmdiRows:[{observationDate:'2026-09-25',market:0,ig:0,hy:0}]}},supply:{external:{gscpiRows:[row],copperRows:[row]}},fundFlows:{external:{registeredFundFlowRows:[row]}},rates:{rateR2:{status:'READY',series:Object.fromEntries(RATE_R2_PROVIDER_CONTRACT.requiredSeries.map(id=>[id,[row]]))}}};
@@ -20,8 +21,9 @@ for(const [key,selector] of Object.entries({bisDsr:BIS_DEBT_SELECTORS.dsr,bisTc:
 valid.fundFlowCore8={method:'FUND_FLOW_CORE8_R1',series:{WRMFNS:[row],DPSACBW027SBOG:[row]}};
 valid.fundFlowCore8Funding={method:'FUND_FLOW_CORE8_R1',series:Object.fromEntries(['SOFR','SRF','REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P'].map(id=>[id,[row]]))};
 valid.fundFlowCore8Tic={method:'FUND_FLOW_CORE8_R1',frequency:'monthly',unit:'USD_M',series:Object.fromEntries(['FORLTEQTYPOS99996','FORTREASPOS99990','FORTREASPOS99991'].map(id=>[id,[{observationDate:'2026-09-01',value:123}]]))};
+valid.commoditiesV11Private={method:'COMMODITIES_V11_PRIVATE_R1',asOf:'2026-10-24',fred:{source:'FRED',asOf:'2026-10-24',series:Object.fromEntries(COMMODITIES_FRED_IDS.map(id=>[id,[{date:'2026-10-01',value:1}]])),coverage:Object.fromEntries(COMMODITIES_FRED_IDS.map(id=>[id,{validCount:1}]))},precious:{status:'STORED',source:'MARKETPARQUET_PAID',priceMode:'SPLIT_ADJUSTED_DAILY_CLOSE',rawPublished:false,series:{P1:[{date:'2026-10-23',value:1}],P2:[{date:'2026-10-23',value:2}]}}};
 function fixture(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'validated-pipeline-')),db=localDatabase(path.join(dir,'core.sqlite'));t.after(()=>{db.close();fs.rmSync(dir,{recursive:true,force:true});});return {db,store:marketOperationalStore(db)};}
-test('all ten batch boundaries reject empty and partial replacement before changing either values or clocks',async t=>{
+test('all registered batch boundaries reject empty and partial replacement before changing either values or clocks',async t=>{
  for(const key of VALIDATED_INPUT_KEYS){
   const {db,store}=fixture(t);await store.writeInput(key,valid[key],at);
   for(const bad of [{},{series:{}},{external:{}},{rateR2:{status:'READY',series:{}}}])await assert.rejects(store.writeInput(key,bad,at+1000),/INPUT_NOT_VALID/);
