@@ -9,7 +9,7 @@
 | 기준 `origin/main` SHA | `25ae09a0bdf867150e25d332f0cc78c049bd8817` |
 | 입력 계층 | 기존 12개 도메인 최종 점수 (`domainResults`) 단독 입력 |
 | 신규 외부 API 수집 | **0건** |
-| 공식 진행률 | **35%** (3단계 중 1/3 완료) |
+| 공식 진행률 | **70%** (3단계 중 2/3 완료) |
 
 ---
 
@@ -88,9 +88,9 @@
 | 단계 | 작업 내용 | 비중 | 완료 증거 | 상태 |
 |---|---|---:|---|---|
 | **1단계** | **`CM-V2` 결합 엔진 + 단위테스트**: `lib/market-score/composite-model-v2.mjs`, `tests/composite-model-v2.test.mjs` 구현 및 통과 (`domainResults` 단독 입력, `lead 51%`·`lag 49%`·`score`·`trend`·결측/신선도 규칙 검증) | **35%** | 커밋 SHA 및 단위테스트·`#5197` 가드 PASS 로그 | 완료 |
-| **2단계** | **실데이터 Shadow 비교**: `scripts/pc-writer/composite-v2-shadow-compare.mjs`로 기존 저장된 12개 도메인 최종 점수 이력 기반 `CM-R1` vs `CM-V2` 비교 결과 산출 및 `#2731` 공식 등록 (신규 외부 API 수집 0건, 실제 `paired > 0` 필수) | **35%** | `paired > 0` 비교 리포트 및 `#2731` 공식 댓글 | 대기 |
+| **2단계** | **실데이터 Shadow 비교**: `scripts/pc-writer/composite-v2-shadow-compare.mjs`로 기존 저장된 12개 도메인 최종 점수 이력 기반 `CM-R1` vs `CM-V2` 비교 결과 산출 및 `#2731` 공식 등록 (신규 외부 API 수집 0건, 실제 `paired > 0` 필수) | **35%** | `paired > 0` 비교 리포트 및 `#2731` 공식 댓글 | 완료 |
 | **3단계** | **결과 검토·승인 후 운영 반영**: 2단계 결과를 `#2731`에 보고해 오너 승인을 획득. 승인 이후에만 운영 배선, 전체 CI(`tests/no-alpaca-reuse-guard.test.mjs`, `scripts/check-candidate-writer-scheduled-r3.mjs`), Native Core B 설치(Preimage → Effect → Install), Cloudflare 배포 및 라이브 UI 검증 후 종결 | **30%** | 오너 승인 코멘트, CI PASS, 설치/배포 검증 | 대기 |
-| **합계** | | **100%** | | **35%** |
+| **합계** | | **100%** | | **70%** |
 
 ---
 
@@ -136,3 +136,9 @@
 - 검증 HEAD: `7e211c2db6c6376ddeca8cec9f1ce42af0752a44` (PR #2757).
 - CI 3/3 PASS; Node.js CI run 51797223952; regression job 160131929402: 지정 시험 6/6 PASS; job 160131929540: #5197 가드 PASS.
 - 2단계 실제 paired 결과 미확보. 운영 승격 승인 없음.
+
+## 9. 2단계 완료 증거
+- Controller #8719 PASS / RESEARCH_COMPLETED, privateDelivery DELIVERED. 실행 SHA `cc67d8a6bb45c6e979ae088735932361dabb5d8b`, CI 3/3 및 지정 회귀 6/6, #5197 가드 PASS.
+- 원본 SHA256 독립 일치 `7a043e3ad204987914ce27cecfddb33cf9521e4a842705524cd2512e85c251ef`; 실제 paired > 0 양쪽 이력 확인. 상세 수치는 비공개 결과에 보존.
+- 두 이력 lookAheadSafe=false, 결측 제약 존재. 운영 쓰기·공급자 호출 0, 게시 false.
+- 공식 댓글 https://github.com/ansqhd5774-Choi/zgmini/issues/2731#issuecomment-8068923877. 70% 완료, 오너 승인 대기. 운영 반영 금지.
