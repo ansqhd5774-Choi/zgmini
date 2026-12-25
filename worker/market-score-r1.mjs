@@ -1,7 +1,7 @@
 import {createProgressiveComputationCache} from './market-score-computation-cache.mjs';
 import {verifiedGrowthBackcast} from '../lib/economic-growth-stored-display-r4.mjs';
 import {verifiedInflationBackcast} from '../lib/economic-inflation-stored-display-r4.mjs';
-import {buildCompositeMarketScore} from "../lib/market-score/composite-model-r1.mjs";
+import {buildCompositeMarketScoreV2} from "../lib/market-score/composite-model-v2.mjs";
 import {MARKETPARQUET_REMOVED_CODE} from "../lib/marketparquet-retirement.mjs";
 import {buildLegacyMarketInflationDomain} from "../lib/market-score/inflation-legacy-public-domain.mjs";
 import {buildCmR1DomainResults} from "../lib/market-score/domain-adapter-r1.mjs";
@@ -291,7 +291,7 @@ function composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,sto
           Object.assign(domain,{status:'PARTIAL',score:null,trend:[],indicators:[]});
         }
       }
-      const growthR2CompositeBase=buildCompositeMarketScore(domains,{updatedAt:instant.toISOString()});
+      const growthR2CompositeBase=buildCompositeMarketScoreV2(domains,{updatedAt:instant.toISOString()});
       const composite=growthDomain?.status==="READY"
         ? {...growthR2CompositeBase,domains:growthR2CompositeBase.domains.map(domain=>domain?.id==="growth"
           ? {...domain,methodologyVersion:growthDomain?.methodologyVersion??"GROWTH_R2_G16_CANDIDATE_R1"}
@@ -316,6 +316,8 @@ function composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,sto
         modelVersion:composite.modelVersion,
         asOfDate:asOf,
         overall:rightsRetiredBreadth?{...composite.overall,state:MARKETPARQUET_REMOVED_CODE,trend:[]}:composite.overall,
+        lead:composite.lead,
+        lag:composite.lag,
         domains:publicCompositeDomains,
         diagnostics8:diagnostics8(diagnostic?.snapshot),
         updatedAt:composite.updatedAt,
