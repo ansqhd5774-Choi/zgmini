@@ -92,7 +92,7 @@ Overheat Score = 0.25*SEC_E + 0.25*SEC_I + 0.10*SEC_P + 0.30*SEC_F + 0.10*SEC_R
 ## 4. 데이터 수집 및 운영 방어 정책
 1. **FRED 호출 규칙**: `observation_start=2022-01-01` 초기 백필, 일일 증분 시 직전 최신일 기준 **최근 90일 Upsert**(IMF 월간 수정치 반영), `value == "."` 결측 제외.
 2. **HTTP 200 함정 방어 (M1 필수)**: FRED 중단(Discontinued) 시리즈도 HTTP 200으로 응답하므로 **23개 전수 `observation_date`가 최근 2~3개월 이내인지 실측 검증**하고, 중단 시리즈는 대체 시리즈를 확정해 기록.
-3. **귀금속 상업용(AdSense) 라이선스**: `Twelve Data` 무료 플랜 사용 금지. 기존 승인된 `Alpaca` 일봉 경로(`scripts/pc-writer/alpaca-incremental.mjs`) 재사용을 우선 검토.
+3. **귀금속 상업용(AdSense) 라이선스 (Alpaca 전면 금지)**: `Alpaca`는 2026-12-02 사용자 결정 및 `#5197`로 공식 폐기됨(`docs/ALPACA_SHARED_QUOTA_R1.md`). 신규 호출·재사용·재시도·복구·설치·quota 진단·계획서 재언급 전면 금지 (`#8074` 23번 `alpacaPresent=false`는 정상 폐기 상태). `Twelve Data` 무료 플랜·무료 `MarketParquet`도 금지. 귀금속(`P1 금`, `P2 은`) 원천은 `docs/API_SOURCE_RIGHTS_REGISTRY.md` 기준 승인된 무료 공공 원천(FRED 등) 또는 이미 승인된 유료 원천(`MarketParquet` 유료 일봉/시간봉 저장소 등)만 M1에서 검토·확정.
 4. **Forward-Fill & `stale_flag`**:
    - 일간 배치 시 월간 20개는 직전 최신 확정 발표값 유지, 일간 5개(`E1~E3`, `P1~P2`)만 매일 새 종가로 갱신.
    - API 실패 또는 임계치 초과(**일간 5영업일 / 월간 60~70일 미갱신**) 시 `0점` 처리 금지 → 직전 유효 점수 유지 + `stale_flag = true`.
@@ -121,7 +121,8 @@ Overheat Score = 0.25*SEC_E + 0.25*SEC_I + 0.10*SEC_P + 0.30*SEC_F + 0.10*SEC_R
 ### 참조 (수정 전 반드시 확인)
 - `app/economic-indicators/inflation/page.tsx` — 최신 상세페이지 UX 기준
 - `lib/economic-inflation-stored-display-r4.mjs` — 일간/혼합 주기 차트 및 비교기간 표시 패턴
-- `scripts/pc-writer/alpaca-incremental.mjs` — `GLD`/`SLV` 일봉 재사용 검토 대상
+- `docs/API_SOURCE_RIGHTS_REGISTRY.md` — 상업용 이용권·회신 정본 (귀금속 원천 결정 시 필수 대조)
+- `docs/ALPACA_SHARED_QUOTA_R1.md` — Alpaca 전면 폐기(`#5197`) 정본 (재사용 절대 금지)
 - `scripts/check-candidate-writer-scheduled-r3.mjs` — Cloudflare 빌드 게이트 호환성 확인
 
 ---
@@ -177,7 +178,7 @@ Overheat Score = 0.25*SEC_E + 0.25*SEC_I + 0.10*SEC_P + 0.30*SEC_F + 0.10*SEC_R
 
 2. 착수 순서 (M0 → M1부터 즉시 실행)
 - 먼저 계획 문서를 읽고 최신 origin/main과 동기화하십시오.
-- M1: FRED 23개 Series ID의 실제 응답(HTTP 200뿐 아니라 최신 observation_date가 최근 2~3개월 이내인지 필수 확인)을 검증해 중단·결측 대체 시리즈를 확정하고, 귀금속(GLD, SLV)의 상업용(AdSense) 허용 피드(기존 scripts/pc-writer/alpaca-incremental.mjs 재사용 우선)를 확정하십시오.
+- M1: FRED 23개 Series ID의 실제 응답(HTTP 200뿐 아니라 최신 observation_date가 최근 2~3개월 이내인지 필수 확인)을 검증해 중단·결측 대체 시리즈를 확정하고, 귀금속(금·은)은 docs/API_SOURCE_RIGHTS_REGISTRY.md 기준으로 승인된 무료 공공 원천(FRED 등) 또는 승인된 유료 원천(MarketParquet 유료 저장소 등)만 검토·확정하십시오. (Alpaca는 #5197로 공식 폐기됨 — 신규 호출·재사용·검토·진단 전면 금지, #8074 23번 alpacaPresent=false는 정상 폐기 상태)
 - 이후 M2 → M10 순서대로 구현·테스트·PR·CI·main 병합·Native Core B 설치·Cloudflare 배포·운영 API/UI(390px/1280px) 검증을 수행하십시오.
 
 3. 핵심 설계·안전 원칙 (절대 위반 금지)
