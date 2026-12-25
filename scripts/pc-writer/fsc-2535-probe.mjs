@@ -40,6 +40,14 @@ export async function probeEquities(env,date,options={}){
  const fields=['clpr','hipr','lopr','vs','trqu','trPrc','mrktTotAmt','lstgStCnt'];
  const valid=(r,k)=>r[k]!=null&&/^[-+]?\d+$/.test(String(r[k]))&&Number.isSafeInteger(Number(r[k]))&&(k==='vs'||Number(r[k])>=0);
  const konex={count:konexRows.length,traded:konexRows.filter(r=>valid(r,'trqu')&&Number(r.trqu)>0).length,validFields:Object.fromEntries(fields.map(k=>[k,konexRows.filter(r=>valid(r,k)).length]))};
+ const ratio=(n,d)=>d>0?n/d:null;
+ konex.missingFields=Object.fromEntries(fields.map(k=>[k,konexRows.filter(r=>r[k]==null||String(r[k]).trim()==='').length]));
+ konex.invalidFields=Object.fromEntries(fields.map(k=>[k,konex.count-konex.validFields[k]-konex.missingFields[k]]));
+ konex.validRates=Object.fromEntries(fields.map(k=>[k,ratio(konex.validFields[k],konex.count)]));
+ konex.missingRates=Object.fromEntries(fields.map(k=>[k,ratio(konex.missingFields[k],konex.count)]));
+ konex.invalidRates=Object.fromEntries(fields.map(k=>[k,ratio(konex.invalidFields[k],konex.count)]));
+ konex.zeroVolume=konex.validFields.trqu-konex.traded;
+ konex.zeroVolumeRate=ratio(konex.zeroVolume,konex.validFields.trqu);
  return {date,totalCount,requests,markets,konex,other:totalCount-markets.KOSPI-markets.KOSDAQ-konex.count,publicationAllowed:false};
 }
 export function createFscRequestBudget(fetchImpl,maxRequests){
