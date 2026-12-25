@@ -392,3 +392,9 @@
 - Controller approval #8702 merged 29f9f2766413b1f2bcb1d9e543acf91e886c150d; B #8703 SUCCEEDED, target=actual 5cd29bee1034ee5208efd289f417364a19f01058, protected state unchanged, workflow enabled.
 - Recovery #8705 run 51788791939 PASS FSC_PRIVATE_DELIVERY_VERIFIED; private original #8667 independently fetched and SHA256 verified, 41099 bytes, blob 0329150b6a2fb9150588cd762c2cce4c93d5d3ae, digest 10e79271f2191f33cd37d7526f1a9bde4e001ffbe3b39c992beaf130533f9126. No operational writes, provider calls or D1 writes. Private values not published.
 - Recovery subtask 100%; project baseline 85% unchanged pending KONEX implementation and actual-history replay. Official KONEX index unavailable in sample; replacement and zero-volume treatment require validation. No additional Controller work. Next: preserve existing seven-factor contract, implement KONEX collector/calculator and exact-HEAD regression CI.
+
+### 2026-12-25 KONEX research integration CI checkpoint
+- PR #2746, two-parent merge HEAD 4087259349760b96befef2fa706b8dad9d43b6b1, mergeable=true. Main KOFIA changes retained.
+- Exact implementation HEAD workflows 3/3 PASS: CodeQL 51790370997, Secret Scan 51790371058, Node 51790370996 (jobs 6/6). Logs 160110086690 and 160110086697 confirm KONEX index, private SQLite, collection and corporate-action/replay tests passed.
+- KONEX research only; no PCR substitute approved. Corporate-action adjustment and actual-history replay remain pending. No production publication, merge or deployment authorized by this checkpoint.
+- Overall baseline remains 85%; M8/M10 pending. Documentation-only checkpoint requires exact new HEAD CI before merge.
