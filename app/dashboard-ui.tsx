@@ -1,4 +1,6 @@
 "use client";
+import {verifiedEconomicFundFlowCore8} from '../lib/economic-fund-flow-stored-display-r4.mjs';
+import {verifiedCore8History} from '../lib/market-score/fund-flow-core8-history-display.mjs';
 import {type ChartInspectionHandler,type ChartInspectionPoint} from '../components/chart-inspection-observer';
 import {LiveScoreValue} from '../components/live-score-value';
 import {useDashboardChartStartup} from '../hooks/use-dashboard-chart-startup';
@@ -101,6 +103,8 @@ type MarketScoreDomain={
 const regimeColors=["#EF4444","#FB7185","#FDA4AF","#FB923C","#FBBF24","#FACC15","#FDE047","#94A3B8","#A5B4FC","#7DD3FC","#38BDF8","#0EA5E9","#2DD4BF","#86EFAC","#4ADE80","#22C55E"];
 const regimeLabels=["하락세 가속","하락세 진입","하락세 확산","하락 위험 증가","하락 전환","하락 조짐","상승세 약화","방향성 불확실","하락세 완화","회복 조짐","회복 시작","회복세 강화","회복세 확산","상승세 진입","상승세 강화","상승세 가속"];
 type MarketScoreResponse={
+ fundFlowCore8?:unknown;
+ fundFlowCore8History?:unknown;
  marketRegime?:{status:string;current?:{displayState:number;provisional:boolean;date:string}|null;points?:{date:string;leading:number;lagging:number;q1:number;q3:number;displayState?:number|null;provisional?:boolean;sourceMode?:'ACTUAL'|'REFERENCE_NOT_PIT'}[]};
  status:string;
  asOfDate?:string|null;
@@ -310,7 +314,10 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  // All 12 domain charts use the same selected period as the composite chart.
  // Sparse monthly history remains sparse; never invent points to fill the window.
  const domainChartDays=periodDays;
+ const dashboardCore8=verifiedEconomicFundFlowCore8(market?.fundFlowCore8);
+ const dashboardCore8History=useMemo(()=>verifiedCore8History(market?.fundFlowCore8History,market?.fundFlowCore8),[market?.fundFlowCore8History,market?.fundFlowCore8]);
  const domainChartTrends=useMemo(()=>r55DomainIds.map(id=>{
+  if(id==='fundFlows'&&dashboardCore8)return marketTrendWindowR1(dashboardCore8History.flatMap((p:{date:string;score:number|null})=>validPublicScore(p.score)?[{label:p.date,value:p.score}]:[]),domainChartDays,{includeBoundaryCarry:false});
   const domain=market?.domains?.find(d=>d.id===id);
   const inflationDisplay=id==='inflation'&&domain?inflationChartDisplay(domain,domain.asOfDate,domain.score):null;
   const gap=id==='consumption'?verifiedConsumptionGapDisplay(domain,domain?.asOfDate):null;
@@ -320,7 +327,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
   // The global snapshot time is not the source event time for old monthly data.
   const current=score===null?null:verifiedPublishedDomainCurrentR4(domain,market?.updatedAt);
   return appendPublishedDomainCurrent(daily,current,domainChartDays);
- }),[market?.domains,market?.updatedAt,periodDays]);
+ }),[market?.domains,market?.updatedAt,periodDays,dashboardCore8,dashboardCore8History]);
  const riskHeading=<h2><a href="/risk-indicators/"><ShieldCheck aria-hidden="true"/>8대 위험 지표<ArrowUpRight aria-hidden="true"/></a></h2>;
 
  return <section id="market" className="zg-section zg-r55-market">
@@ -415,24 +422,25 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
       {r55Cards.map((m,index)=>{
        const Icon=m.Icon;
        const domain=market?.domains?.find(d=>d.id===r55DomainIds[index]);
-       const score=domain?.status==='READY'&&validPublicScore(domain.score)?domain.score:null;
+       const cardCore8=r55DomainIds[index]==='fundFlows'?dashboardCore8:null;
+       const score=cardCore8?cardCore8.score:domain?.status==='READY'&&validPublicScore(domain.score)?domain.score:null;
        const calendar=r55DomainIds[index]==='credit'?creditCalendar:r55DomainIds[index]==='consumption'?consumptionCalendar:r55DomainIds[index]==='growth'?growthCalendar:r55DomainIds[index]==='earnings'?earningsCalendar:null;
        const trend=calendar?calendar.points.flatMap((p:{date:string;score:number|null})=>typeof p.score==='number'?[{label:p.date,value:p.score}]:[]):domainChartTrends[index];
        const gap=r55DomainIds[index]==='consumption'?verifiedConsumptionGapDisplay(domain,domain?.asOfDate):null;
        const lastAccepted=gap?.lastAccepted??null;
        const displayScore=score??lastAccepted?.score??null;
-       const reconstructed=(r55DomainIds[index]==='growth'&&Boolean(growthCalendar&&'reconstructed' in growthCalendar&&growthCalendar.reconstructed))||(r55DomainIds[index]==='earnings'&&Boolean(earningsCalendar&&'reconstructed' in earningsCalendar&&earningsCalendar.reconstructed))||Boolean(gap)||(r55DomainIds[index]==='consumption'&&Boolean(calendar)&&domain?.methodologyVersion==='CONSUMPTION_R65'&&calendar?.points.some((p:{date:string;score:number|null})=>p.date<(domain?.trend?.[0]?.date??'')))||(r55DomainIds[index]==='inflation'&&inflationChartDisplay(domain,domain?.asOfDate,score).reconstructed);
+       const reconstructed=Boolean(cardCore8)||(r55DomainIds[index]==='growth'&&Boolean(growthCalendar&&'reconstructed' in growthCalendar&&growthCalendar.reconstructed))||(r55DomainIds[index]==='earnings'&&Boolean(earningsCalendar&&'reconstructed' in earningsCalendar&&earningsCalendar.reconstructed))||Boolean(gap)||(r55DomainIds[index]==='consumption'&&Boolean(calendar)&&domain?.methodologyVersion==='CONSUMPTION_R65'&&calendar?.points.some((p:{date:string;score:number|null})=>p.date<(domain?.trend?.[0]?.date??'')))||(r55DomainIds[index]==='inflation'&&inflationChartDisplay(domain,domain?.asOfDate,score).reconstructed);
        const v9Breadth=r55DomainIds[index]==='breadth'&&domain?.methodologyVersion==='BREADTH_R10_V9_FIXED_5F_VALID_OBSERVATION_SHADOW';
        const v9Movement=v9Breadth&&typeof domain?.scoreChange==='number'&&Number.isFinite(domain.scoreChange)?domain.scoreChange:null;
-       const breadthDelta=r55DomainIds[index]==='breadth'?breadthPreviousSessionDelta(domain?.trend):domainObservationDelta(domain?.trend,score,domain?.previousObservation);
+       const breadthDelta=cardCore8?null:r55DomainIds[index]==='breadth'?breadthPreviousSessionDelta(domain?.trend):domainObservationDelta(domain?.trend,score,domain?.previousObservation);
        const comparison=r55DomainIds[index]==='breadth'?'전 거래일':'직전 관측일';
-       const publishedDelta=arrowDelta('domain:'+r55DomainIds[index],score);
+       const publishedDelta=cardCore8?null:arrowDelta('domain:'+r55DomainIds[index],score);
        const directionDelta=v9Breadth?v9Movement:(publishedDelta??breadthDelta?.delta??null);
 
        const itemExpanded=mobileViewport?mobileAllExpanded(r55DomainIds[index]):expanded;
        const band=displayScore===null?'unknown':displayScore<25?'danger':displayScore<40?'caution':displayScore<60?'neutral':displayScore<75?'positive':'strong';
        const gapIndicators=gap?consumptionGapDisplayIndicators(domain,domain?.asOfDate):null;
-       const detailRows=marketDetailRows(r55DomainIds[index],gapIndicators??domain?.indicators,domain?.methodologyVersion??null) as Array<{label:string;score:number|null;raw:boolean;value:number|null;displayValue?:string|null;unit:string;asOfDate?:string|null;source?:string|null;area?:string;areaHeading?:string|null;weight?:number|null;referenceCount?:number;referenceExpected?:number}>;
+       const detailRows=cardCore8?[]:marketDetailRows(r55DomainIds[index],gapIndicators??domain?.indicators,domain?.methodologyVersion??null) as Array<{label:string;score:number|null;raw:boolean;value:number|null;displayValue?:string|null;unit:string;asOfDate?:string|null;source?:string|null;area?:string;areaHeading?:string|null;weight?:number|null;referenceCount?:number;referenceExpected?:number}>;
        const notice=!busy?breadthNotice(domain):null;
        return <article
         key={m.label}
@@ -455,11 +463,11 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
         <div className="zg-r55-mobile-axis-wrap"><MobileAxis score={displayScore} label={`${m.label} 점수`}/></div>
         <div className="zg-r55-card-mid">
          <div className="zg-r55-card-number">
-          <span className="zg-r55-badge" title={lastAccepted?`${lastAccepted.date} 마지막 정상 저장 점수 · 최신 결측`:undefined}>{busy&&score===null?'로딩':displayScore===null?(notice?.badge??'미완료'):(lastAccepted?undefined:domain?.state)??(displayScore<25?'위험':displayScore<40?'주의':displayScore<60?'중립':displayScore<75?'양호':'안정')}</span>
+          <span className="zg-r55-badge" title={lastAccepted?`${lastAccepted.date} 마지막 정상 저장 점수 · 최신 결측`:undefined}>{busy&&score===null?'로딩':displayScore===null?(notice?.badge??'미완료'):(lastAccepted||cardCore8?undefined:domain?.state)??(displayScore<25?'위험':displayScore<40?'주의':displayScore<60?'중립':displayScore<75?'양호':'안정')}</span>
           <LiveScoreValue value={displayScore===null?null:Math.round(displayScore)} style={{color:displayScore===null?'#94a3b8':scoreColor(displayScore)}}>{displayScore===null?'—':Math.round(displayScore)}</LiveScoreValue>
           <span
             className="zg-r55-day-change"
-            data-arrow-active={v9Breadth?false:arrows('domain:'+r55DomainIds[index],score)}
+            data-arrow-active={v9Breadth?false:cardCore8?false:arrows('domain:'+r55DomainIds[index],score)}
             data-direction={directionDelta===null?'unknown':directionDelta>0?'up':directionDelta<0?'down':'flat'}
             aria-label={v9Breadth?(v9Movement===null?'직전 유효 V9 관측 비교 불가':`직전 유효 V9 관측 대비 ${v9Movement>=0?'+':''}${v9Movement.toFixed(1)}점 · 관측 ${domain?.observationDate??'미확인'}`):publishedDelta!==null?`직전 공개 점수 대비 ${publishedDelta>0?'+':''}${publishedDelta.toFixed(1)}점`:breadthDelta?`${comparison} ${breadthDelta.previousDate} 대비 ${breadthDelta.delta>=0?'+':''}${breadthDelta.delta.toFixed(1)}점`:'직전 관측 대비 확인 불가'}
             title={v9Breadth?'직전 유효 V9 관측 점수 대비':publishedDelta!==null?'직전 공개 점수 대비 · 변동 후 24시간 표시':breadthDelta?`${breadthDelta.previousDate} 대비`:'검증된 직전 관측 비교 점수 없음'}
