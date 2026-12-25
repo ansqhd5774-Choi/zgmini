@@ -1,3 +1,11 @@
+## Alpaca — 전면 사용 금지 및 공식 폐기 (2026-12-02 확정 · #5197)
+
+- **Alpaca는 2026-12-02 사용자 결정 및 [폐기 증거 #5197](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5197#issuecomment-7360842301)로 공식 폐기되었다.** 정본: [docs/ALPACA_SHARED_QUOTA_R1.md](docs/ALPACA_SHARED_QUOTA_R1.md) · [docs/API_SOURCE_RIGHTS_REGISTRY.md](docs/API_SOURCE_RIGHTS_REGISTRY.md).
+- **모든 에이전트·계획서·지시문·코드 변경에서 Alpaca의 신규 호출·재사용·재시도·복구·설치·quota 진단·재사용 제안을 전면 금지한다.**
+- `#8074` 23번 항목의 `alpacaPresent=false`는 장애나 미확인이 아니라 **폐기된 Alpaca가 운영에서 정상 제거된 상태**다.
+- 과거 원자료·역사 보관 파일(`scripts/pc-writer/alpaca-incremental.mjs`, `docs/ALPACA_SHARED_QUOTA_R1.md` 등)은 감사·회귀 보존용일 뿐이며, 신규 기능·수집기·계획서에서 절대 재사용 대상으로 참조하지 않는다.
+- CI 회귀 가드(`tests/no-alpaca-reuse-guard.test.mjs`)가 신규 코드의 `alpaca-incremental.mjs` import 및 `data.alpaca.markets` / `api.alpaca.markets` 호출을 자동 차단한다.
+
 ## ZGMINI 기술 사전 및 공통 스킬 라이브러리 (#6869)
 
 [기술 사전 빠른 열람표](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/skills/SKILL_INDEX.md) · [마스터 색인](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/skills/SKILL_INDEX.json). 새 스크립트·조회기 작성 전 적합한 기존 기술을 최대 1회 확인하고 검증 범위·현행 호환성·권한을 지켜 재사용한다. 적합한 기술이 없거나 조회할 수 없으면 기존 허용 경로로 본업을 계속한다. 후보 및 DESIGN_ONLY 자동 실행, 과거 요청 재실행, 새 승인 Gate는 금지한다. 정상 사용에 별도 실적 등록·보고·모니터링을 요구하지 않으며 실제 결함이나 개선 필요 사항만 별도 이슈로 접수한다.
