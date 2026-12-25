@@ -40,3 +40,30 @@ test('commodity private SQLite roundtrip, invalid write protection and public is
  }
  }finally{db.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('Native SQLite commodity input reaches handler and guarded publication plan',async()=>{
+ const {createMarketScoreR1Handler}=await import('../worker/market-score-r1.mjs');
+ const {COMMODITIES_V11_ITEMS}=await import('../lib/market-score/commodities-v11-catalog.mjs');
+ const {DOMAIN_WEIGHTS,COMPOSITE_MODEL_VERSION}=await import('../lib/market-score/composite-model-r1.mjs');
+ const {marketPlan}=await import('../scripts/pc-writer/publish.mjs');
+ const dir=mkdtempSync(join(tmpdir(),'commodity-native-')),db=localDatabase(join(dir,'core.sqlite'));
+ try{
+ const asOf='2026-12-25',now=Date.parse(asOf),series={},paid={},coverage={};
+ for(const i of COMMODITIES_V11_ITEMS){
+ const rows=i.frequency==='daily'?Array.from({length:1200},(_,j)=>({date:new Date(now-(1199-j)*86400000).toISOString().slice(0,10),value:987654.321})):Array.from({length:59},(_,j)=>({date:new Date(Date.UTC(2022,j,1)).toISOString().slice(0,10),value:987654.321}));
+ if(i.source==='FRED'){series[i.seriesId]=rows;coverage[i.seriesId]={validCount:rows.length,windowReady:true,stale_flag:false};}else paid[i.id]=rows;
+ }
+ const store=marketOperationalStore(db);
+ await store.writeInput(COMMODITIES_BATCH,{method:'COMMODITIES_V11_PRIVATE_R1',asOf,fred:{source:'FRED',asOf,series,coverage},precious:{status:'STORED',source:'MARKETPARQUET_PAID',priceMode:'SPLIT_ADJUSTED_DAILY_CLOSE',rawPublished:false,series:paid,coverage:{}}},now);
+ const handler=createMarketScoreR1Handler({env:{DB:db},now:()=>new Date(now),collectInputs:async()=>({series:{},external:{}}),orchestrate:()=>({snapshot:{diagnostics:{}}})});
+ const response=await handler(new Request('https://fixture.invalid/api/market-score'));
+ assert.equal(response.status,200);
+ const actual=(await response.json()).domains.find(d=>d.id==='commodities');
+ assert.equal(actual.score,50);assert.equal(actual.overheat,50);assert.equal(actual.indicators.length,25);assert.equal(actual.sectors.length,5);assert.equal(actual.trend.length,365);
+ // Other domains are synthetic ready fixtures; exercise the real Native publication gate and SQL plan.
+ const body={status:'SUCCESS',modelVersion:COMPOSITE_MODEL_VERSION,asOfDate:asOf,overall:{status:'READY',score:50,trend:[{label:asOf,value:50}]},domains:DOMAIN_WEIGHTS.map(d=>d.id==='commodities'?actual:{...d,status:'READY',score:50,trend:[],indicators:[]})};
+ const plan=marketPlan(body,now,'fixture-lease',null);
+ assert.equal(plan.filter(p=>p.sql.includes('INSERT INTO market_public_snapshots_v1')).length,2);
+ assert.doesNotMatch(JSON.stringify(plan),/987654|commoditiesV11Private|SPLIT_ADJUSTED_DAILY_CLOSE/);
+ }finally{db.close();rmSync(dir,{recursive:true,force:true});}
+});
