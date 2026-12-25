@@ -8,14 +8,14 @@ assert.ok(start>=0&&end>start);
 const run=new Function('report','Rev7FscStore','core','calculateKoreaFsc','attemptOutput','return (async()=>{'+source.slice(start,end)+'})()');
 async function scenario({count=5,status='PAUSED',failure=null,replay='HISTORY_NOT_READY',invalid=0,duplicate=0,replayCount=count,calculationError=true}={}){
  const report={koreaBacktest:{status:replay,storedTradingDates:replayCount,invalidDates:invalid,duplicateDates:duplicate},failures:[]};
- let calls=0,releases=0;
+ let calls=0,releases=0,saved=null;
  class Store{
   async getBackfillProgress(){return {successfulTradingDates:count,status,lastFailureCode:failure};}
   async getLatestCompleteDate(){return '20261223';}
-  async getLatestSnapshot(){return null;}
+  async getLatestSnapshot(){return saved;}
   async acquireLease(){return true;}
   async releaseLease(){releases++;}
-  async saveSnapshot(){}
+  async saveSnapshot(result){saved={date:result.observationDate,result};return true;}
  }
  await run(report,Store,{},async()=>{calls++;if(calculationError)throw Error('KOREA_SCORE_NOT_READY');return {observationDate:'20261223'};},async(r,id,fn)=>{try{await fn();}catch(e){r.failures.push({id,reason:e.message});}});
  return {report,calls,releases};

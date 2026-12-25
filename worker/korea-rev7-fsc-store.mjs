@@ -54,6 +54,23 @@ export class Rev7FscStore {
  async markBackfillStatus(status,lastFailureCode=null){if(!this.active)throw Error('LEASE_REQUIRED');await this.renewLease();const p=await this.getBackfillProgress();await this.db.batch([this.guard(),this.statement('meta','checkpoint',{...p,status,lastFailureCode},true)]);}
  async getLatestCompleteDate(){const dates=await this.dates();for(const d of dates.reverse())if((await this.getDate(d)).status==='SUCCESS')return d;return null;}
  async getHistory(limit=955){const marketRows=[],dailySeries=[];let count=0;for(const d of (await this.dates()).reverse()){const s=await this.getDate(d);if(s.status!=='SUCCESS')continue;marketRows.push(...s.rows);dailySeries.push(s.series);if(++count>=limit)break;}marketRows.sort((a,b)=>a.date.localeCompare(b.date)||a.securityId.localeCompare(b.securityId));dailySeries.reverse();return {marketRows,dailySeries};}
- async saveSnapshot(result){const date=result.observationDate;if(!/^\d{8}$/.test(date??'')||await this.read('derived',date))return false;await this.write('derived',date,result);return true;}
+ async saveSnapshot(result){
+  const date=result.observationDate;if(!/^\d{8}$/.test(date??''))return false;
+  const prior=await this.read('derived',date);
+  if(!prior){await this.write('derived',date,result);return true;}
+  const version='kr-fg-kofia-r7-1.0.0',p=result.publicProjection;
+  const valid=n=>Number.isFinite(n)&&n>=0&&n<=100;
+  if(prior.methodologyVersion!=='kr-fg-cnn-r7-1.0.0'||result.methodologyVersion!==version||
+   result.status!=='READY'||!valid(result.score)||p?.methodologyVersion!==version||
+   p.productionEligible!==true||p.researchOnly!==false||p.composite?.status!=='READY'||
+   p.composite.observationDate!==date||p.composite.score!==result.score||
+   !['KOSPI','KOSDAQ'].every(m=>result.markets?.[m]?.methodologyVersion===version&&result.markets[m].status==='READY'&&result.markets[m].observationDate===date&&valid(result.markets[m].score)&&p.markets?.[m]?.score===result.markets[m].score))return false;
+  if(!this.active)throw Error('LEASE_REQUIRED');
+  await this.renewLease();
+  await this.db.batch([this.guard(),this.statement('derived',date,result,true)]);
+  const saved=await this.read('derived',date);
+  if(JSON.stringify(saved)!==JSON.stringify(result))throw Error('KOREA_SNAPSHOT_WRITE_VERIFY');
+  return true;
+ }
  async getLatestSnapshot(){const r=await this.db.prepare('SELECT snapshot_key AS date,body FROM public_feed_snapshots_v1 WHERE kind=? AND feed_key=? ORDER BY snapshot_key DESC LIMIT 1').bind(FSC_HISTORY_KIND,'derived').first();return r?{date:r.date,result:JSON.parse(r.body)}:null;}
 }
