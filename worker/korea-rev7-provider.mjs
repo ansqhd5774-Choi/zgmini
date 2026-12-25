@@ -104,8 +104,8 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
   let konexRows=[];
   try {
     const raw=kospiRows.filter(row=>row.mrktCtg==='KONEX');
-    const caps=new Map(raw.map(row=>[String(row.isinCd??'').trim(),num(row.mrktTotAmt)]));
-    const normalized=stockRows(raw,date).map(row=>({...row,marketCap:caps.get(row.securityId)??null}));
+    const caps=new Map(raw.map(row=>[String(row.isinCd??'').trim(),{marketCap:num(row.mrktTotAmt),listedShares:num(row.lstgStCnt),tradeValue:num(row.trPrc)}]));
+    const normalized=stockRows(raw,date).map(row=>({...row,...caps.get(row.securityId)}));
     if(normalized.length===raw.length)konexRows=normalized;
   } catch { /* optional KONEX input must not interrupt existing markets */ }
   const kosdaqClose=num(exact(indexRows,'idxNm','코스닥')?.clpr);
