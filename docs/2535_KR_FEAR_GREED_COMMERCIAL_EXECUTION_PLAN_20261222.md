@@ -386,3 +386,9 @@
 
 ### 2026-12-24 — M9 UI implementation acceptance
 - M9 PASS (UI wiring and CI scope; user waived automated viewport inspection), cumulative 85% including M9's 5% while M8 actual-history replay remains pending. Exact implementation HEAD be5eb2ec41da2fbbb0a4cc089c44b6b177a7b434 workflows 4/4 PASS, Node 51494506656 jobs 6/6 PASS; independent API market store regression PASS job 159138201248. No layout/color changes intended. M8 real historical data evidence, M10 merge/install/deploy/readback remain pending.
+
+
+### 2026-12-25 — KONEX private evidence recovery complete
+- Controller approval #8702 merged 29f9f2766413b1f2bcb1d9e543acf91e886c150d; B #8703 SUCCEEDED, target=actual 5cd29bee1034ee5208efd289f417364a19f01058, protected state unchanged, workflow enabled.
+- Recovery #8705 run 51788791939 PASS FSC_PRIVATE_DELIVERY_VERIFIED; private original #8667 independently fetched and SHA256 verified, 41099 bytes, blob 0329150b6a2fb9150588cd762c2cce4c93d5d3ae, digest 10e79271f2191f33cd37d7526f1a9bde4e001ffbe3b39c992beaf130533f9126. No operational writes, provider calls or D1 writes. Private values not published.
+- Recovery subtask 100%; project baseline 85% unchanged pending KONEX implementation and actual-history replay. Official KONEX index unavailable in sample; replacement and zero-volume treatment require validation. No additional Controller work. Next: preserve existing seven-factor contract, implement KONEX collector/calculator and exact-HEAD regression CI.
