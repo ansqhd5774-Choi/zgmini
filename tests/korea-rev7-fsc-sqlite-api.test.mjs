@@ -17,7 +17,15 @@ test('FSC SQLite calculation, saved result and public projection round trip',asy
   const rows=[row('A',100+i%20)];
   await store.saveDate({requestedDate:date,complete:true,status:'SUCCESS',fscRequestCount:8,kofia:{crdTrFingScrs:1000+i,crdTrFingKosdaq:500+i,invrDpsgAmt:2000+i,ucolMnyVsOppsTrdRlImpt:i%7},rows,series:{date,kospiClose:3000+i,vkospi200Close:20+i%7,putCallRatio:.7+i%5/10,ktbTotalReturn:15000+i,junkSpread:2+i%3/10},marketInputs:{KOSPI:{close:3000+i,rows},KOSDAQ:{close:800+i%50,rows:[row('B',200+i%30)],putCallRatio:1+i%7/10}}});
  }
- const result=await calculateKoreaFsc(store);assert.equal(result.status,'READY');assert.equal(await store.saveSnapshot(result),true);await store.releaseLease();
+ const result=await calculateKoreaFsc(store);assert.equal(result.status,'READY');const legacy={...result,methodologyVersion:'kr-fg-cnn-r7-1.0.0',publicProjection:{...result.publicProjection,productionEligible:false}};
+ assert.equal(await store.saveSnapshot(legacy),true);
+ assert.equal(await store.saveSnapshot({...result,publicProjection:{...result.publicProjection,productionEligible:false}}),false);
+ assert.deepEqual((await store.getLatestSnapshot()).result,legacy);
+ assert.equal(await store.saveSnapshot(result),true);
+ assert.equal(await store.saveSnapshot(legacy),false);
+ assert.equal(await store.saveSnapshot({...result,score:0}),false);
+ assert.deepEqual((await store.getLatestSnapshot()).result,result);
+ await store.releaseLease();
  const saved=(await new Rev7FscStore(db).getLatestSnapshot()).result;
  assert.deepEqual(saved.publicProjection,result.publicProjection);
  const now=Date.parse('2026-03-12T00:00:00Z');
