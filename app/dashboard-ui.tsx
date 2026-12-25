@@ -109,6 +109,8 @@ type MarketScoreResponse={
  status:string;
  asOfDate?:string|null;
  modelVersion?:string;
+ lead?:{score:number|null;status:string;trend?:DashboardPoint[]};
+ lag?:{score:number|null;status:string;trend?:DashboardPoint[]};
  overall:{score:number|null;status:string;state?:string|null;trend?:DashboardPoint[]};
  domains:MarketScoreDomain[];
  diagnostics8?:Record<string,{status:string;score:number|null;missingFactors?:string[]}>;
@@ -258,7 +260,8 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
 
  const busy=marketLoading;
  const overallRawScore=market?.overall?.status==='READY'&&validPublicScore(market.overall.score)?market.overall.score:null;
- const overallScore=overallRawScore===null?null:amplifyCompositeDisplayScore(overallRawScore);
+ const cmV2=market?.modelVersion==='CM-V2';
+ const overallScore=overallRawScore===null?null:cmV2?overallRawScore:amplifyCompositeDisplayScore(overallRawScore);
  const gaugeScore=inspectedScore??overallScore;
  const verifiedOverallHistory=useMemo(()=>normalizeMarketTrendPointsR4(market?.overall?.trend,market?.updatedAt),
   [market?.overall?.trend,market?.updatedAt]);
@@ -273,8 +276,8 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const retiredCompositeHistory=market?.overall?.state==='PROVIDER_REMOVED_MARKETPARQUET_PUBLICATION_DENIED';
  const overallTrend=(()=>{
   if(retiredCompositeHistory)return [];
-  const daily=marketTrendWindowR1(amplifyCompositeDisplayTrend(verifiedOverallHistory),periodDays,{includeBoundaryCarry:false});
-  const archived=compositeArchive?.days===periodDays?compositeArchive.points.flatMap(point=>{
+  const daily=marketTrendWindowR1(cmV2?verifiedOverallHistory:amplifyCompositeDisplayTrend(verifiedOverallHistory),periodDays,{includeBoundaryCarry:false});
+  const archived=!cmV2&&compositeArchive?.days===periodDays?compositeArchive.points.flatMap(point=>{
    const display=amplifyCompositeDisplayScore(point.score);
    return display===null||!Number.isFinite(Date.parse(point.observedAt))?[]:[{label:point.observedAt,value:display}];
   }):[];
@@ -283,6 +286,15 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
   const current=overallScore===null||!market?.updatedAt?null:{label:market.updatedAt,value:overallScore,boundToPublishedCard:true};
   return mergeCompositeObservedDisplay(daily,archived,periodDays,current);
  })();
+ const compositeRegimePoints=cmV2?(()=>{
+  const lead=normalizeMarketTrendPointsR4(market?.lead?.trend,market?.updatedAt);
+  const lag=normalizeMarketTrendPointsR4(market?.lag?.trend,market?.updatedAt);
+  const lagByDay=new Map(lag.map(p=>[p.label.slice(0,10),p.value]));
+  const states=new Map((market?.marketRegime?.points??[]).map(p=>[p.date,p]));
+  return lead.flatMap(p=>{const date=p.label.slice(0,10),c=lagByDay.get(date),state=states.get(date);
+   return validPublicScore(p.value)&&typeof c==='number'&&validPublicScore(c)?[{date,leading:p.value,lagging:c,q1:state?.q1??Math.min(p.value,c),q3:state?.q3??Math.max(p.value,c),displayState:state?.displayState,provisional:state?.provisional,sourceMode:state?.sourceMode}]:[];
+  });
+ })():market?.marketRegime?.points;
  const calendarDay=useChartCalendarDay();
  const consumptionDomain=market?.domains?.find(d=>d.id==='consumption');
  const consumptionCalendar=useMemo(()=>{
@@ -375,7 +387,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
 
      <div className="zg-r55-summary-chart">
       {overallTrend.length>0
-       ?<SummaryTrend regimePoints={retiredCompositeHistory?[]:market?.marketRegime?.points} data={overallTrend} calendarEndDay={calendarDay} label="종합 시장 점수" color={overallScore===null?'#94a3b8':scoreColor(overallScore)} periodDays={periodDays} onInspectPoint={onInspectPoint}
+       ?<SummaryTrend regimePoints={retiredCompositeHistory?[]:compositeRegimePoints} data={overallTrend} calendarEndDay={calendarDay} label="종합 시장 점수" color={overallScore===null?'#94a3b8':scoreColor(overallScore)} periodDays={periodDays} onInspectPoint={onInspectPoint}
         currentPublished={overallScore!==null&&market?.updatedAt&&typeof market?.modelVersion==='string'
          ?{updatedAt:market.updatedAt,displayScore:overallScore,modelVersion:market.modelVersion}:null}/>
        :<div className="zg-r55-empty-spark" aria-label="종합 추이 데이터 없음">추이 데이터 준비 중</div>}
