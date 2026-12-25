@@ -37,3 +37,30 @@ test('reader uses only bounded SELECT and preserves source',async()=>{
  assert.equal(calls,1);assert.equal(r.operationalWrites,0);assert.equal(r.publicationAllowed,false);
  assert.equal(r.storedDailySnapshot.paired,1);assert.equal(JSON.stringify(rows),before);
 });
+
+test('native SQLite export reads actual database and preserves bytes',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const fs=await import('node:fs');
+ const os=await import('node:os');
+ const path=await import('node:path');
+ const {compareNativeStoredComposite}=await import('../scripts/pc-writer/composite-v2-shadow-compare.mjs');
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'cm-v2-shadow-'));
+ try{
+  fs.mkdirSync(path.join(base,'storage'));
+  const file=path.join(base,'storage','core.sqlite');
+  const db=new DatabaseSync(file);
+  try{
+   db.exec('CREATE TABLE market_public_snapshots_v1(snapshot_key TEXT PRIMARY KEY,body TEXT NOT NULL,stored_at INTEGER NOT NULL)');
+   const insert=db.prepare('INSERT INTO market_public_snapshots_v1 VALUES(?,?,?)');
+   for(const r of [row(1),row(2),row(3),{...row(2),snapshot_key:'current'}])insert.run(r.snapshot_key,JSON.stringify(r.body),r.stored_at);
+  }finally{db.close();}
+  const before=fs.readFileSync(file);
+  const result=await compareNativeStoredComposite(base,{from:day(1),asOf:day(2)});
+  assert.equal(result.storedDailySnapshot.paired,2);
+  assert.equal(result.storedLatestVintage.paired,2);
+  assert.equal(result.operationalWrites,0);
+  assert.equal(result.providerCalls,0);
+  assert.equal(result.publicationAllowed,false);
+  assert.deepEqual(fs.readFileSync(file),before);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
