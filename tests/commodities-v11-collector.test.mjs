@@ -22,3 +22,31 @@ test('empty store never calls provider or fabricates coverage',async()=>{
  const r=await readCommoditiesPreciousInputs('fixture',{listDates:()=>[],readSeries:()=>assert.fail('unexpected read')});
  assert.equal(r.coverage.P1.validCount,0);assert.equal(r.coverage.P2.missingRate,null);
 });
+
+
+import {collectCommoditiesFred,COMMODITIES_FRED_IDS} from '../scripts/pc-writer/commodities-v11-collector.mjs';
+const fredResponse=observations=>({ok:true,status:200,json:async()=>({count:observations.length,observations})});
+test('FRED fixed 23 IDs, authenticated initial backfill and valid observations',async()=>{
+ const ids=[];
+ const result=await collectCommoditiesFred({fredApiKey:'fixture-key',asOf:'2026-12-25',quotaFetch:async url=>{
+  const u=new URL(url);ids.push(u.searchParams.get('series_id'));
+  assert.equal(u.searchParams.get('api_key'),'fixture-key');assert.equal(u.searchParams.get('observation_start'),'2022-01-01');
+  return fredResponse([{date:'2026-11-01',value:'.'},{date:'2026-12-22',value:'10'}]);
+ }});
+ assert.equal(new Set(ids).size,23);assert.deepEqual(ids,COMMODITIES_FRED_IDS);assert.equal(result.verifiedFreshCount,23);
+});
+test('90-day overlap upserts revisions without deleting prior valid rows',async()=>{
+ const result=await collectCommoditiesFred({fredApiKey:'fixture-key',asOf:'2026-12-25',previous:{DCOILWTICO:[{date:'2022-01-03',value:5},{date:'2026-12-20',value:9}]},quotaFetch:async url=>{
+  const u=new URL(url);if(u.searchParams.get('series_id')==='DCOILWTICO')assert.equal(u.searchParams.get('observation_start'),'2026-09-21');
+  return fredResponse([{date:'2026-12-20',value:'11'},{date:'2026-12-22',value:'12'}]);
+ }});
+ assert.deepEqual(result.series.DCOILWTICO,[{date:'2022-01-03',value:5},{date:'2026-12-20',value:11},{date:'2026-12-22',value:12}]);
+});
+test('HTTP 200 stale series and provider failure preserve stored data',async()=>{
+ const previous={DCOILWTICO:[{date:'2026-12-20',value:9}]};
+ const result=await collectCommoditiesFred({fredApiKey:'fixture-key',asOf:'2026-12-25',previous,quotaFetch:async url=>{
+  if(new URL(url).searchParams.get('series_id')==='DCOILWTICO')return fredResponse([{date:'2026-09-22',value:'2'}]);
+  return {ok:false,status:429};
+ }});
+ assert.deepEqual(result.series.DCOILWTICO,previous.DCOILWTICO);assert.equal(result.coverage.DCOILWTICO.status,'STALE_SOURCE_PRESERVE');assert.equal(result.verifiedFreshCount,0);
+});
