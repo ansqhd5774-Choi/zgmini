@@ -3,6 +3,7 @@ import {validCreditInput} from './credit-input-policy.mjs';
 import {bisInputField,validBisInput} from './bis-input-policy.mjs';
 import {groupedInputValid,hasObservations} from './collection-input-safety.mjs';
 import {RATE_R2_PROVIDER_CONTRACT} from '../lib/market-score/rate-r2-provider.mjs';
+const COMMODITY_INPUT_KIND='commoditiesV11Private';
 export const VALIDATED_INPUT_KEYS=Object.freeze(['macro','credit','supply','fundFlows','bisDsr','bisTc','rates','fundFlowCore8','fundFlowCore8Funding','fundFlowCore8Tic','commoditiesV11Private']);
 const commodityIds='DCOILWTICO DCOILBRENTEU DHHNGSP PCOALAUUSDM PCOPPUSDM PALUMUSDM PIORECRUSDM PZINCUSDM PNICKUSDM PTINUSDM PLEADUSDM PWHEAMTUSDM PMAIZMTUSDM PSOYBUSDM PRICENPQUSDM PBEEFUSDM PPORKUSDM PPOULTUSDM PSUGAISAUSDM PCOFFOTMUSDM WPU081 PCOTTINDUSDM PRUBBUSDM'.split(' ');
 const commodityDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
@@ -10,7 +11,7 @@ function commodityRows(rows,end,positive=false){
  return Array.isArray(rows)&&rows.length<=100000&&rows.every((r,i)=>r&&commodityDay(r.date)&&r.date>='2022-01-01'&&r.date<=end&&Number.isFinite(r.value)&&(!positive||r.value>0)&&(i===0||rows[i-1].date<r.date));
 }
 export function validMarketInput(key,body){
- if(key==='commoditiesV11Private'){
+ if(key===COMMODITY_INPUT_KIND){
   if(body?.method!=='COMMODITIES_V11_PRIVATE_R1'||!commodityDay(body.asOf)||body.fred?.source!=='FRED'||body.fred.asOf!==body.asOf)return false;
   const f=body.fred,p=body.precious;
   if(Object.keys(f.series??{}).length!==23||Object.keys(f.coverage??{}).length!==23||!commodityIds.every(id=>commodityRows(f.series[id],body.asOf)&&f.coverage[id]?.validCount===f.series[id].length))return false;
