@@ -65,6 +65,11 @@ test('Native SQLite commodity input reaches handler and guarded publication plan
  const {attachStoredDomainScoreComparisons}=await import('../scripts/pc-writer/market-snapshot-comparisons.mjs');
  attachStoredDomainScoreComparisons(body,[]);
  assert.deepEqual(actual.scoreComparisons,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
+ const {verifiedEconomicCommodityScore,verifiedEconomicCommodityChart,isEconomicCommodityChartCurrent}=await import('../lib/economic-commodity-stored-display-r4.mjs');
+ assert.equal(verifiedEconomicCommodityScore(actual,asOf),50);
+ const chart=verifiedEconomicCommodityChart(actual,asOf,50);
+ assert.equal(chart.length,365);
+ assert.equal(isEconomicCommodityChartCurrent(chart,actual,asOf,50),true);
  const plan=marketPlan(body,now,'fixture-lease',null);
  for(const mutate of [
   d=>{d.indicators[11].close=987654.321;},
@@ -78,6 +83,7 @@ test('Native SQLite commodity input reaches handler and guarded publication plan
   d=>{d.scoreComparisons.week=101;}
  ]){
   const altered=structuredClone(body);mutate(altered.domains.find(d=>d.id==='commodities'));
+  assert.equal(verifiedEconomicCommodityScore(altered.domains.find(d=>d.id==='commodities'),asOf),null);
   assert.throws(()=>marketPlan(altered,now,'fixture-lease',null),/MARKET_REQUIRED_SCORE_MISSING/);
  }
  assert.equal(plan.filter(p=>p.sql.includes('INSERT INTO market_public_snapshots_v1')).length,2);
