@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fetchFscRows,summarizeOptions,probeIndexHistory,probeEquities,probeOptionContinuity} from '../scripts/pc-writer/fsc-2535-probe.mjs';
+import {fetchFscRows,summarizeOptions,probeIndexHistory,probeEquities,probeOptionContinuity,probeKonexContinuity,summarizeKonexIndices} from '../scripts/pc-writer/fsc-2535-probe.mjs';
 const env={FSC_API_KEY:'fixture%2Bkey'};
 const date='20260807';
 const row=(side,id,volume)=>({basDt:date,prdCtg:'파생 옵션 코스피200',itmsNm:'코스피200 '+side+' 202608 625.0',isinCd:id,trqu:volume});
@@ -72,4 +72,28 @@ test('KONEX unavailable volume is not zero volume',async()=>{
  const x=await probeEquities(env,date,{fetchImpl:async()=>reply(1,3,[equity('KOSPI','a'),equity('KOSDAQ','b'),{...equity('KONEX','k'),trqu:null}])});
  assert.equal(x.konex.missingRates.trqu,1);assert.equal(x.konex.validRates.trqu,0);
  assert.equal(x.konex.zeroVolume,0);assert.equal(x.konex.zeroVolumeRate,null);
+});
+
+test('KONEX continuity counts missing trading dates without proxy values',async()=>{
+ const x=await probeKonexContinuity(env,'20260806','20260808',{fetchImpl:async u=>{
+  if(u.pathname.includes('getStockMarketIndex'))return reply(1,2,calendar);
+  const d=u.searchParams.get('basDt');
+  const rows=[equity('KOSPI','a'),equity('KOSDAQ','b'),...(d===date?[equity('KONEX','k')]:[])].map(r=>({...r,basDt:d}));
+  return reply(1,rows.length,rows);
+ }});
+ assert.equal(x.expected,2);assert.equal(x.observed,1);assert.deepEqual(x.missing,['20260806']);
+ assert.equal(x.coverageRate,0.5);assert.equal(x.requests,3);assert.equal(x.observations[0].date,date);assert.equal(x.publicationAllowed,false);
+});
+test('KONEX continuity rejects duplicate calendar',async()=>{
+ await assert.rejects(probeKonexContinuity(env,'20260806','20260808',{fetchImpl:async()=>reply(1,2,[calendar[0],calendar[0]])}),/FSC_CALENDAR_LIMIT/);
+});
+test('KONEX continuity enforces request budget',async()=>{
+ let calls=0;
+ await assert.rejects(probeKonexContinuity(env,'20260806','20260808',{maxRequests:1,fetchImpl:async()=>{calls++;return reply(1,2,calendar)}}),/FSC_REQUEST_BUDGET_EXHAUSTED/);
+ assert.equal(calls,1);
+});
+test('KONEX index evidence distinguishes absent and invalid close',()=>{
+ assert.deepEqual(summarizeKonexIndices([{name:'코스피',close:'100'}]),{provided:false,validCount:0,indices:[],publicationAllowed:false});
+ const x=summarizeKonexIndices([{name:'코넥스',close:null},{name:'KONEX',close:'100'},{name:'코스닥',close:'200'}]);
+ assert.equal(x.provided,true);assert.equal(x.validCount,1);assert.equal(x.indices.length,2);
 });
