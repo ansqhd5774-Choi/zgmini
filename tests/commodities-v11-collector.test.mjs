@@ -57,6 +57,22 @@ test('private storage reuses previous observations and preserves precious input 
  const precious={series:{P1:[{date:'2026-12-20',value:10}],P2:[{date:'2026-12-20',value:11}]},coverage:{}};
  let written;
  const store={readInput:async key=>{assert.equal(key,COMMODITIES_BATCH);return {body:{method:'COMMODITIES_V11_PRIVATE_R1',asOf:'2026-12-24',fred:{series:previous},precious}};},writeInput:async(key,body)=>{assert.equal(key,COMMODITIES_BATCH);written=body;}};
- const result=await collectAndStoreCommodities({store,base:'fixture',now:Date.parse('2026-12-25'),collectFred:async args=>{assert.deepEqual(args.previous,previous);return {series:previous,coverage:{},verifiedFreshCount:0};},readPrecious:async()=>{throw Error('fixture');}});
+ const result=await collectAndStoreCommodities({store,base:'fixture',now:Date.parse('2026-12-25'),collectFred:async args=>{assert.deepEqual(args.previous,previous);return {series:Object.fromEntries(COMMODITIES_FRED_IDS.map(id=>[id,previous[id]??[]])),coverage:{},verifiedFreshCount:0};},readPrecious:async()=>{throw Error('fixture');}});
  assert.equal(result.status,'PARTIAL');assert.deepEqual(written.precious.series,precious.series);assert.equal(written.precious.status,'FAILED_PRESERVE_EXISTING');
+});
+
+test('private storage rejects history loss, duplicate, reversed and future observations',async()=>{
+ const old=[{date:'2026-11-01',value:1},{date:'2026-12-01',value:2}];
+ for(const rows of [[old[1]],[...old,old[1]],[...old].reverse(),[...old,{date:'2027-01-01',value:3}]]){
+  const store={readInput:async()=>({body:{method:'COMMODITIES_V11_PRIVATE_R1',fred:{series:{DCOILWTICO:old}}}}),writeInput:async()=>assert.fail('invalid write')};
+  await assert.rejects(collectAndStoreCommodities({store,now:Date.parse('2026-12-25'),collectFred:async()=>({series:Object.fromEntries(COMMODITIES_FRED_IDS.map(id=>[id,id==='DCOILWTICO'?rows:[]]))})}),/COMMODITIES_STORAGE_/);
+ }
+});
+test('same-day stale coverage cannot suppress refresh',async()=>{
+ const series=Object.fromEntries(COMMODITIES_FRED_IDS.map(id=>[id,[]]));
+ const coverage=Object.fromEntries(COMMODITIES_FRED_IDS.map(id=>[id,{windowReady:true,stale_flag:id==='DCOILWTICO'}]));
+ let calls=0;
+ const store={readInput:async()=>({body:{method:'COMMODITIES_V11_PRIVATE_R1',asOf:'2026-12-25',fred:{series,coverage,verifiedFreshCount:23},precious:{status:'STORED'}}}),writeInput:async()=>{}};
+ await collectAndStoreCommodities({store,now:Date.parse('2026-12-25'),collectFred:async()=>{calls++;return {series,coverage,verifiedFreshCount:23}},readPrecious:async()=>{throw Error('fixture')}});
+ assert.equal(calls,1);
 });
