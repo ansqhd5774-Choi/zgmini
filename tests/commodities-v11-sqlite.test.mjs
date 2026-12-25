@@ -62,6 +62,9 @@ test('Native SQLite commodity input reaches handler and guarded publication plan
  assert.equal(actual.score,50);assert.equal(actual.overheat,50);assert.equal(actual.indicators.length,25);assert.equal(actual.sectors.length,5);assert.equal(actual.trend.length,365);
  // Other domains are synthetic ready fixtures; exercise the real Native publication gate and SQL plan.
  const body={status:'SUCCESS',modelVersion:COMPOSITE_MODEL_VERSION,asOfDate:asOf,overall:{status:'READY',score:50,trend:[{label:asOf,value:50}]},domains:DOMAIN_WEIGHTS.map(d=>d.id==='commodities'?actual:{...d,status:'READY',score:50,trend:[],indicators:[]})};
+ const {attachStoredDomainScoreComparisons}=await import('../scripts/pc-writer/market-snapshot-comparisons.mjs');
+ attachStoredDomainScoreComparisons(body,[]);
+ assert.deepEqual(actual.scoreComparisons,{week:null,month:null,threeMonth:null,sixMonth:null,year:null});
  const plan=marketPlan(body,now,'fixture-lease',null);
  for(const mutate of [
   d=>{d.indicators[11].close=987654.321;},
@@ -70,7 +73,9 @@ test('Native SQLite commodity input reaches handler and guarded publication plan
   d=>{d.trend[0].rawPrice=987654.321;},
   d=>{d.rawSeries=[987654.321];},
   d=>{d.overheat=99;},
-  d=>{d.indicators.pop();}
+  d=>{d.indicators.pop();},
+  d=>{d.scoreComparisons.rawPrice=987654.321;},
+  d=>{d.scoreComparisons.week=101;}
  ]){
   const altered=structuredClone(body);mutate(altered.domains.find(d=>d.id==='commodities'));
   assert.throws(()=>marketPlan(altered,now,'fixture-lease',null),/MARKET_REQUIRED_SCORE_MISSING/);
