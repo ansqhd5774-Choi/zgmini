@@ -41,7 +41,7 @@ export const SEO_RUNTIME_MARKERS=new Map([
   [`${SITE_ORIGIN}/economic-indicators/fund-flows/`,{titleIncludes:"미국 펀드 자금흐름 | 자금 유입·유출·환매 압력",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
   [`${SITE_ORIGIN}/economic-indicators/breadth/`,{titleIncludes:"미국 증시 수급·시장 폭 | 상승종목·거래비중",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
   [`${SITE_ORIGIN}/economic-indicators/dollar-fx/`,{titleIncludes:"미국 달러지수 | 달러 강세·약세·환율 환경",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
-  [`${SITE_ORIGIN}/economic-indicators/commodities/`,{titleIncludes:"국제유가·원자재 지표 | WTI·브렌트유·구리",descriptionIncludes:"저장된 0~100점과 과거 추이"}],
+  [`${SITE_ORIGIN}/economic-indicators/commodities/`,{titleIncludes:"국제유가·원자재 지표 | 25개 품목·5개 섹터",descriptionIncludes:"시장 우호점수와 5개 섹터 과열도"}],
   [`${SITE_ORIGIN}/guides/fear-greed-buying/`,{descriptionIncludes:'공포탐욕지수로 주식 매수 타이밍을 판단하기 전에 확인할 3가지',htmlIncludes:['매수 전 판단 3단계','상황별 확인 포인트','내용 확인일 2026-10-25']} ],
   [`${SITE_ORIGIN}/guides/cpi-pce-release/`,{descriptionIncludes:'CPI·PCE 공식 발표 일정의 한국시간',htmlIncludes:['확인 당시 다음 공식 일정']}],
   [`${SITE_ORIGIN}/guides/fomc/`,{descriptionIncludes:'FOMC 공식 일정과 한국시간 발표 시각',htmlIncludes:['확인 당시 다음 공식 일정']}],

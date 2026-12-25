@@ -40,3 +40,18 @@ test("dashboard and 12-card explorer navigate to actual domain-specific detail p
  assert.equal(shellRoutes.length,26);
  const sitemap=read("public/sitemap.xml");assert.equal((sitemap.match(/<url>/g)||[]).length,36);
 });
+
+test("commodity v1.1 uses shared desktop and mobile layout with opposite score direction",()=>{
+ const panel=read("app/economic-indicators/economic-detail-panel.tsx");
+ const catalog=ECONOMIC_DETAIL_CATALOG.find(d=>d.id==="commodities");
+ assert.match(catalog.description,/25개/);
+ assert.match(catalog.reading,/100에서 종합 과열도/);
+ assert.match(panel,/commodity-v11-sectors/);
+ assert.match(panel,/domain\?\.sectors\?\.map/);
+ assert.match(panel,/원자재 구성 지표 \(25개\)/);
+ assert.match(panel,/높을수록 가격 부담/);
+ assert.match(panel,/inflation-indicator-table-r2/);
+ assert.match(panel,/inflation-r2-mobile-list/);
+ assert.equal((panel.match(/part>=60\?\{name:"과열",tone:"negative"\}/g)||[]).length,2);
+ assert.match(panel,/현재 빈티지 재계산 이력/);
+});

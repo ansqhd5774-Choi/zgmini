@@ -33,7 +33,9 @@ test('invalid or missing Git objects do not produce scan success',()=>{
 });
 test('workflow keeps pinned, full-parent, redacted fail-closed scan',()=>{
  const wf=readFileSync(new URL('../.github/workflows/secret-scan.yml',import.meta.url),'utf8');
- assert.match(wf,/git --redact --exit-code=1 --log-opts=/);
+ assert.match(wf,/git --redact=100 --report-format=json --report-path=\S+ --exit-code=1 --log-opts=/);
+ assert.match(wf,/p\.unlink\(missing_ok=True\)/);
+ assert.match(wf,/('File','StartLine','RuleID','Commit')/);
  assert.match(wf,/docker:\/\/ghcr\.io\/gitleaks\/gitleaks@sha256:[a-f0-9]{64}/);
  assert.match(wf,/Validate Git history range/);
  assert.match(wf,/fetch-depth: 0/);

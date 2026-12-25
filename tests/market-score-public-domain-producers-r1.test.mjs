@@ -5,7 +5,8 @@ import {
   buildConsumptionC1,
   buildCommoditiesK1,
 } from "../lib/market-score/public-domain-producers-r1.mjs";
-import {buildCommoditiesK1R2} from "../lib/market-score/public-domain-producers-r2.mjs";
+import {buildCommoditiesV11PublicDomain} from "../lib/market-score/commodities-v11-public-domain.mjs";
+import {COMMODITIES_V11_ITEMS} from "../lib/market-score/commodities-v11-catalog.mjs";
 import {createMarketScoreR1Handler} from "../worker/market-score-r1.mjs";
 
 const mrow=(date,extra)=>({observationDate:date,...extra});
@@ -60,7 +61,7 @@ test("K1 is PARTIAL/null with no renormalization when any factor is missing",()=
   assert.deepEqual(out.missingFactors,["COPPER_SCORE_MISSING"]);
 });
 
-test("public API uses stored consumption and active K1-R2 while missing breadth remains partial",async()=>{
+test("public API uses stored consumption and active v1.1 while missing breadth remains partial",async()=>{
   const diagnostics={
     inflationStability:{status:"READY",score:60,missing:[]},
     recessionDefense:{status:"READY",score:58,missing:[]},
@@ -104,7 +105,14 @@ test("public API uses stored consumption and active K1-R2 while missing breadth 
     limitations:{},
   });
 
+  const asOfDate="2026-09-22",series={},paid={};
+  for(const i of COMMODITIES_V11_ITEMS){
+    const data=i.frequency==='daily'?Array.from({length:1200},(_,j)=>({date:new Date(Date.parse(asOfDate)-(1199-j)*86400000).toISOString().slice(0,10),value:987654.321})):Array.from({length:57},(_,j)=>({date:new Date(Date.UTC(2022,j,1)).toISOString().slice(0,10),value:987654.321}));
+    if(i.source==='FRED')series[i.seriesId]=data;else paid[i.id]=data;
+  }
+  const batch={method:'COMMODITIES_V11_PRIVATE_R1',asOf:asOfDate,fred:{series,coverage:{}},precious:{status:'STORED',series:paid}};
   const h=createMarketScoreR1Handler({
+    loadCommoditiesDomain:async()=>buildCommoditiesV11PublicDomain({batch,asOfDate}),
     env:{},collectInputs,orchestrate,loadConsumptionDomain:async()=>({status:"READY",score:70}),
     now:()=>new Date("2026-09-22T00:00:00.000Z"),
   });
@@ -119,13 +127,13 @@ test("public API uses stored consumption and active K1-R2 while missing breadth 
   assert.equal(consumption.status,"READY");
   assert.equal(consumption.score,70);
 
-  const expectedK1=buildCommoditiesK1R2({
-    wtiRows:rows(92,70),brentRows:rows(92,75),copperRows:rows(92,7000),gasolineRows:rows(93,2.5),
-    asOfDate:"2026-09-22",
-  });
   assert.equal(commodities.status,"READY");
-  assert.equal(commodities.score,expectedK1.score);
-  assert.equal(commodities.indicators.length,4);
+  assert.equal(commodities.score,50);
+  assert.equal(commodities.overheat,50);
+  assert.equal(commodities.indicators.length,25);
+  assert.equal(commodities.sectors.length,5);
+  assert.equal(commodities.trend.length,365);
+  assert.doesNotMatch(JSON.stringify(body),/987654|commoditiesV11Private/);
 
   assert.equal(breadth.status,"PARTIAL");
   assert.equal(breadth.score,null);

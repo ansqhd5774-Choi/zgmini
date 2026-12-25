@@ -1,0 +1,37 @@
+name: Commodities 2727 read-only verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'lib/market-score/commodities-v11-*.mjs'
+      - 'scripts/pc-writer/commodities-v11-*.mjs'
+      - 'worker/commodities-v11-public-contract.mjs'
+      - '.github/workflows/commodities-2727-readonly.yml'
+permissions:
+  contents: read
+jobs:
+  candidate_readonly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Commodity integration and native module linkage
+        run: |
+          node --test tests/commodities-v11-*.test.mjs tests/stagflation-inputs.test.mjs tests/supply-shock-full-parity-r1.test.mjs
+          node --input-type=module -e "await import('./scripts/pc-writer/commodities-v11-storage.mjs'); await import('./worker/market-score-r1.mjs'); await import('./worker/market-retired-public-snapshot-mask.mjs'); console.log('PASS: commodity native module imports')"
+      - name: Compile candidate without deployment
+        run: node node_modules/vite/bin/vite.js build --config vite.candidate-r52.config.ts
+      - name: Local-only scheduled writer gate
+        run: node scripts/check-candidate-writer-scheduled-r3.mjs
