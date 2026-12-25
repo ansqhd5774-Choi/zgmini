@@ -12,10 +12,10 @@ test('daily and latest vintage remain separate and bounded',()=>{
  assert.ok(r.storedLatestVintage.points.every(p=>p.label>=day(2)&&p.label<=day(15)));
  assert.equal(r.storedLatestVintage.lookAheadSafe,false);
 });
-test('missing domain is not reweighted',()=>{
+test('missing domain carries prior score while retaining missing metadata',()=>{
  const a=row(2);a.body.domains[0].status='PARTIAL';a.body.domains[0].score=null;
  const r=compareStoredCompositeRows([a],{asOf:day(2)}).storedDailySnapshot;
- assert.equal(r.paired,0);assert.equal(r.missingDays,1);assert.equal(r.points[0].score,null);
+ assert.equal(r.paired,1);assert.equal(r.missingDays,0);assert.equal(r.points[0].score,50);
  assert.deepEqual(r.points[0].missingDomains,[DOMAIN_WEIGHTS[0].id]);
 });
 test('future stored timestamp is excluded',()=>{
