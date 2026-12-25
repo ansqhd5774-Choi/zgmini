@@ -27,3 +27,15 @@ test('FSC SQLite calculation, saved result and public projection round trip',asy
  const body=await response.json();assert.equal(body.markets.KOSPI.score,result.markets.KOSPI.score);assert.equal(body.markets.KOSDAQ.score,result.markets.KOSDAQ.score);assert.equal('rows' in body.markets.KOSPI,false);
  }finally{db.close();}
 });
+
+test('KONEX private daily input survives existing SQLite round trip',async()=>{
+ const db=localDatabase(':memory:');try{
+ await publicFeedStore(db).initialize();
+ const store=new Rev7FscStore(db);assert.equal(await store.acquireLease('konex-test'),true);
+ const date='20261223',rows=[{date,securityId:'KX',close:100,high:100,low:100,changeAmount:0,shareVolume:0,marketCap:100000}];
+ await store.saveDate({requestedDate:date,complete:true,status:'SUCCESS',fscRequestCount:6,rows:[],series:{date,kospiClose:3000},marketInputs:{KONEX:{rows,close:null,putCallRatio:null,researchOnly:true}}});
+ const saved=await store.getDate(date);assert.deepEqual(saved.marketInputs.KONEX.rows,rows);
+ const {calculateRev7Konex}=await import('../worker/korea-rev7-market-engine.mjs');
+ assert.equal(calculateRev7Konex([saved]).score,null);await store.releaseLease();
+ }finally{db.close();}
+});
