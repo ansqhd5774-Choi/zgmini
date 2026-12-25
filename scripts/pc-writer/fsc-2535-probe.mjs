@@ -36,7 +36,11 @@ export async function probeEquities(env,date,options={}){
   markets[r.mrktCtg]++;
  }
  if(!markets.KOSPI||!markets.KOSDAQ)throw Error('FSC_EQUITY_MARKET_MISSING');
- return {date,totalCount,requests,markets,other:totalCount-markets.KOSPI-markets.KOSDAQ,publicationAllowed:false};
+ const konexRows=rows.filter(r=>r.mrktCtg==='KONEX');
+ const fields=['clpr','hipr','lopr','vs','trqu','trPrc','mrktTotAmt','lstgStCnt'];
+ const valid=(r,k)=>r[k]!=null&&/^[-+]?\d+$/.test(String(r[k]))&&Number.isSafeInteger(Number(r[k]))&&(k==='vs'||Number(r[k])>=0);
+ const konex={count:konexRows.length,traded:konexRows.filter(r=>valid(r,'trqu')&&Number(r.trqu)>0).length,validFields:Object.fromEntries(fields.map(k=>[k,konexRows.filter(r=>valid(r,k)).length]))};
+ return {date,totalCount,requests,markets,konex,other:totalCount-markets.KOSPI-markets.KOSDAQ-konex.count,publicationAllowed:false};
 }
 export function createFscRequestBudget(fetchImpl,maxRequests){
  if(!Number.isSafeInteger(maxRequests)||maxRequests<1||maxRequests>2000)throw Error('FSC_REQUEST_BUDGET');
