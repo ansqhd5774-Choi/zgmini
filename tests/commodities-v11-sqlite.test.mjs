@@ -15,7 +15,9 @@ test('commodity private SQLite roundtrip, invalid write protection and public is
  let store=marketOperationalStore(db);
  const series=Object.fromEntries(COMMODITIES_FRED_IDS.map(id=>[id,[{date:'2026-11-01',value:1}]]));
  const coverage=Object.fromEntries(COMMODITIES_FRED_IDS.map(id=>[id,{validCount:1,windowReady:false,stale_flag:false}]));
- await collectAndStoreCommodities({store,now,collectFred:async()=>({source:'FRED',asOf,series,coverage,verifiedFreshCount:23}),readPrecious:async()=>({source:'MARKETPARQUET_PAID',priceMode:'SPLIT_ADJUSTED_DAILY_CLOSE',rawPublished:false,series:{P1:[{date:'2026-12-22',value:secret}],P2:[{date:'2026-12-22',value:2}]},coverage:{}})});
+ const paidRows=value=>Array.from({length:756},(_,i)=>({date:new Date(Date.parse('2026-12-22')-(755-i)*86400000).toISOString().slice(0,10),value}));
+ const paidCoverage={validCount:756,lastDate:'2026-12-22',window756Ready:true,missingStoredSpySessions:0,outsideStoredSpySessions:0};
+ await collectAndStoreCommodities({store,now,collectFred:async()=>({source:'FRED',asOf,series,coverage,verifiedFreshCount:23}),readPrecious:async()=>({source:'MARKETPARQUET_PAID',priceMode:'SPLIT_ADJUSTED_DAILY_CLOSE',rawPublished:false,series:{P1:paidRows(secret),P2:paidRows(2)},coverage:{P1:paidCoverage,P2:paidCoverage}})});
  db.close();db=localDatabase(file);store=marketOperationalStore(db);
  const saved=await store.readInput(COMMODITIES_BATCH);
  assert.equal(saved.body.precious.series.P1[0].value,secret);
