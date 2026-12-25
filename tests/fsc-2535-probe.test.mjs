@@ -44,3 +44,32 @@ test('option continuity rejects excessive budget before network',async()=>{let c
 
 test('KONEX sample counts traded rows and field coverage without changing existing markets',async()=>{const k={...equity('KONEX','k'),trqu:'5',trPrc:'500',mrktTotAmt:'10000',lstgStCnt:'100'};const x=await probeEquities(env,date,{fetchImpl:async()=>reply(1,4,[equity('KOSPI','a'),equity('KOSDAQ','b'),k,equity('KONEX','l')])});assert.deepEqual(x.markets,{KOSPI:1,KOSDAQ:1});assert.equal(x.konex.count,2);assert.equal(x.konex.traded,1);assert.equal(x.konex.validFields.trPrc,1);assert.equal(x.konex.validFields.mrktTotAmt,1);assert.equal(x.other,0);assert.equal(x.publicationAllowed,false)});
 test('absent KONEX does not block existing markets',async()=>{const x=await probeEquities(env,date,{fetchImpl:async()=>reply(1,2,[equity('KOSPI','a'),equity('KOSDAQ','b')])});assert.equal(x.konex.count,0);assert.equal(x.konex.validFields.clpr,0)});
+
+test('KONEX rates separate missing, invalid and valid zero volume',async()=>{
+ const rows=[equity('KOSPI','a'),equity('KOSDAQ','b'),
+ {...equity('KONEX','k1'),trqu:'5',trPrc:'500'},
+ {...equity('KONEX','k2'),trqu:'0',trPrc:'0'},
+ {...equity('KONEX','k3'),trqu:null,trPrc:''},
+ {...equity('KONEX','k4'),trqu:'-1',trPrc:'bad'}];
+ const x=await probeEquities(env,date,{fetchImpl:async()=>reply(1,rows.length,rows)});
+ assert.deepEqual(x.markets,{KOSPI:1,KOSDAQ:1});
+ assert.equal(x.konex.count,4);assert.equal(x.konex.traded,1);
+ for(const k of ['trqu','trPrc']){
+  assert.equal(x.konex.validRates[k],0.5);assert.equal(x.konex.missingRates[k],0.25);assert.equal(x.konex.invalidRates[k],0.25);
+  assert.equal(x.konex.missingFields[k],1);assert.equal(x.konex.invalidFields[k],1);
+ }
+ assert.equal(x.konex.zeroVolume,1);assert.equal(x.konex.zeroVolumeRate,0.5);
+ assert.equal(x.publicationAllowed,false);
+});
+test('KONEX absent sample returns null rates',async()=>{
+ const x=await probeEquities(env,date,{fetchImpl:async()=>reply(1,2,[equity('KOSPI','a'),equity('KOSDAQ','b')])});
+ for(const rates of [x.konex.validRates,x.konex.missingRates,x.konex.invalidRates]){
+  assert.equal(Object.keys(rates).length,8);assert.ok(Object.values(rates).every(v=>v===null));
+ }
+ assert.equal(x.konex.zeroVolume,0);assert.equal(x.konex.zeroVolumeRate,null);
+});
+test('KONEX unavailable volume is not zero volume',async()=>{
+ const x=await probeEquities(env,date,{fetchImpl:async()=>reply(1,3,[equity('KOSPI','a'),equity('KOSDAQ','b'),{...equity('KONEX','k'),trqu:null}])});
+ assert.equal(x.konex.missingRates.trqu,1);assert.equal(x.konex.validRates.trqu,0);
+ assert.equal(x.konex.zeroVolume,0);assert.equal(x.konex.zeroVolumeRate,null);
+});
