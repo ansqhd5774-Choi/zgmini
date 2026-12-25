@@ -76,3 +76,36 @@ test('same-day stale coverage cannot suppress refresh',async()=>{
  await collectAndStoreCommodities({store,now:Date.parse('2026-12-25'),collectFred:async()=>{calls++;return {series,coverage,verifiedFreshCount:23}},readPrecious:async()=>{throw Error('fixture')}});
  assert.equal(calls,1);
 });
+
+const readyCoverage={status:'COLLECTED',httpStatus:200,recentWithin90Days:true,windowReady:true,stale_flag:false};
+function paidFixture(last='2026-12-23'){
+ const rows=Array.from({length:756},(_,i)=>({date:new Date(Date.parse(last)-(755-i)*86400000).toISOString().slice(0,10),value:10}));
+ const c={validCount:756,lastDate:last,window756Ready:true,missingStoredSpySessions:0,outsideStoredSpySessions:0};
+ return {source:'MARKETPARQUET_PAID',priceMode:'SPLIT_ADJUSTED_DAILY_CLOSE',rawPublished:false,status:'STORED',series:{P1:rows,P2:rows},coverage:{P1:{...c},P2:{...c}}};
+}
+test('same-day retry selects only failed FRED input and reuses valid paid history',async()=>{
+ const series=Object.fromEntries(COMMODITIES_FRED_IDS.map(id=>[id,[]]));
+ const coverage=Object.fromEntries(COMMODITIES_FRED_IDS.map(id=>[id,{...readyCoverage,stale_flag:id==='DCOILWTICO'}]));
+ let body={method:'COMMODITIES_V11_PRIVATE_R1',asOf:'2026-12-25',fred:{series,coverage},precious:paidFixture()};
+ const store={readInput:async()=>({body}),writeInput:async(k,b)=>{body=b;}};
+ const args={store,now:Date.parse('2026-12-25'),collectFred:async({seriesIds})=>{
+ assert.deepEqual(seriesIds,['DCOILWTICO']);return {series:{DCOILWTICO:[]},coverage:{DCOILWTICO:readyCoverage}};
+ },readPrecious:async()=>assert.fail('paid reread')};
+ assert.equal((await collectAndStoreCommodities(args)).status,'STORED');
+ assert.equal((await collectAndStoreCommodities({...args,collectFred:async()=>assert.fail('duplicate FRED')})).status,'REUSED_STORED');
+});
+test('paid stale, missing, short and regressed history preserve previous rows',async()=>{
+ const series=Object.fromEntries(COMMODITIES_FRED_IDS.map(id=>[id,[]]));
+ const coverage=Object.fromEntries(COMMODITIES_FRED_IDS.map(id=>[id,readyCoverage]));
+ const prior=paidFixture();
+ for(const mutate of [p=>{p.coverage.P2.missingStoredSpySessions=1;},p=>{p.series.P1=p.series.P1.slice(1);},p=>{p.series.P2=p.series.P2.slice(0,-1);}]){
+ let body={method:'COMMODITIES_V11_PRIVATE_R1',asOf:'2026-12-25',fred:{series,coverage},precious:{...prior,status:'FAILED_PRESERVE_EXISTING'}};
+ const store={readInput:async()=>({body}),writeInput:async(k,b)=>{body=b;}};
+ const next=paidFixture();mutate(next);
+ const result=await collectAndStoreCommodities({store,now:Date.parse('2026-12-25'),collectFred:async()=>assert.fail('duplicate FRED'),readPrecious:async()=>next});
+ assert.equal(result.status,'PARTIAL');assert.deepEqual(body.precious.series,prior.series);
+ }
+ const stale=paidFixture('2026-12-01');let body={method:'COMMODITIES_V11_PRIVATE_R1',asOf:'2026-12-25',fred:{series,coverage},precious:stale};
+ const result=await collectAndStoreCommodities({store:{readInput:async()=>({body}),writeInput:async(k,b)=>{body=b;}},now:Date.parse('2026-12-25'),collectFred:async()=>assert.fail('duplicate FRED'),readPrecious:async()=>stale});
+ assert.equal(result.status,'PARTIAL');assert.equal(body.precious.status,'FAILED_PRESERVE_EXISTING');
+});
