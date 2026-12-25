@@ -26,5 +26,15 @@ test('commodity private SQLite roundtrip, invalid write protection and public is
  const response=await storedMarketResponse(new Request('https://fixture.invalid/api/market-score'),{store,now});
  assert.equal(response.status,503);
  assert.doesNotMatch(await response.text(),/987654|commoditiesV11Private|SPLIT_ADJUSTED_DAILY_CLOSE/);
+ const publicBody={overall:{status:'READY',score:61.2},domains:[],commodities:{score:61.2,indicators:[{id:'P1',score:45},{id:'P2',score:60}]}};
+ await db.prepare('INSERT INTO market_public_snapshots_v1 VALUES(?,?,?)').bind('current',JSON.stringify(publicBody),now).run();
+ for(const accept of ['application/json','application/x-ndjson']){
+  const ok=await storedMarketResponse(new Request('https://fixture.invalid/api/market-score',{headers:{accept}}),{store,now});
+  assert.equal(ok.status,200);
+  const raw=await ok.text();
+  assert.doesNotMatch(raw,/987654|commoditiesV11Private|SPLIT_ADJUSTED_DAILY_CLOSE/);
+  const decoded=JSON.parse(raw);
+  assert.deepEqual((accept==='application/json'?decoded:decoded.body).commodities,publicBody.commodities);
+ }
  }finally{db.close();rmSync(dir,{recursive:true,force:true});}
 });
