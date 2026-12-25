@@ -398,3 +398,8 @@
 - Exact implementation HEAD workflows 3/3 PASS: CodeQL 51790370997, Secret Scan 51790371058, Node 51790370996 (jobs 6/6). Logs 160110086690 and 160110086697 confirm KONEX index, private SQLite, collection and corporate-action/replay tests passed.
 - KONEX research only; no PCR substitute approved. Corporate-action adjustment and actual-history replay remain pending. No production publication, merge or deployment authorized by this checkpoint.
 - Overall baseline remains 85%; M8/M10 pending. Documentation-only checkpoint requires exact new HEAD CI before merge.
+
+### 2026-12-25 M8 research replay checkpoint
+- Implementation HEAD 25baec631538d0555d0c606d0ee6123ee4f2285f: workflows 4/4 PASS, Node jobs 6/6, dedicated replay tests 3/3 PASS (job 160116733161).
+- Existing shadow runner is fixed-branch/fixed-entrypoint and theme-output-specific; no verified admission for KONEX replay. No execution request submitted, no operational writes attempted. Actual SQLite coverage/correlations and point-in-time evidence remain unavailable.
+- M8 pending; overall 85%. Do not use synthetic tests as actual-history evidence or bypass source admission. Next: establish approved existing execution route or obtain explicit authorization for a scoped alternative.
