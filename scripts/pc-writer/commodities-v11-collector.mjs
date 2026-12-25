@@ -57,10 +57,11 @@ function freshness(id,rows,asOf){
 }
 // Private candidate input. The caller supplies the existing quota-aware fetch
 // and stored observations; persistence is handled by the separate storage adapter.
-export async function collectCommoditiesFred({quotaFetch,fredApiKey,previous={},asOf=new Date().toISOString().slice(0,10)}={}){
+export async function collectCommoditiesFred({quotaFetch,fredApiKey,previous={},seriesIds=COMMODITIES_FRED_IDS,asOf=new Date().toISOString().slice(0,10)}={}){
  if(typeof quotaFetch!=='function'||typeof fredApiKey!=='string'||!fredApiKey.trim()||!validDay(asOf)||asOf<COMMODITIES_HISTORY_START)throw Error('COMMODITIES_FRED_CONTEXT');
+ if(!Array.isArray(seriesIds)||!seriesIds.length||new Set(seriesIds).size!==seriesIds.length||seriesIds.some(id=>!COMMODITIES_FRED_IDS.includes(id)))throw Error('COMMODITIES_FRED_SELECTION');
  const series={},coverage={};
- for(const id of COMMODITIES_FRED_IDS){
+ for(const id of seriesIds){
   const old=validRows(previous[id]??[],asOf);
   const last=[...old.keys()].sort().at(-1);
   const start=last? [COMMODITIES_HISTORY_START,dayShift(last,-90)].sort().at(-1):COMMODITIES_HISTORY_START;
