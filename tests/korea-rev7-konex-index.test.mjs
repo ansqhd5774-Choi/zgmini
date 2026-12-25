@@ -18,3 +18,13 @@ test('missing and invalid observations fail closed',()=>{
  }
 });
 test('duplicate date rejected',()=>{const d=day('20260101',[row('A',100,300)]);assert.throws(()=>buildKonexIndex([d,d]),/DUPLICATE/);});
+
+test('share count changes block unadjusted corporate action returns',()=>{
+ const a={...row('A',100,1000),listedShares:10};const b={...row('A',50,1000),listedShares:20};
+ assert.equal(buildKonexIndex([day('20260101',[a]),day('20260102',[b])])[1].close,null);
+});
+test('full replay of corrected missing observation restores chain',()=>{
+ const a=day('20260101',[row('A',100,1000)]),b=day('20260102',[]),c=day('20260103',[row('A',120,1200)]);
+ assert.equal(buildKonexIndex([a,b,c])[2].close,null);
+ const fixed=buildKonexIndex([a,day('20260102',[row('A',110,1100)]),c]);assert.ok(Math.abs(fixed[2].close-1200)<1e-9);
+});
