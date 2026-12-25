@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const src=readFileSync("app/economic-indicators/economic-detail-panel.tsx","utf8");
 test("economic higher/lower factors are disjoint even when fewer than six component scores are saved",()=>{
- assert.match(src,/const ranked=\[\.\.\.scored\]\.sort/);
+ assert.match(src,/const ranked=\[\.\.\.\(core8Rows\?core8Rows\.filter\(item=>item\.status==="READY"&&validScore\(item\.score\)\):scored\)\]\.sort/);
  assert.match(src,/highCount=Math\.min\(3,Math\.ceil\(ranked\.length\/2\)\)/);
  assert.match(src,/lowCount=Math\.min\(3,Math\.floor\(ranked\.length\/2\)\)/);
  assert.match(src,/strongest=ranked\.slice\(0,highCount\)/);

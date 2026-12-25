@@ -270,11 +270,16 @@ try{
  });
  await attemptOutput(report,'korea-calculation',async()=>{
  const koreaStore=new Rev7FscStore(core,{leaseMs:600000});
+ const progress=await koreaStore.getBackfillProgress();
+ if(report.koreaBacktest?.status==='HISTORY_NOT_READY'&&progress.status!=='ERROR'&&!progress.lastFailureCode&&Number.isSafeInteger(progress.successfulTradingDates)&&progress.successfulTradingDates>=0&&progress.successfulTradingDates<755&&report.koreaBacktest.storedTradingDates===progress.successfulTradingDates&&report.koreaBacktest.invalidDates===0&&report.koreaBacktest.duplicateDates===0){
+  report.korea={status:'HISTORY_NOT_READY',storedTradingDates:progress.successfulTradingDates,requiredTradingDates:755};
+  return;
+ }
  const latest=await koreaStore.getLatestCompleteDate();
  const prior=await koreaStore.getLatestSnapshot();
- if(latest>prior?.date||!prior){
+ if(latest>prior?.date||!prior||prior.result?.publicProjection?.productionEligible!==true||prior.result?.methodologyVersion!=='kr-fg-kofia-r7-1.0.0'){
   if(!await koreaStore.acquireLease())throw Error('LOCAL_KOREA_LEASE_BUSY');
-  try{const result=await calculateKoreaFsc(koreaStore);await koreaStore.saveSnapshot(result);report.korea={status:'LOCAL_STORED',date:result.observationDate};}
+  try{const result=await calculateKoreaFsc(koreaStore);if(!await koreaStore.saveSnapshot(result))throw Error('KOREA_SNAPSHOT_NOT_STORED');const saved=await koreaStore.getLatestSnapshot();if(saved?.date!==result.observationDate||JSON.stringify(saved.result)!==JSON.stringify(result))throw Error('KOREA_SNAPSHOT_WRITE_VERIFY');report.korea={status:'LOCAL_STORED',date:result.observationDate};}
   finally{await koreaStore.releaseLease();}
  }else report.korea={status:'UNCHANGED',date:prior.date};
  });
@@ -284,7 +289,7 @@ try{
     const saved=await new Rev7FscStore(core).getLatestSnapshot();
     const payload=saved?.result?.publicProjection;
     // Only the existing approved release lane may publish; research payloads stay private.
-    if(payload?.productionEligible!==true||payload?.researchOnly!==false||payload?.composite?.status!=='READY'){
+    if(payload?.methodologyVersion!=='kr-fg-kofia-r7-1.0.0'||payload?.productionEligible!==true||payload?.researchOnly!==false||payload?.composite?.status!=='READY'){
      report.projections.push({id,status:'PREVIOUS_RELEASE_PRESERVED'});return;
     }
     const sourceStoredAt=Date.parse(payload.snapshotGeneratedAt);

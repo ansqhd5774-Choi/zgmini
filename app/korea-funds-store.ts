@@ -40,7 +40,7 @@ function load(signal?:AbortSignal):Promise<void>{
   .then(d=>{
    if(controller.signal.aborted||!acceptsStoredUpdate(lastPayload,d))return;
    lastPayload=d;
-   const accepted=d.composite?.methodologyVersion==='kr-fg-cnn-r7-1.0.0';
+   const accepted=d.composite?.methodologyVersion==='kr-fg-cnn-r7-1.0.0'||(d.composite?.methodologyVersion==='kr-fg-kofia-r7-1.0.0'&&d.composite.productionEligible===true);
    state={loading:false,indicators:Array.isArray(d.indicators)?d.indicators:[],composite:accepted?d.composite??null:null,markets:accepted?d.markets??{}:{}};
   })
   .catch(()=>{if(!controller.signal.aborted)state={...state,loading:false};});

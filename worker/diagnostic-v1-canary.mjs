@@ -310,6 +310,7 @@ return {
         rows: Array.isArray(fundFlows?.rows) ? fundFlows.rows.length : 0,
         latest: latestDate(fundFlows?.rows),
         sourceReleaseDate: fundFlows?.sourceReleaseDate ?? null,
+        unit: fundFlows?.unit ?? null,
          sourceUrl: fundFlows?.sourceUrl ?? null,
          reason: fundFlows?.reason ?? null,
       },

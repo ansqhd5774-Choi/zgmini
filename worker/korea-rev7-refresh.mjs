@@ -11,14 +11,14 @@ const key=(env,names)=>names.map(n=>env?.[n]).find(v=>typeof v==='string'&&v.tri
 export async function refreshKoreaRev7({env,store,fetchDate=fetchRev7Date,calculate=calculateRev7,now=new Date(),maxDates=1,deferCalculation=false}={}){
  const fscKey=key(env,['FSC_API_KEY']);
  const bokKey=key(env,['BOK_API_KEY','ECOS_API_KEY','BOK_ECOS_API_KEY']);
- if(!fscKey||!bokKey||(!store&&!env?.DB))return {status:'CONFIGURATION_MISSING',providerRequests:0};
+ if(!fscKey||(!store&&!env?.DB))return {status:'CONFIGURATION_MISSING',providerRequests:0};
  if(!Number.isInteger(maxDates)||maxDates<1||maxDates>2)throw Error('INVALID_LIMIT');
  store??=new Rev7D1Store(env.DB,{leaseMs:600000});
  if(!await store.acquireLease())return {status:'ALREADY_RUNNING',providerRequests:0};
  let providerRequests=0,storedDates=0,calculated=false,phase='READ',waitingPublication=false;
  try{
   const progress=await store.getBackfillProgress();
-  if(!progress?.latestProcessedDate||(!deferCalculation&&progress.successfulTradingDates<1030))return {status:'HISTORY_NOT_READY',providerRequests};
+  if(!progress?.latestProcessedDate||(!deferCalculation&&progress.successfulTradingDates<755))return {status:'HISTORY_NOT_READY',providerRequests};
   const koreaNow=new Date(now.getTime()+9*3600000);
   const today=koreaNow.toISOString().slice(0,10).replaceAll('-','');
   // FSC daily observations are collected no earlier than T+1.

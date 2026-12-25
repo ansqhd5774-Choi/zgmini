@@ -1,3 +1,5 @@
+import {mergeRegimeReconstruction,REGIME_PREFIX} from '../lib/market-score/regime-reconstruction-r1.mjs';
+import {mergeReconstruction,PREFIX} from '../lib/market-score/composite-reconstruction-r1.mjs';
 import {readPaidBreadthRow,overlayPaidBreadth} from './breadth-paid-public.mjs';
 import {assertMarketInput,readValidatedInput,VALIDATED_INPUT_KEYS} from './market-input-validation.mjs';
 import {assertCompleteMarket} from './market-publication-validation.mjs';
@@ -29,6 +31,8 @@ export function marketOperationalStore(db){
  return {
   initialize:init,
   async readInput(key){await init();if(VALIDATED_INPUT_KEYS.includes(key))return readValidatedInput(db,key,decodeInput);const row=await db.prepare('SELECT body,stored_at FROM market_input_batches_v1 WHERE batch_key LIKE ? ORDER BY stored_at DESC LIMIT 1').bind(key+':%').first();return row?{body:decodeInput(row.body),storedAt:row.stored_at}:null},
+  async readReconstruction(){const rows=await db.prepare('SELECT snapshot_key,body FROM market_public_snapshots_v1 WHERE snapshot_key LIKE ? ORDER BY snapshot_key').bind(PREFIX+'%').all();return rows.results??[];},
+  async readRegimeReconstruction(){const rows=await db.prepare('SELECT snapshot_key,body FROM market_public_snapshots_v1 WHERE snapshot_key LIKE ? ORDER BY snapshot_key').bind(REGIME_PREFIX+'%').all();return rows.results??[];},
   readScore:()=>read('market_public_snapshots_v1','current'),
   readCreditScoreHistory:options=>readCreditScoreHistory(db,options),
   readPaidBreadth:()=>readPaidBreadthRow(db),
@@ -81,10 +85,14 @@ export async function storedMarketResponse(request,{store,now=Date.now()}={}){
  if(!snapshot||now<snapshot.storedAt||now-snapshot.storedAt>=PUBLIC_DISPLAY_MAX_AGE_MS)return Response.json({status:'FAILED',reason:snapshot?'STORED_SCORE_STALE':'STORED_SCORE_PENDING',overall:{score:null,status:'UNAVAILABLE',trend:[]},domains:[],dataQuality:{overallComputable:false,reweighted:false}},{status:503,headers});
  headers['cache-control']='public, max-age=60, must-revalidate';
  headers['x-market-snapshot-at']=new Date(snapshot.storedAt).toISOString();
- const publicBody=await overlayStoredCreditDailyHistory(
+ let publicBody=await overlayStoredCreditDailyHistory(
   await overlayPaidBreadth(maskRetiredMarketPublicSnapshot(snapshot.body),{readPaid:store.readPaidBreadth,now}),
   {storedAt:snapshot.storedAt,readHistory:store.readCreditScoreHistory});
  if(!publicBody)return Response.json({status:'UNAVAILABLE',reason:MARKETPARQUET_REMOVED_CODE,overall:{score:null,status:'UNAVAILABLE',trend:[]},domains:[]},{status:503,headers:{...headers,'cache-control':'no-store'}});
+ if(Array.isArray(publicBody.overall?.trend)&&store.readReconstruction){
+  try{const rows=await store.readReconstruction();if(rows.length)publicBody={...publicBody,overall:{...publicBody.overall,trend:mergeReconstruction(publicBody.overall.trend,rows)}};}catch{}
+ }
+ if(store.readRegimeReconstruction){try{const rows=await store.readRegimeReconstruction();if(rows.length)publicBody={...publicBody,marketRegime:mergeRegimeReconstruction(publicBody.marketRegime,rows)};headers['x-market-regime-reconstruction']=String(rows.length);}catch{headers['x-market-regime-reconstruction']='ERROR';}}
  if(request.headers.get('accept')?.includes('application/x-ndjson'))return new Response(JSON.stringify({type:'complete',body:publicBody,cacheControl:headers['cache-control']})+'\n',{headers:{...headers,'content-type':'application/x-ndjson; charset=utf-8','vary':'Accept'}});
  return Response.json(publicBody,{headers});
 }

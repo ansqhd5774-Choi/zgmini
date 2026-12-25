@@ -56,7 +56,7 @@ test("domain mini charts keep the fixed 0-100 score scale while time spacing is 
 test("composite main chart matches fear-greed x-axis labeling style",()=>{
   const scale=sourceBetween("function summaryDateParts(","// Stage 12");
   assert.match(scale,/fontSize:9/);
-  assert.match(scale,/fill:'var\(--zg-text-meta,#a8bcd0\)'/);
+  assert.match(scale,/<MarketHoverAxisTick heldDate=/);
   assert.match(scale,/height=\{mobileAxisRight\?16:21\}/);
   assert.match(scale,/tickMargin=\{mobileAxisRight\?2:5\}/);
   assert.match(scale,/interval=\{mobileAxisRight\?'preserveStartEnd':0\}/);

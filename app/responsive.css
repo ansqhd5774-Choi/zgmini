@@ -941,6 +941,8 @@
  .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector button{display:grid;grid-template-columns:8px minmax(0,3fr) minmax(0,2fr) 26px;align-items:center;gap:2px;width:100%;height:100%;padding:0;border:0;background:transparent;color:inherit;font-size:12px;line-height:1;text-align:center}
  .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector button>span:first-child{width:8px;height:8px;border-radius:50%;background:var(--market-dot);opacity:.46}
  .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector button::after{content:"";width:26px;height:14px;border-radius:7px;background:radial-gradient(circle at 7px 50%,#8499a7 0 5px,transparent 5.5px),#304655;justify-self:end}
+ .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector button[aria-pressed=true]::after{background:radial-gradient(circle at 19px 50%,#ffffff 0 5px,transparent 5.5px),#9cb8cb}
+ .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector button[aria-pressed=true]>span:first-child{opacity:1}
  .zg-dashboard[data-view="dashboard"] .korea-target-card .cnn-panel-note>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .zg-dashboard[data-view="dashboard"] .korea-target-card .cnn-panel-note>a{font-size:8px;min-height:0;white-space:nowrap}
 }
@@ -1243,3 +1245,19 @@
 }
 
 .zg-composite-gauge-regime{top:95.26%;transform:translate(-50%,-100%)}
+
+/* US selector stays inside the same plot insets as the Korean selector. */
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot{align-self:stretch;width:auto;min-width:0;max-width:100%;margin-inline:0 14px}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));justify-content:center;width:100%;min-width:0;box-sizing:border-box;gap:6px}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [aria-label="시장 선택"]>span[aria-hidden="true"]{display:none}
+.zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot [data-us-market]{min-width:0;justify-content:center;justify-self:center;gap:2px}
+}
+
+@media(min-width:960px){
+.zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [data-us-market]::after{width:24px;height:12px;flex:0 0 24px;border:0;border-radius:6px;background:radial-gradient(circle at 6px 50%,#8499a7 0 4px,transparent 4.5px),#304655}
+.zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.usa-target-card .fg-chart-slot [data-us-market][aria-pressed=true]::after{background:radial-gradient(circle at 18px 50%,#ffffff 0 4px,transparent 4.5px),#9cb8cb}
+}
+
+/* Korea desktop comparison toggle follows the selected chart state. */
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row button[aria-pressed=true] .fg-desktop-toggle{background:radial-gradient(circle at calc(100% - 7px) 50%,#e5edf4 5px,transparent 5.5px),#15865e}

@@ -6,6 +6,7 @@ const OFR='https://data.financialresearch.gov/v1/series/timeseries';
 export const NEW_FRED_IDS=Object.freeze(['WRMFNS','DPSACBW027SBOG']);
 export const TIC_FRED_IDS=Object.freeze(['FORLTEQTYPOS99996','FORTREASPOS99990','FORTREASPOS99991']);
 export const OFR_IDS=Object.freeze(['REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P']);
+export const OFR_SPLIT_IDS=Object.freeze(['REPO-DVP_OV_B27-P','REPO-DVP_OV_B830-P']);
 function validNyDate(value){
  return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
 }
@@ -19,7 +20,7 @@ export function assertCore8Url(value){
  const u=new URL(value);
  if(u.protocol!=='https:'||u.username||u.password||u.port)throw Error('CORE8_URL_DENIED');
  if(u.hostname==='data.financialresearch.gov'){
-  if(u.pathname!=='/v1/series/timeseries'||!OFR_IDS.includes(u.searchParams.get('mnemonic'))||[...u.searchParams].length!==1)throw Error('CORE8_OFR_PATH_DENIED');
+  if(u.pathname!=='/v1/series/timeseries'||![...OFR_IDS,...OFR_SPLIT_IDS].includes(u.searchParams.get('mnemonic'))||[...u.searchParams].length!==1)throw Error('CORE8_OFR_PATH_DENIED');
  }else if(u.hostname==='markets.newyorkfed.org'){
   if(!/^\/api\/(rates\/secured\/sofr|rp\/results)\/search\.json$/.test(u.pathname)||u.hash||[...u.searchParams].length!==2||!validNyDate(u.searchParams.get('startDate'))||!validNyDate(u.searchParams.get('endDate'))||u.searchParams.get('startDate')>u.searchParams.get('endDate'))throw Error('CORE8_NYFED_PATH_DENIED');
  }else if(u.hostname==='api.stlouisfed.org'){
@@ -73,12 +74,13 @@ export async function collectCore8Funding({store,quotaFetch,now=Date.now(),n=130
  const {saveFundingBatch,FUNDING_BATCH}=await import('./fund-flow-core8-funding-storage.mjs');
  const {srfExpectedSessions}=await import('../../lib/market-score/fund-flow-core8-srf-calendar.mjs');
  const prior=await store.readInput(FUNDING_BATCH);
- if(prior&&now>=prior.storedAt&&now-prior.storedAt<86400000)return {status:'SKIPPED_RECENT_BATCH'};
- const requests=[['SOFR',nyRange('/api/rates/secured/sofr',n,now)],['SRF',nyRange('/api/rp/results',n,now)],...OFR_IDS.map(id=>[id,OFR+'?'+new URLSearchParams({mnemonic:id})])];
+ const splitReady=OFR_SPLIT_IDS.every(id=>Array.isArray(prior?.body?.series?.[id])&&prior.body.series[id].length>0);
+ if(prior&&splitReady&&now>=prior.storedAt&&now-prior.storedAt<86400000)return {status:'SKIPPED_RECENT_BATCH'};
+ const requests=[['SOFR',nyRange('/api/rates/secured/sofr',n,now)],['SRF',nyRange('/api/rp/results',n,now)],...[...OFR_IDS,...OFR_SPLIT_IDS].map(id=>[id,OFR+'?'+new URLSearchParams({mnemonic:id})])];
  const payloads={};
  for(const [id,url] of requests){
   const response=await quotaFetch(assertCore8Url(url),{redirect:'error',signal:AbortSignal.timeout(20000)});
-  if(!response.ok)throw Object.assign(Error('CORE8_PROVIDER_HTTP_'+response.status),{provider:OFR_IDS.includes(id)?'OFR':'NY_FED',seriesId:id,httpStatus:response.status});
+  if(!response.ok)throw Object.assign(Error('CORE8_PROVIDER_HTTP_'+response.status),{provider:[...OFR_IDS,...OFR_SPLIT_IDS].includes(id)?'OFR':'NY_FED',seriesId:id,httpStatus:response.status});
   payloads[id]=await response.json();
  }
  return saveFundingBatch(store,payloads,{now,expectedSessions:srfExpectedSessions});

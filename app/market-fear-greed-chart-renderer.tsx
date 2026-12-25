@@ -1,3 +1,4 @@
+import {beginChartPointer,chartPointerMayLeave} from '../lib/chart-pointer-capture.mjs';
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
@@ -147,7 +148,8 @@ export function MarketFearGreedChart({
     if(inspectionPointer.current===null)return;
     inspectionPointer.current=null;
     setHeldTouch(null);
-    if(dateAxis){setTouchReleased(true);setMouseHover(false);}
+    if(dateAxis){setTouchReleased(true);setMouseHover(false);}else{setTouchReleased(true);setMouseHover(false);}
+    setNumericMouseDate(null);
     onInspectPoint?.(null);
   };
   useEffect(()=>{
@@ -181,12 +183,12 @@ export function MarketFearGreedChart({
 
   return <div
     className="cnn-history-chart-hitbox"
-    style={onInspectPoint&&canInspect?{position:showLatestPointTouchTooltip?'relative':undefined,touchAction:'pan-y'}:showLatestPointTouchTooltip?{position:'relative'}:undefined}
+    style={onInspectPoint&&canInspect?{position:showLatestPointTouchTooltip?'relative':undefined,touchAction:'none'}:showLatestPointTouchTooltip?{position:'relative'}:undefined}
     onMouseDown={event=>event.preventDefault()}
-    onMouseLeave={onInspectPoint||numericInspection?()=>{if(inspectionPointer.current===null){if(dateAxis)setMouseHover(false);if(numericInspection)setNumericMouseDate(null);onInspectPoint?.(null);}}:undefined}
+    onMouseLeave={onInspectPoint||numericInspection?()=>{if(chartPointerMayLeave(inspectionPointer)){if(dateAxis)setMouseHover(false);if(numericInspection)setNumericMouseDate(null);onInspectPoint?.(null);}}:undefined}
+    onPointerLeave={()=>{if(chartPointerMayLeave(inspectionPointer)){setMouseHover(false);setNumericMouseDate(null);onInspectPoint?.(null);}}}
     onPointerDownCapture={onInspectPoint&&canInspect?event=>{
-      if(event.pointerType!=='touch')return;
-      inspectionPointer.current=event.pointerId;
+      if(!beginChartPointer(inspectionPointer,event))return;
       if(dateAxis)setMouseHover(false);
       setTouchReleased(false);
       if(numericInspection)setNumericMouseDate(null);
@@ -355,7 +357,7 @@ export function MarketFearGreedChart({
         strokeWidth={2.2}
         dot={false}
         connectNulls={false}
-        activeDot={hideLatestPointMarker ? false : { r: 3.5, strokeWidth: 0, fill: color }}
+        activeDot={hideLatestPointMarker || (dateAxis&&(!mouseHover||touchReleased||touchInspecting)) ? false : { r: 3.5, strokeWidth: 0, fill: color }}
         isAnimationActive={animate && !compact && !prefersReducedMotion}
         animationBegin={120}
         animationDuration={950}

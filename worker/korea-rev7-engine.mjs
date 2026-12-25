@@ -141,7 +141,7 @@ function breadthRawByDate(rows,dates) {
  * Input is already persisted/validated KOSPI issue history + one daily market-series row per KRX trading date.
  * No network calls and no missing-factor reweighting.
  */
-export function calculateRev7({marketRows=[],dailySeries=[]}={}) {
+export function calculateRev7({marketRows=[],dailySeries=[],kofia=false}={}) {
   const rows=normalizeMarketRows(marketRows);
   const series=normalizeSeries(dailySeries);
   const dates=series.map(row=>row.date);
@@ -153,6 +153,8 @@ export function calculateRev7({marketRows=[],dailySeries=[]}={}) {
   const ktb=series.map(row=>finite(row.ktbTotalReturn)?row.ktbTotalReturn:null);
   const putCallDaily=series.map(row=>finite(row.putCallRatio)?row.putCallRatio:null);
 
+  const credit=series.map(r=>r.creditBalance), deposits=series.map(r=>r.investorDeposits), forced=series.map(r=>r.forcedSaleRatio);
+  const creditTrend=series.map((_,i)=>rollingReturn(credit,i,20)), depositTrend=series.map((_,i)=>rollingReturn(deposits,i,20));
   const raw={
     momentum:[],
     strength:[],
@@ -173,13 +175,17 @@ export function calculateRev7({marketRows=[],dailySeries=[]}={}) {
     raw.volatility.push(finite(ma50)&&ma50!==0 ? vkospi[index]/ma50-1 : null);
     const stockReturn=rollingReturn(kospi,index,20), bondReturn=rollingReturn(ktb,index,20);
     raw.safeHaven.push(finite(stockReturn)&&finite(bondReturn)?stockReturn-bondReturn:null);
-    raw.junkBond.push(finite(series[index].junkSpread)?series[index].junkSpread:null);
+    raw.junkBond.push(kofia?null:finite(series[index].junkSpread)?series[index].junkSpread:null);
   }
 
   const history=series.map((row,index)=>{
     const factors={};
     for (const id of REV7_FACTORS) {
       const rawValue=raw[id][index];
+      if(kofia&&id==='junkBond'){
+       const scores=[observedScore(forced,index,-1),observedScore(creditTrend,index,1),observedScore(depositTrend,index,1)];
+       factors[id]={id,raw:null,score:scores.every(finite)?(scores[0]+(scores[1]+scores[2])/2)/2:null};continue;
+      }
       factors[id]={
         id,
         raw:finite(rawValue)?rawValue:null,
@@ -200,7 +206,7 @@ export function calculateRev7({marketRows=[],dailySeries=[]}={}) {
   const previous=usable.at(-2) ?? null;
   return {
     id:REV7_INDEX_ID,
-    methodologyVersion:REV7_VERSION,
+    methodologyVersion:kofia?'kr-fg-kofia-r7-1.0.0':REV7_VERSION,
     researchOnly:true,
     productionEligible:false,
     historyMode:'RECONSTRUCTED_CURRENT_VINTAGE',

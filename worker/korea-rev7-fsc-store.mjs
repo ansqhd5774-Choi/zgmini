@@ -16,11 +16,61 @@ export class Rev7FscStore {
  async getDate(date){return this.read('raw',date);}
  async dates(){return (await this.db.prepare('SELECT snapshot_key AS date FROM public_feed_snapshots_v1 WHERE kind=? AND feed_key=? ORDER BY snapshot_key').bind(FSC_HISTORY_KIND,'raw').all()).results.map(r=>r.date);}
  async saveDate(s){if(!s?.complete||!/^\d{8}$/.test(s.requestedDate)||!Number.isSafeInteger(s.fscRequestCount)||s.fscRequestCount<1||!['SUCCESS','NO_TRADING_OBSERVATION'].includes(s.status)||!Array.isArray(s.rows)||s.rows.some(r=>r.date!==s.requestedDate)||new Set(s.rows.map(r=>r.securityId)).size!==s.rows.length||(s.status==='SUCCESS'?s.series?.date!==s.requestedDate:s.rows.length!==0||s.series!==null))throw Error('INVALID_FSC_SNAPSHOT');await this.write('raw',s.requestedDate,s);}
+ async saveKofiaHistory(values){
+  if(!this.active)throw Error('LEASE_REQUIRED');
+  const dates=[];
+  for(const date of (await this.dates()).reverse()){const row=await this.getDate(date);if(row?.status==='SUCCESS')dates.push(date);if(dates.length===955)break;}
+  const fields=['crdTrFingScrs','crdTrFingKosdaq','invrDpsgAmt','ucolMnyVsOppsTrdRlImpt'];
+  const valid=row=>fields.every(f=>Number.isFinite(row?.[f])&&row[f]>=0);
+  if(!dates.length)throw Error('KOFIA_NO_HISTORY');
+  let added=0;
+  for(const date of dates){
+   if(valid(await this.getKofiaDate(date)))continue;
+   const row=values.get(date);if(!valid(row))continue;
+   await this.renewLease();await this.db.batch([this.guard(),this.statement('kofia',date,{date,...Object.fromEntries(fields.map(f=>[f,row[f]]))},true)]);
+   const saved=await this.read('kofia',date);if(!fields.every(f=>saved?.[f]===row[f]))throw Error('KOFIA_WRITE_VERIFY');added++;
+  }
+  const missingDates=[];for(const date of dates)if(!valid(await this.getKofiaDate(date)))missingDates.push(date);
+  return {status:missingDates.length?'INCOMPLETE':'PASS',tradingDates:dates.length,missing:missingDates.length,missingDates,stored:dates.length-missingDates.length,added};
+ }
+ async getKofiaDate(date){return (await this.read('kofia',date))??(await this.getDate(date))?.kofia??null;}
+ async repairBokRates(aa,bbb){
+  if(!this.active)throw Error('LEASE_REQUIRED');
+  const changes=[];
+  for(const date of await this.dates()){
+   const s=await this.getDate(date);if(s.status!=='SUCCESS')continue;
+   const old=s.series;
+   if([old.aaMinus3Y,old.bbbMinus3Y,old.junkSpread].every(Number.isFinite))continue;
+   const a=aa.get(date),b=bbb.get(date);
+   if(!Number.isFinite(a)||!Number.isFinite(b))throw Error('BOK_REPAIR_COVERAGE');
+   if((Number.isFinite(old.aaMinus3Y)&&old.aaMinus3Y!==a)||(Number.isFinite(old.bbbMinus3Y)&&old.bbbMinus3Y!==b))throw Error('BOK_REPAIR_CONFLICT');
+   changes.push([date,{...s,series:{...old,aaMinus3Y:a,bbbMinus3Y:b,junkSpread:b-a}}]);
+  }
+  for(const [date,s] of changes){await this.renewLease();await this.db.batch([this.guard(),this.statement('raw',date,s,true)]);}
+  return {repaired:changes.length};
+ }
  async getBackfillProgress(){const p=await this.read('meta','checkpoint');if(p)return p;const dates=await this.dates();let successfulTradingDates=0;for(const d of dates){if((await this.getDate(d)).status==='SUCCESS')successfulTradingDates++;}return {oldestProcessedDate:dates[0]??null,latestProcessedDate:dates.at(-1)??null,successfulTradingDates,status:'IDLE'};}
  async claimHourlyBackfill(){if(!this.active)throw Error('LEASE_REQUIRED');await this.renewLease();const now=this.now();const prior=await this.read('meta','hourly-backfill');if(Number.isFinite(prior?.startedAt)&&now-prior.startedAt<3600000)return false;await this.db.batch([this.guard(),this.statement('meta','hourly-backfill',{startedAt:now},true)]);return true;}
  async markBackfillStatus(status,lastFailureCode=null){if(!this.active)throw Error('LEASE_REQUIRED');await this.renewLease();const p=await this.getBackfillProgress();await this.db.batch([this.guard(),this.statement('meta','checkpoint',{...p,status,lastFailureCode},true)]);}
  async getLatestCompleteDate(){const dates=await this.dates();for(const d of dates.reverse())if((await this.getDate(d)).status==='SUCCESS')return d;return null;}
- async getHistory(limit=1030){const marketRows=[],dailySeries=[];let count=0;for(const d of (await this.dates()).reverse()){const s=await this.getDate(d);if(s.status!=='SUCCESS')continue;marketRows.push(...s.rows);dailySeries.push(s.series);if(++count>=limit)break;}marketRows.sort((a,b)=>a.date.localeCompare(b.date)||a.securityId.localeCompare(b.securityId));dailySeries.reverse();return {marketRows,dailySeries};}
- async saveSnapshot(result){const date=result.observationDate;if(!/^\d{8}$/.test(date??'')||await this.read('derived',date))return false;await this.write('derived',date,result);return true;}
+ async getHistory(limit=955){const marketRows=[],dailySeries=[];let count=0;for(const d of (await this.dates()).reverse()){const s=await this.getDate(d);if(s.status!=='SUCCESS')continue;marketRows.push(...s.rows);dailySeries.push(s.series);if(++count>=limit)break;}marketRows.sort((a,b)=>a.date.localeCompare(b.date)||a.securityId.localeCompare(b.securityId));dailySeries.reverse();return {marketRows,dailySeries};}
+ async saveSnapshot(result){
+  const date=result.observationDate;if(!/^\d{8}$/.test(date??''))return false;
+  const prior=await this.read('derived',date);
+  if(!prior){await this.write('derived',date,result);return true;}
+  const version='kr-fg-kofia-r7-1.0.0',p=result.publicProjection;
+  const valid=n=>Number.isFinite(n)&&n>=0&&n<=100;
+  if(prior.methodologyVersion!=='kr-fg-cnn-r7-1.0.0'||result.methodologyVersion!==version||
+   result.status!=='READY'||!valid(result.score)||p?.methodologyVersion!==version||
+   p.productionEligible!==true||p.researchOnly!==false||p.composite?.status!=='READY'||
+   p.composite.observationDate!==date||p.composite.score!==result.score||
+   !['KOSPI','KOSDAQ'].every(m=>result.markets?.[m]?.methodologyVersion===version&&result.markets[m].status==='READY'&&result.markets[m].observationDate===date&&valid(result.markets[m].score)&&p.markets?.[m]?.score===result.markets[m].score))return false;
+  if(!this.active)throw Error('LEASE_REQUIRED');
+  await this.renewLease();
+  await this.db.batch([this.guard(),this.statement('derived',date,result,true)]);
+  const saved=await this.read('derived',date);
+  if(JSON.stringify(saved)!==JSON.stringify(result))throw Error('KOREA_SNAPSHOT_WRITE_VERIFY');
+  return true;
+ }
  async getLatestSnapshot(){const r=await this.db.prepare('SELECT snapshot_key AS date,body FROM public_feed_snapshots_v1 WHERE kind=? AND feed_key=? ORDER BY snapshot_key DESC LIMIT 1').bind(FSC_HISTORY_KIND,'derived').first();return r?{date:r.date,result:JSON.parse(r.body)}:null;}
 }

@@ -1,8 +1,10 @@
 "use client";
-import {lazy,Suspense,useMemo,useState} from 'react';
+import {createChartInspectionStore,type ChartInspectionStore} from '../components/chart-inspection-observer';
+import {lazy,Suspense,useMemo,useState,useSyncExternalStore} from 'react';
 import {useKoreaFunds,type Composite} from './korea-funds-store';
 import {DEFAULT_KOREA_MARKET_PERIOD,getMarketPeriodConfig,getMarketPeriodDays,type MarketPeriod} from './market-card-shared';
 import {MarketPeriodControls} from './market-period-controls';
+import {MarketScoreOrb} from './market-score-orb';
 import {FearGreedCardShell} from './fear-greed-card-shell';
 import {MarketBreadthStrip} from './market-breadth-strip';
 import {MarketCardInsight} from './market-card-insight';
@@ -128,7 +130,7 @@ function buildKoreaAxisTicks(points:ReturnType<typeof normalizeCompositeHistory>
 
 function componentModelLabel(composite:Composite|null){
  if(!composite)return '한국 Revision 7';
- return composite.methodologyVersion==='kr-fg-cnn-r7-1.0.0'
+ return ['kr-fg-cnn-r7-1.0.0','kr-fg-kofia-r7-1.0.0'].includes(composite.methodologyVersion)
   ?'한국 시장 투자심리'
   :'한국 Revision 7';
 }
@@ -231,9 +233,17 @@ export function KoreaCompositeView({detail=false}:{detail?:boolean}){
  </div>;
 }
 
+function KoreanInspectedGauge({store,value,state,dayDelta,periodDelta,periodLabel,metaDate}:{store:ChartInspectionStore;value:string;state:string;dayDelta:number|null;periodDelta:number|null;periodLabel:string;metaDate:string}){
+ const point=useSyncExternalStore(store.subscribe,store.getSnapshot,store.getServerSnapshot);
+ const score=typeof point?.score==='number'&&Number.isFinite(point.score)?point.score:null;
+ const stage=score===null?state:score<25?'극단적 공포':score<45?'공포':score<=55?'중립':score<=75?'탐욕':'극단적 탐욕';
+ return <MarketScoreOrb arrowId="korea" score={score===null?value:score.toFixed(1)} state={stage} caption="" variant="hero" dayDelta={dayDelta} periodDelta={periodDelta} periodLabel={periodLabel} metaDate={metaDate} dayLabel="이전 대비" comparisonAriaLabel="한국 공포탐욕 변화량"/>;
+}
+
 export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:boolean;showBreadth?:boolean}={}){
  const {composite:c,loading,markets}=useKoreaFunds();
  const [selectedMarkets,setSelectedMarkets]=useState<string[]>([]);
+ const inspectionStore=useMemo(()=>createChartInspectionStore(),[]);
  const marketOptions=([{id:'kospi',key:'KOSPI',label:'코스피',color:'#3b82f6'},{id:'kosdaq',key:'KOSDAQ',label:'코스닥',color:'#fbbf24'}] as const);
  const comparisonLines=marketOptions.filter(m=>selectedMarkets.includes(m.id)&&markets[m.key]?.status==='READY').map(m=>({id:m.id,color:m.color,values:new Map((markets[m.key]?.history??[]).map(p=>[p.date,p.score]))}));
  const [selectedPeriod,setSelectedPeriod]=useState<MarketPeriod>(DEFAULT_KOREA_MARKET_PERIOD);
@@ -286,7 +296,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
  const latestHistoryPoint=validHistory(chartHistory).at(-1)??null;
  const chartAxis=useMemo(()=>buildKoreaAxisTicks(chartHistory,selectedPeriod),[chartHistory,selectedPeriod]);
  const insight=buildKoreaInsight({composite:valid?c:null,dayDelta,periodDelta,periodLabel,loading});
- const source=c?.sourceAttribution??'한국거래소 통계정보 · 한국은행 ECOS · ZGmini 자체 가공';
+ const source=c?.sourceAttribution??'금융위원회(공공데이터포털 · 금융투자협회종합통계정보)';
 
  return <FearGreedCardShell
   className="korea-target-card"
@@ -318,6 +328,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
    comparisonAriaLabel:"한국 공포탐욕 변화량",
    mobileInlineDayDelta:detail,
   }}
+  scoreOverride={!detail?<KoreanInspectedGauge store={inspectionStore} value={loading||score===null?'—':score.toFixed(1)} state={loading?'확인 중':valid?(c!.stageLabel??'확인 불가'):c?.status==='WARMUP'?'준비 중':'확인 불가'} dayDelta={dayDelta} periodDelta={periodDelta} periodLabel={periodLabel} metaDate={cardDate(c?.observationDate)}/>:undefined}
   scoreAside={detail ? <div className="korea-score-stats" aria-label="한국 공포탐욕 52주 최고 최저와 기간별 점수 변동">
    <div className="korea-score-extremes">
     {([
@@ -343,11 +354,13 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
   </div> : undefined}
   period={<MarketPeriodControls
    activeKey={selectedPeriod}
-   onChange={setSelectedPeriod}
+   onChange={period=>{inspectionStore.publish(null);setSelectedPeriod(period);}}
    ariaLabel="한국 공포탐욕 차트 기간"
   />}
   chart={<>{!detail && <div className="kr-desktop-market-selector">{true&&<div className="kr-desktop-market-row" role="group" aria-label="한국 시장 비교 선택">{marketOptions.map(m=><button key={m.id} type="button" data-kr-market={m.id} disabled={markets[m.key]?.status!=='READY'} aria-pressed={selectedMarkets.includes(m.id)&&markets[m.key]?.status==='READY'} onClick={()=>setSelectedMarkets(prev=>prev.includes(m.id)?prev.filter(id=>id!==m.id):[...prev,m.id])}><span aria-hidden="true" style={{background:m.color}}/><span>{m.label}</span><span>{markets[m.key]?.status==='READY'?markets[m.key]?.score?.toFixed(1)??'—':'—'}</span><i className="fg-desktop-toggle" aria-hidden="true"/></button>)}</div>}</div>}<MarketFearGreedChart
    showExtrema
+   onInspectPoint={detail?undefined:inspectionStore.publish}
+   axisDateOnly={!detail}
    color={fearGreedStateColor(loading?'확인 중':valid?(c!.stageLabel??'확인 불가'):'확인 불가')}
    data={chartHistory}
    comparisonLines={comparisonLines}
@@ -364,7 +377,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
    href:"/fear-greed/korea/",
    label:"자세히",
    ariaLabel:"한국 공포탐욕지수 상세보기",
-   children:source,
+   children:<>{source}{c?.methodologyVersion==='kr-fg-kofia-r7-1.0.0'&&<span> · 본 지표는 공공데이터를 자체 산식으로 가공한 파생 점수(0~100)입니다.</span>}</>,
   }}
  />;
 }

@@ -1,5 +1,5 @@
 // #2535 shared FSC transport and option aggregation. No database writes or secret output.
-const operations={equities:['GetStockSecuritiesInfoService_V3','getStockPriceInfo_V3'],stock:['GetMarketIndexInfoService_V3','getStockMarketIndex_V3'],bond:['GetMarketIndexInfoService_V3','getBondMarketIndex_V3'],derivative:['GetMarketIndexInfoService_V3','getDerivationProductMarketIndex_V3'],options:['GetDerivativeProductInfoService_V3','getOptionsPriceInfo_V3']};
+const operations={credit:['service/GetKofiaStatisticsInfoService','getGrantingOfCreditBalanceInfo'],capital:['service/GetKofiaStatisticsInfoService','getSecuritiesMarketTotalCapitalInfo'],equities:['GetStockSecuritiesInfoService_V3','getStockPriceInfo_V3'],stock:['GetMarketIndexInfoService_V3','getStockMarketIndex_V3'],bond:['GetMarketIndexInfoService_V3','getBondMarketIndex_V3'],derivative:['GetMarketIndexInfoService_V3','getDerivationProductMarketIndex_V3'],options:['GetDerivativeProductInfoService_V3','getOptionsPriceInfo_V3']};
 export async function fetchFscRows(env,kind,filters,{fetchImpl=globalThis.fetch,pageSize=10000,maxPages=100}={}){
  const op=operations[kind]; if(!op||!env.FSC_API_KEY)throw Error('FSC_CONFIGURATION');
  let key;try{key=decodeURIComponent(env.FSC_API_KEY)}catch{throw Error('FSC_KEY_ENCODING')}

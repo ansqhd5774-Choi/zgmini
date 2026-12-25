@@ -1,7 +1,9 @@
 'use client';
+import {beginChartPointer,chartPointerMayLeave,endChartPointer} from '../lib/chart-pointer-capture.mjs';
 import {type ChartInspectionHandler} from './chart-inspection-observer';
 import {memo,useId,useState,useRef} from 'react';
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
+import {MarketHoverAxisDate,MarketHoverAxisTick} from './market-hover-axis-date';
 import ChartExtremumPoint from './chart-extremum-point';
 import {regimeChartRows} from '../lib/market-score/market-regime-chart-2525.mjs';
 import {chartExtrema} from '../lib/chart-extrema.mjs';
@@ -111,6 +113,7 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number
 const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calendarEndDay,regimePoints,onInspectPoint}:{onInspectPoint?:ChartInspectionHandler;regimePoints?:{date:string;leading:number;lagging:number;q1:number;q3:number}[];data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const mobileAxisRight=useDashboardMobileAxis();
  const touching=useRef(false);
+ const heldPointer=useRef<number|null>(null);
  const [hoverPoint,setHoverPoint]=useState<(DashboardPoint&{ts:number})|null>(null);
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
  const scaled=calendarEndDay?timeScaledCalendarTrend(data,periodDays,calendarEndDay):timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,scaled.start,scaled.end,periodDays);
@@ -130,13 +133,18 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
    const box={left,width:right-left};if(box.width<=0)return;
    const ts=scaled.start+Math.max(0,Math.min(1,(clientX-box.left)/box.width))*(scaled.end-scaled.start);
    const point=scaled.points.reduce((a,b)=>Math.abs(a.ts-ts)<=Math.abs(b.ts-ts)?a:b);
-   if(!touching.current)setHoverPoint(point);
+   setHoverPoint(point);
    onInspectPoint?.({date:point.label,score:point.value});
  };
- return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative",touchAction:"pan-y"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
+ return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative",touchAction:"none"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
   onTouchMove={event=>{const touch=event.touches.item(0);if(touch)inspectCoordinate(event.currentTarget,touch.clientX);}}
-  onPointerMove={event=>{if(event.pointerType==='mouse'){touching.current=false;inspectCoordinate(event.currentTarget,event.clientX);}}}
-  onMouseLeave={()=>{setHoverPoint(null);onInspectPoint?.(null);}} onTouchEnd={()=>{onInspectPoint?.(null)}} onTouchCancel={()=>{onInspectPoint?.(null)}}
+  onPointerDown={event=>{if(beginChartPointer(heldPointer,event))inspectCoordinate(event.currentTarget,event.clientX);}}
+  onPointerMove={event=>{if(heldPointer.current===event.pointerId||event.pointerType==='mouse'&&chartPointerMayLeave(heldPointer))inspectCoordinate(event.currentTarget,event.clientX);}}
+  onPointerUp={event=>{if(endChartPointer(heldPointer,event)){setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null);}}}
+  onPointerCancel={event=>{if(endChartPointer(heldPointer,event)){setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null);}}}
+  onLostPointerCapture={event=>{if(endChartPointer(heldPointer,event)){setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null);}}}
+  onPointerLeave={()=>{if(chartPointerMayLeave(heldPointer)){setHoverPoint(null);onInspectPoint?.(null);}}}
+  onMouseLeave={()=>{if(chartPointerMayLeave(heldPointer)){setHoverPoint(null);onInspectPoint?.(null);}}} onTouchEnd={()=>{touching.current=false;setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null)}} onTouchCancel={()=>{touching.current=false;setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null)}}
   onClick={event=>{if(latest&&touchedLatestAt===latest.ts)event.stopPropagation();}}
   onTouchStart={event=>{
    touching.current=true;setHoverPoint(null);const initialTouch=event.touches.item(0);if(initialTouch)inspectCoordinate(event.currentTarget,initialTouch.clientX);
@@ -153,17 +161,20 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
   <ResponsiveContainer width="100%" height="100%" initialDimension={{width:1,height:1}}>
    <AreaChart data={chartRows} accessibilityLayer={false} tabIndex={-1} margin={mobileAxisRight?{top:8,right:2,left:4,bottom:0}:{top:8,right:18,left:0,bottom:0}}>
     <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".6"/><stop offset="100%" stopColor={color} stopOpacity="0"/></linearGradient></defs>
-    <XAxis dataKey="ts" type="number" domain={[scaled.start,scaled.end]} ticks={axis.ticks} interval={mobileAxisRight?'preserveStartEnd':0} minTickGap={5} tickMargin={mobileAxisRight?2:5} tickFormatter={value=>axis.labels.get(Number(value))??''} tick={mobileAxisRight?({x,y,payload,index})=><text x={x} y={y} dy="0.71em" textAnchor={index===0?'start':'middle'} fill='var(--zg-text-meta,#a8bcd0)' fontSize={9}>{axis.labels.get(Number(payload.value))??''}</text>:{fill:'var(--zg-text-meta,#a8bcd0)',fontSize:9}} axisLine={false} tickLine={false} height={mobileAxisRight?16:21}/>
+    <XAxis dataKey="ts" type="number" domain={[scaled.start,scaled.end]} ticks={axis.ticks} interval={mobileAxisRight?'preserveStartEnd':0} minTickGap={5} tickMargin={mobileAxisRight?2:5} tickFormatter={value=>axis.labels.get(Number(value))??''} tick={<MarketHoverAxisTick heldDate={hoverPoint?new Date(hoverPoint.ts).toISOString().slice(0,10):null} suppressHover numericAxis formatTick={value=>axis.labels.get(Number(value))??''}/>} axisLine={false} tickLine={false} height={mobileAxisRight?16:21}/>
     <YAxis orientation={mobileAxisRight?"right":"left"} domain={[0,100]} ticks={[0,25,50,75,100]} tick={{fill:'#a9bfd1',fontSize:9}} axisLine={false} tickLine={false} width={mobileAxisRight?22:28}/>
-    <Area type="linear" dataKey="regimeBand" name="Q1–Q3" stroke="none" fill="#94a3b8" fillOpacity={.18} dot={false} connectNulls={false} isAnimationActive={false}/>
-    <Area type="linear" dataKey="leading" name="선행" stroke="#38bdf8" fill="none" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/>
-    <Area type="linear" dataKey="lagging" name="후행" stroke="#fbbf24" fill="none" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/>
+    <Area type="linear" dataKey="regimeBand" name="Q1–Q3" stroke="none" fill="#94a3b8" fillOpacity={.18} dot={false} activeDot={false} connectNulls={false} isAnimationActive={false}/>
+    <Area type="linear" dataKey="leading" name="선행" stroke="#38bdf8" fill="none" strokeWidth={1.5} dot={false} activeDot={false} connectNulls={false} isAnimationActive={false}/>
+    <Area type="linear" dataKey="lagging" name="후행" stroke="#fbbf24" fill="none" strokeWidth={1.5} dot={false} activeDot={false} connectNulls={false} isAnimationActive={false}/>
     <ReferenceLine y={50} stroke="rgba(148,163,184,.20)" strokeDasharray="3 5"/>
     <Tooltip
      isAnimationActive={false}
-     cursor={{stroke:'var(--zg-chart-crosshair,#aab2bc)',strokeDasharray:'3 4'}}
+     active={false} cursor={false}
      content={()=>null}
     />
+    {hoverPoint&&<ReferenceLine x={hoverPoint.ts} stroke="var(--zg-chart-crosshair,#aab2bc)" strokeDasharray="3 4"/>}
+    {hoverPoint&&<ReferenceDot x={hoverPoint.ts} y={hoverPoint.value} r={3.5} fill={color} stroke="none"/>}
+    <MarketHoverAxisDate heldDate={hoverPoint?new Date(hoverPoint.ts).toISOString().slice(0,10):null} suppressHover numericAxis/>
     {/* Draw one continuous visual path through saved, time-ordered points.
         The individual reconstructed/calculated provenance remains on each point
         as source metadata; connecting known points does not assert equal model versions
@@ -173,7 +184,6 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
     {latest&&<ReferenceDot x={latest.ts} y={latest.value} r={8} fill="transparent" stroke="transparent" strokeWidth={0}/>}
    </AreaChart>
   </ResponsiveContainer>
-  {hoverPoint&&<div className="cnn-history-tooltip" data-inspection-date={hoverPoint.label} style={{position:'absolute',top:0,right:4,zIndex:5,pointerEvents:'none'}}><span>{summaryTooltipDate(hoverPoint)}</span><strong style={{color:scoreColor(hoverPoint.value)}}>{hoverPoint.value.toFixed(1)}</strong></div>}
   {latest&&touchedLatestAt===latest.ts&&<div data-testid="w06-touch-tooltip" role="status" aria-live="polite" className="cnn-history-tooltip" style={{position:'absolute',top:mobileAxisRight?12:0,right:mobileAxisRight?26:4,zIndex:5,pointerEvents:'none',boxSizing:'border-box',minWidth:0,width:'max-content',whiteSpace:'normal',overflowWrap:'anywhere',maxWidth:mobileAxisRight?'calc(100% - 30px)':'calc(100% - 8px)'}}>
    <span>{summaryTooltipDate(latest)}</span>
    <strong style={{color:scoreColor(latest.value)}}>{latest.value.toFixed(1)}</strong>

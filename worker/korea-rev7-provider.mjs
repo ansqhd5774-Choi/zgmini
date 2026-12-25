@@ -1,3 +1,4 @@
+import {fetchRev7KofiaHistory} from './korea-rev7-kofia.mjs';
 import {fetchFscRows,summarizeOptions,summarizeKosdaqOptions} from './korea-rev7-fsc.mjs';
 export const REV7_PROVIDER_POLICY=Object.freeze({
   bokBase:'https://ecos.bok.or.kr/api/',
@@ -38,14 +39,31 @@ async function timedFetch(url,options,fetchImpl,policy) {
   catch (error) { if (error?.name==='AbortError') throw Error('TIMEOUT'); throw error; }
   finally { clearTimeout(timer); }
 }
-async function bokValue(item,date,key,fetchImpl,policy) {
+export async function fetchRev7BokHistory(item,start,end,{key,fetchImpl=globalThis.fetch,policy=REV7_PROVIDER_POLICY,pageSize=1000}={}) {
   if(typeof key!=='string'||!key.trim()) throw Error('BOK_KEY_MISSING');
-  const url=new URL(`StatisticSearch/${encodeURIComponent(key.trim())}/json/kr/1/100/817Y002/D/${date}/${date}/${item}`,policy.bokBase);
-  const json=await timedFetch(url,{headers:{Accept:'application/json'}},fetchImpl,policy);
-  const rows=json?.StatisticSearch?.row;
-  if(!Array.isArray(rows)||!rows.length) return null;
-  const exact=rows.find(row=>String(row.TIME??'')===date);
-  return num(exact?.DATA_VALUE);
+  if(!validDate(start)||!validDate(end)||start>end||!['010300000','010320000'].includes(item)||!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>1000) throw Error('BOK_HISTORY_ARGUMENT');
+  const values=new Map(); let total=null;
+  for(let first=1;first<=100000;first+=pageSize){
+    const url=new URL(`StatisticSearch/${encodeURIComponent(key.trim())}/json/kr/${first}/${first+pageSize-1}/817Y002/D/${start}/${end}/${item}`,policy.bokBase);
+    const json=await timedFetch(url,{headers:{Accept:'application/json'}},fetchImpl,policy);
+    const code=json?.RESULT?.CODE??json?.StatisticSearch?.RESULT?.CODE;
+    if(code&&code!=='INFO-000') throw Error(/^ERROR-\d+$/.test(code)?'BOK_'+code:'BOK_API_ERROR');
+    const data=json?.StatisticSearch, rows=data?.row, count=Number(data?.list_total_count);
+    if(!Array.isArray(rows)||data.list_total_count==null||!Number.isSafeInteger(count)||count<1||(total!==null&&count!==total)) throw Error('BOK_PAGE_CONTRACT');
+    total=count;
+    if(rows.length!==Math.min(pageSize,total-first+1)) throw Error('BOK_PAGE_INCOMPLETE');
+    for(const row of rows){
+      const date=String(row.TIME??''),value=num(row.DATA_VALUE);
+      if(!validDate(date)||date<start||date>end||value===null||values.has(date)) throw Error('BOK_ROW_CONTRACT');
+      values.set(date,value);
+    }
+    if(values.size===total)return values;
+  }
+  throw Error('BOK_PAGE_LIMIT');
+}
+async function bokValue(item,date,key,fetchImpl,policy) {
+  const values=await fetchRev7BokHistory(item,date,date,{key,fetchImpl,policy,pageSize:100});
+  return required(values.get(date),'BOK_DAILY_VALUE_MISSING');
 }
 function exact(rows,key,value) { return rows.find(row=>String(row?.[key]??'').trim()===value) ?? null; }
 function stockRows(rows,date) {
@@ -84,13 +102,12 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
     throw Error('KOSPI_EXACT_INDEX_MISSING');
   }
 
-  const [bondRows,derivativeRows,kospiRows,optionRows,aaMinus3Y,bbbMinus3Y]=await Promise.all([
+  const [bondRows,derivativeRows,kospiRows,optionRows,kofiaHistory]=await Promise.all([
     fsc('bond'),
     fsc('derivative'),
     fsc('equities'),
     fsc('options',{prdCtg:'파생 옵션 코스피200'}),
-    bok('010300000'),
-    bok('010320000'),
+    fetchRev7KofiaHistory(date,date,{fscKey,fetchImpl:async (...args)=>{fscRequestCount++;return fetchImpl(...args);}}),
   ]);
 
   // Optional market-specific input must not interrupt the established KOSPI feed.
@@ -116,7 +133,7 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
   const vkospi200Close=required(num(vkospi?.clpr),'VKOSPI200_MISSING');
   const ktbTotalReturn=required(num(ktb?.totBnfIdxClpr),'KTB_TOTAL_RETURN_MISSING');
   const governmentPrimeTotalReturn=num(prime?.totBnfIdxClpr);
-  const junkSpread=Number.isFinite(aaMinus3Y)&&Number.isFinite(bbbMinus3Y)?bbbMinus3Y-aaMinus3Y:null;
+  const kofia=required(kofiaHistory.get(date),'KOFIA_DAILY_MISSING');
 
   return {
     requestedDate:date,
@@ -133,10 +150,9 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
       standardPutVolume:options.put,
       standardCallVolume:options.call,
       putCallRatio:options.ratio,
-      aaMinus3Y,
-      bbbMinus3Y,
-      junkSpread,
+
     },
+    kofia,
     quality:{
       kospiCount:rows.length,
       validHighCount:rows.filter(row=>Number.isFinite(row.high)).length,
@@ -154,4 +170,19 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
     error.bokRequestCount=bokRequestCount;
     throw error;
   }
+}
+
+/** Explicit recovery operation; caller supplies the existing store and credentials. */
+export async function repairRev7BokHistory(store,{bokKey,fetchImpl=globalThis.fetch,policy=REV7_PROVIDER_POLICY}={}){
+ if(!await store.acquireLease())throw Error('LEASE_BUSY');
+ try{
+  const dates=[];
+  for(const date of await store.dates()){const s=await store.getDate(date);if(s.status==='SUCCESS'&&![s.series.aaMinus3Y,s.series.bbbMinus3Y,s.series.junkSpread].every(Number.isFinite))dates.push(date);}
+  if(!dates.length)return {repaired:0};
+  const options={key:bokKey,fetchImpl,policy};
+  const aa=await fetchRev7BokHistory('010300000',dates[0],dates.at(-1),options);
+  await store.renewLease();
+  const bbb=await fetchRev7BokHistory('010320000',dates[0],dates.at(-1),options);
+  return await store.repairBokRates(aa,bbb);
+ }finally{await store.releaseLease();}
 }

@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const ui=read('app/dashboard-ui.tsx'),chart=read('components/dashboard-summary-chart.tsx'),sector=read('components/sector-sentiment-chart.tsx'),css=read('components/sector-sentiment-chart.css'),theme=read('components/theme-sentiment-dashboard-chart.tsx'),selector=read('app/fear-greed/usa/market-selector.module.css');
+test('1 regime label has no provisional suffix',()=>assert.ok(!ui.includes("regimeLabels[regimeIndex]+(regimeCurrent?.provisional")));
+test('2 composite hover score box removed',()=>assert.ok(!chart.includes('{hoverPoint&&<div')));
+test('3 composite axis date connected',()=>assert.ok(chart.includes('<MarketHoverAxisDate heldDate=')));
+test('4 shortcut inline alignment',()=>assert.ok(css.includes('h2>a{display:inline-flex')));
+test('5 direction escapes',()=>{assert.ok(ui.includes('\\u25B2'));assert.ok(ui.includes('\\u25BC'));});
+test('6 narrow comparison row sizing',()=>assert.ok(selector.includes('2.8cqi')));
+test('7 theme picker score columns',()=>{assert.ok(sector.includes('zg-theme-picker-name'));assert.ok(css.includes('grid-template-columns:6px minmax(0,1fr) auto'));});
+test('8 theme inspection stream and historical scores',()=>{assert.ok(theme.includes('inspectionStore={inspectionStore}'));assert.ok(sector.includes('sector={item} latestRow={lastObserved}'));});
