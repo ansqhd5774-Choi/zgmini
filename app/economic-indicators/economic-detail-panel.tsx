@@ -204,7 +204,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
 const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWindow??readyCalendarWindow;
  const core8DisplayChart:MarketFearGreedChartPoint[]=core8?fundFlowChart:[];
  const core8AxisLabels=new Map(core8DisplayChart.map(p=>[p.date,p.date.slice(5,7)]));
- const core8AxisTicks=core8DisplayChart.filter((_,i,points)=>i===0||i===points.length-1||i%Math.max(1,Math.floor(points.length/6))===0).map(p=>p.date);
+ const core8AxisTicks=Array.from(new Set(Array.from({length:Math.min(7,core8DisplayChart.length)},(_,i)=>core8DisplayChart[Math.round(i*(core8DisplayChart.length-1)/Math.max(1,Math.min(7,core8DisplayChart.length)-1))].date)));
  const core8Last=core8DisplayChart.findLast(p=>validScore(p.score));
  const core8LatestPoint:MarketFearGreedChartValidPoint|null=core8Last&&validScore(core8Last.score)?{date:core8Last.date,score:core8Last.score}:null;
 
