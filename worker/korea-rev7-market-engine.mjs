@@ -1,3 +1,4 @@
+import {buildKonexIndex} from './korea-rev7-konex-index.mjs';
 import {calculateRev7} from './korea-rev7-engine.mjs';
 
 // Market-specific price, breadth, strength and derivatives; only bond inputs are shared.
@@ -75,4 +76,14 @@ export async function replayStoredRev7Markets(store){
   receipt.status=valid?'PASS':'FAIL';
  }catch{receipt.status='FAIL';receipt.calculationError=true;}
  return receipt;
+}
+
+// Separate research output; do not alter existing public market contracts.
+export function calculateRev7Konex(snapshots=[]){
+ const valid=snapshots.filter(s=>s.status==='SUCCESS'&&s.series);
+ const index=buildKonexIndex(valid),prices=new Map(index.map(p=>[p.date,p.close]));
+ const dailySeries=valid.map(s=>({date:s.series.date,kospiClose:prices.get(s.series.date)??null,putCallRatio:null,ktbTotalReturn:s.series.ktbTotalReturn,junkSpread:s.series.junkSpread})).sort((a,b)=>a.date.localeCompare(b.date));
+ const rv=realizedVolatility20(dailySeries);dailySeries.forEach((p,i)=>{p.vkospi200Close=rv[i];});
+ const marketRows=valid.flatMap(s=>s.marketInputs?.KONEX?.rows??[]);
+ return {...calculateRev7({marketRows,dailySeries}),market:'KONEX',status:'WARMUP',score:null,observationDate:null,changePoints:null,researchOnly:true,productionEligible:false,missingFactor:'putCall',volatilityMethod:'RV20',indexMethod:'PRIOR_CAP_CHAIN'};
 }
