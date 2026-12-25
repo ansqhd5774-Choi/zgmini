@@ -50,3 +50,13 @@ test('HTTP 200 stale series and provider failure preserve stored data',async()=>
  }});
  assert.deepEqual(result.series.DCOILWTICO,previous.DCOILWTICO);assert.equal(result.coverage.DCOILWTICO.status,'STALE_SOURCE_PRESERVE');assert.equal(result.verifiedFreshCount,0);
 });
+
+import {collectAndStoreCommodities,COMMODITIES_BATCH} from '../scripts/pc-writer/commodities-v11-storage.mjs';
+test('private storage reuses previous observations and preserves precious input on failure',async()=>{
+ const previous={DCOILWTICO:[{date:'2026-12-20',value:9}]};
+ const precious={series:{P1:[{date:'2026-12-20',value:10}],P2:[{date:'2026-12-20',value:11}]},coverage:{}};
+ let written;
+ const store={readInput:async key=>{assert.equal(key,COMMODITIES_BATCH);return {body:{method:'COMMODITIES_V11_PRIVATE_R1',asOf:'2026-12-24',fred:{series:previous},precious}};},writeInput:async(key,body)=>{assert.equal(key,COMMODITIES_BATCH);written=body;}};
+ const result=await collectAndStoreCommodities({store,base:'fixture',now:Date.parse('2026-12-25'),collectFred:async args=>{assert.deepEqual(args.previous,previous);return {series:previous,coverage:{},verifiedFreshCount:0};},readPrecious:async()=>{throw Error('fixture');}});
+ assert.equal(result.status,'PARTIAL');assert.deepEqual(written.precious.series,precious.series);assert.equal(written.precious.status,'FAILED_PRESERVE_EXISTING');
+});
