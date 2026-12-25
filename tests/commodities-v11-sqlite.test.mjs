@@ -63,6 +63,18 @@ test('Native SQLite commodity input reaches handler and guarded publication plan
  // Other domains are synthetic ready fixtures; exercise the real Native publication gate and SQL plan.
  const body={status:'SUCCESS',modelVersion:COMPOSITE_MODEL_VERSION,asOfDate:asOf,overall:{status:'READY',score:50,trend:[{label:asOf,value:50}]},domains:DOMAIN_WEIGHTS.map(d=>d.id==='commodities'?actual:{...d,status:'READY',score:50,trend:[],indicators:[]})};
  const plan=marketPlan(body,now,'fixture-lease',null);
+ for(const mutate of [
+  d=>{d.indicators[11].close=987654.321;},
+  d=>{d.indicators[11].source='MARKETPARQUET_FREE';},
+  d=>{d.sectors[0].weight=0.5;},
+  d=>{d.trend[0].rawPrice=987654.321;},
+  d=>{d.rawSeries=[987654.321];},
+  d=>{d.overheat=99;},
+  d=>{d.indicators.pop();}
+ ]){
+  const altered=structuredClone(body);mutate(altered.domains.find(d=>d.id==='commodities'));
+  assert.throws(()=>marketPlan(altered,now,'fixture-lease',null),/MARKET_REQUIRED_SCORE_MISSING/);
+ }
  assert.equal(plan.filter(p=>p.sql.includes('INSERT INTO market_public_snapshots_v1')).length,2);
  assert.doesNotMatch(JSON.stringify(plan),/987654|commoditiesV11Private|SPLIT_ADJUSTED_DAILY_CLOSE/);
  }finally{db.close();rmSync(dir,{recursive:true,force:true});}
