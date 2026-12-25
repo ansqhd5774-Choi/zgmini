@@ -78,3 +78,14 @@ export async function readStoredCompositeComparison(db,{from,asOf}={}){
  const rows=(await db.prepare("SELECT snapshot_key,body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key='current' OR (snapshot_key BETWEEN ? AND ? AND length(snapshot_key)=10) ORDER BY snapshot_key").bind(from,asOf).all()).results;
  return compareStoredCompositeRows(rows,{from,asOf});
 }
+
+export async function compareNativeStoredComposite(base,{from,asOf}={}){
+ if(!date(from)||!date(asOf)||from>asOf)throw Error('SHADOW_INVALID_WINDOW');
+ const {DatabaseSync}=await import('node:sqlite');
+ const {join}=await import('node:path');
+ const db=new DatabaseSync(join(base,'storage','core.sqlite'),{readOnly:true});
+ try{
+  const rows=db.prepare("SELECT snapshot_key,body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key='current' OR (snapshot_key BETWEEN ? AND ? AND length(snapshot_key)=10) ORDER BY snapshot_key").all(from,asOf);
+  return {...compareStoredCompositeRows(rows,{from,asOf}),providerCalls:0};
+ }finally{db.close();}
+}
