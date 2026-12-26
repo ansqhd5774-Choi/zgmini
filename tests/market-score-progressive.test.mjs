@@ -25,16 +25,27 @@ test('stored domain renders before unrelated collection, final score and null ga
     events.push(body);
     if(body.domains.find(d=>d.id==='breadth')?.score===40)early.resolve();
   },()=>{done=true});
-  await early.promise;
-  assert.equal(done,false);
-  assert.equal(events.at(-1).overall.score,null);
-  assert.equal(events.at(-1).domains.find(d=>d.id==='consumption').score,42);
-  assert.equal(events.at(-1).domains.find(d=>d.id==='employment').score,null);
-  assert.equal('series' in events.at(-1),false);
-  slow.resolve({series:{},external:{}});await reading;
+  try{
+    await early.promise;
+    const snap=events.at(-1);
+    assert.equal(done,false);
+    assert.equal(snap.modelVersion,'CM-V2');
+    assert.ok(Number.isFinite(snap.overall.score)&&snap.overall.score>=0&&snap.overall.score<=100);
+    assert.ok(Math.abs(snap.overall.score-(0.51*snap.lead.score+0.49*snap.lag.score))<1e-9);
+    assert.equal(snap.domains.find(d=>d.id==='consumption').score,42);
+    assert.equal(snap.domains.find(d=>d.id==='employment').score,null);
+    assert.equal('series' in snap,false);
+  }finally{
+    slow.resolve({series:{},external:{}});
+    await reading.catch(()=>{});
+  }
+  await reading;
+  const finalSnap=events.at(-1);
   assert.equal(done,true);
-  assert.equal(events.at(-1).dataQuality.reweighted,false);
-  assert.equal(events.at(-1).domains.find(d=>d.id==='breadth').score,40);
+  assert.equal(finalSnap.dataQuality.reweighted,true);
+  assert.equal(finalSnap.dataQuality.readyDomains,2);
+  assert.ok(finalSnap.dataQuality.coverage.count>=2);
+  assert.equal(finalSnap.domains.find(d=>d.id==='breadth').score,40);
 });
 
 test('rates publish without waiting for macro and failed macro does not erase rates',async()=>{
