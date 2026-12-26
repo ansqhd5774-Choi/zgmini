@@ -21,3 +21,13 @@ test('KONEX readonly CLI preserves original SQLite bytes and returns aggregates 
   fs.unlinkSync(file);await assert.rejects(runFscProbeOnly(base,['--konex-replay-readonly']));assert.equal(fs.existsSync(file),false);
  }finally{fs.rmSync(base,{recursive:true,force:true});}
 });
+
+test('KONEX staged readonly CLI rejects arbitrary paths and missing database without provider calls',async()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'konex-staged-readonly-'));
+ try{
+  const probe=()=>{throw Error('UNEXPECTED_PROVIDER_CALL');};
+  await assert.rejects(runFscProbeOnly(base,['--konex-staged-replay-readonly','extra'],{probe}),/FSC_PROBE_SCOPE/);
+  await assert.rejects(runFscProbeOnly(base,['--konex-staged-replay-readonly'],{probe}),e=>!String(e).includes('UNEXPECTED_PROVIDER_CALL'));
+  assert.deepEqual(fs.readdirSync(base),[]);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
