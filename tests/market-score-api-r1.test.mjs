@@ -15,7 +15,7 @@ const rows=(n=80,start=100)=>Array.from({length:n},(_,i)=>({
   value:start+i,
 }));
 
-test("public market-score returns truthful PARTIAL without renormalization",async()=>{
+test("public market-score returns truthful CM-V2 coverage with partial domains",async()=>{
   const collectInputs=async()=>({
     series:{
       UNRATE:rows(84,4).map((x,i)=>({...x,value:4+(i%5)*.1})),
@@ -44,12 +44,12 @@ test("public market-score returns truthful PARTIAL without renormalization",asyn
   assert.equal(res.status,200);
   const body=await res.json();
   assert.equal(body.status,"SUCCESS");
-  assert.equal(body.modelVersion,"CM-R1");
+  assert.equal(body.modelVersion,"CM-V2");
   assert.equal(body.domains.length,12);
-  assert.equal(body.overall.score,null);
-  assert.equal(body.overall.status,"PARTIAL");
-  assert.equal(body.dataQuality.reweighted,false);
-  assert.equal(body.dataQuality.overallComputable,false);
+  assert.ok(Number.isFinite(body.overall.score));
+  assert.equal(body.overall.status,"READY");
+  assert.equal(body.dataQuality.reweighted,true);
+  assert.ok(body.dataQuality.missingDomains.length>0);
   assert.ok(body.dataQuality.readyDomains<12);
   const consumption=body.domains.find(x=>x.id==="consumption");
   const breadth=body.domains.find(x=>x.id==="breadth");
@@ -62,7 +62,7 @@ test("public market-score returns truthful PARTIAL without renormalization",asyn
   assert.equal(commodities.score,null);
 });
 
-test("public market-score computes Overall only when explicit missing producers are supplied",async()=>{
+test("public market-score computes Overall from available weighted domains",async()=>{
   const collectInputs=async()=>({
     series:{
       UNRATE:rows(84,4).map((x,i)=>({...x,value:4+(i%5)*.1})),
@@ -91,16 +91,10 @@ test("public market-score computes Overall only when explicit missing producers 
   });
   const res=await h(new Request("https://zgmini.kr/api/market-score"));
   const body=await res.json();
-  // Some approved producers can still be PARTIAL if synthetic test history is insufficient.
-  // The key contract is: no renormalization and no fabricated score.
-  assert.equal(body.dataQuality.reweighted,false);
-  if(body.dataQuality.readyDomains===12){
-    assert.equal(body.overall.status,"READY");
-    assert.equal(typeof body.overall.score,"number");
-  }else{
-    assert.equal(body.overall.status,"PARTIAL");
-    assert.equal(body.overall.score,null);
-  }
+  assert.equal(body.dataQuality.reweighted,body.dataQuality.coverage.count<12);
+  assert.equal(body.overall.status,"READY");
+  assert.ok(Number.isFinite(body.overall.score));
+  assert.ok(body.overall.score>=0&&body.overall.score<=100);
 });
 
 test("public market-score failure never fabricates zero",async()=>{
