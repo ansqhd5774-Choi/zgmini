@@ -28,7 +28,7 @@ import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar
 import {economicCreditCalendarDisplayWindow} from '../lib/economic-credit-calendar-display-r1.mjs';
 import {consumptionAcceptedDisplayWindow,consumptionReadyDisplayWindow} from '../lib/consumption-accepted-display-window.mjs';
 import {miniTrendGeometry,miniTrendLastPointMetadata} from '../lib/market-score/mini-trend-geometry.mjs';
-import {amplifyCompositeDisplayScore,amplifyCompositeDisplayTrend} from '../lib/market-score/composite-display-sensitivity-r1.mjs';
+import {amplifyCompositeDisplayScore,amplifyCompositeDisplayTrend,scaleCompositeDisplayScoreV2,scaleCompositeDisplayTrendV2} from '../lib/market-score/composite-display-sensitivity-r1.mjs';
 import {mergeCompositeObservedDisplay} from '../lib/market-score/composite-observed-display-r1.mjs';
 import {ContentHelp} from './content-help';
 import {HELP,HelpText} from './help-copy';
@@ -261,7 +261,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const busy=marketLoading;
  const overallRawScore=market?.overall?.status==='READY'&&validPublicScore(market.overall.score)?market.overall.score:null;
  const cmV2=market?.modelVersion==='CM-V2';
- const overallScore=cmV2?overallRawScore:overallRawScore===null?null:amplifyCompositeDisplayScore(overallRawScore);
+ const overallScore=cmV2?scaleCompositeDisplayScoreV2(overallRawScore):overallRawScore===null?null:amplifyCompositeDisplayScore(overallRawScore);
  const gaugeScore=inspectedScore??overallScore;
  const verifiedOverallHistory=useMemo(()=>normalizeMarketTrendPointsR4(market?.overall?.trend,market?.updatedAt),
   [market?.overall?.trend,market?.updatedAt]);
@@ -276,7 +276,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const retiredCompositeHistory=market?.overall?.state==='PROVIDER_REMOVED_MARKETPARQUET_PUBLICATION_DENIED';
  const overallTrend=(()=>{
   if(retiredCompositeHistory)return [];
-  const daily=cmV2?marketTrendWindowR1(verifiedOverallHistory,periodDays,{includeBoundaryCarry:false}):marketTrendWindowR1(amplifyCompositeDisplayTrend(verifiedOverallHistory),periodDays,{includeBoundaryCarry:false});
+  const daily=cmV2?marketTrendWindowR1(scaleCompositeDisplayTrendV2(verifiedOverallHistory),periodDays,{includeBoundaryCarry:false}):marketTrendWindowR1(amplifyCompositeDisplayTrend(verifiedOverallHistory),periodDays,{includeBoundaryCarry:false});
   const archived=!cmV2&&compositeArchive?.days===periodDays?compositeArchive.points.flatMap(point=>{
    const display=amplifyCompositeDisplayScore(point.score);
    return display===null||!Number.isFinite(Date.parse(point.observedAt))?[]:[{label:point.observedAt,value:display}];
@@ -292,7 +292,8 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
   const lagByDay=new Map(lag.map(p=>[p.label.slice(0,10),p.value]));
   const states=new Map((market?.marketRegime?.points??[]).map(p=>[p.date,p]));
   return lead.flatMap(p=>{const date=p.label.slice(0,10),c=lagByDay.get(date),state=states.get(date);
-   return validPublicScore(p.value)&&typeof c==='number'&&validPublicScore(c)?[{date,leading:p.value,lagging:c,q1:state?.q1??Math.min(p.value,c),q3:state?.q3??Math.max(p.value,c),displayState:state?.displayState,provisional:state?.provisional,sourceMode:state?.sourceMode}]:[];
+   const leading=scaleCompositeDisplayScoreV2(p.value),lagging=scaleCompositeDisplayScoreV2(c);
+   return leading!==null&&lagging!==null?[{date,leading,lagging,q1:state?.q1??Math.min(leading,lagging),q3:state?.q3??Math.max(leading,lagging),displayState:state?.displayState,provisional:state?.provisional,sourceMode:state?.sourceMode}]:[];
   });
  })():market?.marketRegime?.points;
  const calendarDay=useChartCalendarDay();
