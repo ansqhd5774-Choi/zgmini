@@ -118,6 +118,13 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
   const prime=exact(bondRows,'idxNm','국고채프라임지수');
   const rows=stockRows(kospiRows.filter(row=>row.mrktCtg==='KOSPI'),date);
   const kosdaqRows=stockRows(kospiRows.filter(row=>row.mrktCtg==='KOSDAQ'),date);
+  let konexRows=[];
+  try {
+    const raw=kospiRows.filter(row=>row.mrktCtg==='KONEX');
+    const caps=new Map(raw.map(row=>[String(row.isinCd??'').trim(),{marketCap:num(row.mrktTotAmt),listedShares:num(row.lstgStCnt),tradeValue:num(row.trPrc)}]));
+    const normalized=stockRows(raw,date).map(row=>({...row,...caps.get(row.securityId)}));
+    if(normalized.length===raw.length)konexRows=normalized;
+  } catch { /* optional KONEX input must not interrupt existing markets */ }
   const kosdaqClose=num(exact(indexRows,'idxNm','코스닥')?.clpr);
   if(rows.length<policy.minKospiRows) throw Error('KOSPI_STOCK_ROWS_TOO_LOW');
   const options=summarizeOptions(optionRows,date);
@@ -133,7 +140,7 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
     status:'SUCCESS',
     complete:true,
     rows,
-    marketInputs:{KOSPI:{rows,close:kospiClose},KOSDAQ:{rows:kosdaqRows,close:kosdaqClose,putCallRatio:kosdaqPCR}},
+    marketInputs:{KOSPI:{rows,close:kospiClose},KOSDAQ:{rows:kosdaqRows,close:kosdaqClose,putCallRatio:kosdaqPCR},KONEX:{rows:konexRows,close:null,putCallRatio:null,researchOnly:true}},
     series:{
       date,
       kospiClose,

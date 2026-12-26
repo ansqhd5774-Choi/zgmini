@@ -2,6 +2,8 @@ import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 export async function runFscProbeOnly(base,args,{probe}={}){
+ if(args.length===1&&args[0]==='--konex-staged-replay-readonly')return (await import('./konex-replay-readonly.mjs')).replayLocalKonex(base,'E:\\ZGmini\\data\\konex-2535-backfill');
+ if(args.length===1&&args[0]==='--konex-replay-readonly')return (await import('./konex-replay-readonly.mjs')).replayLocalKonex(base);
  if(![2,6].includes(args.length)||args[0]!=='--fsc-probe'||!/^\d{8}$/.test(args[1]))throw Error('FSC_PROBE_SCOPE');
  const date=args[1];
  const parsed=new Date(date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8)+'T00:00:00Z');

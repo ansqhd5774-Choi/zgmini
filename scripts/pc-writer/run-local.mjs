@@ -267,6 +267,8 @@ try{
  await attemptOutput(report,'korea-stored-backtest',async()=>{
   const {replayStoredRev7Markets}=await import('../../worker/korea-rev7-market-engine.mjs');
   report.koreaBacktest=await replayStoredRev7Markets(new Rev7FscStore(core));
+  const {replayStoredKonex}=await import('../../worker/korea-rev7-konex-replay.mjs');
+  report.konexBacktest=await replayStoredKonex(new Rev7FscStore(core));
  });
  await attemptOutput(report,'korea-calculation',async()=>{
  const koreaStore=new Rev7FscStore(core,{leaseMs:600000});

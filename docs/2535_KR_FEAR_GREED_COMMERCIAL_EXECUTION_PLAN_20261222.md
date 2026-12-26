@@ -386,3 +386,27 @@
 
 ### 2026-12-24 — M9 UI implementation acceptance
 - M9 PASS (UI wiring and CI scope; user waived automated viewport inspection), cumulative 85% including M9's 5% while M8 actual-history replay remains pending. Exact implementation HEAD be5eb2ec41da2fbbb0a4cc089c44b6b177a7b434 workflows 4/4 PASS, Node 51494506656 jobs 6/6 PASS; independent API market store regression PASS job 159138201248. No layout/color changes intended. M8 real historical data evidence, M10 merge/install/deploy/readback remain pending.
+
+
+### 2026-12-25 — KONEX private evidence recovery complete
+- Controller approval #8702 merged 29f9f2766413b1f2bcb1d9e543acf91e886c150d; B #8703 SUCCEEDED, target=actual 5cd29bee1034ee5208efd289f417364a19f01058, protected state unchanged, workflow enabled.
+- Recovery #8705 run 51788791939 PASS FSC_PRIVATE_DELIVERY_VERIFIED; private original #8667 independently fetched and SHA256 verified, 41099 bytes, blob 0329150b6a2fb9150588cd762c2cce4c93d5d3ae, digest 10e79271f2191f33cd37d7526f1a9bde4e001ffbe3b39c992beaf130533f9126. No operational writes, provider calls or D1 writes. Private values not published.
+- Recovery subtask 100%; project baseline 85% unchanged pending KONEX implementation and actual-history replay. Official KONEX index unavailable in sample; replacement and zero-volume treatment require validation. No additional Controller work. Next: preserve existing seven-factor contract, implement KONEX collector/calculator and exact-HEAD regression CI.
+
+### 2026-12-25 KONEX research integration CI checkpoint
+- PR #2746, two-parent merge HEAD 4087259349760b96befef2fa706b8dad9d43b6b1, mergeable=true. Main KOFIA changes retained.
+- Exact implementation HEAD workflows 3/3 PASS: CodeQL 51790370997, Secret Scan 51790371058, Node 51790370996 (jobs 6/6). Logs 160110086690 and 160110086697 confirm KONEX index, private SQLite, collection and corporate-action/replay tests passed.
+- KONEX research only; no PCR substitute approved. Corporate-action adjustment and actual-history replay remain pending. No production publication, merge or deployment authorized by this checkpoint.
+- Overall baseline remains 85%; M8/M10 pending. Documentation-only checkpoint requires exact new HEAD CI before merge.
+
+### 2026-12-25 M8 research replay checkpoint
+- Implementation HEAD 25baec631538d0555d0c606d0ee6123ee4f2285f: workflows 4/4 PASS, Node jobs 6/6, dedicated replay tests 3/3 PASS (job 160116733161).
+- Existing shadow runner is fixed-branch/fixed-entrypoint and theme-output-specific; no verified admission for KONEX replay. No execution request submitted, no operational writes attempted. Actual SQLite coverage/correlations and point-in-time evidence remain unavailable.
+- M8 pending; overall 85%. Do not use synthetic tests as actual-history evidence or bypass source admission. Next: establish approved existing execution route or obtain explicit authorization for a scoped alternative.
+
+
+### 2026-12-26 — Owner manual KONEX backfill evidence / resume checkpoint (85%)
+- Owner supplied actual PowerShell transcript: COMPLETE, expectedDates=955, completedDates=955, resumedDates=955, newlyCollected=0, totalRows=114651, failedDates=0, remainingDates=0, providerCalls=0, rateLimitResponses=0, elapsedSeconds=0.946, operationalDatabaseWrites=0, publicationAllowed=false.
+- Staging directory: `E:\ZGmini\data\konex-2535-backfill`; daily YYYYMMDD.json files, date range 20230126–20261223 selected from SUCCESS raw SQLite dates. Existing rows validated for date, KONEX market, unique ISIN and eight mandatory integer fields. 114651 is the owner-observed count, not an estimate. Do not recollect or search for an automated backfill receipt.
+- Previous exact implementation HEAD b0155ea04c90c23c4383d05053be57be4fe3763f CI 5/5 PASS; local scheduled R3 run 51910236063 PASS. Existing #8705 private evidence and #8722/#8731 empty-storage replay evidence retained; neither is proof of staged-history replay.
+- NEXT: verify staged files and SHA256 manifest through approved read-only source; actual 955-date replay and PCR availability/acceptance, preserve fail-closed publication, reconcile #2726 unique changes, exact new HEAD CI, #2746 merge only after acceptance, regular Native Core B, #8074 and Cloudflare/API/UI verification. No operational mutation or publication authorized by this ledger entry. Official progress 85%.

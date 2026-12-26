@@ -116,3 +116,17 @@ test('duplicate daily series rejects and future observations cannot alter prior 
 
 test('missing KTB cannot be replaced by prime index',async()=>{const base=fixtureFetch([]);await assert.rejects(fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>new URL(url).pathname.endsWith('/getBondMarketIndex_V3')?response(rows([{basDt:date,idxNm:'국고채프라임지수',totBnfIdxClpr:'200'}])):base(url)}),/KTB_TOTAL_RETURN_MISSING/);});
 test('blank KOFIA value cannot become successful snapshot',async()=>{const base=fixtureFetch([]);await assert.rejects(fetchRev7Date(date,{fscKey:'k',fetchImpl:async url=>new URL(url).pathname.endsWith('/getGrantingOfCreditBalanceInfo')?response(rows([{basDt:date,crdTrFingScrs:'',crdTrFingKosdaq:50}])):base(url)}),/KOFIA_MISSING/);});
+
+ test('KONEX collection reuses equity response and remains research only',async()=>{
+ const {calculateRev7Konex}=await import('../worker/korea-rev7-market-engine.mjs');
+ const base=fixtureFetch([]);
+ const out=await fetchRev7Date(date,{fscKey:'k',bokKey:'b',fetchImpl:async url=>{
+ if(!new URL(url).pathname.endsWith('/getStockPriceInfo_V3'))return base(url);
+ const json=await (await base(url)).json();const items=json.response.body.items.item;
+ return response(rows([...items,{basDt:date,mrktCtg:'KONEX',isinCd:'KX1',clpr:'100',hipr:'100',lopr:'100',vs:'0',trqu:'0',mrktTotAmt:'100000'}]));
+ }});
+ assert.equal(out.fscRequestCount,8);assert.equal(out.rows.length,501);
+ assert.equal(out.marketInputs.KONEX.rows[0].marketCap,100000);
+ assert.equal(out.marketInputs.KONEX.rows[0].shareVolume,0);
+ const result=calculateRev7Konex([out]);assert.equal(result.score,null);assert.equal(result.productionEligible,false);assert.equal(result.missingFactor,'putCall');
+ });
