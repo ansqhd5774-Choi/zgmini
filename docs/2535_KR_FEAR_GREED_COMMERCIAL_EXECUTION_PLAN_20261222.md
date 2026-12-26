@@ -403,3 +403,10 @@
 - Implementation HEAD 25baec631538d0555d0c606d0ee6123ee4f2285f: workflows 4/4 PASS, Node jobs 6/6, dedicated replay tests 3/3 PASS (job 160116733161).
 - Existing shadow runner is fixed-branch/fixed-entrypoint and theme-output-specific; no verified admission for KONEX replay. No execution request submitted, no operational writes attempted. Actual SQLite coverage/correlations and point-in-time evidence remain unavailable.
 - M8 pending; overall 85%. Do not use synthetic tests as actual-history evidence or bypass source admission. Next: establish approved existing execution route or obtain explicit authorization for a scoped alternative.
+
+
+### 2026-12-26 — Owner manual KONEX backfill evidence / resume checkpoint (85%)
+- Owner supplied actual PowerShell transcript: COMPLETE, expectedDates=955, completedDates=955, resumedDates=955, newlyCollected=0, totalRows=114651, failedDates=0, remainingDates=0, providerCalls=0, rateLimitResponses=0, elapsedSeconds=0.946, operationalDatabaseWrites=0, publicationAllowed=false.
+- Staging directory: `E:\ZGmini\data\konex-2535-backfill`; daily YYYYMMDD.json files, date range 20230126–20261223 selected from SUCCESS raw SQLite dates. Existing rows validated for date, KONEX market, unique ISIN and eight mandatory integer fields. 114651 is the owner-observed count, not an estimate. Do not recollect or search for an automated backfill receipt.
+- Previous exact implementation HEAD b0155ea04c90c23c4383d05053be57be4fe3763f CI 5/5 PASS; local scheduled R3 run 51910236063 PASS. Existing #8705 private evidence and #8722/#8731 empty-storage replay evidence retained; neither is proof of staged-history replay.
+- NEXT: verify staged files and SHA256 manifest through approved read-only source; actual 955-date replay and PCR availability/acceptance, preserve fail-closed publication, reconcile #2726 unique changes, exact new HEAD CI, #2746 merge only after acceptance, regular Native Core B, #8074 and Cloudflare/API/UI verification. No operational mutation or publication authorized by this ledger entry. Official progress 85%.
