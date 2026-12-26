@@ -36,7 +36,19 @@ export async function probeEquities(env,date,options={}){
   markets[r.mrktCtg]++;
  }
  if(!markets.KOSPI||!markets.KOSDAQ)throw Error('FSC_EQUITY_MARKET_MISSING');
- return {date,totalCount,requests,markets,other:totalCount-markets.KOSPI-markets.KOSDAQ,publicationAllowed:false};
+ const konexRows=rows.filter(r=>r.mrktCtg==='KONEX');
+ const fields=['clpr','hipr','lopr','vs','trqu','trPrc','mrktTotAmt','lstgStCnt'];
+ const valid=(r,k)=>r[k]!=null&&/^[-+]?\d+$/.test(String(r[k]))&&Number.isSafeInteger(Number(r[k]))&&(k==='vs'||Number(r[k])>=0);
+ const konex={count:konexRows.length,traded:konexRows.filter(r=>valid(r,'trqu')&&Number(r.trqu)>0).length,validFields:Object.fromEntries(fields.map(k=>[k,konexRows.filter(r=>valid(r,k)).length]))};
+ const ratio=(n,d)=>d>0?n/d:null;
+ konex.missingFields=Object.fromEntries(fields.map(k=>[k,konexRows.filter(r=>r[k]==null||String(r[k]).trim()==='').length]));
+ konex.invalidFields=Object.fromEntries(fields.map(k=>[k,konex.count-konex.validFields[k]-konex.missingFields[k]]));
+ konex.validRates=Object.fromEntries(fields.map(k=>[k,ratio(konex.validFields[k],konex.count)]));
+ konex.missingRates=Object.fromEntries(fields.map(k=>[k,ratio(konex.missingFields[k],konex.count)]));
+ konex.invalidRates=Object.fromEntries(fields.map(k=>[k,ratio(konex.invalidFields[k],konex.count)]));
+ konex.zeroVolume=konex.validFields.trqu-konex.traded;
+ konex.zeroVolumeRate=ratio(konex.zeroVolume,konex.validFields.trqu);
+ return {date,totalCount,requests,markets,konex,other:totalCount-markets.KOSPI-markets.KOSDAQ-konex.count,publicationAllowed:false};
 }
 export function createFscRequestBudget(fetchImpl,maxRequests){
  if(!Number.isSafeInteger(maxRequests)||maxRequests<1||maxRequests>2000)throw Error('FSC_REQUEST_BUDGET');
@@ -63,4 +75,24 @@ export async function probeOptionContinuity(env,beginBasDt,endBasDt,{maxDates=20
   else observations.push({date,ratio:summary.ratio,requests:data.requests});
  }
  return {expected:dates.length,observed:observations.length,missing,observations,requests,publicationAllowed:false};
+}
+
+export function summarizeKonexIndices(indices){
+ const matches=indices.filter(r=>typeof r.name==='string'&&/코넥스|\bKONEX\b/i.test(r.name));
+ const valid=matches.filter(r=>r.close!=null&&String(r.close).trim()!==''&&Number.isFinite(Number(r.close))&&Number(r.close)>0);
+ return {provided:matches.length>0,validCount:valid.length,indices:matches,publicationAllowed:false};
+}
+export async function probeKonexContinuity(env,beginBasDt,endBasDt,{maxDates=20,maxRequests=100,fetchImpl=globalThis.fetch}={}){
+ const budget=createFscRequestBudget(fetchImpl,maxRequests);
+ if(!/^\d{8}$/.test(beginBasDt)||!/^\d{8}$/.test(endBasDt)||beginBasDt>=endBasDt||!Number.isInteger(maxDates)||maxDates<1||maxDates>20)throw Error('FSC_CONTINUITY_RANGE');
+ const calendar=await fetchFscRows(env,'stock',{idxNm:'코스피',beginBasDt,endBasDt},{fetchImpl:budget.fetch});
+ const dates=calendar.rows.map(r=>{if(r.idxNm!=='코스피'||!/^\d{8}$/.test(r.basDt)||r.basDt<beginBasDt||r.basDt>=endBasDt)throw Error('FSC_CALENDAR_CONTRACT');return r.basDt;}).sort();
+ if(!dates.length||dates.length>maxDates||new Set(dates).size!==dates.length)throw Error('FSC_CALENDAR_LIMIT');
+ const observations=[],missing=[];
+ for(const date of dates){
+  const sample=await probeEquities(env,date,{fetchImpl:budget.fetch});
+  if(sample.konex.count===0)missing.push(date);
+  else observations.push({date,...sample.konex});
+ }
+ return {calendar:'KOSPI_TRADING_DATES',expected:dates.length,observed:observations.length,missing,observations,coverageRate:observations.length/dates.length,requests:budget.attempted,publicationAllowed:false};
 }
