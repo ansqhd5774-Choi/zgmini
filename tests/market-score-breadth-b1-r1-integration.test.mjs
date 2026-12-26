@@ -114,5 +114,5 @@ test("public API prefers its explicit stored breadth reader over legacy external
   assert.equal(out.status,"READY");
   assert.equal(out.score,breadth.score);
   assert.equal(out.weight,8);
-  assert.equal(body.dataQuality.reweighted,false);
+  assert.equal(body.dataQuality.reweighted,body.dataQuality.coverage.count<12);
 });

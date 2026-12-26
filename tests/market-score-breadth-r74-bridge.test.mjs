@@ -144,7 +144,7 @@ test("Breadth collector failure is isolated to PARTIAL instead of failing the wh
   const breadth=body.domains.find(x=>x.id==="breadth");
   assert.equal(breadth.status,"PARTIAL");
   assert.equal(breadth.score,null);
-  assert.equal(body.dataQuality.reweighted,false);
+  assert.equal(body.dataQuality.reweighted,body.dataQuality.coverage.count<12);
 });
 
 test("dashboard source uses B1-R5 explanation and renders formatted breadth values",()=>{

@@ -137,7 +137,9 @@ test("public API uses stored consumption and active v1.1 while missing breadth r
 
   assert.equal(breadth.status,"PARTIAL");
   assert.equal(breadth.score,null);
-  assert.equal(body.dataQuality.reweighted,false);
+  assert.equal(body.dataQuality.reweighted,true);
+  assert.ok(body.dataQuality.missingDomains.includes('breadth'));
+  assert.ok(Number.isFinite(body.overall.score));
 });
 
 

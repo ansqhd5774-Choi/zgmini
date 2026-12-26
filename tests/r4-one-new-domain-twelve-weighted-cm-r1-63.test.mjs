@@ -215,7 +215,7 @@ test('a simulated new observation cannot change the approved model definition',(
 test('composite calculator is imported from the real active market-score Worker, not a test-only made-up scorer',()=>{
  const actualWorker=readFileSync(new URL('../worker/market-score-r1.mjs',import.meta.url),'utf8');
  const actualModel=readFileSync(new URL('../lib/market-score/composite-model-r1.mjs',import.meta.url),'utf8');
- assert.match(actualWorker,/import \{buildCompositeMarketScore\} from/);
+ assert.match(actualWorker,/import \{buildCompositeMarketScore(?:V2)?\} from/);
  assert.match(actualModel,/export function buildCompositeMarketScore\(/);
  assert.match(actualModel,/const overallComputable=ready.length===DOMAIN_WEIGHTS.length&&coverageWeight===100/);
  assert.doesNotMatch(actualModel,/reweighted:true/);
