@@ -261,7 +261,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const busy=marketLoading;
  const overallRawScore=market?.overall?.status==='READY'&&validPublicScore(market.overall.score)?market.overall.score:null;
  const cmV2=market?.modelVersion==='CM-V2';
- const overallScore=overallRawScore===null?null:cmV2?overallRawScore:amplifyCompositeDisplayScore(overallRawScore);
+ const overallScore=cmV2?overallRawScore:overallRawScore===null?null:amplifyCompositeDisplayScore(overallRawScore);
  const gaugeScore=inspectedScore??overallScore;
  const verifiedOverallHistory=useMemo(()=>normalizeMarketTrendPointsR4(market?.overall?.trend,market?.updatedAt),
   [market?.overall?.trend,market?.updatedAt]);
@@ -276,7 +276,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const retiredCompositeHistory=market?.overall?.state==='PROVIDER_REMOVED_MARKETPARQUET_PUBLICATION_DENIED';
  const overallTrend=(()=>{
   if(retiredCompositeHistory)return [];
-  const daily=marketTrendWindowR1(cmV2?verifiedOverallHistory:amplifyCompositeDisplayTrend(verifiedOverallHistory),periodDays,{includeBoundaryCarry:false});
+  const daily=cmV2?marketTrendWindowR1(verifiedOverallHistory,periodDays,{includeBoundaryCarry:false}):marketTrendWindowR1(amplifyCompositeDisplayTrend(verifiedOverallHistory),periodDays,{includeBoundaryCarry:false});
   const archived=!cmV2&&compositeArchive?.days===periodDays?compositeArchive.points.flatMap(point=>{
    const display=amplifyCompositeDisplayScore(point.score);
    return display===null||!Number.isFinite(Date.parse(point.observedAt))?[]:[{label:point.observedAt,value:display}];
