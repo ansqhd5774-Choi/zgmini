@@ -162,7 +162,7 @@ test('economic detail renders CREDIT_R2 through its separate calendar adapter wi
  assert.match(panel,/const consumptionWindow=useMemo\(\(\)=>id!=="consumption"\?null:score===null\?consumptionAcceptedDisplayWindow\(/);
  assert.match(panel,/consumptionReadyDisplayWindow\(domain,payload\?\.asOfDate/);
  assert.match(panel,/const calendarWindow=consumptionWindow\?\?creditCalendarWindow\?\?breadthCalendarWindow\?\?readyCalendarWindow/);
- assert.match(panel,/timeAxis=\{calendarWindow\?\.timeAxis\}/);
- assert.match(panel,/retentionSegments=\{calendarWindow\?\.retentionSegments/);
+ assert.match(panel,/timeAxis=\{(?:calendarWindow|activeCalendarWindow)\?\.timeAxis\}/);
+ assert.match(panel,/retentionSegments=\{(?:calendarWindow|activeCalendarWindow)\?\.retentionSegments/);
  assert.match(panel,/id==="credit"\&\&\(score===null\|\|!creditChartCurrent\)/);
 });
