@@ -41,10 +41,23 @@ test('tanh V2 display scaling rejects invalid inputs and filters trend arrays', 
 test('dashboard-ui and market-regime-2525 wire tanh V2 scaling for CM-V2 without removing R1 paths', () => {
   const ui = fs.readFileSync(new URL('../app/dashboard-ui.tsx', import.meta.url), 'utf8');
   assert.match(ui, /cmV2\?scaleCompositeDisplayScoreV2\(overallRawScore\):overallRawScore===null\?null:amplifyCompositeDisplayScore\(overallRawScore\)/);
-  assert.match(ui, /cmV2\?marketTrendWindowR1\(scaleCompositeDisplayTrendV2\(verifiedOverallHistory\)/);
+  assert.match(ui, /cmV2\?marketTrendWindowR1\(scaleCompositeDisplayTrendV2\(cmV2CleanOverallHistory\)/);
+  assert.match(ui, /0\.51\*p\.value\+0\.49\*c/);
   assert.match(ui, /const leading=scaleCompositeDisplayScoreV2\(p\.value\),lagging=scaleCompositeDisplayScoreV2\(c\)/);
+  assert.match(ui, /const clippedBand=state\?\.q1===0&&state\?\.q3===100/);
 
   const regime = fs.readFileSync(new URL('../lib/market-score/market-regime-2525.mjs', import.meta.url), 'utf8');
   assert.match(regime, /leading:body\.modelVersion==='CM-V2'\?scaleCompositeDisplayScoreV2\(l\):regimeDisplayScore\(l\)/);
   assert.match(regime, /lagging:body\.modelVersion==='CM-V2'\?scaleCompositeDisplayScoreV2\(c\):regimeDisplayScore\(c\)/);
+  assert.match(regime, /q1:body\.modelVersion==='CM-V2'\?scaleCompositeDisplayScoreV2\(q1\):regimeDisplayScore\(q1\)/);
+  assert.match(regime, /q3:body\.modelVersion==='CM-V2'\?scaleCompositeDisplayScoreV2\(q3\):regimeDisplayScore\(q3\)/);
+});
+
+test('legacy CM-R1 reconstruction and snapshot merges are skipped for CM-V2', () => {
+  const store = fs.readFileSync(new URL('../worker/market-operational-store.mjs', import.meta.url), 'utf8');
+  assert.match(store, /publicBody\.modelVersion!=='CM-V2'&&Array\.isArray\(publicBody\.overall\?\.trend\)&&store\.readReconstruction/);
+  const writer = fs.readFileSync(new URL('../scripts/pc-writer/run-local.mjs', import.meta.url), 'utf8');
+  assert.match(writer, /body\?\.overall\?\.status==='READY'&&body\?\.modelVersion!=='CM-V2'/);
+  const refresh = fs.readFileSync(new URL('../worker/market-operational-refresh.mjs', import.meta.url), 'utf8');
+  assert.match(refresh, /body\?\.overall\?\.status==='READY'&&body\?\.modelVersion!=='CM-V2'&&typeof store\.readScoreHistory==='function'/);
 });

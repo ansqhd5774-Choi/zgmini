@@ -140,7 +140,7 @@ try{
   currentBreadth
  });
 
- if(body?.overall?.status==='READY'){
+ if(body?.overall?.status==='READY'&&body?.modelVersion!=='CM-V2'){
   body.overall.trend=mergeStoredCompositeTrend({
    legacyTrend:body.overall.trend,
    storedSnapshots:[...comparableCompositeHistory,...publishedTrendHistory],
