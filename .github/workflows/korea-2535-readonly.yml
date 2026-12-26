@@ -1,0 +1,30 @@
+name: Korea 2535 read-only verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/korea-2535-readonly.yml'
+permissions:
+  contents: read
+jobs:
+  candidate_readonly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Compile candidate without deployment
+        run: node node_modules/vite/bin/vite.js build --config vite.candidate-r52.config.ts
+      - name: Local-only scheduled writer gate
+        run: node scripts/check-candidate-writer-scheduled-r3.mjs
