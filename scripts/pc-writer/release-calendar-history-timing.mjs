@@ -23,8 +23,7 @@ export function historicalReleaseTiming(body,raw,today){
   if(!source){parseFailures++;continue;}
   try{
    const b=JSON.parse(row.body);
-   let expected=annual?'https://www.bls.gov/schedule/'+annual[1]+'/home.htm':RELEASE_SOURCES[source].url;
-   if(nass)expected=NASS_CLOCK_URL;
+   let expected=nass?NASS_CLOCK_URL:annual?'https://www.bls.gov/schedule/'+annual[1]+'/home.htm':RELEASE_SOURCES[source]?.url;
    if(bed)expected='https://www.bls.gov/news.release/cewbd.htm';
    if(eia)expected=EIA_SOURCE_URLS[eia[1]];
    if(source==='cftc')expected=CFTC_COT_URL;

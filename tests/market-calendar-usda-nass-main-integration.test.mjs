@@ -27,7 +27,10 @@ test('usda_nass is retired due to external WAF 403 while usda WASDE remains acti
       return new Response('', { status: 404 });
     },
   });
-  assert.equal(seen.some((u) => u.includes('nass.usda.gov')), false);
+  assert.equal(seen.some((u) => {
+    const h = new URL(u).hostname.toLowerCase();
+    return h === 'nass.usda.gov' || h.endsWith('.nass.usda.gov');
+  }), false);
   assert.equal(Object.hasOwn(report.sources, 'usda_nass'), false);
   assert.equal(Object.hasOwn(report.sources, 'usda'), true);
   core.close();

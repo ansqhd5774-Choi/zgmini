@@ -12,7 +12,7 @@ const names={macro:'거시경제',macroCredit:'거시 신용',credit:'채권·�
 const read=(file,fallback)=>{try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}};
 export const COLLECTION_RECOVERY_POLICY=Object.freeze({intervalMs:5*60000,maxFailures:3,maxAgeMs:15*60000,healthyPublicationAgeMs:10*60000});
 export const STALE_404_AUTO_RETIRE_MS=48*60*60*1000;
-export const RETIRED_PROVIDER_HOSTS=new Set(['data.alpaca.markets','www.nass.usda.gov','data.nass.usda.gov']);
+export const RETIRED_PROVIDER_HOSTS=new Set(['www.nass.usda.gov','data.nass.usda.gov']);
 const OPTIONAL_EVIDENCE_TAIL_BYTES=8*1024*1024;
 const OPTIONAL_EVIDENCE_MAX_LINES=16_000;
 // Read only the existing sanitized collection-event ledger. This is called
