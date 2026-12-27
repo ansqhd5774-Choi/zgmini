@@ -1,0 +1,171 @@
+engine_version: v4.0.0
+scope: general_corporate_only
+excluded_profiles:
+  - financial_bank_insurance
+  - reit
+  - spac
+  - adr_non_us_gaap
+  - pre_revenue
+
+normalization:
+  method: mid_rank_percentile
+  winsorize_pct: [1, 99]
+  peer_group_primary: sic_2digit_sector
+  peer_group_min_size: 30
+  peer_group_fallback: general_corporate
+  missing_policy: valid_weight_renormalization
+  partial_threshold_coverage_weight: 70
+  persist_both: [raw_score_0_100, rank_pct_0_100]
+
+effective_tax_rate:
+  min: 0.0
+  max: 0.35
+  on_operating_loss: 0.0
+
+axes:
+  G: { name: 성장성, weight: 20 }
+  P: { name: 수익성, weight: 15 }
+  C: { name: 자본효율, weight: 15 }
+  Q: { name: 이익의질, weight: 15 }
+  S: { name: 재무안정성, weight: 15 }
+  V: { name: 밸류에이션, weight: 12 }
+  R: { name: 리스크모멘텀, weight: 8 }
+
+metrics:
+  - id: G01
+    axis: G
+    name: 매출 성장률 (YoY)
+    weight: 8
+    direction: higher_is_better
+    source: sec_xbrl
+  - id: G02
+    axis: G
+    name: 영업이익 성장률 (YoY)
+    weight: 6
+    direction: higher_is_better
+    source: sec_xbrl
+    guard: skip_if_prior_non_positive
+  - id: G03
+    axis: G
+    name: FCF 성장률 (YoY)
+    weight: 6
+    direction: higher_is_better
+    source: sec_xbrl
+    guard: skip_if_prior_non_positive
+
+  - id: P01
+    axis: P
+    name: 매출총이익률
+    weight: 7
+    direction: higher_is_better
+    source: sec_xbrl
+  - id: P02
+    axis: P
+    name: 영업이익률
+    weight: 8
+    direction: higher_is_better
+    source: sec_xbrl
+
+  - id: C01
+    axis: C
+    name: ROIC
+    weight: 15
+    direction: higher_is_better
+    source: sec_xbrl
+
+  - id: Q01
+    axis: Q
+    name: FCF 전환율 (FCF / 매출)
+    weight: 9
+    direction: higher_is_better
+    source: sec_xbrl
+  - id: Q03
+    axis: Q
+    name: 발생액 비율 ((NI - OCF) / 평균총자산)
+    weight: 6
+    direction: lower_is_better
+    source: sec_xbrl
+
+  - id: S01
+    axis: S
+    name: 이자보상배율 (EBIT / 이자비용)
+    weight: 6
+    direction: higher_is_better
+    source: sec_xbrl
+  - id: S02
+    axis: S
+    name: 순차입금 / EBITDA
+    weight: 5
+    direction: lower_is_better
+    source: sec_xbrl
+  - id: S03
+    axis: S
+    name: 유동비율
+    weight: 4
+    direction: higher_is_better
+    source: sec_xbrl
+
+  - id: V01
+    axis: V
+    name: EV / EBITDA
+    weight: 5
+    direction: lower_is_better
+    source: sec_xbrl_and_private_market
+    substitute_when_non_positive: V04
+  - id: V04
+    axis: V
+    name: EV / Sales (대체)
+    weight: 0
+    substitute_for: V01
+    direction: lower_is_better
+    source: sec_xbrl_and_private_market
+  - id: V02
+    axis: V
+    name: FCF Yield (FCF / EV)
+    weight: 4
+    direction: higher_is_better
+    source: sec_xbrl_and_private_market
+  - id: V03
+    axis: V
+    name: P / E (TTM)
+    weight: 3
+    direction: lower_is_better
+    source: sec_xbrl_and_private_market
+    guard: skip_if_denominator_non_positive
+
+  - id: R01
+    axis: R
+    name: 1년 변동성
+    weight: 3
+    direction: lower_is_better
+    source: private_market_derived
+  - id: R02
+    axis: R
+    name: 1년 최대낙폭 (MDD)
+    weight: 3
+    direction: lower_is_better
+    source: private_market_derived
+  - id: R03
+    axis: R
+    name: 상대강도 (6M-1M)
+    weight: 2
+    direction: higher_is_better
+    source: private_market_derived
+
+survival_filter:
+  dedicated_metrics:
+    - id: S04
+      name: Cash Runway (Months)
+      source: sec_xbrl
+  caps:
+    Normal: 100
+    Caution: 65
+    Danger: 45
+    Severe: 25
+    Excluded: null
+
+guards:
+  forbid_alpaca_issue: 5197
+  forbid_raw_marketparquet_public_exposure: true
+  require_pit_acceptance_timestamp: true
+  decouple_ai_qualitative_from_score: true
