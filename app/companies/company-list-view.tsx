@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useState,useSyncExternalStore} from 'react';
 import Link from 'next/link';
 import {companyDetailHref} from '../../lib/company-detail-route.mjs';
 import {CompanyCard} from './company-directory';
@@ -28,7 +28,26 @@ export function classifyScoreTier(score:number|null):Exclude<TierKey,'all'>{
 }
 
 const WATCH_KEY='zgmini_company_watchlist_v1';
+const WATCH_EVENT='zgmini_company_watchlist_change';
 const PAGE_SIZE=25;
+const EMPTY_WATCH='[]';
+
+function subscribeWatch(cb:()=>void){
+ if(typeof window==='undefined')return()=>{};
+ const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===WATCH_KEY)cb();};
+ window.addEventListener('storage',onStorage);
+ window.addEventListener(WATCH_EVENT,cb);
+ return()=>{
+  window.removeEventListener('storage',onStorage);
+  window.removeEventListener(WATCH_EVENT,cb);
+ };
+}
+
+function readWatchSnapshot():string{
+ try{return window.localStorage.getItem(WATCH_KEY)||EMPTY_WATCH;}catch{return EMPTY_WATCH;}
+}
+
+function serverWatchSnapshot():string{return EMPTY_WATCH;}
 
 type MarketContext={
  overall:number|null;
@@ -66,15 +85,14 @@ export default function CompanyListView({entries}:{entries:readonly CompanyEntry
  const [sortBy,setSortBy]=useState<'score'|'ticker'|'target'>('score');
  const [viewMode,setViewMode]=useState<'list'|'card'>('list');
  const [page,setPage]=useState(1);
- const [watchIds,setWatchIds]=useState<string[]>([]);
  const [market,setMarket]=useState<MarketContext>({overall:null,rotation:null,lowest:[]});
-
- useEffect(()=>{
+ const watchRaw=useSyncExternalStore(subscribeWatch,readWatchSnapshot,serverWatchSnapshot);
+ const watchIds=useMemo<string[]>(()=>{
   try{
-   const saved=JSON.parse(window.localStorage.getItem(WATCH_KEY)||'[]');
-   if(Array.isArray(saved))setWatchIds(saved.filter((x):x is string=>typeof x==='string'));
-  }catch{}
- },[]);
+   const saved=JSON.parse(watchRaw);
+   return Array.isArray(saved)?saved.filter((x):x is string=>typeof x==='string'):[];
+  }catch{return [];}
+ },[watchRaw]);
 
  useEffect(()=>{
   let active=true;
@@ -98,11 +116,11 @@ export default function CompanyListView({entries}:{entries:readonly CompanyEntry
 
  const watchSet=useMemo(()=>new Set(watchIds),[watchIds]);
  const toggleWatch=(id:string)=>{
-  setWatchIds(prev=>{
-   const next=prev.includes(id)?prev.filter(x=>x!==id):[...prev,id];
-   try{window.localStorage.setItem(WATCH_KEY,JSON.stringify(next));}catch{}
-   return next;
-  });
+  const next=watchIds.includes(id)?watchIds.filter(x=>x!==id):[...watchIds,id];
+  try{
+   window.localStorage.setItem(WATCH_KEY,JSON.stringify(next));
+   window.dispatchEvent(new Event(WATCH_EVENT));
+  }catch{}
  };
 
  const sectors=useMemo(()=>[...new Set(entries.flatMap(e=>e.sectorCode?[e.sectorCode]:[]))].sort(),[entries]);
