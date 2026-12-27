@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {inventoryGuidanceAttachmentsR3,buildAttachmentGuidancePipelineR3} from "../lib/market-score/earnings-e1-r5-guidance-attachments-r3.mjs";
+const text="Guidance FY2026 GAAP EPS (USD/SHARE): 2";
+const entry=(name,body=text)=>{const bytes=Buffer.from(body);return {name,bytes,sha256:createHash("sha256").update(bytes).digest("hex")};};
+const filing={cik:"0000000001",accession:"0000000001-26-000001",form:"8-K",acceptedAt:"2026-01-01T00:00:00Z"};
+const input=entries=>({filing,entries,inventoryComplete:true});
+const reviewer=(_bytes,meta)=>({text,sourceHash:meta.sha256,complete:true});
+test("all four routes preserve original bytes and text digest",()=>{const entries=[entry("a.txt"),entry("b.html","<p>sample</p>"),entry("c.pdf","%PDF-synthetic"),entry("d.png","synthetic image")];const r=inventoryGuidanceAttachmentsR3({...input(entries),reviewers:{HTML:reviewer,PDF:reviewer,IMAGE:reviewer}});assert.equal(r.complete,true);assert.equal(r.inventory.length,4);assert.equal(r.documents.length,4);assert.equal(r.originals.length,4);assert.deepEqual(r.originals.map(x=>x.sha256),entries.map(x=>x.sha256));assert.equal(r.documents[2].originalSourceHash,entries[2].sha256);});
+test("missing and tampered originals retained as unresolved",()=>{const r=inventoryGuidanceAttachmentsR3(input([{name:"a.txt"}, {...entry("b.txt"),sha256:"a".repeat(64)}]));assert.equal(r.complete,false);assert.deepEqual(r.unresolved.map(x=>x.reason),["ORIGINAL_MISSING","ORIGINAL_HASH_MISMATCH"]);assert.equal(r.originals.length,1);assert.equal(r.documents.length,0);});
+test("review required, unverified, unsupported, duplicate",()=>{const r=inventoryGuidanceAttachmentsR3({...input([entry("a.pdf"),entry("b.png"),entry("c.xml"),entry("a.pdf")]),reviewers:{IMAGE:()=>({text,complete:true,sourceHash:"bad"})}});assert.deepEqual(r.unresolved.map(x=>x.reason),["REVIEW_REQUIRED","REVIEW_UNVERIFIED","UNSUPPORTED_ATTACHMENT","DUPLICATE_INVENTORY_ENTRY"]);});
+test("incomplete inventory blocks comparison across issuer",()=>{const r=buildAttachmentGuidancePipelineR3([input([entry("a.txt")]),{...input([entry("b.txt")]),inventoryComplete:false}],"2026-01-20T00:00:00Z");assert.deepEqual(r.blockedIssuers,[filing.cik]);assert.equal(r.pipeline.records.length,0);assert.equal(r.inventories.length,2);});
+test("invalid UTF8 and empty text fail closed",()=>{const bytes=Buffer.from([255]);const r=inventoryGuidanceAttachmentsR3(input([{name:"a.txt",bytes,sha256:createHash("sha256").update(bytes).digest("hex")},entry("b.txt"," ")]));assert.deepEqual(r.unresolved.map(x=>x.reason),["REVIEW_FAILED","EMPTY_REVIEW"]);});
