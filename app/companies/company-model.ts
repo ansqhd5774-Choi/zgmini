@@ -4,6 +4,7 @@ export type CompanyEntry = Readonly<{
  ticker: string;
  cik?: string;
  exchange?: 'NYSE'|'NASDAQ'|'NYSE AMERICAN';
+ sectorCode?: string;
  logoPath: string | null;
  score: number | null;
 }>;
