@@ -58,3 +58,15 @@ test('sector sample is deterministic, balanced and excludes ambiguous issuers',(
  assert.deepEqual(sample,pick([...securities].reverse()));
  assert.ok(sample.every(s=>s.cik!==ambiguous.cik&&s.sector));
 });
+
+import {cashAxisDiagnostic} from '../scripts/research/company-analysis-v4-readonly.mjs';
+test('cash diagnostic distinguishes missing, zero and nonpositive inputs without leaking into public snapshot',()=>{
+ const row={cik,axes:{C:null},status:'PARTIAL',risk:{grade:'Normal'}};
+ const f={sector:'35',profile:'GENERAL',operating_income:0,income_tax:0,pretax_income:0,avg_invested_capital:-1,total_debt:null,stockholders_equity:10,cash:0};
+ const d=cashAxisDiagnostic(row,f);
+ assert.equal(d.cashAxisMissing,true);assert.deepEqual(d.missingInputs,['total_debt']);assert.equal(d.nonpositiveCapital,true);assert.equal(d.sector,'35');
+ const ready=cashAxisDiagnostic({...row,axes:{C:0}},{...f,total_debt:0,avg_invested_capital:10});
+ assert.equal(ready.cashAxisMissing,false);assert.deepEqual(ready.missingInputs,[]);assert.equal(ready.nonpositiveCapital,false);
+ const out=publicSnapshot({...row,diagnostics:d},{cik,as_of_date:'2026-12-27'},{...f,diagnostics:d});
+ assert.equal(Object.hasOwn(out,'diagnostics'),false);assert.equal(Object.hasOwn(JSON.parse(out.sec_public_facts_json),'diagnostics'),false);
+});
