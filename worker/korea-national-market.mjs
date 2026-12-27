@@ -22,10 +22,11 @@ export function buildNationalMarket(markets,observations){
   const weights=ready?Object.fromEntries(NATIONAL_MARKETS.map(m=>[m,caps[m]/total])):null;
   const components=ready?NATIONAL_MARKETS.map(m=>({id:m,score:points[m].get(date).composite,weight:weights[m],weightedContribution:points[m].get(date).composite*weights[m]})):[];
   const composite=ready?components.reduce((s,c)=>s+c.weightedContribution,0):null;
-  return {date,status:ready?'READY':'WARMUP',composite,weightDate,weights,components};
+  const failureCode=ready?null:!weightDate?'NATIONAL_WEIGHT_DATE_MISSING':!validNationalCaps(caps)?'NATIONAL_CAPITALIZATION_REQUIRED':'NATIONAL_MARKET_SCORES_REQUIRED';
+  return {date,status:ready?'READY':'WARMUP',composite,weightDate,weights,components,failureCode};
  });
  const latest=history.at(-1),previous=history.slice(0,-1).findLast(p=>p.status==='READY'),ready=latest?.status==='READY'&&history.filter(p=>p.status==='READY').length>=250;
- return {id:'ZGMINI_KR_FG_NATIONAL_CAP_R1',methodologyVersion:NATIONAL_VERSION,nationalProfile:NATIONAL_PROFILE,market:'KOREA',status:ready?'READY':'WARMUP',score:ready?latest.composite:null,observationDate:ready?latest.date:null,previousObservationDate:ready?previous?.date??null:null,changePoints:ready&&previous?latest.composite-previous.composite:null,weights:latest?.weights??null,components:latest?.components??[],weightDate:latest?.weightDate??null,history,historyMode:'RECONSTRUCTED_CURRENT_VINTAGE',pointInTimeVerified:false,researchOnly:!ready,productionEligible:ready};
+ return {id:'ZGMINI_KR_FG_NATIONAL_CAP_R1',methodologyVersion:NATIONAL_VERSION,nationalProfile:NATIONAL_PROFILE,market:'KOREA',status:ready?'READY':'WARMUP',failureCode:ready?null:latest?.failureCode??'NATIONAL_HISTORY_WARMUP',score:ready?latest.composite:null,observationDate:ready?latest.date:null,previousObservationDate:ready?previous?.date??null:null,changePoints:ready&&previous?latest.composite-previous.composite:null,weights:latest?.weights??null,components:latest?.components??[],weightDate:latest?.weightDate??null,history,historyMode:'RECONSTRUCTED_CURRENT_VINTAGE',pointInTimeVerified:false,researchOnly:!ready,productionEligible:ready};
 }
 export function isNationalMarketUpgrade(prior,next){
  if(!prior||prior.methodologyVersion!=='kr-fg-kofia-r7-1.0.0'||next?.methodologyVersion!==NATIONAL_VERSION||next.nationalProfile!==NATIONAL_PROFILE||next.status!=='READY'||!valid(next.score))return false;

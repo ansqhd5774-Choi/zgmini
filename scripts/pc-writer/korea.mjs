@@ -55,7 +55,7 @@ export async function calculateKoreaFsc(store,{fourMarketInputs=false,readInputs
  const result=fourMarketInputs?calculateFourMarketResults(ordered,warmup):{...markets.KOSPI,markets};
  result.marketDisplay=buildMarketDisplayProjection(result);
  result.publicProjection=buildFscProjection(result,new Date().toISOString());
- if(result.status!=='READY'||result.observationDate!==await store.getLatestCompleteDate()||!Number.isFinite(result.score))throw Error('KOREA_SCORE_NOT_READY');
+ if(result.status!=='READY'||result.observationDate!==await store.getLatestCompleteDate()||!Number.isFinite(result.score))throw Error(result.failureCode??'KOREA_SCORE_NOT_READY');
  const after=await store.getBackfillProgress();
  if(before.successfulTradingDates!==after.successfulTradingDates||before.latestProcessedDate!==after.latestProcessedDate||before.oldestProcessedDate!==after.oldestProcessedDate)throw Error('KOREA_SOURCE_CHANGED');
  return result;
