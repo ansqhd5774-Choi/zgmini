@@ -1,0 +1,2269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZGMINI — 기업 분석 상세 터미널</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <style>
+    :root {
+      --bg-base: #03121d;
+      --bg-panel: #081d2c;
+      --bg-sub: #041522;
+      --bg-hover: #0d273a;
+      --border: #1d3b51;
+      --border-soft: #132a3b;
+
+      --text-primary: #eaf5fa;
+      --text-secondary: #a5b6c5;
+      --text-muted: #6e8699;
+
+      --up: #22c55e;
+      --up-bg: rgba(34, 197, 94, 0.13);
+      --up-bd: rgba(34, 197, 94, 0.35);
+
+      --base: #38bdf8;
+      --base-bg: rgba(56, 189, 248, 0.13);
+      --base-bd: rgba(56, 189, 248, 0.36);
+
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.13);
+      --warn-bd: rgba(245, 158, 11, 0.38);
+
+      --down: #ef4444;
+      --down-bg: rgba(239, 68, 68, 0.13);
+      --down-bd: rgba(239, 68, 68, 0.38);
+
+      --radius: 7px;
+      --radius-sm: 5px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background: #020a10;
+      color: var(--text-primary);
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.015em;
+    }
+
+    .c-up { color: #4ade80; }
+    .c-down { color: #f87171; }
+    .c-base { color: var(--base); }
+    .c-warn { color: #fbbf24; }
+    .c-muted { color: var(--text-muted); }
+
+    /* ===== 상단 프로토타입 테스트 컨트롤 바 ===== */
+    .proto-bar {
+      position: sticky;
+      top: 0;
+      z-index: 120;
+      background: rgba(3, 18, 29, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .proto-tag {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--base);
+      background: var(--base-bg);
+      border: 1px solid var(--base-bd);
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+
+    .proto-btn {
+      background: var(--bg-panel);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .proto-btn:hover {
+      border-color: var(--base);
+      color: var(--text-primary);
+    }
+
+    .proto-btn.active {
+      background: var(--base-bg);
+      border-color: var(--base);
+      color: var(--text-primary);
+    }
+
+    .vp-toggle {
+      display: inline-flex;
+      background: var(--bg-sub);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .vp-btn {
+      background: transparent;
+      color: var(--text-secondary);
+      border: none;
+      border-radius: 4px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .vp-btn.active {
+      background: var(--base);
+      color: #03121d;
+    }
+
+    /* ===== 스테이지 & 앱 셸 ===== */
+    .stage {
+      padding: 10px 10px 32px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 1280px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      transition: max-width 0.2s ease;
+    }
+
+    .app-shell.viewport-mobile {
+      max-width: 390px;
+      border-radius: 18px;
+      border-width: 2px;
+    }
+
+    /* 초고밀도 페이지 바디 */
+    .page-body {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* ===== 공통 패널 ===== */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 6px 10px;
+      min-height: 32px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-sub);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .chip.up { background: var(--up-bg); border-color: var(--up-bd); color: #4ade80; }
+    .chip.base { background: var(--base-bg); border-color: var(--base-bd); color: var(--base); }
+    .chip.warn { background: var(--warn-bg); border-color: var(--warn-bd); color: #fbbf24; }
+    .chip.down { background: var(--down-bg); border-color: var(--down-bd); color: #f87171; }
+
+    /* ===== 1. 컴팩트 상단 헤더 바 ===== */
+    .top-header {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .back-btn {
+      background: var(--bg-sub);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .back-btn:hover {
+      border-color: var(--base);
+      color: var(--text-primary);
+    }
+
+    .h-div {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+    }
+
+    .comp-id {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .ticker-main {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .comp-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      gap: 6px;
+    }
+
+    .kpi-tile {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-soft);
+      border-radius: 5px;
+      padding: 4px 9px;
+      display: flex;
+      flex-direction: column;
+      min-width: 84px;
+    }
+
+    .kpi-k {
+      font-size: 9.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .kpi-v {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    /* ===== 2. 공시 사실 알림 바 (AERO 전용) ===== */
+    .fact-alert-bar {
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid var(--down-bd);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .fact-alert-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #f87171;
+      margin-right: 2px;
+      white-space: nowrap;
+    }
+
+    /* ===== 3. 가격 비교 바 (50:50, 컴팩트 ~96px) ===== */
+    .price-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .quote-body {
+      padding: 4px 8px;
+      height: 96px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .target-body {
+      padding: 8px 10px;
+      min-height: 96px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .target-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .target-price {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.05;
+      color: var(--text-primary);
+    }
+
+    .target-meta-inline {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .gauge-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .gauge-track {
+      position: relative;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-sub);
+      border: 1px solid var(--border);
+    }
+
+    .gauge-fill {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.28), rgba(56, 189, 248, 0.78), rgba(34, 197, 94, 0.55));
+    }
+
+    .gauge-dot {
+      position: absolute;
+      top: 50%;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #eaf5fa;
+      border: 2.5px solid var(--base);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    .gauge-ticks {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    .gauge-ticks span:nth-child(2) { text-align: center; color: var(--text-primary); }
+    .gauge-ticks span:nth-child(3) { text-align: right; }
+
+    /* ===== 4. 풀와이드 주가 차트 ===== */
+    .chart-body {
+      height: 360px;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+    }
+
+    .tradingview-widget-container {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tradingview-widget-container__widget {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+    }
+
+    .tradingview-widget-copyright {
+      padding: 3px 8px;
+      font-size: 9.5px;
+      color: var(--text-muted);
+      background: var(--bg-sub);
+      border-top: 1px solid var(--border-soft);
+      text-align: right;
+    }
+
+    .tradingview-widget-copyright a {
+      color: var(--base);
+      text-decoration: none;
+    }
+
+    /* ===== 하단 4개 서브 탭 바 ===== */
+    .tabs-bar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 4px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 6px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .tab-btn.active {
+      background: var(--base-bg);
+      border-color: var(--base-bd);
+      color: var(--base);
+    }
+
+    .tab-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* ===== 탭 1: 종합 요약 ===== */
+    .summary-top-grid {
+      padding: 10px;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+    }
+
+    .radar-box {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .radar-svg {
+      width: 100%;
+      max-width: 244px;
+      height: auto;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .l-line {
+      width: 14px;
+      height: 2px;
+      display: inline-block;
+    }
+
+    .l-line.dash {
+      height: 0;
+      border-top: 2px dashed #6e8699;
+    }
+
+    .l-sq {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .axis-table {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .axis-head-row {
+      display: grid;
+      grid-template-columns: 82px minmax(0, 1fr) 44px 56px 56px;
+      gap: 8px;
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 700;
+      padding-bottom: 3px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .axis-head-row span:nth-child(n+3) { text-align: right; }
+
+    .axis-row {
+      display: grid;
+      grid-template-columns: 82px minmax(0, 1fr) 44px 56px 56px;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .axis-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .axis-track {
+      position: relative;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--bg-sub);
+      border: 1px solid var(--border-soft);
+    }
+
+    .axis-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .axis-avg-mark {
+      position: absolute;
+      top: -3px;
+      bottom: -3px;
+      width: 2px;
+      background: #eaf5fa;
+      opacity: 0.85;
+      border-radius: 1px;
+    }
+
+    .axis-num {
+      text-align: right;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .axis-sub-num {
+      text-align: right;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* 종합 점수 8분기 추이 + 4칸 핵심 공시 요약 */
+    .trend-wrap {
+      position: relative;
+      padding: 8px 10px;
+    }
+
+    .mini-svg {
+      width: 100%;
+      height: 120px;
+      display: block;
+      overflow: visible;
+    }
+
+    .strip-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-top: 1px solid var(--border-soft);
+      background: var(--bg-sub);
+    }
+
+    .strip-cell {
+      padding: 8px 10px;
+      border-right: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .strip-cell:last-child { border-right: none; }
+
+    .strip-k {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .strip-v {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-primary);
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .strip-d {
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    /* ===== 탭 2: 실적·수익성 ===== */
+    .seg-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--bg-sub);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      background: transparent;
+      border: none;
+      border-radius: 4px;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--base-bg);
+      color: var(--base);
+    }
+
+    .chart-wrap-rel {
+      position: relative;
+      padding: 8px 10px;
+    }
+
+    .main-svg {
+      width: 100%;
+      height: 210px;
+      display: block;
+      overflow: visible;
+    }
+
+    .svg-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(4, 21, 34, 0.97);
+      border: 1px solid var(--base);
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-size: 11px;
+      color: var(--text-primary);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      min-width: 138px;
+      z-index: 30;
+      display: none;
+    }
+
+    .tt-h {
+      font-weight: 700;
+      color: var(--base);
+      border-bottom: 1px solid var(--border-soft);
+      padding-bottom: 2px;
+      margin-bottom: 3px;
+    }
+
+    .tt-r {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .cost-grid {
+      padding: 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+      gap: 10px;
+    }
+
+    .sub-box {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sub-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .stack-bar {
+      height: 16px;
+      border-radius: 4px;
+      overflow: hidden;
+      display: flex;
+      background: #0c2233;
+    }
+
+    .stack-seg {
+      height: 100%;
+    }
+
+    .cost-legend {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 10px;
+      font-size: 11px;
+    }
+
+    .cl-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-secondary);
+    }
+
+    .rnd-bars {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      align-items: end;
+      height: 76px;
+      padding-top: 8px;
+    }
+
+    .rnd-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      height: 100%;
+      justify-content: flex-end;
+    }
+
+    .rnd-bar-bg {
+      width: 100%;
+      max-width: 34px;
+      height: 44px;
+      background: #0c2233;
+      border-radius: 3px;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+
+    .rnd-bar-fill {
+      width: 100%;
+      background: var(--base);
+      border-radius: 3px 3px 0 0;
+    }
+
+    .rnd-val { font-size: 10.5px; font-weight: 700; color: var(--text-primary); }
+    .rnd-yr { font-size: 10px; color: var(--text-muted); }
+
+    /* ===== 탭 3: 현금·자본배분 ===== */
+    .alloc-grid {
+      padding: 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+      gap: 10px;
+    }
+
+    .alloc-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .alloc-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+
+    .sbc-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .sbc-tile {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-soft);
+      border-radius: 5px;
+      padding: 7px 9px;
+    }
+
+    .spark-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    /* ===== 탭 4: 재무·공시 ===== */
+    .health-grid {
+      padding: 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+      gap: 10px;
+    }
+
+    .cd-row {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr) 54px;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .cd-track {
+      height: 7px;
+      border-radius: 3px;
+      background: #0c2233;
+      overflow: hidden;
+    }
+
+    .cd-fill { height: 100%; border-radius: 3px; }
+
+    .net-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+    }
+
+    /* 핵심 재무 비율 2열 8칸 (데스크톱·모바일 모두 2열 유지) */
+    .ratio-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .ratio-cell {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-soft);
+      border-radius: 5px;
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .ratio-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ratio-name {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .ratio-med {
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .ratio-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .ratio-val {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .ratio-yoy {
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    /* 공시 테이블 & Form 4 */
+    .filings-insider-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+      gap: 8px;
+    }
+
+    .f-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+
+    .f-table th {
+      text-align: left;
+      padding: 6px 10px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--bg-sub);
+      border-bottom: 1px solid var(--border-soft);
+      white-space: nowrap;
+    }
+
+    .f-table td {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border-soft);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .f-table tr:last-child td { border-bottom: none; }
+    .f-table a { color: var(--base); text-decoration: none; font-weight: 600; }
+    .f-table a:hover { text-decoration: underline; }
+
+    .insider-body {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .insider-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .insider-box {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-soft);
+      border-radius: 5px;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    /* ===== 하단 푸터 (1줄) ===== */
+    .app-footer {
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      padding: 8px 12px;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* ===== 모바일(390px) 초고밀도 대응 (.viewport-mobile) ===== */
+    .app-shell.viewport-mobile .page-body {
+      padding: 6px;
+      gap: 6px;
+    }
+
+    .app-shell.viewport-mobile .top-header {
+      padding: 7px 8px;
+      gap: 6px;
+    }
+
+    .app-shell.viewport-mobile .h-div { display: none; }
+    .app-shell.viewport-mobile .ticker-main { font-size: 15px; }
+    .app-shell.viewport-mobile .comp-name { font-size: 11px; }
+
+    /* 상단 KPI 4열 1줄 압축 */
+    .app-shell.viewport-mobile .kpi-row {
+      width: 100%;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .app-shell.viewport-mobile .kpi-tile {
+      min-width: 0;
+      padding: 4px 4px;
+      text-align: center;
+    }
+
+    .app-shell.viewport-mobile .kpi-k { font-size: 8.5px; }
+    .app-shell.viewport-mobile .kpi-v { font-size: 11px; }
+
+    .app-shell.viewport-mobile .price-grid {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .app-shell.viewport-mobile .chart-body {
+      height: 280px;
+    }
+
+    .app-shell.viewport-mobile .tab-btn {
+      font-size: 11px;
+      padding: 6px 2px;
+    }
+
+    .app-shell.viewport-mobile .summary-top-grid {
+      grid-template-columns: 1fr;
+      padding: 8px;
+      gap: 8px;
+    }
+
+    .app-shell.viewport-mobile .axis-head-row,
+    .app-shell.viewport-mobile .axis-row {
+      grid-template-columns: 64px minmax(0, 1fr) 36px 46px 46px;
+      gap: 4px;
+    }
+
+    .app-shell.viewport-mobile .axis-name { font-size: 10.5px; }
+    .app-shell.viewport-mobile .axis-num,
+    .app-shell.viewport-mobile .axis-sub-num { font-size: 10px; }
+
+    .app-shell.viewport-mobile .strip-4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .app-shell.viewport-mobile .strip-cell {
+      border-bottom: 1px solid var(--border-soft);
+      padding: 7px 8px;
+    }
+
+    .app-shell.viewport-mobile .main-svg { height: 185px; }
+    .app-shell.viewport-mobile .cost-grid,
+    .app-shell.viewport-mobile .alloc-grid,
+    .app-shell.viewport-mobile .health-grid,
+    .app-shell.viewport-mobile .filings-insider-grid {
+      grid-template-columns: 1fr;
+      padding: 8px;
+      gap: 8px;
+    }
+
+    /* 핵심 재무 비율 2열 유지 */
+    .app-shell.viewport-mobile .ratio-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .app-shell.viewport-mobile .ratio-cell { padding: 6px 6px; }
+    .app-shell.viewport-mobile .ratio-name { font-size: 9.5px; }
+    .app-shell.viewport-mobile .ratio-med { font-size: 9px; }
+    .app-shell.viewport-mobile .ratio-val { font-size: 12.5px; }
+    .app-shell.viewport-mobile .ratio-yoy { font-size: 9.5px; }
+
+    .app-shell.viewport-mobile .f-table th,
+    .app-shell.viewport-mobile .f-table td {
+      padding: 5px 6px;
+      font-size: 10.5px;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- 상단 프로토타입 테스트 컨트롤 바 -->
+  <div class="proto-bar">
+    <div class="proto-group">
+      <span class="proto-tag">ZGMINI</span>
+      <button class="proto-btn active" id="btnNVTX" onclick="selectCompany('NVTX')">NVTX (특이사항 없음)</button>
+      <button class="proto-btn" id="btnAERO" onclick="selectCompany('AERO')">AERO (특이사항 3건)</button>
+    </div>
+    <div class="vp-toggle">
+      <button class="vp-btn active" id="vpDesktop" onclick="setViewport('desktop')">데스크톱 (1280px)</button>
+      <button class="vp-btn" id="vpMobile" onclick="setViewport('mobile')">모바일 (390px)</button>
+    </div>
+  </div>
+
+  <!-- 메인 스테이지 -->
+  <div class="stage">
+    <div class="app-shell" id="appShell">
+      <main class="page-body">
+
+        <!-- 1. 컴팩트 상단 헤더 바 -->
+        <section class="top-header" id="topHeader"></section>
+
+        <!-- 2. 공시 사실 알림 바 (AERO 전용) -->
+        <section class="fact-alert-bar hidden" id="factAlertBar"></section>
+
+        <!-- 3. 가격 비교 바 (50:50) -->
+        <section class="price-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title-group">
+                <span class="panel-title">현재가</span>
+                <span class="chip num" id="quoteSymChip">NASDAQ:NVDA</span>
+              </div>
+            </div>
+            <div class="quote-body" id="tvQuoteHost"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title-group">
+                <span class="panel-title">ZGMINI 목표가</span>
+              </div>
+              <span class="target-meta-inline num" id="targetDateHead">공시 기준 2026-11-14</span>
+            </div>
+            <div class="target-body" id="targetBody"></div>
+          </div>
+        </section>
+
+        <!-- 4. 풀와이드 주가 차트 -->
+        <section class="panel">
+          <div class="panel-head">
+            <div class="panel-title-group">
+              <span class="panel-title">주가 차트</span>
+              <span class="chip num" id="chartSymChip">NASDAQ:NVDA</span>
+            </div>
+          </div>
+          <div class="chart-body" id="tvChartHost"></div>
+        </section>
+
+        <!-- 5. 4개 서브 탭 바 -->
+        <nav class="tabs-bar" role="tablist">
+          <button class="tab-btn active" id="tabBtn-summary" onclick="setTab('summary')">종합 요약</button>
+          <button class="tab-btn" id="tabBtn-perf" onclick="setTab('perf')">실적·수익성</button>
+          <button class="tab-btn" id="tabBtn-cash" onclick="setTab('cash')">현금·자본배분</button>
+          <button class="tab-btn" id="tabBtn-health" onclick="setTab('health')">재무·공시</button>
+        </nav>
+
+        <!-- ■ 탭 1: 종합 요약 -->
+        <section class="tab-pane" id="tab-summary">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">7개 영역 정량 점수</span>
+              <div class="legend-row">
+                <span class="legend-item"><span class="l-line" style="background:#38bdf8;"></span>종목</span>
+                <span class="legend-item"><span class="l-line dash"></span>업종 평균</span>
+              </div>
+            </div>
+            <div class="summary-top-grid">
+              <div class="radar-box">
+                <svg class="radar-svg" id="radarSvg" viewBox="0 0 280 250"></svg>
+              </div>
+              <div class="axis-table" id="axisTable"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">종합 점수 분기별 추이 (8Q)</span>
+              <span class="chip num" id="scoreTrendDelta">QoQ +1.8</span>
+            </div>
+            <div class="trend-wrap" id="scoreTrendWrap">
+              <svg class="mini-svg" id="scoreTrendSvg" viewBox="0 0 880 120" preserveAspectRatio="none"></svg>
+              <div class="svg-tooltip" id="scoreTooltip"></div>
+            </div>
+            <div class="strip-4" id="summaryStrip4"></div>
+          </div>
+        </section>
+
+        <!-- ■ 탭 2: 실적·수익성 -->
+        <section class="tab-pane hidden" id="tab-perf">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">실적 추이</span>
+              <div class="seg-controls">
+                <div class="seg-group">
+                  <button class="seg-btn active" id="perQ" onclick="setPeriod('Q')">분기별 8Q</button>
+                  <button class="seg-btn" id="perY" onclick="setPeriod('Y')">연간 4Y</button>
+                </div>
+                <div class="seg-group">
+                  <button class="seg-btn active" id="metRev" onclick="setMetric('rev')">매출·영업이익</button>
+                  <button class="seg-btn" id="metMar" onclick="setMetric('mar')">3대 이익률 추이</button>
+                </div>
+              </div>
+            </div>
+            <div class="chart-wrap-rel" id="perfWrap">
+              <div class="legend-row" id="perfLegend" style="margin-bottom:6px;"></div>
+              <svg class="main-svg" id="perfSvg" viewBox="0 0 880 210" preserveAspectRatio="none"></svg>
+              <div class="svg-tooltip" id="perfTooltip"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">매출 대비 비용 구성비 &amp; R&amp;D 추이</span>
+              <span class="chip num" id="costBasisChip">TTM 기준</span>
+            </div>
+            <div class="cost-grid" id="costGrid"></div>
+          </div>
+        </section>
+
+        <!-- ■ 탭 3: 현금·자본배분 -->
+        <section class="tab-pane hidden" id="tab-cash">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">순이익 · 영업현금흐름(OCF) · 잉여현금흐름(FCF) 비교 (4Y)</span>
+              <div class="legend-row">
+                <span class="legend-item"><span class="l-sq" style="background:#38bdf8;"></span>순이익</span>
+                <span class="legend-item"><span class="l-sq" style="background:#22c55e;"></span>OCF</span>
+                <span class="legend-item"><span class="l-sq" style="background:#f59e0b;"></span>FCF</span>
+              </div>
+            </div>
+            <div class="chart-wrap-rel" id="cashWrap">
+              <svg class="main-svg" id="cashSvg" viewBox="0 0 880 210" preserveAspectRatio="none"></svg>
+              <div class="svg-tooltip" id="cashTooltip"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">자본 배분 (4Y) &amp; 주식보상비용(SBC)·희석주식수</span>
+            </div>
+            <div class="alloc-grid" id="allocGrid"></div>
+          </div>
+        </section>
+
+        <!-- ■ 탭 4: 재무·공시 -->
+        <section class="tab-pane hidden" id="tab-health">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">재무 건전성 &amp; 핵심 재무 비율</span>
+              <span class="chip num" id="healthDateChip">2026-11-14 기준</span>
+            </div>
+            <div class="health-grid">
+              <div class="sub-box" id="structureBox"></div>
+              <div class="sub-box">
+                <div class="sub-head">
+                  <span>핵심 재무 비율</span>
+                  <span style="font-size:10px;color:var(--text-muted);font-weight:500;">전년 대비 · 업종 중앙값 대비</span>
+                </div>
+                <div class="ratio-grid" id="ratioGrid"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="filings-insider-grid">
+            <div class="panel">
+              <div class="panel-head">
+                <span class="panel-title">최근 공시 (10-K / 10-Q / 8-K)</span>
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="f-table">
+                  <thead>
+                    <tr>
+                      <th>접수일</th>
+                      <th>유형</th>
+                      <th>회계기간 / 항목</th>
+                      <th style="text-align:right;">원문</th>
+                    </tr>
+                  </thead>
+                  <tbody id="filingsTbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <span class="panel-title">Form 4 내부자 거래 집계</span>
+                <span class="chip num">최근 90일</span>
+              </div>
+              <div class="insider-body" id="insiderBody"></div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- 하단 푸터 (1줄) -->
+      <footer class="app-footer">
+        © ZGMINI · 시세 및 차트는 TradingView 제공이며, 점수와 목표가는 SEC 공시 기반 정량 산출치로 투자 권유나 매매 신호가 아닙니다.
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    const AXES_LABEL = ["성장성", "수익성", "자본효율", "이익의 질", "재무안정성", "밸류에이션", "리스크·모멘텀"];
+
+    const COMPANIES = {
+      NVTX: {
+        ticker: "NVTX",
+        nameKr: "노바텍스 반도체",
+        nameEn: "Novatex Semiconductor",
+        exchange: "NASDAQ",
+        sector: "정보기술",
+        tvSymbol: "NASDAQ:NVDA",
+        score: 81.4,
+        rank: "상위 8%",
+        checkText: "특이사항 없음",
+        checkClass: "c-up",
+        filingDate: "2026-11-14",
+        factAlerts: [],
+        target: { base: 148.50, low: 124.00, high: 172.00 },
+        axes: [
+          { score: 88.2, avg: 71.8, qoq: 2.4 },
+          { score: 91.5, avg: 68.4, qoq: 1.8 },
+          { score: 86.0, avg: 65.2, qoq: 1.2 },
+          { score: 82.4, avg: 69.0, qoq: 0.6 },
+          { score: 85.1, avg: 70.5, qoq: 1.5 },
+          { score: 70.3, avg: 64.1, qoq: -1.1 },
+          { score: 79.6, avg: 66.8, qoq: 2.1 }
+        ],
+        scoreHistory: [
+          { q: "25Q1", v: 74.2 }, { q: "25Q2", v: 75.8 }, { q: "25Q3", v: 76.5 }, { q: "25Q4", v: 77.9 },
+          { q: "26Q1", v: 78.4 }, { q: "26Q2", v: 79.1 }, { q: "26Q3", v: 79.6 }, { q: "26Q4", v: 81.4 }
+        ],
+        summaryStrip: [
+          { k: "TTM 매출", v: "$112.4B", d: "+24.8% YoY", up: true },
+          { k: "TTM 영업이익", v: "$68.9B", d: "+31.2% YoY", up: true },
+          { k: "TTM FCF", v: "$57.8B", d: "+28.4% YoY", up: true },
+          { k: "순현금", v: "+$28.8B", d: "+$6.4B YoY", up: true }
+        ],
+        perf: {
+          Q: [
+            { p: "25Q1", rev: 21.8, op: 12.1, gm: 73.2, om: 55.5, nm: 48.2 },
+            { p: "25Q2", rev: 23.4, op: 13.4, gm: 73.8, om: 57.3, nm: 49.6 },
+            { p: "25Q3", rev: 24.9, op: 14.6, gm: 74.1, om: 58.6, nm: 51.0 },
+            { p: "25Q4", rev: 26.2, op: 15.6, gm: 74.5, om: 59.5, nm: 51.8 },
+            { p: "26Q1", rev: 26.8, op: 16.1, gm: 74.8, om: 60.1, nm: 52.4 },
+            { p: "26Q2", rev: 27.6, op: 16.8, gm: 75.0, om: 60.9, nm: 53.1 },
+            { p: "26Q3", rev: 28.4, op: 17.5, gm: 75.3, om: 61.6, nm: 53.9 },
+            { p: "26Q4", rev: 29.6, op: 18.5, gm: 75.6, om: 62.5, nm: 54.6 }
+          ],
+          Y: [
+            { p: "FY23", rev: 58.4, op: 28.9, gm: 69.8, om: 49.5, nm: 42.1 },
+            { p: "FY24", rev: 76.2, op: 42.1, gm: 72.1, om: 55.2, nm: 47.8 },
+            { p: "FY25", rev: 90.1, op: 52.5, gm: 73.9, om: 58.3, nm: 51.4 },
+            { p: "TTM",  rev: 112.4, op: 68.9, gm: 75.2, om: 61.3, nm: 53.8 }
+          ]
+        },
+        costMix: { cogs: 24.8, rnd: 10.4, sga: 3.5, op: 61.3 },
+        rndHistory: [
+          { y: "FY23", pct: 12.6 }, { y: "FY24", pct: 11.4 }, { y: "FY25", pct: 10.9 }, { y: "TTM", pct: 10.4 }
+        ],
+        cash4Y: [
+          { y: "FY23", ni: 24.6, ocf: 26.5, fcf: 24.2 },
+          { y: "FY24", ni: 36.4, ocf: 38.4, fcf: 35.6 },
+          { y: "FY25", ni: 46.3, ocf: 47.8, fcf: 45.0 },
+          { y: "TTM",  ni: 60.5, ocf: 61.2, fcf: 57.8 }
+        ],
+        alloc4Y: [
+          { y: "FY23", capex: 2.3, buyback: 9.5, div: 0.4, rnd: 7.4 },
+          { y: "FY24", capex: 2.8, buyback: 18.2, div: 0.7, rnd: 8.7 },
+          { y: "FY25", capex: 2.8, buyback: 24.6, div: 0.9, rnd: 9.8 },
+          { y: "TTM",  capex: 3.4, buyback: 31.2, div: 1.0, rnd: 11.7 }
+        ],
+        sbc: {
+          ratio: "3.8%",
+          ratioDelta: "-0.4%p YoY",
+          shares: "24.62B주",
+          shares4Y: "-3.1% (4Y)",
+          sharesSeries: [25.4, 25.1, 24.9, 24.62],
+          sharesUp: false
+        },
+        structure: {
+          assets: "$96.2B",
+          liabVal: "$30.2B", liabPct: 31.4,
+          eqVal: "$66.0B", eqPct: 68.6,
+          cash: 38.5, debt: 9.7,
+          netLabel: "순현금", netVal: "+$28.8B", netPos: true,
+          net8Q: [18.2, 19.6, 21.1, 22.4, 24.0, 25.5, 27.1, 28.8]
+        },
+        ratios: [
+          { name: "매출총이익률", val: "75.2%", yoy: "+1.3%p", up: true, med: "+24.1%p", mUp: true },
+          { name: "영업이익률", val: "61.3%", yoy: "+2.9%p", up: true, med: "+38.5%p", mUp: true },
+          { name: "순이익률", val: "53.8%", yoy: "+2.4%p", up: true, med: "+34.2%p", mUp: true },
+          { name: "ROIC", val: "48.6%", yoy: "+4.1%p", up: true, med: "+31.4%p", mUp: true },
+          { name: "FCF 마진", val: "51.4%", yoy: "+1.5%p", up: true, med: "+32.0%p", mUp: true },
+          { name: "이자보상배율", val: "82.4x", yoy: "+12.1x", up: true, med: "+68.2x", mUp: true },
+          { name: "유동비율", val: "3.42x", yoy: "+0.28x", up: true, med: "+1.32x", mUp: true },
+          { name: "부채비율", val: "45.8%", yoy: "-6.2%p", up: true, med: "-18.4%p", mUp: true }
+        ],
+        filings: [
+          { date: "2026-11-14", form: "10-Q", item: "2026 Q3 분기보고서", url: "https://www.sec.gov/edgar/browse/?CIK=0001045810" },
+          { date: "2026-10-22", form: "8-K",  item: "Item 2.02 실적 공시", url: "https://www.sec.gov/edgar/browse/?CIK=0001045810" },
+          { date: "2026-08-19", form: "10-Q", item: "2026 Q2 분기보고서", url: "https://www.sec.gov/edgar/browse/?CIK=0001045810" },
+          { date: "2026-05-21", form: "10-Q", item: "2026 Q1 분기보고서", url: "https://www.sec.gov/edgar/browse/?CIK=0001045810" },
+          { date: "2026-02-24", form: "10-K", item: "FY 2025 연차보고서", url: "https://www.sec.gov/edgar/browse/?CIK=0001045810" }
+        ],
+        insider: { buyCnt: 2, buyShares: "18,400주", sellCnt: 9, sellShares: "412,500주", buyPct: 4.3 }
+      },
+
+      AERO: {
+        ticker: "AERO",
+        nameKr: "에어로펄스 항공",
+        nameEn: "AeroPulse Holdings",
+        exchange: "NYSE",
+        sector: "산업재",
+        tvSymbol: "NYSE:BA",
+        score: 45.0,
+        rank: "상위 68%",
+        checkText: "3건",
+        checkClass: "c-down",
+        filingDate: "2026-11-08",
+        factAlerts: ["4분기 연속 영업손실", "이자보상배율 < 1.0x", "잉여현금흐름(TTM) 음수"],
+        target: { base: 118.00, low: 92.00, high: 140.00 },
+        axes: [
+          { score: 46.2, avg: 58.0, qoq: -1.8 },
+          { score: 29.4, avg: 56.2, qoq: -3.2 },
+          { score: 31.0, avg: 54.5, qoq: -2.5 },
+          { score: 38.1, avg: 57.0, qoq: -1.4 },
+          { score: 24.5, avg: 59.1, qoq: -4.1 },
+          { score: 54.0, avg: 52.3, qoq: 1.1 },
+          { score: 33.2, avg: 55.4, qoq: -2.0 }
+        ],
+        scoreHistory: [
+          { q: "25Q1", v: 54.8 }, { q: "25Q2", v: 52.1 }, { q: "25Q3", v: 50.4 }, { q: "25Q4", v: 49.2 },
+          { q: "26Q1", v: 48.0 }, { q: "26Q2", v: 47.1 }, { q: "26Q3", v: 46.5 }, { q: "26Q4", v: 45.0 }
+        ],
+        summaryStrip: [
+          { k: "TTM 매출", v: "$74.1B", d: "+0.4% YoY", up: true },
+          { k: "TTM 영업이익", v: "-$2.8B", d: "-$0.5B YoY", up: false },
+          { k: "TTM FCF", v: "-$6.9B", d: "-$0.6B YoY", up: false },
+          { k: "순차입금", v: "-$42.9B", d: "-$4.8B YoY", up: false }
+        ],
+        perf: {
+          Q: [
+            { p: "25Q1", rev: 18.2, op: -0.4, gm: 10.4, om: -2.2, nm: -3.5 },
+            { p: "25Q2", rev: 17.9, op: -0.8, gm: 9.2,  om: -4.5, nm: -5.8 },
+            { p: "25Q3", rev: 18.6, op: -0.5, gm: 10.1, om: -2.7, nm: -4.1 },
+            { p: "25Q4", rev: 19.1, op: -0.6, gm: 9.8,  om: -3.1, nm: -4.6 },
+            { p: "26Q1", rev: 18.0, op: -0.9, gm: 8.9,  om: -5.0, nm: -6.4 },
+            { p: "26Q2", rev: 18.4, op: -0.7, gm: 9.4,  om: -3.8, nm: -5.2 },
+            { p: "26Q3", rev: 18.7, op: -0.6, gm: 9.7,  om: -3.2, nm: -4.7 },
+            { p: "26Q4", rev: 19.0, op: -0.6, gm: 9.5,  om: -3.2, nm: -4.8 }
+          ],
+          Y: [
+            { p: "FY23", rev: 77.8, op: -0.8, gm: 11.4, om: -1.0, nm: -2.2 },
+            { p: "FY24", rev: 75.4, op: -1.9, gm: 10.2, om: -2.5, nm: -3.8 },
+            { p: "FY25", rev: 73.8, op: -2.3, gm: 9.9,  om: -3.1, nm: -4.5 },
+            { p: "TTM",  rev: 74.1, op: -2.8, gm: 9.4,  om: -3.8, nm: -5.2 }
+          ]
+        },
+        costMix: { cogs: 90.6, rnd: 4.8, sga: 8.4, op: -3.8 },
+        rndHistory: [
+          { y: "FY23", pct: 4.3 }, { y: "FY24", pct: 4.5 }, { y: "FY25", pct: 4.7 }, { y: "TTM", pct: 4.8 }
+        ],
+        cash4Y: [
+          { y: "FY23", ni: -1.7, ocf: 4.4,  fcf: 2.9 },
+          { y: "FY24", ni: -2.9, ocf: -1.8, fcf: -3.9 },
+          { y: "FY25", ni: -3.3, ocf: -4.0, fcf: -6.3 },
+          { y: "TTM",  ni: -3.9, ocf: -4.6, fcf: -6.9 }
+        ],
+        alloc4Y: [
+          { y: "FY23", capex: 1.5, buyback: 0.0, div: 0.0, rnd: 3.3 },
+          { y: "FY24", capex: 2.1, buyback: 0.0, div: 0.0, rnd: 3.4 },
+          { y: "FY25", capex: 2.3, buyback: 0.0, div: 0.0, rnd: 3.5 },
+          { y: "TTM",  capex: 2.3, buyback: 0.0, div: 0.0, rnd: 3.6 }
+        ],
+        sbc: {
+          ratio: "1.1%",
+          ratioDelta: "+0.1%p YoY",
+          shares: "748.2M주",
+          shares4Y: "+22.3% (4Y)",
+          sharesSeries: [612.0, 624.5, 688.0, 748.2],
+          sharesUp: true
+        },
+        structure: {
+          assets: "$138.4B",
+          liabVal: "$119.3B", liabPct: 86.2,
+          eqVal: "$19.1B", eqPct: 13.8,
+          cash: 10.5, debt: 53.4,
+          netLabel: "순차입금", netVal: "-$42.9B", netPos: false,
+          net8Q: [-36.2, -37.4, -38.1, -39.0, -40.2, -41.1, -42.0, -42.9]
+        },
+        ratios: [
+          { name: "매출총이익률", val: "9.4%", yoy: "-0.5%p", up: false, med: "-16.2%p", mUp: false },
+          { name: "영업이익률", val: "-3.8%", yoy: "-0.7%p", up: false, med: "-15.4%p", mUp: false },
+          { name: "순이익률", val: "-5.2%", yoy: "-1.1%p", up: false, med: "-13.8%p", mUp: false },
+          { name: "ROIC", val: "-4.1%", yoy: "-1.8%p", up: false, med: "-14.6%p", mUp: false },
+          { name: "FCF 마진", val: "-9.3%", yoy: "-0.8%p", up: false, med: "-17.1%p", mUp: false },
+          { name: "이자보상배율", val: "-1.1x", yoy: "-0.4x", up: false, med: "-8.5x", mUp: false },
+          { name: "유동비율", val: "1.14x", yoy: "-0.09x", up: false, med: "-0.42x", mUp: false },
+          { name: "부채비율", val: "624.6%", yoy: "+84.2%p", up: false, med: "+492.1%p", mUp: false }
+        ],
+        filings: [
+          { date: "2026-11-08", form: "10-Q", item: "2026 Q3 분기보고서", url: "https://www.sec.gov/edgar/browse/?CIK=0000012927" },
+          { date: "2026-10-15", form: "8-K",  item: "Item 5.02 임원 변동", url: "https://www.sec.gov/edgar/browse/?CIK=0000012927" },
+          { date: "2026-07-31", form: "10-Q", item: "2026 Q2 분기보고서", url: "https://www.sec.gov/edgar/browse/?CIK=0000012927" },
+          { date: "2026-04-29", form: "10-Q", item: "2026 Q1 분기보고서", url: "https://www.sec.gov/edgar/browse/?CIK=0000012927" },
+          { date: "2026-02-02", form: "10-K", item: "FY 2025 연차보고서", url: "https://www.sec.gov/edgar/browse/?CIK=0000012927" }
+        ],
+        insider: { buyCnt: 4, buyShares: "26,500주", sellCnt: 2, sellShares: "11,200주", buyPct: 70.3 }
+      }
+    };
+
+    let currentTicker = "NVTX";
+    let currentTab = "summary";
+    let currentPeriod = "Q";
+    let currentMetric = "rev";
+
+    function scoreBarColor(val) {
+      if (val >= 75) return "#22c55e";
+      if (val >= 55) return "#38bdf8";
+      if (val >= 40) return "#f59e0b";
+      return "#ef4444";
+    }
+
+    function renderHeader(c) {
+      document.getElementById("topHeader").innerHTML = `
+        <div class="header-left">
+          <button class="back-btn" type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})">← 기업 목록</button>
+          <span class="h-div"></span>
+          <div class="comp-id">
+            <span class="ticker-main num">${c.ticker}</span>
+            <span class="comp-name">${c.nameKr} · ${c.nameEn}</span>
+            <span class="chip">${c.exchange}</span>
+            <span class="chip">${c.sector}</span>
+          </div>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi-tile">
+            <span class="kpi-k">종합 점수</span>
+            <span class="kpi-v num" style="color:${scoreBarColor(c.score)}">${c.score.toFixed(1)}</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-k">전체 순위</span>
+            <span class="kpi-v num">${c.rank}</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-k">공시 체크</span>
+            <span class="kpi-v num ${c.checkClass}">${c.checkText}</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-k">공시 기준</span>
+            <span class="kpi-v num">${c.filingDate}</span>
+          </div>
+        </div>
+      `;
+
+      const bar = document.getElementById("factAlertBar");
+      if (c.factAlerts.length > 0) {
+        bar.classList.remove("hidden");
+        bar.innerHTML = `<span class="fact-alert-label">공시 사실</span>` +
+          c.factAlerts.map(t => `<span class="chip down">${t}</span>`).join("");
+      } else {
+        bar.classList.add("hidden");
+      }
+    }
+
+    function renderTradingViewWidgets(symbol) {
+      document.getElementById("quoteSymChip").textContent = symbol;
+      document.getElementById("chartSymChip").textContent = symbol;
+
+      // Single Quote
+      const qHost = document.getElementById("tvQuoteHost");
+      qHost.innerHTML = "";
+      const qWrap = document.createElement("div");
+      qWrap.className = "tradingview-widget-container";
+      const qW = document.createElement("div");
+      qW.className = "tradingview-widget-container__widget";
+      qWrap.appendChild(qW);
+      const qC = document.createElement("div");
+      qC.className = "tradingview-widget-copyright";
+      qC.innerHTML = `<a href="https://www.tradingview.com/symbols/${symbol.replace(":", "-")}/" rel="noopener nofollow" target="_blank"><span>${symbol} by TradingView</span></a>`;
+      qWrap.appendChild(qC);
+      const qS = document.createElement("script");
+      qS.type = "text/javascript";
+      qS.src = "https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js";
+      qS.async = true;
+      qS.textContent = JSON.stringify({
+        symbol: symbol, width: "100%", isTransparent: true, colorTheme: "dark", locale: "kr"
+      });
+      qWrap.appendChild(qS);
+      qHost.appendChild(qWrap);
+
+      // Advanced Chart
+      const cHost = document.getElementById("tvChartHost");
+      cHost.innerHTML = "";
+      const cWrap = document.createElement("div");
+      cWrap.className = "tradingview-widget-container";
+      const cW = document.createElement("div");
+      cW.className = "tradingview-widget-container__widget";
+      cWrap.appendChild(cW);
+      const cC = document.createElement("div");
+      cC.className = "tradingview-widget-copyright";
+      cC.innerHTML = `<a href="https://www.tradingview.com/symbols/${symbol.replace(":", "-")}/" rel="noopener nofollow" target="_blank"><span>Track ${symbol} on TradingView</span></a>`;
+      cWrap.appendChild(cC);
+      const cS = document.createElement("script");
+      cS.type = "text/javascript";
+      cS.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+      cS.async = true;
+      cS.textContent = JSON.stringify({
+        autosize: true, symbol: symbol, interval: "D", timezone: "America/New_York",
+        theme: "dark", style: "1", locale: "kr", backgroundColor: "#081d2c",
+        gridColor: "rgba(29, 59, 81, 0.45)", allow_symbol_change: false,
+        calendar: false, hide_side_toolbar: true, hide_top_toolbar: false,
+        support_host: "https://www.tradingview.com"
+      });
+      cWrap.appendChild(cS);
+      cHost.appendChild(cWrap);
+    }
+
+    function renderTarget(c) {
+      const t = c.target;
+      const pct = Math.min(92, Math.max(8, ((t.base - t.low) / (t.high - t.low)) * 100));
+      document.getElementById("targetDateHead").textContent = `공시 기준 ${c.filingDate}`;
+      document.getElementById("targetBody").innerHTML = `
+        <div class="target-top">
+          <span class="target-price num">$${t.base.toFixed(2)}</span>
+          <span class="target-meta-inline num">$${t.low.toFixed(2)} — $${t.base.toFixed(2)} — $${t.high.toFixed(2)}</span>
+        </div>
+        <div class="gauge-wrap">
+          <div class="gauge-track">
+            <div class="gauge-fill"></div>
+            <div class="gauge-dot" style="left:${pct.toFixed(1)}%"></div>
+          </div>
+          <div class="gauge-ticks num">
+            <span>$${t.low.toFixed(2)}</span>
+            <span>$${t.base.toFixed(2)}</span>
+            <span>$${t.high.toFixed(2)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ===== 탭 1 렌더링 ===== */
+    function renderTabSummary(c) {
+      // 7각 레이더
+      const svg = document.getElementById("radarSvg");
+      const cx = 140, cy = 128, maxR = 84, n = AXES_LABEL.length;
+      const pt = (i, r) => {
+        const a = (Math.PI * 2 * i) / n - Math.PI / 2;
+        return [cx + Math.cos(a) * maxR * r, cy + Math.sin(a) * maxR * r];
+      };
+      let html = "";
+      [0.25, 0.5, 0.75, 1].forEach(lv => {
+        const pts = AXES_LABEL.map((_, i) => pt(i, lv).map(v => v.toFixed(1)).join(",")).join(" ");
+        html += `<polygon points="${pts}" fill="none" stroke="#1d3b51" stroke-width="1" />`;
+      });
+      AXES_LABEL.forEach((lbl, i) => {
+        const [x2, y2] = pt(i, 1);
+        html += `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#132a3b" stroke-width="1" />`;
+        const [lx, ly] = pt(i, 1.24);
+        html += `<text x="${lx.toFixed(1)}" y="${(ly + 3.5).toFixed(1)}" text-anchor="middle" fill="#a5b6c5" font-size="10" font-weight="600">${lbl}</text>`;
+      });
+      const avgPts = c.axes.map((a, i) => pt(i, a.avg / 100).map(v => v.toFixed(1)).join(",")).join(" ");
+      html += `<polygon points="${avgPts}" fill="rgba(110,134,153,0.08)" stroke="#6e8699" stroke-width="1.5" stroke-dasharray="4 3" />`;
+      const compPts = c.axes.map((a, i) => pt(i, a.score / 100).map(v => v.toFixed(1)).join(",")).join(" ");
+      html += `<polygon points="${compPts}" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="2" />`;
+      c.axes.forEach((a, i) => {
+        const [px, py] = pt(i, a.score / 100);
+        html += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3" fill="#38bdf8" />`;
+      });
+      svg.innerHTML = html;
+
+      // 7개 영역 바 테이블 (주관적 등급 단어 없음)
+      document.getElementById("axisTable").innerHTML = `
+        <div class="axis-head-row">
+          <span>영역</span><span>점수 / 업종 평균</span><span>점수</span><span>업종 대비</span><span>전분기</span>
+        </div>
+        ${c.axes.map((a, i) => {
+          const diff = a.score - a.avg;
+          const diffStr = `${diff >= 0 ? "+" : ""}${diff.toFixed(1)}`;
+          const qStr = a.qoq > 0 ? `▲+${a.qoq.toFixed(1)}` : a.qoq < 0 ? `▼${a.qoq.toFixed(1)}` : "0.0";
+          return `
+            <div class="axis-row">
+              <span class="axis-name">${AXES_LABEL[i]}</span>
+              <div class="axis-track" title="업종 평균 ${a.avg.toFixed(1)}">
+                <div class="axis-fill" style="width:${a.score}%;background:${scoreBarColor(a.score)};"></div>
+                <span class="axis-avg-mark" style="left:${a.avg}%;"></span>
+              </div>
+              <span class="axis-num num">${a.score.toFixed(1)}</span>
+              <span class="axis-sub-num num ${diff >= 0 ? 'c-up' : 'c-down'}">${diffStr}</span>
+              <span class="axis-sub-num num ${a.qoq > 0 ? 'c-up' : a.qoq < 0 ? 'c-down' : 'c-muted'}">${qStr}</span>
+            </div>
+          `;
+        }).join("")}
+      `;
+
+      // 종합 점수 8분기 추이 SVG
+      const h = c.scoreHistory;
+      const lastDiff = h[h.length - 1].v - h[h.length - 2].v;
+      const dChip = document.getElementById("scoreTrendDelta");
+      dChip.textContent = `QoQ ${lastDiff >= 0 ? "+" : ""}${lastDiff.toFixed(1)}`;
+      dChip.className = `chip num ${lastDiff >= 0 ? "up" : "down"}`;
+
+      const tSvg = document.getElementById("scoreTrendSvg");
+      const W = 880, H = 120, padL = 36, padR = 24, padT = 18, padB = 22;
+      const vals = h.map(x => x.v);
+      const minV = Math.floor(Math.min(...vals) - 4);
+      const maxV = Math.ceil(Math.max(...vals) + 4);
+      const xOf = i => padL + (i * (W - padL - padR)) / (h.length - 1);
+      const yOf = v => padT + ((maxV - v) / (maxV - minV || 1)) * (H - padT - padB);
+
+      let tHtml = "";
+      [minV, (minV + maxV) / 2, maxV].forEach(v => {
+        const y = yOf(v);
+        tHtml += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#132a3b" stroke-width="1" />`;
+        tHtml += `<text x="${padL - 6}" y="${y + 3.5}" text-anchor="end" fill="#6e8699" font-size="10">${v.toFixed(0)}</text>`;
+      });
+      const pts = h.map((d, i) => `${xOf(i).toFixed(1)},${yOf(d.v).toFixed(1)}`).join(" ");
+      tHtml += `<polyline points="${pts}" fill="none" stroke="#38bdf8" stroke-width="2.2" />`;
+      h.forEach((d, i) => {
+        const x = xOf(i), y = yOf(d.v);
+        tHtml += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.8" fill="#38bdf8" />`;
+        tHtml += `<text x="${x.toFixed(1)}" y="${(y - 7).toFixed(1)}" text-anchor="middle" fill="#eaf5fa" font-size="10.5" font-weight="700">${d.v.toFixed(1)}</text>`;
+        tHtml += `<text x="${x.toFixed(1)}" y="${H - 5}" text-anchor="middle" fill="#a5b6c5" font-size="10.5">${d.q}</text>`;
+        tHtml += `<rect x="${(x - 36).toFixed(1)}" y="${padT}" width="72" height="${H - padT - padB}" fill="transparent" class="sc-hit" data-idx="${i}" />`;
+      });
+      tSvg.innerHTML = tHtml;
+
+      const sWrap = document.getElementById("scoreTrendWrap");
+      const sTt = document.getElementById("scoreTooltip");
+      tSvg.querySelectorAll(".sc-hit").forEach(el => {
+        el.addEventListener("mousemove", e => {
+          const i = Number(el.dataset.idx);
+          const cur = h[i], prev = i > 0 ? h[i - 1] : null;
+          const qoq = prev ? (cur.v - prev.v) : 0;
+          const rect = sWrap.getBoundingClientRect();
+          sTt.innerHTML = `
+            <div class="tt-h num">${cur.q}</div>
+            <div class="tt-r"><span>종합 점수</span><span class="num">${cur.v.toFixed(1)}</span></div>
+            ${prev ? `<div class="tt-r"><span>전분기 대비</span><span class="num ${qoq >= 0 ? 'c-up' : 'c-down'}">${qoq >= 0 ? '+' : ''}${qoq.toFixed(1)}</span></div>` : ''}
+          `;
+          sTt.style.display = "block";
+          sTt.style.left = `${Math.min(rect.width - 150, Math.max(6, e.clientX - rect.left + 10))}px`;
+          sTt.style.top = `${Math.max(4, e.clientY - rect.top - 18)}px`;
+        });
+        el.addEventListener("mouseleave", () => { sTt.style.display = "none"; });
+      });
+
+      // 핵심 공시 요약 4칸
+      document.getElementById("summaryStrip4").innerHTML = c.summaryStrip.map(s => `
+        <div class="strip-cell">
+          <span class="strip-k">${s.k}</span>
+          <div class="strip-v num">
+            <span>${s.v}</span>
+            <span class="strip-d ${s.up ? 'c-up' : 'c-down'}">${s.d}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    /* ===== 탭 2 렌더링: 실적·수익성 ===== */
+    function renderTabPerf(c) {
+      const rows = c.perf[currentPeriod];
+      const svg = document.getElementById("perfSvg");
+      const legend = document.getElementById("perfLegend");
+      const W = 880, H = 210, padL = 46, padR = 46, padT = 14, padB = 26;
+      const plotW = W - padL - padR, plotH = H - padT - padB, step = plotW / rows.length;
+      let html = "";
+
+      if (currentMetric === "rev") {
+        legend.innerHTML = `
+          <span class="legend-item"><span class="l-sq" style="background:#1d6fa3;"></span>매출액 ($B)</span>
+          <span class="legend-item"><span class="l-sq" style="background:#22c55e;"></span>영업이익 ($B)</span>
+          <span class="legend-item"><span class="l-line" style="background:#f59e0b;"></span>영업이익률 (%)</span>
+        `;
+        const bVals = rows.flatMap(r => [r.rev, r.op, 0]);
+        const bMin = Math.min(0, Math.floor(Math.min(...bVals) * 1.15));
+        const bMax = Math.max(5, Math.ceil(Math.max(...bVals) * 1.15));
+        const yB = v => padT + ((bMax - v) / (bMax - bMin || 1)) * plotH;
+        const zY = yB(0);
+
+        const lVals = rows.map(r => r.om);
+        const lMin = Math.min(0, Math.floor(Math.min(...lVals) / 10) * 10 - 5);
+        const lMax = Math.max(10, Math.ceil(Math.max(...lVals) / 10) * 10 + 5);
+        const yL = v => padT + ((lMax - v) / (lMax - lMin || 1)) * plotH;
+
+        for (let i = 0; i <= 4; i++) {
+          const y = padT + plotH - (plotH * i) / 4;
+          const bv = bMin + ((bMax - bMin) * i) / 4;
+          const lv = lMin + ((lMax - lMin) * i) / 4;
+          html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#132a3b" stroke-width="1" />`;
+          html += `<text x="${padL - 6}" y="${y + 3.5}" text-anchor="end" fill="#6e8699" font-size="10">$${bv.toFixed(0)}B</text>`;
+          html += `<text x="${W - padR + 6}" y="${y + 3.5}" text-anchor="start" fill="#f59e0b" font-size="10">${lv.toFixed(0)}%</text>`;
+        }
+        html += `<line x1="${padL}" y1="${zY}" x2="${W - padR}" y2="${zY}" stroke="#274c66" stroke-width="1.2" />`;
+
+        const bw = Math.min(24, step * 0.28);
+        rows.forEach((r, i) => {
+          const cx = padL + step * (i + 0.5);
+          const y1 = Math.min(zY, yB(r.rev)), h1 = Math.max(2, Math.abs(yB(r.rev) - zY));
+          const y2 = Math.min(zY, yB(r.op)),  h2 = Math.max(2, Math.abs(yB(r.op) - zY));
+          html += `<rect x="${(cx - bw - 1.5).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${h1.toFixed(1)}" rx="2" fill="#1d6fa3" />`;
+          html += `<rect x="${(cx + 1.5).toFixed(1)}" y="${y2.toFixed(1)}" width="${bw.toFixed(1)}" height="${h2.toFixed(1)}" rx="2" fill="${r.op >= 0 ? '#22c55e' : '#ef4444'}" />`;
+          html += `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#a5b6c5" font-size="10.5">${r.p}</text>`;
+        });
+
+        const pts = rows.map((r, i) => `${(padL + step * (i + 0.5)).toFixed(1)},${yL(r.om).toFixed(1)}`).join(" ");
+        html += `<polyline points="${pts}" fill="none" stroke="#f59e0b" stroke-width="2" />`;
+        rows.forEach((r, i) => {
+          const cx = padL + step * (i + 0.5);
+          html += `<circle cx="${cx.toFixed(1)}" cy="${yL(r.om).toFixed(1)}" r="3.2" fill="#f59e0b" />`;
+          html += `<rect x="${(padL + step * i).toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${plotH}" fill="transparent" class="pf-hit" data-idx="${i}" />`;
+        });
+      } else {
+        legend.innerHTML = `
+          <span class="legend-item"><span class="l-line" style="background:#38bdf8;"></span>매출총이익률 (%)</span>
+          <span class="legend-item"><span class="l-line" style="background:#22c55e;"></span>영업이익률 (%)</span>
+          <span class="legend-item"><span class="l-line" style="background:#f59e0b;"></span>순이익률 (%)</span>
+        `;
+        const all = rows.flatMap(r => [r.gm, r.om, r.nm]);
+        const minV = Math.min(0, Math.floor(Math.min(...all) / 10) * 10);
+        const maxV = Math.max(10, Math.ceil(Math.max(...all) / 10) * 10);
+        const yOf = v => padT + ((maxV - v) / (maxV - minV || 1)) * plotH;
+
+        for (let i = 0; i <= 4; i++) {
+          const v = minV + ((maxV - minV) * i) / 4;
+          const y = yOf(v);
+          html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#132a3b" stroke-width="1" />`;
+          html += `<text x="${padL - 6}" y="${y + 3.5}" text-anchor="end" fill="#6e8699" font-size="10">${v.toFixed(0)}%</text>`;
+        }
+        [
+          { k: "gm", col: "#38bdf8" },
+          { k: "om", col: "#22c55e" },
+          { k: "nm", col: "#f59e0b" }
+        ].forEach(s => {
+          const pts = rows.map((r, i) => `${(padL + step * (i + 0.5)).toFixed(1)},${yOf(r[s.k]).toFixed(1)}`).join(" ");
+          html += `<polyline points="${pts}" fill="none" stroke="${s.col}" stroke-width="2" />`;
+          rows.forEach((r, i) => {
+            html += `<circle cx="${(padL + step * (i + 0.5)).toFixed(1)}" cy="${yOf(r[s.k]).toFixed(1)}" r="3.2" fill="${s.col}" />`;
+          });
+        });
+        rows.forEach((r, i) => {
+          const cx = padL + step * (i + 0.5);
+          html += `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#a5b6c5" font-size="10.5">${r.p}</text>`;
+          html += `<rect x="${(padL + step * i).toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${plotH}" fill="transparent" class="pf-hit" data-idx="${i}" />`;
+        });
+      }
+      svg.innerHTML = html;
+
+      const wrap = document.getElementById("perfWrap");
+      const tt = document.getElementById("perfTooltip");
+      svg.querySelectorAll(".pf-hit").forEach(el => {
+        el.addEventListener("mousemove", e => {
+          const r = rows[Number(el.dataset.idx)];
+          const rect = wrap.getBoundingClientRect();
+          tt.innerHTML = `
+            <div class="tt-h num">${r.p}</div>
+            <div class="tt-r"><span>매출액</span><span class="num">$${r.rev.toFixed(1)}B</span></div>
+            <div class="tt-r"><span>영업이익</span><span class="num">$${r.op.toFixed(1)}B</span></div>
+            <div class="tt-r"><span>매출총이익률</span><span class="num">${r.gm.toFixed(1)}%</span></div>
+            <div class="tt-r"><span>영업이익률</span><span class="num">${r.om.toFixed(1)}%</span></div>
+            <div class="tt-r"><span>순이익률</span><span class="num">${r.nm.toFixed(1)}%</span></div>
+          `;
+          tt.style.display = "block";
+          tt.style.left = `${Math.min(rect.width - 156, Math.max(6, e.clientX - rect.left + 10))}px`;
+          tt.style.top = `${Math.max(4, e.clientY - rect.top - 22)}px`;
+        });
+        el.addEventListener("mouseleave", () => { tt.style.display = "none"; });
+      });
+
+      // 비용 구성비 스택 바 + R&D 4개년 추이
+      const cm = c.costMix;
+      const tot = cm.cogs + cm.rnd + cm.sga + Math.max(0, cm.op);
+      const maxRnd = Math.max(...c.rndHistory.map(x => x.pct), 1);
+
+      document.getElementById("costGrid").innerHTML = `
+        <div class="sub-box">
+          <div class="sub-head">
+            <span>매출 대비 비용 구성비</span>
+            <span class="num" style="font-size:10.5px;color:var(--text-muted);">매출액 100% 기준</span>
+          </div>
+          <div class="stack-bar">
+            <div class="stack-seg" style="width:${((cm.cogs/tot)*100).toFixed(1)}%;background:#475569;"></div>
+            <div class="stack-seg" style="width:${((cm.rnd/tot)*100).toFixed(1)}%;background:#38bdf8;"></div>
+            <div class="stack-seg" style="width:${((cm.sga/tot)*100).toFixed(1)}%;background:#f59e0b;"></div>
+            ${cm.op > 0 ? `<div class="stack-seg" style="width:${((cm.op/tot)*100).toFixed(1)}%;background:#22c55e;"></div>` : ''}
+          </div>
+          <div class="cost-legend num">
+            <div class="cl-item"><span><span class="l-sq" style="background:#475569;margin-right:5px;"></span>매출원가</span><strong>${cm.cogs.toFixed(1)}%</strong></div>
+            <div class="cl-item"><span><span class="l-sq" style="background:#38bdf8;margin-right:5px;"></span>R&amp;D</span><strong>${cm.rnd.toFixed(1)}%</strong></div>
+            <div class="cl-item"><span><span class="l-sq" style="background:#f59e0b;margin-right:5px;"></span>판관비</span><strong>${cm.sga.toFixed(1)}%</strong></div>
+            <div class="cl-item"><span><span class="l-sq" style="background:${cm.op >= 0 ? '#22c55e' : '#ef4444'};margin-right:5px;"></span>영업이익</span><strong class="${cm.op >= 0 ? 'c-up' : 'c-down'}">${cm.op.toFixed(1)}%</strong></div>
+          </div>
+        </div>
+
+        <div class="sub-box">
+          <div class="sub-head">
+            <span>R&amp;D / 매출 비율 (4Y)</span>
+            <span class="num c-base" style="font-size:11px;">TTM ${c.rndHistory[3].pct.toFixed(1)}%</span>
+          </div>
+          <div class="rnd-bars">
+            ${c.rndHistory.map(r => `
+              <div class="rnd-col">
+                <span class="rnd-val num">${r.pct.toFixed(1)}%</span>
+                <div class="rnd-bar-bg">
+                  <div class="rnd-bar-fill" style="height:${((r.pct / maxRnd) * 100).toFixed(1)}%;"></div>
+                </div>
+                <span class="rnd-yr num">${r.y}</span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    /* ===== 탭 3 렌더링: 현금·자본배분 ===== */
+    function renderTabCash(c) {
+      const rows = c.cash4Y;
+      const svg = document.getElementById("cashSvg");
+      const W = 880, H = 210, padL = 48, padR = 24, padT = 16, padB = 26;
+      const plotW = W - padL - padR, plotH = H - padT - padB, step = plotW / rows.length;
+
+      const vals = rows.flatMap(r => [r.ni, r.ocf, r.fcf, 0]);
+      const minV = Math.min(0, Math.floor(Math.min(...vals) * 1.15));
+      const maxV = Math.max(5, Math.ceil(Math.max(...vals) * 1.15));
+      const yOf = v => padT + ((maxV - v) / (maxV - minV || 1)) * plotH;
+      const zY = yOf(0);
+
+      let html = "";
+      for (let i = 0; i <= 4; i++) {
+        const v = minV + ((maxV - minV) * i) / 4;
+        const y = yOf(v);
+        html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#132a3b" stroke-width="1" />`;
+        html += `<text x="${padL - 6}" y="${y + 3.5}" text-anchor="end" fill="#6e8699" font-size="10">$${v.toFixed(0)}B</text>`;
+      }
+      html += `<line x1="${padL}" y1="${zY}" x2="${W - padR}" y2="${zY}" stroke="#274c66" stroke-width="1.2" />`;
+
+      const bw = Math.min(28, step * 0.2);
+      rows.forEach((r, i) => {
+        const cx = padL + step * (i + 0.5);
+        [
+          { v: r.ni,  dx: -bw - 4, col: "#38bdf8" },
+          { v: r.ocf, dx: 0,       col: "#22c55e" },
+          { v: r.fcf, dx: bw + 4,  col: "#f59e0b" }
+        ].forEach(b => {
+          const y = Math.min(zY, yOf(b.v));
+          const h = Math.max(2, Math.abs(yOf(b.v) - zY));
+          html += `<rect x="${(cx + b.dx - bw/2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${b.col}" />`;
+        });
+        html += `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#a5b6c5" font-size="11">${r.y}</text>`;
+        html += `<rect x="${(padL + step * i).toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${plotH}" fill="transparent" class="ch-hit" data-idx="${i}" />`;
+      });
+      svg.innerHTML = html;
+
+      const wrap = document.getElementById("cashWrap");
+      const tt = document.getElementById("cashTooltip");
+      svg.querySelectorAll(".ch-hit").forEach(el => {
+        el.addEventListener("mousemove", e => {
+          const r = rows[Number(el.dataset.idx)];
+          const rect = wrap.getBoundingClientRect();
+          tt.innerHTML = `
+            <div class="tt-h num">${r.y}</div>
+            <div class="tt-r"><span>순이익</span><span class="num">$${r.ni.toFixed(1)}B</span></div>
+            <div class="tt-r"><span>영업현금흐름</span><span class="num">$${r.ocf.toFixed(1)}B</span></div>
+            <div class="tt-r"><span>잉여현금흐름</span><span class="num">$${r.fcf.toFixed(1)}B</span></div>
+          `;
+          tt.style.display = "block";
+          tt.style.left = `${Math.min(rect.width - 150, Math.max(6, e.clientX - rect.left + 10))}px`;
+          tt.style.top = `${Math.max(4, e.clientY - rect.top - 22)}px`;
+        });
+        el.addEventListener("mouseleave", () => { tt.style.display = "none"; });
+      });
+
+      // 자본 배분 4개년 스택 바 + SBC·희석주식수
+      const sbc = c.sbc;
+      const shMin = Math.min(...sbc.sharesSeries) * 0.96;
+      const shMax = Math.max(...sbc.sharesSeries) * 1.04;
+      const shPts = sbc.sharesSeries.map((v, i) => {
+        const x = 6 + (i * 128) / (sbc.sharesSeries.length - 1);
+        const y = 32 - ((v - shMin) / (shMax - shMin || 1)) * 26;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      const shCol = sbc.sharesUp ? "#ef4444" : "#22c55e";
+
+      document.getElementById("allocGrid").innerHTML = `
+        <div class="sub-box">
+          <div class="sub-head">
+            <span>자본 배분 (Capital Allocation)</span>
+            <div class="legend-row" style="gap:8px;font-size:10px;">
+              <span class="legend-item"><span class="l-sq" style="background:#38bdf8;"></span>CapEx</span>
+              <span class="legend-item"><span class="l-sq" style="background:#22c55e;"></span>자사주</span>
+              <span class="legend-item"><span class="l-sq" style="background:#f59e0b;"></span>배당</span>
+              <span class="legend-item"><span class="l-sq" style="background:#a855f7;"></span>R&amp;D</span>
+            </div>
+          </div>
+          ${c.alloc4Y.map(a => {
+            const sum = a.capex + a.buyback + a.div + a.rnd || 1;
+            return `
+              <div class="alloc-row">
+                <div class="alloc-top num">
+                  <strong>${a.y}</strong>
+                  <span>합계 $${sum.toFixed(1)}B (CapEx ${((a.capex/sum)*100).toFixed(0)}% · 자사주 ${((a.buyback/sum)*100).toFixed(0)}% · 배당 ${((a.div/sum)*100).toFixed(0)}% · R&amp;D ${((a.rnd/sum)*100).toFixed(0)}%)</span>
+                </div>
+                <div class="stack-bar" style="height:10px;">
+                  <div class="stack-seg" style="width:${(a.capex/sum)*100}%;background:#38bdf8;"></div>
+                  <div class="stack-seg" style="width:${(a.buyback/sum)*100}%;background:#22c55e;"></div>
+                  <div class="stack-seg" style="width:${(a.div/sum)*100}%;background:#f59e0b;"></div>
+                  <div class="stack-seg" style="width:${(a.rnd/sum)*100}%;background:#a855f7;"></div>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+
+        <div class="sub-box">
+          <div class="sub-head"><span>주식보상비용(SBC) &amp; 희석주식수</span></div>
+          <div class="sbc-metrics">
+            <div class="sbc-tile">
+              <div class="kpi-k">SBC / 매출</div>
+              <div class="num" style="font-size:16px;font-weight:800;margin-top:2px;">${sbc.ratio}</div>
+              <div class="num" style="font-size:10.5px;color:var(--text-secondary);">${sbc.ratioDelta}</div>
+            </div>
+            <div class="sbc-tile">
+              <div class="kpi-k">희석주식수 (4Y)</div>
+              <div class="num" style="font-size:16px;font-weight:800;margin-top:2px;">${sbc.shares}</div>
+              <div class="num" style="font-size:10.5px;font-weight:700;color:${shCol};">${sbc.shares4Y}</div>
+            </div>
+          </div>
+          <div class="spark-wrap">
+            <span style="font-size:10.5px;color:var(--text-muted);">희석주식수 4개년 추이</span>
+            <svg width="140" height="36" viewBox="0 0 140 36">
+              <polyline points="${shPts}" fill="none" stroke="${shCol}" stroke-width="2.2" />
+            </svg>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ===== 탭 4 렌더링: 재무·공시 ===== */
+    function renderTabHealth(c) {
+      document.getElementById("healthDateChip").textContent = `${c.filingDate} 기준`;
+      const st = c.structure;
+      const maxCD = Math.max(st.cash, st.debt, 1);
+
+      const nMin = Math.min(...st.net8Q) - 2;
+      const nMax = Math.max(...st.net8Q) + 2;
+      const nPts = st.net8Q.map((v, i) => {
+        const x = 6 + (i * 158) / (st.net8Q.length - 1);
+        const y = 34 - ((v - nMin) / (nMax - nMin || 1)) * 28;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      const nCol = st.netPos ? "#22c55e" : "#ef4444";
+
+      document.getElementById("structureBox").innerHTML = `
+        <div class="sub-head">
+          <span>재무 구조</span>
+          <span class="num" style="font-size:10.5px;color:var(--text-secondary);">총자산 ${st.assets}</span>
+        </div>
+        <div>
+          <div class="alloc-top num" style="margin-bottom:4px;">
+            <span>부채 ${st.liabVal} (${st.liabPct}%)</span>
+            <span>자본 ${st.eqVal} (${st.eqPct}%)</span>
+          </div>
+          <div class="stack-bar" style="height:12px;">
+            <div class="stack-seg" style="width:${st.liabPct}%;background:#f59e0b;"></div>
+            <div class="stack-seg" style="width:${st.eqPct}%;background:#38bdf8;"></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <div class="cd-row">
+            <span style="color:var(--text-secondary);">현금성자산</span>
+            <div class="cd-track"><div class="cd-fill" style="width:${(st.cash/maxCD)*100}%;background:#22c55e;"></div></div>
+            <span class="num" style="text-align:right;font-weight:700;">$${st.cash.toFixed(1)}B</span>
+          </div>
+          <div class="cd-row">
+            <span style="color:var(--text-secondary);">총차입금</span>
+            <div class="cd-track"><div class="cd-fill" style="width:${(st.debt/maxCD)*100}%;background:#ef4444;"></div></div>
+            <span class="num" style="text-align:right;font-weight:700;">$${st.debt.toFixed(1)}B</span>
+          </div>
+          <div class="net-box">
+            <span style="color:var(--text-secondary);font-weight:600;">${st.netLabel}</span>
+            <span class="num" style="font-weight:800;color:${nCol};">${st.netVal}</span>
+          </div>
+        </div>
+        <div class="spark-wrap">
+          <span style="font-size:10.5px;color:var(--text-muted);">${st.netLabel} 8분기 추이</span>
+          <svg width="170" height="38" viewBox="0 0 170 38">
+            <polyline points="${nPts}" fill="none" stroke="${nCol}" stroke-width="2" />
+          </svg>
+        </div>
+      `;
+
+      // 핵심 재무 비율 (2열 8칸, 수치 · YoY · 업종 중앙값 대비 편차만)
+      document.getElementById("ratioGrid").innerHTML = c.ratios.map(r => `
+        <div class="ratio-cell">
+          <div class="ratio-top">
+            <span class="ratio-name">${r.name}</span>
+            <span class="ratio-med num ${r.mUp ? 'c-up' : 'c-down'}">업종 ${r.med}</span>
+          </div>
+          <div class="ratio-bottom">
+            <span class="ratio-val num">${r.val}</span>
+            <span class="ratio-yoy num ${r.up ? 'c-up' : 'c-down'}">${r.yoy}</span>
+          </div>
+        </div>
+      `).join("");
+
+      // 최근 SEC 공시 5건
+      document.getElementById("filingsTbody").innerHTML = c.filings.map(f => `
+        <tr>
+          <td class="num">${f.date}</td>
+          <td><span class="chip ${f.form === '10-K' ? 'base' : ''}">${f.form}</span></td>
+          <td>${f.item}</td>
+          <td style="text-align:right;"><a href="${f.url}" target="_blank" rel="noopener noreferrer">원문 ↗</a></td>
+        </tr>
+      `).join("");
+
+      // Form 4 내부자 거래 집계
+      const ins = c.insider;
+      const sellPct = (100 - ins.buyPct).toFixed(1);
+      document.getElementById("insiderBody").innerHTML = `
+        <div>
+          <div class="alloc-top num" style="margin-bottom:4px;">
+            <span class="c-up">매수 비중 ${ins.buyPct.toFixed(1)}%</span>
+            <span class="c-down">매도 비중 ${sellPct}%</span>
+          </div>
+          <div class="stack-bar" style="height:10px;">
+            <div class="stack-seg" style="width:${ins.buyPct}%;background:#22c55e;"></div>
+            <div class="stack-seg" style="width:${sellPct}%;background:#ef4444;"></div>
+          </div>
+        </div>
+        <div class="insider-stats">
+          <div class="insider-box">
+            <span class="kpi-k">매수 집계</span>
+            <span class="num c-up" style="font-size:14px;font-weight:800;">${ins.buyCnt}건</span>
+            <span class="num" style="font-size:11px;color:var(--text-secondary);">${ins.buyShares}</span>
+          </div>
+          <div class="insider-box">
+            <span class="kpi-k">매도 집계</span>
+            <span class="num c-down" style="font-size:14px;font-weight:800;">${ins.sellCnt}건</span>
+            <span class="num" style="font-size:11px;color:var(--text-secondary);">${ins.sellShares}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      const c = COMPANIES[currentTicker];
+      renderHeader(c);
+      renderTradingViewWidgets(c.tvSymbol);
+      renderTarget(c);
+      renderTabSummary(c);
+      renderTabPerf(c);
+      renderTabCash(c);
+      renderTabHealth(c);
+    }
+
+    function selectCompany(ticker) {
+      currentTicker = ticker;
+      document.getElementById("btnNVTX").classList.toggle("active", ticker === "NVTX");
+      document.getElementById("btnAERO").classList.toggle("active", ticker === "AERO");
+      renderAll();
+    }
+
+    function setTab(tab) {
+      currentTab = tab;
+      ["summary", "perf", "cash", "health"].forEach(t => {
+        document.getElementById(`tabBtn-${t}`).classList.toggle("active", t === tab);
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+      });
+    }
+
+    function setPeriod(p) {
+      currentPeriod = p;
+      document.getElementById("perQ").classList.toggle("active", p === "Q");
+      document.getElementById("perY").classList.toggle("active", p === "Y");
+      renderTabPerf(COMPANIES[currentTicker]);
+    }
+
+    function setMetric(m) {
+      currentMetric = m;
+      document.getElementById("metRev").classList.toggle("active", m === "rev");
+      document.getElementById("metMar").classList.toggle("active", m === "mar");
+      renderTabPerf(COMPANIES[currentTicker]);
+    }
+
+    function setViewport(mode) {
+      const shell = document.getElementById("appShell");
+      shell.classList.toggle("viewport-mobile", mode === "mobile");
+      document.getElementById("vpDesktop").classList.toggle("active", mode === "desktop");
+      document.getElementById("vpMobile").classList.toggle("active", mode === "mobile");
+      renderTradingViewWidgets(COMPANIES[currentTicker].tvSymbol);
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

@@ -3,7 +3,8 @@
 > **추적 이슈**: [#2782](https://github.com/ansqhd5774-Choi/zgmini/issues/2782)  
 > **대표 브랜치**: [`feat/2782-company-analysis-engine-v4-20261227`](https://github.com/ansqhd5774-Choi/zgmini/tree/feat/2782-company-analysis-engine-v4-20261227)  
 > **독립 레지스트리 YAML**: [`docs/2782_COMPANY_ANALYSIS_METRIC_REGISTRY_V4.yaml`](./2782_COMPANY_ANALYSIS_METRIC_REGISTRY_V4.yaml)  
-> **확정 UI 기준 시안 (v4.1)**: [`docs/2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_1.html`](./2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_1.html) (비역산 · 영업비밀 보호 상용 기준)  
+> **확정 UI 기준 시안 (v4.3)**: [`docs/2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_3.html`](./2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_3.html) (4개 서브 탭 · TradingView `single-quote`/`advanced-chart` · `ZGMINI 목표가` · 초고밀도 · 100% 객관적 사실 · 비역산 · IP 보호)  
+> **일반 챗 전용 작업 지시문**: [`docs/2782_COMPANY_ANALYSIS_CHATGPT_WORK_ORDER_20261227.md`](./2782_COMPANY_ANALYSIS_CHATGPT_WORK_ORDER_20261227.md)  
 > **기준일**: 2026-12-27  
 > **공식 진행률**: **10%** (설계 확정 완료 · Phase 0 착수 대기)  
 > **입력 문서**: v2 개정 보고서 (`붙여넣은 텍스트(1)(20261227-030140).txt`), v3.0 최종 보고서 (`기업 종합 분석 엔진 최종 보고서 v3.0 (export).md`)  
@@ -253,10 +254,10 @@ CREATE TABLE company_metric_breakdown_v4_internal (
 | 단계 | 목표 | 핵심 산출물 / 통과 게이트 | 일정 성격 |
 |---|---|---|---|
 | **Phase 0**<br>*(타당성 실증)* | **대표 30개 기업** XBRL 태그 · 주가 매칭 검증 | - IT/제조/소비재/헬스케어/적자·흑자 혼합 30개 골든 표본<br>- US-GAAP 태그 커버리지 `>= 90%`, `acceptanceDateTime` PIT 결측 `0%`<br>- `MarketParquet` 비공개 결합 및 **원본 주가 미노출 가드** 확인 | 이슈·브랜치 생성 후 1차 검증 |
-| **Phase 1**<br>*(MVP 라이브)* | **일반 기업 단일 모델** 운영 출시 + 전진 아카이빙 | - `v4.0` 엔진 구현 + **14개 결정론적 단위 테스트** 통과<br>- 기존 `/companies` 화면에 비역산 종합 점수·7축·생존등급·SEC 공공 팩트 연결<br>- 매일 1회 스냅샷 자동 아카이빙 시작 (미래 실제 성과 검증용) | 핵심 출시 단계 |
+| **Phase 1**<br>*(MVP 라이브)* | **일반 기업 단일 모델** 운영 출시 + 실제 페이지 연결 + 전진 아카이빙 | - `v4.0` 엔진 구현 + **15개 결정론적 단위 테스트** 통과<br>- 기존 `/companies` 페이지에 `v4.3` 확정 UI(4개 서브 탭 · TradingView `single-quote`/`advanced-chart` · `ZGMINI 목표가` · 100% 객관적 사실) 구현 및 D1 실데이터 연결<br>- 매일 1회 스냅샷 자동 아카이빙 시작 (미래 실제 성과 검증용) | 핵심 출시 단계 |
 | **Phase 2**<br>*(확장·연구 트랙)* | 프로파일 확장 + **별도 유료 연구 백테스트** | - 최대 3개 프로파일 확장 (흑자 일반 / 고성장 적자 / 금융·REIT)<br>- 필요 시 상장폐지 포함 10년 PIT 유료 DB를 별도 연구 트랙으로 도입·백테스트<br>- Form 4 / 13F 팩트 패널 및 온디맨드 AI 정성 요약(선택) | 선택 확장 |
 
-### Phase 1 필수 결정론적 단위 테스트 14건
+### Phase 1 필수 결정론적 단위 테스트 15건
 1. 핵심 지표 가중치 총합이 정확히 `100%`인가 (`G+P+C+Q+S+V+R`)
 2. `V01`(EV/EBITDA) 비적용(`EBITDA <= 0`) 시 `V04`(EV/Sales)로 1:1 대체되고 총합이 `100%`로 유지되는가
 3. `Q02`(OCF/NI)가 레지스트리 및 계산 코드에 존재하지 않는가
@@ -271,6 +272,7 @@ CREATE TABLE company_metric_breakdown_v4_internal (
 12. D1 공개 스냅샷 및 API 응답에 `MarketParquet` 원본 주가·거래량 및 **역산 가능한 `V`/`R` 원시 파생값(`P/E`, `EV/EBITDA`, `EV/Sales`, `FCF Yield`, `MarketCap`, `EV`, 변동성 `%`, MDD `%`, 수익률 `%`)이 `0건`** 인가
 13. 모든 코드 경로에 Alpaca API 호출이 `0건`인가 (`#5197` 가드 연동)
 14. D1 공개 스냅샷 및 API 응답에 **내부 가중치, 지표 코드(`G01~R03`, `V04`, `S04`), 재정규화 반영 비중, `base_score`, `survival_cap` 정확한 상한 수치(`65/45/25`)가 `0건`** 인가 (IP 보호 가드)
+15. 공개 UI·API 문자열에 **주관적 형용사(`강점/우수/양호/보통/약점/최상/부진/취약/매력 구간`) 및 개발자 내부 문구(`독립 위젯/단순 조회용/추상 점수/세부 산식/자체 산출`)가 `0건`** 인가 (객관성 가드)
 
 ---
 
@@ -470,4 +472,35 @@ guards:
 |---|---:|---|---|---|
 | 2026-12-27 | **10%** | 설계 확정 | 과설계 7건 제거, v4.0 최종 설계서 및 `metric_registry_v4.yaml` 이슈 `#2782` / 대표 브랜치 반영 | Phase 0 착수 대기 |
 | 2026-12-27 | **10%** | 설계 보강 | **비역산(Non-Reverse-Engineerable) 공개 원칙 및 IP 보호 계약** 확정 (D1에서 `V`/`R` 원시값·가중치·지표코드·`base_score`·`survival_cap` 영구 제외, 단위 테스트 #12 확장 및 #14 추가) | 상용 안전성 강화 |
-| 2026-12-27 | **10%** | UI 시안 확정 | Phase 1 공식 UI 기준 시안 [`docs/2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_1.html`](./2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_1.html) 확정 (비역산·IP 보호 PASS, 실데이터 연동 시 섹터 드롭다운 동적 생성 반영 메모) | Phase 0 착수 대기 |
+| 2026-12-27 | **10%** | UI 시안 확정 | Phase 1 공식 UI 기준 시안 [`docs/2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_1.html`](./2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_1.html) 확정 | v4.3으로 교체됨 |
+| 2026-12-27 | **10%** | 계획 보강 · v4.3 확정 | `v4.1` 삭제 후 [`v4.3`](./2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_3.html) 확정(주관 표현·개발자 문구·IP/라이선스 누출 0건, 4개 서브 탭, 초고밀도), 테스트 #15 추가, **일반 챗(ChatGPT) 전용 검증 경로(Track A/B)** 및 지시문 반영 | Track A 즉시 착수 가능 |
+
+---
+
+## 10. 일반 챗(ChatGPT) 전용 검증된 작업 경로 및 무중단 실행 계획
+
+> **핵심 원칙**: 일반 챗(ChatGPT) 환경은 **로컬 `git`, `node`, `curl https://zgmini.kr/...`, PC 파일시스템(`E:\ZGmini`, `core.sqlite`) 접근이 불가능**합니다.
+> 따라서 작업을 **Track A (ChatGPT 100% 자율 실행 가능)** 와 **Track B (PC 실데이터·운영 설치 전용)** 로 명확히 분리해 막힘·반복 실패를 원천 차단합니다.
+
+### Track A — ChatGPT 자율 실행 가능 (GitHub API · PR · Actions CI · Workers Builds만 사용)
+
+| 단계 | 작업 내용 (최종 목표: 실제 페이지 구현 & 데이터 연결) | 검증된 기존 자산 / CI 경로 | 완료 증거 |
+|---|---|---|---|
+| **A-1**<br>*(15%)* | `lib/company-analysis-v4/` 순수 결정론적 엔진 구현 + 30개 골든 픽스처 + **15개 단위 테스트** (`tests/company-analysis-v4.test.mjs`) | `.github/workflows/node.js.yml` (GitHub Actions 자동 실행) | Draft PR + `Node.js CI` **ALL PASS** |
+| **A-2**<br>*(20%)* | D1 공개 스키마 마이그레이션 SQL + 공개 API 계약 (4개 탭 데이터, `sec_public_facts_json`, 비역산 `V`/`R` 점수, 목표가 범위) + 기존 회귀 보호 | `tests/company-*.test.mjs` · `tests/no-alpaca-reuse-guard.test.mjs` · `.github/workflows/node.js.yml` | `Node.js CI` **ALL PASS** (기존 24개 company 테스트 + Alpaca 금지 PASS) |
+| **A-3**<br>*(30%)* | `app/companies/` 실제 Next.js UI 구현 (`v4.3` 확정 시안 기준: 4개 서브 탭 · TradingView `single-quote`/`advanced-chart` · `ZGMINI 목표가` · 초고밀도 데스크톱/모바일 CSS · 섹터 드롭다운 동적 생성) + D1 바인딩 | `.github/workflows/node.js.yml` + `Workers Builds: zgmini-migration-candidate-r5` | `Node.js CI` + Cloudflare 빌드 **ALL PASS** |
+
+### Track B — PC 실데이터 · 운영 설치 전용 (ChatGPT 실행 금지 · 별도 PC/오케스트레이터 수행)
+
+| 단계 | 작업 내용 | 실행 경로 | 완료 증거 |
+|---|---|---|---|
+| **B-1**<br>*(15%)* | PC `core.sqlite` + `MarketParquet` 비공개 실데이터 30개 대표 기업 실증 및 D1 비역산 스냅샷 적재 검증 | PC 런타임 / `scripts/pc-writer/company-*` (원본 주가 외부 노출 0건) | 비역산 실증 영수증 및 D1 row 검증 |
+| **B-2**<br>*(10%)* | 오너 승인 후 Main 병합 → 정규 Native Core B 설치 → Cloudflare 배포 → 라이브 확인 → 이슈 Close | `zgmini-pc-control` `#8656` Universal Orchestrator V2 | 라이브 `/companies` 정상 확인 · 진행률 **100%** |
+
+*(비중 합계: 설계 확정 10% + Track A 65%[A-1 15 + A-2 20 + A-3 30] + Track B 25%[B-1 15 + B-2 10] = **100%**)*
+
+### 일반 챗(ChatGPT) 절대 준수 규칙 (실패 방지)
+1. **GitHub API / 파일 편집 / Draft PR / GitHub Actions CI 결과 조회**만 사용 (로컬 `git`, `node`, `npm`, `curl https://zgmini.kr/...` 실행 금지).
+2. **금지 항목**: `E:\ZGmini` 수정, Alpaca 호출(`#5197`), `MarketParquet` 원본 주가·역산 가능 `V`/`R` 원시값 노출, 주관적 형용사/개발자 내부 문구 노출, 오너 승인 전 Main 병합·배포.
+3. **진행 원장 의무**: 각 단계(A-1, A-2, A-3) CI 통과 시 `#2782` 공식 진행 원장 댓글을 갱신하고 PR 링크 + Actions Run URL을 근거로 첨부.
+4. **Track B 영역 도달 시**: 로컬 실행을 시도하지 말고, **"Track A 완료 — Track B(PC 실데이터 검증 / `#8656` V2 설치) 실행 필요"** 로 명확히 인계 보고.
