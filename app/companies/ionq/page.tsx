@@ -1,4 +1,4 @@
-import {readCompanyV4,readTargetPriceV4} from '../../../lib/company-analysis-v4/public-read.mjs';
+import {readCompanyV4,readTargetPriceV4,readCompanyQuarterSeriesV4} from '../../../lib/company-analysis-v4/public-read.mjs';
 import type {Metadata} from 'next';
 import {filing as fallback} from './filing-snapshot';
 import {env} from 'cloudflare:workers';
@@ -26,6 +26,6 @@ export default async function IonqPage(){
  const identity=companyRouteIdentity({ticker:fallback.ticker,cik:fallback.cik,exchange:'NYSE'});
  const [stored,history,supplemental,submissionsData,rpo]=await Promise.all([readIonqPublic(env?.DB),readIonqHistory(env?.DB),readIonqSupplemental(env?.DB),readIonqSubmissions(env?.DB),readCompanyRpo(env?.DB,identity)]);
  const asOf=new Date().toISOString().slice(0,10);
- const [v4,targetPrice]=await Promise.all([readCompanyV4(env?.DB,fallback.cik,asOf),readTargetPriceV4(env?.DB,fallback.cik,asOf)]);
- return <CompanyDetail v4={v4} targetPrice={targetPrice} exchange="NYSE" company={fallback} rpo={rpo} fallback={fallback} stored={stored as StoredFiling|null} history={history as unknown as HistoryData|null} supplemental={supplemental as unknown as SupplementalData|null} submissions={submissionsData?.filings??fallback.submissions}/>;
+ const [v4,targetPrice,quarterSeries]=await Promise.all([readCompanyV4(env?.DB,fallback.cik,asOf),readTargetPriceV4(env?.DB,fallback.cik,asOf),readCompanyQuarterSeriesV4(env?.DB,fallback.cik,asOf)]);
+ return <CompanyDetail v4={v4} targetPrice={targetPrice} quarterSeries={quarterSeries} exchange="NYSE" company={fallback} rpo={rpo} fallback={fallback} stored={stored as StoredFiling|null} history={history as unknown as HistoryData|null} supplemental={supplemental as unknown as SupplementalData|null} submissions={submissionsData?.filings??fallback.submissions}/>;
 }
