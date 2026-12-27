@@ -1,9 +1,10 @@
+import {createHash} from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {extractGuidanceR3} from "../lib/market-score/earnings-e1-r5-guidance-extractor-r3.mjs";
 const base={cik:"0000001234",accession:"0000001234-26-000001",document:"ex99.txt",sourceHash:"a".repeat(64),form:"8-K",acceptedAt:"2026-01-01T12:00:00Z",asOf:"2026-01-02T00:00:00Z"};
 const line=(value,context="FY2026 GAAP EPS (USD/SHARE)")=>"Guidance "+context+": "+value;
-const run=(text,extra={})=>extractGuidanceR3({...base,text,...extra});
+const run=(text,extra={})=>extractGuidanceR3({...base,text,sourceHash:createHash("sha256").update(text,"utf8").digest("hex"),...extra});
 test("explicit range and point",()=>{
  const r=run(line("-2 to -1")+"\n"+line("12","FY2026Q1 ADJUSTED REVENUE (USD MILLION)"));
  assert.deepEqual(r.records.map(x=>[x.kind,x.low,x.high]),[["RANGE",-2,-1],["POINT",12,12]]);
@@ -31,5 +32,7 @@ test("PIT and missing provenance fail closed",()=>{
 });
 test("deterministic evidence offsets and provenance",()=>{
  const s=line("2");const text="\n"+s;const r=run(text);assert.deepEqual(r,run(text));
- assert.deepEqual(r.records[0].evidence,{start:1,end:1+s.length,text:s});assert.equal(r.records[0].sourceHash,base.sourceHash);
+ assert.deepEqual(r.records[0].evidence,{start:1,end:1+s.length,text:s});assert.equal(r.records[0].sourceHash,createHash("sha256").update(text,"utf8").digest("hex"));
 });
+
+test("tampered source hash fails closed",()=>{const r=run(line("2"),{sourceHash:"a".repeat(64)});assert.equal(r.records.length,0);assert.equal(r.unresolved[0].reason,"SOURCE_HASH_MISMATCH");});
