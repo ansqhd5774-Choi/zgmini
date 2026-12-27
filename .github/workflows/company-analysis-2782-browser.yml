@@ -52,6 +52,14 @@ jobs:
       - name: Install locked application dependencies for branch fixture
         if: github.event_name == 'pull_request'
         run: npm ci
+      - name: Seed isolated local D1 directory fixture
+        run: |
+          test "$CI" = true
+          cat > "$RUNNER_TEMP/company-fixture-wrangler.json" <<'JSON'
+          {"name":"company-browser-fixture","compatibility_date":"2026-01-01","d1_databases":[{"binding":"DB","database_name":"site-creator-d1","database_id":"00000000-0000-4000-8000-000000000000"}]}
+          JSON
+          node --input-type=module -e 'import {writeFileSync} from "node:fs";const now=Date.now(),body=JSON.stringify({schema:"ZGMINI_COMPANY_PUBLIC_DIRECTORY_V1",asOf:new Date(now).toISOString().slice(0,10),entries:[{ticker:"AAPL",cik:"0000320193",exchange:"NASDAQ"}]});writeFileSync(process.env.RUNNER_TEMP+"/company-fixture.sql","CREATE TABLE IF NOT EXISTS market_public_snapshots_v1 (snapshot_key TEXT PRIMARY KEY, body TEXT NOT NULL, stored_at INTEGER NOT NULL); INSERT OR REPLACE INTO market_public_snapshots_v1 VALUES ("+["public:company:directory:v1",body].map(x=>String.fromCharCode(39)+x.replaceAll(String.fromCharCode(39),String.fromCharCode(39).repeat(2))+String.fromCharCode(39)).join(",")+","+now+");");'
+          node node_modules/wrangler/bin/wrangler.js d1 execute DB --local --persist-to .wrangler/state --config "$RUNNER_TEMP/company-fixture-wrangler.json" --file "$RUNNER_TEMP/company-fixture.sql"
       - name: Verify exact branch company routes
         if: github.event_name == 'pull_request'
         run: |
