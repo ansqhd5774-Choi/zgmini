@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {normalizeGuidanceKey,compareGuidanceTimeline} from "../lib/market-score/earnings-e1-r5-guidance-timeline-r3.mjs";
+const base={cik:"0000000001",periodKey:"FY2026",metric:"EPS",basis:"GAAP",unit:"USD/SHARE",accession:"0000000001-26-000001",sourceHash:"a".repeat(64),document:"ex99.htm",kind:"POINT"};
+const row=(day,n,extra={})=>({...base,acceptedAt:"2026-01-"+String(day).padStart(2,"0")+"T00:00:00Z",low:n,high:n,...extra});
+const run=rows=>compareGuidanceTimeline(rows,"2026-01-20T00:00:00Z");
+test("normalized key and explicit unit separation",()=>{assert.equal(normalizeGuidanceKey({...base,basis:"non-gaap"}),normalizeGuidanceKey({...base,basis:"ADJUSTED"}));assert.equal(normalizeGuidanceKey({...base,unit:"USD"}),null);assert.notEqual(normalizeGuidanceKey(base),normalizeGuidanceKey({...base,periodKey:"FY2026Q1"}));});
+test("chronological comparisons and reaffirmation",()=>{const r=run([row(3,3),row(1,2),row(2,2)]);assert.deepEqual(r.comparisons.map(x=>x.direction),["UNCHANGED","UP"]);assert.equal(r.unresolved[0].reason,"NO_COMPARABLE_PRIOR");});
+test("future excluded and duplicate not weighted",()=>{const r=run([row(1,2),row(2,3),row(2,3),row(21,9)]);assert.equal(r.comparisons.length,1);assert.equal(r.duplicates.length,1);assert.equal(r.unresolved[0].reason,"PIT_INVALID_OR_FUTURE");});
+test("withdrawal and conflicting batch break continuity",()=>{const r=run([row(1,2),row(2,null,{kind:"WITHDRAWN"}),row(3,3),row(4,4),row(4,5),row(5,6),row(6,7)]);assert.equal(r.comparisons.length,1);assert.equal(r.comparisons[0].current.low,7);});
+test("unknown key and malformed time fail closed",()=>{assert.equal(run([row(1,2),row(2,3),row(3,4,{unit:"?"})]).comparisons.length,0);assert.equal(run([row(1,2),row(2,3),row(3,4,{acceptedAt:"2026-02-30T00:00:00Z"})]).comparisons.length,0);});
+test("different periods and basis never compared",()=>{assert.equal(run([row(1,2),row(2,3,{basis:"ADJUSTED"}),row(3,4,{periodKey:"FY2026Q1"})]).comparisons.length,0);});
