@@ -1,6 +1,6 @@
 'use client';
 import {displayFinancialFacts} from '../../lib/company-analysis-v4/public-financial-ratios.mjs';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import type {serializeCompanyV4,serializeTargetPriceV4,readCompanyQuarterSeriesV4,serializeForm4V4,readFinancialPeriodsV4,readPeerAxesV4} from '../../lib/company-analysis-v4/public-read.mjs';
 export type V4Periods=Awaited<ReturnType<typeof readFinancialPeriodsV4>>;
 export type V4PeerAxes=Awaited<ReturnType<typeof readPeerAxesV4>>;
@@ -8,6 +8,9 @@ export type V4Snapshot=ReturnType<typeof serializeCompanyV4>;
 export type V4Form4=ReturnType<typeof serializeForm4V4>;
 export type V4QuarterSeries=Awaited<ReturnType<typeof readCompanyQuarterSeriesV4>>;
 export type V4TargetPrice=ReturnType<typeof serializeTargetPriceV4>;
+const subscribeHydration=()=>()=>{};
+const clientHydration=()=>true;
+const serverHydration=()=>false;
 const tabs=['summary','earnings','cash','financial'] as const;
 const titles=['종합 요약','실적·수익성','현금·자본배분','재무·공시'];
 const labels:Record<string,string>={axis_g:'성장성',axis_p:'수익성',axis_c:'자본효율',axis_q:'이익품질',axis_s:'재무안정성',axis_v:'가치평가',axis_r:'시장위험',final_score:'종합 점수',raw_rank_pct:'백분위',survival_grade:'생존 등급',coverage_level:'자료 범위',peer_group_label:'비교 집단',revenue:'매출',gross_profit:'매출총이익',operating_income:'영업이익',net_income:'순이익',pretax_income:'세전이익',income_tax:'법인세',ocf:'영업현금흐름',capex:'자본적 지출',da:'감가상각',cash:'현금',short_term_investments:'단기투자자산',interest_expense:'이자비용',total_debt:'총차입금',current_assets:'유동자산',current_liabilities:'유동부채',total_assets:'총자산',stockholders_equity:'자기자본',shares_diluted:'희석주식수',cost_of_revenue:'매출원가',selling_general_administrative:'판매관리비',research_and_development:'연구개발비',dividends_paid:'배당금',share_repurchases:'자사주 매입',stock_based_compensation:'주식보상비용',debt_repaid:'차입금 상환',debt_issued:'차입금 조달',fcf:'잉여현금흐름',gross_margin:'매출총이익률 (%)',operating_margin:'영업이익률 (%)',net_margin:'순이익률 (%)',cost_ratio:'매출원가율 (%)',rd_ratio:'연구개발비율 (%)',sga_ratio:'판매관리비율 (%)',current_ratio:'유동비율 (배)',equity_ratio:'자기자본비율 (%)',debt_asset_ratio:'차입금/자산 (%)',interest_coverage:'이자보상배율 (배)'};
@@ -44,8 +47,7 @@ function Radar({summary,peerAxes}:{summary:NonNullable<V4Snapshot>['tabs']['summ
 export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=null,quarterSeries=[],form4=null,quarters=[],years=[],peerAxes=null,filings=[]}:{name:string;ticker:string;exchange:string;snapshot:V4Snapshot;targetPrice?:V4TargetPrice;quarterSeries?:V4QuarterSeries;form4?:V4Form4;quarters?:V4Periods;years?:V4Periods;peerAxes?:V4PeerAxes;filings?:readonly {accession:string;filed:string;form:string;url:string}[]}){
  const [period,setPeriod]=useState<'Q'|'Y'>('Q');
  const [tab,setTab]=useState<(typeof tabs)[number]>('summary');
- const [hydrated,setHydrated]=useState(false);
- useEffect(()=>{setHydrated(true);},[]);
+ const hydrated=useSyncExternalStore(subscribeHydration,clientHydration,serverHydration);
  const symbol=(exchange==='NYSE AMERICAN'?'AMEX':exchange)+':'+ticker;
  const flags=snapshot?.tabs.financial.red_flag_summaries??[];
  const enrich=(rows:V4Periods)=>rows.map(r=>({...r,facts:{...r.facts,...Object.fromEntries(Object.entries(displayFinancialFacts(r.facts)).filter(([,v])=>v!==null))}}));
