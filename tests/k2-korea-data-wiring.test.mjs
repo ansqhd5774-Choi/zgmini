@@ -161,5 +161,8 @@ test('Korea independent API markets survive store refresh without borrowing comp
  const markets={KOSPI:{status:'READY',score:0,history:[{date:'20261218',score:0}]},KOSDAQ:{status:'UNAVAILABLE',score:null,history:[]}};
  const store=koreaStoreForCancellation(async()=>({ok:true,json:async()=>({composite:{methodologyVersion:'kr-fg-cnn-r7-1.0.0',score:60},markets})}));
  await store.load();assert.equal(store.snapshot().markets.KOSPI.score,0);assert.equal(store.snapshot().markets.KOSDAQ.score,null);assert.equal(store.snapshot().markets.KOSPI.history[0].score,0);
- const ui=read('app/korea-composite-view.tsx');assert.match(ui,/comparisonLines=\{comparisonLines\}/);assert.match(ui,/markets\[m.key\]\?\.status!=='READY'/);
+ const ui=read('app/korea-composite-view.tsx');assert.match(ui,/comparisonLines=\{comparisonLines\}/);
+ assert.match(ui,/marketValues=\{\.\.\.markets,KOREA:/,'independent market results remain separate from the national composite');
+ assert.match(ui,/const value=marketValues\[m.key\],ready=value\?\.status==='READY'/);
+ assert.match(ui,/disabled=\{!ready\}/,'unavailable markets cannot be selected');
 });
