@@ -23,10 +23,11 @@ export const metadata:Metadata={
 export const dynamic='force-dynamic';
 
 export default async function IonqPage(){
+ const db=(env as unknown as {DB_CORE?:D1Database;DB?:D1Database})?.DB_CORE??env?.DB;
  const identity=companyRouteIdentity({ticker:fallback.ticker,cik:fallback.cik,exchange:'NYSE'});
- const [stored,history,supplemental,submissionsData,rpo]=await Promise.all([readIonqPublic(env?.DB),readIonqHistory(env?.DB),readIonqSupplemental(env?.DB),readIonqSubmissions(env?.DB),readCompanyRpo(env?.DB,identity)]);
+ const [stored,history,supplemental,submissionsData,rpo]=await Promise.all([readIonqPublic(db),readIonqHistory(db),readIonqSupplemental(db),readIonqSubmissions(db),readCompanyRpo(db,identity)]);
  const asOf=new Date().toISOString().slice(0,10);
- const [v4,targetPrice,quarterSeries,form4]=await Promise.all([readCompanyV4(env?.DB,fallback.cik,asOf),readTargetPriceV4(env?.DB,fallback.cik,asOf),readCompanyQuarterSeriesV4(env?.DB,fallback.cik,asOf),readForm4V4(env?.DB,fallback.cik,asOf)]);
- const [quarters,years,peerAxes]=await Promise.all([readFinancialPeriodsV4(env?.DB,fallback.cik,asOf,'Q'),readFinancialPeriodsV4(env?.DB,fallback.cik,asOf,'Y'),v4?readPeerAxesV4(env?.DB,fallback.cik,v4.as_of_date):null]);
+ const [v4,targetPrice,quarterSeries,form4]=await Promise.all([readCompanyV4(db,fallback.cik,asOf),readTargetPriceV4(db,fallback.cik,asOf),readCompanyQuarterSeriesV4(db,fallback.cik,asOf),readForm4V4(db,fallback.cik,asOf)]);
+ const [quarters,years,peerAxes]=await Promise.all([readFinancialPeriodsV4(db,fallback.cik,asOf,'Q'),readFinancialPeriodsV4(db,fallback.cik,asOf,'Y'),v4?readPeerAxesV4(db,fallback.cik,v4.as_of_date):null]);
  return <CompanyDetail quarters={quarters} years={years} peerAxes={peerAxes} v4={v4} targetPrice={targetPrice} quarterSeries={quarterSeries} form4={form4} exchange="NYSE" company={fallback} rpo={rpo} fallback={fallback} stored={stored as StoredFiling|null} history={history as unknown as HistoryData|null} supplemental={supplemental as unknown as SupplementalData|null} submissions={submissionsData?.filings??fallback.submissions}/>;
 }

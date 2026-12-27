@@ -12,7 +12,7 @@ const SYMBOL_RE = /^[A-Z0-9.-]{1,12}$/;
 
 function coreDb(): D1Database | undefined {
   const native = env as unknown as {DB?: D1Database; DB_CORE?: D1Database};
-  return native.DB ?? native.DB_CORE;
+  return native.DB_CORE ?? native.DB;
 }
 
 async function resolveCik(db: D1Database, rawSymbol: string | null, rawCik: string | null): Promise<{symbol: string | null; cik: string | null}> {

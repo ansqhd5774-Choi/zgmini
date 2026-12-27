@@ -8,5 +8,5 @@ test('V4 UI four tab labels and separate quote/chart',()=>{for(const s of ['종�
 test('V4 UI no internal fields or market raw fields',()=>assert.doesNotMatch(ui,/base_score|effective_weight|survival_cap|market_cap|raw_value|G01|V04|S04|EV\/EBITDA|EV\/Sales|FCF Yield/));
 test('V4 UI no subjective or internal labels',()=>assert.doesNotMatch(ui,/강점|우수|양호|보통|약점|최상|부진|취약|매력 구간|독립 위젯|단순 조회용|추상 점수|세부 산식|자체 산출/));
 test('V4 UI no price extraction or upside calculation',()=>assert.doesNotMatch(ui,/postMessage|contentWindow|contentDocument|upside|괴리율|상승여력/));
-test('V4 both detail routes use public read',()=>{for(const p of ['app/companies/[company]/page.tsx','app/companies/ionq/page.tsx'])assert.match(read(p),/readCompanyV4\(env\?\.DB/)});
+test('V4 both detail routes use public read',()=>{for(const p of ['app/companies/[company]/page.tsx','app/companies/ionq/page.tsx']){const src=read(p);assert.match(src,/DB_CORE\?\?env\?\.DB/);assert.match(src,/readCompanyV4\(db,/)}});
 test('V4 responsive grid and dynamic sector source',()=>{assert.match(css,/max-width:1280px/);assert.match(css,/\.zg-v4 dl\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);assert.match(read('app/companies/company-data.ts'),/FROM company_universe_v4/);assert.match(read('app/companies/company-directory.tsx'),/new Set\(entries\.flatMap/)});
