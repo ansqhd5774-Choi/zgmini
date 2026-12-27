@@ -22,7 +22,7 @@ export const providerRoleDefinitions=[
  ['HTTP','www.bls.gov',['bls-calendar']],['HTTP','www.census.gov',['census-calendar']],
  ['HTTP','www.cftc.gov',['cftc-calendar']],['HTTP','www.eia.gov',['eia-epm-calendar','supply-r10']],
  ['HTTP','www.federalreserve.gov',['fed-calendar','fed-monthly-calendar','fed-fomc-calendar','macro']],
- ['HTTP','www.nass.usda.gov',['nass-calendar']],['HTTP','www.newyorkfed.org',['nyfed-calendar','gscpi']],
+ ['HTTP','www.newyorkfed.org',['nyfed-calendar','gscpi']],
  ['HTTP','www.sec.gov',['fundflows']],['HTTP','www.usda.gov',['usda-calendar']],
  ['HTTP','www.frbsf.org',['supply-r10']],['HTTP','fred.stlouisfed.org',['supply-consumption']],
  ['HTTP','press.spglobal.com',['pit-universe']]
@@ -32,7 +32,7 @@ export const calendarRoleBindings={
  fed:['www.federalreserve.gov','fed-calendar'],fed_calendar:['www.federalreserve.gov','fed-monthly-calendar'],
  fed_fomc:['www.federalreserve.gov','fed-fomc-calendar'],census:['www.census.gov','census-calendar'],
  eia:['ir.eia.gov','eia-calendar'],usda:['www.usda.gov','usda-calendar'],
- usda_nass:['www.nass.usda.gov','nass-calendar'],cftc:['www.cftc.gov','cftc-calendar'],
+ cftc:['www.cftc.gov','cftc-calendar'],
  tic:['home.treasury.gov','tic-calendar'],eia_epm:['www.eia.gov','eia-epm-calendar'],
  nyfed:['www.newyorkfed.org','nyfed-calendar']
 };

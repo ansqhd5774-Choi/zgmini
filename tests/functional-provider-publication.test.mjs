@@ -63,7 +63,7 @@ test('incomplete functional snapshot falls back to verified transport counts wit
  assert.equal(withinCycle.functional,undefined);
  assert.equal(withinCycle.coverage,'PARTIAL');
  assert.equal(withinCycle.checkedAt,new Date(now).toISOString());
- assert.equal(withinCycle.api.total,14);
+ assert.equal(withinCycle.api.total,13);
  assert.ok(withinCycle.http===null||withinCycle.http.total>=0);
  assert.equal(JSON.stringify(withinCycle).includes('api.example'),false);
 }));

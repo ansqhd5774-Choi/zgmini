@@ -13,7 +13,7 @@ test('Breadth IEX host belongs to the HTTP roster without fabricating functional
  assert.deepEqual(input.scope.unknownHosts,[]);
  const summary=summarizeFunctionalProviders({...input,now});
  assert.equal(summary.rows.find(r=>r.host===host).state,'UNKNOWN');
- assert.equal(summary.http.total,23);
+ assert.equal(summary.http.total,22);
  assert.equal(summary.api.total,15);
  assert.equal(build({tasks,observedHosts:[host,'unknown.example'],now}).inventoryComplete,false);
 });
@@ -247,7 +247,7 @@ test('approved observed hosts auto-enroll and auto-retire after leaving the 14-d
  const observedSummary=summarizeFunctionalProviders({...observedOnly,now});
  assert.equal(observedSummary.rows.find(r=>r.host===host)?.method,'HTTP');
  assert.equal(observedSummary.rows.find(r=>r.host===host)?.state,'UNKNOWN');
- assert.equal(observedSummary.http.total,24);
+ assert.equal(observedSummary.http.total,23);
 
  // 2) COMPLETE + HTTP 200 event -> NORMAL
  const okEvent={at:new Date(now-5000).toISOString(),job:'credit-macro',status:'COMPLETE',providers:{[host]:{requests:1,statuses:{200:1}}}};
@@ -266,7 +266,7 @@ test('approved observed hosts auto-enroll and auto-retire after leaving the 14-d
  const retired=build({tasks,events:[oldEvent],now});
  const retiredSummary=summarizeFunctionalProviders({...retired,now});
  assert.equal(retiredSummary.rows.find(r=>r.host===host),undefined);
- assert.equal(retiredSummary.http.total,23);
+ assert.equal(retiredSummary.http.total,22);
 
  // 5) Newly declared collector host -> auto-added as API
  const declared='apis.data.go.kr';

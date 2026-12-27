@@ -12,6 +12,7 @@ const names={macro:'거시경제',macroCredit:'거시 신용',credit:'채권·�
 const read=(file,fallback)=>{try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}};
 export const COLLECTION_RECOVERY_POLICY=Object.freeze({intervalMs:5*60000,maxFailures:3,maxAgeMs:15*60000,healthyPublicationAgeMs:10*60000});
 export const STALE_404_AUTO_RETIRE_MS=48*60*60*1000;
+export const RETIRED_PROVIDER_HOSTS=new Set(['www.nass.usda.gov','data.nass.usda.gov']);
 const OPTIONAL_EVIDENCE_TAIL_BYTES=8*1024*1024;
 const OPTIONAL_EVIDENCE_MAX_LINES=16_000;
 // Read only the existing sanitized collection-event ledger. This is called
@@ -142,6 +143,16 @@ export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLoc
   newlyActive.delete(key);
   state.communicationSeen[key]={at:evidence.at,outcome:'OPTIONAL_UNAVAILABLE'};
   state.events.push({key,at:evidence.at,status:'OPTIONAL_UNAVAILABLE_VERIFIED',scope:evidence.scope});
+  changed=true;
+ }
+ // Retire alerts for owner-retired / WAF-blocked retired providers (raw logs preserved).
+ for(const key of Object.keys(state.active)){
+  const host=key.split(':')[0].toLowerCase();
+  if(!RETIRED_PROVIDER_HOSTS.has(host))continue;
+  delete state.active[key];
+  newlyActive.delete(key);
+  state.communicationSeen[key]={at:now,outcome:'RETIRED_PROVIDER'};
+  state.events.push({key,at:now,status:'COMMUNICATION_RETIRED_PROVIDER'});
   changed=true;
  }
  // Self-healing: retire stale 404-only zombie alerts after 48h when the same host

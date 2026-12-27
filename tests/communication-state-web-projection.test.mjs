@@ -21,7 +21,7 @@ test('only actual PC verdicts count: no calendar parse or inferred cadence',()=>
  const s=state();observe(s,RELEASE_SOURCES.bea.url,'OK',now-100*3600000);
  const h=roster('www.bea.gov');h.items[0].lastOutcome='failure';h.items[0].lastEventStatuses={'503':1};h.items[0].expectedIntervalMs=60000;
  const x=result(s,h);
- assert.deepEqual(x.api,{normal:1,failed:0,unknown:13,total:14});
+ assert.deepEqual(x.api,{normal:1,failed:0,unknown:12,total:13});
  assert.deepEqual(x.http,{normal:1,failed:0,unknown:0,total:1});
  assert.equal(x.status,'unknown');
 });
@@ -30,7 +30,7 @@ test('Fed G17, FOMC and monthly calendar are distinct exact endpoint groups',()=
  observe(s,RELEASE_SOURCES.fed_fomc.url,'FAILED');
  observe(s,'https://www.federalreserve.gov/newsevents/2027-january.htm?view=calendar','OK');
  const x=result(s,roster('www.federalreserve.gov'));
- assert.deepEqual(x.api,{normal:2,failed:1,unknown:11,total:14});
+ assert.deepEqual(x.api,{normal:2,failed:1,unknown:10,total:13});
  assert.equal(x.http.failed,1);assert.equal(x.status,'partial');
 });
 test('recovery requires the same endpoint; other successful paths cannot clear it',()=>{
@@ -48,7 +48,7 @@ test('all fourteen verified collector groups map, including dynamic exact GET pa
  id==='nyfed'?'https://www.newyorkfed.org/research/calendars/i-dec26.html':spec.url);
  for(const u of urls)observe(s,u,'OK');
  const x=result(s,roster(...new Set(urls.map(u=>new URL(u).hostname))));
- assert.deepEqual(x.api,{normal:14,failed:0,unknown:0,total:14});
+ assert.deepEqual(x.api,{normal:13,failed:0,unknown:0,total:13});
  assert.equal(x.status,'healthy');
 });
 test('known BLS alternative, EIA schedule, Treasury history and historical month identity',()=>{
@@ -66,7 +66,7 @@ test('unknown quota or unrelated path never becomes a green API group',()=>{
  const key=observe(s,RELEASE_SOURCES.fed.url,'UNKNOWN');
  assert.ok(key);
  const x=result(s,roster('www.bea.gov','www.federalreserve.gov'));
- assert.equal(x.api.normal,0);assert.equal(x.api.unknown,14);assert.equal(x.http.normal,1);assert.equal(x.http.unknown,1);
+ assert.equal(x.api.normal,0);assert.equal(x.api.unknown,13);assert.equal(x.http.normal,1);assert.equal(x.http.unknown,1);
 });
 test('retired provider and single-observation host do not change the existing denominator',()=>{
  const s=state();observe(s,'https://data.alpaca.markets/v2/bars','FAILED');observe(s,'https://production.dataviz.cnn.io/index','OK');
@@ -97,7 +97,7 @@ test('public indicator falls back to verified transport counts and uses one aggr
  const db={prepare(sql){queries++;assert.match(sql,/public_feed_snapshots_v1/);return {bind(key){assert.equal(key,'api-connection-health');return {first:async()=>({body:JSON.stringify(p)})}}}}};
  const res=await readPublicApiConnectionHealth(db,now),x=await res.json();
  assert.equal(queries,1);assert.equal(res.status,200);
- assert.deepEqual(x.api,{normal:1,failed:0,unknown:13,total:14});
+ assert.deepEqual(x.api,{normal:1,failed:0,unknown:12,total:13});
  assert.deepEqual(x.http,{normal:1,failed:0,unknown:0,total:1});
  assert.equal(x.coverage,'PARTIAL');assert.equal(x.checkedAt,new Date(now).toISOString());
  assert.deepEqual(Object.keys(x).sort(),['version','status','coverage','normal','failed','unknown','total','checkedAt','api','http'].sort());
@@ -137,7 +137,7 @@ test('explicit HTTP evidence only: 304, failure priority, ambiguous legacy error
  rememberHistoricalHttpResponse(e,key,{requests:1,statuses:{200:1}},now-1000);
  assert.equal(e.get(key).outcome,'OK');
  const old=new Map([[key,{at:now-15*86400000,outcome:'OK'}]]);
- assert.equal(buildCommunicationStateProjection(state(),roster(fp.host),now,{transportEvidence:old}).api.unknown,14);
+ assert.equal(buildCommunicationStateProjection(state(),roster(fp.host),now,{transportEvidence:old}).api.unknown,13);
 });
 test('legacy receipts require exact complete independent host status reconciliation',()=>{
  const fp=providerEndpointFingerprint(RELEASE_SOURCES.bea.url),key=fp.host+':'+fp.id;

@@ -19,7 +19,7 @@ const validStatusCounts=(value,requests)=>value===undefined||value===null||
 // count, not an assertion about all configured API keys or URLs.
 export const MONITORED_CALENDAR_SOURCES=Object.freeze([
  'bls','bea','fed','fed_calendar','fed_fomc','census','eia','usda',
- 'usda_nass','cftc','treasury','tic','eia_epm','nyfed'
+ 'cftc','treasury','tic','eia_epm','nyfed'
 ]);
 export const MONITORED_DIRECT_ENDPOINTS=Object.freeze(['earnings_api','dol_eta539']);
 export const MONITORED_SOURCE_IDS=Object.freeze([...MONITORED_CALENDAR_SOURCES,...MONITORED_DIRECT_ENDPOINTS]);

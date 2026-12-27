@@ -171,17 +171,17 @@ const recentReceipts=()=>({status:'OBSERVED',tailTruncated:false,rowsTruncated:f
  receipt('dol_eta539','https://oui.doleta.gov/unemploy/csv/ar539.csv',today)
 ]});
 
-test('all 16 monitored source groups aggregate only from 14 parsed calendar sources and two exact HTTP path receipts',()=>{
+test('all 15 monitored source groups aggregate only from 13 parsed calendar sources and two exact HTTP path receipts',()=>{
  const snapshot=buildMonitoredSourceHealth(monitoredCalendar(),recentReceipts(),evidenceNow);
  const summary=summarizeApiConnectionHealth(snapshot,evidenceNow);
- assert.equal(snapshot.items.length,16);
- assert.equal(summary.normal,16);
+ assert.equal(snapshot.items.length,15);
+ assert.equal(summary.normal,15);
  assert.equal(summary.failed,0);
  assert.equal(summary.unknown,0);
- assert.equal(summary.total,16);
+ assert.equal(summary.total,15);
  assert.equal(summary.status,'unknown'); // HTTP cohort has not been observed yet
- assert.equal(publicApiConnectionSummary(summary).normal,16);
- assert.equal(publicApiConnectionSummary(summary).total,16);
+ assert.equal(publicApiConnectionSummary(summary).normal,15);
+ assert.equal(publicApiConnectionSummary(summary).total,15);
  assert.deepEqual(Object.keys(publicApiConnectionSummary(summary)).sort(),
   ['version','status','coverage','normal','failed','unknown','total','checkedAt','api','http'].sort());
 });
@@ -191,10 +191,10 @@ test('unobserved direct endpoint paths are unknown, not proved by unrelated succ
  const log={status:'OBSERVED',tailTruncated:false,rowsTruncated:false,
   lines:[receipt('unrelated',unrelated,today)]};
  const summary=summarizeApiConnectionHealth(buildMonitoredSourceHealth(monitoredCalendar(),log,evidenceNow),evidenceNow);
- assert.equal(summary.normal,14);
+ assert.equal(summary.normal,13);
  assert.equal(summary.unknown,2);
  assert.equal(summary.failed,0);
- assert.equal(summary.total,16);
+ assert.equal(summary.total,15);
  assert.equal(summary.status,'unknown');
 });
 
@@ -207,7 +207,7 @@ test('exact latest direct-path 503 is warning even if yesterday was 200',()=>{
  ]};
  const summary=summarizeApiConnectionHealth(buildMonitoredSourceHealth(monitoredCalendar(),log,evidenceNow),evidenceNow);
  assert.equal(summary.failed,1);
- assert.equal(summary.normal,15);
+ assert.equal(summary.normal,14);
  assert.equal(summary.unknown,0);
  assert.equal(summary.status,'partial');
 });
@@ -222,14 +222,14 @@ test('stale 200, missing calendar parse and quota guard do not become false conn
  ]};
  const snapshot=buildMonitoredSourceHealth(sources,log,evidenceNow);
  const summary=summarizeApiConnectionHealth(snapshot,evidenceNow);
- assert.equal(summary.normal,13);
+ assert.equal(summary.normal,12);
  assert.equal(summary.failed,0);
  assert.equal(summary.unknown,3);
 });
 
 test('incomplete or forged monitored registry never publishes a green count',()=>{
  const snapshot=buildMonitoredSourceHealth(monitoredCalendar(),recentReceipts(),evidenceNow);
- const forged={...snapshot,items:snapshot.items.slice(0,15)};
+ const forged={...snapshot,items:snapshot.items.slice(0,14)};
  const out=summarizeApiConnectionHealth(forged,evidenceNow);
  assert.equal(out.total,null);
  assert.equal(publicApiConnectionSummary(out).total,null);
@@ -256,17 +256,17 @@ test('separate API 14/14 and HTTP 32/32 when both evidence sets are valid',()=>{
  snapshot.httpHosts=allHttpHosts(evidenceNow);
  const summary=summarizeApiConnectionHealth(snapshot,evidenceNow);
  const body=publicApiConnectionSummary(summary);
- assert.deepEqual(body.api,{normal:14,failed:0,unknown:0,total:14});
+ assert.deepEqual(body.api,{normal:13,failed:0,unknown:0,total:13});
  assert.deepEqual(body.http,{normal:32,failed:0,unknown:0,total:32});
  assert.equal(body.status,'healthy');
- assert.equal(body.normal,16); // legacy monitored sources unchanged
+ assert.equal(body.normal,15); // legacy monitored sources unchanged
  assert.ok(!JSON.stringify(body).includes('host0.provider'));
 });
 test('HTTP host failure changes ratio, never prints fabricated 32/32',()=>{
  const snapshot=buildMonitoredSourceHealth(monitoredCalendar(),recentReceipts(),evidenceNow);
  snapshot.httpHosts=allHttpHosts(evidenceNow,{7:'failure'});
  const body=publicApiConnectionSummary(summarizeApiConnectionHealth(snapshot,evidenceNow));
- assert.deepEqual(body.api,{normal:14,failed:0,unknown:0,total:14});
+ assert.deepEqual(body.api,{normal:13,failed:0,unknown:0,total:13});
  assert.deepEqual(body.http,{normal:31,failed:1,unknown:0,total:32});
  assert.equal(body.status,'partial');
 });
@@ -325,10 +325,10 @@ test('HTTP stale cadence is unknown rather than orange failure',()=>{
  assert.deepEqual(body.http,{normal:31,failed:0,unknown:1,total:32});
  assert.equal(body.status,'unknown');
 });
-test('legacy-only monitored snapshot retains API 14 but does not assert HTTP 32',()=>{
+test('legacy-only monitored snapshot retains API 13 but does not assert HTTP 32',()=>{
  const snapshot=buildMonitoredSourceHealth(monitoredCalendar(),recentReceipts(),evidenceNow);
  const body=publicApiConnectionSummary(summarizeApiConnectionHealth(snapshot,evidenceNow));
- assert.deepEqual(body.api,{normal:14,failed:0,unknown:0,total:14});
+ assert.deepEqual(body.api,{normal:13,failed:0,unknown:0,total:13});
  assert.equal(body.http,null);
  assert.equal(body.status,'unknown');
 });
