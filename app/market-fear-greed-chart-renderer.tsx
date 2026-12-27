@@ -57,6 +57,7 @@ export function MarketFearGreedChart({
   yAxisMax = 100,
   color = '#ff7076',
   showExtrema = false,
+  showPrimaryLine = true,
   axisTickInterval = 0,
   marketScoreBands = false,
   observedRanges = [],
@@ -86,6 +87,7 @@ export function MarketFearGreedChart({
   yAxisMax?: number;
   color?: string;
   showExtrema?: boolean;
+  showPrimaryLine?: boolean;
   axisTickInterval?: 0 | 'preserveStartEnd';
   marketScoreBands?: boolean;
   observedRanges?: MarketObservedRange[];
@@ -348,7 +350,7 @@ export function MarketFearGreedChart({
       />
       {dateAxis&&<MarketHoverAxisDate {...hoverAxisProps}/>}
       {comparisonLines.map(line=><Area key={line.id} className={`cnn-comparison-${line.id}`} type="monotone" dataKey={line.id} stroke={line.color} fill="none" strokeWidth={2.2} dot={false} connectNulls={false} activeDot={false} isAnimationActive={false}/>)}
-      <Area
+      {showPrimaryLine&&<Area
         type="monotone"
         dataKey="score"
         stroke={lineSegments ? 'none' : color}
@@ -362,7 +364,7 @@ export function MarketFearGreedChart({
         animationBegin={120}
         animationDuration={950}
         animationEasing="ease-out"
-      />
+      />}
       {showIsolatedPoints&&data.map((point,index)=>typeof point.score==='number'&&point.date!==latestPoint?.date&&typeof data[index-1]?.score!=='number'&&typeof data[index+1]?.score!=='number'?<ReferenceDot key={`isolated-${point.date}`} x={chartX(point.date)} y={point.score} r={2.5} fill={color} stroke="none" ifOverflow="visible"/>:null)}
       {observedRanges.filter(row=>row.high>row.low).map(row=><ReferenceLine
         key={`cnn-observed-range-${instanceKey}-${row.date}`}

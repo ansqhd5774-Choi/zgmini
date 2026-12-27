@@ -52,6 +52,7 @@ export type MarketFearGreedChartProps = {
   yAxisMax?: number;
   color?: string;
   showExtrema?: boolean;
+  showPrimaryLine?: boolean;
   axisTickInterval?: 0 | 'preserveStartEnd';
   marketScoreBands?: boolean;
   observedRanges?: MarketObservedRange[];

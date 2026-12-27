@@ -10,6 +10,7 @@ import {MarketBreadthStrip} from './market-breadth-strip';
 import {MarketCardInsight} from './market-card-insight';
 import {MarketFearGreedChart,type MarketFearGreedChartPoint,type MarketFearGreedChartValidPoint} from './market-fear-greed-chart';
 import {fearGreedStateColor} from '../lib/fear-greed-state-color.mjs';
+import marketSelectorStyles from './fear-greed/usa/market-selector.module.css';
 import {koreaRev7DisplayDayMs,koreaRev7VisibleHistoryDays,koreaRev7ChartScore} from '../lib/korea-rev7-display-day-r4.mjs';
 
 const KoreaCompositePlot=lazy(()=>import('../components/korea-composite-plot'));
@@ -242,10 +243,19 @@ function KoreanInspectedGauge({store,value,state,dayDelta,periodDelta,periodLabe
 
 export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:boolean;showBreadth?:boolean}={}){
  const {composite:c,loading,markets}=useKoreaFunds();
- const [selectedMarkets,setSelectedMarkets]=useState<string[]>([]);
+ const [selectedMarkets,setSelectedMarkets]=useState<string[]>(['korea']);
  const inspectionStore=useMemo(()=>createChartInspectionStore(),[]);
- const marketOptions=([{id:'kospi',key:'KOSPI',label:'코스피',color:'#3b82f6'},{id:'kosdaq',key:'KOSDAQ',label:'코스닥',color:'#fbbf24'},{id:'konex',key:'KONEX',label:'코넥스',color:'#53d7ad'}] as const);
- const comparisonLines=marketOptions.filter(m=>selectedMarkets.includes(m.id)&&markets[m.key]?.status==='READY').map(m=>({id:m.id,color:m.color,values:new Map((markets[m.key]?.history??[]).map(p=>[p.date,p.score]))}));
+ const marketOptions=([{id:'korea',key:'KOREA',label:'한국시장',color:'#cbd5e1'},{id:'kospi',key:'KOSPI',label:'코스피',color:'#3b82f6'},{id:'kosdaq',key:'KOSDAQ',label:'코스닥',color:'#ec4899'},{id:'konex',key:'KONEX',label:'코넥스',color:'#a855f7'}] as const);
+ const marketValues={...markets,KOREA:{status:c?.status,score:c?.displayScore,history:c?.history}};
+ const primaryVisible=selectedMarkets.includes('korea');
+ const comparisonLines=marketOptions.filter(m=>m.key!=='KOREA'&&selectedMarkets.includes(m.id)&&marketValues[m.key]?.status==='READY').map(m=>({id:m.id,color:m.color,values:new Map((marketValues[m.key]?.history??[]).map(p=>[p.date,p.score]))}));
+ const renderMarketButtons=()=>marketOptions.map(m=>{
+  const value=marketValues[m.key],ready=value?.status==='READY';
+  return <button key={m.id} className={marketSelectorStyles.tab} type="button" data-kr-market={m.id} title={m.key==='KONEX'?'비교 가능 종목집합 · 자체 7팩터 지수(PCR·신용잔고 대체)':m.key==='KOREA'?'기존 한국 종합 지수 · KOSPI 기반 R7':undefined} disabled={!ready} aria-pressed={selectedMarkets.includes(m.id)&&ready} onClick={()=>{inspectionStore.publish(null);setSelectedMarkets(prev=>prev.includes(m.id)?prev.filter(id=>id!==m.id):[...prev,m.id]);}}>
+   <span className={marketSelectorStyles.dot} aria-hidden="true" style={{background:m.color}}/>
+   <span className={marketSelectorStyles.label}><span data-market-label>{m.label}</span><span className={marketSelectorStyles.score}><span data-market-score-text>{ready?value?.score?.toFixed(1)??'—':'—'}</span></span></span>
+  </button>;
+ });
  const [selectedPeriod,setSelectedPeriod]=useState<MarketPeriod>(DEFAULT_KOREA_MARKET_PERIOD);
  const valid=typeof c?.displayScore==='number'&&Number.isFinite(c.displayScore)&&c.displayScore>=0&&c.displayScore<=100
   &&Number.isFinite(koreaRev7DisplayDayMs(c?.observationDate));
@@ -357,21 +367,22 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
    onChange={period=>{inspectionStore.publish(null);setSelectedPeriod(period);}}
    ariaLabel="한국 공포탐욕 차트 기간"
   />}
-  chart={<><div className={detail?"kr-detail-market-selector":"kr-desktop-market-selector"}>{true&&<div className="kr-desktop-market-row" role="group" aria-label="한국 시장 비교 선택">{marketOptions.map(m=><button key={m.id} type="button" data-kr-market={m.id} title={m.key==='KONEX'?'비교 가능 종목집합 · 자체 7팩터 지수(PCR·신용잔고 대체)':undefined} disabled={markets[m.key]?.status!=='READY'} aria-pressed={selectedMarkets.includes(m.id)&&markets[m.key]?.status==='READY'} onClick={()=>setSelectedMarkets(prev=>prev.includes(m.id)?prev.filter(id=>id!==m.id):[...prev,m.id])}><span aria-hidden="true" style={{background:m.color}}/><span>{m.label}</span><span>{markets[m.key]?.status==='READY'?markets[m.key]?.score?.toFixed(1)??'—':'—'}</span><i className="fg-desktop-toggle" aria-hidden="true"/></button>)}</div>}</div><MarketFearGreedChart
-   showExtrema
-   onInspectPoint={detail?undefined:inspectionStore.publish}
+  chart={<><div className={detail?"kr-detail-market-selector":"kr-desktop-market-selector"}><div className={'kr-desktop-market-row '+marketSelectorStyles.row} role="group" aria-label="한국 시장 비교 선택">{renderMarketButtons()}</div></div><MarketFearGreedChart
+   showExtrema={primaryVisible}
+   showPrimaryLine={primaryVisible}
+   onInspectPoint={detail||!primaryVisible?undefined:inspectionStore.publish}
    axisDateOnly={!detail}
-   color={fearGreedStateColor(loading?'확인 중':valid?(c!.stageLabel??'확인 불가'):'확인 불가')}
+   color={marketOptions[0].color}
    data={chartHistory}
    comparisonLines={comparisonLines}
    axisTicks={chartAxis.ticks}
    axisLabels={chartAxis.labels}
-   latestPoint={latestHistoryPoint}
+   latestPoint={primaryVisible?latestHistoryPoint:null}
    instanceKey={`kr-${selectedPeriod}`}
    gradientId="korea-fg-fill"
    formatTooltipLabel={value=>formatDate(value)}
    emptyLabel={loading?'확인 중':c?.status==='WARMUP'?'계산 준비 중':'공통 관측 이력 없음'}
-  />{!detail&&<div className="kr-mobile-selector" role="group" aria-label="한국 시장 비교 선택">{marketOptions.map(m=><button key={m.id} type="button" data-kr-market={m.id} title={m.key==='KONEX'?'비교 가능 종목집합 · 자체 7팩터 지수(PCR·신용잔고 대체)':undefined} disabled={markets[m.key]?.status!=='READY'} aria-pressed={selectedMarkets.includes(m.id)&&markets[m.key]?.status==='READY'} onClick={()=>setSelectedMarkets(prev=>prev.includes(m.id)?prev.filter(id=>id!==m.id):[...prev,m.id])}><span aria-hidden="true" style={{background:m.color}}/><span>{m.label}</span><span>{markets[m.key]?.status==='READY'?markets[m.key]?.score?.toFixed(1)??'—':'—'}</span></button>)}</div>}</>}
+  />{!detail&&<div className={'kr-mobile-selector '+marketSelectorStyles.row} role="group" aria-label="한국 시장 비교 선택">{renderMarketButtons()}</div>}</>}
   breadth={showBreadth && !detail ? <MarketBreadthStrip market="korea"/> : undefined}
   footer={{
    href:"/fear-greed/korea/",

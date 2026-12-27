@@ -10,7 +10,7 @@ test('US gauge consumes inspected score and restores latest when inspection clea
 });
 test('Korean gauge consumes chart inspection and clears on period change',()=>{
  const s=read('app/korea-composite-view.tsx');
- assert.ok(s.includes('onInspectPoint={detail?undefined:inspectionStore.publish}'));
+ assert.ok(s.includes('onInspectPoint={detail||!primaryVisible?undefined:inspectionStore.publish}'));
  assert.ok(s.includes('score={score===null?value:score.toFixed(1)}'));
  assert.ok(s.includes('inspectionStore.publish(null);setSelectedPeriod(period)'));
 });
