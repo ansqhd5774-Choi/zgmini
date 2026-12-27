@@ -52,3 +52,43 @@ export function convertCompanyFacts(doc,submissions,cik,asOf){
  for(const k of conflicts)selected.delete(k);
  return [...selected.values()];
 }
+
+import {paidDates,readPaidDaily,readPaidProjection} from '../pc-writer/marketparquet-paid-store.mjs';
+import {evaluatePITUniverse} from '../../lib/company-analysis-v4/inputs.mjs';
+// Use only completed UTC dates strictly preceding the cutoff day.
+// Risk metrics use 21/126/252 trading-session windows; missing windows stay null.
+export function marketInputs(series){
+ const empty={market_cap:null,ev:null,volatility:null,mdd:null,return_6m:null,return_1m:null};
+ if(!Array.isArray(series)||series.some((r,i)=>!day(r.date)||!Number.isFinite(r.close)||r.close<=0||(i>0&&r.date<=series[i-1].date)))throw Error('V4_MARKET_SERIES_INVALID');
+ const prices=series.map(r=>r.close),n=prices.length;
+ const ret=k=>n>k?prices[n-1]/prices[n-1-k]-1:null;
+ if(n>=253){
+  const p=prices.slice(-253),returns=p.slice(1).map((v,i)=>Math.log(v/p[i]));
+  const mean=returns.reduce((a,b)=>a+b,0)/returns.length;
+  empty.volatility=Math.sqrt(returns.reduce((a,b)=>a+(b-mean)**2,0)/(returns.length-1)*252);
+  let peak=p[0],drawdown=0;
+  for(const v of p){peak=Math.max(peak,v);drawdown=Math.max(drawdown,1-v/peak);}
+  empty.mdd=drawdown;
+ }
+ empty.return_6m=ret(126);empty.return_1m=ret(21);
+ // Split-adjusted prices cannot be multiplied by unverified historical shares.
+ return empty;
+}
+export function readMarketInputs(base,symbols,asOf){
+ if(!Number.isFinite(stamp(asOf))||!Array.isArray(symbols)||!symbols.length||new Set(symbols).size!==symbols.length||symbols.some(s=>typeof s!=='string'||!s))throw Error('V4_MARKET_INPUT_INVALID');
+ const cutoff=new Date(stamp(asOf)).toISOString().slice(0,10);
+ const dates=paidDates(base,'stock_daily').filter(d=>day(d)&&d<cutoff).slice(-253);
+ const series=new Map(symbols.map(s=>[s,[]]));
+ for(const date of dates){
+  const {receipt}=readPaidDaily(base,'stock_daily',date);
+  if(receipt.priceMode!=='SPLIT_ADJUSTED_DAILY_CLOSE')throw Error('V4_PRICE_MODE_UNVERIFIED');
+  for(const row of readPaidProjection(base,'stock_daily',date))if(series.has(row.symbol))series.get(row.symbol).push({date,close:row.close});
+ }
+ return new Map([...series].map(([symbol,rows])=>[symbol,marketInputs(rows.length===dates.length?rows:[])]));
+}
+// Internal research result only. Never use this export as a public API response.
+export function evaluateStoredInputs(base,companies,asOf){
+ if(!Array.isArray(companies)||!companies.length||companies.length>30||new Set(companies.map(c=>c.cik)).size!==companies.length)throw Error('V4_COMPANY_SAMPLE_INVALID');
+ const market=readMarketInputs(base,companies.map(c=>c.symbol),asOf);
+ return evaluatePITUniverse(companies.map(c=>({cik:c.cik,metadata:c.metadata,facts:convertCompanyFacts(c.document,c.submissions,c.cik,asOf),market:market.get(c.symbol)})),asOf);
+}
