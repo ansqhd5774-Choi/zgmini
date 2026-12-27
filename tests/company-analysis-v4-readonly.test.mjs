@@ -23,3 +23,11 @@ test('actual shares require PIT accession and reject diluted averages',()=>{
 test('foreign annual forms exclude general peer membership',()=>{
  for(const form of ['20-F','40-F','20-F/A','40-F/A'])assert.equal(classifySic('3571',{filings:{recent:{form:[form]}}}).profile,'EXCLUDED');
 });
+
+import {publicSnapshot} from '../lib/company-analysis-v4/public-guard.mjs';
+test('missing valuation and private fields cannot leak into public snapshot',()=>{
+ const out=publicSnapshot({status:'PARTIAL',risk:{grade:'Normal'},axes:{V:null},rawValues:{market_cap:123456,ev:789},metricScores:{V01:99},baseScore:88},{cik,as_of_date:'2026-12-27'},{revenue:100,market_cap:123456,ev:789,close:10});
+ assert.equal(out.axis_v,null);
+ assert.deepEqual(JSON.parse(out.sec_public_facts_json),{revenue:100});
+ for(const key of ['rawValues','metricScores','baseScore','market_cap','ev','close'])assert.equal(Object.hasOwn(out,key),false);
+});
