@@ -1,18 +1,52 @@
 {
   "schema": "ZGMINI_KOREA_FOUR_MARKET_UI_EVIDENCE_V1",
-  "status": "PASS",
+  "status": "SUPERSEDED_BY_USER_CORRECTION",
   "url": "https://zgmini.kr/",
   "verificationDateKst": "2026-12-28",
-  "implementationPrs": [2840, 2847],
+  "implementationPrs": [
+    2840,
+    2847
+  ],
   "uiMergeCommit": "21c25a42047267c28aca872c868edc0559825bee",
   "verification": "DIRECT_PRODUCTION_BROWSER_DOM_AND_SCREENSHOT",
-  "controls": ["한국시장", "코스피", "코스닥", "코넥스"],
-  "colors": {"KOREA": "#cbd5e1", "KOSPI": "#3b82f6", "KOSDAQ": "#ec4899", "KONEX": "#a855f7"},
-  "desktop": {"viewportWidth": 1280, "horizontalOverflow": false, "fontPx": 12, "dotPx": 9, "toggleWidthPx": 24, "toggleHeightPx": 12, "usStyleParity": true},
-  "mobile": {"viewportWidth": 390, "selectorHeightPx": 88, "rowPitchPx": 21.5, "buttonHeightPx": 18, "fourRowsOverlap": false},
-  "interaction": {"fourSelected": "PASS", "nationalOffComparisonsOn": "PASS", "allOffNoMarketLines": "PASS", "nationalRestored": "PASS"},
+  "controls": [
+    "한국시장",
+    "코스피",
+    "코스닥",
+    "코넥스"
+  ],
+  "colors": {
+    "KOREA": "#cbd5e1",
+    "KOSPI": "#3b82f6",
+    "KOSDAQ": "#ec4899",
+    "KONEX": "#a855f7"
+  },
+  "desktop": {
+    "viewportWidth": 1280,
+    "horizontalOverflow": false,
+    "fontPx": 12,
+    "dotPx": 9,
+    "toggleWidthPx": 24,
+    "toggleHeightPx": 12,
+    "usStyleParity": true
+  },
+  "mobile": {
+    "viewportWidth": 390,
+    "selectorHeightPx": 88,
+    "rowPitchPx": 21.5,
+    "buttonHeightPx": 18,
+    "fourRowsOverlap": false
+  },
+  "interaction": {
+    "fourSelected": "PASS",
+    "nationalOffComparisonsOn": "PASS",
+    "allOffNoMarketLines": "PASS",
+    "nationalRestored": "PASS"
+  },
   "dataAndMethodologyChanged": false,
   "nationalSeries": "EXISTING_KOSPI_BASED_R7_COMPOSITE",
   "providerCallsByVerification": 0,
-  "operationalDbWritesByVerification": 0
+  "operationalDbWritesByVerification": 0,
+  "validForCurrentAcceptance": false,
+  "correction": "National primary series must remain fixed like USA; only three market comparison toggles are required. Reverify corrected equal chart heights."
 }
