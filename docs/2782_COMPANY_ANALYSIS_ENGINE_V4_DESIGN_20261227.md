@@ -43,10 +43,11 @@
 | **UI 라우트** | `app/companies/company-directory.tsx`<br>`app/companies/company-detail.tsx`<br>`app/companies/company-overview.tsx` | 목록·상세·요약 화면 확장 | 기존 `/companies` 경로 재사용 |
 
 > [!CAUTION]
-> **영구 금지 원칙 (절대 위반 불가)**
-> 1. **MarketParquet 원본 주가 외부 공개 금지**: 유료 주가는 PC 내부의 `V`·`R` 파생 점수 및 통계 산출에만 사용하며, 원본 시세·차트·JSON으로 외부 API/화면에 절대 노출하지 않습니다.
-> 2. **Alpaca 재사용 영구 금지 (`#5197`)**: 주가·유니버스·거래 데이터 등 어떤 경로에서도 Alpaca 호출을 금지합니다.
-> 3. **운영 보호 파일 직접 수정 금지**: `E:\ZGmini` 보호 파일 직접 편집 금지, 정규 설치 파이프라인(`#8656` Universal Orchestrator V2) 경유 원칙 유지.
+> **영구 금지 및 비역산 공개 원칙 (절대 위반 불가)**
+> 1. **MarketParquet 원본 주가 및 역산 가능 파생값 외부 공개 영구 금지**: 유료 주가는 PC 내부의 `V`·`R` 파생 점수 산출에만 사용하며, 원본 시세·차트·거래량뿐만 아니라 **SEC 공시와 결합해 주가를 역산할 수 있는 모든 원시 시장 파생값(`P/E`, `EV/EBITDA`, `EV/Sales`, `FCF Yield`, 시가총액, EV, 변동성 `%`, MDD `%`, 수익률 `%`)의 D1·공개 API·UI 노출을 영구 금지**합니다. 공개 계층에는 역산이 불가능한 추상 점수/등급(`V`·`R` 축 점수)만 노출합니다.
+> 2. **영업비밀(IP) 보호 원칙**: 공개 API·UI에는 정확한 축/지표 가중치(`20%`, `8%`…), 내부 지표 코드(`G01~R03`, `V04`, `S04`), 재정규화 반영 비중, 생존 필터 상한 캡 수치(`65/45/25`), 원점수(`base_score`) 차감 공식을 **절대 노출하지 않습니다.** 사용자에게는 최종 종합 점수·백분위, 7개 축 점수/등급, 생존 등급과 요약 사유, **순수 SEC EDGAR 공공 공시 팩트(10-K/10-Q)** 만 공개합니다.
+> 3. **Alpaca 재사용 영구 금지 (`#5197`)**: 주가·유니버스·거래 데이터 등 어떤 경로에서도 Alpaca 호출을 금지합니다.
+> 4. **운영 보호 파일 직접 수정 금지**: `E:\ZGmini` 보호 파일 직접 편집 금지, 정규 설치 파이프라인(`#8656` Universal Orchestrator V2) 경유 원칙 유지.
 
 ---
 
@@ -170,7 +171,7 @@ flowchart LR
     C["MarketParquet Paid Store (비공개)"] --> B
     B --> D["core.sqlite (원천·팩트·산출 이력)"]
     D --> E["v4.0 엔진 (7축 17지표 + 생존필터)"]
-    E --> F["D1 파생 점수 스냅샷 (원본 주가 0건)"]
+    E --> F["D1 비역산 공개 스냅샷 (원본 주가·V/R 원시값·가중치 0건)"]
     F --> G["/companies UI (목록·상세·오버뷰)"]
 ```
 
@@ -204,32 +205,36 @@ CREATE TABLE company_pit_facts_v4 (
   PRIMARY KEY (cik, accession_number, metric_key, period_end)
 );
 
--- 3. 일별/주기별 기업 종합 점수 스냅샷 (PC SQLite -> D1 공개 동기화)
---    ※ 원본 주가·거래대금·수익률 시계열 컬럼 포함 금지
+-- 3. 일별/주기별 기업 종합 점수 공개 스냅샷 (PC SQLite -> D1 동기화)
+--    ※ 비역산(Non-Reverse-Engineerable) & IP 보호 계약:
+--       원본 주가·거래량, V/R 원시 배수·수익률(P/E·EV/EBITDA·EV/Sales·FCF Yield·MDD·변동성),
+--       정확한 가중치·지표 코드·base_score·survival_cap 수치는 D1 공개 스키마에서 영구 제외
 CREATE TABLE company_scores_v4 (
   as_of_date TEXT NOT NULL,
   cik TEXT NOT NULL,
   engine_version TEXT NOT NULL,        -- 'v4.0.0'
   status TEXT NOT NULL,                -- 'READY' | 'PARTIAL' | 'MISSING' | 'EXCLUDED'
-  coverage_weight REAL NOT NULL,       -- 0 ~ 100
-  peer_group TEXT NOT NULL,
+  coverage_level TEXT NOT NULL,        -- 'HIGH' | 'MEDIUM' | 'LOW' (UI: 충분/일부 결측)
+  peer_group_label TEXT NOT NULL,      -- 섹터명 또는 '전체 일반기업 비교'
   peer_fallback INTEGER NOT NULL,      -- 0 | 1
-  base_score REAL,                     -- 생존 필터 적용 전 (0~100)
-  final_score REAL,                    -- 생존 필터 적용 후 (0~100)
+  final_score REAL,                    -- 생존 필터 적용 후 최종 점수 (0~100)
   raw_rank_pct REAL,                   -- 전체 일반 기업 내 단면 백분위 (0~100)
   survival_grade TEXT NOT NULL,        -- 'Normal' | 'Caution' | 'Danger' | 'Severe' | 'Excluded'
-  survival_cap REAL,                   -- 100 | 65 | 45 | 25 | NULL
   axis_g REAL, axis_p REAL, axis_c REAL, axis_q REAL,
   axis_s REAL, axis_v REAL, axis_r REAL,
-  red_flags_json TEXT,                 -- 발동 사유 코드·수치 배열
+  red_flag_summaries_json TEXT,        -- 사용자용 요약 사유 배열 (임계값/캡 숫자/내부 코드 미포함)
+  sec_public_facts_json TEXT,          -- 순수 SEC EDGAR 10-K/10-Q 공개 재무 팩트만 포함 (주가 역산 불가)
   PRIMARY KEY (as_of_date, cik, engine_version)
 );
 
--- 4. 지표별 세부 점수·원시값·감사 로그 (PC SQLite 보존, D1은 최신 as_of_date만 선택 동기화)
-CREATE TABLE company_metric_breakdown_v4 (
+-- 4. 내부 감사·디버그용 산출 원장 (PC core.sqlite 전용 — D1 동기화 및 외부 공개 영구 금지)
+--    ※ base_score, survival_cap, 가중치, 세부 지표 원시값, V/R 파생 원시값은 PC 내부에만 격리 보존
+CREATE TABLE company_metric_breakdown_v4_internal (
   as_of_date TEXT NOT NULL,
   cik TEXT NOT NULL,
   metric_id TEXT NOT NULL,             -- 'G01' ~ 'R03', 'V04', 'S04'
+  base_score_internal REAL,
+  survival_cap_internal REAL,
   raw_value REAL,
   metric_score REAL,                   -- 0~100 (역방향 보정 완료)
   effective_weight REAL NOT NULL,      -- 재정규화 후 실제 기여 가중치
@@ -247,10 +252,10 @@ CREATE TABLE company_metric_breakdown_v4 (
 | 단계 | 목표 | 핵심 산출물 / 통과 게이트 | 일정 성격 |
 |---|---|---|---|
 | **Phase 0**<br>*(타당성 실증)* | **대표 30개 기업** XBRL 태그 · 주가 매칭 검증 | - IT/제조/소비재/헬스케어/적자·흑자 혼합 30개 골든 표본<br>- US-GAAP 태그 커버리지 `>= 90%`, `acceptanceDateTime` PIT 결측 `0%`<br>- `MarketParquet` 비공개 결합 및 **원본 주가 미노출 가드** 확인 | 이슈·브랜치 생성 후 1차 검증 |
-| **Phase 1**<br>*(MVP 라이브)* | **일반 기업 단일 모델** 운영 출시 + 전진 아카이빙 | - `v4.0` 엔진 구현 + **13개 결정론적 단위 테스트** 통과<br>- 기존 `/companies` 화면에 종합 점수·7축·생존등급·`coverageWeight` 연결<br>- 매일 1회 스냅샷 자동 아카이빙 시작 (미래 실제 성과 검증용) | 핵심 출시 단계 |
+| **Phase 1**<br>*(MVP 라이브)* | **일반 기업 단일 모델** 운영 출시 + 전진 아카이빙 | - `v4.0` 엔진 구현 + **14개 결정론적 단위 테스트** 통과<br>- 기존 `/companies` 화면에 비역산 종합 점수·7축·생존등급·SEC 공공 팩트 연결<br>- 매일 1회 스냅샷 자동 아카이빙 시작 (미래 실제 성과 검증용) | 핵심 출시 단계 |
 | **Phase 2**<br>*(확장·연구 트랙)* | 프로파일 확장 + **별도 유료 연구 백테스트** | - 최대 3개 프로파일 확장 (흑자 일반 / 고성장 적자 / 금융·REIT)<br>- 필요 시 상장폐지 포함 10년 PIT 유료 DB를 별도 연구 트랙으로 도입·백테스트<br>- Form 4 / 13F 팩트 패널 및 온디맨드 AI 정성 요약(선택) | 선택 확장 |
 
-### Phase 1 필수 결정론적 단위 테스트 13건
+### Phase 1 필수 결정론적 단위 테스트 14건
 1. 핵심 지표 가중치 총합이 정확히 `100%`인가 (`G+P+C+Q+S+V+R`)
 2. `V01`(EV/EBITDA) 비적용(`EBITDA <= 0`) 시 `V04`(EV/Sales)로 1:1 대체되고 총합이 `100%`로 유지되는가
 3. `Q02`(OCF/NI)가 레지스트리 및 계산 코드에 존재하지 않는가
@@ -262,8 +267,9 @@ CREATE TABLE company_metric_breakdown_v4 (
 9. 동일 섹터 표본 `< 30`일 때 `General Corporate` 폴백 및 `peer_fallback=1` 기록되는가
 10. `final_score <= min(base_score, survival_cap)`가 모든 등급(`Normal`/`Caution`/`Danger`/`Severe`)에서 성립하는가
 11. `acceptance_at > as_of_date`인 공시가 계산에 절대 누출되지 않는가 (PIT 누수 0건)
-12. D1 공개 스냅샷 및 API 응답에 `MarketParquet` 원본 주가/거래량 필드가 `0건`인가
+12. D1 공개 스냅샷 및 API 응답에 `MarketParquet` 원본 주가·거래량 및 **역산 가능한 `V`/`R` 원시 파생값(`P/E`, `EV/EBITDA`, `EV/Sales`, `FCF Yield`, `MarketCap`, `EV`, 변동성 `%`, MDD `%`, 수익률 `%`)이 `0건`** 인가
 13. 모든 코드 경로에 Alpaca API 호출이 `0건`인가 (`#5197` 가드 연동)
+14. D1 공개 스냅샷 및 API 응답에 **내부 가중치, 지표 코드(`G01~R03`, `V04`, `S04`), 재정규화 반영 비중, `base_score`, `survival_cap` 정확한 상한 수치(`65/45/25`)가 `0건`** 인가 (IP 보호 가드)
 
 ---
 
@@ -439,6 +445,8 @@ survival_filter:
 guards:
   forbid_alpaca_issue: 5197
   forbid_raw_marketparquet_public_exposure: true
+  forbid_raw_market_derived_public_exposure: true
+  forbid_weights_and_caps_public_exposure: true
   require_pit_acceptance_timestamp: true
   decouple_ai_qualitative_from_score: true
 ```
@@ -452,10 +460,12 @@ guards:
 - [ ] `SEC EDGAR` CompanyFacts US-GAAP 우선순위 태그 커버리지 `>= 90%` 검증
 - [ ] `Submissions` `acceptanceDateTime` PIT 기준선 결측 `0%` 검증
 - [ ] `MarketParquet` 비공개 내부 계산 결합(`V`, `R`) 검증
-- [ ] 공개 D1·API 응답에 원본 주가/거래량 노출 `0건` 가드 검증
+- [ ] 공개 D1·API·UI 응답에 원본 주가·거래량 및 **역산 가능한 `V`/`R` 원시 파생값 `0건`** 가드 검증
+- [ ] 공개 D1·API·UI 응답에 **내부 가중치·지표 코드·`base_score`·`survival_cap` 수치 `0건`** IP 보호 가드 검증
 - [ ] Alpaca API 호출 `0건` (`#5197`) 가드 검증
 
 ### 공식 진행 원장
 | 일자 (KST) | 진행률 | 단계 | 내용 | 비고 |
 |---|---:|---|---|---|
 | 2026-12-27 | **10%** | 설계 확정 | 과설계 7건 제거, v4.0 최종 설계서 및 `metric_registry_v4.yaml` 이슈 `#2782` / 대표 브랜치 반영 | Phase 0 착수 대기 |
+| 2026-12-27 | **10%** | 설계 보강 | **비역산(Non-Reverse-Engineerable) 공개 원칙 및 IP 보호 계약** 확정 (D1에서 `V`/`R` 원시값·가중치·지표코드·`base_score`·`survival_cap` 영구 제외, 단위 테스트 #12 확장 및 #14 추가) | 상용 안전성 강화 |

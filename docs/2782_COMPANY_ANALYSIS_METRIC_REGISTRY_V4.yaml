@@ -167,5 +167,7 @@ survival_filter:
 guards:
   forbid_alpaca_issue: 5197
   forbid_raw_marketparquet_public_exposure: true
+  forbid_raw_market_derived_public_exposure: true
+  forbid_weights_and_caps_public_exposure: true
   require_pit_acceptance_timestamp: true
   decouple_ai_qualitative_from_score: true
