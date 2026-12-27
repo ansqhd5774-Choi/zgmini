@@ -341,6 +341,7 @@ export function buildPublicD1Sql({
   peerAxes,
   target,
   quarterSnapshots = [],
+  quarterTargets = [],
   financialPeriods = [],
   form4 = null,
   updatedAtIso,
@@ -370,6 +371,10 @@ export function buildPublicD1Sql({
       sqlVal(target.cik), sqlVal(target.as_of_date), sqlVal(target.engine_version),
       sqlVal(target.currency), sqlVal(target.status), sqlVal(target.target_price),
     ].join(',')});`,
+    ...quarterTargets.map(qt => `INSERT OR REPLACE INTO company_target_prices_v4 (cik,as_of_date,engine_version,currency,status,target_price) VALUES (${[
+      sqlVal(qt.cik), sqlVal(qt.as_of_date), sqlVal(qt.engine_version),
+      sqlVal(qt.currency), sqlVal(qt.status), sqlVal(qt.target_price),
+    ].join(',')});`),
     ...financialPeriods.map(p => `INSERT OR REPLACE INTO company_financial_periods_v4 (cik,period_kind,period_start,period_end,filed_date,accession,sec_public_facts_json) VALUES (${[
       sqlVal(p.cik), sqlVal(p.period_kind), sqlVal(p.period_start), sqlVal(p.period_end),
       sqlVal(p.filed_date), sqlVal(p.accession), sqlVal(p.sec_public_facts_json),
@@ -467,8 +472,9 @@ export async function runIonqGoldenCase({
 
   const snapshot = publicSnapshot(evaluation, { cik: IONQ_CIK, as_of_date: asOfDay }, normalized);
 
-  // Compute PIT 8-quarter score series (strictly < asOfDay).
+  // Compute PIT 8-quarter score series & target price history (strictly < asOfDay).
   const quarterSnapshots = [];
+  const quarterTargets = [];
   for (const qe of quarterEndsV4(asOfDay)) {
     if (qe >= asOfDay) continue;
     const qeIso = `${qe}T23:59:59Z`;
@@ -486,17 +492,42 @@ export async function runIonqGoldenCase({
     if (!Number.isFinite(qNorm.revenue) || !Number.isFinite(qNorm.total_assets) || qNorm.total_assets <= 0) continue;
 
     const qPeerEntries = [];
+    const qEvs = [];
+    const qEve = [];
     for (const p of localPeers) {
       const pNorm = normalizeCompany(p.rawFacts, qeIso, p.cik, p.metadata);
       if (!Number.isFinite(pNorm.revenue) || pNorm.revenue <= 0) continue;
       if (!Number.isFinite(pNorm.shares_diluted)) pNorm.shares_diluted = latestSharesFromFacts(p.rawFacts);
       const pMkt = attachInternalValuation(pNorm, qeMarket.get(p.symbol), qeClose.get(p.symbol));
+      if (Number.isFinite(pMkt.ev) && pMkt.ev > 0) {
+        const evs = pMkt.ev / pNorm.revenue;
+        if (evs > 0 && evs < 100) qEvs.push(evs);
+        if (Number.isFinite(pNorm.operating_income) && Number.isFinite(pNorm.da)) {
+          const ebitda = pNorm.operating_income + pNorm.da;
+          if (ebitda > 0) {
+            const eve = pMkt.ev / ebitda;
+            if (eve > 0 && eve < 150) qEve.push(eve);
+          }
+        }
+      }
       qPeerEntries.push({ facts: pNorm, market: pMkt });
     }
     const qIonqMkt = attachInternalValuation(qNorm, qeMarket.get(IONQ_SYMBOL), qeClose.get(IONQ_SYMBOL));
     const qEval = evaluateUniverse([{ facts: qNorm, market: qIonqMkt }, ...qPeerEntries]).find(r => r.cik === IONQ_CIK);
     if (qEval && ['READY', 'PARTIAL'].includes(qEval.status) && Number.isFinite(qEval.finalScore)) {
       quarterSnapshots.push(publicSnapshot(qEval, { cik: IONQ_CIK, as_of_date: qe }, qNorm));
+      const qt = calculateTargetPriceV4({
+        facts: qNorm,
+        evaluation: qEval,
+        peerMultiples: {
+          evToSalesMedian: qEvs.length >= 30 ? median(qEvs) : null,
+          evToEbitdaMedian: qEve.length >= 30 ? median(qEve) : null,
+        },
+        asOf: qe,
+      });
+      if (qt.status === 'READY' && Number.isFinite(qt.target_price) && qt.target_price > 0) {
+        quarterTargets.push(qt);
+      }
     }
   }
 
@@ -515,6 +546,7 @@ export async function runIonqGoldenCase({
     peerAxes,
     target,
     quarterSnapshots,
+    quarterTargets,
     financialPeriods,
     form4,
     updatedAtIso: asOfIso,
@@ -546,6 +578,8 @@ export async function runIonqGoldenCase({
     peerAxes,
     quarterSeriesCount: quarterSnapshots.length,
     quarterSeriesDates: quarterSnapshots.map(q => ({ as_of_date: q.as_of_date, final_score: Number(q.final_score?.toFixed?.(2)) })),
+    quarterTargetCount: quarterTargets.length,
+    quarterTargetDates: quarterTargets.map(qt => ({ as_of_date: qt.as_of_date, target_price: qt.target_price })),
     financialPeriodCounts: {
       Q: financialPeriods.filter(p => p.period_kind === 'Q').length,
       Y: financialPeriods.filter(p => p.period_kind === 'Y').length,

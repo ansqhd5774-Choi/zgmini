@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {serializeTargetPriceV4,readTargetPriceV4} from '../lib/company-analysis-v4/public-read.mjs';
+import {serializeTargetPriceV4,readTargetPriceV4,readTargetPriceSeriesV4} from '../lib/company-analysis-v4/public-read.mjs';
 const cik='0000000001', day='2026-12-27';
 const row={cik,as_of_date:day,engine_version:'v4.0.0',currency:'USD',status:'READY',target_price:42};
 const out=(patch={})=>serializeTargetPriceV4({...row,...patch},cik,day);
@@ -10,3 +10,12 @@ test('target price missing remains null',()=>{assert.equal(out({status:'MISSING'
 test('target price PIT and identity',()=>{for(const patch of [{as_of_date:'2026-12-28'},{as_of_date:'2026-02-30'},{cik:'0000000002'},{currency:'EUR'},{engine_version:'v3'}])assert.equal(out(patch),null)});
 test('target price bound read',async()=>{let sql,args;const db={prepare(s){sql=s;return {bind(...a){args=a;return {first:async()=>row}}}}};assert.deepEqual(await readTargetPriceV4(db,cik,day),out());assert.match(sql,/^SELECT .* WHERE cik=\? AND as_of_date<=\? AND engine_version=\?/);assert.deepEqual(args,[cik,day,'v4.0.0'])});
 test('target price unavailable DB fails closed',async()=>assert.equal(await readTargetPriceV4({prepare(){throw Error('missing table')}},cik,day),null));
+test('target price 8Q series returns 8 quarters and never carries forward across missing quarters',async()=>{
+ const byDate=new Map([['2026-09-30',{...row,as_of_date:'2026-09-30',target_price:11.5}],['2025-12-31',{...row,as_of_date:'2025-12-31',target_price:7.25}]]);
+ const db={prepare(){return {bind(_cik,asOf){return {first:async()=>{const keys=[...byDate.keys()].filter(d=>d<=asOf).sort();return keys.length?byDate.get(keys.at(-1)):null}}}}}};
+ const series=await readTargetPriceSeriesV4(db,cik,day);
+ assert.equal(series.length,8);
+ assert.equal(series.find(p=>p.quarter_end==='2026-09-30').target_price,11.5);
+ assert.equal(series.find(p=>p.quarter_end==='2026-06-30').target_price,null);
+ assert.equal(series.find(p=>p.quarter_end==='2025-12-31').target_price,7.25);
+});
