@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {buildCommunicationStateProjection,buildApiConnectionHealthFromLog,rememberHistoricalHttpResponse} from '../scripts/pc-writer/api-connection-health.mjs';
 import {providerEndpointFingerprint} from '../scripts/pc-writer/provider-endpoint-fingerprint.mjs';
-import {summarizeApiConnectionHealth,publicApiConnectionSummary,readPublicApiConnectionHealth} from '../worker/api-connection-health.mjs';
+import {API_CONNECTION_SNAPSHOT_MAX_AGE_MS,summarizeApiConnectionHealth,publicApiConnectionSummary,readPublicApiConnectionHealth} from '../worker/api-connection-health.mjs';
 import {RELEASE_SOURCES} from '../lib/release-calendar.mjs';
 
 const now=Date.parse('2026-12-05T00:00:00Z');
@@ -87,17 +87,19 @@ test('malformed/missing state cannot publish a fabricated all-clear',()=>{
 });
 test('published projection freshness and count arithmetic are separate from endpoint age',()=>{
  const p=buildCommunicationStateProjection(state(),roster('www.bea.gov'),now);
- assert.equal(summarizeApiConnectionHealth(p,now+7200001).reason,'SOURCE_STALE');
+ assert.equal(summarizeApiConnectionHealth(p,now+API_CONNECTION_SNAPSHOT_MAX_AGE_MS+1).reason,'SOURCE_STALE');
  const broken={...p,api:{...p.api,normal:14}};
  assert.equal(summarizeApiConnectionHealth(broken,now).reason,'INVALID_COMMUNICATION_PROJECTION');
 });
-test('public indicator refuses transport fallback and uses one aggregate-only stored GET',async()=>{
+test('public indicator falls back to verified transport counts and uses one aggregate-only stored GET',async()=>{
  const s=state();observe(s,RELEASE_SOURCES.bea.url,'OK');
  const p=buildCommunicationStateProjection(s,roster('www.bea.gov'),now);let queries=0;
  const db={prepare(sql){queries++;assert.match(sql,/public_feed_snapshots_v1/);return {bind(key){assert.equal(key,'api-connection-health');return {first:async()=>({body:JSON.stringify(p)})}}}}};
  const res=await readPublicApiConnectionHealth(db,now),x=await res.json();
  assert.equal(queries,1);assert.equal(res.status,200);
- assert.equal(x.api,null);assert.equal(x.http,null);assert.equal(x.status,'unknown');
+ assert.deepEqual(x.api,{normal:1,failed:0,unknown:13,total:14});
+ assert.deepEqual(x.http,{normal:1,failed:0,unknown:0,total:1});
+ assert.equal(x.coverage,'PARTIAL');assert.equal(x.checkedAt,new Date(now).toISOString());
  assert.deepEqual(Object.keys(x).sort(),['version','status','coverage','normal','failed','unknown','total','checkedAt','api','http'].sort());
  assert.ok(!JSON.stringify(x).includes('bea.gov'));assert.ok(!JSON.stringify(x).includes('diagnostics'));
 });

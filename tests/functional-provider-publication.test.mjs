@@ -3,7 +3,7 @@ import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
 import {localDatabase} from '../scripts/pc-writer/local-db.mjs';
 import {publicFeedStore} from '../worker/public-feed-store.mjs';
 import {storeLocalApiConnectionHealth} from '../scripts/pc-writer/api-connection-health.mjs';
-import {readPublicApiConnectionHealth as readPublic} from '../worker/api-connection-health.mjs';
+import {API_CONNECTION_SNAPSHOT_MAX_AGE_MS,readPublicApiConnectionHealth as readPublic} from '../worker/api-connection-health.mjs';
 import {readOnlyDatabase} from '../worker/candidate-guard.mjs';
 const readPublicApiConnectionHealth=(db,now)=>readPublic(readOnlyDatabase(db),now);
 import {functionalConnectionDisplay} from '../lib/diagnostic-layer/functional-connection-display.mjs';
@@ -50,9 +50,20 @@ test('Legacy transport replacement preserves Native aggregates without refreshin
  await store.writeOutput('api-connection-health',legacy,now+1000);
  const response=await(await readPublicApiConnectionHealth(db,now+1000)).json();
  assert.equal(response.functional.api.normal,1);assert.equal(response.functional.observedAt,new Date(now).toISOString());
- const stale=await(await readPublicApiConnectionHealth(db,now+2*3600000+1)).json();
+ const stale=await(await readPublicApiConnectionHealth(db,now+API_CONNECTION_SNAPSHOT_MAX_AGE_MS+1)).json();
  assert.equal(stale.functional,undefined);
  await store.writeOutput('functional-connection-health-v1',{...response.functional,hosts:['private.example']},now);
  const privateBearing=await(await readPublicApiConnectionHealth(db,now+1000)).json();
  assert.equal(JSON.stringify(privateBearing).includes('private.example'),false);
+}));
+
+test('incomplete functional snapshot falls back to verified transport counts within 6h without leaking private data',async()=>environment(async(db,home)=>{
+ await storeLocalApiConnectionHealth(db,home,now,{runtimeEvidence:async()=>({...fixture(),inventoryComplete:false,publicationEligible:false})});
+ const withinCycle=await(await readPublicApiConnectionHealth(db,now+3*3600000)).json();
+ assert.equal(withinCycle.functional,undefined);
+ assert.equal(withinCycle.coverage,'PARTIAL');
+ assert.equal(withinCycle.checkedAt,new Date(now).toISOString());
+ assert.equal(withinCycle.api.total,14);
+ assert.ok(withinCycle.http===null||withinCycle.http.total>=0);
+ assert.equal(JSON.stringify(withinCycle).includes('api.example'),false);
 }));

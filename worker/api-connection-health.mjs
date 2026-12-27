@@ -2,7 +2,7 @@
 // Unlike /api/collection-health this is NOT a collection-job inventory.
 export const API_CONNECTION_HEALTH_KEY='api-connection-health';
 export const FUNCTIONAL_CONNECTION_HEALTH_KEY='functional-connection-health-v1';
-export const API_CONNECTION_SNAPSHOT_MAX_AGE_MS=2*60*60*1000;
+export const API_CONNECTION_SNAPSHOT_MAX_AGE_MS=6*60*60*1000;
 const WINDOW_MS=14*24*60*60*1000;
 const HOST=/^(?=.{4,180}$)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 const PUBLIC_HOST=host=>HOST.test(host)&&!/(?:^|\.)(?:localhost|local|internal|test|invalid)$/.test(host)&&!/^\d+(?:\.\d+){3}$/.test(host);
@@ -318,8 +318,8 @@ export async function readPublicApiConnectionHealth(db,now=Date.now()){
  try{
   const internal=await readApiConnectionHealth(db,now,{includeFunctional:true});
   const value=await internal.json();
-  return Response.json(publicApiConnectionSummary(value,now,{requireFunctional:true}),{status:internal.status,headers});
+  return Response.json(publicApiConnectionSummary(value,now),{status:internal.status,headers});
  }catch{
-  return Response.json(publicApiConnectionSummary(null,now,{requireFunctional:true}),{status:503,headers});
+  return Response.json(publicApiConnectionSummary(null,now),{status:503,headers});
  }
 }
