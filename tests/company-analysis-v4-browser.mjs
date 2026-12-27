@@ -18,8 +18,24 @@ try{
    const panel=page.locator('.zg-v4').first();await panel.waitFor();
    const intro=page.locator('#zg-about-intro-dialog');
    if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
+   assert.equal(await panel.getByTestId('v4-target-price').innerText(),ticker==='ionq'?'$123.45':'$234.56');
+   assert.equal(await page.locator('.zg-ionq-snapshot-details,.zg-ionq-submissions').count(),0,'duplicate legacy details');
+   const bodies=new Set();
+   const keys=['summary','earnings','cash','financial'];
    for(let tab=0;tab<4;tab++){
-    await panel.locator('nav button').nth(tab).click();
+    const buttons=panel.getByRole('tab');
+    await buttons.nth(tab).click();
+    const body=panel.getByRole('tabpanel');
+    await body.locator(':scope > h2').waitFor();
+    await page.waitForFunction(key=>document.querySelector('[role="tabpanel"]')?.getAttribute('data-active-tab')===key,keys[tab]);
+    assert.equal(await buttons.nth(tab).getAttribute('aria-selected'),'true');
+    assert.equal(await panel.locator('[role="tab"][aria-selected="true"]').count(),1);
+    const content=await body.innerText();assert(!bodies.has(content),'duplicate tab body');bodies.add(content);
+    if(tab===0){assert.equal(await body.getByTestId('v4-radar-company').count(),1);assert.equal(await body.locator('tbody tr').count(),7);assert.match(content,ticker==='ionq'?/종합 점수\\s+73/:/종합 점수\\s+81/);assert.equal(await body.getByRole('img',{name:'8분기 종합 점수'}).locator('circle').count(),8);}
+    if(tab===1){assert.equal(await body.getByRole('img',{name:'실적 추이',exact:true}).locator('circle').count(),24);}
+    if(tab===2){assert.equal(await body.getByRole('img',{name:'순이익·영업현금흐름·잉여현금흐름'}).locator('circle').count(),12);}
+    if(tab===3){assert.match(content,/Form 4/);assert.match(content,/2건 \\/ 100주/);}
+
     await page.screenshot({path:output+'/'+ticker+'-'+width+'-'+tab+'.png',fullPage:true});
     const geometry=await panel.evaluate(e=>({width:e.clientWidth,scrollWidth:e.scrollWidth,viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,grids:[...e.querySelectorAll('.zg-v4-summary-grid,.zg-v4-cost-grid,.zg-v4-health-grid,.zg-v4-filings-grid')].map(n=>({className:n.className,columns:getComputedStyle(n).gridTemplateColumns,width:n.clientWidth,scrollWidth:n.scrollWidth}))}));
     results.push({ticker,width,tab,geometry,errors:[...errors]});
