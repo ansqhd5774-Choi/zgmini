@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {classifySic,verifiedValuation,acceptanceIndex,marketInputs,selectResearchSample} from '../scripts/research/company-analysis-v4-readonly.mjs';
+const asOf='2026-12-27T00:00:00Z',cik='0000000001',symbol='TEST';
+const evidence={cik,symbol,date:'2026-12-24',shareDate:'2026-12-24',acceptance_at:'2026-12-24T20:00:00Z',priceBasis:'UNADJUSTED',shareBasis:'ACTUAL_OUTSTANDING',verified:true,price:10,shares:100,debt:200,cash:100};
+test('SIC classification',()=>{assert.deepEqual(classifySic('3571'),{profile:'GENERAL',sector:'35'});assert.equal(classifySic('6021').profile,'EXCLUDED');assert.equal(classifySic(null).profile,'UNKNOWN');});
+test('valuation requires matching authenticated evidence',()=>{assert.deepEqual(verifiedValuation(evidence,cik,symbol,asOf),{market_cap:1000,ev:1100});for(const patch of [{verified:false},{shareDate:'2026-12-23'},{priceBasis:'SPLIT_ADJUSTED'},{acceptance_at:'2027-01-01T00:00:00Z'},{symbol:'OTHER'}])assert.deepEqual(verifiedValuation({...evidence,...patch},cik,symbol,asOf),{market_cap:null,ev:null});});
+test('missing debt never becomes zero',()=>assert.equal(verifiedValuation({...evidence,debt:null},cik,symbol,asOf).ev,null));
+test('missing acceptance timezone rejected',()=>assert.equal(acceptanceIndex({filings:{recent:{accessionNumber:['0000000001-26-000001'],acceptanceDateTime:['2026-12-24T12:00:00'],form:['10-K'],filingDate:['2026-12-24']}}}).size,0));
+test('market insufficient and duplicate dates fail closed',()=>{assert.equal(marketInputs([]).volatility,null);assert.throws(()=>marketInputs([{date:'2026-12-24',close:1},{date:'2026-12-24',close:2}]));});
+test('ambiguous issuer excluded from sample',()=>assert.equal(selectResearchSample([{cik,ticker:'A'},{cik,ticker:'B'}]).length,0));
