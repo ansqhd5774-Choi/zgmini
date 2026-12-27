@@ -146,7 +146,7 @@ export function runCompanyV4Research(base,{asOf}={}){
  });
  const rows=evaluateStoredInputs(base,companies,asOf);
  const normalized=new Map(companies.map(c=>[c.cik,normalizeCompany(convertCompanyFacts(c.document,c.submissions,c.cik,asOf),asOf,c.cik,c.metadata)]));
- return {status:'CANDIDATE_ONLY',publicationAllowed:false,listingStatusVerified:false,sampleCount:rows.length,rows,snapshots:rows.map(row=>publicSnapshot(row,{cik:row.cik,as_of_date:new Date(stamp(asOf)).toISOString().slice(0,10)},normalized.get(row.cik)))};
+ return {status:'CANDIDATE_ONLY',publicationAllowed:false,listingStatusVerified:false,sampleCount:rows.length,diagnostics:rows.map(row=>{const f=normalized.get(row.cik);return {cik:row.cik,sector:f.sector,profile:f.profile,cashAxisMissing:!Number.isFinite(row.axes.C),missingInputs:['operating_income','income_tax','pretax_income','avg_invested_capital','total_debt','stockholders_equity','cash'].filter(k=>!Number.isFinite(f[k])),nonpositiveCapital:Number.isFinite(f.avg_invested_capital)&&f.avg_invested_capital<=0};}),rows,snapshots:rows.map(row=>publicSnapshot(row,{cik:row.cik,as_of_date:new Date(stamp(asOf)).toISOString().slice(0,10)},normalized.get(row.cik)))};
 }
 
 export function classifySic(sic,submissions={}){
