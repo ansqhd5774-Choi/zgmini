@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {convertCompanyFacts} from '../scripts/research/company-analysis-v4-readonly.mjs';
-import {calculateTargetPriceV4} from '../lib/company-analysis-v4/target-price.mjs';
+import {calculateTargetPriceV4, targetPriceBandV4} from '../lib/company-analysis-v4/target-price.mjs';
 import {serializeCompanyV4, serializeTargetPriceV4} from '../lib/company-analysis-v4/public-read.mjs';
 import {attachInternalValuation, computePeerAxes, buildPublicD1Sql, extractFinancialPeriods} from '../scripts/research/ionq-v4-golden-case.mjs';
 
@@ -56,8 +56,8 @@ test('IONQ golden: expanded US-GAAP aliases (D&A, LongTermDebt, derived gross_pr
   assert.equal(byKey.cost_of_revenue, undefined);
 });
 
-test('calculateTargetPriceV4 supports V04 (EV/Sales) unprofitable growth path and V01 (EV/EBITDA) profitable path', () => {
-  // V04 path (IONQ-style negative EBITDA)
+test('calculateTargetPriceV4 supports V04 (NTM EV/Sales + burn adjustment) and V01 (NTM EV/EBITDA) plus 3-point band', () => {
+  // V04 path (IONQ-style negative EBITDA, zero growth baseline -> gm defaults 0.40 -> fGm=0.86666 -> mV04=17.33 capped at 12.0!)
   const ionqTarget = calculateTargetPriceV4({
     facts: {
       cik: IONQ_CIK,
@@ -73,10 +73,12 @@ test('calculateTargetPriceV4 supports V04 (EV/Sales) unprofitable growth path an
     peerMultiples: { evToSalesMedian: 20 },
     asOf: DAY,
   });
-  // qualityMult = 1.0, impliedEv = 5B, netCash = 935M, impliedEquity = 5.935B / 400M = 14.84
+  // mV04 capped at 12.0, impliedEv = 3.0B, burnEst = 280M, fwdNetCash = 935M - 140M = 795M, equity = 3.795B / 400M = 9.49
   assert.equal(ionqTarget.status, 'READY');
   assert.equal(ionqTarget.currency, 'USD');
-  assert.equal(ionqTarget.target_price, 14.84);
+  assert.equal(ionqTarget.target_price, 9.49);
+  assert.deepEqual(targetPriceBandV4(ionqTarget.target_price), { low: 7.59, base: 9.49, high: 12.81 });
+  assert.equal(targetPriceBandV4(null), null);
   for (const forbidden of ['upside', 'currentPrice', 'peerMedian', 'evToSalesMedian', 'impliedEv', 'weights']) {
     assert.equal(Object.hasOwn(ionqTarget, forbidden), false);
   }

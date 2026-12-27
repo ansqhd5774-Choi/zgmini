@@ -1,5 +1,6 @@
 'use client';
 import {displayFinancialFacts} from '../../lib/company-analysis-v4/public-financial-ratios.mjs';
+import {targetPriceBandV4} from '../../lib/company-analysis-v4/target-price.mjs';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import Link from 'next/link';
 import type {serializeCompanyV4,serializeTargetPriceV4,readTargetPriceSeriesV4,readCompanyQuarterSeriesV4,serializeForm4V4,readFinancialPeriodsV4,readPeerAxesV4} from '../../lib/company-analysis-v4/public-read.mjs';
@@ -223,6 +224,8 @@ export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=nul
  const netCash=(typeof snapshot?.tabs.cash.cash==='number'?snapshot.tabs.cash.cash:0)+(typeof snapshot?.tabs.cash.short_term_investments==='number'?snapshot.tabs.cash.short_term_investments:0)-(typeof snapshot?.tabs.financial.total_debt==='number'?snapshot.tabs.financial.total_debt:0);
  const hasNetCash=typeof snapshot?.tabs.cash.cash==='number'||typeof snapshot?.tabs.financial.total_debt==='number';
  const formattedTarget=targetPrice?.status==='READY'&&targetPrice.target_price!==null?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(targetPrice.target_price):'—';
+ const band=targetPrice?.status==='READY'?targetPriceBandV4(targetPrice.target_price):null;
+ const fmtBand=(v:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(v);
 
  return <div className="zg-v4" aria-label="기업 분석">
   {/* 1. Compact Top Header Bar */}
@@ -280,17 +283,17 @@ export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=nul
     <div className="zg-v4-target-body">
      <div className="zg-v4-target-top">
       <p className="zg-v4-target-price zg-v4-num" data-testid="v4-target-price">{formattedTarget}</p>
-      <span className="zg-v4-meta-inline">{targetPrice?.status==='READY'?'USD':'—'}</span>
+      <span className="zg-v4-meta-inline zg-v4-num">{band?`${fmtBand(band.low)} — ${fmtBand(band.base)} — ${fmtBand(band.high)}`:'USD'}</span>
      </div>
      <div className="zg-v4-gauge-wrap" aria-hidden="true">
       <div className="zg-v4-gauge-track">
        <div className="zg-v4-gauge-fill"/>
-       {targetPrice?.status==='READY'&&<div className="zg-v4-gauge-dot" style={{left:'50%'}}/>}
+       {band&&<div className="zg-v4-gauge-dot" style={{left:'36.4%'}}/>}
       </div>
       <div className="zg-v4-gauge-ticks zg-v4-num">
-       <span>{sum?.survival_grade??'—'}</span>
-       <span>{formattedTarget}</span>
-       <span>{snapshot?.as_of_date??'—'}</span>
+       <span>{band?`저평가 ${fmtBand(band.low)}`:'저평가 —'}</span>
+       <span>{band?`기준 ${fmtBand(band.base)}`:'기준 —'}</span>
+       <span>{band?`선반영 ${fmtBand(band.high)}`:'선반영 —'}</span>
       </div>
      </div>
     </div>

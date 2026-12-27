@@ -51,6 +51,20 @@ function latestSharesFromFacts(rawFacts) {
     .sort((a, b) => String(b.period_end).localeCompare(String(a.period_end)))[0]?.value_num ?? null;
 }
 
+function latestTwoQRev(rawFacts, cutoffIso) {
+  const cutoffMs = Date.parse(cutoffIso);
+  const qRows = rawFacts
+    .filter(f => f.metric_key === 'revenue' && f.frame_duration_days >= 70 && f.frame_duration_days <= 110 && Number.isFinite(f.value_num) && f.value_num > 0 && Date.parse(f.acceptance_at) <= cutoffMs)
+    .sort((a, b) => b.period_end.localeCompare(a.period_end) || Date.parse(b.acceptance_at) - Date.parse(a.acceptance_at));
+  const seen = new Map();
+  for (const r of qRows) {
+    if (!seen.has(r.period_end)) seen.set(r.period_end, r.value_num);
+    if (seen.size >= 2) break;
+  }
+  const vals = [...seen.values()];
+  return { q0: vals[0] ?? null, q1: vals[1] ?? null };
+}
+
 /**
  * Strictly internal valuation attachment (market_cap / ev are NEVER emitted to D1 or public API).
  */
@@ -396,7 +410,7 @@ export function buildPublicD1Sql({
 export async function runIonqGoldenCase({
   asOfIso = new Date().toISOString(),
   mpBase = 'E:\\ZGmini\\data\\pc-writer',
-  maxPeers = 80,
+  maxPeers = 120,
 } = {}) {
   const asOfDay = asOfIso.slice(0, 10);
   const [submissions, companyfacts] = await Promise.all([
@@ -467,6 +481,7 @@ export async function runIonqGoldenCase({
       evToSalesMedian: realEvToSalesMedian,
       evToEbitdaMedian: realEvToEbitdaMedian,
     },
+    qRev: latestTwoQRev(rawFacts, asOfIso),
     asOf: asOfDay,
   });
 
@@ -523,6 +538,7 @@ export async function runIonqGoldenCase({
           evToSalesMedian: qEvs.length >= 30 ? median(qEvs) : null,
           evToEbitdaMedian: qEve.length >= 30 ? median(qEve) : null,
         },
+        qRev: latestTwoQRev(qRaw, qeIso),
         asOf: qe,
       });
       if (qt.status === 'READY' && Number.isFinite(qt.target_price) && qt.target_price > 0) {
