@@ -26,7 +26,9 @@ export function CompanyCard({company}:{company:CompanyEntry}){
 }
 
 export default function CompanyDirectory({entries}:{entries:readonly CompanyEntry[]}){
- const ordered=rankCompanies(entries);
- return ordered.length===0?<p className="zg-company-empty">기업 데이터 준비 중</p>:
-  <div className="zg-company-grid">{ordered.map(company=><CompanyCard key={company.id} company={company}/>)}</div>;
+ const [sector,setSector]=useState('');
+ const sectors=[...new Set(entries.flatMap(e=>e.sectorCode?[e.sectorCode]:[]))].sort();
+ const ordered=rankCompanies(entries.filter(e=>!sector||e.sectorCode===sector));
+ return <><label>섹터 <select value={sector} onChange={e=>setSector(e.target.value)}><option value="">전체</option>{sectors.map(s=><option key={s} value={s}>{s}</option>)}</select></label>{ordered.length===0?<p className="zg-company-empty">기업 데이터 준비 중</p>:
+  <div className="zg-company-grid">{ordered.map(company=><CompanyCard key={company.id} company={company}/>)}</div>}</>;
 }
