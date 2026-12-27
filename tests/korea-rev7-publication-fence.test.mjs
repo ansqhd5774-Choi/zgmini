@@ -1,12 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
 for(const file of ['run.mjs','run-local.mjs'])test(file+' preserves previous Korea projection pending FSC approval',async()=>{
  const source=await readFile(new URL('../scripts/pc-writer/'+file,import.meta.url),'utf8');
  if(file==='run.mjs')assert.match(source,/if\(id==='koreaFearGreed'\)\{report\.projections\.push\(\{id,status:'PREVIOUS_RELEASE_PRESERVED'\}\);continue;\}/);
  if(file==='run-local.mjs'){
   const lane=source.slice(source.indexOf("if(id==='koreaFearGreed'){"),source.indexOf("const r10InputInstalled"));
-  assert.match(lane,/if\(payload\?\.methodologyVersion!=='kr-fg-kofia-r7-1.0.0'\|\|payload\?\.productionEligible!==true\|\|payload\?\.researchOnly!==false\|\|payload\?\.composite\?\.status!=='READY'\)/);
+  const expression=lane.slice(lane.indexOf('const payload=')).match(/^\s*if\((.+)\)\{/m)?.[1];assert.ok(expression);
+  const rejects=payload=>runInNewContext(expression,{payload});
+  for(const methodologyVersion of ['kr-fg-kofia-r7-1.0.0','kr-fg-national-cap-r1.0.0']){
+   const approved={methodologyVersion,productionEligible:true,researchOnly:false,composite:{status:'READY'}};
+   assert.equal(rejects(approved),false);
+   for(const patch of [{methodologyVersion:'unknown'},{productionEligible:false},{researchOnly:true},{composite:{status:'WARMUP'}},{composite:null}])assert.equal(rejects({...approved,...patch}),true);
+  }
+  assert.equal(rejects(null),true);
   assert.match(lane,/PREVIOUS_RELEASE_PRESERVED'\}\);return;/);
   assert.ok(lane.indexOf("PREVIOUS_RELEASE_PRESERVED")<lane.indexOf("projectionWriter(core).write"));
  }

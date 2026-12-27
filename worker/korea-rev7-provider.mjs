@@ -140,7 +140,7 @@ export async function fetchRev7Date(date,{fscKey,bokKey,fetchImpl=globalThis.fet
     status:'SUCCESS',
     complete:true,
     rows,
-    marketInputs:{KOSPI:{rows,close:kospiClose},KOSDAQ:{rows:kosdaqRows,close:kosdaqClose,putCallRatio:kosdaqPCR},KONEX:{rows:konexRows,close:null,putCallRatio:null,researchOnly:true}},
+    marketInputs:{KOSPI:{rows,close:kospiClose,listedMarketCap:num(exact(indexRows,'idxNm','코스피')?.lstgMrktTotAmt)},KOSDAQ:{rows:kosdaqRows,close:kosdaqClose,putCallRatio:kosdaqPCR,listedMarketCap:num(exact(indexRows,'idxNm','코스닥')?.lstgMrktTotAmt)},KONEX:{rows:konexRows,close:null,putCallRatio:null,researchOnly:true}},
     series:{
       date,
       kospiClose,

@@ -1,5 +1,6 @@
 import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';import {DatabaseSync} from 'node:sqlite';
 import {validateKonexBackfill} from './konex-backfill-input.mjs';
+import {validNationalCaps} from '../../worker/korea-national-market.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 export const KOREA_WARMUP_MANIFEST_SHA256='75eb68679b85bccc48524f904b66e025fca4647e57fc46353e869fd3acd371cb';
 export const KONEX_BACKFILL_MANIFEST_SHA256='95ae3b7d33e6d584ea18232aeb68fde80eccb06434f4f41fe90f93a120e295f3';
@@ -23,4 +24,22 @@ export async function hydrateKoreaFourMarketInputs(store,{readInputs=readKoreaFo
  for(const [date,body] of input.konex.inputs)await save('konex-raw',date,body);
  const meta={status:'COMPLETE',manifestSha256:expected,warmupDates:input.warmup.map(s=>s.requestedDate),konexDates:input.konex.tradingDates};
  await store.renewLease();await store.db.batch([store.guard(),store.statement('meta','four-market-inputs',meta,true)]);return meta;
+}
+export const NATIONAL_CAP_MANIFEST_SHA256='042fa70a28b8716082a8f3cbeef3e54ccc7b32b3c27ce5e6a79e5362c8e94c4b';
+export function readKoreaNationalCaps({directory='E:/ZGmini/data/korea-2535-national'}={}){
+ const bytes=fs.readFileSync(path.join(directory,'capitalization-history.json'));
+ if(hash(bytes)!==NATIONAL_CAP_MANIFEST_SHA256)throw Error('NATIONAL_CAP_MANIFEST_MISMATCH');
+ const input=JSON.parse(bytes);
+ if(input.schema!=='ZGMINI_KOREA_NATIONAL_CAP_HISTORY_V1'||input.source!=='FSC_STOCK_INDEX_LISTED_CAP_AND_KONEX_EQUITIES'||input.rows.length!==281||input.rows.some((r,i)=>!validNationalCaps(r)||(i&&input.rows[i-1].date>=r.date)))throw Error('NATIONAL_CAP_INPUT_INVALID');
+ return input.rows;
+}
+export async function hydrateKoreaNationalCaps(store,{readCaps=readKoreaNationalCaps}={}){
+ const prior=await store.read('meta','national-caps');
+ if(prior?.status==='COMPLETE'&&prior.manifestSha256===NATIONAL_CAP_MANIFEST_SHA256)return prior;
+ if(!store.active)throw Error('LEASE_REQUIRED');
+ const rows=readCaps();
+ if(!Array.isArray(rows)||!rows.length||rows.some((r,i)=>!validNationalCaps(r)||(i&&rows[i-1].date>=r.date)))throw Error('NATIONAL_CAP_INPUT_INVALID');
+ for(let i=0;i<rows.length;i+=32){const statements=[];for(const r of rows.slice(i,i+32)){const old=await store.read('national-cap',r.date);if(old&&JSON.stringify(old)!==JSON.stringify(r))throw Error('NATIONAL_CAP_INPUT_CONFLICT');if(!old)statements.push(store.statement('national-cap',r.date,r));}await store.renewLease();if(statements.length)await store.db.batch([store.guard(),...statements]);}
+ const meta={status:'COMPLETE',manifestSha256:NATIONAL_CAP_MANIFEST_SHA256,rows:rows.length};
+ await store.renewLease();await store.db.batch([store.guard(),store.statement('meta','national-caps',meta,true)]);return meta;
 }
