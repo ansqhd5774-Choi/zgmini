@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseForm4Xml} from '../lib/company-analysis-v4/form4.mjs';
+const xml=(code='P',direction='A',shares='12.5',form='4')=>`<ownershipDocument><documentType>${form}</documentType><periodOfReport>2026-12-01</periodOfReport><issuer><issuerCik>123</issuerCik></issuer><reportingOwner><reportingOwnerId><rptOwnerCik>456</rptOwnerCik></reportingOwnerId></reportingOwner><nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-01</value></transactionDate><transactionCoding><transactionCode>${code}</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>${shares}</value></transactionShares><transactionAcquiredDisposedCode><value>${direction}</value></transactionAcquiredDisposedCode></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>`;
+test('purchase identity and fractional shares',()=>{const p=parseForm4Xml(xml());assert.equal(p.issuerCik,'0000000123');assert.deepEqual(p.owners,['0000000456']);assert.deepEqual(p.transactions,[{index:0,code:'P',date:'2026-12-01',shares:12.5,direction:'A'}]);});
+test('amended sale',()=>{const p=parseForm4Xml(xml('S','D','20','4/A'));assert.equal(p.form,'4/A');assert.equal(p.transactions[0].shares,20);});
+test('invalid direction and quantity',()=>{for(const x of [xml('P','D'),xml('S','A'),xml('P','A',''),xml('P','A','-1')])assert.throws(()=>parseForm4Xml(x));});
+test('reject DTD and malformed XML',()=>{assert.throws(()=>parseForm4Xml('<!DOCTYPE ownershipDocument>'+xml()));assert.throws(()=>parseForm4Xml(xml().replace('</issuer>','</bad>')));});
+test('derivative transactions excluded',()=>{const x=xml().replaceAll('nonDerivative','derivative');assert.deepEqual(parseForm4Xml(x).transactions,[]);});
