@@ -90,7 +90,7 @@ export function readMarketInputs(base,symbols,asOf){
 export function evaluateStoredInputs(base,companies,asOf){
  if(!Array.isArray(companies)||!companies.length||companies.length>30||new Set(companies.map(c=>c.cik)).size!==companies.length)throw Error('V4_COMPANY_SAMPLE_INVALID');
  const market=readMarketInputs(base,companies.map(c=>c.symbol),asOf);
- return evaluatePITUniverse(companies.map(c=>({cik:c.cik,metadata:c.metadata,facts:convertCompanyFacts(c.document,c.submissions,c.cik,asOf),market:market.get(c.symbol)})),asOf);
+ return evaluatePITUniverse(companies.map(c=>({cik:c.cik,metadata:c.metadata,facts:convertCompanyFacts(c.document,c.submissions,c.cik,asOf),market:{...market.get(c.symbol),...verifiedValuation(c.valuation,c.cik,c.symbol,asOf)}})),asOf);
 }
 
 import fs from 'node:fs';
@@ -117,9 +117,28 @@ export function runCompanyV4Research(base,{asOf}={}){
    const submissions=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
    const document=read(s.cik);
    if(!document)throw Error('V4_COMPANYFACTS_MISSING');
-   return {cik:s.cik,symbol:s.ticker,document,submissions,metadata:{}};
+   return {cik:s.cik,symbol:s.ticker,document,submissions,metadata:classifySic(submissions.sic)};
   });
  });
  const rows=evaluateStoredInputs(base,companies,asOf);
  return {status:'CANDIDATE_ONLY',publicationAllowed:false,listingStatusVerified:false,sampleCount:rows.length,rows,snapshots:rows.map(row=>publicSnapshot(row,{cik:row.cik,as_of_date:new Date(stamp(asOf)).toISOString().slice(0,10)}))};
+}
+
+export function classifySic(sic){
+ const code=String(sic??'');
+ if(!/^\d{4}$/.test(code)||code==='0000')return {profile:'UNKNOWN',sector:null};
+ const n=Number(code);
+ return {profile:(n>=6000&&n<=6799)?'EXCLUDED':'GENERAL',sector:code.slice(0,2)};
+}
+// Only independently verified, same-date, same-security share/price basis evidence.
+// No valuation is inferred from diluted weighted-average shares.
+export function verifiedValuation(e,cik,symbol,asOf){
+ const missing={market_cap:null,ev:null};
+ if(!e||e.cik!==cik||e.symbol!==symbol||!day(e.date)||!Number.isFinite(stamp(asOf))||e.date>=new Date(stamp(asOf)).toISOString().slice(0,10)||!Number.isFinite(stamp(e.acceptance_at))||stamp(e.acceptance_at)>stamp(asOf)||e.priceBasis!=='UNADJUSTED'||e.shareBasis!=='ACTUAL_OUTSTANDING'||e.shareDate!==e.date||!Number.isFinite(e.price)||e.price<=0||!Number.isFinite(e.shares)||e.shares<=0)return missing;
+ // The caller must authenticate the evidence; this pure function checks its consistency.
+ if(e.verified!==true)return missing;
+ const cap=e.price*e.shares;
+ if(!Number.isFinite(cap))return missing;
+ const ev=Number.isFinite(e.debt)&&e.debt>=0&&Number.isFinite(e.cash)&&e.cash>=0?cap+e.debt-e.cash:null;
+ return {market_cap:cap,ev:Number.isFinite(ev)&&ev>0?ev:null};
 }
