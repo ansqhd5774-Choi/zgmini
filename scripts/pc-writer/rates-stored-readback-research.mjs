@@ -13,9 +13,10 @@ export function inspectStoredRates(base){
  const trend=Array.isArray(domain.trend)?domain.trend:[];
  const map=new Map();
  for(const p of trend){
- if(!validDate(p.date)||!validScore(p.score))continue;
- if(map.has(p.date)&&map.get(p.date)!==p.score)throw Error('RATE_TREND_CONFLICT');
- map.set(p.date,p.score);
+ const date=p.label??p.date,score=p.value??p.score;
+ if(!validDate(date)||!validScore(score))continue;
+ if(map.has(date)&&map.get(date)!==score)throw Error('RATE_TREND_CONFLICT');
+ map.set(date,score);
  }
  const points=[...map].map(([date,score])=>({date,score})).sort((a,b)=>a.date.localeCompare(b.date));
  const last=points.at(-1)??null;
