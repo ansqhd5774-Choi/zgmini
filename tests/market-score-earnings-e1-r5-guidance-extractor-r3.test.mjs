@@ -36,3 +36,12 @@ test("deterministic evidence offsets and provenance",()=>{
 });
 
 test("tampered source hash fails closed",()=>{const r=run(line("2"),{sourceHash:"a".repeat(64)});assert.equal(r.records.length,0);assert.equal(r.unresolved[0].reason,"SOURCE_HASH_MISMATCH");});
+
+test("explicit prose and self-contained table row",()=>{
+ const r=run("We expect FY2026 GAAP EPS of 1.2 to 1.5 USD/SHARE.\n| Guidance | FY2026Q1 | ADJUSTED | REVENUE | USD MILLION | 12 |");
+ assert.deepEqual(r.records.map(x=>[x.periodKey,x.metric,x.low,x.high]),[["FY2026","EPS",1.2,1.5],["FY2026Q1","REVENUE",12,12]]);
+ assert.equal(r.unresolved.length,0);
+});
+test("no inferred table headers or ambiguous prose",()=>{
+ const r=run("We expect EPS of 2.\n| EPS | 2 |");assert.equal(r.records.length,0);assert.equal(r.unresolved.length,2);
+});
