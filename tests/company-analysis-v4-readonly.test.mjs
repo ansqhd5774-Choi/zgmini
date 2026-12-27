@@ -31,3 +31,17 @@ test('missing valuation and private fields cannot leak into public snapshot',()=
  assert.deepEqual(JSON.parse(out.sec_public_facts_json),{revenue:100});
  for(const key of ['rawValues','metricScores','baseScore','market_cap','ev','close'])assert.equal(Object.hasOwn(out,key),false);
 });
+
+import {convertCompanyFacts} from '../scripts/research/company-analysis-v4-readonly.mjs';
+test('debt components require identical accession and period',()=>{
+ const accn='0000000001-26-000001',row={accn,form:'10-K',filed:'2026-12-24',end:'2026-12-23',val:100};
+ const submissions={cik:1,filings:{recent:{accessionNumber:[accn],acceptanceDateTime:['2026-12-24T20:00:00Z'],form:['10-K'],filingDate:['2026-12-24']}}};
+ const gaap={DebtCurrent:{units:{USD:[row]}},LongTermDebtNoncurrent:{units:{USD:[{...row,val:200}]}}};
+ const doc={cik:1,facts:{'us-gaap':gaap}};
+ const debt=()=>convertCompanyFacts(doc,submissions,cik,asOf).filter(f=>f.metric_key==='total_debt');
+ assert.equal(debt()[0].value_num,300);
+ gaap.LongTermDebtNoncurrent.units.USD[0].end='2026-12-22';
+ assert.equal(debt().length,0);
+ gaap.DebtCurrentAndNoncurrent={units:{USD:[{...row,val:400}]}};
+ assert.equal(debt()[0].value_num,400);
+});
