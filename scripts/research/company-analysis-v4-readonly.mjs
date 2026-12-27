@@ -25,7 +25,7 @@ const tags={
  income_tax:['IncomeTaxExpenseBenefit'],ocf:['NetCashProvidedByUsedInOperatingActivities'],
  capex:['PaymentsToAcquirePropertyPlantAndEquipment'],da:['DepreciationDepletionAndAmortization'],
  interest_expense:['InterestExpense'],cash:['CashAndCashEquivalentsAtCarryingValue'],
- short_term_investments:['ShortTermInvestments'],total_debt:['DebtCurrentAndNoncurrent'],
+ short_term_investments:['ShortTermInvestments'],total_debt:['DebtCurrentAndNoncurrent','DebtLongtermAndShorttermCombinedAmount'],debt_current:['DebtCurrent'],debt_noncurrent:['LongTermDebtNoncurrent'],
  current_assets:['AssetsCurrent'],current_liabilities:['LiabilitiesCurrent'],total_assets:['Assets'],
  stockholders_equity:['StockholdersEquity']
 };
@@ -50,11 +50,23 @@ export function convertCompanyFacts(doc,submissions,cik,asOf){
   }
  }
  for(const k of conflicts)selected.delete(k);
- return [...selected.values()];
+ const values=[...selected.values()];
+ const groups=new Map();
+ for(const f of values.filter(f=>['total_debt','debt_current','debt_noncurrent'].includes(f.metric_key))){
+  const key=f.accession_number+':'+f.period_end;
+  const group=groups.get(key)??{};group[f.metric_key]=f;groups.set(key,group);
+ }
+ for(const g of groups.values()){
+  if(!g.total_debt&&g.debt_current&&g.debt_noncurrent&&g.debt_current.value_num>=0&&g.debt_noncurrent.value_num>=0){
+   const sum=g.debt_current.value_num+g.debt_noncurrent.value_num;
+   if(Number.isFinite(sum))values.push({...g.debt_current,metric_key:'total_debt',value_num:sum});
+  }
+ }
+ return values.filter(f=>!['debt_current','debt_noncurrent'].includes(f.metric_key));
 }
 
 import {paidDates,readPaidDaily,readPaidProjection} from '../pc-writer/marketparquet-paid-store.mjs';
-import {evaluatePITUniverse} from '../../lib/company-analysis-v4/inputs.mjs';
+import {normalizeCompany,evaluatePITUniverse} from '../../lib/company-analysis-v4/inputs.mjs';
 // Use only completed UTC dates strictly preceding the cutoff day.
 // Risk metrics use 21/126/252 trading-session windows; missing windows stay null.
 export function marketInputs(series){
@@ -122,7 +134,8 @@ export function runCompanyV4Research(base,{asOf}={}){
   });
  });
  const rows=evaluateStoredInputs(base,companies,asOf);
- return {status:'CANDIDATE_ONLY',publicationAllowed:false,listingStatusVerified:false,sampleCount:rows.length,rows,snapshots:rows.map(row=>publicSnapshot(row,{cik:row.cik,as_of_date:new Date(stamp(asOf)).toISOString().slice(0,10)}))};
+ const normalized=new Map(companies.map(c=>[c.cik,normalizeCompany(convertCompanyFacts(c.document,c.submissions,c.cik,asOf),asOf,c.cik,c.metadata)]));
+ return {status:'CANDIDATE_ONLY',publicationAllowed:false,listingStatusVerified:false,sampleCount:rows.length,rows,snapshots:rows.map(row=>publicSnapshot(row,{cik:row.cik,as_of_date:new Date(stamp(asOf)).toISOString().slice(0,10)},normalized.get(row.cik)))};
 }
 
 export function classifySic(sic,submissions={}){
