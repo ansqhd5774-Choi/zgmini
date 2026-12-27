@@ -12,8 +12,8 @@ export type Composite=Omit<Indicator,'briefExplanation'>&{
  researchOnly?:boolean;productionEligible?:boolean;sourcePublishedAt:null;
  sourceAttribution:string;stagePolicy:string;fallbackApplied?:boolean;fallbackReason?:string|null;
 };
-export type MarketScore={market:'KOSPI'|'KOSDAQ';status:'READY'|'UNAVAILABLE';score:number|null;observationDate:string|null;history:Point[]};
-type State={loading:boolean;indicators:Indicator[];composite:Composite|null;markets:Partial<Record<'KOSPI'|'KOSDAQ',MarketScore>>};
+export type MarketScore={market:'KOSPI'|'KOSDAQ'|'KONEX';status:'READY'|'UNAVAILABLE';score:number|null;observationDate:string|null;history:Point[]};
+type State={loading:boolean;indicators:Indicator[];composite:Composite|null;markets:Partial<Record<'KOSPI'|'KOSDAQ'|'KONEX',MarketScore>>};
 const empty:State={loading:true,indicators:[],composite:null,markets:{}};
 let state=empty,inFlight:Promise<void>|null=null;
 let lastPayload:unknown=null,stopRefresh:(()=>void)|null=null,subscribers=0;
