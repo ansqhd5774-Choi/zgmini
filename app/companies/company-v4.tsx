@@ -1,7 +1,8 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import type {serializeCompanyV4,serializeTargetPriceV4} from '../../lib/company-analysis-v4/public-read.mjs';
+import type {serializeCompanyV4,serializeTargetPriceV4,readCompanyQuarterSeriesV4} from '../../lib/company-analysis-v4/public-read.mjs';
 export type V4Snapshot=ReturnType<typeof serializeCompanyV4>;
+export type V4QuarterSeries=Awaited<ReturnType<typeof readCompanyQuarterSeriesV4>>;
 export type V4TargetPrice=ReturnType<typeof serializeTargetPriceV4>;
 const tabs=['summary','earnings','cash','financial'] as const;
 const titles=['종합 요약','실적·수익성','현금·자본배분','재무·공시'];
@@ -27,7 +28,7 @@ function Radar({summary}:{summary:NonNullable<V4Snapshot>['tabs']['summary']}){
  {complete&&<polygon points={polygon(values as number[])} fill="#38bdf8" fillOpacity={0.18} stroke="#38bdf8" strokeWidth={2}/>}
  </svg>{!complete&&<figcaption>일부 축 점수 미제공</figcaption>}</figure>;
 }
-export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=null}:{name:string;ticker:string;exchange:string;snapshot:V4Snapshot;targetPrice?:V4TargetPrice}){
+export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=null,quarterSeries=[]}:{name:string;ticker:string;exchange:string;snapshot:V4Snapshot;targetPrice?:V4TargetPrice;quarterSeries?:V4QuarterSeries}){
  const [tab,setTab]=useState<(typeof tabs)[number]>('summary');
  const symbol=(exchange==='NYSE AMERICAN'?'AMEX':exchange)+':'+ticker;
  const flags=snapshot?.tabs.financial.red_flag_summaries??[];
@@ -37,6 +38,6 @@ export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=nul
  <div className="zg-v4-prices"><section><h2>현재가</h2><TradingView symbol={symbol}/></section><section><h2>ZGMINI 목표가</h2><p>{targetPrice?.status==='READY'&&targetPrice.target_price!==null?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(targetPrice.target_price):'—'}</p><small>{targetPrice?.status==='READY'?targetPrice.as_of_date:'산출 자료 미제공'}</small></section></div>
  <section><h2>주가 차트</h2><TradingView symbol={symbol} chart/></section>
  <nav aria-label="분석 항목">{tabs.map((key,i)=><button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)}>{titles[i]}</button>)}</nav>
- <section><h2>{titles[tabs.indexOf(tab)]}</h2>{tab==='summary'&&snapshot&&<Radar summary={snapshot.tabs.summary}/>}<dl>{Object.entries(data).filter(([k])=>Object.hasOwn(labels,k)).map(([k,v])=><div key={k}><dt>{labels[k]}</dt><dd>{typeof v==='number'?v.toLocaleString('ko-KR',{maximumFractionDigits:2}):typeof v==='string'?v:'—'}</dd></div>)}</dl>{!snapshot&&<p>공개 분석 자료가 없습니다.</p>}</section>
+ <section><h2>{titles[tabs.indexOf(tab)]}</h2>{tab==='summary'&&snapshot&&<Radar summary={snapshot.tabs.summary}/>}{tab==='summary'&&<figure style={{margin:0}}><figcaption>종합 점수 8분기 추이</figcaption><svg viewBox="0 0 320 130" role="img" aria-label="8분기 종합 점수" style={{width:'100%'}}>{[0,25,50,75,100].map(v=><line key={v} x1={20} x2={300} y1={110-v} y2={110-v} stroke="currentColor" opacity={0.15}/>)}{quarterSeries.map((q,i)=>{const prev=quarterSeries[i-1];const x=20+i*40;return <g key={q.quarter_end}>{q.final_score!==null&&prev&&prev.final_score!==null&&<line x1={x-40} x2={x} y1={110-prev.final_score} y2={110-q.final_score} stroke="#38bdf8" strokeWidth={2}/>}{q.final_score!==null&&<circle cx={x} cy={110-q.final_score} r={3} fill="#38bdf8"/>}<text x={x} y={125} fontSize={8} textAnchor="middle" fill="currentColor">{q.quarter_end.slice(2,7)}</text></g>})}</svg></figure>}<dl>{Object.entries(data).filter(([k])=>Object.hasOwn(labels,k)).map(([k,v])=><div key={k}><dt>{labels[k]}</dt><dd>{typeof v==='number'?v.toLocaleString('ko-KR',{maximumFractionDigits:2}):typeof v==='string'?v:'—'}</dd></div>)}</dl>{!snapshot&&<p>공개 분석 자료가 없습니다.</p>}</section>
  </section>;
 }
