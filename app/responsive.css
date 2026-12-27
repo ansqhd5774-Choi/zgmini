@@ -1166,10 +1166,10 @@
 .zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) :is(.kr-desktop-market-selector,.fg-us-selector-slot){position:static;display:block;box-sizing:border-box;flex:0 0 24px;height:24px;width:auto;min-width:0;max-width:none;margin:0 14px 0 28px;padding:0}
 .zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot .fg-us-selector-slot{margin:0}
 .zg-dashboard[data-view="dashboard"] :is(.korea-target-card,.usa-target-card) :is(.kr-desktop-market-row,[aria-label="시장 선택"]){height:24px;min-height:24px;max-height:24px;align-items:center;justify-content:space-between;padding:0;gap:0}
-.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row{display:grid;grid-template-columns:1fr 1px 1fr}
-.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row::after{content:"";grid-column:2;grid-row:1;height:12px;background:#29404e}
-.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row>button:first-child{grid-column:1;grid-row:1;justify-self:start}
-.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row>button:last-child{grid-column:3;grid-row:1;justify-self:end;border-left:0}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row::after{content:none}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row>button{grid-column:auto;grid-row:1;justify-self:center;gap:3px}
+.zg-dashboard[data-view="dashboard"] .korea-target-card .kr-desktop-market-row>button:last-child{border-left:0}
 .zg-dashboard[data-view="dashboard"] :is(.korea-target-card .kr-desktop-market-row>button,.usa-target-card .fg-us-selector-slot [data-us-market]){height:24px;max-height:24px;font-size:12px;line-height:16px;padding:0}
 .zg-dashboard[data-view="dashboard"] .usa-target-card .fg-us-selector-slot :is([data-market-label],[data-market-score]){font-size:12px;line-height:16px}
 .zg-dashboard[data-view="dashboard"] .fg-desktop-toggle,.zg-dashboard[data-view="dashboard"] .usa-target-card [data-us-market]::after{width:24px;height:14px;border-radius:8px;background:radial-gradient(circle at 7px 7px,#8296a6 5px,transparent 5.5px),#243b49}
