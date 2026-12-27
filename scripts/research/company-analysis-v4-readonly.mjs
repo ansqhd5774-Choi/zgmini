@@ -111,18 +111,29 @@ import {createHash} from 'node:crypto';
 import {inspectRetainedCompanyRegistry} from '../pc-writer/company-stored-registry-readonly.mjs';
 import {withCompanyFactsArchive} from '../../lib/company-facts-archive-readonly.mjs';
 import {publicSnapshot} from '../../lib/company-analysis-v4/public-guard.mjs';
-export function selectResearchSample(securities){
+export function selectResearchSample(securities,sectorOf){
  const counts=new Map();
  for(const s of securities)counts.set(s.cik,(counts.get(s.cik)??0)+1);
- return securities.filter(s=>counts.get(s.cik)===1&&/^\d{10}$/.test(s.cik)&&typeof s.ticker==='string').sort((a,b)=>a.cik.localeCompare(b.cik)).slice(0,30);
+ const eligible=securities.filter(s=>counts.get(s.cik)===1&&/^\d{10}$/.test(s.cik)&&typeof s.ticker==='string').sort((a,b)=>a.cik.localeCompare(b.cik));
+ if(!sectorOf)return eligible.slice(0,30);
+ const groups=new Map();
+ for(const s of eligible){const sector=sectorOf(s);if(!sector)continue;const group=groups.get(sector)??[];group.push(s);groups.set(sector,group);}
+ const buckets=[...groups.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([,v])=>v);
+ const out=[];while(out.length<30&&buckets.some(b=>b.length)){for(const b of buckets){if(b.length&&out.length<30)out.push(b.shift());}}
+ return out;
 }
 export function runCompanyV4Research(base,{asOf}={}){
  if(!Number.isFinite(stamp(asOf)))throw Error('V4_CUTOFF_INVALID');
  const {registry}=inspectRetainedCompanyRegistry({base});
  if(registry.asOf!==new Date(stamp(asOf)).toISOString().slice(0,10))throw Error('V4_REGISTRY_HISTORICAL_IDENTITY_UNVERIFIED');
- const selected=selectResearchSample(registry.securities);
- if(selected.length!==30)throw Error('V4_SAMPLE_INSUFFICIENT');
  const incoming=nodePath.join(base,'manual-input','e1-r5','incoming');
+ const selected=selectResearchSample(registry.securities,s=>{
+ const bytes=fs.readFileSync(nodePath.join(incoming,'submissions','CIK'+s.cik+'.json'));
+ if(createHash('sha256').update(bytes).digest('hex')!==s.sourceSha256)throw Error('V4_SUBMISSIONS_CHANGED');
+ const doc=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
+ const classification=classifySic(doc.sic,doc);return classification.profile==='GENERAL'?classification.sector:null;
+ });
+ if(selected.length!==30)throw Error('V4_SAMPLE_INSUFFICIENT');
  const companies=withCompanyFactsArchive(nodePath.join(incoming,'companyfacts.zip'),read=>{
   return selected.map(s=>{
    const bytes=fs.readFileSync(nodePath.join(incoming,'submissions','CIK'+s.cik+'.json'));
