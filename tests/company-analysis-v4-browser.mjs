@@ -39,9 +39,9 @@ try{
     await page.screenshot({path:output+'/'+ticker+'-'+width+'-'+tab+'.png',fullPage:true});
     const geometry=await panel.evaluate(e=>({width:e.clientWidth,scrollWidth:e.scrollWidth,viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,grids:[...e.querySelectorAll('.zg-v4-summary-grid,.zg-v4-cost-grid,.zg-v4-health-grid,.zg-v4-filings-grid')].map(n=>({className:n.className,columns:getComputedStyle(n).gridTemplateColumns,width:n.clientWidth,scrollWidth:n.scrollWidth}))}));
     results.push({ticker,width,tab,geometry,errors:[...errors]});
-    assert(geometry.scrollWidth<=geometry.width+1,'panel overflow');
-    assert(geometry.documentWidth<=width+1,'document overflow');
-    for(const grid of geometry.grids){assert(grid.scrollWidth<=grid.width+1,'grid overflow');assert.equal(grid.columns.split(' ').length,width===390?1:2);}
+    assert(geometry.scrollWidth<=geometry.width,'panel overflow');
+    assert(geometry.documentWidth<=width,'document overflow');
+    for(const grid of geometry.grids){assert(grid.scrollWidth<=grid.width,'grid overflow');assert.equal(grid.columns.split(' ').length,width===390?1:2);}
     assert.equal(errors.length,0,'page errors');
    }
   }
