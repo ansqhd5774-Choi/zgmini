@@ -92,3 +92,34 @@ export function evaluateStoredInputs(base,companies,asOf){
  const market=readMarketInputs(base,companies.map(c=>c.symbol),asOf);
  return evaluatePITUniverse(companies.map(c=>({cik:c.cik,metadata:c.metadata,facts:convertCompanyFacts(c.document,c.submissions,c.cik,asOf),market:market.get(c.symbol)})),asOf);
 }
+
+import fs from 'node:fs';
+import nodePath from 'node:path';
+import {createHash} from 'node:crypto';
+import {inspectRetainedCompanyRegistry} from '../pc-writer/company-stored-registry-readonly.mjs';
+import {withCompanyFactsArchive} from '../../lib/company-facts-archive-readonly.mjs';
+import {publicSnapshot} from '../../lib/company-analysis-v4/public-guard.mjs';
+export function selectResearchSample(securities){
+ const counts=new Map();
+ for(const s of securities)counts.set(s.cik,(counts.get(s.cik)??0)+1);
+ return securities.filter(s=>counts.get(s.cik)===1&&/^\d{10}$/.test(s.cik)&&typeof s.ticker==='string').sort((a,b)=>a.cik.localeCompare(b.cik)).slice(0,30);
+}
+export function runCompanyV4Research(base,{asOf}={}){
+ if(!Number.isFinite(stamp(asOf)))throw Error('V4_CUTOFF_INVALID');
+ const {registry}=inspectRetainedCompanyRegistry({base});
+ const selected=selectResearchSample(registry.securities);
+ if(selected.length!==30)throw Error('V4_SAMPLE_INSUFFICIENT');
+ const incoming=nodePath.join(base,'manual-input','e1-r5','incoming');
+ const companies=withCompanyFactsArchive(nodePath.join(incoming,'companyfacts.zip'),read=>{
+  return selected.map(s=>{
+   const bytes=fs.readFileSync(nodePath.join(incoming,'submissions','CIK'+s.cik+'.json'));
+   if(createHash('sha256').update(bytes).digest('hex')!==s.sourceSha256)throw Error('V4_SUBMISSIONS_CHANGED');
+   const submissions=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
+   const document=read(s.cik);
+   if(!document)throw Error('V4_COMPANYFACTS_MISSING');
+   return {cik:s.cik,symbol:s.ticker,document,submissions,metadata:{}};
+  });
+ });
+ const rows=evaluateStoredInputs(base,companies,asOf);
+ return {status:'CANDIDATE_ONLY',publicationAllowed:false,listingStatusVerified:false,sampleCount:rows.length,rows,snapshots:rows.map(row=>publicSnapshot(row,{cik:row.cik,as_of_date:new Date(stamp(asOf)).toISOString().slice(0,10)}))};
+}
