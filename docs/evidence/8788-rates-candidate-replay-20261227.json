@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "currentScoreUnchanged": 13.03779752471656,
+  "previousTrendLast": {
+    "label": "2026-12-22",
+    "value": 13.036809276007304
+  },
+  "newTrendLast": {
+    "label": "2026-12-23",
+    "value": 13.03779752471656
+  },
+  "retainedCommonPoints": 517,
+  "commonHistoryUnchanged": true,
+  "scoreComparisons": {
+    "week": -0.4,
+    "month": -1.4,
+    "threeMonth": -2.2,
+    "sixMonth": -6.9,
+    "year": -11.7
+  },
+  "basis": "RATE_R3_CURRENT_VINTAGE_OBSERVATION_HISTORY",
+  "operationalWrites": 0,
+  "providerCalls": 0
+}
