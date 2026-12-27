@@ -13,7 +13,7 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
   for(const ticker of ['ionq','aapl']){
-   const response=await page.goto(base+'/companies/'+ticker+'/',{waitUntil:'domcontentloaded',timeout:45000});
+   const response=await page.goto(base+'/companies/'+(ticker==='aapl'?'nasdaq-aapl-0000320193':ticker)+'/',{waitUntil:'domcontentloaded',timeout:45000});
    assert.equal(response?.status(),200,ticker);
    const panel=page.locator('.zg-v4').first();await panel.waitFor();
    const intro=page.locator('#zg-about-intro-dialog');
