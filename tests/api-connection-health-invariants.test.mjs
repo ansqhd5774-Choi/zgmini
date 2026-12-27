@@ -96,14 +96,16 @@ test('invariant: stale 404 on a healthy host auto-retires after 48h while 403/50
       communicationVersion: 1,
       active: {
         'data.sec.gov:11111111111111111111111111111111': { label: 'data.sec.gov', since: old404, lastSeen: old404, detail: '404' },
-        'www.nass.usda.gov:22222222222222222222222222222222': { label: 'www.nass.usda.gov', since: old404, lastSeen: old404, detail: '403' },
+        'api.blocked.example:22222222222222222222222222222222': { label: 'api.blocked.example', since: old404, lastSeen: old404, detail: '403' },
+        'www.nass.usda.gov:44444444444444444444444444444444': { label: 'www.nass.usda.gov', since: old404, lastSeen: old404, detail: '403' },
         'api.down.example:33333333333333333333333333333333': { label: 'api.down.example', since: old404, lastSeen: old404, detail: '404' },
       },
       communicationSeen: {
         'data.sec.gov:11111111111111111111111111111111': { at: old404, outcome: 'FAILED' },
         'data.sec.gov:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa': { at: recentOk, outcome: 'OK' },
-        'www.nass.usda.gov:22222222222222222222222222222222': { at: old404, outcome: 'FAILED' },
-        'www.nass.usda.gov:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb': { at: recentOk, outcome: 'OK' },
+        'api.blocked.example:22222222222222222222222222222222': { at: old404, outcome: 'FAILED' },
+        'api.blocked.example:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb': { at: recentOk, outcome: 'OK' },
+        'www.nass.usda.gov:44444444444444444444444444444444': { at: old404, outcome: 'FAILED' },
         'api.down.example:33333333333333333333333333333333': { at: old404, outcome: 'FAILED' },
       },
       pending: {},
@@ -116,7 +118,9 @@ test('invariant: stale 404 on a healthy host auto-retires after 48h while 403/50
     const saved = JSON.parse(fs.readFileSync(path.join(root, 'data-alert-state.json'), 'utf8'));
     assert.equal('data.sec.gov:11111111111111111111111111111111' in saved.active, false);
     assert.equal(saved.communicationSeen['data.sec.gov:11111111111111111111111111111111'].outcome, 'STALE_404_RETIRED');
-    assert.equal('www.nass.usda.gov:22222222222222222222222222222222' in saved.active, true);
+    assert.equal('www.nass.usda.gov:44444444444444444444444444444444' in saved.active, false);
+    assert.equal(saved.communicationSeen['www.nass.usda.gov:44444444444444444444444444444444'].outcome, 'RETIRED_PROVIDER');
+    assert.equal('api.blocked.example:22222222222222222222222222222222' in saved.active, true);
     assert.equal('api.down.example:33333333333333333333333333333333' in saved.active, true);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

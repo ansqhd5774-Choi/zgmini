@@ -62,7 +62,7 @@ export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=
   }
   if(now-at>WINDOW_MS)continue;
   for(const [host,request] of Object.entries(obj.providers)){
-   if(host.toLowerCase()==='data.alpaca.markets')continue; // Owner-retired provider; preserve raw logs.
+   if(isRetiredHost(host))continue; // Owner-retired provider; preserve raw logs.
    if(!PUBLIC_HOST(host)||!request||!integer(request.requests)||request.requests<=0||
      !request.statuses||typeof request.statuses!=='object'||Array.isArray(request.statuses)){
     invalidEvents++;continue;
@@ -107,7 +107,7 @@ export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=
      invalidEndpointEvents++;continue;
     }
     for(const [host,routes] of Object.entries(record.endpointPaths).slice(0,128)){
-     if(host.toLowerCase()==='data.alpaca.markets')continue; // Owner-retired provider; preserve raw logs.
+     if(isRetiredHost(host))continue; // Owner-retired provider; preserve raw logs.
      if(!PUBLIC_HOST(host)||!routes||typeof routes!=='object'||Array.isArray(routes)){
       invalidEndpointEvents++;continue;
      }
@@ -141,7 +141,7 @@ export function buildApiConnectionHealthFromLog(base,now=Date.now(),{fileSystem=
     continue;
    }
    for(const [host,routes] of Object.entries(record.endpointPaths).slice(0,128)){
-    if(host.toLowerCase()==='data.alpaca.markets')continue; // Owner-retired provider; preserve raw logs.
+    if(isRetiredHost(host))continue; // Owner-retired provider; preserve raw logs.
     const key=record.at+'|'+host;
     if(!hostEventRequests.has(key)||matched.has(key)||!routes||
        typeof routes!=='object'||Array.isArray(routes)){invalidEndpointEvents++;continue;}
@@ -295,14 +295,15 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
   census:['https://www.census.gov/economic-indicators/calendar-listview.html'],
   eia:['https://www.eia.gov/petroleum/supply/weekly/includes/wpsr-calendar.json','https://www.eia.gov/petroleum/supply/weekly/schedule.php','https://ir.eia.gov/ngs/schedule.html','https://www.eia.gov/outlooks/steo/release_schedule.php','https://www.eia.gov/outlooks/steo/'],
   usda:['https://www.usda.gov/about-usda/general-information/staff-offices/office-chief-economist/commodity-markets/wasde-report'],
-  usda_nass:['https://www.nass.usda.gov/publications/reports-by-release-day'],
   cftc:['https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm'],
   treasury:['https://www.treasurydirect.gov/xml/TreasuryCUSIPRelease.xml','https://www.treasurydirect.gov/TA_WS/securities/search','https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/auctions_query'],
   tic:['https://home.treasury.gov/data/treasury-international-capital-tic-system/release-dates-of-tic-data'],
   eia_epm:['https://www.eia.gov/electricity/monthly/'],
   nyfed:[]
  });
- const MONTHS=['january','february','march','april','may','june','july','august','september','october','november','december'];
+ const RETIRED_PROVIDER_HOSTS=new Set(['data.alpaca.markets','www.nass.usda.gov','data.nass.usda.gov']);
+const isRetiredHost=host=>RETIRED_PROVIDER_HOSTS.has(String(host??'').toLowerCase());
+const MONTHS=['january','february','march','april','may','june','july','august','september','october','november','december'];
  const fingerprintKey=url=>{const fp=providerEndpointFingerprint(url);return fp?fp.host+':'+fp.id:null;};
  const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const verdictKey=/^([a-z0-9.-]+):[a-f0-9]{32}$/;
@@ -359,8 +360,8 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
   for(const key of keys){
    const match=verdictKey.exec(key),v=state.communicationSeen[key],active=Object.hasOwn(state.active,key);
    if(!match||!PUBLIC_HOST(match[1])){invalid++;if(active)unmappedActive++;continue;}
-   const host=match[1];if(host==='data.alpaca.markets')continue;
-   if(!active&&['OPTIONAL_UNAVAILABLE','STALE_404_RETIRED'].includes(v?.outcome))continue;
+   const host=match[1];if(isRetiredHost(host))continue;
+   if(!active&&['OPTIONAL_UNAVAILABLE','STALE_404_RETIRED','RETIRED_PROVIDER'].includes(v?.outcome))continue;
    const a=state.active[key];
    // A malformed active/seen pair cannot be green; stop the affected identity
    // from becoming an invented recovery. Do not edit or clear the PC state.
@@ -386,7 +387,7 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
   // no mutation of PC state and no recovery of an active failure by another path.
   for(const [key,v] of historical){
    if(keys.has(key)||!object(v)||!Number.isSafeInteger(v.at)||v.at>now||now-v.at>WINDOW_MS||!['OK','FAILED'].includes(v.outcome))continue;
-   const match=verdictKey.exec(key);if(!match||!PUBLIC_HOST(match[1])||match[1]==='data.alpaca.markets')continue;
+   const match=verdictKey.exec(key);if(!match||!PUBLIC_HOST(match[1])||isRetiredHost(match[1]))continue;
    const host=match[1];if(!hosts.has(host))hosts.set(host,[]);hosts.get(host).push(v.outcome);
    const day=new Date(v.at).toISOString().slice(0,10);
    if(!maps.has(day))maps.set(day,calendarMapping(v.at));
@@ -394,16 +395,16 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
    historicalUsed++;
   }
   const baseRoster=Array.isArray(hostSnapshot?.items)?[...new Set(hostSnapshot.items
-   .filter(x=>PUBLIC_HOST(x?.host)&&x.host!=='data.alpaca.markets'&&x.observedDays>=2&&x.requests>=2).map(x=>x.host))]:[];
+   .filter(x=>PUBLIC_HOST(x?.host)&&!isRetiredHost(x.host)&&x.observedDays>=2&&x.requests>=2).map(x=>x.host))]:[];
   // Dynamic HTTP enrollment: when a real observed host roster exists, ensure no
   // active failing public host can hide outside the denominator.
   const roster=baseRoster.length
-   ?[...new Set([...baseRoster,...[...hosts.entries()].filter(([h,vals])=>PUBLIC_HOST(h)&&h!=='data.alpaca.markets'&&vals.includes('FAILED')).map(([h])=>h)])]
+   ?[...new Set([...baseRoster,...[...hosts.entries()].filter(([h,vals])=>PUBLIC_HOST(h)&&!isRetiredHost(h)&&vals.includes('FAILED')).map(([h])=>h)])]
    :[];
   // Dynamic API enrollment: automatically count newly observed api.*/data.* hosts
-  // (excluding retired alpaca and SEC file/data host) beyond the legacy fixed list.
+  // (excluding retired hosts and SEC file/data host) beyond the legacy fixed list.
   const extraApiVerdicts=[...hosts.entries()]
-   .filter(([h])=>/^(?:api|data)\./i.test(h)&&!mappedHosts.has(h)&&h!=='data.alpaca.markets'&&h!=='data.sec.gov')
+   .filter(([h])=>/^(?:api|data)\./i.test(h)&&!mappedHosts.has(h)&&!isRetiredHost(h)&&h!=='data.sec.gov')
    .map(([,vals])=>groupVerdict(vals));
   const api=counts([...MONITORED_CALENDAR_SOURCES.map(id=>groupVerdict(groups.get(id))),...extraApiVerdicts]);
   const internal=counts([...groups.values()].map(groupVerdict));
