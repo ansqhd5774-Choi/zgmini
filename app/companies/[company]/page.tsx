@@ -1,4 +1,4 @@
-import {readCompanyV4,readTargetPriceV4,readCompanyQuarterSeriesV4} from '../../../lib/company-analysis-v4/public-read.mjs';
+import {readCompanyV4,readTargetPriceV4,readCompanyQuarterSeriesV4,readForm4V4} from '../../../lib/company-analysis-v4/public-read.mjs';
 import {notFound} from 'next/navigation';
 import {env} from 'cloudflare:workers';
 import {loadCompanies} from '../company-data';
@@ -21,6 +21,6 @@ export default async function CompanyPage({params}:{params:Promise<{company:stri
  const {entry,identity}=resolved;
  const [history,submissionsData,rpo]=await Promise.all([readCompanyHistory(env?.DB,identity),readCompanySubmissions(env?.DB,identity),readCompanyRpo(env?.DB,identity)]);
  const asOf=new Date().toISOString().slice(0,10);
- const [v4,targetPrice,quarterSeries]=await Promise.all([readCompanyV4(env?.DB,identity.cik,asOf),readTargetPriceV4(env?.DB,identity.cik,asOf),readCompanyQuarterSeriesV4(env?.DB,identity.cik,asOf)]);
- return <CompanyDetail v4={v4} targetPrice={targetPrice} quarterSeries={quarterSeries} exchange={identity.exchange} company={{name:entry.nameKo,ticker:identity.ticker,cik:identity.cik}} rpo={rpo} history={history as unknown as HistoryData|null} submissions={submissionsData?.filings??null}/>;
+ const [v4,targetPrice,quarterSeries,form4]=await Promise.all([readCompanyV4(env?.DB,identity.cik,asOf),readTargetPriceV4(env?.DB,identity.cik,asOf),readCompanyQuarterSeriesV4(env?.DB,identity.cik,asOf),readForm4V4(env?.DB,identity.cik,asOf)]);
+ return <CompanyDetail v4={v4} targetPrice={targetPrice} quarterSeries={quarterSeries} form4={form4} exchange={identity.exchange} company={{name:entry.nameKo,ticker:identity.ticker,cik:identity.cik}} rpo={rpo} history={history as unknown as HistoryData|null} submissions={submissionsData?.filings??null}/>;
 }
