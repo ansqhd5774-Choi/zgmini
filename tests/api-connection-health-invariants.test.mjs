@@ -109,6 +109,13 @@ test('invariant: stale 404 on a healthy host auto-retires after 48h while 403/50
         'api.down.example:33333333333333333333333333333333': { at: old404, outcome: 'FAILED' },
       },
       pending: {},
+      functionalAlerts: {
+        'www.nass.usda.gov|HTTP|nass-calendar': { host: 'www.nass.usda.gov', method: 'HTTP', role: 'nass-calendar', observedAt: old404, validThrough: now + 86400_000 },
+        'api.active.example|API|macro': { host: 'api.active.example', method: 'API', role: 'macro', observedAt: old404, validThrough: now + 86400_000 },
+      },
+      functionalPending: {
+        'www.nass.usda.gov|HTTP|nass-calendar': { host: 'www.nass.usda.gov', count: 2 },
+      },
       events: [],
     };
     fs.writeFileSync(path.join(root, 'data-alert-state.json'), JSON.stringify(initial));
@@ -120,6 +127,9 @@ test('invariant: stale 404 on a healthy host auto-retires after 48h while 403/50
     assert.equal(saved.communicationSeen['data.sec.gov:11111111111111111111111111111111'].outcome, 'STALE_404_RETIRED');
     assert.equal('www.nass.usda.gov:44444444444444444444444444444444' in saved.active, false);
     assert.equal(saved.communicationSeen['www.nass.usda.gov:44444444444444444444444444444444'].outcome, 'RETIRED_PROVIDER');
+    assert.equal('www.nass.usda.gov|HTTP|nass-calendar' in saved.functionalAlerts, false);
+    assert.equal('www.nass.usda.gov|HTTP|nass-calendar' in saved.functionalPending, false);
+    assert.equal('api.active.example|API|macro' in saved.functionalAlerts, true);
     assert.equal('api.blocked.example:22222222222222222222222222222222' in saved.active, true);
     assert.equal('api.down.example:33333333333333333333333333333333' in saved.active, true);
   } finally {

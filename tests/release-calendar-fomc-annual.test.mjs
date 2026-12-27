@@ -419,3 +419,36 @@ test('failed FOMC historical months yield to later months during cooldown',async
   db.close();
  }
 });
+
+test('FOMC historical month backfill permanently skips past-month 404 while still retrying 503 after 24h',async()=>{
+ const db=localDatabase(':memory:');
+ try{
+  const store=publicFeedStore(db);await store.initialize();
+  const now=Date.parse('2026-12-27T10:00:00Z');
+  const requested=[];
+  const fetchImpl=async url=>{
+   if(url===RELEASE_SOURCES.fed_fomc.url)return new Response(officialFixture);
+   if(url===missingFomcMonthUrl('2026-04')){requested.push('2026-04');return new Response('Not Found',{status:404});}
+   if(url===missingFomcMonthUrl('2026-03')){requested.push('2026-03');return new Response('Unavailable',{status:503});}
+   const match=/\/newsevents\/(20\d\d)-([a-z]+)\.htm/.exec(url);
+   if(match){
+    const idx=names.findIndex(n=>n.toLowerCase()===match[2]);
+    const ym=`${match[1]}-${String(idx+1).padStart(2,'0')}`;
+    if(ym<'2026-12')return new Response(historicalFomcMonthlyFixture(ym));
+   }
+   return new Response('Unavailable',{status:503});
+  };
+  await collectReleaseCalendar(db,{now,fetchImpl});
+  assert.ok(requested.includes('2026-04'));
+  assert.ok(requested.includes('2026-03'));
+  const aprilAttempt=await store.readInput('release-calendar:fomc-month-attempt-r1:2026-04');
+  assert.equal(aprilAttempt.body.permanentPast404,true);
+  assert.equal(aprilAttempt.body.status,404);
+  requested.length=0;
+  await collectReleaseCalendar(db,{now:now+25*3600000,fetchImpl});
+  assert.equal(requested.includes('2026-04'),false,'past 404 must not be re-fetched after 24h');
+  assert.equal(requested.includes('2026-03'),true,'transient 503 must still retry after 24h');
+ }finally{
+  db.close();
+ }
+});

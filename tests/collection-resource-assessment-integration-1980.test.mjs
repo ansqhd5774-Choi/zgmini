@@ -41,12 +41,13 @@ test('FED actual collector optional-404 diagnostic leaves requests, stored outpu
 });
 
 const html='<table class="wikitable"><tr><th>Symbol</th><th>Security</th><th>CIK</th></tr>'+Array.from({length:500},(_,i)=>'<tr><td>T'+i+'</td><td>Fixture '+i+'</td><td>'+(i+1)+'</td></tr>').join('')+'</table>';
-function secFetch(requests,requiredFailure=false){
+function secFetch(requests,requiredFailure=false,primaryRevenueFailure=false){
  return async input=>{
   const url=String(input);requests.push(url);
   if(url.includes('wikipedia.org'))return Response.json({parse:{text:html,revid:1}});
   if(url.includes('/SalesRevenueNet/'))return new Response('{}',{status:404});
   if(requiredFailure&&url.includes('/EarningsPerShareDiluted/'))return new Response('{}',{status:503});
+  if(primaryRevenueFailure&&url.includes('/Revenues/'))return new Response('{}',{status:503});
   const prior=url.includes('CY2025Q2'),year=prior?'2025':'2026';
   const eps=url.includes('/EarningsPerShareDiluted/'),op=url.includes('/OperatingIncomeLoss/');
   const count=eps?420:op?319:409;
@@ -54,32 +55,47 @@ function secFetch(requests,requiredFailure=false){
   return Response.json({data});
  };
 }
-test('SEC actual collector uses same-call stored facts, preserves status, and does not add provider requests',async()=>{
+test('SEC actual collector skips legacy SalesRevenueNet when ASC-606 primary tags succeed (8 requests, zero 404s)',async()=>{
  const run=async enabled=>{
   const db=localDatabase(':memory:');
   try{
    const requests=[],assessments=[];
    const args={asOf:'2026-12-05',lagDays:75,now:()=>new Date(now),db,fetchImpl:secFetch(requests),...(enabled?{onResourceAssessment:v=>{assessments.push(v);throw Error('OPTIONAL_DIAGNOSTIC_FAILURE');}}:{})};
    const result=await collectEarningsE1R4ToStore(args);
-   assert.equal(result.status,'STORED');assert.equal(result.providerRequests,10);
+   assert.equal(result.status,'STORED');assert.equal(result.providerRequests,8);
+   assert.equal(requests.some(u=>u.includes('/SalesRevenueNet/')),false);
    assert.equal((await collectEarningsE1R4ToStore(args)).status,'SKIPPED_FRESH');
-   assert.equal(requests.length,10);
+   assert.equal(requests.length,8);
    const counts={epsCount:result.epsCount,revenueCount:result.revenueCount,marginCount:result.marginCount,currentRows:result.currentRows};
    return {requests,assessments,counts};
   }finally{db.close();}
  };
  const baseline=await run(false),candidate=await run(true);
  assert.deepEqual(candidate.counts,baseline.counts);assert.deepEqual(candidate.requests,baseline.requests);
- assert.equal(candidate.assessments.length,1);
- assert.deepEqual(candidate.assessments[0],{version:1,scope:'sec_earnings',raw:{ok:7,failed:2,unknown:0,total:9},resource:'OPTIONAL_UNAVAILABLE',verified:{frame:'CY2026Q2',priorFrame:'CY2025Q2',missingFrames:['CY2026Q2','CY2025Q2'],issuerCount:500,epsCount:420,revenueCount:409,marginCount:319,optional404:2},optionalUnavailableRoutes:[{host:'data.sec.gov',id:'9e7444da6de02dc7a20566f6b49e9232'},{host:'data.sec.gov',id:'48220ed8f7add1c47ff3336b2827ffb6'}]});
+ assert.equal(candidate.counts.epsCount,420);
+ assert.equal(candidate.counts.revenueCount,409);
+ assert.equal(candidate.counts.marginCount,319);
+ assert.equal(candidate.assessments.length,0);
 });
 
-test('SEC real required failure remains unverified even with optional 404',async()=>{
+test('SEC collector falls back to legacy SalesRevenueNet when a primary revenue frame fails and keeps UNVERIFIED',async()=>{
  const db=localDatabase(':memory:');try{
   const requests=[],assessments=[];
-  await collectEarningsE1R4ToStore({asOf:'2026-12-05',lagDays:75,now:()=>new Date(now),db,fetchImpl:secFetch(requests,true),onResourceAssessment:v=>assessments.push(v)});
-  assert.equal(requests.length,10);assert.equal(assessments.length,1);
+  await collectEarningsE1R4ToStore({asOf:'2026-12-05',lagDays:75,now:()=>new Date(now),db,fetchImpl:secFetch(requests,false,true),onResourceAssessment:v=>assessments.push(v)});
+  assert.equal(requests.length,10);
+  assert.equal(requests.some(u=>u.includes('/SalesRevenueNet/')),true);
+  assert.equal(assessments.length,1);
   assert.equal(assessments[0].resource,'UNVERIFIED');assert.equal(assessments[0].raw.failed,4);
+ }finally{db.close();}
+});
+
+test('SEC real required EPS failure skips SalesRevenueNet when primary revenue tags are healthy',async()=>{
+ const db=localDatabase(':memory:');try{
+  const requests=[],assessments=[];
+  await collectEarningsE1R4ToStore({asOf:'2026-12-05',lagDays:75,now:()=>new Date(now),db,fetchImpl:secFetch(requests,true,false),onResourceAssessment:v=>assessments.push(v)});
+  assert.equal(requests.length,8);
+  assert.equal(requests.some(u=>u.includes('/SalesRevenueNet/')),false);
+  assert.equal(assessments.length,0);
  }finally{db.close();}
 });
 test('existing collection event append preserves original transport fields and allowlists new local diagnostics',()=>{

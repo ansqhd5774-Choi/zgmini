@@ -315,8 +315,16 @@ async function collectMissingFomcMonths({
    inputs.map(row=>row.feed_key.slice(-7))
   );
 
+  const currentDate=new Intl.DateTimeFormat('en-CA',{
+   timeZone:'America/New_York',
+   year:'numeric',
+   month:'2-digit',
+   day:'2-digit'
+  }).format(new Date(now));
+  const currentMonth=currentDate.slice(0,7);
+
   const cooldowns=(await db.prepare(
-   "SELECT feed_key,stored_at FROM public_feed_snapshots_v1 "+
+   "SELECT feed_key,stored_at,body FROM public_feed_snapshots_v1 "+
    "WHERE kind='input' AND snapshot_key='current' "+
    "AND feed_key GLOB ?"
   ).bind(
@@ -324,18 +332,14 @@ async function collectMissingFomcMonths({
   ).all()).results;
 
   for(const row of cooldowns){
+   const monthKey=row.feed_key.slice(-7);
    const age=now-Number(row.stored_at);
-   if(age<cooldownMs){
-    collectedMonths.add(row.feed_key.slice(-7));
+   let parsed=null;
+   try{parsed=typeof row.body==='string'?JSON.parse(row.body):row.body;}catch{}
+   if(age<cooldownMs||(parsed?.permanentPast404===true&&monthKey<currentMonth)){
+    collectedMonths.add(monthKey);
    }
   }
-
-  const currentDate=new Intl.DateTimeFormat('en-CA',{
-   timeZone:'America/New_York',
-   year:'numeric',
-   month:'2-digit',
-   day:'2-digit'
-  }).format(new Date(now));
 
   const months=getFomcMonthCollectionPlan(events,{
    currentDate,
@@ -348,6 +352,7 @@ async function collectMissingFomcMonths({
 
   for(const month of months){
    const attemptRecordId=attemptPrefix+month;
+   const receipt={month,status:null};
 
    try{
     await store.writeInput(
@@ -365,8 +370,6 @@ async function collectMissingFomcMonths({
     ){
      throw Error('FOMC_MONTH_ATTEMPT_READBACK_FAILED');
     }
-
-    const receipt={month,status:null};
 
     await fetchFedMonth({
      store,
@@ -390,6 +393,15 @@ async function collectMissingFomcMonths({
     report.verified.push(month);
 
    }catch{
+    if(receipt.status===404&&month<currentMonth){
+     try{
+      await store.writeInput(
+       attemptRecordId,
+       {version:1,month,status:404,permanentPast404:true},
+       now
+      );
+     }catch{}
+    }
     report.failed.push(month);
    }
   }
