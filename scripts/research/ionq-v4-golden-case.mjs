@@ -2,23 +2,28 @@
 // Never writes to E:\ZGmini. Public allowlisted SQL is only emitted when --emit-sql=<path> is passed.
 import fs from 'node:fs';
 import nodePath from 'node:path';
-import {convertCompanyFacts, classifySic, readMarketInputs} from './company-analysis-v4-readonly.mjs';
+import {convertCompanyFacts, classifySic, readMarketInputs, acceptanceIndex} from './company-analysis-v4-readonly.mjs';
 import {paidDates, readPaidProjection} from '../pc-writer/marketparquet-paid-store.mjs';
 import {normalizeCompany} from '../../lib/company-analysis-v4/inputs.mjs';
-import {evaluateCompany} from '../../lib/company-analysis-v4/engine.mjs';
-import {calculateMetrics} from '../../lib/company-analysis-v4/metrics.mjs';
-import {survival} from '../../lib/company-analysis-v4/survival.mjs';
+import {evaluateUniverse} from '../../lib/company-analysis-v4/engine.mjs';
 import {calculateTargetPriceV4} from '../../lib/company-analysis-v4/target-price.mjs';
 import {publicSnapshot} from '../../lib/company-analysis-v4/public-guard.mjs';
+import {quarterEndsV4, serializeFinancialPeriodV4} from '../../lib/company-analysis-v4/public-read.mjs';
+import {parseForm4Xml, aggregateForm4V4} from '../../lib/company-analysis-v4/form4.mjs';
 
 const IONQ_CIK = '0001824920';
 const IONQ_SYMBOL = 'IONQ';
 const USER_AGENT = 'ZGmini research@zgmini.kr';
+const EMPTY_MKT = { market_cap: null, ev: null, volatility: null, mdd: null, return_6m: null, return_1m: null };
+const AXIS_KEYS = ['G', 'P', 'C', 'Q', 'S', 'V', 'R'];
+const AXIS_COLS = { G: 'axis_g', P: 'axis_p', C: 'axis_c', Q: 'axis_q', S: 'axis_s', V: 'axis_v', R: 'axis_r' };
 
-async function fetchSecJson(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' } });
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function fetchSec(url, accept = 'application/json') {
+  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: accept } });
   if (!res.ok) throw new Error(`SEC_HTTP_${res.status}: ${url}`);
-  return res.json();
+  return accept === 'application/json' ? res.json() : res.text();
 }
 
 function median(nums) {
@@ -26,6 +31,12 @@ function median(nums) {
   if (sorted.length === 0) return null;
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function average(nums) {
+  const valid = nums.filter(v => Number.isFinite(v) && v >= 0 && v <= 100);
+  if (!valid.length) return null;
+  return valid.reduce((a, b) => a + b, 0) / valid.length;
 }
 
 function sqlVal(v) {
@@ -38,6 +49,53 @@ function latestSharesFromFacts(rawFacts) {
   return rawFacts
     .filter(f => f.metric_key === 'shares_diluted' && Number.isFinite(f.value_num) && f.value_num > 0)
     .sort((a, b) => String(b.period_end).localeCompare(String(a.period_end)))[0]?.value_num ?? null;
+}
+
+/**
+ * Strictly internal valuation attachment (market_cap / ev are NEVER emitted to D1 or public API).
+ */
+export function attachInternalValuation(normalized, mkt, closePrice) {
+  const base = { ...EMPTY_MKT, ...(mkt ?? {}), market_cap: null, ev: null };
+  if (!Number.isFinite(closePrice) || closePrice <= 0) return base;
+  if (!Number.isFinite(normalized?.shares_diluted) || normalized.shares_diluted <= 0) return base;
+  const marketCap = closePrice * normalized.shares_diluted;
+  if (!Number.isFinite(marketCap) || marketCap <= 0) return base;
+  const debt = Number.isFinite(normalized.total_debt) ? normalized.total_debt : 0;
+  const cash = (Number.isFinite(normalized.cash) ? normalized.cash : 0)
+    + (Number.isFinite(normalized.short_term_investments) ? normalized.short_term_investments : 0);
+  const ev = marketCap + debt - cash;
+  return {
+    ...base,
+    market_cap: marketCap,
+    ev: Number.isFinite(ev) && ev > 0 ? ev : null,
+  };
+}
+
+/**
+ * Computes average 7-axis peer scores across evaluated peers (excluding the target company).
+ */
+export function computePeerAxes(peerEvaluations) {
+  const out = {};
+  for (const k of AXIS_KEYS) {
+    const col = AXIS_COLS[k];
+    const avg = average(peerEvaluations.map(e => e?.axes?.[k]));
+    out[col] = Number.isFinite(avg) ? avg : null;
+  }
+  return out;
+}
+
+function readLatestCloseBySymbol(mpBase, symbols, beforeDay) {
+  const out = new Map();
+  const dates = paidDates(mpBase, 'stock_daily').filter(d => d < beforeDay).sort();
+  const latestDate = dates.at(-1);
+  if (!latestDate) return out;
+  const symSet = new Set(symbols);
+  for (const r of readPaidProjection(mpBase, 'stock_daily', latestDate)) {
+    if (symSet.has(r.symbol) && Number.isFinite(r.close) && r.close > 0) {
+      out.set(r.symbol, r.close);
+    }
+  }
+  return out;
 }
 
 function loadLocalPeerBasket(mpBase, asOfIso, maxPeers = 80) {
@@ -76,7 +134,7 @@ function loadLocalPeerBasket(mpBase, asOfIso, maxPeers = 80) {
       if (!Number.isFinite(normalized.shares_diluted)) {
         normalized.shares_diluted = latestSharesFromFacts(rawFacts);
       }
-      candidates.push({ cik, symbol, metadata, normalized });
+      candidates.push({ cik, symbol, metadata, rawFacts, normalized });
     } catch {
       // Skip malformed local peer file cleanly.
     }
@@ -84,27 +142,249 @@ function loadLocalPeerBasket(mpBase, asOfIso, maxPeers = 80) {
   return candidates;
 }
 
-export function buildPublicD1Sql({ cik, ticker, nameKo, sic, sector, exchange, snapshot, target, updatedAtIso }) {
-  const cols = [
+const PERIOD_FLOW_TAGS = {
+  revenue: ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'SalesRevenueNet'],
+  cost_of_revenue: ['CostOfRevenue', 'CostOfGoodsAndServicesSold', 'CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization'],
+  gross_profit: ['GrossProfit'],
+  operating_income: ['OperatingIncomeLoss'],
+  net_income: ['NetIncomeLoss'],
+  pretax_income: ['IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest'],
+  income_tax: ['IncomeTaxExpenseBenefit'],
+  research_and_development: ['ResearchAndDevelopmentExpense'],
+  selling_general_administrative: ['SellingGeneralAndAdministrativeExpense'],
+  ocf: ['NetCashProvidedByUsedInOperatingActivities'],
+  capex: ['PaymentsToAcquirePropertyPlantAndEquipment'],
+  da: ['DepreciationDepletionAndAmortization', 'DepreciationAndAmortization'],
+  interest_expense: ['InterestExpense'],
+  stock_based_compensation: ['ShareBasedCompensation'],
+  dividends_paid: ['PaymentsOfDividends', 'PaymentsOfDividendsCommonStock'],
+  share_repurchases: ['PaymentsForRepurchaseOfCommonStock'],
+  debt_issued: ['ProceedsFromIssuanceOfLongTermDebt', 'ProceedsFromDebtNetOfIssuanceCosts'],
+  debt_repaid: ['RepaymentsOfLongTermDebt', 'RepaymentsOfDebt'],
+};
+
+const PERIOD_STOCK_TAGS = {
+  cash: ['CashAndCashEquivalentsAtCarryingValue'],
+  short_term_investments: ['ShortTermInvestments'],
+  total_debt: ['DebtCurrentAndNoncurrent', 'DebtLongtermAndShorttermCombinedAmount', 'LongTermDebt'],
+  debt_current: ['DebtCurrent', 'LongTermDebtCurrent'],
+  debt_noncurrent: ['LongTermDebtNoncurrent'],
+  current_assets: ['AssetsCurrent'],
+  current_liabilities: ['LiabilitiesCurrent'],
+  total_assets: ['Assets'],
+  stockholders_equity: ['StockholdersEquity'],
+};
+
+const PERIOD_SHARE_TAGS = ['WeightedAverageNumberOfDilutedSharesOutstanding', 'CommonStockSharesOutstanding'];
+
+/**
+ * Extracts validated 8Q + 4Y SEC financial period snapshots for company_financial_periods_v4.
+ */
+export function extractFinancialPeriods(companyfacts, submissions, cik, asOfDay) {
+  const index = acceptanceIndex(submissions);
+  const usGaap = companyfacts?.facts?.['us-gaap'] ?? {};
+  const flowsByPeriod = new Map();
+  const stocksByPeriodEnd = new Map();
+
+  for (const [metric, aliases] of Object.entries(PERIOD_FLOW_TAGS)) {
+    for (const tag of aliases) {
+      const rows = usGaap?.[tag]?.units?.USD;
+      if (!Array.isArray(rows)) continue;
+      for (const r of rows) {
+        const meta = index.get(r.accn);
+        if (!meta || meta.form_type !== r.form || meta.filed !== r.filed || r.filed > asOfDay) continue;
+        if (!r.start || !r.end || r.start > r.end || r.end > r.filed || !Number.isFinite(r.val)) continue;
+        const duration = Math.round((Date.parse(r.end) - Date.parse(r.start)) / 86400000) + 1;
+        const kind = (duration >= 70 && duration <= 110) ? 'Q' : (duration >= 350 && duration <= 380) ? 'Y' : null;
+        if (!kind) continue;
+        const pk = `${kind}|${r.start}|${r.end}|${r.filed}|${r.accn}`;
+        const bucket = flowsByPeriod.get(pk) ?? { cik, period_kind: kind, period_start: r.start, period_end: r.end, filed_date: r.filed, accession: r.accn, facts: {} };
+        if (!Object.hasOwn(bucket.facts, metric)) bucket.facts[metric] = r.val;
+        flowsByPeriod.set(pk, bucket);
+      }
+    }
+  }
+
+  for (const [metric, aliases] of Object.entries(PERIOD_STOCK_TAGS)) {
+    for (const tag of aliases) {
+      const rows = usGaap?.[tag]?.units?.USD;
+      if (!Array.isArray(rows)) continue;
+      for (const r of rows) {
+        const meta = index.get(r.accn);
+        if (!meta || meta.form_type !== r.form || meta.filed !== r.filed || r.filed > asOfDay) continue;
+        if (r.start != null || !r.end || r.end > r.filed || !Number.isFinite(r.val)) continue;
+        const sk = `${r.end}|${r.accn}`;
+        const s = stocksByPeriodEnd.get(sk) ?? {};
+        if (!Object.hasOwn(s, metric)) s[metric] = r.val;
+        stocksByPeriodEnd.set(sk, s);
+      }
+    }
+  }
+
+  for (const tag of PERIOD_SHARE_TAGS) {
+    const rows = usGaap?.[tag]?.units?.shares;
+    if (!Array.isArray(rows)) continue;
+    for (const r of rows) {
+      const meta = index.get(r.accn);
+      if (!meta || meta.form_type !== r.form || meta.filed !== r.filed || r.filed > asOfDay) continue;
+      if (r.start != null || !r.end || r.end > r.filed || !Number.isFinite(r.val) || r.val <= 0) continue;
+      const sk = `${r.end}|${r.accn}`;
+      const s = stocksByPeriodEnd.get(sk) ?? {};
+      if (!Object.hasOwn(s, 'shares_diluted')) s.shares_diluted = r.val;
+      stocksByPeriodEnd.set(sk, s);
+    }
+  }
+
+  const pickByKind = kind => {
+    const candidates = [...flowsByPeriod.values()]
+      .filter(p => p.period_kind === kind && Number.isFinite(p.facts.revenue))
+      .sort((a, b) => b.period_end.localeCompare(a.period_end) || b.filed_date.localeCompare(a.filed_date) || b.accession.localeCompare(a.accession));
+    const unique = new Map();
+    for (const p of candidates) {
+      if (unique.has(p.period_end)) continue;
+      const stock = stocksByPeriodEnd.get(`${p.period_end}|${p.accession}`) ?? {};
+      const facts = { ...p.facts };
+      for (const [k, v] of Object.entries(stock)) {
+        if (['debt_current', 'debt_noncurrent'].includes(k)) continue;
+        if (!Object.hasOwn(facts, k) && Number.isFinite(v)) facts[k] = v;
+      }
+      if (!Object.hasOwn(facts, 'total_debt') && Number.isFinite(stock.debt_current) && Number.isFinite(stock.debt_noncurrent) && stock.debt_current >= 0 && stock.debt_noncurrent >= 0) {
+        facts.total_debt = stock.debt_current + stock.debt_noncurrent;
+      }
+      if (!Object.hasOwn(facts, 'gross_profit') && Number.isFinite(facts.revenue) && Number.isFinite(facts.cost_of_revenue)) {
+        facts.gross_profit = facts.revenue - facts.cost_of_revenue;
+      }
+      const row = {
+        cik: p.cik,
+        period_kind: kind,
+        period_start: p.period_start,
+        period_end: p.period_end,
+        filed_date: p.filed_date,
+        accession: p.accession,
+        sec_public_facts_json: JSON.stringify(facts),
+      };
+      if (serializeFinancialPeriodV4(row, cik, asOfDay, kind)) {
+        unique.set(p.period_end, row);
+      }
+    }
+    return [...unique.values()].slice(0, kind === 'Q' ? 8 : 4).reverse();
+  };
+
+  return [...pickByKind('Q'), ...pickByKind('Y')];
+}
+
+/**
+ * Fetches SEC Form 4 XML filings within the last ~105 days and runs strict aggregateForm4V4().
+ */
+async function fetchForm4Aggregate(submissions, cik, asOfDay, maxFilings = 40) {
+  const recent = submissions?.filings?.recent;
+  if (!Array.isArray(recent?.accessionNumber)) {
+    return { as_of_date: asOfDay, status: 'MISSING', buy_count: null, sell_count: null, buy_shares: null, sell_shares: null, fetchedCount: 0 };
+  }
+  const windowStart = new Date(Date.parse(asOfDay) - 105 * 86400000).toISOString().slice(0, 10);
+  const candidates = [];
+  for (let i = 0; i < recent.accessionNumber.length; i++) {
+    const form = recent.form?.[i];
+    const filed = recent.filingDate?.[i];
+    const accn = recent.accessionNumber?.[i];
+    const acceptedAt = recent.acceptanceDateTime?.[i];
+    const primaryDoc = recent.primaryDocument?.[i];
+    if (!['4', '4/A'].includes(form) || !filed || filed > asOfDay || filed < windowStart) continue;
+    if (!accn || !acceptedAt || !primaryDoc) continue;
+    const rawFile = String(primaryDoc).split('/').pop();
+    if (!rawFile || !rawFile.endsWith('.xml')) continue;
+    candidates.push({ accn, acceptedAt, form, filed, rawFile });
+  }
+  const selected = candidates.slice(0, maxFilings);
+  const coverageComplete = candidates.length <= maxFilings;
+  const cikNum = String(Number(cik));
+  const parsedFilings = [];
+  let fetchOk = true;
+  for (const item of selected) {
+    const adshNoDash = item.accn.replace(/-/g, '');
+    const url = `https://www.sec.gov/Archives/edgar/data/${cikNum}/${adshNoDash}/${item.rawFile}`;
+    try {
+      const xml = await fetchSec(url, 'application/xml,text/xml,*/*');
+      const parsed = parseForm4Xml(xml);
+      parsedFilings.push({ accession: item.accn, acceptedAt: item.acceptedAt, parsed });
+      await sleep(120);
+    } catch {
+      fetchOk = false;
+      break;
+    }
+  }
+  const agg = aggregateForm4V4({
+    issuerCik: cik,
+    asOf: asOfDay,
+    filings: parsedFilings,
+    coverageComplete: coverageComplete && fetchOk,
+  });
+  return {
+    as_of_date: asOfDay,
+    status: agg.status,
+    buy_count: agg.status === 'READY' ? agg.buy_count : null,
+    sell_count: agg.status === 'READY' ? agg.sell_count : null,
+    buy_shares: agg.status === 'READY' ? agg.buy_shares : null,
+    sell_shares: agg.status === 'READY' ? agg.sell_shares : null,
+    fetchedCount: parsedFilings.length,
+  };
+}
+
+export function buildPublicD1Sql({
+  cik,
+  ticker,
+  nameKo,
+  sic,
+  sector,
+  exchange,
+  snapshot,
+  peerAxes,
+  target,
+  quarterSnapshots = [],
+  financialPeriods = [],
+  form4 = null,
+  updatedAtIso,
+}) {
+  const scoreCols = [
     'as_of_date','cik','engine_version','status','coverage_level','peer_group_label','peer_fallback',
     'final_score','raw_rank_pct','survival_grade','axis_g','axis_p','axis_c','axis_q','axis_s','axis_v','axis_r',
     'red_flag_summaries_json','sec_public_facts_json',
   ];
+  const insertScore = s => `INSERT OR REPLACE INTO company_scores_v4 (${scoreCols.join(',')}) VALUES (${scoreCols.map(c => sqlVal(s[c])).join(',')});`;
+  const effectivePeerAxes = peerAxes ?? {
+    axis_g: null, axis_p: null, axis_c: null, axis_q: null, axis_s: null, axis_v: null, axis_r: null,
+  };
+
   const stmts = [
     `INSERT OR REPLACE INTO company_universe_v4 (cik,ticker,company_name,sic,sector_code,exchange,profile_type,exclude_reason,updated_at) VALUES (${[
       sqlVal(cik), sqlVal(ticker), sqlVal(nameKo), sqlVal(sic), sqlVal(sector), sqlVal(exchange), sqlVal('GENERAL'), 'NULL', sqlVal(updatedAtIso),
     ].join(',')});`,
-    `INSERT OR REPLACE INTO company_scores_v4 (${cols.join(',')}) VALUES (${cols.map(c => sqlVal(snapshot[c])).join(',')});`,
+    ...quarterSnapshots.map(insertScore),
+    insertScore(snapshot),
     `INSERT OR REPLACE INTO company_peer_axes_v4 (cik,as_of_date,engine_version,axis_g,axis_p,axis_c,axis_q,axis_s,axis_v,axis_r) VALUES (${[
       sqlVal(cik), sqlVal(snapshot.as_of_date), sqlVal(snapshot.engine_version),
-      sqlVal(snapshot.axis_g), sqlVal(snapshot.axis_p), sqlVal(snapshot.axis_c), sqlVal(snapshot.axis_q),
-      sqlVal(snapshot.axis_s), sqlVal(snapshot.axis_v), sqlVal(snapshot.axis_r),
+      sqlVal(effectivePeerAxes.axis_g), sqlVal(effectivePeerAxes.axis_p), sqlVal(effectivePeerAxes.axis_c), sqlVal(effectivePeerAxes.axis_q),
+      sqlVal(effectivePeerAxes.axis_s), sqlVal(effectivePeerAxes.axis_v), sqlVal(effectivePeerAxes.axis_r),
     ].join(',')});`,
     `INSERT OR REPLACE INTO company_target_prices_v4 (cik,as_of_date,engine_version,currency,status,target_price) VALUES (${[
       sqlVal(target.cik), sqlVal(target.as_of_date), sqlVal(target.engine_version),
       sqlVal(target.currency), sqlVal(target.status), sqlVal(target.target_price),
     ].join(',')});`,
+    ...financialPeriods.map(p => `INSERT OR REPLACE INTO company_financial_periods_v4 (cik,period_kind,period_start,period_end,filed_date,accession,sec_public_facts_json) VALUES (${[
+      sqlVal(p.cik), sqlVal(p.period_kind), sqlVal(p.period_start), sqlVal(p.period_end),
+      sqlVal(p.filed_date), sqlVal(p.accession), sqlVal(p.sec_public_facts_json),
+    ].join(',')});`),
   ];
+
+  if (form4 && ['READY', 'MISSING'].includes(form4.status)) {
+    stmts.push(
+      `INSERT OR REPLACE INTO company_form4_v4 (cik,as_of_date,status,buy_count,sell_count,buy_shares,sell_shares) VALUES (${[
+        sqlVal(cik), sqlVal(form4.as_of_date), sqlVal(form4.status),
+        sqlVal(form4.buy_count), sqlVal(form4.sell_count), sqlVal(form4.buy_shares), sqlVal(form4.sell_shares),
+      ].join(',')});`,
+    );
+  }
+
   return stmts.join('\n') + '\n';
 }
 
@@ -115,8 +395,8 @@ export async function runIonqGoldenCase({
 } = {}) {
   const asOfDay = asOfIso.slice(0, 10);
   const [submissions, companyfacts] = await Promise.all([
-    fetchSecJson(`https://data.sec.gov/submissions/CIK${IONQ_CIK}.json`),
-    fetchSecJson(`https://data.sec.gov/api/xbrl/companyfacts/CIK${IONQ_CIK}.json`),
+    fetchSec(`https://data.sec.gov/submissions/CIK${IONQ_CIK}.json`),
+    fetchSec(`https://data.sec.gov/api/xbrl/companyfacts/CIK${IONQ_CIK}.json`),
   ]);
 
   const metadata = classifySic(submissions.sic, submissions);
@@ -126,7 +406,7 @@ export async function runIonqGoldenCase({
     normalized.shares_diluted = latestSharesFromFacts(rawFacts);
   }
 
-  // Load real local GENERAL peer basket (read-only) so peerScore() and internal peerMultiples use real PIT data (>= 30 peers).
+  // Load real local GENERAL peer basket (read-only) once and reuse across current + 8Q PIT snapshots.
   const localPeers = loadLocalPeerBasket(mpBase, asOfIso, maxPeers);
   const allSymbols = [...new Set([IONQ_SYMBOL, ...localPeers.map(p => p.symbol)])];
 
@@ -135,16 +415,7 @@ export async function runIonqGoldenCase({
   let marketSource = 'UNAVAILABLE';
   try {
     marketBySymbol = readMarketInputs(mpBase, allSymbols, asOfIso);
-    const dates = paidDates(mpBase, 'stock_daily').filter(d => d < asOfDay).sort();
-    const latestDate = dates.at(-1);
-    if (latestDate) {
-      const symSet = new Set(allSymbols);
-      for (const r of readPaidProjection(mpBase, 'stock_daily', latestDate)) {
-        if (symSet.has(r.symbol) && Number.isFinite(r.close) && r.close > 0) {
-          latestCloseBySymbol.set(r.symbol, r.close);
-        }
-      }
-    }
+    latestCloseBySymbol = readLatestCloseBySymbol(mpBase, allSymbols, asOfDay);
     const ionqMkt = marketBySymbol.get(IONQ_SYMBOL);
     marketSource = Number.isFinite(ionqMkt?.volatility)
       ? 'MARKETPARQUET_PAID_READONLY_COMPLETE'
@@ -156,43 +427,34 @@ export async function runIonqGoldenCase({
   // Strictly internal PIT peer multiples (NEVER written to D1 or returned by public API).
   const peerEvToSales = [];
   const peerEvToEbitda = [];
-  const emptyMkt = { market_cap: null, ev: null, volatility: null, mdd: null, return_6m: null, return_1m: null };
+  const peerUniverseEntries = [];
   for (const p of localPeers) {
     const px = latestCloseBySymbol.get(p.symbol);
-    const f = p.normalized;
-    if (!Number.isFinite(px) || !Number.isFinite(f.shares_diluted) || f.shares_diluted <= 0) continue;
-    const mktCap = px * f.shares_diluted;
-    const debt = Number.isFinite(f.total_debt) ? f.total_debt : 0;
-    const cash = (Number.isFinite(f.cash) ? f.cash : 0) + (Number.isFinite(f.short_term_investments) ? f.short_term_investments : 0);
-    const ev = mktCap + debt - cash;
-    if (ev <= 0) continue;
-    if (Number.isFinite(f.revenue) && f.revenue > 0) {
-      const evs = ev / f.revenue;
-      if (evs > 0 && evs < 100) peerEvToSales.push(evs);
-    }
-    if (Number.isFinite(f.operating_income) && Number.isFinite(f.da)) {
-      const ebitda = f.operating_income + f.da;
-      if (ebitda > 0) {
-        const eve = ev / ebitda;
-        if (eve > 0 && eve < 150) peerEvToEbitda.push(eve);
+    const mkt = attachInternalValuation(p.normalized, marketBySymbol.get(p.symbol), px);
+    if (Number.isFinite(mkt.ev) && mkt.ev > 0) {
+      if (Number.isFinite(p.normalized.revenue) && p.normalized.revenue > 0) {
+        const evs = mkt.ev / p.normalized.revenue;
+        if (evs > 0 && evs < 100) peerEvToSales.push(evs);
+      }
+      if (Number.isFinite(p.normalized.operating_income) && Number.isFinite(p.normalized.da)) {
+        const ebitda = p.normalized.operating_income + p.normalized.da;
+        if (ebitda > 0) {
+          const eve = mkt.ev / ebitda;
+          if (eve > 0 && eve < 150) peerEvToEbitda.push(eve);
+        }
       }
     }
+    peerUniverseEntries.push({ facts: p.normalized, market: mkt });
   }
   const realEvToSalesMedian = peerEvToSales.length >= 30 ? median(peerEvToSales) : null;
   const realEvToEbitdaMedian = peerEvToEbitda.length >= 30 ? median(peerEvToEbitda) : null;
 
-  const peerRows = localPeers
-    .map(p => {
-      const mkt = marketBySymbol.get(p.symbol) ?? emptyMkt;
-      const calc = calculateMetrics(p.normalized, mkt);
-      return { profile: p.metadata.profile, sector: p.metadata.sector, values: calc.values, grade: survival(p.normalized, calc.fcf).grade };
-    })
-    .filter(p => p.grade !== 'Excluded')
-    .map(({ profile, sector, values }) => ({ profile, sector, values }));
+  const ionqMarket = attachInternalValuation(normalized, marketBySymbol.get(IONQ_SYMBOL), latestCloseBySymbol.get(IONQ_SYMBOL));
+  const evaluated = evaluateUniverse([{ facts: normalized, market: ionqMarket }, ...peerUniverseEntries]);
+  const evaluation = evaluated.find(r => r.cik === IONQ_CIK);
+  const peerEvaluations = evaluated.filter(r => r.cik !== IONQ_CIK && r.status !== 'EXCLUDED' && r.status !== 'MISSING');
+  const peerAxes = computePeerAxes(peerEvaluations);
 
-  const ionqMarket = marketBySymbol.get(IONQ_SYMBOL) ?? emptyMkt;
-  const ionqCalc = calculateMetrics(normalized, ionqMarket);
-  const evaluation = evaluateCompany(normalized, ionqMarket, peerRows);
   const target = calculateTargetPriceV4({
     facts: normalized,
     evaluation,
@@ -203,13 +465,45 @@ export async function runIonqGoldenCase({
     asOf: asOfDay,
   });
 
-  // Compute IONQ's rank percentile across itself + peers? Use honest null if universe not yet ranked.
-  const snapshot = publicSnapshot(
-    { ...evaluation, rankPct: evaluation.rankPct ?? null },
-    { cik: IONQ_CIK, as_of_date: asOfDay },
-    normalized,
-  );
-  // Enforce non-reverse-engineering: remove shares_diluted from public sec_public_facts_json if present? Actually public-guard allowlist allows shares_diluted (public SEC 10-Q fact).
+  const snapshot = publicSnapshot(evaluation, { cik: IONQ_CIK, as_of_date: asOfDay }, normalized);
+
+  // Compute PIT 8-quarter score series (strictly < asOfDay).
+  const quarterSnapshots = [];
+  for (const qe of quarterEndsV4(asOfDay)) {
+    if (qe >= asOfDay) continue;
+    const qeIso = `${qe}T23:59:59Z`;
+    let qeMarket = new Map();
+    let qeClose = new Map();
+    try {
+      qeMarket = readMarketInputs(mpBase, allSymbols, qeIso);
+      qeClose = readLatestCloseBySymbol(mpBase, allSymbols, qe);
+    } catch {
+      // Leave empty if stock_daily window doesn't cover this quarter.
+    }
+    const qRaw = convertCompanyFacts(companyfacts, submissions, IONQ_CIK, qeIso);
+    const qNorm = normalizeCompany(qRaw, qeIso, IONQ_CIK, metadata);
+    if (!Number.isFinite(qNorm.shares_diluted)) qNorm.shares_diluted = latestSharesFromFacts(qRaw);
+    if (!Number.isFinite(qNorm.revenue) || !Number.isFinite(qNorm.total_assets) || qNorm.total_assets <= 0) continue;
+
+    const qPeerEntries = [];
+    for (const p of localPeers) {
+      const pNorm = normalizeCompany(p.rawFacts, qeIso, p.cik, p.metadata);
+      if (!Number.isFinite(pNorm.revenue) || pNorm.revenue <= 0) continue;
+      if (!Number.isFinite(pNorm.shares_diluted)) pNorm.shares_diluted = latestSharesFromFacts(p.rawFacts);
+      const pMkt = attachInternalValuation(pNorm, qeMarket.get(p.symbol), qeClose.get(p.symbol));
+      qPeerEntries.push({ facts: pNorm, market: pMkt });
+    }
+    const qIonqMkt = attachInternalValuation(qNorm, qeMarket.get(IONQ_SYMBOL), qeClose.get(IONQ_SYMBOL));
+    const qEval = evaluateUniverse([{ facts: qNorm, market: qIonqMkt }, ...qPeerEntries]).find(r => r.cik === IONQ_CIK);
+    if (qEval && ['READY', 'PARTIAL'].includes(qEval.status) && Number.isFinite(qEval.finalScore)) {
+      quarterSnapshots.push(publicSnapshot(qEval, { cik: IONQ_CIK, as_of_date: qe }, qNorm));
+    }
+  }
+
+  // Extract validated 8Q + 4Y SEC financial periods & Form 4 90-day insider summary.
+  const financialPeriods = extractFinancialPeriods(companyfacts, submissions, IONQ_CIK, asOfDay);
+  const form4 = await fetchForm4Aggregate(submissions, IONQ_CIK, asOfDay);
+
   const sql = buildPublicD1Sql({
     cik: IONQ_CIK,
     ticker: IONQ_SYMBOL,
@@ -218,7 +512,11 @@ export async function runIonqGoldenCase({
     sector: metadata.sector ?? '',
     exchange: 'NYSE',
     snapshot,
+    peerAxes,
     target,
+    quarterSnapshots,
+    financialPeriods,
+    form4,
     updatedAtIso: asOfIso,
   });
 
@@ -231,32 +529,28 @@ export async function runIonqGoldenCase({
     profile: metadata.profile ?? null,
     marketSource,
     secFactCount: rawFacts.length,
-    peerUniverseCount: peerRows.length,
+    peerUniverseCount: peerEvaluations.length,
     peerMultipleSampleCounts: {
       evToSales: peerEvToSales.length,
       evToEbitda: peerEvToEbitda.length,
-    },
-    keyInputs: {
-      revenue_ttm: normalized.revenue ?? null,
-      gross_profit_ttm: normalized.gross_profit ?? null,
-      operating_income_ttm: normalized.operating_income ?? null,
-      da_ttm: normalized.da ?? null,
-      ocf_ttm: normalized.ocf ?? null,
-      capex_ttm: normalized.capex ?? null,
-      cash: normalized.cash ?? null,
-      short_term_investments: normalized.short_term_investments ?? null,
-      total_debt: normalized.total_debt ?? null,
-      stockholders_equity: normalized.stockholders_equity ?? null,
-      shares_diluted: normalized.shares_diluted ?? null,
     },
     evaluation: {
       status: evaluation.status,
       coverageWeight: evaluation.coverageWeight,
       finalScore: Number.isFinite(evaluation.finalScore) ? Number(evaluation.finalScore.toFixed(2)) : null,
+      rawRankPct: Number.isFinite(evaluation.rankPct) ? Number(evaluation.rankPct.toFixed(2)) : null,
       peerFallback: evaluation.peerFallback,
       survivalGrade: evaluation.risk?.grade ?? null,
       axes: evaluation.axes,
     },
+    peerAxes,
+    quarterSeriesCount: quarterSnapshots.length,
+    quarterSeriesDates: quarterSnapshots.map(q => ({ as_of_date: q.as_of_date, final_score: Number(q.final_score?.toFixed?.(2)) })),
+    financialPeriodCounts: {
+      Q: financialPeriods.filter(p => p.period_kind === 'Q').length,
+      Y: financialPeriods.filter(p => p.period_kind === 'Y').length,
+    },
+    form4,
     targetPrice: target,
     snapshot,
     sql,

@@ -36,12 +36,18 @@ function Radar({summary,peerAxes}:{summary:NonNullable<V4Snapshot>['tabs']['summ
  const point=(i:number,v:number)=>{const a=i*2*Math.PI/7-Math.PI/2;return [140+82*v/100*Math.cos(a),125+82*v/100*Math.sin(a)]};
  const polygon=(vs:number[])=>vs.map((v,i)=>point(i,v).join(',')).join(' ');
  const peer=keys.map(k=>peerAxes?.[k]??null);
- const complete=values.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100);
+ const isScore=(v:number|null):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100;
+ const complete=values.every(isScore);
+ const companyPts=values.map((v,i)=>isScore(v)?point(i,v):null).filter((p):p is number[]=>p!==null);
+ const peerPts=peer.map((v,i)=>isScore(v)?point(i,v):null).filter((p):p is number[]=>p!==null);
+ const polyPts=(pts:number[][])=>pts.map(p=>p.join(',')).join(' ');
  return <figure style={{margin:0}}><svg viewBox="0 0 280 250" role="img" aria-label="7축 분석 점수" style={{width:'100%',maxWidth:420}}>
  {[25,50,75,100].map(v=><polygon key={v} points={polygon(keys.map(()=>v))} fill="none" stroke="currentColor" opacity={0.2}/>)}
  {keys.map((k,i)=>{const [x,y]=point(i,100),[lx,ly]=point(i,125);return <g key={k}><line x1={140} y1={125} x2={x} y2={y} stroke="currentColor" opacity={0.25}/><text x={lx} y={ly} textAnchor="middle" dominantBaseline="middle" fontSize={10} fill="currentColor">{labels[k]}</text></g>})}
- {peer.every(v=>typeof v==='number')&&<polygon points={polygon(peer as number[])} fill="none" stroke="#f59e0b" strokeDasharray="5 4" strokeWidth={2}/>}
- {complete&&<polygon points={polygon(values as number[])} data-testid="v4-radar-company" fill="#38bdf8" fillOpacity={0.18} stroke="#38bdf8" strokeWidth={2}/>}
+ {peerPts.length>=3&&<polygon points={polyPts(peerPts)} fill="none" stroke="#f59e0b" strokeDasharray="5 4" strokeWidth={2}/>}
+ {peerPts.map((p,idx)=><circle key={'p'+idx} cx={p[0]} cy={p[1]} r={2.2} fill="#f59e0b"/>)}
+ {companyPts.length>=3&&<polygon points={polyPts(companyPts)} data-testid="v4-radar-company" fill="#38bdf8" fillOpacity={0.18} stroke="#38bdf8" strokeWidth={2}/>}
+ {companyPts.map((p,idx)=><circle key={'c'+idx} cx={p[0]} cy={p[1]} r={2.8} fill="#38bdf8"/>)}
  </svg><figcaption>종목 · 업종 평균 {peerAxes?'':'미제공'}</figcaption>{!complete&&<figcaption>일부 축 점수 미제공</figcaption>}</figure>;
 }
 export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=null,quarterSeries=[],form4=null,quarters=[],years=[],peerAxes=null,filings=[]}:{name:string;ticker:string;exchange:string;snapshot:V4Snapshot;targetPrice?:V4TargetPrice;quarterSeries?:V4QuarterSeries;form4?:V4Form4;quarters?:V4Periods;years?:V4Periods;peerAxes?:V4PeerAxes;filings?:readonly {accession:string;filed:string;form:string;url:string}[]}){
