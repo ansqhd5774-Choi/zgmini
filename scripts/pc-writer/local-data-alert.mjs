@@ -11,6 +11,7 @@ import {summarizeFunctionalProviders} from '../../lib/diagnostic-layer/functiona
 const names={macro:'거시경제',macroCredit:'거시 신용',credit:'채권·신용',rates:'금리',supply:'공급',fundFlows:'자금흐름',bisDsr:'부채상환',bisTc:'부채 규모',earnings:'기업실적',consumption:'소비',breadth:'시장 폭',inflation:'물가',employment:'고용',growth:'경기',korea:'한국 시장','fear-greed':'미국 공포·탐욕','market-data':'경제 지표','core-pce':'근원 PCE',publication:'시장 점수 게시',collection:'자료 수집'};
 const read=(file,fallback)=>{try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}};
 export const COLLECTION_RECOVERY_POLICY=Object.freeze({intervalMs:5*60000,maxFailures:3,maxAgeMs:15*60000,healthyPublicationAgeMs:10*60000});
+export const STALE_404_AUTO_RETIRE_MS=48*60*60*1000;
 const OPTIONAL_EVIDENCE_TAIL_BYTES=8*1024*1024;
 const OPTIONAL_EVIDENCE_MAX_LINES=16_000;
 // Read only the existing sanitized collection-event ledger. This is called
@@ -141,6 +142,24 @@ export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLoc
   newlyActive.delete(key);
   state.communicationSeen[key]={at:evidence.at,outcome:'OPTIONAL_UNAVAILABLE'};
   state.events.push({key,at:evidence.at,status:'OPTIONAL_UNAVAILABLE_VERIFIED',scope:evidence.scope});
+  changed=true;
+ }
+ // Self-healing: retire stale 404-only zombie alerts after 48h when the same host
+ // has proven healthy OK responses after the 404. Never auto-retire 403/5xx/network errors.
+ for(const [key,active] of Object.entries(state.active)){
+  if(!active||active.detail!=='404')continue;
+  const previous=state.communicationSeen[key];
+  const lastSeen=Number.isSafeInteger(active.lastSeen)?active.lastSeen:previous?.at;
+  if(!Number.isSafeInteger(lastSeen)||now-lastSeen<STALE_404_AUTO_RETIRE_MS)continue;
+  const host=key.split(':')[0];
+  const prefix=host+':';
+  const hostHealthyAfter=Object.entries(state.communicationSeen).some(([k,v])=>
+   k.startsWith(prefix)&&v?.outcome==='OK'&&Number.isSafeInteger(v.at)&&v.at>lastSeen);
+  if(!hostHealthyAfter)continue;
+  delete state.active[key];
+  newlyActive.delete(key);
+  state.communicationSeen[key]={at:now,outcome:'STALE_404_RETIRED'};
+  state.events.push({key,at:now,status:'COMMUNICATION_404_AUTO_RETIRED'});
   changed=true;
  }
  writeState(base,state);

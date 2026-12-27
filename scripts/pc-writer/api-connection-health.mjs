@@ -352,7 +352,7 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
   if(!Number.isSafeInteger(now)||state?.communicationVersion!==1||!object(state.communicationSeen)||!object(state.active))
    throw Error('COMMUNICATION_STATE_UNAVAILABLE');
   const groups=new Map([...MONITORED_CALENDAR_SOURCES,...MONITORED_DIRECT_ENDPOINTS].map(id=>[id,[]]));
-  const hosts=new Map(),maps=new Map();let invalid=0,unmappedActive=0;
+  const hosts=new Map(),maps=new Map(),mappedHosts=new Set();let invalid=0,unmappedActive=0;
   const keys=new Set([...Object.keys(state.communicationSeen),...Object.keys(state.active)]);
    const historical=transportEvidence instanceof Map?transportEvidence:new Map();
    let historicalUsed=0;
@@ -360,6 +360,7 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
    const match=verdictKey.exec(key),v=state.communicationSeen[key],active=Object.hasOwn(state.active,key);
    if(!match||!PUBLIC_HOST(match[1])){invalid++;if(active)unmappedActive++;continue;}
    const host=match[1];if(host==='data.alpaca.markets')continue;
+   if(!active&&['OPTIONAL_UNAVAILABLE','STALE_404_RETIRED'].includes(v?.outcome))continue;
    const a=state.active[key];
    // A malformed active/seen pair cannot be green; stop the affected identity
    // from becoming an invented recovery. Do not edit or clear the PC state.
@@ -377,7 +378,7 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
     if(!maps.has(day))maps.set(day,calendarMapping(observed));
     group=maps.get(day).get(key);
    }
-   if(group)groups.get(group).push(outcome);
+   if(group){groups.get(group).push(outcome);mappedHosts.add(host);}
    else if(active)unmappedActive++;
   }
   // The PC's actual verdict (including malformed active entries) always wins for
@@ -389,12 +390,22 @@ export function buildMonitoredSourceHealth(calendar,endpointLog,now=Date.now()){
    const host=match[1];if(!hosts.has(host))hosts.set(host,[]);hosts.get(host).push(v.outcome);
    const day=new Date(v.at).toISOString().slice(0,10);
    if(!maps.has(day))maps.set(day,calendarMapping(v.at));
-   const group=maps.get(day).get(key);if(group)groups.get(group).push(v.outcome);
+   const group=maps.get(day).get(key);if(group){groups.get(group).push(v.outcome);mappedHosts.add(host);}
    historicalUsed++;
   }
-  const roster=Array.isArray(hostSnapshot?.items)?[...new Set(hostSnapshot.items
+  const baseRoster=Array.isArray(hostSnapshot?.items)?[...new Set(hostSnapshot.items
    .filter(x=>PUBLIC_HOST(x?.host)&&x.host!=='data.alpaca.markets'&&x.observedDays>=2&&x.requests>=2).map(x=>x.host))]:[];
-  const api=counts(MONITORED_CALENDAR_SOURCES.map(id=>groupVerdict(groups.get(id))));
+  // Dynamic HTTP enrollment: when a real observed host roster exists, ensure no
+  // active failing public host can hide outside the denominator.
+  const roster=baseRoster.length
+   ?[...new Set([...baseRoster,...[...hosts.entries()].filter(([h,vals])=>PUBLIC_HOST(h)&&h!=='data.alpaca.markets'&&vals.includes('FAILED')).map(([h])=>h)])]
+   :[];
+  // Dynamic API enrollment: automatically count newly observed api.*/data.* hosts
+  // (excluding retired alpaca and SEC file/data host) beyond the legacy fixed list.
+  const extraApiVerdicts=[...hosts.entries()]
+   .filter(([h])=>/^(?:api|data)\./i.test(h)&&!mappedHosts.has(h)&&h!=='data.alpaca.markets'&&h!=='data.sec.gov')
+   .map(([,vals])=>groupVerdict(vals));
+  const api=counts([...MONITORED_CALENDAR_SOURCES.map(id=>groupVerdict(groups.get(id))),...extraApiVerdicts]);
   const internal=counts([...groups.values()].map(groupVerdict));
   const http=roster.length?counts(roster.map(host=>groupVerdict(hosts.get(host)??[]))):null;
   // Preserve the approved historical cohort. Scope differences are diagnostic,
