@@ -34,10 +34,11 @@ const nominal='Time Period,RIFLGFCM03_N.B,RIFLGFCY02_N.B,RIFLGFCY10_N.B\n2026-12
 const real='Time Period,RIFLGFCY10_XII_N.B\n2026-12-22,2.86\n';
 const effr=JSON.stringify({refRates:[{effectiveDate:'2026-12-23',type:'EFFR',percentRate:3.88,targetRateFrom:3.75,targetRateTo:4}]});
 const fixtureFetch=(urls,treasuryStatus=200)=>async url=>{
- const u=String(url);urls.push(u);
- if(u.includes('markets.newyorkfed.org'))return new Response(effr);
- if(u.includes('home.treasury.gov'))return new Response(u.includes('real_yield')?feed('<entry><d:NEW_DATE>2026-12-24T00:00:00</d:NEW_DATE><d:TC_10YEAR>2.87</d:TC_10YEAR></entry>'):feed(entry('2026-12-24')),{status:treasuryStatus});
- return new Response(u.includes('series=0b98')?real:nominal);
+ const u=new URL(String(url));urls.push(u.href);
+ if(u.hostname==='markets.newyorkfed.org')return new Response(effr);
+ if(u.hostname==='home.treasury.gov')return new Response(u.searchParams.get('data')==='daily_treasury_real_yield_curve'?feed('<entry><d:NEW_DATE>2026-12-24T00:00:00</d:NEW_DATE><d:TC_10YEAR>2.87</d:TC_10YEAR></entry>'):feed(entry('2026-12-24')),{status:treasuryStatus});
+ assert.equal(u.hostname,'www.federalreserve.gov');
+ return new Response(u.searchParams.get('series')==='0b98a66d3ff5e1ea0fbf88adc59b387f'?real:nominal);
 };
 test('collector appends independently published nominal and real Treasury days with bounded official requests',async()=>{
  const urls=[],x=await collectRateR2Inputs({asOf:'2026-12-28',fetchImpl:fixtureFetch(urls)});
