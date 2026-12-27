@@ -155,6 +155,16 @@ export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLoc
   state.events.push({key,at:now,status:'COMMUNICATION_RETIRED_PROVIDER'});
   changed=true;
  }
+ for(const mapName of ['functionalAlerts','functionalPending']){
+  const map=state[mapName];
+  if(!map||typeof map!=='object')continue;
+  for(const [key,entry] of Object.entries(map)){
+   const host=String(entry?.host??key.split('|')[0]??'').toLowerCase();
+   if(!RETIRED_PROVIDER_HOSTS.has(host))continue;
+   delete map[key];
+   changed=true;
+  }
+ }
  // Self-healing: retire stale 404-only zombie alerts after 48h when the same host
  // has proven healthy OK responses after the 404. Never auto-retire 403/5xx/network errors.
  for(const [key,active] of Object.entries(state.active)){

@@ -36,6 +36,12 @@ test("DOL official 2027 Veterans Day and Thanksgiving exceptions preserve ET tim
   assert.equal(latestDolClaimsReleaseAt("2027-11-25T16:00:00Z").toISOString(),"2027-11-24T13:30:00.000Z");
 });
 
+test("DOL official 2026 Christmas-week Wednesday release supersedes Thursday Dec 24",()=>{
+  assert.equal(latestDolClaimsReleaseAt("2026-12-24T16:00:00Z").toISOString(),"2026-12-23T13:30:00.000Z");
+  assert.equal(latestDolClaimsReleaseAt("2026-12-27T10:00:00Z").toISOString(),"2026-12-23T13:30:00.000Z");
+  assert.equal(nextDolClaimsReleaseAt("2026-12-22T23:59:59Z").toISOString(),"2026-12-23T13:30:00.000Z");
+});
+
 test("future DOL dates respect the same official Wednesday exceptions and stop beyond 2027",()=>{
   assert.equal(nextDolClaimsReleaseAt("2026-11-02T23:59:59Z").toISOString(),"2026-11-05T13:30:00.000Z");
   assert.equal(nextDolClaimsReleaseAt("2026-11-24T23:59:59Z").toISOString(),"2026-11-25T13:30:00.000Z");
