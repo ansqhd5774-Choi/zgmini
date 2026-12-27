@@ -3,6 +3,7 @@
 > **추적 이슈**: [#2782](https://github.com/ansqhd5774-Choi/zgmini/issues/2782)  
 > **대표 브랜치**: [`feat/2782-company-analysis-engine-v4-20261227`](https://github.com/ansqhd5774-Choi/zgmini/tree/feat/2782-company-analysis-engine-v4-20261227)  
 > **독립 레지스트리 YAML**: [`docs/2782_COMPANY_ANALYSIS_METRIC_REGISTRY_V4.yaml`](./2782_COMPANY_ANALYSIS_METRIC_REGISTRY_V4.yaml)  
+> **확정 UI 기준 시안 (v4.1)**: [`docs/2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_1.html`](./2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_1.html) (비역산 · 영업비밀 보호 상용 기준)  
 > **기준일**: 2026-12-27  
 > **공식 진행률**: **10%** (설계 확정 완료 · Phase 0 착수 대기)  
 > **입력 문서**: v2 개정 보고서 (`붙여넣은 텍스트(1)(20261227-030140).txt`), v3.0 최종 보고서 (`기업 종합 분석 엔진 최종 보고서 v3.0 (export).md`)  
@@ -469,3 +470,4 @@ guards:
 |---|---:|---|---|---|
 | 2026-12-27 | **10%** | 설계 확정 | 과설계 7건 제거, v4.0 최종 설계서 및 `metric_registry_v4.yaml` 이슈 `#2782` / 대표 브랜치 반영 | Phase 0 착수 대기 |
 | 2026-12-27 | **10%** | 설계 보강 | **비역산(Non-Reverse-Engineerable) 공개 원칙 및 IP 보호 계약** 확정 (D1에서 `V`/`R` 원시값·가중치·지표코드·`base_score`·`survival_cap` 영구 제외, 단위 테스트 #12 확장 및 #14 추가) | 상용 안전성 강화 |
+| 2026-12-27 | **10%** | UI 시안 확정 | Phase 1 공식 UI 기준 시안 [`docs/2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_1.html`](./2782_COMPANY_ANALYSIS_UI_MOCKUP_V4_1.html) 확정 (비역산·IP 보호 PASS, 실데이터 연동 시 섹터 드롭다운 동적 생성 반영 메모) | Phase 0 착수 대기 |

@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZGMINI — 기업 종합 분석 v4.0</title>
+  <!-- Pretendard & Noto Sans KR CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-page: #03121d;
+      --bg-panel: #081d2c;
+      --bg-panel-hover: #0c263a;
+      --border-default: #1d3b51;
+      --text-primary: #eaf5fa;
+      --text-secondary: #a5b6c5;
+      --score-high: #22c55e;
+      --score-mid: #f59e0b;
+      --score-low: #ef4444;
+      --score-excluded: #3e596d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background-color: #020b12;
+      color: var(--text-primary);
+      font-family: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ZGMINI Design Tokens */
+    .zg-canvas {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      transition: width 0.25s ease, margin 0.25s ease;
+    }
+
+    .zg-panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-default);
+      border-radius: 8px;
+    }
+
+    .zg-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-default);
+      border-radius: 8px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .zg-card:hover {
+      border-color: #38bdf8;
+      background-color: var(--bg-panel-hover);
+    }
+
+    .zg-input,
+    .zg-select {
+      background-color: #041522;
+      border: 1px solid var(--border-default);
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-size: 12px;
+      height: 32px;
+      padding: 0 10px;
+      outline: none;
+    }
+
+    .zg-input:focus,
+    .zg-select:focus {
+      border-color: #38bdf8;
+    }
+
+    /* Preview Frame Modes */
+    #preview-frame.viewport-desktop {
+      width: 100%;
+      max-width: 1280px;
+      margin: 16px auto 32px auto;
+      border: 1px solid #1d3b51;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    #preview-frame.viewport-mobile {
+      width: 390px;
+      max-width: 390px;
+      margin: 16px auto 32px auto;
+      border: 2px solid #2b506b;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Responsive Grids Driven by Container Class */
+    .grid-companies {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .viewport-mobile .grid-companies {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 1fr;
+      gap: 12px;
+    }
+
+    .viewport-mobile .hero-grid {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .hero-center-divider {
+      border-left: 1px solid rgba(29, 59, 81, 0.65);
+      border-right: 1px solid rgba(29, 59, 81, 0.65);
+      padding: 0 16px;
+    }
+
+    .viewport-mobile .hero-center-divider {
+      border-left: none;
+      border-right: none;
+      border-top: 1px solid rgba(29, 59, 81, 0.65);
+      border-bottom: 1px solid rgba(29, 59, 81, 0.65);
+      padding: 12px 0;
+    }
+
+    .axes-grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 12px;
+    }
+
+    .viewport-mobile .axes-grid {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .facts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .viewport-mobile .facts-grid {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .viewport-mobile .filter-bar {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .viewport-mobile .filter-search-wrap {
+      grid-column: span 2;
+    }
+
+    .viewport-mobile .hide-on-mobile {
+      display: none !important;
+    }
+
+    .viewport-mobile .mobile-compact-pad {
+      padding: 10px !important;
+    }
+
+    /* Financial Risk Badges (Korean Labels ONLY) */
+    .risk-안정 {
+      color: #22c55e;
+      border: 1px solid rgba(34, 197, 94, 0.7);
+      background-color: rgba(34, 197, 94, 0.10);
+    }
+    .risk-주의 {
+      color: #f59e0b;
+      border: 1px solid rgba(245, 158, 11, 0.65);
+      background-color: rgba(245, 158, 11, 0.14);
+    }
+    .risk-위험 {
+      color: #f97316;
+      border: 1px solid rgba(249, 115, 22, 0.7);
+      background-color: rgba(249, 115, 22, 0.16);
+    }
+    .risk-고위험 {
+      color: #ffffff;
+      border: 1px solid #ef4444;
+      background-color: #ef4444;
+    }
+    .risk-제외 {
+      color: #cbd5e1;
+      border: 1px solid #64748b;
+      background-color: rgba(100, 116, 139, 0.22);
+    }
+
+    /* Peer Comparison Badges for SEC Facts */
+    .peer-강점 { color: #22c55e; background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.45); }
+    .peer-우수 { color: #34d399; background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.4); }
+    .peer-양호 { color: #38bdf8; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.4); }
+    .peer-보통 { color: #f59e0b; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); }
+    .peer-약점 { color: #ef4444; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); }
+    .peer-결측 { color: #94a3b8; background: rgba(62, 89, 109, 0.25); border: 1px solid rgba(100, 116, 139, 0.4); }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #03121d; }
+    ::-webkit-scrollbar-thumb { background: #1d3b51; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <!-- =========================================================
+       최상단 프리뷰 컨트롤 바 (시안 검토용)
+  ========================================================== -->
+  <header class="sticky top-0 z-50 border-b border-[#1d3b51] bg-[#041522]/95 backdrop-blur px-4 py-2.5">
+    <div class="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="px-2 py-0.5 rounded text-[11px] font-bold tracking-wider bg-[#38bdf8]/15 text-[#38bdf8] border border-[#38bdf8]/40">PROTOTYPE</span>
+        <span class="text-xs font-semibold text-[#eaf5fa]">ZGMINI 기업 종합 분석 v4.0</span>
+      </div>
+
+      <!-- 화면 전환 버튼 -->
+      <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="화면 전환">
+        <button id="tab-list" onclick="switchView('list')" class="px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer">
+          화면 1: 기업 목록 (/companies)
+        </button>
+        <button id="tab-normal" onclick="switchView('detail', 'NVTX')" class="px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer">
+          화면 2: 정상 우량 상세 (NVTX · 81.4)
+        </button>
+        <button id="tab-danger" onclick="switchView('detail', 'AERO')" class="px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer">
+          화면 2: 위험 경보 상세 (AERO · 45.0)
+        </button>
+      </div>
+
+      <!-- 뷰포트 전환 버튼 -->
+      <div class="flex items-center gap-1 bg-[#03121d] p-0.5 rounded-md border border-[#1d3b51]">
+        <button id="vp-desktop" onclick="setViewport('desktop')" class="px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer">
+          데스크톱 (1280px)
+        </button>
+        <button id="vp-mobile" onclick="setViewport('mobile')" class="px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer">
+          모바일 (390px)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       프리뷰 프레임 (1280px / 390px 전환)
+  ========================================================== -->
+  <main id="preview-frame" class="viewport-desktop zg-canvas min-h-[760px]">
+    <!-- ZGMINI 서비스 내부 상단 터미널 헤더 -->
+    <div class="border-b border-[#1d3b51] bg-[#051725] px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <button onclick="switchView('list')" class="flex items-center gap-1.5 cursor-pointer group">
+          <div class="w-6 h-6 rounded bg-[#081d2c] border border-[#38bdf8]/60 flex items-center justify-center text-[11px] font-bold text-[#38bdf8]">Z</div>
+          <span class="text-sm font-bold tracking-tight text-[#eaf5fa] group-hover:text-[#38bdf8] transition">ZGMINI</span>
+        </button>
+        <span class="text-[#1d3b51]">/</span>
+        <span class="text-xs font-semibold text-[#eaf5fa]">기업 종합 분석</span>
+        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold tabular-nums bg-[#081d2c] border border-[#1d3b51] text-[#a5b6c5]">v4.0</span>
+      </div>
+      <div class="flex items-center gap-2 text-[11px] text-[#a5b6c5] tabular-nums">
+        <span id="route-indicator" class="px-2 py-0.5 rounded bg-[#03121d] border border-[#1d3b51] text-[#38bdf8]">/companies</span>
+      </div>
+    </div>
+
+    <!-- 동적 콘텐츠 렌더링 영역 -->
+    <div id="app-root" class="p-4 mobile-compact-pad"></div>
+  </main>
+
+  <script>
+    /* =========================================================================
+       1. 7개 평가 영역 정의 (가중치·내부코드·지표수 절대 비노출)
+    ========================================================================= */
+    const DOMAINS = [
+      { key: 'growth',      name: '성장성',       derivedChip: false },
+      { key: 'profit',      name: '수익성',       derivedChip: false },
+      { key: 'capital',     name: '자본효율',     derivedChip: false },
+      { key: 'quality',     name: '이익의 질',    derivedChip: false },
+      { key: 'stability',   name: '재무안정성',   derivedChip: false },
+      { key: 'valuation',   name: '밸류에이션',   derivedChip: true  },
+      { key: 'riskMomentum',name: '리스크·모멘텀', derivedChip: true  }
+    ];
+
+    /* =========================================================================
+       2. 8개 가상 상장사 샘플 데이터
+          - 주가/시총/EV/거래량/차트/시장배수/가중치/코드/상한수치 일체 미포함
+    ========================================================================= */
+    const COMPANIES = [
+      {
+        ticker: 'NVTX',
+        nameKo: '노바텍스 시스템즈',
+        nameEn: 'Novatex Systems',
+        cik: '0001849201',
+        sector: '정보기술',
+        peerFallback: false,
+        filingDate: '2026-11-14',
+        filingDateTime: '2026-11-14 16:08 EST',
+        edgarUrl: 'https://www.sec.gov/edgar/browse/?CIK=0001849201',
+        score: 81.4,
+        percentile: 8,
+        risk: '안정',
+        filingStatus: '데이터 충분',
+        riskSignals: [],
+        domains: {
+          growth: 88.2,
+          profit: 85.4,
+          capital: 86.0,
+          quality: 82.8,
+          stability: 90.5,
+          valuation: 64.2,
+          riskMomentum: 72.6
+        },
+        secFacts: [
+          { name: '매출 성장률 (YoY)',     value: '+24.8%', level: '강점' },
+          { name: '영업이익 성장률 (YoY)', value: '+31.2%', level: '강점' },
+          { name: '매출총이익률',          value: '68.4%',  level: '우수' },
+          { name: '영업이익률',            value: '29.6%',  level: '강점' },
+          { name: 'ROIC',                  value: '26.4%',  level: '강점' },
+          { name: 'FCF 마진',              value: '27.1%',  level: '우수' },
+          { name: '이자보상배율',          value: '28.4x',  level: '강점' },
+          { name: '유동비율',              value: '245%',   level: '우수' }
+        ]
+      },
+      {
+        ticker: 'AERO',
+        nameKo: '에어로펄스 모빌리티',
+        nameEn: 'AeroPulse Mobility',
+        cik: '0001920445',
+        sector: '산업재',
+        peerFallback: true,
+        filingDate: '2026-11-12',
+        filingDateTime: '2026-11-12 17:42 EST',
+        edgarUrl: 'https://www.sec.gov/edgar/browse/?CIK=0001920445',
+        score: 45.0,
+        percentile: 68,
+        risk: '위험',
+        filingStatus: '일부 결측',
+        riskSignals: [
+          '현금 여력 부족 위험',
+          '이자 부담 과다',
+          '재무안정성 경고 반영'
+        ],
+        domains: {
+          growth: 71.5,
+          profit: 34.2,
+          capital: 29.8,
+          quality: 31.0,
+          stability: 24.6,
+          valuation: 61.4,
+          riskMomentum: 52.8
+        },
+        secFacts: [
+          { name: '매출 성장률 (YoY)',     value: '+18.2%',   level: '양호' },
+          { name: '영업이익 성장률 (YoY)', value: '적자 지속', level: '약점' },
+          { name: '매출총이익률',          value: '21.5%',    level: '보통' },
+          { name: '영업이익률',            value: '-14.8%',   level: '약점' },
+          { name: 'ROIC',                  value: '-9.2%',    level: '약점' },
+          { name: 'FCF 마진',              value: '-18.4%',   level: '약점' },
+          { name: '이자보상배율',          value: '0.8x',     level: '약점' },
+          { name: '유동비율',              value: '92%',      level: '약점' }
+        ]
+      },
+      {
+        ticker: 'CLDX',
+        nameKo: '클라우드매트릭스',
+        nameEn: 'CloudMatrix Corp',
+        cik: '0001712034',
+        sector: '정보기술',
+        peerFallback: false,
+        filingDate: '2026-11-14',
+        filingDateTime: '2026-11-14 16:15 EST',
+        edgarUrl: 'https://www.sec.gov/edgar/browse/?CIK=0001712034',
+        score: 76.8,
+        percentile: 14,
+        risk: '안정',
+        filingStatus: '데이터 충분',
+        riskSignals: [],
+        domains: {
+          growth: 82.0,
+          profit: 78.5,
+          capital: 74.2,
+          quality: 83.6,
+          stability: 81.0,
+          valuation: 58.4,
+          riskMomentum: 69.2
+        },
+        secFacts: [
+          { name: '매출 성장률 (YoY)',     value: '+19.6%', level: '우수' },
+          { name: '영업이익 성장률 (YoY)', value: '+22.4%', level: '우수' },
+          { name: '매출총이익률',          value: '74.2%',  level: '강점' },
+          { name: '영업이익률',            value: '24.1%',  level: '우수' },
+          { name: 'ROIC',                  value: '21.8%',  level: '우수' },
+          { name: 'FCF 마진',              value: '29.4%',  level: '강점' },
+          { name: '이자보상배율',          value: '19.2x',  level: '우수' },
+          { name: '유동비율',              value: '218%',   level: '우수' }
+        ]
+      },
+      {
+        ticker: 'MDCR',
+        nameKo: '메디코어 디바이스',
+        nameEn: 'MediCore Devices',
+        cik: '0001504882',
+        sector: '헬스케어',
+        peerFallback: false,
+        filingDate: '2026-11-11',
+        filingDateTime: '2026-11-11 16:02 EST',
+        edgarUrl: 'https://www.sec.gov/edgar/browse/?CIK=0001504882',
+        score: 72.3,
+        percentile: 21,
+        risk: '안정',
+        filingStatus: '데이터 충분',
+        riskSignals: [],
+        domains: {
+          growth: 64.8,
+          profit: 76.2,
+          capital: 78.0,
+          quality: 79.4,
+          stability: 74.5,
+          valuation: 66.8,
+          riskMomentum: 65.2
+        },
+        secFacts: [
+          { name: '매출 성장률 (YoY)',     value: '+11.4%', level: '양호' },
+          { name: '영업이익 성장률 (YoY)', value: '+14.8%', level: '양호' },
+          { name: '매출총이익률',          value: '64.1%',  level: '우수' },
+          { name: '영업이익률',            value: '21.5%',  level: '우수' },
+          { name: 'ROIC',                  value: '18.6%',  level: '우수' },
+          { name: 'FCF 마진',              value: '19.8%',  level: '양호' },
+          { name: '이자보상배율',          value: '14.5x',  level: '양호' },
+          { name: '유동비율',              value: '194%',   level: '양호' }
+        ]
+      },
+      {
+        ticker: 'SOLR',
+        nameKo: '솔라그리드 에너지',
+        nameEn: 'SolarGrid Energy',
+        cik: '0001688310',
+        sector: '에너지',
+        peerFallback: false,
+        filingDate: '2026-11-10',
+        filingDateTime: '2026-11-10 18:05 EST',
+        edgarUrl: 'https://www.sec.gov/edgar/browse/?CIK=0001688310',
+        score: 61.5,
+        percentile: 41,
+        risk: '주의',
+        filingStatus: '일부 결측',
+        riskSignals: [
+          '차입 부담 상승 주의',
+          '현금흐름 변동성 확대'
+        ],
+        domains: {
+          growth: 76.4,
+          profit: 61.8,
+          capital: 57.2,
+          quality: 54.6,
+          stability: 46.2,
+          valuation: 73.5,
+          riskMomentum: 58.9
+        },
+        secFacts: [
+          { name: '매출 성장률 (YoY)',     value: '+16.5%', level: '양호' },
+          { name: '영업이익 성장률 (YoY)', value: '+8.2%',  level: '보통' },
+          { name: '매출총이익률',          value: '34.8%',  level: '양호' },
+          { name: '영업이익률',            value: '13.2%',  level: '보통' },
+          { name: 'ROIC',                  value: '9.8%',   level: '보통' },
+          { name: 'FCF 마진',              value: '6.4%',   level: '보통' },
+          { name: '이자보상배율',          value: '3.2x',   level: '보통' },
+          { name: '유동비율',              value: '132%',   level: '보통' }
+        ]
+      },
+      {
+        ticker: 'RTLQ',
+        nameKo: '리테일큐 커머스',
+        nameEn: 'RetailQ Commerce',
+        cik: '0001598721',
+        sector: '소비재',
+        peerFallback: false,
+        filingDate: '2026-11-09',
+        filingDateTime: '2026-11-09 16:40 EST',
+        edgarUrl: 'https://www.sec.gov/edgar/browse/?CIK=0001598721',
+        score: 54.2,
+        percentile: 54,
+        risk: '주의',
+        filingStatus: '데이터 충분',
+        riskSignals: [
+          '이익 현금전환 둔화 주의'
+        ],
+        domains: {
+          growth: 48.5,
+          profit: 52.0,
+          capital: 55.8,
+          quality: 44.2,
+          stability: 59.4,
+          valuation: 71.8,
+          riskMomentum: 49.0
+        },
+        secFacts: [
+          { name: '매출 성장률 (YoY)',     value: '+4.2%',  level: '보통' },
+          { name: '영업이익 성장률 (YoY)', value: '-2.1%',  level: '보통' },
+          { name: '매출총이익률',          value: '29.4%',  level: '보통' },
+          { name: '영업이익률',            value: '7.8%',   level: '보통' },
+          { name: 'ROIC',                  value: '10.2%',  level: '보통' },
+          { name: 'FCF 마진',              value: '4.1%',   level: '약점' },
+          { name: '이자보상배율',          value: '5.6x',   level: '양호' },
+          { name: '유동비율',              value: '148%',   level: '양호' }
+        ]
+      },
+      {
+        ticker: 'EVLT',
+        nameKo: '이볼트 머티리얼즈',
+        nameEn: 'Evolt Materials',
+        cik: '0001955102',
+        sector: '소재',
+        peerFallback: false,
+        filingDate: '2026-11-08',
+        filingDateTime: '2026-11-08 17:12 EST',
+        edgarUrl: 'https://www.sec.gov/edgar/browse/?CIK=0001955102',
+        score: 25.0,
+        percentile: 92,
+        risk: '고위험',
+        filingStatus: '일부 결측',
+        riskSignals: [
+          '단기 유동성 고갈 위험',
+          '영업적자 및 현금 유출 지속',
+          '재무안정성 고위험 경고 반영'
+        ],
+        domains: {
+          growth: 58.2,
+          profit: 19.4,
+          capital: 21.0,
+          quality: 17.5,
+          stability: 12.8,
+          valuation: 48.0,
+          riskMomentum: 30.5
+        },
+        secFacts: [
+          { name: '매출 성장률 (YoY)',     value: '+9.4%',    level: '보통' },
+          { name: '영업이익 성장률 (YoY)', value: '적자 확대', level: '약점' },
+          { name: '매출총이익률',          value: '11.2%',    level: '약점' },
+          { name: '영업이익률',            value: '-26.4%',   level: '약점' },
+          { name: 'ROIC',                  value: '—',        level: '결측' },
+          { name: 'FCF 마진',              value: '-34.2%',   level: '약점' },
+          { name: '이자보상배율',          value: '-2.4x',    level: '약점' },
+          { name: '유동비율',              value: '68%',      level: '약점' }
+        ]
+      },
+      {
+        ticker: 'PXLB',
+        nameKo: '팍셀 바이오파마',
+        nameEn: 'Paxel Biopharma',
+        cik: '0001982410',
+        sector: '헬스케어',
+        peerFallback: false,
+        filingDate: '2026-11-05',
+        filingDateTime: '2026-11-05 16:00 EST',
+        edgarUrl: 'https://www.sec.gov/edgar/browse/?CIK=0001982410',
+        score: null,
+        percentile: null,
+        risk: '제외',
+        filingStatus: '일부 결측',
+        riskSignals: [
+          '표준 정량 평가 대상 제외'
+        ],
+        domains: {
+          growth: null,
+          profit: null,
+          capital: null,
+          quality: null,
+          stability: 42.0,
+          valuation: null,
+          riskMomentum: 44.5
+        },
+        secFacts: [
+          { name: '매출 성장률 (YoY)',     value: '—',     level: '결측' },
+          { name: '영업이익 성장률 (YoY)', value: '—',     level: '결측' },
+          { name: '매출총이익률',          value: '—',     level: '결측' },
+          { name: '영업이익률',            value: '—',     level: '결측' },
+          { name: 'ROIC',                  value: '—',     level: '결측' },
+          { name: 'FCF 마진',              value: '—',     level: '결측' },
+          { name: '이자보상배율',          value: '—',     level: '결측' },
+          { name: '유동비율',              value: '310%',  level: '강점' }
+        ]
+      }
+    ];
+
+    /* =========================================================================
+       3. 컬러 & 등급 유틸리티
+    ========================================================================= */
+    function getScoreColor(score) {
+      if (score === null || score === undefined) return '#3e596d';
+      if (score >= 70) return '#22c55e';
+      if (score >= 45) return '#f59e0b';
+      return '#ef4444';
+    }
+
+    function getScoreGrade(score) {
+      if (score === null || score === undefined) return { label: '제외', color: '#94a3b8', bg: 'rgba(62,89,109,0.28)' };
+      if (score >= 85) return { label: '최상', color: '#22c55e', bg: 'rgba(34,197,94,0.16)' };
+      if (score >= 70) return { label: '우수', color: '#22c55e', bg: 'rgba(34,197,94,0.12)' };
+      if (score >= 58) return { label: '양호', color: '#38bdf8', bg: 'rgba(56,189,248,0.12)' };
+      if (score >= 45) return { label: '보통', color: '#f59e0b', bg: 'rgba(245,158,11,0.14)' };
+      if (score >= 30) return { label: '부진', color: '#f97316', bg: 'rgba(249,115,22,0.15)' };
+      return { label: '취약', color: '#ef4444', bg: 'rgba(239,68,68,0.16)' };
+    }
+
+    function getRiskMeta(risk) {
+      const map = {
+        '안정':   { color: '#22c55e', desc: '재무 건전성 및 현금 흐름 양호' },
+        '주의':   { color: '#f59e0b', desc: '일부 재무 지표 주의 관찰 필요' },
+        '위험':   { color: '#f97316', desc: '유동성 및 이자 부담 위험 감지' },
+        '고위험': { color: '#ef4444', desc: '재무 안정성 고위험 경보 상태' },
+        '제외':   { color: '#64748b', desc: '일반 정량 평가 대상 제외' }
+      };
+      return map[risk] || map['안정'];
+    }
+
+    /* =========================================================================
+       4. 전역 앱 상태 및 전환 컨트롤
+    ========================================================================= */
+    const state = {
+      view: 'list',
+      selectedTicker: 'NVTX',
+      viewport: 'desktop',
+      filters: {
+        q: '',
+        sector: 'ALL',
+        risk: 'ALL',
+        filingStatus: 'ALL',
+        sort: 'score_desc'
+      }
+    };
+
+    function switchView(view, ticker) {
+      state.view = view;
+      if (ticker) state.selectedTicker = ticker;
+      render();
+    }
+
+    function setViewport(vp) {
+      state.viewport = vp;
+      const frame = document.getElementById('preview-frame');
+      frame.classList.remove('viewport-desktop', 'viewport-mobile');
+      frame.classList.add(vp === 'mobile' ? 'viewport-mobile' : 'viewport-desktop');
+      updateControlBar();
+    }
+
+    function updateControlBar() {
+      const activeTabCls = 'bg-[#38bdf8]/20 text-[#eaf5fa] border-[#38bdf8]';
+      const idleTabCls = 'bg-[#081d2c] text-[#a5b6c5] border-[#1d3b51] hover:border-[#38bdf8]/50';
+
+      const tabList = document.getElementById('tab-list');
+      const tabNormal = document.getElementById('tab-normal');
+      const tabDanger = document.getElementById('tab-danger');
+
+      [tabList, tabNormal, tabDanger].forEach(el => {
+        el.className = 'px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer ' + idleTabCls;
+      });
+
+      if (state.view === 'list') {
+        tabList.className = 'px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer ' + activeTabCls;
+      } else if (state.selectedTicker === 'NVTX') {
+        tabNormal.className = 'px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer ' + activeTabCls;
+      } else if (state.selectedTicker === 'AERO') {
+        tabDanger.className = 'px-2.5 py-1.5 rounded-md text-xs font-medium border transition cursor-pointer ' + activeTabCls;
+      }
+
+      const vpDesktop = document.getElementById('vp-desktop');
+      const vpMobile = document.getElementById('vp-mobile');
+      vpDesktop.className = 'px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer ' +
+        (state.viewport === 'desktop' ? 'bg-[#38bdf8] text-[#03121d] font-bold' : 'text-[#a5b6c5] hover:text-[#eaf5fa]');
+      vpMobile.className = 'px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer ' +
+        (state.viewport === 'mobile' ? 'bg-[#38bdf8] text-[#03121d] font-bold' : 'text-[#a5b6c5] hover:text-[#eaf5fa]');
+
+      const routeEl = document.getElementById('route-indicator');
+      routeEl.textContent = state.view === 'list' ? '/companies' : `/companies/${state.selectedTicker}`;
+    }
+
+    /* =========================================================================
+       5. 화면 1: 기업 목록 (/companies)
+    ========================================================================= */
+    function getFilteredCompanies() {
+      const { q, sector, risk, filingStatus, sort } = state.filters;
+      const query = q.trim().toLowerCase();
+
+      let list = COMPANIES.filter(c => {
+        if (query && !c.ticker.toLowerCase().includes(query) && !c.nameKo.toLowerCase().includes(query) && !c.nameEn.toLowerCase().includes(query)) {
+          return false;
+        }
+        if (sector !== 'ALL' && c.sector !== sector) return false;
+        if (risk !== 'ALL' && c.risk !== risk) return false;
+        if (filingStatus !== 'ALL' && c.filingStatus !== filingStatus) return false;
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (sort === 'score_desc') return (b.score ?? -1) - (a.score ?? -1);
+        if (sort === 'rank_asc') return (a.percentile ?? 999) - (b.percentile ?? 999);
+        if (sort === 'growth_desc') return (b.domains.growth ?? -1) - (a.domains.growth ?? -1);
+        if (sort === 'value_desc') return (b.domains.valuation ?? -1) - (a.domains.valuation ?? -1);
+        return 0;
+      });
+
+      return list;
+    }
+
+    function renderMiniSparkbar(domains) {
+      return `
+        <div class="flex items-end gap-[2px] h-3.5 shrink-0" aria-label="7개 영역 점수 요약">
+          ${DOMAINS.map(d => {
+            const sc = domains[d.key];
+            const h = sc === null ? 22 : Math.max(18, Math.round(sc));
+            const col = getScoreColor(sc);
+            return `<span style="height:${h}%; width:4px; background:${col}; border-radius:1px; display:inline-block;"></span>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderListView() {
+      const sectors = ['정보기술', '헬스케어', '산업재', '소재', '에너지', '소비재'];
+      const filtered = getFilteredCompanies();
+
+      return `
+        <section class="space-y-3">
+          <!-- 상단 컴팩트 필터 바 -->
+          <div class="zg-panel p-2.5">
+            <div class="filter-bar">
+              <div class="filter-search-wrap flex-1 min-w-[180px]">
+                <input
+                  type="text"
+                  class="zg-input w-full"
+                  placeholder="티커 또는 기업명 검색 (예: NVTX, 에어로)"
+                  value="${state.filters.q}"
+                  oninput="state.filters.q = this.value; renderListGridOnly();"
+                />
+              </div>
+
+              <select class="zg-select" onchange="state.filters.sector = this.value; renderListGridOnly();">
+                <option value="ALL" ${state.filters.sector === 'ALL' ? 'selected' : ''}>전체 섹터</option>
+                ${sectors.map(s => `<option value="${s}" ${state.filters.sector === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+
+              <select class="zg-select" onchange="state.filters.risk = this.value; renderListGridOnly();">
+                <option value="ALL" ${state.filters.risk === 'ALL' ? 'selected' : ''}>재무 위험도: 전체</option>
+                <option value="안정" ${state.filters.risk === '안정' ? 'selected' : ''}>안정</option>
+                <option value="주의" ${state.filters.risk === '주의' ? 'selected' : ''}>주의</option>
+                <option value="위험" ${state.filters.risk === '위험' ? 'selected' : ''}>위험</option>
+                <option value="고위험" ${state.filters.risk === '고위험' ? 'selected' : ''}>고위험</option>
+                <option value="제외" ${state.filters.risk === '제외' ? 'selected' : ''}>제외</option>
+              </select>
+
+              <select class="zg-select" onchange="state.filters.filingStatus = this.value; renderListGridOnly();">
+                <option value="ALL" ${state.filters.filingStatus === 'ALL' ? 'selected' : ''}>공시 상태: 전체</option>
+                <option value="데이터 충분" ${state.filters.filingStatus === '데이터 충분' ? 'selected' : ''}>데이터 충분</option>
+                <option value="일부 결측" ${state.filters.filingStatus === '일부 결측' ? 'selected' : ''}>일부 결측</option>
+              </select>
+
+              <select class="zg-select" onchange="state.filters.sort = this.value; renderListGridOnly();">
+                <option value="score_desc" ${state.filters.sort === 'score_desc' ? 'selected' : ''}>정렬: 종합점수순</option>
+                <option value="rank_asc" ${state.filters.sort === 'rank_asc' ? 'selected' : ''}>정렬: 상위백분위순</option>
+                <option value="growth_desc" ${state.filters.sort === 'growth_desc' ? 'selected' : ''}>정렬: 성장성순</option>
+                <option value="value_desc" ${state.filters.sort === 'value_desc' ? 'selected' : ''}>정렬: 밸류에이션순</option>
+              </select>
+            </div>
+
+            <div class="mt-2 pt-2 border-t border-[#1d3b51]/60 flex items-center justify-between text-[11px] text-[#a5b6c5] tabular-nums">
+              <span>표시 종목: <strong id="count-display" class="text-[#eaf5fa]">${filtered.length}</strong> / ${COMPANIES.length}</span>
+              <span class="hide-on-mobile">자체 정량 파생 점수 · SEC 공시 기준</span>
+            </div>
+          </div>
+
+          <!-- 고밀도 기업 카드 그리드 -->
+          <div id="company-grid" class="grid-companies">
+            ${renderCompanyCards(filtered)}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderCompanyCards(list) {
+      if (!list.length) {
+        return `<div class="col-span-full zg-panel p-8 text-center text-xs text-[#a5b6c5]">조건에 일치하는 기업이 없습니다.</div>`;
+      }
+
+      return list.map(c => {
+        const scoreColor = getScoreColor(c.score);
+        const scoreText = c.score === null ? '—' : c.score.toFixed(1);
+        const rankText = c.percentile === null ? '제외' : `상위 ${c.percentile}%`;
+        const statusCls = c.filingStatus === '데이터 충분'
+          ? 'text-[#22c55e] bg-[#22c55e]/10 border-[#22c55e]/30'
+          : 'text-[#f59e0b] bg-[#f59e0b]/10 border-[#f59e0b]/30';
+
+        return `
+          <article onclick="switchView('detail', '${c.ticker}')" class="zg-card p-3 cursor-pointer flex flex-col justify-between gap-2.5">
+            <!-- 상단 좌/우 -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono tabular-nums bg-[#03121d] border border-[#1d3b51] text-[#38bdf8]">${c.ticker}</span>
+                  <span class="text-[10px] text-[#a5b6c5] truncate">${c.sector}</span>
+                </div>
+                <h3 class="mt-1 text-[13px] font-semibold text-[#eaf5fa] truncate">${c.nameKo}</h3>
+                <div class="text-[10px] text-[#a5b6c5]/80 truncate">${c.nameEn}</div>
+              </div>
+
+              <div class="text-right shrink-0">
+                <div class="text-xl font-bold leading-none tabular-nums" style="color:${scoreColor}">${scoreText}</div>
+                <div class="mt-1 text-[10px] text-[#a5b6c5] tabular-nums">${rankText}</div>
+              </div>
+            </div>
+
+            <!-- 하단 1줄: 재무 위험도 배지 + 공시 상태 칩 + 7영역 미니 스파크바 -->
+            <div class="pt-2 border-t border-[#1d3b51]/60 flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1 min-w-0">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold leading-none risk-${c.risk} shrink-0">${c.risk}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-medium leading-none border ${statusCls} truncate">${c.filingStatus}</span>
+              </div>
+              ${renderMiniSparkbar(c.domains)}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderListGridOnly() {
+      const filtered = getFilteredCompanies();
+      const grid = document.getElementById('company-grid');
+      const cnt = document.getElementById('count-display');
+      if (grid) grid.innerHTML = renderCompanyCards(filtered);
+      if (cnt) cnt.textContent = filtered.length;
+    }
+
+    /* =========================================================================
+       6. 화면 2: 기업 상세 (/companies/[company])
+    ========================================================================= */
+    function renderCircularGauge(score) {
+      const r = 44;
+      const circ = 2 * Math.PI * r;
+      const pct = score === null ? 0 : Math.max(0, Math.min(100, score));
+      const offset = circ - (pct / 100) * circ;
+      const color = getScoreColor(score);
+      const displayVal = score === null ? '—' : score.toFixed(1);
+
+      return `
+        <div class="relative w-[106px] h-[106px] shrink-0">
+          <svg viewBox="0 0 106 106" class="w-full h-full -rotate-90">
+            <circle cx="53" cy="53" r="${r}" fill="none" stroke="#1d3b51" stroke-width="8" />
+            <circle
+              cx="53" cy="53" r="${r}" fill="none"
+              stroke="${color}" stroke-width="8" stroke-linecap="round"
+              stroke-dasharray="${circ.toFixed(2)}"
+              stroke-dashoffset="${offset.toFixed(2)}"
+            />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span class="text-2xl font-bold tabular-nums leading-none" style="color:${color}">${displayVal}</span>
+            <span class="text-[10px] text-[#a5b6c5] mt-1 tabular-nums">/ 100</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRadarChart(domains, overallScore) {
+      const cx = 160, cy = 136, maxR = 82;
+      const n = DOMAINS.length;
+      const levels = [25, 50, 75, 100];
+      const toneColor = getScoreColor(overallScore);
+
+      const getPoint = (idx, val) => {
+        const angle = (Math.PI * 2 * idx) / n - Math.PI / 2;
+        const r = (val / 100) * maxR;
+        return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
+      };
+
+      const gridPolygons = levels.map(lv => {
+        const pts = DOMAINS.map((_, i) => getPoint(i, lv).map(v => v.toFixed(1)).join(',')).join(' ');
+        return `<polygon points="${pts}" fill="none" stroke="#1d3b51" stroke-width="1" stroke-dasharray="${lv === 50 ? '2,2' : ''}" />`;
+      }).join('');
+
+      const axisLines = DOMAINS.map((d, i) => {
+        const [x, y] = getPoint(i, 100);
+        const [lx, ly] = getPoint(i, 126);
+        const sc = domains[d.key];
+        return `
+          <line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#1d3b51" stroke-width="1" />
+          <text x="${lx.toFixed(1)}" y="${(ly - 4).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#eaf5fa" font-size="10.5" font-weight="600">${d.name}</text>
+          <text x="${lx.toFixed(1)}" y="${(ly + 9).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${getScoreColor(sc)}" font-size="10" class="tabular-nums">${sc === null ? '—' : sc.toFixed(0)}</text>
+        `;
+      }).join('');
+
+      const dataPoints = DOMAINS.map((d, i) => getPoint(i, domains[d.key] ?? 0));
+      const dataPoly = dataPoints.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+      const dots = dataPoints.map((p, i) => {
+        const sc = domains[DOMAINS[i].key];
+        return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="${getScoreColor(sc)}" stroke="#081d2c" stroke-width="1.5" />`;
+      }).join('');
+
+      const fillRgba = overallScore === null
+        ? 'rgba(62, 89, 109, 0.22)'
+        : overallScore >= 70
+          ? 'rgba(34, 197, 94, 0.16)'
+          : overallScore >= 45
+            ? 'rgba(245, 158, 11, 0.16)'
+            : 'rgba(239, 68, 68, 0.16)';
+
+      return `
+        <svg viewBox="0 0 320 274" class="w-full max-w-[320px] mx-auto block">
+          ${gridPolygons}
+          ${axisLines}
+          <polygon points="${dataPoly}" fill="${fillRgba}" stroke="${toneColor}" stroke-width="2" />
+          ${dots}
+        </svg>
+      `;
+    }
+
+    function renderDetailView() {
+      const c = COMPANIES.find(x => x.ticker === state.selectedTicker) || COMPANIES[0];
+      const overallGrade = getScoreGrade(c.score);
+      const riskMeta = getRiskMeta(c.risk);
+      const showRiskBanner = c.risk !== '안정' && c.riskSignals && c.riskSignals.length > 0;
+      const isSufficient = c.filingStatus === '데이터 충분';
+
+      return `
+        <section class="space-y-3">
+          <!-- 상단 브레드크럼 -->
+          <div class="flex items-center justify-between gap-2">
+            <button onclick="switchView('list')" class="text-xs text-[#a5b6c5] hover:text-[#38bdf8] flex items-center gap-1 cursor-pointer">
+              ← 목록으로
+            </button>
+            <span class="text-[11px] text-[#a5b6c5] tabular-nums">CIK ${c.cik}</span>
+          </div>
+
+          <!-- 1. 상단 히어로 요약 카드 (데스크톱 3컬럼 / 모바일 1열 스택) -->
+          <div class="zg-panel p-4 hero-grid items-center">
+            <!-- 좌측: 기업 식별 메타 -->
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-xs font-bold font-mono tabular-nums bg-[#03121d] border border-[#38bdf8]/50 text-[#38bdf8]">${c.ticker}</span>
+                <div>
+                  <h1 class="text-base font-bold text-[#eaf5fa] leading-tight">${c.nameKo}</h1>
+                  <div class="text-[11px] text-[#a5b6c5]">${c.nameEn}</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="px-2 py-0.5 rounded bg-[#03121d] border border-[#1d3b51] text-[#eaf5fa]">${c.sector}</span>
+                ${c.peerFallback ? `<span class="px-2 py-0.5 rounded bg-[#f59e0b]/15 border border-[#f59e0b]/50 text-[#f59e0b] font-medium">전체 일반기업 비교</span>` : ''}
+                <span class="text-[#a5b6c5] tabular-nums">CIK ${c.cik}</span>
+              </div>
+              <div class="text-[11px] text-[#a5b6c5] tabular-nums">
+                기준 공시 접수일: <span class="text-[#eaf5fa]">${c.filingDate}</span>
+              </div>
+            </div>
+
+            <!-- 중앙: 원형 게이지 + 전체 상위 백분위 + 등급 배지 -->
+            <div class="flex items-center gap-4 hero-center-divider">
+              ${renderCircularGauge(c.score)}
+              <div class="space-y-1.5 min-w-0">
+                <div class="text-[11px] text-[#a5b6c5]">최종 종합 점수</div>
+                <div class="text-sm font-semibold text-[#eaf5fa] tabular-nums">
+                  ${c.percentile === null ? '순위 산정 제외' : `전체 상위 ${c.percentile}%`}
+                </div>
+                <div>
+                  <span class="inline-block px-2 py-0.5 rounded text-xs font-bold" style="color:${overallGrade.color}; background:${overallGrade.bg}; border:1px solid ${overallGrade.color}55;">
+                    종합 등급 · ${overallGrade.label}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 우측: 재무 위험도 카드 + 공시 데이터 상태 -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2 bg-[#03121d] border border-[#1d3b51] rounded-md p-2.5">
+                <div class="min-w-0">
+                  <div class="text-[10px] text-[#a5b6c5]">재무 위험도</div>
+                  <div class="text-xs text-[#eaf5fa] mt-0.5 truncate">${riskMeta.desc}</div>
+                </div>
+                <span class="px-2.5 py-1 rounded text-xs font-bold risk-${c.risk} shrink-0">${c.risk}</span>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 bg-[#03121d] border border-[#1d3b51] rounded-md p-2.5">
+                <span class="text-[11px] text-[#a5b6c5]">공시 데이터 상태</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full" style="background:${isSufficient ? '#22c55e' : '#f59e0b'}"></span>
+                  <span class="text-xs font-semibold" style="color:${isSufficient ? '#22c55e' : '#f59e0b'}">${c.filingStatus}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 주요 위험 신호 배너 ('안정' 외 상태에서만 표시, 임계값/상한/코드 비표시) -->
+          ${showRiskBanner ? `
+            <div class="zg-panel px-3.5 py-2.5 flex flex-wrap items-center gap-2"
+                 style="border-left: 3px solid ${riskMeta.color}; background-color: #081d2c;">
+              <span class="text-xs font-bold tracking-wide shrink-0" style="color:${riskMeta.color}">▲ 주요 위험 신호</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${c.riskSignals.map(sig => `
+                  <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-[#03121d] border text-[#eaf5fa]"
+                        style="border-color: ${riskMeta.color}66;">
+                    ${sig}
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- 3. 7개 영역 균형 평가 (좌: 7각 레이더 / 우: 7개 가로 스코어 바) -->
+          <div class="axes-grid">
+            <div class="zg-panel p-3.5 flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-1">
+                <h2 class="text-xs font-bold text-[#eaf5fa]">7개 영역 균형 평가</h2>
+                <span class="text-[10px] text-[#a5b6c5]">상대 백분위 기준</span>
+              </div>
+              ${renderRadarChart(c.domains, c.score)}
+            </div>
+
+            <div class="zg-panel p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between border-b border-[#1d3b51]/60 pb-2">
+                <h2 class="text-xs font-bold text-[#eaf5fa]">영역별 세부 점수</h2>
+                <span class="text-[10px] text-[#a5b6c5]">0~100 정량 파생 점수</span>
+              </div>
+
+              <div class="space-y-2.5">
+                ${DOMAINS.map(d => {
+                  const sc = c.domains[d.key];
+                  const col = getScoreColor(sc);
+                  const gr = getScoreGrade(sc);
+                  const wPct = sc === null ? 0 : sc;
+                  return `
+                    <div class="space-y-1">
+                      <div class="flex items-center justify-between gap-2 text-xs tabular-nums">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                          <span class="font-medium text-[#eaf5fa] truncate">${d.name}</span>
+                          ${d.derivedChip ? `<span class="px-1.5 py-0.2 rounded text-[10px] font-medium bg-[#38bdf8]/10 border border-[#38bdf8]/35 text-[#38bdf8] shrink-0">파생 점수</span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold" style="color:${gr.color}; background:${gr.bg};">${gr.label}</span>
+                          <span class="w-9 text-right font-bold" style="color:${col}">${sc === null ? '—' : sc.toFixed(1)}</span>
+                        </div>
+                      </div>
+                      <div class="w-full h-2 rounded bg-[#03121d] overflow-hidden">
+                        <div class="h-full rounded transition-all" style="width:${wPct}%; background:${col}"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. SEC 공시 핵심 재무 팩트 (10-K / 10-Q 공공 데이터 전용) -->
+          <div class="zg-panel p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#1d3b51]/60 pb-2">
+              <div class="flex items-center gap-2">
+                <h2 class="text-xs font-bold text-[#eaf5fa]">SEC 공시 핵심 재무 팩트</h2>
+                <span class="px-1.5 py-0.5 rounded text-[10px] bg-[#03121d] border border-[#1d3b51] text-[#a5b6c5]">10-K / 10-Q 공공 데이터</span>
+              </div>
+              <span class="text-[11px] text-[#a5b6c5]">밸류에이션·리스크는 역산 방지 원칙에 따라 점수만 제공</span>
+            </div>
+
+            <div class="facts-grid">
+              ${c.secFacts.map(f => `
+                <div class="bg-[#03121d] border border-[#1d3b51]/80 rounded-md px-3 py-2.5 flex items-center justify-between gap-2">
+                  <span class="text-xs text-[#a5b6c5] truncate">${f.name}</span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-xs font-bold tabular-nums ${f.value === '—' ? 'text-[#3e596d]' : 'text-[#eaf5fa]'}">${f.value}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold leading-none peer-${f.level}">${f.level}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- 5. 하단 컴팩트 푸터 메타 -->
+          <footer class="zg-panel px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#a5b6c5] tabular-nums">
+            <div class="flex flex-wrap items-center gap-2">
+              <span>엔진 <strong class="text-[#eaf5fa]">v4.0</strong></span>
+              <span class="text-[#1d3b51]">·</span>
+              <span>공시 접수: ${c.filingDateTime}</span>
+              <span class="text-[#1d3b51]">·</span>
+              <a href="${c.edgarUrl}" target="_blank" rel="noopener noreferrer" class="text-[#38bdf8] hover:underline">SEC EDGAR 원천 공시 ↗</a>
+            </div>
+            <div class="text-[10px] text-[#a5b6c5]">본 점수는 매매 신호나 투자 권유가 아닌 자체 정량 파생 지표입니다.</div>
+          </footer>
+        </section>
+      `;
+    }
+
+    /* =========================================================================
+       7. 메인 렌더 & 초기화
+    ========================================================================= */
+    function render() {
+      updateControlBar();
+      const root = document.getElementById('app-root');
+      root.innerHTML = state.view === 'list' ? renderListView() : renderDetailView();
+    }
+
+    window.onload = function () {
+      render();
+    };
+  </script>
+</body>
+</html>
