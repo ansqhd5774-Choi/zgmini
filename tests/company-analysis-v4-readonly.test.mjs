@@ -9,3 +9,17 @@ test('missing debt never becomes zero',()=>assert.equal(verifiedValuation({...ev
 test('missing acceptance timezone rejected',()=>assert.equal(acceptanceIndex({filings:{recent:{accessionNumber:['0000000001-26-000001'],acceptanceDateTime:['2026-12-24T12:00:00'],form:['10-K'],filingDate:['2026-12-24']}}}).size,0));
 test('market insufficient and duplicate dates fail closed',()=>{assert.equal(marketInputs([]).volatility,null);assert.throws(()=>marketInputs([{date:'2026-12-24',close:1},{date:'2026-12-24',close:2}]));});
 test('ambiguous issuer excluded from sample',()=>assert.equal(selectResearchSample([{cik,ticker:'A'},{cik,ticker:'B'}]).length,0));
+
+import {actualShareObservations} from '../scripts/research/company-analysis-v4-readonly.mjs';
+test('actual shares require PIT accession and reject diluted averages',()=>{
+ const accn='0000000001-26-000001',row={accn,form:'10-K',filed:'2026-12-24',end:'2026-12-23',val:100};
+ const submissions={cik:1,filings:{recent:{accessionNumber:[accn],acceptanceDateTime:['2026-12-24T20:00:00Z'],form:['10-K'],filingDate:['2026-12-24']}}};
+ const doc={cik:1,facts:{dei:{EntityCommonStockSharesOutstanding:{units:{shares:[row]}}},'us-gaap':{WeightedAverageNumberOfDilutedSharesOutstanding:{units:{shares:[{...row,val:999}]}}}}};
+ assert.equal(actualShareObservations(doc,submissions,cik,asOf)[0].shares,100);
+ assert.equal(actualShareObservations(doc,submissions,cik,'2026-12-24T19:00:00Z').length,0);
+ doc.facts['us-gaap'].CommonStockSharesOutstanding={units:{shares:[{...row,val:101}]}};
+ assert.equal(actualShareObservations(doc,submissions,cik,asOf).length,0);
+});
+test('foreign annual forms exclude general peer membership',()=>{
+ for(const form of ['20-F','40-F','20-F/A','40-F/A'])assert.equal(classifySic('3571',{filings:{recent:{form:[form]}}}).profile,'EXCLUDED');
+});
