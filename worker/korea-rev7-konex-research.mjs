@@ -62,13 +62,24 @@ export function calculateKonexResearch(snapshots,{minimumWeightCoverage=0.9,liqu
  return {methodologyVersion:'kr-fg-konex-market-only-research-v1',researchOnly:true,productionEligible:false,publicationAllowed:false,pointInTimeVerified:false,weights:Object.fromEntries(KONEX_RESEARCH_FACTORS.map(id=>[id,1/7])),minimumWeightCoverage,liquidityVariant,historyResets,returns,history};
 }
 
+export function evaluateKonexStress(model,{calibrationSize=755}={}){
+ const daily=model.returns.map(p=>finite(p.return)?Math.log1p(p.return):null);
+ const returns20=daily.map((_,i)=>{const x=window(daily,i,20);return x?Math.expm1(x.reduce((a,b)=>a+b,0)):null;});
+ const calibration=returns20.slice(0,calibrationSize).filter(finite).sort((a,b)=>a-b);
+ const threshold=calibration.length?calibration[Math.floor((calibration.length-1)*.1)]:null;
+ const groups={stress:[],other:[]};
+ for(let i=calibrationSize;i<model.history.length;i++)if(finite(model.history[i].score)&&finite(returns20[i])&&finite(threshold))groups[returns20[i]<=threshold?'stress':'other'].push(model.history[i].score);
+ return {definition:'CALIBRATION_BOTTOM_DECILE_TRAILING_20D_RETURN',calibrationObservations:calibration.length,threshold20d:threshold,groups:Object.fromEntries(Object.entries(groups).map(([k,x])=>[k,{observations:x.length,meanScore:x.length?mean(x):null,belowNeutral:x.filter(v=>v<50).length}])),interpretation:'CONCURRENT_SANITY_CHECK_NOT_PREDICTIVE_ACCURACY'};
+}
+
 export async function researchStoredKonex(store){
  const dates=await store.dates();if(new Set(dates).size!==dates.length)throw Error('KONEX_DUPLICATE_DATE');
  const data=[];for(const date of [...dates].sort()){const s=await store.getDate(date);if(s?.status!=='SUCCESS')continue;if(s.series?.date!==date)throw Error('KONEX_DATE_MISMATCH');data.push(s);}
- const models=[],referenceHistories=new Map();
+ const models=[],referenceHistories=new Map(),stressChecks=[];
  for(const minimumWeightCoverage of [.5,.7,.8,.9,.95])for(const liquidityVariant of ['TURNOVER','ZERO_VOLUME_SHARE']){
   const r=calculateKonexResearch(data,{minimumWeightCoverage,liquidityVariant}),ready=r.history.filter(p=>p.status==='READY');
   if(minimumWeightCoverage===.5)referenceHistories.set(liquidityVariant,ready);
+  if(minimumWeightCoverage===.5)stressChecks.push({liquidityVariant,...evaluateKonexStress(r)});
   const coverage=r.returns.slice(1).map(r=>r.weightCoverage).filter(finite).sort((a,b)=>a-b);
   const pairs={};for(let a=0;a<KONEX_RESEARCH_FACTORS.length;a++)for(let b=a+1;b<KONEX_RESEARCH_FACTORS.length;b++){
    const x=KONEX_RESEARCH_FACTORS[a],y=KONEX_RESEARCH_FACTORS[b];pairs[x+':'+y]=candidateCorrelation(ready.map(p=>[p.factors[x].score,p.factors[y].score]));
@@ -82,5 +93,5 @@ export async function researchStoredKonex(store){
  const turnover=referenceHistories.get('TURNOVER')??[],zero=new Map((referenceHistories.get('ZERO_VOLUME_SHARE')??[]).map(p=>[p.date,p.score]));
  const paired=turnover.filter(p=>finite(zero.get(p.date))).map(p=>[p.score,zero.get(p.date)]),differences=paired.map(([a,b])=>Math.abs(a-b));
  const liquiditySensitivity={...candidateCorrelation(paired),meanAbsPointDifference:differences.length?mean(differences):null,maxAbsPointDifference:differences.length?Math.max(...differences):null};
- return {status:'RESEARCH_COMPLETE_NOT_PRODUCTION_ACCEPTED',methodologyVersion:'kr-fg-konex-market-only-research-v1',tradingDates:data.length,firstDate:data[0]?.series.date??null,lastDate:data.at(-1)?.series.date??null,calibrationEnd:data[754]?.series.date??null,holdoutDates:Math.max(0,data.length-755),models,liquiditySensitivity,pointInTimeVerified:false,productionEligible:false,publicationAllowed:false};
+ return {status:'RESEARCH_COMPLETE_NOT_PRODUCTION_ACCEPTED',methodologyVersion:'kr-fg-konex-market-only-research-v1',tradingDates:data.length,firstDate:data[0]?.series.date??null,lastDate:data.at(-1)?.series.date??null,calibrationEnd:data[754]?.series.date??null,holdoutDates:Math.max(0,data.length-755),models,liquiditySensitivity,stressChecks,pointInTimeVerified:false,productionEligible:false,publicationAllowed:false};
 }

@@ -1,6 +1,6 @@
 {
-  "observedAt": "2026-12-27T01:58:23.601Z",
-  "elapsedMs": 9349,
+  "observedAt": "2026-12-27T02:03:33.756Z",
+  "executionPath": "scripts/pc-writer/fsc-2535-cli.mjs --konex-staged-research-readonly",
   "status": "PASS",
   "operationalWrites": 0,
   "providerCalls": 0,
@@ -1389,6 +1389,46 @@
       "meanAbsPointDifference": 2.960441460998709,
       "maxAbsPointDifference": 12.971132013297087
     },
+    "stressChecks": [
+      {
+        "liquidityVariant": "TURNOVER",
+        "definition": "CALIBRATION_BOTTOM_DECILE_TRAILING_20D_RETURN",
+        "calibrationObservations": 735,
+        "threshold20d": -0.028290312683229034,
+        "groups": {
+          "stress": {
+            "observations": 48,
+            "meanScore": 32.96340596091851,
+            "belowNeutral": 47
+          },
+          "other": {
+            "observations": 152,
+            "meanScore": 49.01419353904405,
+            "belowNeutral": 80
+          }
+        },
+        "interpretation": "CONCURRENT_SANITY_CHECK_NOT_PREDICTIVE_ACCURACY"
+      },
+      {
+        "liquidityVariant": "ZERO_VOLUME_SHARE",
+        "definition": "CALIBRATION_BOTTOM_DECILE_TRAILING_20D_RETURN",
+        "calibrationObservations": 735,
+        "threshold20d": -0.028290312683229034,
+        "groups": {
+          "stress": {
+            "observations": 48,
+            "meanScore": 35.23388480317675,
+            "belowNeutral": 47
+          },
+          "other": {
+            "observations": 152,
+            "meanScore": 49.771079595207226,
+            "belowNeutral": 74
+          }
+        },
+        "interpretation": "CONCURRENT_SANITY_CHECK_NOT_PREDICTIVE_ACCURACY"
+      }
+    ],
     "pointInTimeVerified": false,
     "productionEligible": false,
     "publicationAllowed": false
@@ -1396,8 +1436,9 @@
   "sourceEvidence": {
     "kind": "READONLY_WORKTREE_EXECUTION",
     "files": {
-      "worker/korea-rev7-konex-research.mjs": "8bf36933bd4df13b92374b460ef93cdd8dc57bdede126263a91fb9fcdd789805",
+      "worker/korea-rev7-konex-research.mjs": "8bb2054dc84b1c9a6e7b87eab1d0d6630862afc509378d8c67c61a851b621fb4",
       "worker/korea-rev7-engine.mjs": "29ab6d020ba6711ad99fcd99e625cf2f24d69014ab30f08ecfacc129815352a0",
+      "scripts/pc-writer/fsc-2535-cli.mjs": "3ffd8aa1c7cbae2ec6eb0241b86e7801d6a2ae937374809292e595ab71b025da",
       "scripts/pc-writer/konex-replay-readonly.mjs": "262f2fe3408e7f168fe87e0d2e02b43d43cc94ba0b97b633d0841c1183d041de",
       "scripts/pc-writer/konex-backfill-input.mjs": "4e52bf7f3c38475b8111f7fe7bdd0ca86beb6e8fc5b1a230ccaa12a7d3721978"
     }

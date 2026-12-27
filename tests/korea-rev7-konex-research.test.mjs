@@ -26,3 +26,8 @@ test('seven distinct research factors retain equal weights and no publication au
  assert.equal(r.history[0].score,null);assert.ok(r.history.every(p=>p.score===null||p.score>=0&&p.score<=100));
  assert.equal('putCall' in r.history[0].factors,false);assert.equal('junkBond' in r.history[0].factors,false);
 });
+import {evaluateKonexStress} from '../worker/korea-rev7-konex-research.mjs';
+test('stress threshold is fixed by earlier calibration, not future outcomes',()=>{
+ const model={returns:Array.from({length:40},(_,i)=>({return:i===0?null:(i<30?.001:-.02)})),history:Array.from({length:40},(_,i)=>({score:i<30?70:20}))};
+ const a=evaluateKonexStress(model,{calibrationSize:30});model.returns[39].return=-.9;const b=evaluateKonexStress(model,{calibrationSize:30});assert.equal(a.threshold20d,b.threshold20d);assert.equal(a.groups.stress.observations,10);assert.equal(a.groups.stress.meanScore,20);assert.equal(a.interpretation,'CONCURRENT_SANITY_CHECK_NOT_PREDICTIVE_ACCURACY');
+});
