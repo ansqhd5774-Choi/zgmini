@@ -10,7 +10,8 @@ import {
   summarizeApiConnectionHealth,
 } from '../worker/api-connection-health.mjs';
 import { buildCommunicationStateProjection } from '../scripts/pc-writer/api-connection-health.mjs';
-import { STALE_404_AUTO_RETIRE_MS, refreshCommunicationAlerts } from '../scripts/pc-writer/local-data-alert.mjs';
+import { RETIRED_PROVIDER_HOSTS, STALE_404_AUTO_RETIRE_MS, refreshCommunicationAlerts } from '../scripts/pc-writer/local-data-alert.mjs';
+import { RELEASE_SOURCES } from '../lib/release-calendar.mjs';
 
 test('invariant: snapshot TTL must be >= 6 hours to exceed PT3H core scheduler', () => {
   assert.ok(API_CONNECTION_SNAPSHOT_MAX_AGE_MS >= 6 * 60 * 60 * 1000);
@@ -194,4 +195,68 @@ test('invariant: superseded 404 retires immediately after a strictly newer clean
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('invariant: deleted dynamic API OK host expires after 14d while FAILED host stays visible', () => {
+  const now = Date.parse('2026-12-28T00:00:00Z');
+  const staleAt = now - 15 * 24 * 3600_000;
+  const freshAt = now - 2 * 3600_000;
+  const state = {
+    communicationVersion: 1,
+    communicationSeen: {
+      'api.removed-ok.example:11111111111111111111111111111111': { at: staleAt, outcome: 'OK' },
+      'api.active-ok.example:22222222222222222222222222222222': { at: freshAt, outcome: 'OK' },
+      'api.stale-fail.example:33333333333333333333333333333333': { at: staleAt, outcome: 'FAILED' },
+    },
+    active: {
+      'api.stale-fail.example:33333333333333333333333333333333': { label: 'api.stale-fail.example', since: staleAt, lastSeen: staleAt, detail: '500' },
+    },
+  };
+  const projection = buildCommunicationStateProjection(state, { items: [] }, now);
+  assert.equal(projection.api.total, MONITORED_CALENDAR_SOURCES.length + 2);
+  assert.equal(projection.api.normal, 1);
+  assert.equal(projection.api.failed, 1);
+});
+
+test('invariant: MONITORED_CALENDAR_SOURCES matches RELEASE_SOURCES 1-to-1 and excludes retired hosts', () => {
+  const monitored = [...MONITORED_CALENDAR_SOURCES].sort();
+  const released = Object.keys(RELEASE_SOURCES).sort();
+  assert.deepEqual(monitored, released);
+  for (const [id, spec] of Object.entries(RELEASE_SOURCES)) {
+    const host = new URL(spec.url).hostname.toLowerCase();
+    assert.equal(RETIRED_PROVIDER_HOSTS.has(host), false, `RELEASE_SOURCES.${id} points to retired host ${host}`);
+  }
+});
+
+test('invariant: worker/ and app/ contain no new unmonitored direct external fetch() calls', () => {
+  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+  const violations = [];
+  const walk = (relDir) => {
+    const abs = path.join(repoRoot, relDir);
+    if (!fs.existsSync(abs)) return;
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      const rel = path.posix.join(relDir, entry.name);
+      if (entry.isDirectory()) {
+        walk(rel);
+      } else if (/\.(?:mjs|js|ts|tsx)$/.test(entry.name)) {
+        const text = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+        const re = /\bfetch\(\s*['"`](https?:\/\/[^'"`]+)['"`]/g;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          let parsed;
+          try { parsed = new URL(m[1]); } catch { continue; }
+          const host = parsed.hostname.toLowerCase();
+          if (host === 'zgmini.kr' || host.endsWith('.zgmini.kr')) continue;
+          const isLegacyBeaIcs = rel === 'worker/data-health.mjs'
+            && host === 'www.bea.gov'
+            && parsed.pathname === '/news/schedule/ics/online-calendar-subscription.ics';
+          if (isLegacyBeaIcs) continue;
+          violations.push(`${rel}: ${m[1]}`);
+        }
+      }
+    }
+  };
+  walk('worker');
+  walk('app');
+  assert.deepEqual(violations, []);
 });
