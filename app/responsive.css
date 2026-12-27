@@ -937,7 +937,7 @@
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.korea-target-card .fg-footer-slot .cnn-panel-note>svg{width:12px;height:12px;flex:0 0 12px}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.korea-target-card .fg-footer-slot .cnn-panel-note>span>a{min-height:0;line-height:1}
  .zg-dashboard[data-view="dashboard"] .fg-card.fg-shared-shell.korea-target-card .cnn-footer-date{font-size:8px;line-height:1}
- .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector{position:absolute;left:calc(-1 * var(--fg-shared-left) - 12px);top:56px;width:calc(var(--fg-shared-left) + 9px);height:88px;padding:1px 2px;box-sizing:border-box;display:grid;grid-template-rows:repeat(var(--market-count,4),minmax(0,1fr));grid-template-columns:minmax(0,1fr);gap:0;z-index:2}
+ .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector{position:absolute;left:calc(-1 * var(--fg-shared-left) - 12px);top:56px;width:calc(var(--fg-shared-left) + 9px);height:88px;min-height:88px;max-height:88px;flex-basis:88px;padding:1px 2px;box-sizing:border-box;display:grid;grid-template-rows:repeat(var(--market-count,4),minmax(0,1fr));grid-template-columns:minmax(0,1fr);gap:0;z-index:2}
  .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector button{display:grid;grid-template-columns:8px minmax(0,1fr) 26px;align-items:center;gap:2px;width:100%;height:100%;padding:0;border:0;background:transparent;color:inherit;font-size:12px;line-height:1;text-align:center}
  .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector button>span:first-child{width:8px;height:8px;border-radius:50%;background:var(--market-dot);opacity:.46}
  .zg-dashboard[data-view="dashboard"] .korea-target-card .kr-mobile-selector button::after{content:"";width:26px;height:14px;border-radius:7px;background:radial-gradient(circle at 7px 50%,#8499a7 0 5px,transparent 5.5px),#304655;justify-self:end}
@@ -1273,6 +1273,7 @@
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-selector{height:48px;flex-basis:48px}
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row{height:48px;min-height:48px;max-height:48px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,24px)}
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row>button{grid-row:auto;grid-column:auto;border:0;color:#f1f5f9}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row>button>span:first-child{width:9px;height:9px;flex:0 0 9px}
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row>button::after{content:"";display:inline-block;width:24px;height:12px;flex:0 0 24px;border:0;border-radius:6px;background:radial-gradient(circle at 6px 50%,#8499a7 0 4px,transparent 4.5px),#304655}
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row>button[aria-pressed=true]::after{background:radial-gradient(circle at 18px 50%,#ffffff 0 4px,transparent 4.5px),#9cb8cb}
 }
