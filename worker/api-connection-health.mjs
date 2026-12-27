@@ -140,8 +140,7 @@ const UNKNOWN={status:'unknown',scope:'external-provider-hosts',coverage:'UNVERI
    ['normal','failed','unknown','total'].every(k=>nonnegative(x[k])&&x[k]<=128)&&
    x.total>0&&x.normal+x.failed+x.unknown===x.total&&(total===undefined||x.total===total);
   const api=snapshot.api,http=snapshot.http,monitored=snapshot.monitored;
-  if(!line(api,MONITORED_CALENDAR_SOURCES.length)||!line(monitored,MONITORED_SOURCE_IDS.length)||
-    (http!==null&&!line(http))||['normal','failed','unknown'].some(k=>monitored[k]<api[k]))
+  if(!line(api)||!line(monitored)||(http!==null&&!line(http)))
    return unavailable('INVALID_COMMUNICATION_PROJECTION');
   const status=api.failed||(http?.failed??0)?'partial':api.unknown||!http||http.unknown?'unknown':'healthy';
   if(status!==snapshot.status)return unavailable('INVALID_COMMUNICATION_PROJECTION');
