@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {serializeTargetPriceV4,readTargetPriceV4} from '../lib/company-analysis-v4/public-read.mjs';
+const cik='0000000001', day='2026-12-27';
+const row={cik,as_of_date:day,engine_version:'v4.0.0',currency:'USD',status:'READY',target_price:42};
+const out=(patch={})=>serializeTargetPriceV4({...row,...patch},cik,day);
+test('target price public allowlist',()=>assert.deepEqual(out({price:10,upside:320,weights:99}),{target_price:42,currency:'USD',as_of_date:day,status:'READY'}));
+test('target price invalid values rejected',()=>{for(const value of [null,0,-1,Infinity,NaN,'42'])assert.equal(out({target_price:value}),null)});
+test('target price missing remains null',()=>{assert.equal(out({status:'MISSING',target_price:null}).target_price,null);assert.equal(out({status:'MISSING'}),null)});
+test('target price PIT and identity',()=>{for(const patch of [{as_of_date:'2026-12-28'},{as_of_date:'2026-02-30'},{cik:'0000000002'},{currency:'EUR'},{engine_version:'v3'}])assert.equal(out(patch),null)});
+test('target price bound read',async()=>{let sql,args;const db={prepare(s){sql=s;return {bind(...a){args=a;return {first:async()=>row}}}}};assert.deepEqual(await readTargetPriceV4(db,cik,day),out());assert.match(sql,/^SELECT .* WHERE cik=\? AND as_of_date<=\? AND engine_version=\?/);assert.deepEqual(args,[cik,day,'v4.0.0'])});
+test('target price unavailable DB fails closed',async()=>assert.equal(await readTargetPriceV4({prepare(){throw Error('missing table')}},cik,day),null));

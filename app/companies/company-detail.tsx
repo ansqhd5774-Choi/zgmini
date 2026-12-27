@@ -1,3 +1,4 @@
+import CompanyV4,{type V4Snapshot,type V4TargetPrice,type V4QuarterSeries,type V4Form4,type V4Periods,type V4PeerAxes} from './company-v4';
 import Link from 'next/link';
 import CompanyRpo from './company-rpo';
 import SiteHeader from '@/components/site-header';
@@ -41,7 +42,7 @@ function overviewFromFiling(storedFields:StoredField[]|undefined,fallback:Compan
  };
 }
 
-export default function CompanyDetail({company,stored=null,history=null,supplemental=null,fallback=null,submissions=null,rpo=null}:{rpo?:unknown;company:{name:string;ticker:string;cik:string};stored?:StoredFiling|null;history?:HistoryData|null;supplemental?:SupplementalData|null;fallback?:CompanyFiling|null;submissions?:readonly {accession:string;filed:string;form:string;url:string}[]|null}){
+export default function CompanyDetail({company,stored=null,history=null,supplemental=null,fallback=null,submissions=null,rpo=null,v4=null,targetPrice=null,quarterSeries=[],form4=null,quarters=[],years=[],peerAxes=null,exchange=''}:{v4?:V4Snapshot;targetPrice?:V4TargetPrice;quarterSeries?:V4QuarterSeries;form4?:V4Form4;quarters?:V4Periods;years?:V4Periods;peerAxes?:V4PeerAxes;exchange?:string;rpo?:unknown;company:{name:string;ticker:string;cik:string};stored?:StoredFiling|null;history?:HistoryData|null;supplemental?:SupplementalData|null;fallback?:CompanyFiling|null;submissions?:readonly {accession:string;filed:string;form:string;url:string}[]|null}){
  // Only a caller-provided company-specific fallback is allowed.
  if(stored&&(stored.cik!==company.cik||stored.ticker!==company.ticker))stored=null;
  if(fallback&&(fallback.cik!==company.cik||fallback.ticker!==company.ticker))fallback=null;
@@ -55,7 +56,8 @@ export default function CompanyDetail({company,stored=null,history=null,suppleme
  const filing=stored?{name:company.name,ticker:company.ticker,periodEnd:stored.periodEnd,filed:stored.filed,source:stored.source,sections:[{id:'earnings',title:'실적',facts:facts.slice(0,5)},{id:'financials',title:'재무',facts:facts.slice(5,11)},{id:'ownership',title:'발행주식',facts:facts.slice(11)}]}:fallback??{...company,periodEnd:history?.anchor.periodEnd??'—',filed:history?.anchor.filed??'—',source:companySecFilingUrl(company.cik,history?.anchor.accession),sections:[]};
  const overviewMetrics=overviewFromFiling(stored?.fields,fallback);
  return <><SiteHeader/><main className="zg-company-page"><section className="zg-company-frame zg-ionq-detail">
-  <CompanyOverview name={filing.name} ticker={filing.ticker} form={form} periodEnd={filing.periodEnd} source={filing.source} fallback={overviewMetrics} history={history as unknown as HistoryData|null} supplemental={supplemental as unknown as SupplementalData|null}/>
+  <CompanyV4 name={company.name} ticker={company.ticker} exchange={exchange} snapshot={v4} targetPrice={targetPrice} quarterSeries={quarterSeries} form4={form4} quarters={quarters} years={years} peerAxes={peerAxes} filings={submissions??[]}/>
+  {!v4&&<><CompanyOverview name={filing.name} ticker={filing.ticker} form={form} periodEnd={filing.periodEnd} source={filing.source} fallback={overviewMetrics} history={history as unknown as HistoryData|null} supplemental={supplemental as unknown as SupplementalData|null}/>
   {!stored&&!fallback&&!history&&<p>공개된 재무 자료가 없습니다.</p>}
   {filing.sections.length>0&&<details className="zg-ionq-snapshot-details">
    <summary>{filing.name} ({filing.ticker}) 확정 공시 스냅샷 ({form} · {filing.periodEnd})</summary>
@@ -65,8 +67,9 @@ export default function CompanyDetail({company,stored=null,history=null,suppleme
    </section>)}</div>
   </details>}
   {history&&<CompanyFinancialHistory history={history as unknown as HistoryData} supplemental={supplemental as unknown as SupplementalData|null}/> }
+  </>}
   <CompanyRpo data={rpo} company={company}/>
-  {submissions&&<details className="zg-ionq-submissions">
+  {!v4&&submissions&&<details className="zg-ionq-submissions">
    <summary>최근 SEC 공시 목록 ({submissions.length}건)</summary>
    <p>SEC에 제출된 최근 공시 목록입니다.</p>
    <ul>{submissions.map((s)=><li key={s.accession}><time dateTime={s.filed}>{s.filed}</time><a href={s.url} target="_blank" rel="noopener noreferrer">{s.form} · {s.accession}</a></li>)}</ul>
@@ -77,7 +80,7 @@ export default function CompanyDetail({company,stored=null,history=null,suppleme
    <ul>{references.map(r=><li key={r.accession}><time dateTime={r.filed}>{r.filed}</time><a href={r.url}>{r.form} · {r.accession}</a></li>)}</ul>
   </details>}
   <footer className="zg-ionq-footer">
-   <span>SEC CIK {company.cik} · 공시일 {filing.filed} · 확정 공시 시점의 자료이며 실시간 주가 및 기업 평가 점수는 포함하지 않습니다.</span>
+   <span>SEC CIK {company.cik} · 공시일 {filing.filed} · 확정 공시 시점의 자료입니다.</span>
    <div className="zg-ionq-footer-links">
     <Link href="/companies/">기업 목록</Link>
     {filing.source&&<a href={filing.source} target="_blank" rel="noopener noreferrer">SEC {form} 원문 ↗</a>}

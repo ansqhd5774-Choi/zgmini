@@ -41,9 +41,16 @@ function loadRpo(){
  return mod.exports;
 }
 const rpoModule=loadRpo();
+function loadV4(){
+ const file=new URL('../app/companies/company-v4.tsx',import.meta.url),mod={exports:{}},req=createRequire(file);
+ const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('require','module','exports',code)(req,mod,mod.exports);
+ return mod.exports;
+}
+const v4Module=loadV4();
 function loadDetail(){
  const file=new URL('../app/companies/company-detail.tsx',import.meta.url),mod={exports:{}},req=createRequire(file);
- const mocks={'./company-rpo':rpoModule,'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./company-financial-history':{default:()=>null},'./company-overview':{default:({name})=>React.createElement('h1',null,name)}};
+ const mocks={'./company-v4':v4Module,'./company-rpo':rpoModule,'next/link':{default:({children,...props})=>React.createElement('a',props,children)},'@/components/site-header':{default:()=>null},'./company-financial-history':{default:()=>null},'./company-overview':{default:({name})=>React.createElement('h1',null,name)}};
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','module','exports',code)(id=>Object.hasOwn(mocks,id)?mocks[id]:req(id),mod,mod.exports);
  return mod.exports;
