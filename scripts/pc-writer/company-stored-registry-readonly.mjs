@@ -25,10 +25,9 @@ function readStable(file){
 }
 export function inspectRetainedCompanyRegistry({base,now=Date.now()}={}){
  if(!path.isAbsolute(base??'')||!Number.isSafeInteger(now)||now<1||!Number.isFinite(new Date(now).getTime()))throw Error('REGISTRY_SCOPE_INVALID');
- const home=path.resolve(base);directory(home);
+ const home=path.resolve(base);
  const root=path.join(home,'manual-input','e1-r5','incoming','submissions');
- let cursor=home;
- for(const name of ['manual-input','e1-r5','incoming','submissions']){cursor=path.join(cursor,name);directory(cursor);}
+ directory(root);
  const entries=()=>fs.readdirSync(root,{withFileTypes:true}).filter(x=>/^CIK\d{10}\.json$/.test(x.name)).sort((a,b)=>a.name.localeCompare(b.name));
  const before=entries();if(before.length>MAX_FILES)throw Error('REGISTRY_FILE_COUNT_LIMIT');
  const records=[],readErrors={};
