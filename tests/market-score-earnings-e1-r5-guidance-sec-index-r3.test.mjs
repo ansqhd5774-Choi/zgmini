@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {parseSecAttachmentIndexR3,bindSecAttachmentBytesR3,reviewSimpleGuidanceHtmlR3} from "../lib/market-score/earnings-e1-r5-guidance-sec-index-r3.mjs";
+import {inventoryGuidanceAttachmentsR3} from "../lib/market-score/earnings-e1-r5-guidance-attachments-r3.mjs";
+const original=(name,text)=>{const bytes=Buffer.from(text);return {name,bytes,sha256:createHash("sha256").update(bytes).digest("hex")};};
+const index=rows=>({directory:{item:rows.map(r=>({name:r.name,size:String(r.bytes.length)}))}});
+test("complete directory binds every original and extracts simple HTML",()=>{const rows=[original("a.htm","<p>Guidance FY2026 GAAP EPS (USD/SHARE): 2</p>"),original("b.txt","Guidance FY2026 GAAP EPS (USD/SHARE): 2")];const bound=bindSecAttachmentBytesR3(index(rows),rows);assert.equal(bound.inventoryComplete,true);const result=inventoryGuidanceAttachmentsR3({...bound,reviewers:{HTML:reviewSimpleGuidanceHtmlR3}});assert.equal(result.complete,true);assert.equal(result.documents.length,2);assert.equal(result.documents[0].text,result.documents[1].text);});
+test("missing, duplicate, unlisted and malformed inventory fail closed",()=>{const a=original("a.txt","a"),b=original("b.txt","b");assert.equal(bindSecAttachmentBytesR3(index([a,b]),[a]).inventoryComplete,false);assert.equal(bindSecAttachmentBytesR3(index([a]),[a,b]).inventoryComplete,false);assert.equal(parseSecAttachmentIndexR3(index([a,a])).inventoryComplete,false);assert.equal(parseSecAttachmentIndexR3({directory:{item:[{name:"../x",size:"1"}]}}).inventoryComplete,false);});
+test("complex HTML is not silently flattened",()=>{assert.equal(reviewSimpleGuidanceHtmlR3(Buffer.from("<table><tr><td>2</td></tr></table>"),{sha256:"x"}).complete,false);});
