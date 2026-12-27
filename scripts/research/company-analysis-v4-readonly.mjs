@@ -63,11 +63,11 @@ export function marketInputs(series){
  const prices=series.map(r=>r.close),n=prices.length;
  const ret=k=>n>k?prices[n-1]/prices[n-1-k]-1:null;
  if(n>=253){
-  const p=prices.slice(-253),returns=p.slice(1).map((v,i)=>Math.log(v/p[i]));
+  const p=prices.slice(-253),returns=p.slice(1).map((v,i)=>v/p[i]-1);
   const mean=returns.reduce((a,b)=>a+b,0)/returns.length;
   empty.volatility=Math.sqrt(returns.reduce((a,b)=>a+(b-mean)**2,0)/(returns.length-1)*252);
   let peak=p[0],drawdown=0;
-  for(const v of p){peak=Math.max(peak,v);drawdown=Math.max(drawdown,1-v/peak);}
+  peak=p[1];for(const v of p.slice(1)){peak=Math.max(peak,v);drawdown=Math.max(drawdown,1-v/peak);}
   empty.mdd=drawdown;
  }
  empty.return_6m=ret(126);empty.return_1m=ret(21);
@@ -106,7 +106,7 @@ export function selectResearchSample(securities){
 }
 export function runCompanyV4Research(base,{asOf}={}){
  if(!Number.isFinite(stamp(asOf)))throw Error('V4_CUTOFF_INVALID');
- const {registry}=inspectRetainedCompanyRegistry({base});
+ const {registry}=inspectRetainedCompanyRegistry({base});\n if(registry.asOf!==new Date(stamp(asOf)).toISOString().slice(0,10))throw Error('V4_REGISTRY_HISTORICAL_IDENTITY_UNVERIFIED');
  const selected=selectResearchSample(registry.securities);
  if(selected.length!==30)throw Error('V4_SAMPLE_INSUFFICIENT');
  const incoming=nodePath.join(base,'manual-input','e1-r5','incoming');
@@ -117,18 +117,18 @@ export function runCompanyV4Research(base,{asOf}={}){
    const submissions=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
    const document=read(s.cik);
    if(!document)throw Error('V4_COMPANYFACTS_MISSING');
-   return {cik:s.cik,symbol:s.ticker,document,submissions,metadata:classifySic(submissions.sic)};
+   return {cik:s.cik,symbol:s.ticker,document,submissions,metadata:classifySic(submissions.sic,submissions),shareObservations:actualShareObservations(document,submissions,s.cik,asOf)};
   });
  });
  const rows=evaluateStoredInputs(base,companies,asOf);
  return {status:'CANDIDATE_ONLY',publicationAllowed:false,listingStatusVerified:false,sampleCount:rows.length,rows,snapshots:rows.map(row=>publicSnapshot(row,{cik:row.cik,as_of_date:new Date(stamp(asOf)).toISOString().slice(0,10)}))};
 }
 
-export function classifySic(sic){
+export function classifySic(sic,submissions={}){
  const code=String(sic??'');
  if(!/^\d{4}$/.test(code)||code==='0000')return {profile:'UNKNOWN',sector:null};
- const n=Number(code);
- return {profile:(n>=6000&&n<=6799)?'EXCLUDED':'GENERAL',sector:code.slice(0,2)};
+ const n=Number(code);\n const foreign=Array.isArray(submissions.filings?.recent?.form)&&submissions.filings.recent.form.some(f=>['20-F','40-F','20-F/A','40-F/A'].includes(f));
+ return {profile:(foreign||(n>=6000&&n<=6799))?'EXCLUDED':'GENERAL',sector:code.slice(0,2)};
 }
 // Only independently verified, same-date, same-security share/price basis evidence.
 // No valuation is inferred from diluted weighted-average shares.
@@ -141,4 +141,21 @@ export function verifiedValuation(e,cik,symbol,asOf){
  if(!Number.isFinite(cap))return missing;
  const ev=Number.isFinite(e.debt)&&e.debt>=0&&Number.isFinite(e.cash)&&e.cash>=0?cap+e.debt-e.cash:null;
  return {market_cap:cap,ev:Number.isFinite(ev)&&ev>0?ev:null};
+}
+
+ // SEC actual outstanding shares are distinct from diluted weighted averages.
+export function actualShareObservations(doc,submissions,cik,asOf){
+ if(String(doc?.cik).padStart(10,'0')!==cik||String(submissions?.cik).padStart(10,'0')!==cik||!Number.isFinite(stamp(asOf)))throw Error('V4_SHARE_IDENTITY_INVALID');
+ const index=acceptanceIndex(submissions),out=new Map(),conflicts=new Set();
+ for(const [namespace,tag] of [['dei','EntityCommonStockSharesOutstanding'],['us-gaap','CommonStockSharesOutstanding']]){
+  for(const r of doc.facts?.[namespace]?.[tag]?.units?.shares??[]){
+   const a=index.get(r.accn);
+   if(!a||a.form_type!==r.form||a.filed!==r.filed||stamp(a.acceptance_at)>stamp(asOf)||!day(r.end)||r.end>r.filed||r.start!=null||!Number.isSafeInteger(r.val)||r.val<=0)continue;
+   const key=r.accn+':'+r.end;
+   if(out.has(key)&&out.get(key).shares!==r.val)conflicts.add(key);
+   out.set(key,{cik,shareDate:r.end,shares:r.val,acceptance_at:a.acceptance_at,accession:r.accn,shareBasis:'ACTUAL_OUTSTANDING'});
+  }
+ }
+ for(const key of conflicts)out.delete(key);
+ return [...out.values()];
 }
