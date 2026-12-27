@@ -136,3 +136,62 @@ test('invariant: stale 404 on a healthy host auto-retires after 48h while 403/50
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('invariant: superseded 404 retires immediately after a strictly newer clean batch (0 FAILED, >=1 OK) on the same host', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-health-clean-'));
+  try {
+    const now = Date.parse('2026-12-27T10:40:00Z');
+    const recent404 = now - 600_000;
+    const newerClean = now - 60_000;
+    const initial = {
+      version: 2,
+      communicationVersion: 1,
+      active: {
+        'oui.doleta.gov:11111111111111111111111111111111': { label: 'oui.doleta.gov', since: recent404, lastSeen: recent404, detail: '404' },
+        'dirty.example:22222222222222222222222222222222': { label: 'dirty.example', since: recent404, lastSeen: recent404, detail: '404' },
+        'data.sec.gov:33333333333333333333333333333333': { label: 'data.sec.gov', since: recent404, lastSeen: recent404, detail: '404' },
+        'api.blocked.example:44444444444444444444444444444444': { label: 'api.blocked.example', since: recent404, lastSeen: recent404, detail: '403' },
+      },
+      communicationSeen: {
+        'oui.doleta.gov:11111111111111111111111111111111': { at: recent404, outcome: 'FAILED' },
+        'dirty.example:22222222222222222222222222222222': { at: recent404, outcome: 'FAILED' },
+        'data.sec.gov:33333333333333333333333333333333': { at: recent404, outcome: 'FAILED' },
+        'api.blocked.example:44444444444444444444444444444444': { at: recent404, outcome: 'FAILED' },
+      },
+      pending: {},
+      events: [],
+    };
+    fs.writeFileSync(path.join(root, 'data-alert-state.json'), JSON.stringify(initial));
+
+    const lines = [
+      JSON.stringify({
+        at: new Date(newerClean).toISOString(),
+        communicationPaths: {
+          'oui.doleta.gov': {
+            aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: { requests: 1, statuses: { 200: 1 }, observedAt: newerClean },
+            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: { requests: 1, statuses: { 200: 1 }, observedAt: newerClean + 500 },
+          },
+          'dirty.example': {
+            cccccccccccccccccccccccccccccccc: { requests: 1, statuses: { 200: 1 }, observedAt: newerClean },
+            dddddddddddddddddddddddddddddddd: { requests: 1, statuses: { 404: 1 }, observedAt: newerClean + 100 },
+          },
+          'api.blocked.example': {
+            eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee: { requests: 1, statuses: { 200: 1 }, observedAt: newerClean },
+          },
+        },
+      }),
+    ];
+
+    const out = refreshCommunicationAlerts(root, { now, readLog: () => ({ status: 'OBSERVED', lines }), notify: () => {} });
+    assert.equal(out.changed, true);
+    const saved = JSON.parse(fs.readFileSync(path.join(root, 'data-alert-state.json'), 'utf8'));
+    assert.equal('oui.doleta.gov:11111111111111111111111111111111' in saved.active, false);
+    assert.equal(saved.communicationSeen['oui.doleta.gov:11111111111111111111111111111111'].outcome, 'STALE_404_RETIRED');
+    assert.equal(saved.events.some(e => e.key === 'oui.doleta.gov:11111111111111111111111111111111' && e.status === 'COMMUNICATION_404_CLEAN_BATCH_RETIRED'), true);
+    assert.equal('dirty.example:22222222222222222222222222222222' in saved.active, true);
+    assert.equal('data.sec.gov:33333333333333333333333333333333' in saved.active, true);
+    assert.equal('api.blocked.example:44444444444444444444444444444444' in saved.active, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -99,14 +99,24 @@ export function classifyCommunication(row){
 export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLocalWarning,readLog=readProviderEndpointEvents}={}){
  const state=loadState(base,now),log=readLog(base);
  const observations=[];
+ const latestCleanBatchByHost=new Map();
  if(log.status==='OBSERVED')for(const line of log.lines){
   let event;try{event=JSON.parse(line)}catch{continue;}
   const coreCycleId=coreCycleIdFromEnv({ZGMINI_CORE_CYCLE_ID:event?.coreCycleId});
   for(const [host,routes] of Object.entries(safeCommunicationPaths(event?.communicationPaths))){
+   let hasOk=false,hasFailed=false,batchMinAt=Infinity;
    for(const [id,row] of Object.entries(routes)){
     if(row.observedAt>now)continue;
     const outcome=classifyCommunication(row);
-    if(outcome!=='UNKNOWN')observations.push({host,id,row,outcome,coreCycleId});
+    if(outcome==='UNKNOWN')continue;
+    observations.push({host,id,row,outcome,coreCycleId});
+    if(row.observedAt<batchMinAt)batchMinAt=row.observedAt;
+    if(outcome==='OK')hasOk=true;
+    else if(outcome==='FAILED')hasFailed=true;
+   }
+   if(hasOk&&!hasFailed&&Number.isSafeInteger(batchMinAt)){
+    const priorMin=latestCleanBatchByHost.get(host);
+    if(priorMin===undefined||batchMinAt>priorMin)latestCleanBatchByHost.set(host,batchMinAt);
    }
   }
  }
@@ -165,22 +175,25 @@ export function refreshCommunicationAlerts(base,{now=Date.now(),notify=launchLoc
    changed=true;
   }
  }
- // Self-healing: retire stale 404-only zombie alerts after 48h when the same host
- // has proven healthy OK responses after the 404. Never auto-retire 403/5xx/network errors.
+ // Self-healing: retire superseded 404-only alerts immediately once the same host
+ // completes a strictly newer clean execution batch (>= 1 OK and 0 FAILED), OR after
+ // 48h when the same host has proven healthy OK responses after the 404.
+ // Never auto-retire 403/5xx/network errors.
  for(const [key,active] of Object.entries(state.active)){
   if(!active||active.detail!=='404')continue;
   const previous=state.communicationSeen[key];
   const lastSeen=Number.isSafeInteger(active.lastSeen)?active.lastSeen:previous?.at;
-  if(!Number.isSafeInteger(lastSeen)||now-lastSeen<STALE_404_AUTO_RETIRE_MS)continue;
+  if(!Number.isSafeInteger(lastSeen))continue;
   const host=key.split(':')[0];
-  const prefix=host+':';
-  const hostHealthyAfter=Object.entries(state.communicationSeen).some(([k,v])=>
-   k.startsWith(prefix)&&v?.outcome==='OK'&&Number.isSafeInteger(v.at)&&v.at>lastSeen);
-  if(!hostHealthyAfter)continue;
+  const cleanBatchMinAt=latestCleanBatchByHost.get(host);
+  const cleanBatchAfter=Number.isSafeInteger(cleanBatchMinAt)&&cleanBatchMinAt>lastSeen;
+  const stale48hHealthy=now-lastSeen>=STALE_404_AUTO_RETIRE_MS&&Object.entries(state.communicationSeen).some(([k,v])=>
+   k.startsWith(host+':')&&v?.outcome==='OK'&&Number.isSafeInteger(v.at)&&v.at>lastSeen);
+  if(!cleanBatchAfter&&!stale48hHealthy)continue;
   delete state.active[key];
   newlyActive.delete(key);
-  state.communicationSeen[key]={at:now,outcome:'STALE_404_RETIRED'};
-  state.events.push({key,at:now,status:'COMMUNICATION_404_AUTO_RETIRED'});
+  state.communicationSeen[key]={at:cleanBatchAfter?cleanBatchMinAt:now,outcome:'STALE_404_RETIRED'};
+  state.events.push({key,at:cleanBatchAfter?cleanBatchMinAt:now,status:cleanBatchAfter?'COMMUNICATION_404_CLEAN_BATCH_RETIRED':'COMMUNICATION_404_AUTO_RETIRED'});
   changed=true;
  }
  writeState(base,state);
