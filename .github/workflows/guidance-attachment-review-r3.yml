@@ -1,5 +1,10 @@
 name: Guidance Attachment Review R3
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/guidance-attachment-review/**'
+      - '.github/workflows/guidance-attachment-review-r3.yml'
   push:
     branches: [feat/e1-r5-guidance-completeness-20261227]
     paths:
