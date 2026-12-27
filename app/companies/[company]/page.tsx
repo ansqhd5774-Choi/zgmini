@@ -21,5 +21,5 @@ export default async function CompanyPage({params}:{params:Promise<{company:stri
  const {entry,identity}=resolved;
  const [history,submissionsData,rpo]=await Promise.all([readCompanyHistory(env?.DB,identity),readCompanySubmissions(env?.DB,identity),readCompanyRpo(env?.DB,identity)]);
  const v4=await readCompanyV4(env?.DB,identity.cik,new Date().toISOString().slice(0,10));
- return <CompanyDetail v4={v4} exchange={identity.exchange}} company={{name:entry.nameKo,ticker:identity.ticker,cik:identity.cik}} rpo={rpo} history={history as unknown as HistoryData|null} submissions={submissionsData?.filings??null}/>;
+ return <CompanyDetail v4={v4} exchange={identity.exchange} company={{name:entry.nameKo,ticker:identity.ticker,cik:identity.cik}} rpo={rpo} history={history as unknown as HistoryData|null} submissions={submissionsData?.filings??null}/>;
 }
