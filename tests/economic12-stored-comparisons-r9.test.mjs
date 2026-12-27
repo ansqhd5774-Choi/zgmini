@@ -106,3 +106,17 @@ test('PC read-only history is reused before local persistence; no new provider, 
  assert.match(source,/attachStoredDomainScoreComparisons\(body,storedHistory\)/);
  assert.ok(source.indexOf('attachStoredDomainScoreComparisons(body,storedHistory)')<source.indexOf('await marketOperationalStore(core).writeScore(body,now)'));
 });
+
+test('RATE_R3 uses full scored replay for five periods instead of short activation archives',()=>{
+ const start=Date.parse('2025-07-22T00:00:00Z');
+ const trend=Array.from({length:520},(_,i)=>({label:new Date(start+i*86400000).toISOString().slice(0,10),value:i/10}));
+ const last=trend.at(-1),d={id:'rates',modelVersion:'RATE_R3',status:'READY',score:last.value,updatedAt:last.label,trend};
+ const b={status:'SUCCESS',asOfDate:last.label,domains:[d]};
+ attachStoredDomainScoreComparisons(b,[]);
+ assert.deepEqual(d.scoreComparisons,{week:.7,month:3,threeMonth:9,sixMonth:18,year:36.5});
+ assert.equal(d.scoreComparisonBasis,'RATE_R3_CURRENT_VINTAGE_OBSERVATION_HISTORY');
+ const changed=structuredClone(b);changed.domains[0].score+=1;delete changed.domains[0].scoreComparisons;delete changed.domains[0].scoreComparisonBasis;
+ attachStoredDomainScoreComparisons(changed,[]);
+ assert.ok(Object.values(changed.domains[0].scoreComparisons).every(v=>v===null));
+ assert.equal(changed.domains[0].scoreComparisonBasis,undefined);
+});

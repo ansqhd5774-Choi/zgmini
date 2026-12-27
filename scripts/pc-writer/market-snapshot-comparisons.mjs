@@ -29,6 +29,18 @@ export function attachStoredDomainScoreComparisons(body,history=[]){
   if(current?.status!=='READY'||!validScore(current.score))continue;
   // Missing provenance is not permission to compare unrelated model vintages.
   if(!lineage(current)?.some(Boolean))continue;
+  // RATE_R3 already contains a scored current-vintage replay, not raw yields.
+  // Use its full bounded history before the UI's 1Y clipping; publication
+  // archives alone may only cover weeks after model activation.
+  if(current.id==='rates'&&current.modelVersion==='RATE_R3'){
+   const trend=current.trend,last=Array.isArray(trend)?trend.at(-1):null;
+   if(last?.label===current.updatedAt&&validDate(last.label)&&last.label<=body.asOfDate&&
+      Math.abs(last.value-current.score)<=1e-6&&trend.every((p,i)=>validDate(p?.label)&&validScore(p.value)&&(!i||trend[i-1].label<p.label))){
+    current.scoreComparisons=liquidityStoredScoreComparisons(trend,last.label,current.score);
+    current.scoreComparisonBasis='RATE_R3_CURRENT_VINTAGE_OBSERVATION_HISTORY';
+    continue;
+   }
+  }
   const ownDate=current.id==='inflation'&&['CM_INFLATION_30_V1','CM_INFLATION_30_V2'].includes(current.methodologyVersion);
   const currentDate=ownDate?current.asOfDate:body.asOfDate;
   if(!validDate(currentDate)||currentDate>body.asOfDate)continue;

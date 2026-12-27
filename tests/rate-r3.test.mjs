@@ -177,3 +177,17 @@ test('public runtime uses RATE_R3, ignores diagnostic recession/credit caps and 
   assert.equal(missing.status,'UNAVAILABLE');
   assert.equal(missing.score,null);
 });
+
+test('asynchronous official observation dates use the headline rule without inventing calendar rows',()=>{
+ const input=fullInputs();input.twoYearRows=d2.slice(0,-1);input.realTenYearRows=real10.slice(0,-1);input.threeMonthRows=d3m.slice(0,-1);input.tenYearRows=d10.slice(0,-1);
+ const r=buildRateR3(input);assert.equal(r.status,'READY');assert.equal(r.trend.at(-1).label,asOf);assert.equal(r.trend.at(-1).value,r.score);
+ const observationDates=new Set(Object.values(input).filter(Array.isArray).flatMap(a=>a.map(p=>p.observationDate)));
+ assert.ok(r.trend.every(p=>observationDates.has(p.label)));
+ for(const p of r.trend.slice(-3)){
+  const prefix=Object.fromEntries(Object.entries(input).map(([k,v])=>[k,Array.isArray(v)?v.filter(x=>x.observationDate<=p.label):p.label]));
+  assert.equal(buildRateR3(prefix).score,p.value);
+ }
+ const later=new Date(asOf+'T12:00:00Z');later.setUTCDate(later.getUTCDate()+2);
+ const carried=buildRateR3({...input,asOfDate:later.toISOString().slice(0,10)});
+ assert.equal(carried.trend.at(-1).label,asOf);assert.equal(carried.score,r.score);
+});
