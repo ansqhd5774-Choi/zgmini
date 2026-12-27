@@ -27,7 +27,8 @@ try{
     await buttons.nth(tab).click();
     const body=panel.getByRole('tabpanel');
     await body.locator(':scope > h2').waitFor();
-    await page.waitForFunction(key=>document.querySelector('[role="tabpanel"]')?.getAttribute('data-active-tab')===key,keys[tab]);
+    await body.locator(':scope').waitFor();
+    await panel.locator('[role="tabpanel"][data-active-tab="'+keys[tab]+'"]').waitFor();
     assert.equal(await buttons.nth(tab).getAttribute('aria-selected'),'true');
     assert.equal(await panel.locator('[role="tab"][aria-selected="true"]').count(),1);
     const content=await body.innerText();assert(!bodies.has(content),'duplicate tab body');bodies.add(content);
