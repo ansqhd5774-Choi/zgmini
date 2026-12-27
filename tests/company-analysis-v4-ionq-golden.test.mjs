@@ -204,6 +204,7 @@ test('attachInternalValuation, computePeerAxes, extractFinancialPeriods, and bui
     snapshot, peerAxes,
     target: { cik: IONQ_CIK, as_of_date: DAY, engine_version: 'v4.0.0', currency: 'USD', status: 'READY', target_price: 5.77 },
     quarterSnapshots: [{ ...snapshot, as_of_date: '2026-09-30', final_score: 50 }],
+    quarterTargets: [{ cik: IONQ_CIK, as_of_date: '2026-09-30', engine_version: 'v4.0.0', currency: 'USD', status: 'READY', target_price: 4.12 }],
     financialPeriods: periods,
     form4: { as_of_date: DAY, status: 'READY', buy_count: 1, sell_count: 2, buy_shares: 100, sell_shares: 200 },
     updatedAtIso: AS_OF,
