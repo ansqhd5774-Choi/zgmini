@@ -7,6 +7,10 @@ export type CompanyEntry = Readonly<{
  sectorCode?: string;
  logoPath: string | null;
  score: number | null;
+ targetPrice?: number | null;
+ survivalGrade?: string | null;
+ scoreHistory?: readonly number[];
+ scoreStatus?: string | null;
 }>;
 
 // Display validation only; never calculate or substitute an investment score.

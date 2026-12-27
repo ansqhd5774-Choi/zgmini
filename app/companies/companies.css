@@ -22,3 +22,82 @@
 
 .zg-v4-cost-grid,.zg-v4-health-grid,.zg-v4-filings-grid{display:grid;gap:8px;min-width:0;align-items:start}.zg-v4-cost-grid{grid-template-columns:minmax(0,58fr) minmax(0,42fr)}.zg-v4-health-grid{grid-template-columns:minmax(0,42fr) minmax(0,58fr)}.zg-v4-filings-grid{grid-template-columns:minmax(0,62fr) minmax(0,38fr)}.zg-v4-health-grid dl,.zg-v4-filings-grid dl{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:600px){.zg-v4-cost-grid,.zg-v4-health-grid,.zg-v4-filings-grid{grid-template-columns:minmax(0,1fr)}}
 .zg-v4-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0}.zg-v4-kpi-val{margin:2px 0 0;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}.zg-v4-trend-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}@media(max-width:600px){.zg-v4-trend-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Redesigned /companies/ directory list */
+.zg-cl{display:grid;gap:10px;min-width:0;color:#eaf5fa}
+.zg-cl-header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.zg-cl-title-wrap{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.zg-cl-title-wrap h1{margin:0;font-size:19px;font-weight:800}
+.zg-cl-subtitle{font-size:11.5px;color:#93aec2}
+.zg-cl-market-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.zg-cl-mpill{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;border:1px solid #1d3b51;background:#041522}
+.zg-cl-mpill-ok{border-color:#0f5132;color:#34d399;background:rgba(16,185,129,.12)}
+.zg-cl-mpill-ok i{width:6px;height:6px;border-radius:999px;background:#10b981;display:inline-block}
+.zg-cl-mpill-rot{border-color:#4b5563;color:#e5e7eb}
+.zg-cl-mpill-warn{border-color:#7f1d1d;color:#f87171;background:rgba(239,68,68,.12)}
+
+.zg-cl-tabs-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid #163144}
+.zg-cl-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.zg-cl-tab{padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700;color:#b8cbd9;background:#041522;border:1px solid #1d3b51;cursor:pointer}
+.zg-cl-tab.is-active{color:#fbbf24;border-color:#f59e0b;background:rgba(245,158,11,.12)}
+.zg-cl-view-toggle{display:inline-flex;border:1px solid #1d3b51;border-radius:7px;overflow:hidden;background:#041522}
+.zg-cl-view-toggle button{padding:5px 11px;font-size:11.5px;font-weight:700;color:#93aec2;background:transparent;border:0;cursor:pointer}
+.zg-cl-view-toggle button.is-active{background:#123047;color:#eaf5fa}
+
+.zg-cl-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.zg-cl-pills{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.zg-cl-pill{padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;color:#cbd5e1;background:#0b2233;border:1px solid #24455c;cursor:pointer}
+.zg-cl-pill.is-active{box-shadow:0 0 0 1px #e2e8f0 inset;color:#fff}
+.zg-cl-pill-buy{background:rgba(16,185,129,.16);border-color:#10b981;color:#34d399}
+.zg-cl-pill-overweight{background:rgba(6,182,212,.16);border-color:#06b6d4;color:#22d3ee}
+.zg-cl-pill-hold{background:rgba(100,116,139,.18);border-color:#64748b;color:#cbd5e1}
+.zg-cl-pill-underweight{background:rgba(245,158,11,.16);border-color:#f59e0b;color:#fbbf24}
+.zg-cl-pill-sell{background:rgba(239,68,68,.16);border-color:#ef4444;color:#f87171}
+.zg-cl-pill-pending{background:rgba(71,85,105,.18);border-color:#475569;color:#94a3b8}
+
+.zg-cl-inputs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.zg-cl-search,.zg-cl-select{padding:5px 9px;border-radius:6px;border:1px solid #1d3b51;background:#041522;color:#eaf5fa;font-size:11.5px}
+.zg-cl-search{min-width:150px}
+
+.zg-cl-table-wrap{width:100%;overflow-x:auto;border:1px solid #163144;border-radius:8px;background:#061826}
+.zg-cl-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.zg-cl-table thead th{padding:8px;font-size:11px;font-weight:700;color:#8aa4b8;text-align:left;border-bottom:1px solid #1d3b51;white-space:nowrap;background:#04131f}
+.zg-cl-table tbody td{padding:8px;border-bottom:1px solid #102838;vertical-align:middle;white-space:nowrap}
+.zg-cl-table tbody tr:last-child td{border-bottom:0}
+.zg-cl-table tbody tr:hover{background:rgba(56,189,248,.06)}
+.zg-cl-col-star{width:28px;text-align:center;padding-left:6px;padding-right:2px}
+.zg-cl-star{border:0;background:transparent;color:#475569;font-size:14px;cursor:pointer;padding:0;line-height:1}
+.zg-cl-star.is-on{color:#fbbf24}
+.zg-cl-link{display:inline-flex;align-items:baseline;gap:6px;color:inherit;text-decoration:none}
+.zg-cl-link.is-inert{cursor:default}
+.zg-cl-name{font-weight:700;color:#f1f5f9}
+.zg-cl-ticker{font-size:10.5px;color:#8aa4b8}
+.zg-cl-num{text-align:right!important}
+.zg-cl-score{font-weight:800;color:#f8fafc}
+.zg-cl-muted{color:#8aa4b8}
+.zg-cl-badge{display:inline-block;padding:2px 8px;border-radius:5px;font-size:10.5px;font-weight:800;white-space:nowrap}
+.zg-cl-badge-buy{background:#059669;color:#ecfdf5}
+.zg-cl-badge-overweight{background:#0891b2;color:#ecfeff}
+.zg-cl-badge-hold{background:#334155;color:#e2e8f0}
+.zg-cl-badge-underweight{background:#d97706;color:#fffbeb}
+.zg-cl-badge-sell{background:#dc2626;color:#fef2f2}
+.zg-cl-badge-pending{background:#1e293b;color:#94a3b8;border:1px solid #334155}
+.zg-cl-col-spark{width:84px;text-align:center}
+.zg-cl-spark{display:inline-block;vertical-align:middle}
+.zg-cl-col-nav{width:34px;text-align:center}
+.zg-cl-chevron{color:#8aa4b8;text-decoration:none;font-size:16px;font-weight:700}
+
+.zg-cl-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;padding-top:4px}
+.zg-cl-pager{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.zg-cl-pager button{padding:3px 9px;border-radius:5px;border:1px solid #1d3b51;background:#041522;color:#eaf5fa;cursor:pointer}
+.zg-cl-pager button:disabled{opacity:.4;cursor:default}
+.zg-cl-page-num{font-weight:700;color:#cbd5e1}
+
+@media(max-width:768px){
+ .zg-cl-hide-sm{display:none}
+ .zg-cl-search{min-width:120px;flex:1}
+ .zg-cl-table thead th,.zg-cl-table tbody td{padding:7px 5px;font-size:11px}
+ .zg-cl-col-spark{width:64px}
+ .zg-cl-spark{width:54px;height:18px}
+ .zg-cl-link{flex-direction:column;gap:1px}
+}
