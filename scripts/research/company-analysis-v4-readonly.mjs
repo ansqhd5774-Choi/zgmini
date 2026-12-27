@@ -24,7 +24,7 @@ const tags={
  gross_profit:['GrossProfit'],operating_income:['OperatingIncomeLoss'],net_income:['NetIncomeLoss'],
  pretax_income:['IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest'],
  income_tax:['IncomeTaxExpenseBenefit'],ocf:['NetCashProvidedByUsedInOperatingActivities'],
- capex:['PaymentsToAcquirePropertyPlantAndEquipment'],da:['DepreciationDepletionAndAmortization','DepreciationAndAmortization'],
+ capex:['PaymentsToAcquirePropertyPlantAndEquipment'],da:['DepreciationDepletionAndAmortization','DepreciationAndAmortization','DepreciationAmortizationAndAccretionNet','Depreciation'],
  interest_expense:['InterestExpense'],cash:['CashAndCashEquivalentsAtCarryingValue'],
  short_term_investments:['ShortTermInvestments'],total_debt:['DebtCurrentAndNoncurrent','DebtLongtermAndShorttermCombinedAmount','LongTermDebt'],debt_current:['DebtCurrent','LongTermDebtCurrent'],debt_noncurrent:['LongTermDebtNoncurrent'],
  current_assets:['AssetsCurrent'],current_liabilities:['LiabilitiesCurrent'],total_assets:['Assets'],
@@ -47,8 +47,9 @@ export function convertCompanyFacts(doc,submissions,cik,asOf){
    const frame_duration_days=flow?Math.round((Date.parse(r.end)-Date.parse(r.start))/86400000)+1:null;
    const key=JSON.stringify([metric_key,r.accn,period_start,r.end]);
    const value={cik,metric_key,unit:'USD',value_num:r.val,period_start,period_end:r.end,frame_duration_days,accession_number:r.accn,acceptance_at:a.acceptance_at,form_type:a.form_type};
-   if(selected.has(key)&&selected.get(key).value_num!==r.val)conflicts.add(key);
-   selected.set(key,value);
+   const existing=selected.get(key);
+   if(existing){if(existing._tag===tag&&existing.value_num!==r.val)conflicts.add(key);continue;}
+   selected.set(key,{...value,_tag:tag});
   }
  }
  // Point-in-time share count (unit: shares) for internal EV / target price calculation only.
@@ -66,7 +67,7 @@ export function convertCompanyFacts(doc,submissions,cik,asOf){
   }
  }
  for(const k of conflicts)selected.delete(k);
- const values=[...selected.values()];
+ const values=[...selected.values()].map(v=>{const copy={...v};delete copy._tag;return copy;});
  // Derive gross_profit = revenue - cost_of_revenue when gross_profit is absent for the same filing & period.
  const gpGroups=new Map();
  for(const f of values.filter(f=>['revenue','cost_of_revenue','gross_profit'].includes(f.metric_key))){

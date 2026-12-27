@@ -1,5 +1,6 @@
 import {env} from 'cloudflare:workers';
 import {readCompanyV4, readTargetPriceV4} from '../../../lib/company-analysis-v4/public-read.mjs';
+import {targetPriceBandV4} from '../../../lib/company-analysis-v4/target-price.mjs';
 
 // Read-only public allowlisted API for #2782 Company Analysis V4.
 // No external fetch(), no DB writes, no raw prices, no multiples, no weights, no metric codes.
@@ -71,6 +72,8 @@ export async function GET(request: Request) {
   }
 
   const s = v4.tabs.summary;
+  const readyTarget = target?.status === 'READY' ? target.target_price : null;
+  const band = readyTarget !== null ? targetPriceBandV4(readyTarget) : null;
   return Response.json(
     {
       status: v4.status,
@@ -91,7 +94,9 @@ export async function GET(request: Request) {
         V: s.axis_v,
         R: s.axis_r,
       },
-      target_price: target?.status === 'READY' ? target.target_price : null,
+      target_price: readyTarget,
+      target_price_low: band?.low ?? null,
+      target_price_high: band?.high ?? null,
       target_price_status: target?.status ?? 'MISSING',
       currency: 'USD',
     },
