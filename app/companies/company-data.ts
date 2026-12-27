@@ -9,5 +9,13 @@ export const companies: readonly CompanyEntry[] = [
 // Both public routes consume the same validated, already published directory.
 export async function loadCompanies(db: Parameters<typeof readCompanyPublicDirectory>[0]):Promise<readonly CompanyEntry[]> {
  const directory=await readCompanyPublicDirectory(db);
- return mergeCompanyPublicDirectory(companies,directory) as CompanyEntry[];
+ const entries=mergeCompanyPublicDirectory(companies,directory) as CompanyEntry[];
+ try {
+  const result=await db.prepare('SELECT cik,ticker,exchange,sector_code FROM company_universe_v4').all();
+  const sectors=new Map<string,string>();
+  for(const row of result.results??[]){
+   if(typeof row.sector_code==='string'&&/^[A-Za-z0-9_-]{1,32}$/.test(row.sector_code))sectors.set([row.cik,row.ticker,row.exchange].join('|'),row.sector_code);
+  }
+  return entries.map(e=>({...e,sectorCode:sectors.get([e.cik,e.ticker,e.exchange].join('|'))}));
+ }catch{return entries;}
 }
