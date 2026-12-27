@@ -218,6 +218,7 @@ function composeMarketSnapshot({inflation30Domain,liquidityHistory,collected,sto
       const employment=employmentR54Domain??employmentR54Partial("EMPLOYMENT_R54_PENDING",asOf);
       const rateSeries=collected?.rateR2?.series??{};
       const rate=compute(buildRateR3,{
+        sourceKinds:collected?.rateR2?.sourceKinds??{},
         effrRows:rateSeries.EFFR??[],
         policyLowerRows:rateSeries.DFEDTARL??[],
         policyUpperRows:rateSeries.DFEDTARU??[],
