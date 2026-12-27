@@ -1,6 +1,7 @@
 import {Rev7D1Store} from './korea-rev7-d1.mjs';
 import {calculateRev7,REV7_VERSION} from './korea-rev7-engine.mjs';
 import {KONEX_PROFILE_VERSION} from './korea-konex-profile.mjs';
+import {NATIONAL_VERSION} from './korea-national-market.mjs';
 
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 
@@ -64,14 +65,15 @@ export async function populateHistoricalSnapshots(env,context={}){
 
 /** Pure display projection. Caller must retain existing publication authorization. */
 export function buildMarketDisplayProjection(result){
- if(![REV7_VERSION,'kr-fg-kofia-r7-1.0.0'].includes(result?.methodologyVersion))throw Error('REV7_VERSION_MISMATCH');
+ if(![REV7_VERSION,'kr-fg-kofia-r7-1.0.0',NATIONAL_VERSION].includes(result?.methodologyVersion))throw Error('REV7_VERSION_MISMATCH');
  const markets={};
  const valid=x=>finite(x)&&x>=0&&x<=100;
  for(const market of ['KOSPI','KOSDAQ',...(result.markets?.KONEX?['KONEX']:[])]){
   const source=result.markets?.[market];
-  const history=(source?.history??[]).filter(p=>/^\d{8}$/.test(p.date)&&p.date<=result.observationDate).slice(-270).map(p=>({date:p.date,score:p.status==='READY'&&valid(p.composite)?p.composite:null}));
+  const cutoff=result.methodologyVersion===NATIONAL_VERSION?source?.observationDate:result.observationDate;
+  const history=(source?.history??[]).filter(p=>/^\d{8}$/.test(p.date)&&p.date<=cutoff).slice(-270).map(p=>({date:p.date,score:p.status==='READY'&&valid(p.composite)?p.composite:null}));
   const latest=history.at(-1);
-  const ready=source?.status==='READY'&&latest?.date===result.observationDate&&valid(latest.score)&&latest.score===source.score;
+  const ready=source?.status==='READY'&&latest?.date===cutoff&&valid(latest.score)&&latest.score===source.score;
   const konexEligible=market==='KONEX'&&ready&&source.methodologyVersion===KONEX_PROFILE_VERSION&&source.productionEligible===true&&source.minimumWeightCoverage===.5&&source.liquidityMethod==='TRADED_VALUE_TO_MARKET_CAP'&&history.filter(p=>valid(p.score)).length>=250;
   const displayReady=ready&&(market!=='KONEX'||konexEligible);
   markets[market]={market,status:displayReady?'READY':'UNAVAILABLE',score:displayReady?latest.score:null,observationDate:displayReady?latest.date:null,changePoints:displayReady&&finite(source.changePoints)?source.changePoints:null,history:market==='KONEX'&&!konexEligible?[]:history,methodologyVersion:source?.methodologyVersion??null,...(market==='KONEX'?{coverage:source.coverage,sourceAttribution:source.sourceAttribution}:{}),researchOnly:!konexEligible,productionEligible:konexEligible};

@@ -1,5 +1,6 @@
 import {calculateRev7Markets} from './korea-rev7-market-engine.mjs';
 import {calculateKonexProfile,FOUR_MARKET_PROFILE_VERSION} from './korea-konex-profile.mjs';
+import {buildNationalMarket} from './korea-national-market.mjs';
 export function calculateFourMarketResults(storedHistory,warmup=[]){
  const recent=storedHistory.slice(-955);
  const extended=[...new Map([...warmup,...storedHistory].map(s=>[s.series.date,s])).values()].sort((a,b)=>a.series.date.localeCompare(b.series.date)).slice(-1030);
@@ -15,7 +16,7 @@ export function calculateFourMarketResults(storedHistory,warmup=[]){
   }
  }
  markets.KONEX=calculateKonexProfile(extended);
- return {...markets.KOSPI,markets,fourMarketProfile:FOUR_MARKET_PROFILE_VERSION};
+ return {...buildNationalMarket(markets,extended),markets,fourMarketProfile:'kr-four-markets-2535-r2'};
 }
 export function isAdditiveFourMarketUpgrade(prior,next){
  if(prior?.methodologyVersion!=='kr-fg-kofia-r7-1.0.0'||next?.fourMarketProfile!==FOUR_MARKET_PROFILE_VERSION||prior.fourMarketProfile===FOUR_MARKET_PROFILE_VERSION)return false;

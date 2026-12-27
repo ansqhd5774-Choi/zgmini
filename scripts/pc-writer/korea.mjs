@@ -2,7 +2,7 @@ import {buildFscProjection} from '../../worker/projection-builders/koreaFearGree
 import {buildMarketDisplayProjection} from '../../worker/korea-rev7-public-projection.mjs';
 import {calculateRev7Markets} from '../../worker/korea-rev7-market-engine.mjs';
 import {calculateFourMarketResults} from '../../worker/korea-four-market-calculation.mjs';
-import {hydrateKoreaFourMarketInputs} from './korea-four-market-inputs.mjs';
+import {hydrateKoreaFourMarketInputs,hydrateKoreaNationalCaps} from './korea-four-market-inputs.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {hash,save,read} from './d1.mjs';
@@ -32,8 +32,9 @@ export async function calculateKorea(client,db,directory){
  return result;
 }
 
-export async function calculateKoreaFsc(store,{fourMarketInputs=false,readInputs}={}){
+export async function calculateKoreaFsc(store,{fourMarketInputs=false,readInputs,readNationalCaps}={}){
  const inputMeta=fourMarketInputs?await hydrateKoreaFourMarketInputs(store,{readInputs}):null;
+ if(fourMarketInputs)await hydrateKoreaNationalCaps(store,{readCaps:readNationalCaps});
  const before=await store.getBackfillProgress();
  // Readiness is determined by the actual seven-factor calculation, not a blanket history count.
  if(before.successfulTradingDates<755)throw Error('KOREA_HISTORY_NOT_READY');
@@ -44,7 +45,7 @@ export async function calculateKoreaFsc(store,{fourMarketInputs=false,readInputs
    const konex=fourMarketInputs?await store.read('konex-raw',date):null;
    // Do not retain the duplicate top-level KOSPI raw rows while calculating
    // marketInputs; the persisted original snapshot is left unchanged.
-   snapshots.push({status:snapshot.status,series:snapshot.series,kofia:await store.getKofiaDate(date),marketInputs:{...snapshot.marketInputs,...(konex?{KONEX:konex}:{})}});
+   snapshots.push({status:snapshot.status,series:snapshot.series,kofia:await store.getKofiaDate(date),nationalCapitalization:fourMarketInputs?await store.read('national-cap',date):null,marketInputs:{...snapshot.marketInputs,...(konex?{KONEX:konex}:{})}});
   }
   if(snapshots.length>=(fourMarketInputs?1030:955))break;
  }
@@ -54,7 +55,7 @@ export async function calculateKoreaFsc(store,{fourMarketInputs=false,readInputs
  const result=fourMarketInputs?calculateFourMarketResults(ordered,warmup):{...markets.KOSPI,markets};
  result.marketDisplay=buildMarketDisplayProjection(result);
  result.publicProjection=buildFscProjection(result,new Date().toISOString());
- if(result.status!=='READY'||result.observationDate!==await store.getLatestCompleteDate()||!Number.isFinite(result.score))throw Error('KOREA_SCORE_NOT_READY');
+ if(result.status!=='READY'||result.observationDate!==await store.getLatestCompleteDate()||!Number.isFinite(result.score))throw Error(result.failureCode??'KOREA_SCORE_NOT_READY');
  const after=await store.getBackfillProgress();
  if(before.successfulTradingDates!==after.successfulTradingDates||before.latestProcessedDate!==after.latestProcessedDate||before.oldestProcessedDate!==after.oldestProcessedDate)throw Error('KOREA_SOURCE_CHANGED');
  return result;

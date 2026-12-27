@@ -1,5 +1,6 @@
 import {buildMarketDisplayProjection,buildHistoricalSnapshotRecords} from '../korea-rev7-public-projection.mjs';
 import {REV7_VERSION,REV7_INDEX_ID,REV7_FACTORS,REV7_DIRECTIONS} from '../korea-rev7-engine.mjs';
+import {NATIONAL_VERSION,NATIONAL_PROFILE,NATIONAL_MARKETS} from '../korea-national-market.mjs';
 
 export const PUBLIC_VERSION=`${REV7_VERSION}-public-3`;
 export const PUBLIC_CACHE_KEY=`${REV7_VERSION}:${PUBLIC_VERSION}`;
@@ -171,6 +172,7 @@ export function buildProjection(input){const privateKeys=new Set(['weights','wei
 
 /** Staged FSC payload for the existing stored-projection API; no publication side effects. */
 export function buildFscProjection(result,nowIso){
+ if(result.methodologyVersion===NATIONAL_VERSION)return buildNationalProjection(result,nowIso);
  const rawRows=buildHistoricalSnapshotRecords(result,nowIso).slice(-270).map(r=>({date:r.date,methodology_version:r.methodologyVersion,factors_json:r.factorsJson,composite_json:r.compositeJson,history_mode:r.historyMode,point_in_time_verified:r.pointInTimeVerified,calculated_at:r.calculatedAt}));
  // Actual calculated history, not the legacy backfill counter, controls this path.
  const payload=buildProjection({fscCalculated:true,rawRows,nowIso});
@@ -182,4 +184,22 @@ export function buildFscProjection(result,nowIso){
  const rename=(x)=>x.id==='junkBond'?{...x,...('name' in x?{name:'신용·레버리지 심리'}:{label:'신용·레버리지 심리'})}:x;
  const version={methodologyVersion:result.methodologyVersion,activeMethodologyVersion:result.methodologyVersion};
  return {...payload,...version,...flags,indicators:payload.indicators.map(rename),composite:{...payload.composite,...version,...flags,components:payload.composite.components.map(rename),sourceAttribution:attribution,processingNotice},sourceAttribution:{label:attribution,url:'https://www.data.go.kr/'},processingNotice,markets:Object.fromEntries(Object.entries(markets).map(([m,v])=>[m,m==='KONEX'?v:{...v,...flags}]))};
+}
+
+function buildNationalProjection(result,nowIso){
+ const markets=buildMarketDisplayProjection(result),rows=result.history.slice(-270),last=rows.at(-1);
+ const childReady=m=>markets[m]?.status==='READY'&&(m==='KONEX'?markets[m].productionEligible===true:markets[m].methodologyVersion==='kr-fg-kofia-r7-1.0.0');
+ const components=result.components??[];
+ const eligible=result.nationalProfile===NATIONAL_PROFILE&&result.status==='READY'&&valid(result.score)&&NATIONAL_MARKETS.every(m=>childReady(m)&&markets[m].observationDate===result.observationDate)&&last?.date===result.observationDate&&last.composite===result.score&&rows.filter(r=>r.status==='READY'&&valid(r.composite)).length>=250&&components.length===3&&NATIONAL_MARKETS.every(m=>components.some(c=>c.id===m&&c.score===markets[m].score&&finite(c.weight)&&c.weight>0&&c.weight<=1&&c.weightedContribution===c.score*c.weight))&&Math.abs(components.reduce((s,c)=>s+c.weight,0)-1)<1e-12&&Math.abs(components.reduce((s,c)=>s+c.weightedContribution,0)-result.score)<1e-10;
+ const flags={researchOnly:!eligible,productionEligible:eligible};
+ const history=rows.map(r=>{const score=r.status==='READY'&&valid(r.composite)?r.composite:null,displayScore=round1(score);return {date:r.date,score,displayScore,...stageForDisplayScore(displayScore)};});
+ const score=eligible?result.score:null,displayScore=round1(score),stage=stageForDisplayScore(displayScore);
+ const stale=eligible&&Date.parse(nowIso)-epoch(result.observationDate)>7*86400000;
+ const names={KOSPI:'코스피',KOSDAQ:'코스닥',KONEX:'코넥스'};
+ const indicators=NATIONAL_MARKETS.map(m=>({id:m,name:names[m],status:markets[m].status,score:markets[m].score,observationDate:markets[m].observationDate,previousObservationDate:null,changePoints:markets[m].changePoints,history:markets[m].history,historyMode:'RECONSTRUCTED_CURRENT_VINTAGE',pointInTimeVerified:false}));
+ const processingNotice='코스피·코스닥·코넥스 심리 점수를 전일 상장시가총액 비중으로 종합한 자체 지표입니다. 코넥스는 비교 가능 종목집합의 대체 7팩터 모델입니다. 과거 차트는 현재 방법론으로 재구성했습니다.';
+ return {profileId:'ZGMINI_KR_FG_NATIONAL_CAP_R1',methodologyVersion:NATIONAL_VERSION,activeMethodologyVersion:NATIONAL_VERSION,snapshotGeneratedAt:nowIso,...flags,indicators,
+  composite:{id:result.id,name:'ZGmini 한국 전체시장 공포·탐욕지수',beta:true,methodologyVersion:NATIONAL_VERSION,activeMethodologyVersion:NATIONAL_VERSION,status:eligible?(stale?'STALE':'READY'):'WARMUP',staleReason:stale?'OBSERVATION_DELAY':null,score,displayScore,...stage,scoreScale:{min:0,max:100},observationDate:eligible?result.observationDate:null,previousObservationDate:eligible?result.previousObservationDate:null,changePoints:eligible?result.changePoints:null,history:eligible?history:[],components:eligible?components.map(c=>({id:c.id,label:names[c.id],score:c.score})):[],historyMode:'RECONSTRUCTED_CURRENT_VINTAGE',pointInTimeVerified:false,...flags,sourcePublishedAt:null,sourceAttribution:'금융위원회 공공데이터 · 금융투자협회종합통계정보 · ZGmini 자체 가공',stagePolicy:STAGE_POLICY,fallbackApplied:false,fallbackReason:null,processingNotice},
+  sourceAttribution:{label:'금융위원회 공공데이터 · 금융투자협회종합통계정보',url:'https://www.data.go.kr/'},processingNotice,
+  markets:Object.fromEntries(Object.entries(markets).map(([m,v])=>[m,{...v,researchOnly:!childReady(m),productionEligible:childReady(m)}]))};
 }

@@ -15,7 +15,7 @@ function fixtureFetch(calls) {
     if(u.hostname==='ecos.bok.or.kr')throw Error('unexpected ECOS call');
     if(u.pathname.endsWith('/getGrantingOfCreditBalanceInfo'))return response(rows([{basDt:date,crdTrFingScrs:'100',crdTrFingKosdaq:'50'}]));
     if(u.pathname.endsWith('/getSecuritiesMarketTotalCapitalInfo'))return response(rows([{basDt:date,invrDpsgAmt:'200',ucolMnyVsOppsTrdRlImpt:'0'}]));
-    if(u.pathname.endsWith('/getStockMarketIndex_V3')) return response(rows([{basDt:date,idxNm:'코스피',clpr:'3000'}]));
+    if(u.pathname.endsWith('/getStockMarketIndex_V3')) return response(rows([{basDt:date,idxNm:'코스피',clpr:'3000',lstgMrktTotAmt:'700000000'},{basDt:date,idxNm:'코스닥',clpr:'800',lstgMrktTotAmt:'200000000'}]));
     if(u.pathname.endsWith('/getBondMarketIndex_V3')) return response(rows([
       {basDt:date,idxNm:'KTB 지수',totBnfIdxClpr:'15000'},
       {basDt:date,idxNm:'국고채프라임지수',totBnfIdxClpr:'200'},
@@ -43,6 +43,8 @@ test('exact FSC/KOFIA primary series and standard KOSPI200 option are selected',
   assert.equal(out.status,'SUCCESS');
   assert.equal(out.fscRequestCount,8);
   assert.equal(out.marketInputs.KOSDAQ.putCallRatio,.5);
+  assert.equal(out.marketInputs.KOSPI.listedMarketCap,700000000);
+  assert.equal(out.marketInputs.KOSDAQ.listedMarketCap,200000000);
   assert.equal(out.bokRequestCount,0);
   assert.equal(out.rows.length,501);
   assert.equal(out.series.kospiClose,3000);

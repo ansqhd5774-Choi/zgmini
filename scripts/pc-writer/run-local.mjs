@@ -277,7 +277,7 @@ try{
  }
  const latest=await koreaStore.getLatestCompleteDate();
  const prior=await koreaStore.getLatestSnapshot();
- if(latest>prior?.date||!prior||prior.result?.publicProjection?.productionEligible!==true||prior.result?.methodologyVersion!=='kr-fg-kofia-r7-1.0.0'||prior.result?.publicProjection?.markets?.KONEX?.productionEligible!==true){
+ if(latest>prior?.date||!prior||prior.result?.publicProjection?.productionEligible!==true||prior.result?.methodologyVersion!=='kr-fg-national-cap-r1.0.0'||prior.result?.publicProjection?.markets?.KONEX?.productionEligible!==true){
   if(!await koreaStore.acquireLease())throw Error('LOCAL_KOREA_LEASE_BUSY');
   try{const result=await calculateKoreaFsc(koreaStore,{fourMarketInputs:true});if(!await koreaStore.saveSnapshot(result))throw Error('KOREA_SNAPSHOT_NOT_STORED');const saved=await koreaStore.getLatestSnapshot();if(saved?.date!==result.observationDate||JSON.stringify(saved.result)!==JSON.stringify(result))throw Error('KOREA_SNAPSHOT_WRITE_VERIFY');report.korea={status:'LOCAL_STORED',date:result.observationDate};}
   finally{await koreaStore.releaseLease();}
@@ -291,7 +291,7 @@ try{
     const saved=await new Rev7FscStore(core).getLatestSnapshot();
     const payload=saved?.result?.publicProjection;
     // Only the existing approved release lane may publish; research payloads stay private.
-    if(payload?.methodologyVersion!=='kr-fg-kofia-r7-1.0.0'||payload?.productionEligible!==true||payload?.researchOnly!==false||payload?.composite?.status!=='READY'){
+    if(!['kr-fg-kofia-r7-1.0.0','kr-fg-national-cap-r1.0.0'].includes(payload?.methodologyVersion)||payload?.productionEligible!==true||payload?.researchOnly!==false||payload?.composite?.status!=='READY'){
      report.projections.push({id,status:'PREVIOUS_RELEASE_PRESERVED'});return;
     }
     const sourceStoredAt=Date.parse(payload.snapshotGeneratedAt);

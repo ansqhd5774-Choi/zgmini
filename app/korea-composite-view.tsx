@@ -11,6 +11,7 @@ import {MarketCardInsight} from './market-card-insight';
 import {MarketFearGreedChart,type MarketFearGreedChartPoint,type MarketFearGreedChartValidPoint} from './market-fear-greed-chart';
 import {fearGreedStateColor} from '../lib/fear-greed-state-color.mjs';
 import marketSelectorStyles from './fear-greed/usa/market-selector.module.css';
+import {HELP} from './help-copy';
 import {koreaRev7DisplayDayMs,koreaRev7VisibleHistoryDays,koreaRev7ChartScore} from '../lib/korea-rev7-display-day-r4.mjs';
 
 const KoreaCompositePlot=lazy(()=>import('../components/korea-composite-plot'));
@@ -130,6 +131,7 @@ function buildKoreaAxisTicks(points:ReturnType<typeof normalizeCompositeHistory>
 }
 
 function componentModelLabel(composite:Composite|null){
+ if(composite?.methodologyVersion==='kr-fg-national-cap-r1.0.0')return '한국 전체시장 투자심리';
  if(!composite)return '한국 Revision 7';
  return ['kr-fg-cnn-r7-1.0.0','kr-fg-kofia-r7-1.0.0'].includes(composite.methodologyVersion)
   ?'한국 시장 투자심리'
@@ -308,6 +310,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
 
  return <FearGreedCardShell
   className="korea-target-card"
+  helpCopy={c?.methodologyVersion==='kr-fg-national-cap-r1.0.0'?HELP.koreaNational:undefined}
   layoutVariant="shared"
   testId="kr-composite"
   marketState={loading?'loading':!c?'empty':valid?c.status.toLowerCase():'unavailable'}
@@ -317,7 +320,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
    flag:"/flags/kr.svg",
    eyebrow:"ZGMINI KOREA FEAR & GREED",
    title:"한국 시장",
-   description:"KOSPI · 시장 투자심리",
+   description:c?.methodologyVersion==='kr-fg-national-cap-r1.0.0'?"코스피·코스닥·코넥스 종합":"KOSPI 기반 · 시장 투자심리",
    dateLabel:"관측 기준일",
    date:cardDate(c?.observationDate),
    source,
