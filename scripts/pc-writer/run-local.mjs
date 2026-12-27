@@ -277,11 +277,13 @@ try{
  }
  const latest=await koreaStore.getLatestCompleteDate();
  const prior=await koreaStore.getLatestSnapshot();
- if(latest>prior?.date||!prior||prior.result?.publicProjection?.productionEligible!==true||prior.result?.methodologyVersion!=='kr-fg-kofia-r7-1.0.0'){
+ if(latest>prior?.date||!prior||prior.result?.publicProjection?.productionEligible!==true||prior.result?.methodologyVersion!=='kr-fg-kofia-r7-1.0.0'||prior.result?.publicProjection?.markets?.KONEX?.productionEligible!==true){
   if(!await koreaStore.acquireLease())throw Error('LOCAL_KOREA_LEASE_BUSY');
-  try{const result=await calculateKoreaFsc(koreaStore);if(!await koreaStore.saveSnapshot(result))throw Error('KOREA_SNAPSHOT_NOT_STORED');const saved=await koreaStore.getLatestSnapshot();if(saved?.date!==result.observationDate||JSON.stringify(saved.result)!==JSON.stringify(result))throw Error('KOREA_SNAPSHOT_WRITE_VERIFY');report.korea={status:'LOCAL_STORED',date:result.observationDate};}
+  try{const result=await calculateKoreaFsc(koreaStore,{fourMarketInputs:true});if(!await koreaStore.saveSnapshot(result))throw Error('KOREA_SNAPSHOT_NOT_STORED');const saved=await koreaStore.getLatestSnapshot();if(saved?.date!==result.observationDate||JSON.stringify(saved.result)!==JSON.stringify(result))throw Error('KOREA_SNAPSHOT_WRITE_VERIFY');report.korea={status:'LOCAL_STORED',date:result.observationDate};}
   finally{await koreaStore.releaseLease();}
  }else report.korea={status:'UNCHANGED',date:prior.date};
+ const current=(await koreaStore.getLatestSnapshot())?.result;
+ report.korea={...report.korea,fourMarketProfile:current?.fourMarketProfile??null,markets:Object.fromEntries(Object.entries(current?.publicProjection?.markets??{}).map(([m,v])=>[m,{status:v.status,observationDate:v.observationDate,validHistory:v.history.filter(p=>Number.isFinite(p.score)).length}]))};
  });
  for(const id of Object.keys(PUBLIC_PROJECTION_KEYS)){
   if(id==='koreaFearGreed'){

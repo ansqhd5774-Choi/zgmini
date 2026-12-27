@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "at": "2026-12-27T02:28:49.663Z",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "additiveUpgradeVerified": true,
+  "composite": {
+    "score": 53.57417816302318,
+    "history": 270
+  },
+  "markets": {
+    "KOSPI": {
+      "status": "READY",
+      "score": 53.57417816302318,
+      "observationDate": "20261223",
+      "history": 270,
+      "valid": 270,
+      "productionEligible": true
+    },
+    "KOSDAQ": {
+      "status": "READY",
+      "score": 53.37908758001746,
+      "observationDate": "20261223",
+      "history": 270,
+      "valid": 270,
+      "productionEligible": true
+    },
+    "KONEX": {
+      "status": "READY",
+      "score": 59.99240899268182,
+      "observationDate": "20261223",
+      "history": 270,
+      "valid": 270,
+      "productionEligible": true
+    }
+  }
+}

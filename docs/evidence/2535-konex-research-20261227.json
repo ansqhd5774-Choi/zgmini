@@ -1,0 +1,1446 @@
+{
+  "observedAt": "2026-12-27T02:03:33.756Z",
+  "executionPath": "scripts/pc-writer/fsc-2535-cli.mjs --konex-staged-research-readonly",
+  "status": "PASS",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "publicationAllowed": false,
+  "backfill": {
+    "manifestSha256": "95ae3b7d33e6d584ea18232aeb68fde80eccb06434f4f41fe90f93a120e295f3",
+    "tradingDates": 955,
+    "totalRows": 114651,
+    "uniqueSecurities": 164
+  },
+  "result": {
+    "status": "RESEARCH_COMPLETE_NOT_PRODUCTION_ACCEPTED",
+    "methodologyVersion": "kr-fg-konex-market-only-research-v1",
+    "tradingDates": 955,
+    "firstDate": "20230126",
+    "lastDate": "20261223",
+    "calibrationEnd": "20260304",
+    "holdoutDates": 200,
+    "models": [
+      {
+        "minimumWeightCoverage": 0.5,
+        "liquidityVariant": "TURNOVER",
+        "historyResets": 4742,
+        "readyDates": 201,
+        "holdoutReadyDates": 200,
+        "firstReadyDate": "20260304",
+        "lastReadyDate": "20261223",
+        "latestStatus": "READY",
+        "latestResearchScore": 59.99240899271006,
+        "invalidScores": 0,
+        "missingReturns": 0,
+        "weightCoverage": {
+          "min": 0.6878956638664654,
+          "p05": 0.9053779678180536,
+          "median": 0.9764643826936844
+        },
+        "factorCoverage": {
+          "momentum": 328,
+          "strength": 201,
+          "breadth": 414,
+          "downsidePressure": 448,
+          "volatility": 383,
+          "safeHaven": 432,
+          "liquidity": 452
+        },
+        "factorCorrelations": {
+          "momentum:strength": {
+            "n": 201,
+            "pearson": 0.29205733017583674,
+            "spearman": 0.12719272331355885
+          },
+          "momentum:breadth": {
+            "n": 201,
+            "pearson": -0.6111611192084351,
+            "spearman": -0.7681188118811881
+          },
+          "momentum:downsidePressure": {
+            "n": 201,
+            "pearson": 0.12138196271537853,
+            "spearman": 0.09667651839810847
+          },
+          "momentum:volatility": {
+            "n": 201,
+            "pearson": 0.05034436112737494,
+            "spearman": 0.06390424117038569
+          },
+          "momentum:safeHaven": {
+            "n": 201,
+            "pearson": 0.6399580154502137,
+            "spearman": 0.5619535983449091
+          },
+          "momentum:liquidity": {
+            "n": 201,
+            "pearson": 0.17775216118973272,
+            "spearman": 0.33554307669572925
+          },
+          "strength:breadth": {
+            "n": 201,
+            "pearson": -0.09992666998534311,
+            "spearman": -0.0057546514605745286
+          },
+          "strength:downsidePressure": {
+            "n": 201,
+            "pearson": 0.2825995860761842,
+            "spearman": 0.2657203661706736
+          },
+          "strength:volatility": {
+            "n": 201,
+            "pearson": 0.17935282590481733,
+            "spearman": 0.1835887509747594
+          },
+          "strength:safeHaven": {
+            "n": 201,
+            "pearson": 0.5523827305831328,
+            "spearman": 0.4984711902869848
+          },
+          "strength:liquidity": {
+            "n": 201,
+            "pearson": 0.07539140396379254,
+            "spearman": 0.06891099065397799
+          },
+          "breadth:downsidePressure": {
+            "n": 201,
+            "pearson": -0.15961850031605193,
+            "spearman": -0.09789862568346387
+          },
+          "breadth:volatility": {
+            "n": 201,
+            "pearson": 0.30071192178312495,
+            "spearman": 0.08842470814245604
+          },
+          "breadth:safeHaven": {
+            "n": 201,
+            "pearson": -0.23288760903306177,
+            "spearman": -0.22846904093394413
+          },
+          "breadth:liquidity": {
+            "n": 201,
+            "pearson": -0.19740143255481252,
+            "spearman": -0.330475838628639
+          },
+          "downsidePressure:volatility": {
+            "n": 201,
+            "pearson": -0.042021209723595715,
+            "spearman": -0.06286833160928033
+          },
+          "downsidePressure:safeHaven": {
+            "n": 201,
+            "pearson": 0.28397803464207055,
+            "spearman": 0.286952859465051
+          },
+          "downsidePressure:liquidity": {
+            "n": 201,
+            "pearson": 0.17840999431538165,
+            "spearman": 0.2037608984779075
+          },
+          "volatility:safeHaven": {
+            "n": 201,
+            "pearson": 0.3677666744740524,
+            "spearman": 0.3997147923747599
+          },
+          "volatility:liquidity": {
+            "n": 201,
+            "pearson": 0.08140571455170914,
+            "spearman": 0.138495640608837
+          },
+          "safeHaven:liquidity": {
+            "n": 201,
+            "pearson": 0.08144415709485947,
+            "spearman": 0.30127382887542487
+          }
+        },
+        "prefixChecks": 3,
+        "prefixPass": true
+      },
+      {
+        "minimumWeightCoverage": 0.5,
+        "liquidityVariant": "ZERO_VOLUME_SHARE",
+        "historyResets": 4742,
+        "readyDates": 201,
+        "holdoutReadyDates": 200,
+        "firstReadyDate": "20260304",
+        "lastReadyDate": "20261223",
+        "latestStatus": "READY",
+        "latestResearchScore": 59.590713328242884,
+        "invalidScores": 0,
+        "missingReturns": 0,
+        "weightCoverage": {
+          "min": 0.6878956638664654,
+          "p05": 0.9053779678180536,
+          "median": 0.9764643826936844
+        },
+        "factorCoverage": {
+          "momentum": 328,
+          "strength": 201,
+          "breadth": 414,
+          "downsidePressure": 448,
+          "volatility": 383,
+          "safeHaven": 432,
+          "liquidity": 452
+        },
+        "factorCorrelations": {
+          "momentum:strength": {
+            "n": 201,
+            "pearson": 0.29205733017583674,
+            "spearman": 0.12719272331355885
+          },
+          "momentum:breadth": {
+            "n": 201,
+            "pearson": -0.6111611192084351,
+            "spearman": -0.7681188118811881
+          },
+          "momentum:downsidePressure": {
+            "n": 201,
+            "pearson": 0.12138196271537853,
+            "spearman": 0.09667651839810847
+          },
+          "momentum:volatility": {
+            "n": 201,
+            "pearson": 0.05034436112737494,
+            "spearman": 0.06390424117038569
+          },
+          "momentum:safeHaven": {
+            "n": 201,
+            "pearson": 0.6399580154502137,
+            "spearman": 0.5619535983449091
+          },
+          "momentum:liquidity": {
+            "n": 201,
+            "pearson": 0.17949406670232207,
+            "spearman": 0.18125461799911335
+          },
+          "strength:breadth": {
+            "n": 201,
+            "pearson": -0.09992666998534311,
+            "spearman": -0.0057546514605745286
+          },
+          "strength:downsidePressure": {
+            "n": 201,
+            "pearson": 0.2825995860761842,
+            "spearman": 0.2657203661706736
+          },
+          "strength:volatility": {
+            "n": 201,
+            "pearson": 0.17935282590481733,
+            "spearman": 0.1835887509747594
+          },
+          "strength:safeHaven": {
+            "n": 201,
+            "pearson": 0.5523827305831328,
+            "spearman": 0.4984711902869848
+          },
+          "strength:liquidity": {
+            "n": 201,
+            "pearson": 0.0010044752771416437,
+            "spearman": -0.024709237909811534
+          },
+          "breadth:downsidePressure": {
+            "n": 201,
+            "pearson": -0.15961850031605193,
+            "spearman": -0.09789862568346387
+          },
+          "breadth:volatility": {
+            "n": 201,
+            "pearson": 0.30071192178312495,
+            "spearman": 0.08842470814245604
+          },
+          "breadth:safeHaven": {
+            "n": 201,
+            "pearson": -0.23288760903306177,
+            "spearman": -0.22846904093394413
+          },
+          "breadth:liquidity": {
+            "n": 201,
+            "pearson": -0.2073459009336307,
+            "spearman": -0.3174700753657455
+          },
+          "downsidePressure:volatility": {
+            "n": 201,
+            "pearson": -0.042021209723595715,
+            "spearman": -0.06286833160928033
+          },
+          "downsidePressure:safeHaven": {
+            "n": 201,
+            "pearson": 0.28397803464207055,
+            "spearman": 0.286952859465051
+          },
+          "downsidePressure:liquidity": {
+            "n": 201,
+            "pearson": 0.006227183373607337,
+            "spearman": 0.034770208364119995
+          },
+          "volatility:safeHaven": {
+            "n": 201,
+            "pearson": 0.3677666744740524,
+            "spearman": 0.3997147923747599
+          },
+          "volatility:liquidity": {
+            "n": 201,
+            "pearson": 0.039679149071655345,
+            "spearman": 0.08723215605142604
+          },
+          "safeHaven:liquidity": {
+            "n": 201,
+            "pearson": -0.008756201967380296,
+            "spearman": 0.01987291266440077
+          }
+        },
+        "prefixChecks": 3,
+        "prefixPass": true
+      },
+      {
+        "minimumWeightCoverage": 0.7,
+        "liquidityVariant": "TURNOVER",
+        "historyResets": 4742,
+        "readyDates": 148,
+        "holdoutReadyDates": 147,
+        "firstReadyDate": "20260304",
+        "lastReadyDate": "20261008",
+        "latestStatus": "WARMUP",
+        "latestResearchScore": null,
+        "invalidScores": 0,
+        "missingReturns": 1,
+        "weightCoverage": {
+          "min": 0.6878956638664654,
+          "p05": 0.9053779678180536,
+          "median": 0.9764643826936844
+        },
+        "factorCoverage": {
+          "momentum": 275,
+          "strength": 201,
+          "breadth": 414,
+          "downsidePressure": 448,
+          "volatility": 330,
+          "safeHaven": 412,
+          "liquidity": 452
+        },
+        "factorCorrelations": {
+          "momentum:strength": {
+            "n": 148,
+            "pearson": 0.2811615840089481,
+            "spearman": 0.0980799582408439
+          },
+          "momentum:breadth": {
+            "n": 148,
+            "pearson": -0.6474523533937678,
+            "spearman": -0.7397135527528624
+          },
+          "momentum:downsidePressure": {
+            "n": 148,
+            "pearson": 0.08639884707373847,
+            "spearman": 0.11615587646268374
+          },
+          "momentum:volatility": {
+            "n": 148,
+            "pearson": 0.01233708638026097,
+            "spearman": 0.1504606921673077
+          },
+          "momentum:safeHaven": {
+            "n": 148,
+            "pearson": 0.6375148185605027,
+            "spearman": 0.6157431229339188
+          },
+          "momentum:liquidity": {
+            "n": 148,
+            "pearson": 0.14901414412220448,
+            "spearman": 0.3821357311290197
+          },
+          "strength:breadth": {
+            "n": 148,
+            "pearson": -0.01306112546646614,
+            "spearman": 0.20182980252663835
+          },
+          "strength:downsidePressure": {
+            "n": 148,
+            "pearson": 0.23547999807852577,
+            "spearman": 0.257930761182961
+          },
+          "strength:volatility": {
+            "n": 148,
+            "pearson": 0.10458917365931354,
+            "spearman": 0.16190180971253995
+          },
+          "strength:safeHaven": {
+            "n": 148,
+            "pearson": 0.5883994051587256,
+            "spearman": 0.510137954735825
+          },
+          "strength:liquidity": {
+            "n": 148,
+            "pearson": -0.03303672257208667,
+            "spearman": -0.08010773375164217
+          },
+          "breadth:downsidePressure": {
+            "n": 148,
+            "pearson": -0.10864883446227008,
+            "spearman": -0.027933974242699076
+          },
+          "breadth:volatility": {
+            "n": 148,
+            "pearson": 0.5074258976621816,
+            "spearman": 0.13506850227847353
+          },
+          "breadth:safeHaven": {
+            "n": 148,
+            "pearson": -0.15685100738434313,
+            "spearman": -0.15703143219921745
+          },
+          "breadth:liquidity": {
+            "n": 148,
+            "pearson": -0.22541386782205142,
+            "spearman": -0.34518040845941134
+          },
+          "downsidePressure:volatility": {
+            "n": 148,
+            "pearson": -0.13023978454761687,
+            "spearman": -0.16087762875874093
+          },
+          "downsidePressure:safeHaven": {
+            "n": 148,
+            "pearson": 0.24850612272646536,
+            "spearman": 0.2701888301121283
+          },
+          "downsidePressure:liquidity": {
+            "n": 148,
+            "pearson": 0.11589618665672251,
+            "spearman": 0.09010983315873057
+          },
+          "volatility:safeHaven": {
+            "n": 148,
+            "pearson": 0.3274704659146353,
+            "spearman": 0.38118806383427667
+          },
+          "volatility:liquidity": {
+            "n": 148,
+            "pearson": -0.01590409089869971,
+            "spearman": -0.06307170065559327
+          },
+          "safeHaven:liquidity": {
+            "n": 148,
+            "pearson": 0.013432870596946539,
+            "spearman": 0.20576226137108208
+          }
+        },
+        "prefixChecks": 0,
+        "prefixPass": null
+      },
+      {
+        "minimumWeightCoverage": 0.7,
+        "liquidityVariant": "ZERO_VOLUME_SHARE",
+        "historyResets": 4742,
+        "readyDates": 148,
+        "holdoutReadyDates": 147,
+        "firstReadyDate": "20260304",
+        "lastReadyDate": "20261008",
+        "latestStatus": "WARMUP",
+        "latestResearchScore": null,
+        "invalidScores": 0,
+        "missingReturns": 1,
+        "weightCoverage": {
+          "min": 0.6878956638664654,
+          "p05": 0.9053779678180536,
+          "median": 0.9764643826936844
+        },
+        "factorCoverage": {
+          "momentum": 275,
+          "strength": 201,
+          "breadth": 414,
+          "downsidePressure": 448,
+          "volatility": 330,
+          "safeHaven": 412,
+          "liquidity": 452
+        },
+        "factorCorrelations": {
+          "momentum:strength": {
+            "n": 148,
+            "pearson": 0.2811615840089481,
+            "spearman": 0.0980799582408439
+          },
+          "momentum:breadth": {
+            "n": 148,
+            "pearson": -0.6474523533937678,
+            "spearman": -0.7397135527528624
+          },
+          "momentum:downsidePressure": {
+            "n": 148,
+            "pearson": 0.08639884707373847,
+            "spearman": 0.11615587646268374
+          },
+          "momentum:volatility": {
+            "n": 148,
+            "pearson": 0.01233708638026097,
+            "spearman": 0.1504606921673077
+          },
+          "momentum:safeHaven": {
+            "n": 148,
+            "pearson": 0.6375148185605027,
+            "spearman": 0.6157431229339188
+          },
+          "momentum:liquidity": {
+            "n": 148,
+            "pearson": 0.1464796083758144,
+            "spearman": 0.23703898392297243
+          },
+          "strength:breadth": {
+            "n": 148,
+            "pearson": -0.01306112546646614,
+            "spearman": 0.20182980252663835
+          },
+          "strength:downsidePressure": {
+            "n": 148,
+            "pearson": 0.23547999807852577,
+            "spearman": 0.257930761182961
+          },
+          "strength:volatility": {
+            "n": 148,
+            "pearson": 0.10458917365931354,
+            "spearman": 0.16190180971253995
+          },
+          "strength:safeHaven": {
+            "n": 148,
+            "pearson": 0.5883994051587256,
+            "spearman": 0.510137954735825
+          },
+          "strength:liquidity": {
+            "n": 148,
+            "pearson": -0.18927793460332437,
+            "spearman": -0.23404615797107822
+          },
+          "breadth:downsidePressure": {
+            "n": 148,
+            "pearson": -0.10864883446227008,
+            "spearman": -0.027933974242699076
+          },
+          "breadth:volatility": {
+            "n": 148,
+            "pearson": 0.5074258976621816,
+            "spearman": 0.13506850227847353
+          },
+          "breadth:safeHaven": {
+            "n": 148,
+            "pearson": -0.15685100738434313,
+            "spearman": -0.15703143219921745
+          },
+          "breadth:liquidity": {
+            "n": 148,
+            "pearson": -0.1871495167534661,
+            "spearman": -0.31108289497551245
+          },
+          "downsidePressure:volatility": {
+            "n": 148,
+            "pearson": -0.13023978454761687,
+            "spearman": -0.16087762875874093
+          },
+          "downsidePressure:safeHaven": {
+            "n": 148,
+            "pearson": 0.24850612272646536,
+            "spearman": 0.2701888301121283
+          },
+          "downsidePressure:liquidity": {
+            "n": 148,
+            "pearson": -0.17315895536778975,
+            "spearman": -0.16332083350300033
+          },
+          "volatility:safeHaven": {
+            "n": 148,
+            "pearson": 0.3274704659146353,
+            "spearman": 0.38118806383427667
+          },
+          "volatility:liquidity": {
+            "n": 148,
+            "pearson": -0.1442499406952539,
+            "spearman": -0.11275760077294114
+          },
+          "safeHaven:liquidity": {
+            "n": 148,
+            "pearson": -0.141932098645143,
+            "spearman": -0.13580516552712144
+          }
+        },
+        "prefixChecks": 0,
+        "prefixPass": null
+      },
+      {
+        "minimumWeightCoverage": 0.8,
+        "liquidityVariant": "TURNOVER",
+        "historyResets": 4742,
+        "readyDates": 0,
+        "holdoutReadyDates": 0,
+        "firstReadyDate": null,
+        "lastReadyDate": null,
+        "latestStatus": "WARMUP",
+        "latestResearchScore": null,
+        "invalidScores": 0,
+        "missingReturns": 13,
+        "weightCoverage": {
+          "min": 0.6878956638664654,
+          "p05": 0.9053779678180536,
+          "median": 0.9764643826936844
+        },
+        "factorCoverage": {
+          "momentum": 120,
+          "strength": 201,
+          "breadth": 414,
+          "downsidePressure": 448,
+          "volatility": 214,
+          "safeHaven": 352,
+          "liquidity": 452
+        },
+        "factorCorrelations": {
+          "momentum:strength": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:breadth": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:breadth": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "volatility:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "volatility:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "safeHaven:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          }
+        },
+        "prefixChecks": 0,
+        "prefixPass": null
+      },
+      {
+        "minimumWeightCoverage": 0.8,
+        "liquidityVariant": "ZERO_VOLUME_SHARE",
+        "historyResets": 4742,
+        "readyDates": 0,
+        "holdoutReadyDates": 0,
+        "firstReadyDate": null,
+        "lastReadyDate": null,
+        "latestStatus": "WARMUP",
+        "latestResearchScore": null,
+        "invalidScores": 0,
+        "missingReturns": 13,
+        "weightCoverage": {
+          "min": 0.6878956638664654,
+          "p05": 0.9053779678180536,
+          "median": 0.9764643826936844
+        },
+        "factorCoverage": {
+          "momentum": 120,
+          "strength": 201,
+          "breadth": 414,
+          "downsidePressure": 448,
+          "volatility": 214,
+          "safeHaven": 352,
+          "liquidity": 452
+        },
+        "factorCorrelations": {
+          "momentum:strength": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:breadth": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:breadth": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "volatility:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "volatility:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "safeHaven:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          }
+        },
+        "prefixChecks": 0,
+        "prefixPass": null
+      },
+      {
+        "minimumWeightCoverage": 0.9,
+        "liquidityVariant": "TURNOVER",
+        "historyResets": 4742,
+        "readyDates": 0,
+        "holdoutReadyDates": 0,
+        "firstReadyDate": null,
+        "lastReadyDate": null,
+        "latestStatus": "WARMUP",
+        "latestResearchScore": null,
+        "invalidScores": 0,
+        "missingReturns": 43,
+        "weightCoverage": {
+          "min": 0.6878956638664654,
+          "p05": 0.9053779678180536,
+          "median": 0.9764643826936844
+        },
+        "factorCoverage": {
+          "momentum": 0,
+          "strength": 201,
+          "breadth": 414,
+          "downsidePressure": 448,
+          "volatility": 0,
+          "safeHaven": 77,
+          "liquidity": 452
+        },
+        "factorCorrelations": {
+          "momentum:strength": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:breadth": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:breadth": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "volatility:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "volatility:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "safeHaven:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          }
+        },
+        "prefixChecks": 3,
+        "prefixPass": true
+      },
+      {
+        "minimumWeightCoverage": 0.9,
+        "liquidityVariant": "ZERO_VOLUME_SHARE",
+        "historyResets": 4742,
+        "readyDates": 0,
+        "holdoutReadyDates": 0,
+        "firstReadyDate": null,
+        "lastReadyDate": null,
+        "latestStatus": "WARMUP",
+        "latestResearchScore": null,
+        "invalidScores": 0,
+        "missingReturns": 43,
+        "weightCoverage": {
+          "min": 0.6878956638664654,
+          "p05": 0.9053779678180536,
+          "median": 0.9764643826936844
+        },
+        "factorCoverage": {
+          "momentum": 0,
+          "strength": 201,
+          "breadth": 414,
+          "downsidePressure": 448,
+          "volatility": 0,
+          "safeHaven": 77,
+          "liquidity": 452
+        },
+        "factorCorrelations": {
+          "momentum:strength": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:breadth": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:breadth": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "volatility:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "volatility:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "safeHaven:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          }
+        },
+        "prefixChecks": 3,
+        "prefixPass": true
+      },
+      {
+        "minimumWeightCoverage": 0.95,
+        "liquidityVariant": "TURNOVER",
+        "historyResets": 4742,
+        "readyDates": 0,
+        "holdoutReadyDates": 0,
+        "firstReadyDate": null,
+        "lastReadyDate": null,
+        "latestStatus": "WARMUP",
+        "latestResearchScore": null,
+        "invalidScores": 0,
+        "missingReturns": 128,
+        "weightCoverage": {
+          "min": 0.6878956638664654,
+          "p05": 0.9053779678180536,
+          "median": 0.9764643826936844
+        },
+        "factorCoverage": {
+          "momentum": 0,
+          "strength": 201,
+          "breadth": 414,
+          "downsidePressure": 448,
+          "volatility": 0,
+          "safeHaven": 0,
+          "liquidity": 452
+        },
+        "factorCorrelations": {
+          "momentum:strength": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:breadth": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:breadth": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "volatility:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "volatility:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "safeHaven:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          }
+        },
+        "prefixChecks": 0,
+        "prefixPass": null
+      },
+      {
+        "minimumWeightCoverage": 0.95,
+        "liquidityVariant": "ZERO_VOLUME_SHARE",
+        "historyResets": 4742,
+        "readyDates": 0,
+        "holdoutReadyDates": 0,
+        "firstReadyDate": null,
+        "lastReadyDate": null,
+        "latestStatus": "WARMUP",
+        "latestResearchScore": null,
+        "invalidScores": 0,
+        "missingReturns": 128,
+        "weightCoverage": {
+          "min": 0.6878956638664654,
+          "p05": 0.9053779678180536,
+          "median": 0.9764643826936844
+        },
+        "factorCoverage": {
+          "momentum": 0,
+          "strength": 201,
+          "breadth": 414,
+          "downsidePressure": 448,
+          "volatility": 0,
+          "safeHaven": 0,
+          "liquidity": 452
+        },
+        "factorCorrelations": {
+          "momentum:strength": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:breadth": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "momentum:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:breadth": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "strength:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:downsidePressure": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "breadth:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:volatility": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "downsidePressure:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "volatility:safeHaven": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "volatility:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          },
+          "safeHaven:liquidity": {
+            "n": 0,
+            "pearson": null,
+            "spearman": null
+          }
+        },
+        "prefixChecks": 0,
+        "prefixPass": null
+      }
+    ],
+    "liquiditySensitivity": {
+      "n": 201,
+      "pearson": 0.9628901734996214,
+      "spearman": 0.9591473326437121,
+      "meanAbsPointDifference": 2.960441460998709,
+      "maxAbsPointDifference": 12.971132013297087
+    },
+    "stressChecks": [
+      {
+        "liquidityVariant": "TURNOVER",
+        "definition": "CALIBRATION_BOTTOM_DECILE_TRAILING_20D_RETURN",
+        "calibrationObservations": 735,
+        "threshold20d": -0.028290312683229034,
+        "groups": {
+          "stress": {
+            "observations": 48,
+            "meanScore": 32.96340596091851,
+            "belowNeutral": 47
+          },
+          "other": {
+            "observations": 152,
+            "meanScore": 49.01419353904405,
+            "belowNeutral": 80
+          }
+        },
+        "interpretation": "CONCURRENT_SANITY_CHECK_NOT_PREDICTIVE_ACCURACY"
+      },
+      {
+        "liquidityVariant": "ZERO_VOLUME_SHARE",
+        "definition": "CALIBRATION_BOTTOM_DECILE_TRAILING_20D_RETURN",
+        "calibrationObservations": 735,
+        "threshold20d": -0.028290312683229034,
+        "groups": {
+          "stress": {
+            "observations": 48,
+            "meanScore": 35.23388480317675,
+            "belowNeutral": 47
+          },
+          "other": {
+            "observations": 152,
+            "meanScore": 49.771079595207226,
+            "belowNeutral": 74
+          }
+        },
+        "interpretation": "CONCURRENT_SANITY_CHECK_NOT_PREDICTIVE_ACCURACY"
+      }
+    ],
+    "pointInTimeVerified": false,
+    "productionEligible": false,
+    "publicationAllowed": false
+  },
+  "sourceEvidence": {
+    "kind": "READONLY_WORKTREE_EXECUTION",
+    "files": {
+      "worker/korea-rev7-konex-research.mjs": "8bb2054dc84b1c9a6e7b87eab1d0d6630862afc509378d8c67c61a851b621fb4",
+      "worker/korea-rev7-engine.mjs": "29ab6d020ba6711ad99fcd99e625cf2f24d69014ab30f08ecfacc129815352a0",
+      "scripts/pc-writer/fsc-2535-cli.mjs": "3ffd8aa1c7cbae2ec6eb0241b86e7801d6a2ae937374809292e595ab71b025da",
+      "scripts/pc-writer/konex-replay-readonly.mjs": "262f2fe3408e7f168fe87e0d2e02b43d43cc94ba0b97b633d0841c1183d041de",
+      "scripts/pc-writer/konex-backfill-input.mjs": "4e52bf7f3c38475b8111f7fe7bdd0ca86beb6e8fc5b1a230ccaa12a7d3721978"
+    }
+  }
+}
