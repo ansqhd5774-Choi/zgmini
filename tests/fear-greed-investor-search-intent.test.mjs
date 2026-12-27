@@ -14,7 +14,10 @@ test('USA and Korea investor intent metadata is page-specific and data-grounded'
  assert.ok(guide.includes('S&P500·나스닥'));
  assert.ok(guide.includes('VKOSPI200'));
  assert.ok(guide.includes('외국인·기관 순매수'));
- assert.ok(guide.includes('코스닥만을 대상으로 별도 계산한 공포탐욕지수가 아니며'));
+ assert.ok(guide.includes('한국 종합·코스피·코스닥·코넥스'));
+ assert.ok(guide.includes('기존 코스피 기반 Revision 7 모델을 유지'));
+ assert.ok(guide.includes('PCR·신용잔고 대신 하락 거래대금 압력·회전율'));
+ assert.ok(!guide.includes('코스닥만을 대상으로 별도 계산한 공포탐욕지수가 아니며'));
  assert.ok(guide.includes('point-in-time 빈티지는 검증되지 않았습니다'));
  assert.ok(guide.includes('/guides/fear-greed-buying/'));
  assert.ok(guide.includes('/credit-risk/'));

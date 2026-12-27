@@ -418,3 +418,26 @@
 - 원료 재수집/운영 SQLite/D1 쓰기 0. 실제 집계 증거와 정의·한계·다음 경로는 `docs/2535_KONEX_RESEARCH_VALIDATION_20261227.md`.
 - 기존 PR #2726의 전용 probe/회귀/계획 변경은 #2746 작업 브랜치로 병합 보존했다. 새 PR을 중복 생성하지 않는다.
 - KONEX는 연구 진행 중. 원래 KOSPI/KOSDAQ 완료 상태와 혼합한 근거 없는 전체 진행률은 갱신하지 않는다. 운영 모델 확정·추가 과거 관측·투영/UI·Native 적용은 미완료다.
+
+## 2026-12-27 — 네 지수 실제 운영 검증 완료
+
+이 절은 위의 연구 중·설치 전·85% 등 과거 체크포인트를 대체하는 최신 상태다.
+
+- 데이터 PR #2746 / Main `f87a5e487ce86e39d278f1f9f4dab94d971632a9`, UI #2781 / `1a38865860feebd1d2efb282e5fda0f2dd77791c`, 데스크톱 배치 #2804 / `334fd26d07838e477aed41dcae3504d70b91659e` 병합. 관련 로컬 317/317·타입 검사 및 각 정확 HEAD CI PASS.
+- Control scope #8787 → 읽기 전용 A #8789 `WRITER_APPROVED_PREIMAGE_READONLY` / 반환 COMPLETE → Effect #8790 → 독립 B #8792 `SUCCEEDED / WRITER_NATIVE_CORE_REGISTERED`의 기존 경로를 사용했다. 15개 파일 해시와 실제 A 실행 SHA를 연결했다. #8791은 작성자가 chatId 형식을 혼동해 접수 거부된 요청으로 종결했고 재실행하지 않았다.
+- 실제 Native `a7a0d7502aef8f01065223a2871e071457d490d0`, cycle `2daa86f6-8040-4a0c-adf5-dfd751daa7a0`, 완료 `2026-12-27T04:39:05.809Z`, Writer VERIFIED. 등록 영수증과 실제 실행 완료를 별도로 확인했다.
+- 공개 `/api/indicators/korea-funds`: 한국 종합·코스피·코스닥·코넥스 모두 READY/productionEligible, 유효 이력 각270(20251118–20261223). 점수 각각53.57417816302318 /53.57417816302318 /53.37908758001746 /59.99240899268182. 변경 전 두 시장의 READY 이력·팩터와 정확히 일치한다.
+- 실제 공개 상세390/1280의 코넥스 선택 및 1년 비교선, 대시보드390 선택 동작을 확인했다. #2804 자동배포 후1280에서 세 선택의 top=161로 동일 행임을 확인했다. 배포 관측 Version `9e8c97c0-6cc4-4969-8045-0115645338a4`; 별도 수동 배포는 하지 않았다.
+- 입력 수집·저장·계산·API의 세부 집계 증거는 [운영 검증 JSON](evidence/2535-four-market-production-20261227.json). 원자료·인증정보는 공개하지 않는다. 과거 point-in-time 및 예측 성능을 검증했다고 주장하지 않는다.
+- 한국 종합은 기존 KOSPI 기반 R7을 보존한 출력이다. 세 시장의 새 가중 평균을 만든 것이 아니다. 코넥스는 비교 가능 종목집합의 자체7팩터 모델이며 공식 KONEX 지수나 실제 PCR/신용잔고 값으로 표시하지 않는다.
+
+### 다음 작업자가 재사용할 실제 경로
+
+1. 먼저 #8074의 현재 Native 선택/완료 SHA와 본 이슈의 최신 완료 증거를 확인한다. 동일 입력·소스에 대한 원자료 재수집·재설치·전체 백테스트를 반복하지 않는다.
+2. 변경 시 해당 소스만 수정·기존 회귀/CI 후 PR→Main. 고정 scope는 control `approvals/writer-preimage/korea-four-markets-2535-20261227.json`이며 효과 명세는 같은 basename의 `approvals/writer-effects/`에 있다. 신규 변경 범위가 다르면 과거15파일 명세를 무조건 재사용하지 않는다.
+3. A는 `tools/pc-job-request.mjs --prepare/--submit`의 검증을 사용한다(`pc-job` 제목/동시 라벨, requestId `pc-…`, chatId `chat-…`). B는 `validateIndependentWriterIssueEnvelope()`를 먼저 통과시킨다(requestId와 chatId 모두 UUID). 두 규격을 혼동하지 않는다. 이미 소비된 request/effect를 재전송하지 않는다.
+4. 기존 Native ACTIVATE는 실행 중 회차의 pin을 보존하고 다음 선택을 갱신한다. Core 강제 종료·Legacy Korea 재활성화·예약 주기 변경·Controller 재설치는 선행조건이 아니다.
+5. 등록 성공만으로 끝내지 않는다. 실제 새 source/cycle→SQLite projection→공개 API의 네 지수·관측일·이력 수→390/1280 시장 선택 및1년 차트를 확인한다. Source Main SHA와 운영 overlay SHA는 다르다.
+6. 입력 manifest가 이미 COMPLETE이면 기존75일 warmup/955일 KONEX를 다시 내려받지 않는다. 이후 수집은 기존 T+1 Core 경로에서 새 날짜를 이어받고, 계산은 연속된 최근1030일을 사용한다.
+
+비차단 불일치: 기존 Writer의 `koreaPublication=FSC_PRIVATE_HISTORY_PUBLICATION_PENDING`은 Legacy 전용 placeholder다. 현재 FSC projection은 실제 API와 SQLite 대조 PASS로 확인했다. 이 문자열만으로 기능 실패·재수집·재설치 대상으로 판정하지 않는다.
