@@ -16,6 +16,8 @@ try{
    const response=await page.goto(base+'/companies/'+ticker+'/',{waitUntil:'domcontentloaded',timeout:45000});
    assert.equal(response?.status(),200,ticker);
    const panel=page.locator('.zg-v4').first();await panel.waitFor();
+   const intro=page.locator('#zg-about-intro-dialog');
+   if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
    for(let tab=0;tab<4;tab++){
     await panel.locator('nav button').nth(tab).click();
     await page.screenshot({path:output+'/'+ticker+'-'+width+'-'+tab+'.png',fullPage:true});
