@@ -353,7 +353,8 @@ const MONTHS=['january','february','march','april','may','june','july','august',
   if(!Number.isSafeInteger(now)||state?.communicationVersion!==1||!object(state.communicationSeen)||!object(state.active))
    throw Error('COMMUNICATION_STATE_UNAVAILABLE');
   const groups=new Map([...MONITORED_CALENDAR_SOURCES,...MONITORED_DIRECT_ENDPOINTS].map(id=>[id,[]]));
-  const hosts=new Map(),maps=new Map(),mappedHosts=new Set();let invalid=0,unmappedActive=0;
+  const hosts=new Map(),hostLatestAt=new Map(),maps=new Map(),mappedHosts=new Set();let invalid=0,unmappedActive=0;
+  const noteHostAt=(host,ts)=>{if(Number.isSafeInteger(ts)&&ts>0){const prev=hostLatestAt.get(host);if(prev===undefined||ts>prev)hostLatestAt.set(host,ts);}};
   const keys=new Set([...Object.keys(state.communicationSeen),...Object.keys(state.active)]);
    const historical=transportEvidence instanceof Map?transportEvidence:new Map();
    let historicalUsed=0;
@@ -373,6 +374,7 @@ const MONTHS=['january','february','march','april','may','june','july','august',
    if(!hosts.has(host))hosts.set(host,[]);
    hosts.get(host).push(outcome);
    const observed=good?v.at:Number.isSafeInteger(a?.lastSeen)&&a.lastSeen>0&&a.lastSeen<=now?a.lastSeen:null;
+   noteHostAt(host,observed);
    let group;
    if(observed!==null){
     const day=new Date(observed).toISOString().slice(0,10);
@@ -389,6 +391,7 @@ const MONTHS=['january','february','march','april','may','june','july','august',
    if(keys.has(key)||!object(v)||!Number.isSafeInteger(v.at)||v.at>now||now-v.at>WINDOW_MS||!['OK','FAILED'].includes(v.outcome))continue;
    const match=verdictKey.exec(key);if(!match||!PUBLIC_HOST(match[1])||isRetiredHost(match[1]))continue;
    const host=match[1];if(!hosts.has(host))hosts.set(host,[]);hosts.get(host).push(v.outcome);
+   noteHostAt(host,v.at);
    const day=new Date(v.at).toISOString().slice(0,10);
    if(!maps.has(day))maps.set(day,calendarMapping(v.at));
    const group=maps.get(day).get(key);if(group){groups.get(group).push(v.outcome);mappedHosts.add(host);}
@@ -403,8 +406,15 @@ const MONTHS=['january','february','march','april','may','june','july','august',
    :[];
   // Dynamic API enrollment: automatically count newly observed api.*/data.* hosts
   // (excluding retired hosts and SEC file/data host) beyond the legacy fixed list.
+  // Expire OK-only dynamic API hosts after WINDOW_MS (14d) so removed APIs do not
+  // linger as ghost OKs; FAILED hosts always stay visible until recovered or retired.
   const extraApiVerdicts=[...hosts.entries()]
-   .filter(([h])=>/^(?:api|data)\./i.test(h)&&!mappedHosts.has(h)&&!isRetiredHost(h)&&h!=='data.sec.gov')
+   .filter(([h,vals])=>{
+    if(!/^(?:api|data)\./i.test(h)||mappedHosts.has(h)||isRetiredHost(h)||h==='data.sec.gov')return false;
+    if(vals.includes('FAILED'))return true;
+    const latestAt=hostLatestAt.get(h);
+    return Number.isSafeInteger(latestAt)&&now-latestAt<=WINDOW_MS;
+   })
    .map(([,vals])=>groupVerdict(vals));
   const api=counts([...MONITORED_CALENDAR_SOURCES.map(id=>groupVerdict(groups.get(id))),...extraApiVerdicts]);
   const internal=counts([...groups.values()].map(groupVerdict));
