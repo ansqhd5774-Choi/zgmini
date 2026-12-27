@@ -27,7 +27,15 @@ test('KONEX staged readonly CLI rejects arbitrary paths and missing database wit
  try{
   const probe=()=>{throw Error('UNEXPECTED_PROVIDER_CALL');};
   await assert.rejects(runFscProbeOnly(base,['--konex-staged-replay-readonly','extra'],{probe}),/FSC_PROBE_SCOPE/);
+  await assert.rejects(runFscProbeOnly(base,['--konex-staged-research-readonly','extra'],{probe}),/FSC_PROBE_SCOPE/);
+  await assert.rejects(runFscProbeOnly(base,['--konex-staged-research-readonly'],{probe}),e=>!String(e).includes('UNEXPECTED_PROVIDER_CALL'));
   await assert.rejects(runFscProbeOnly(base,['--konex-staged-replay-readonly'],{probe}),e=>!String(e).includes('UNEXPECTED_PROVIDER_CALL'));
   assert.deepEqual(fs.readdirSync(base),[]);
  }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
+import {spawnSync} from 'node:child_process';
+test('actual research CLI returns a safe SQLite failure code instead of hiding the cause',()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'konex-cli-failure-'));
+ try{const r=spawnSync(process.execPath,['scripts/pc-writer/fsc-2535-cli.mjs','--konex-staged-research-readonly'],{encoding:'utf8',env:{...process.env,ZGMINI_PC_HOME:base}});const receipt=JSON.parse(r.stdout);assert.equal(r.status,1);assert.equal(receipt.code,'ERR_SQLITE_ERROR');assert.equal(receipt.firstFail,'FSC_ISOLATED_READONLY');assert.equal(receipt.publicationAllowed,false);assert.equal(r.stdout.includes(base),false);assert.deepEqual(fs.readdirSync(base),[]);}
+ finally{fs.rmSync(base,{recursive:true,force:true});}
 });

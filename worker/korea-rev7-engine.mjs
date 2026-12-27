@@ -35,7 +35,7 @@ const sma = (values,index,window) => {
   const slice=values.slice(index-window+1,index+1);
   return slice.every(finite) ? mean(slice) : null;
 };
-const observedScore = (values,index,direction) => {
+export const observedScore = (values,index,direction) => {
   if (!finite(values[index])) return null;
   const observations=[];
   for (let i=index;i>=0&&observations.length<REV7_SCORE_WINDOW;i--)

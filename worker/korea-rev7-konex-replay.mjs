@@ -1,4 +1,5 @@
 import {calculateRev7Konex} from './korea-rev7-market-engine.mjs';
+import {inspectKonexIndex} from './korea-rev7-konex-index.mjs';
 function ranks(xs){
  const order=xs.map((v,i)=>({v,i})).sort((a,b)=>a.v-b.v),out=[];
  for(let i=0;i<order.length;){let j=i+1;while(j<order.length&&order[j].v===order[i].v)j++;for(let k=i;k<j;k++)out[order[k].i]=(i+j+1)/2;i=j;}return out;
@@ -34,5 +35,13 @@ export async function replayStoredKonex(store){
  const correlations={};for(const id of ['momentum','strength','breadth','volatility','safeHaven','junkBond'])correlations[id]=candidateCorrelation(full.history.map((p,i)=>[candidate[i],p.factors[id].score]));
  let prefixChecks=0,prefixPass=true;
  for(const end of [125,251,504,755].filter(n=>n<data.length)){prefixChecks++;const p=calculateRev7Konex(data.slice(0,end),{kofia:true});if(JSON.stringify(p.history)!==JSON.stringify(full.history.slice(0,end)))prefixPass=false;}
- return {status:prefixPass?'RESEARCH_INCOMPLETE':'FAIL',firstDate,lastDate,tradingDates:data.length,missingDates,missingDateRate:data.length?missingDates/data.length:null,uniqueSecurities:ids.size,rows,missingFieldRates:Object.fromEntries(fields.map(f=>[f,rows?missing[f]/rows:null])),candidate:'DOWNSIDE_TRADED_VALUE_SHARE',correlations,prefixChecks,prefixPass,pointInTimeVerified:false,productionEligible:false};
+ const index=inspectKonexIndex(data),factorCoverage={};
+ for(const id of ['momentum','strength','breadth','putCall','volatility','safeHaven','junkBond'])factorCoverage[id]={scoredDates:full.history.filter(p=>Number.isFinite(p.factors[id].score)).length,latestScoreAvailable:Number.isFinite(full.history.at(-1)?.factors[id].score)};
+ const inputCoverage={putCallRatioDates:data.filter(s=>Number.isFinite(s.marketInputs?.KONEX?.putCallRatio)).length,creditBalanceDates:data.filter(s=>Number.isFinite(s.kofia?.crdTrFingKonex)).length};
+ const reasons=[];
+ if(index.firstFailure)reasons.push(index.firstFailure.code);
+ if(inputCoverage.putCallRatioDates===0)reasons.push('KONEX_PUT_CALL_INPUT_NOT_CONNECTED');
+ if(inputCoverage.creditBalanceDates===0)reasons.push('KONEX_CREDIT_INPUT_NOT_CONNECTED');
+ if(!prefixPass)reasons.push('KONEX_PREFIX_REPLAY_MISMATCH');
+ return {status:prefixPass?'RESEARCH_INCOMPLETE':'FAIL',acceptance:{status:'NOT_ACCEPTED',scope:'KONEX_PUBLICATION_ONLY',reasons},index:{validDates:index.validDates,unverifiedDates:index.unverifiedDates,firstFailure:index.firstFailure},inputCoverage,factorCoverage,firstDate,lastDate,tradingDates:data.length,missingDates,missingDateRate:data.length?missingDates/data.length:null,uniqueSecurities:ids.size,rows,missingFieldRates:Object.fromEntries(fields.map(f=>[f,rows?missing[f]/rows:null])),candidate:'DOWNSIDE_TRADED_VALUE_SHARE',correlations,prefixChecks,prefixPass,pointInTimeVerified:false,productionEligible:false};
 }

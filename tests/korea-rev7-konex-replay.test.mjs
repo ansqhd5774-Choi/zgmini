@@ -23,3 +23,12 @@ test('KONEX stored replay reports missing dates and fields and preserves prefixe
  const r=await replayStoredKonex({dates:async()=>[...data.keys()].reverse(),getDate:async d=>data.get(d),getKofiaDate:async()=>null});
  assert.equal(r.tradingDates,260);assert.equal(r.missingDates,1);assert.equal(r.missingDateRate,1/260);assert.equal(r.uniqueSecurities,1);assert.equal(r.rows,259);assert.equal(r.missingFieldRates.tradeValue,1/259);assert.equal(r.prefixChecks,2);assert.equal(r.prefixPass,true);assert.equal(r.productionEligible,false);assert.equal(r.pointInTimeVerified,false);assert.equal(r.status,'RESEARCH_INCOMPLETE');
 });
+
+test('index failure evidence identifies the first cause without returning security IDs',async()=>{
+ const make=(date,close,volume)=>({status:'SUCCESS',series:{date},marketInputs:{KONEX:{rows:[{date,securityId:'PRIVATE-IDENTIFIER',close,high:close+1,low:close-1,changeAmount:1,shareVolume:volume,tradeValue:10,marketCap:1000,listedShares:10}]}}});
+ const rows=new Map([['20260101',make('20260101',100,1)],['20260102',make('20260102',110,0)]]);
+ const r=await replayStoredKonex({dates:async()=>[...rows.keys()],getDate:async d=>rows.get(d),getKofiaDate:async()=>null});
+ assert.deepEqual(r.index.firstFailure,{date:'20260102',code:'KONEX_ZERO_VOLUME_PRICE_CHANGE'});
+ assert.equal(r.index.validDates,1);assert.equal(r.acceptance.scope,'KONEX_PUBLICATION_ONLY');
+ assert.ok(r.acceptance.reasons.includes('KONEX_PUT_CALL_INPUT_NOT_CONNECTED'));assert.equal(JSON.stringify(r).includes('PRIVATE-IDENTIFIER'),false);
+});

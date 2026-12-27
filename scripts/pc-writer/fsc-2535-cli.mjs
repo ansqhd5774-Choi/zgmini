@@ -2,6 +2,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 export async function runFscProbeOnly(base,args,{probe}={}){
+ if(args.length===1&&args[0]==='--konex-staged-research-readonly')return (await import('./konex-replay-readonly.mjs')).replayLocalKonex(base,'E:\\ZGmini\\data\\konex-2535-backfill',{replay:(await import('../../worker/korea-rev7-konex-research.mjs')).researchStoredKonex});
  if(args.length===1&&args[0]==='--konex-staged-replay-readonly')return (await import('./konex-replay-readonly.mjs')).replayLocalKonex(base,'E:\\ZGmini\\data\\konex-2535-backfill');
  if(args.length===1&&args[0]==='--konex-replay-readonly')return (await import('./konex-replay-readonly.mjs')).replayLocalKonex(base);
  if(![2,6].includes(args.length)||args[0]!=='--fsc-probe'||!/^\d{8}$/.test(args[1]))throw Error('FSC_PROBE_SCOPE');
@@ -28,5 +29,5 @@ export async function runFscProbeOnly(base,args,{probe}={}){
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{console.log(JSON.stringify(await runFscProbeOnly(process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer'),process.argv.slice(2))));}
- catch{console.log(JSON.stringify({status:'FAIL',code:'FSC_PROBE_FAILED',publicationAllowed:false}));process.exitCode=1;}
+ catch(error){const candidate=error?.code??String(error?.message??'').split(':')[0];const code=/^(?:KONEX_|FSC_|ERR_SQLITE_)[A-Z0-9_]+$/.test(candidate)?candidate:'FSC_PROBE_FAILED';console.log(JSON.stringify({status:'FAIL',code,firstFail:'FSC_ISOLATED_READONLY',publicationAllowed:false}));process.exitCode=1;}
 }

@@ -410,3 +410,11 @@
 - Staging directory: `E:\ZGmini\data\konex-2535-backfill`; daily YYYYMMDD.json files, date range 20230126–20261223 selected from SUCCESS raw SQLite dates. Existing rows validated for date, KONEX market, unique ISIN and eight mandatory integer fields. 114651 is the owner-observed count, not an estimate. Do not recollect or search for an automated backfill receipt.
 - Previous exact implementation HEAD b0155ea04c90c23c4383d05053be57be4fe3763f CI 5/5 PASS; local scheduled R3 run 51910236063 PASS. Existing #8705 private evidence and #8722/#8731 empty-storage replay evidence retained; neither is proof of staged-history replay.
 - NEXT: verify staged files and SHA256 manifest through approved read-only source; actual 955-date replay and PCR availability/acceptance, preserve fail-closed publication, reconcile #2726 unique changes, exact new HEAD CI, #2746 merge only after acceptance, regular Native Core B, #8074 and Cloudflare/API/UI verification. No operational mutation or publication authorized by this ledger entry. Official progress 85%.
+
+### 2026-12-27 — KONEX 실제 저장 자료 재생 및 전용 모델 개발
+- 사용자는 KONEX 전용 대체 산식을 실자료로 검증하며 계속 개발하도록 선택했다. 기존 KOSPI/KOSDAQ 변경 없음.
+- 955일/114651행/164종목, 필수 8필드 누락 0. 기존 strict index는 20230127 무거래 가격 변경에서 연결 중단; PCR 및 KONEX credit 입력은 현재 경로에 미연결.
+- 전용 7팩터 연구 모델과 커버리지/유동성 10개 조합을 구현·실측했다. 2개 후보 201점/후반 200관측 산출, prefix 재생 일치. 운영 적격·공개 게시로 승격하지 않았다.
+- 원료 재수집/운영 SQLite/D1 쓰기 0. 실제 집계 증거와 정의·한계·다음 경로는 `docs/2535_KONEX_RESEARCH_VALIDATION_20261227.md`.
+- 기존 PR #2726의 전용 probe/회귀/계획 변경은 #2746 작업 브랜치로 병합 보존했다. 새 PR을 중복 생성하지 않는다.
+- KONEX는 연구 진행 중. 원래 KOSPI/KOSDAQ 완료 상태와 혼합한 근거 없는 전체 진행률은 갱신하지 않는다. 운영 모델 확정·추가 과거 관측·투영/UI·Native 적용은 미완료다.
