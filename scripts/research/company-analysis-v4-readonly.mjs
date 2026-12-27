@@ -106,7 +106,8 @@ export function selectResearchSample(securities){
 }
 export function runCompanyV4Research(base,{asOf}={}){
  if(!Number.isFinite(stamp(asOf)))throw Error('V4_CUTOFF_INVALID');
- const {registry}=inspectRetainedCompanyRegistry({base});\n if(registry.asOf!==new Date(stamp(asOf)).toISOString().slice(0,10))throw Error('V4_REGISTRY_HISTORICAL_IDENTITY_UNVERIFIED');
+ const {registry}=inspectRetainedCompanyRegistry({base});
+ if(registry.asOf!==new Date(stamp(asOf)).toISOString().slice(0,10))throw Error('V4_REGISTRY_HISTORICAL_IDENTITY_UNVERIFIED');
  const selected=selectResearchSample(registry.securities);
  if(selected.length!==30)throw Error('V4_SAMPLE_INSUFFICIENT');
  const incoming=nodePath.join(base,'manual-input','e1-r5','incoming');
@@ -127,7 +128,8 @@ export function runCompanyV4Research(base,{asOf}={}){
 export function classifySic(sic,submissions={}){
  const code=String(sic??'');
  if(!/^\d{4}$/.test(code)||code==='0000')return {profile:'UNKNOWN',sector:null};
- const n=Number(code);\n const foreign=Array.isArray(submissions.filings?.recent?.form)&&submissions.filings.recent.form.some(f=>['20-F','40-F','20-F/A','40-F/A'].includes(f));
+ const n=Number(code);
+ const foreign=Array.isArray(submissions.filings?.recent?.form)&&submissions.filings.recent.form.some(f=>['20-F','40-F','20-F/A','40-F/A'].includes(f));
  return {profile:(foreign||(n>=6000&&n<=6799))?'EXCLUDED':'GENERAL',sector:code.slice(0,2)};
 }
 // Only independently verified, same-date, same-security share/price basis evidence.
