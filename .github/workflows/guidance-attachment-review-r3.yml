@@ -1,0 +1,39 @@
+name: Guidance Attachment Review R3
+on:
+  push:
+    branches: [feat/e1-r5-guidance-completeness-20261227]
+    paths:
+      - 'tools/guidance-attachment-review/**'
+      - '.github/workflows/guidance-attachment-review-r3.yml'
+permissions:
+  contents: read
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/guidance-attachment-review
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Resolve isolated lockfile
+        run: |
+          if [ ! -f package-lock.json ]; then npm install --package-lock-only --ignore-scripts --no-audit; fi
+          sha256sum package-lock.json
+      - name: Audit dependencies
+        run: npm audit --audit-level=low --json > audit.json
+      - name: Frozen installation
+        run: npm ci --ignore-scripts --no-audit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: guidance-dependency-evidence
+          path: |
+            tools/guidance-attachment-review/package-lock.json
+            tools/guidance-attachment-review/audit.json
+          if-no-files-found: error
