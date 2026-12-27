@@ -45,3 +45,16 @@ test('debt components require identical accession and period',()=>{
  gaap.DebtCurrentAndNoncurrent={units:{USD:[{...row,val:400}]}};
  assert.equal(debt()[0].value_num,400);
 });
+
+test('sector sample is deterministic, balanced and excludes ambiguous issuers',()=>{
+ const securities=Array.from({length:60},(_,i)=>({cik:String(i+1).padStart(10,'0'),ticker:'T'+i,sector:['20','35','73'][i%3]}));
+ const ambiguous={cik:'0000000099',ticker:'X',sector:'20'};
+ securities.push(ambiguous,{...ambiguous,ticker:'Y'},{cik:'0000000098',ticker:'Z',sector:null});
+ const pick=items=>selectResearchSample(items,s=>s.sector);
+ const sample=pick(securities);
+ assert.equal(sample.length,30);
+ assert.equal(new Set(sample.map(s=>s.cik)).size,30);
+ for(const sector of ['20','35','73'])assert.equal(sample.filter(s=>s.sector===sector).length,10);
+ assert.deepEqual(sample,pick([...securities].reverse()));
+ assert.ok(sample.every(s=>s.cik!==ambiguous.cik&&s.sector));
+});
