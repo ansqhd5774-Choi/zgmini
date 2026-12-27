@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {convertCompanyFacts} from '../scripts/research/company-analysis-v4-readonly.mjs';
 import {calculateTargetPriceV4} from '../lib/company-analysis-v4/target-price.mjs';
 import {serializeCompanyV4, serializeTargetPriceV4} from '../lib/company-analysis-v4/public-read.mjs';
+import {attachInternalValuation, computePeerAxes, buildPublicD1Sql, extractFinancialPeriods} from '../scripts/research/ionq-v4-golden-case.mjs';
 
 const IONQ_CIK = '0001824920';
 const AS_OF = '2026-12-27T00:00:00Z';
@@ -155,4 +156,65 @@ test('serializeCompanyV4 + serializeTargetPriceV4 enforce strict public allowlis
     DAY,
   );
   assert.deepEqual(tgt, { target_price: 29.5, currency: 'USD', as_of_date: DAY, status: 'READY' });
+});
+
+test('attachInternalValuation, computePeerAxes, extractFinancialPeriods, and buildPublicD1Sql emit complete allowlisted SQL', () => {
+  const mkt = attachInternalValuation(
+    { shares_diluted: 100, total_debt: 50, cash: 20, short_term_investments: 10 },
+    { volatility: 0.4, mdd: 0.2, return_6m: 0.1, return_1m: 0.05 },
+    10,
+  );
+  assert.equal(mkt.market_cap, 1000);
+  assert.equal(mkt.ev, 1020);
+
+  const peerAxes = computePeerAxes([
+    { axes: { G: 40, P: 50, C: 60, Q: 30, S: 70, V: 20, R: 80 } },
+    { axes: { G: 60, P: 70, C: null, Q: 50, S: 50, V: 40, R: 60 } },
+  ]);
+  assert.deepEqual(peerAxes, {
+    axis_g: 50, axis_p: 60, axis_c: 60, axis_q: 40, axis_s: 60, axis_v: 30, axis_r: 70,
+  });
+
+  const accn = '0001193125-26-449829';
+  const submissions = {
+    cik: 1824920,
+    filings: { recent: { accessionNumber: [accn], acceptanceDateTime: ['2026-11-05T21:00:00Z'], form: ['10-Q'], filingDate: ['2026-11-05'] } },
+  };
+  const cf = {
+    cik: 1824920,
+    facts: {
+      'us-gaap': {
+        Revenues: { units: { USD: [{ accn, form: '10-Q', filed: '2026-11-05', start: '2026-07-01', end: '2026-09-30', val: 1000 }] } },
+        OperatingIncomeLoss: { units: { USD: [{ accn, form: '10-Q', filed: '2026-11-05', start: '2026-07-01', end: '2026-09-30', val: -200 }] } },
+      },
+    },
+  };
+  const periods = extractFinancialPeriods(cf, submissions, IONQ_CIK, DAY);
+  assert.equal(periods.length, 1);
+  assert.equal(periods[0].period_kind, 'Q');
+
+  const snapshot = {
+    as_of_date: DAY, cik: IONQ_CIK, engine_version: 'v4.0.0', status: 'PARTIAL', coverage_level: 'MEDIUM',
+    peer_group_label: '전체 일반기업 비교', peer_fallback: 1, final_score: 55, raw_rank_pct: 61,
+    survival_grade: 'Caution', axis_g: 99, axis_p: 8, axis_c: null, axis_q: 1, axis_s: 99, axis_v: 42, axis_r: 2,
+    red_flag_summaries_json: '[]', sec_public_facts_json: JSON.stringify({ revenue: 1000 }),
+  };
+  const sql = buildPublicD1Sql({
+    cik: IONQ_CIK, ticker: 'IONQ', nameKo: '아이온큐', sic: '7370', sector: '기술', exchange: 'NYSE',
+    snapshot, peerAxes,
+    target: { cik: IONQ_CIK, as_of_date: DAY, engine_version: 'v4.0.0', currency: 'USD', status: 'READY', target_price: 5.77 },
+    quarterSnapshots: [{ ...snapshot, as_of_date: '2026-09-30', final_score: 50 }],
+    financialPeriods: periods,
+    form4: { as_of_date: DAY, status: 'READY', buy_count: 1, sell_count: 2, buy_shares: 100, sell_shares: 200 },
+    updatedAtIso: AS_OF,
+  });
+
+  // Ensure peerAxes row uses real averages (50,60,60,40,60,30,70), NOT IONQ's own (99,8,NULL,1,99,42,2).
+  assert.match(sql, /INSERT OR REPLACE INTO company_peer_axes_v4[^;]+VALUES \('0001824920','2026-12-27','v4\.0\.0',50,60,60,40,60,30,70\);/);
+  assert.match(sql, /INSERT OR REPLACE INTO company_financial_periods_v4/);
+  assert.match(sql, /INSERT OR REPLACE INTO company_form4_v4/);
+  assert.match(sql, /'2026-09-30'/);
+  for (const forbidden of ['market_cap', 'ev_to_sales', 'ev_to_ebitda', 'upside', 'base_score', 'effective_weight', 'survival_cap', 'raw_value']) {
+    assert.equal(sql.includes(forbidden), false, `forbidden leak: ${forbidden}`);
+  }
 });
