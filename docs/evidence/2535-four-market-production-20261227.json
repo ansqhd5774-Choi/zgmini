@@ -1,0 +1,77 @@
+{
+  "schema": "ZGMINI_KOREA_FOUR_MARKET_OPERATIONAL_EVIDENCE_V1",
+  "observedAt": "2026-12-27T06:54:59.856Z",
+  "status": "PASS",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "publicApi": "https://zgmini.kr/api/indicators/korea-funds",
+  "publicPayloadSha256": "a0a378b9c809ba58264f9b9f8e62453df0f291196aee8aa1ac4d6198b5f434f7",
+  "nativeRequestIssue": 8792,
+  "nativeRequestId": "fee6c93a-4dba-4a20-ada9-eb27e751d8a4",
+  "nativeSource": "a7a0d7502aef8f01065223a2871e071457d490d0",
+  "coreCycleId": "2daa86f6-8040-4a0c-adf5-dfd751daa7a0",
+  "writerStatus": "VERIFIED",
+  "completedAt": "2026-12-27T04:39:05.809Z",
+  "markets": {
+    "KOREA": {
+      "status": "READY",
+      "score": 53.57417816302318,
+      "observationDate": "20261223",
+      "validHistory": 270,
+      "firstDate": "20251118",
+      "lastDate": "20261223",
+      "methodologyVersion": "kr-fg-kofia-r7-1.0.0"
+    },
+    "KOSPI": {
+      "status": "READY",
+      "score": 53.57417816302318,
+      "observationDate": "20261223",
+      "validHistory": 270,
+      "firstDate": "20251118",
+      "lastDate": "20261223",
+      "methodologyVersion": "kr-fg-kofia-r7-1.0.0"
+    },
+    "KOSDAQ": {
+      "status": "READY",
+      "score": 53.37908758001746,
+      "observationDate": "20261223",
+      "validHistory": 270,
+      "firstDate": "20251118",
+      "lastDate": "20261223",
+      "methodologyVersion": "kr-fg-kofia-r7-1.0.0"
+    },
+    "KONEX": {
+      "status": "READY",
+      "score": 59.99240899268182,
+      "observationDate": "20261223",
+      "validHistory": 270,
+      "firstDate": "20251118",
+      "lastDate": "20261223",
+      "methodologyVersion": "kr-fg-konex-tradable-r1.0.0"
+    }
+  },
+  "existingScoresAndReadyHistoryPreserved": true,
+  "inputHydrationStatus": "COMPLETE",
+  "ui": {
+    "mergeSha": "334fd26d07838e477aed41dcae3504d70b91659e",
+    "detail390and1280": "PASS",
+    "dashboard390": "PASS",
+    "dashboard1280": "PASS",
+    "konexComparisonPressed": true,
+    "oneYearComparisonPath": true,
+    "desktopSelectorTop": [
+      161,
+      161,
+      161
+    ]
+  },
+  "nonBlockingDiscrepancy": {
+    "field": "koreaPublication",
+    "reason": "FSC_PRIVATE_HISTORY_PUBLICATION_PENDING",
+    "actualPublicFourMarketReadback": "PASS",
+    "scope": "Legacy-specific placeholder; current FSC projection verified independently"
+  },
+  "inputsManifestSha256": "750f2aa5eb3af8960a69784f81d53d610a48467c5aa0a6322c93c8c96ea96070",
+  "cloudflareActiveVersion": "9e8c97c0-6cc4-4969-8045-0115645338a4",
+  "cloudflareDeploymentObservedAt": "2026-12-27T06:58:09.663206Z"
+}
