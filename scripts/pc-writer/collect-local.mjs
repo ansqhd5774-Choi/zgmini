@@ -240,6 +240,14 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null,m
     core8Fred=await collectCore8Fred({store:marketOperationalStore(core),quotaFetch:globalThis.fetch,fredApiKey:env.FRED_API_KEY});
    }catch{core8Fred={status:'FAILED_PRESERVE_EXISTING'};}
   }
+  let commoditiesV11={status:'SKIPPED_NON_MACRO'};
+  if(ranMacroComplete){
+   try{
+    const {marketOperationalStore}=await import('../../worker/market-operational-store.mjs');
+    const {collectAndStoreCommodities}=await import('./commodities-v11-storage.mjs');
+    commoditiesV11=await collectAndStoreCommodities({store:marketOperationalStore(core),base,quotaFetch:globalThis.fetch,fredApiKey:env.FRED_API_KEY});
+   }catch{commoditiesV11={status:'FAILED_PRESERVE_EXISTING'};}
+  }
   let core8Tic={status:'SKIPPED_NON_MACRO'};
   if(ranMacroComplete){
    try{
@@ -289,6 +297,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null,m
   for(const key of ['phase','reason','sourceStatus'])if(typeof result?.[key]==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(result[key]))report[key]=result[key];
   report.koreaRev7=koreaRev7;
   report.core8Fred=core8Fred;
+  report.commoditiesV11=commoditiesV11;
   report.core8Tic=core8Tic;
   report.core8Funding=core8Funding;
   report.core8SecUsd=core8SecUsd;

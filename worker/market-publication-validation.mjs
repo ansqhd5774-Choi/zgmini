@@ -1,3 +1,4 @@
+import {buildCompositeMarketScoreV2} from '../lib/market-score/composite-model-v2.mjs';
 import {DOMAIN_WEIGHTS,COMPOSITE_MODEL_VERSION} from '../lib/market-score/composite-model-r1.mjs';
 import {MARKETPARQUET_REMOVED_CODE} from '../lib/marketparquet-retirement.mjs';
 import {maskRetiredMarketPublicSnapshot} from './market-retired-public-snapshot-mask.mjs';
@@ -102,6 +103,17 @@ export function assertCompleteMarket(body){
    x?.id===spec.id&&x.status==='READY'&&score(x.score)).length===1);
  const consumption=body.domains.find(x=>x?.id==='consumption');
  if(consumption?.methodologyVersion==='CONSUMPTION_R65'&&consumption.status==='READY'&&verifiedEconomicConsumptionScore(consumption,body.asOfDate)!==consumption.score)marketValidationFailure('MARKET_REQUIRED_SCORE_MISSING','CONSUMPTION_R65_INVALID',body);
+ if(body.modelVersion==='CM-V2'){
+  const v=buildCompositeMarketScoreV2(body.domains,{updatedAt:body.updatedAt});
+  const same=(a,b)=>a===b||(score(a)&&score(b)&&Math.abs(a-b)<1e-9);
+  if(!DOMAIN_WEIGHTS.every(spec=>body.domains.filter(d=>d?.id===spec.id&&d.weight===spec.weight).length===1)||
+     !score(v.overall.score)||body.overall?.status!=='READY'||
+     !same(v.overall.score,body.overall.score)||!same(v.lead.score,body.lead?.score)||!same(v.lag.score,body.lag?.score)||
+     !Array.isArray(body.overall.trend)||!body.overall.trend.some(p=>score(p?.value))||
+     maskRetiredMarketPublicSnapshot(body)!==body)
+    marketValidationFailure('MARKET_REQUIRED_SCORE_MISSING','CM_V2_CONTRACT',body);
+  return;
+ }
  if(full){
   if(!Array.isArray(body.overall.trend)||
    !body.overall.trend.some(p=>score(p?.value??p?.score)))marketValidationFailure('MARKET_REQUIRED_TREND_MISSING','TREND',body);

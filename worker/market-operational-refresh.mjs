@@ -48,7 +48,7 @@ export async function calculateStoredMarketScore(env,store,now){
  if(!response.ok)throw Error('STORED_CALCULATION_FAILED');
  const body=await response.json();
  if(body.status!=='SUCCESS'||body.domains?.length!==12)throw Error('SCORE_CONTRACT_FAILED');
- if(body?.overall?.status==='READY'&&typeof store.readScoreHistory==='function'){
+ if(body?.overall?.status==='READY'&&body?.modelVersion!=='CM-V2'&&typeof store.readScoreHistory==='function'){
   const storedHistory=await store.readScoreHistory({sinceDate:oneYearHistoryStart(now),limit:370});
   body.overall.trend=mergeStoredCompositeTrend({
    legacyTrend:body.overall.trend,

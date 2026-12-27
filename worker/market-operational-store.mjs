@@ -89,7 +89,7 @@ export async function storedMarketResponse(request,{store,now=Date.now()}={}){
   await overlayPaidBreadth(maskRetiredMarketPublicSnapshot(snapshot.body),{readPaid:store.readPaidBreadth,now}),
   {storedAt:snapshot.storedAt,readHistory:store.readCreditScoreHistory});
  if(!publicBody)return Response.json({status:'UNAVAILABLE',reason:MARKETPARQUET_REMOVED_CODE,overall:{score:null,status:'UNAVAILABLE',trend:[]},domains:[]},{status:503,headers:{...headers,'cache-control':'no-store'}});
- if(Array.isArray(publicBody.overall?.trend)&&store.readReconstruction){
+ if(publicBody.modelVersion!=='CM-V2'&&Array.isArray(publicBody.overall?.trend)&&store.readReconstruction){
   try{const rows=await store.readReconstruction();if(rows.length)publicBody={...publicBody,overall:{...publicBody.overall,trend:mergeReconstruction(publicBody.overall.trend,rows)}};}catch{}
  }
  if(store.readRegimeReconstruction){try{const rows=await store.readRegimeReconstruction();if(rows.length)publicBody={...publicBody,marketRegime:mergeRegimeReconstruction(publicBody.marketRegime,rows)};headers['x-market-regime-reconstruction']=String(rows.length);}catch{headers['x-market-regime-reconstruction']='ERROR';}}

@@ -1,0 +1,2 @@
+# #2727: verified non-secret input-kind comparison; historical finding only.
+af8377aee36f030bb60fbf60a64388b579051f2e:worker/market-input-validation.mjs:generic-api-key:13

@@ -27,8 +27,8 @@ test('R54 public trend uses the weighted monthly score and exposes four stable i
  assert.ok(domain.indicators.every(x=>x.status==='READY'&&Number.isFinite(x.score)));
  assert.equal(domain.indicators[0].value,0.16);
  assert.equal(domain.indicators[0].unit,'%');
- assert.equal(body.overall.score,null);
- assert.equal(body.dataQuality.reweighted,false);
+ assert.ok(Number.isFinite(body.overall.score)&&body.overall.score>=0&&body.overall.score<=100);
+ assert.equal(body.dataQuality.reweighted,body.dataQuality.coverage.count<12);
 });
 test('SEC R54 exposes four bounded score-only monthly factor mini histories from real calculation rows',async()=>{
  const body=await response(rows),domain=body.domains.find(x=>x.id==='fundFlows');
@@ -54,7 +54,7 @@ test('SEC R54 exposes four bounded score-only monthly factor mini histories from
  }
  assert.equal(domain.score,model.score);
  assert.equal(domain.weight,8);
- assert.equal(body.dataQuality.reweighted,false);
+ assert.equal(body.dataQuality.reweighted,body.dataQuality.coverage.count<12);
 });
 
 test('SEC R54 monthly factor mini preserves legitimate zero, missing and calendar gaps without interpolation',()=>{

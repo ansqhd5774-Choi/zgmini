@@ -29,7 +29,7 @@ test("E1-R2 PARTIAL parser failure preserves upstream methodology through public
   assert.equal(out.status,"PARTIAL");
   assert.equal(out.score,null);
   assert.deepEqual(out.missingFactors,earnings.missing);
-  assert.equal(body.dataQuality.reweighted,false);
+  assert.equal(body.dataQuality.reweighted,body.dataQuality.coverage.count<12);
 });
 
 const readyEarnings = {
@@ -130,5 +130,5 @@ test("public /api/market-score consumes external.publicDomainScores.earnings and
   assert.equal(out.status,"READY");
   assert.equal(out.score,77);
   assert.equal(out.weight,13);
-  assert.equal(body.dataQuality.reweighted,false);
+  assert.equal(body.dataQuality.reweighted,body.dataQuality.coverage.count<12);
 });

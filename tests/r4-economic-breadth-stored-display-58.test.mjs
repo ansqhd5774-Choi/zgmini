@@ -269,5 +269,5 @@ test('B1-R5 calendar is opt-in only for breadth detail UI, preserving other econ
  const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
  assert.match(panel,/id==="breadth"&&breadthChartCurrent\?breadthCalendarDisplayWindow\(/);
  assert.match(panel,/consumptionWindow\?\?creditCalendarWindow\?\?breadthCalendarWindow\?\?readyCalendarWindow/);
- assert.match(panel,/retentionSegments=\{calendarWindow\?\.retentionSegments/);
+ assert.match(panel,/retentionSegments=\{(?:calendarWindow|activeCalendarWindow)\?\.retentionSegments/);
 });
