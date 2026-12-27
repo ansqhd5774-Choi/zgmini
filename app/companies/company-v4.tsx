@@ -1,6 +1,8 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import type {serializeCompanyV4,serializeTargetPriceV4,readCompanyQuarterSeriesV4,serializeForm4V4} from '../../lib/company-analysis-v4/public-read.mjs';
+import type {serializeCompanyV4,serializeTargetPriceV4,readCompanyQuarterSeriesV4,serializeForm4V4,readFinancialPeriodsV4,readPeerAxesV4} from '../../lib/company-analysis-v4/public-read.mjs';
+export type V4Periods=Awaited<ReturnType<typeof readFinancialPeriodsV4>>;
+export type V4PeerAxes=Awaited<ReturnType<typeof readPeerAxesV4>>;
 export type V4Snapshot=ReturnType<typeof serializeCompanyV4>;
 export type V4Form4=ReturnType<typeof serializeForm4V4>;
 export type V4QuarterSeries=Awaited<ReturnType<typeof readCompanyQuarterSeriesV4>>;
@@ -17,19 +19,21 @@ function TradingView({symbol,chart=false}:{symbol:string;chart?:boolean}){
  return()=>{host.replaceChildren()};},[symbol,chart]);
  return <><div ref={ref} className={chart?'zg-v4-chart':'zg-v4-quote'}/><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView 제공</a></>;
 }
-function Radar({summary}:{summary:NonNullable<V4Snapshot>['tabs']['summary']}){
+function Radar({summary,peerAxes}:{summary:NonNullable<V4Snapshot>['tabs']['summary'];peerAxes:V4PeerAxes}){
  const keys=['axis_g','axis_p','axis_c','axis_q','axis_s','axis_v','axis_r'] as const;
  const values=keys.map(k=>summary[k]);
  const point=(i:number,v:number)=>{const a=i*2*Math.PI/7-Math.PI/2;return [140+82*v/100*Math.cos(a),125+82*v/100*Math.sin(a)]};
  const polygon=(vs:number[])=>vs.map((v,i)=>point(i,v).join(',')).join(' ');
+ const peer=keys.map(k=>peerAxes?.[k]??null);
  const complete=values.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100);
  return <figure style={{margin:0}}><svg viewBox="0 0 280 250" role="img" aria-label="7축 분석 점수" style={{width:'100%',maxWidth:420}}>
  {[25,50,75,100].map(v=><polygon key={v} points={polygon(keys.map(()=>v))} fill="none" stroke="currentColor" opacity={0.2}/>)}
  {keys.map((k,i)=>{const [x,y]=point(i,100),[lx,ly]=point(i,125);return <g key={k}><line x1={140} y1={125} x2={x} y2={y} stroke="currentColor" opacity={0.25}/><text x={lx} y={ly} textAnchor="middle" dominantBaseline="middle" fontSize={10} fill="currentColor">{labels[k]}</text></g>})}
+ {peer.every(v=>typeof v==='number')&&<polygon points={polygon(peer as number[])} fill="none" stroke="#f59e0b" strokeDasharray="5 4" strokeWidth={2}/>}
  {complete&&<polygon points={polygon(values as number[])} fill="#38bdf8" fillOpacity={0.18} stroke="#38bdf8" strokeWidth={2}/>}
- </svg>{!complete&&<figcaption>일부 축 점수 미제공</figcaption>}</figure>;
+ </svg><figcaption>종목 · 업종 평균 {peerAxes?'':'미제공'}</figcaption>{!complete&&<figcaption>일부 축 점수 미제공</figcaption>}</figure>;
 }
-export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=null,quarterSeries=[],form4=null}:{name:string;ticker:string;exchange:string;snapshot:V4Snapshot;targetPrice?:V4TargetPrice;quarterSeries?:V4QuarterSeries;form4?:V4Form4}){
+export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=null,quarterSeries=[],form4=null,quarters=[],years=[],peerAxes=null,filings=[]}:{name:string;ticker:string;exchange:string;snapshot:V4Snapshot;targetPrice?:V4TargetPrice;quarterSeries?:V4QuarterSeries;form4?:V4Form4;quarters?:V4Periods;years?:V4Periods;peerAxes?:V4PeerAxes;filings?:readonly {accession:string;filed:string;form:string;url:string}[]}){
  const [tab,setTab]=useState<(typeof tabs)[number]>('summary');
  const symbol=(exchange==='NYSE AMERICAN'?'AMEX':exchange)+':'+ticker;
  const flags=snapshot?.tabs.financial.red_flag_summaries??[];
@@ -39,6 +43,6 @@ export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=nul
  <div className="zg-v4-prices"><section><h2>현재가</h2><TradingView symbol={symbol}/></section><section><h2>ZGMINI 목표가</h2><p>{targetPrice?.status==='READY'&&targetPrice.target_price!==null?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(targetPrice.target_price):'—'}</p><small>{targetPrice?.status==='READY'?targetPrice.as_of_date:'산출 자료 미제공'}</small></section></div>
  <section><h2>주가 차트</h2><TradingView symbol={symbol} chart/></section>
  <nav aria-label="분석 항목">{tabs.map((key,i)=><button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)}>{titles[i]}</button>)}</nav>
- <section><h2>{titles[tabs.indexOf(tab)]}</h2>{tab==='summary'&&snapshot&&<Radar summary={snapshot.tabs.summary}/>}{tab==='summary'&&<figure style={{margin:0}}><figcaption>종합 점수 8분기 추이</figcaption><svg viewBox="0 0 320 130" role="img" aria-label="8분기 종합 점수" style={{width:'100%'}}>{[0,25,50,75,100].map(v=><line key={v} x1={20} x2={300} y1={110-v} y2={110-v} stroke="currentColor" opacity={0.15}/>)}{quarterSeries.map((q,i)=>{const prev=quarterSeries[i-1];const x=20+i*40;return <g key={q.quarter_end}>{q.final_score!==null&&prev&&prev.final_score!==null&&<line x1={x-40} x2={x} y1={110-prev.final_score} y2={110-q.final_score} stroke="#38bdf8" strokeWidth={2}/>}{q.final_score!==null&&<circle cx={x} cy={110-q.final_score} r={3} fill="#38bdf8"/>}<text x={x} y={125} fontSize={8} textAnchor="middle" fill="currentColor">{q.quarter_end.slice(2,7)}</text></g>})}</svg></figure>}{tab==='financial'&&<section><h3>Form 4 내부자 거래 집계 (최근 90일)</h3>{form4?.status==='READY'?<><small>기준일 {form4.as_of_date}</small><dl><dt>매수</dt><dd>{form4.buy_count}건 / {form4.buy_shares?.toLocaleString('en-US')}주</dd><dt>매도</dt><dd>{form4.sell_count}건 / {form4.sell_shares?.toLocaleString('en-US')}주</dd><dt>매수 비중</dt><dd>{form4.buy_pct===null?'—':form4.buy_pct.toFixed(1)+'%'}</dd><dt>매도 비중</dt><dd>{form4.buy_pct===null?'—':(100-form4.buy_pct).toFixed(1)+'%'}</dd></dl></>:<p>집계 자료 미제공</p>}</section>}<dl>{Object.entries(data).filter(([k])=>Object.hasOwn(labels,k)).map(([k,v])=><div key={k}><dt>{labels[k]}</dt><dd>{typeof v==='number'?v.toLocaleString('ko-KR',{maximumFractionDigits:2}):typeof v==='string'?v:'—'}</dd></div>)}</dl>{!snapshot&&<p>공개 분석 자료가 없습니다.</p>}</section>
+ <section><h2>{titles[tabs.indexOf(tab)]}</h2>{tab==='summary'&&snapshot&&<Radar summary={snapshot.tabs.summary} peerAxes={peerAxes}/>}{tab==='summary'&&<figure style={{margin:0}}><figcaption>종합 점수 8분기 추이</figcaption><svg viewBox="0 0 320 130" role="img" aria-label="8분기 종합 점수" style={{width:'100%'}}>{[0,25,50,75,100].map(v=><line key={v} x1={20} x2={300} y1={110-v} y2={110-v} stroke="currentColor" opacity={0.15}/>)}{quarterSeries.map((q,i)=>{const prev=quarterSeries[i-1];const x=20+i*40;return <g key={q.quarter_end}>{q.final_score!==null&&prev&&prev.final_score!==null&&<line x1={x-40} x2={x} y1={110-prev.final_score} y2={110-q.final_score} stroke="#38bdf8" strokeWidth={2}/>}{q.final_score!==null&&<circle cx={x} cy={110-q.final_score} r={3} fill="#38bdf8"/>}<text x={x} y={125} fontSize={8} textAnchor="middle" fill="currentColor">{q.quarter_end.slice(2,7)}</text></g>})}</svg></figure>}{tab==='financial'&&<section><h3>Form 4 내부자 거래 집계 (최근 90일)</h3>{form4?.status==='READY'?<><small>기준일 {form4.as_of_date}</small><dl><dt>매수</dt><dd>{form4.buy_count}건 / {form4.buy_shares?.toLocaleString('en-US')}주</dd><dt>매도</dt><dd>{form4.sell_count}건 / {form4.sell_shares?.toLocaleString('en-US')}주</dd><dt>매수 비중</dt><dd>{form4.buy_pct===null?'—':form4.buy_pct.toFixed(1)+'%'}</dd><dt>매도 비중</dt><dd>{form4.buy_pct===null?'—':(100-form4.buy_pct).toFixed(1)+'%'}</dd></dl></>:<p>집계 자료 미제공</p>}</section>}<dl>{Object.entries(data).filter(([k])=>Object.hasOwn(labels,k)).map(([k,v])=><div key={k}><dt>{labels[k]}</dt><dd>{typeof v==='number'?v.toLocaleString('ko-KR',{maximumFractionDigits:2}):typeof v==='string'?v:'—'}</dd></div>)}</dl>{!snapshot&&<p>공개 분석 자료가 없습니다.</p>}</section>
  </section>;
 }
