@@ -1,3 +1,4 @@
+import {readCompanyV4} from '../../../lib/company-analysis-v4/public-read.mjs';
 import type {Metadata} from 'next';
 import {filing as fallback} from './filing-snapshot';
 import {env} from 'cloudflare:workers';
@@ -24,5 +25,6 @@ export const dynamic='force-dynamic';
 export default async function IonqPage(){
  const identity=companyRouteIdentity({ticker:fallback.ticker,cik:fallback.cik,exchange:'NYSE'});
  const [stored,history,supplemental,submissionsData,rpo]=await Promise.all([readIonqPublic(env?.DB),readIonqHistory(env?.DB),readIonqSupplemental(env?.DB),readIonqSubmissions(env?.DB),readCompanyRpo(env?.DB,identity)]);
- return <CompanyDetail company={fallback} rpo={rpo} fallback={fallback} stored={stored as StoredFiling|null} history={history as unknown as HistoryData|null} supplemental={supplemental as unknown as SupplementalData|null} submissions={submissionsData?.filings??fallback.submissions}/>;
+ const v4=await readCompanyV4(env?.DB,fallback.cik,new Date().toISOString().slice(0,10));
+ return <CompanyDetail v4={v4} exchange={'NYSE'}} company={fallback} rpo={rpo} fallback={fallback} stored={stored as StoredFiling|null} history={history as unknown as HistoryData|null} supplemental={supplemental as unknown as SupplementalData|null} submissions={submissionsData?.filings??fallback.submissions}/>;
 }
