@@ -1,7 +1,7 @@
 import type {Metadata} from 'next';
 import {env} from 'cloudflare:workers';
 import SiteHeader from '@/components/site-header';
-import CompanyDirectory from './company-directory';
+import CompanyListView from './company-list-view';
 import {loadCompanies} from './company-data';
 import './companies.css';
 
@@ -14,8 +14,9 @@ export const metadata:Metadata={
 
 export const dynamic='force-dynamic';
 export default async function CompaniesPage(){
- const companies=await loadCompanies(env?.DB);
+ const db=(env as unknown as {DB_CORE?:D1Database;DB?:D1Database})?.DB_CORE??env?.DB;
+ const companies=await loadCompanies(db);
  return <><SiteHeader/><main className="zg-company-page"><section className="zg-company-frame">
-  <h1>기업</h1><CompanyDirectory entries={companies}/>
+  <CompanyListView entries={companies}/>
  </section></main></>;
 }
