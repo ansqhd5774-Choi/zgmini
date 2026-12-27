@@ -181,5 +181,5 @@ export function buildFscProjection(result,nowIso){
  const flags={researchOnly:!eligible,productionEligible:eligible};
  const rename=(x)=>x.id==='junkBond'?{...x,...('name' in x?{name:'신용·레버리지 심리'}:{label:'신용·레버리지 심리'})}:x;
  const version={methodologyVersion:result.methodologyVersion,activeMethodologyVersion:result.methodologyVersion};
- return {...payload,...version,...flags,indicators:payload.indicators.map(rename),composite:{...payload.composite,...version,...flags,components:payload.composite.components.map(rename),sourceAttribution:attribution,processingNotice},sourceAttribution:{label:attribution,url:'https://www.data.go.kr/'},processingNotice,markets:Object.fromEntries(Object.entries(markets).map(([m,v])=>[m,{...v,...flags}]))};
+ return {...payload,...version,...flags,indicators:payload.indicators.map(rename),composite:{...payload.composite,...version,...flags,components:payload.composite.components.map(rename),sourceAttribution:attribution,processingNotice},sourceAttribution:{label:attribution,url:'https://www.data.go.kr/'},processingNotice,markets:Object.fromEntries(Object.entries(markets).map(([m,v])=>[m,m==='KONEX'?v:{...v,...flags}]))};
 }

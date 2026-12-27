@@ -1,4 +1,5 @@
 export const FSC_HISTORY_KIND='korea-rev7-fsc-private-v1';
+import {isAdditiveFourMarketUpgrade} from './korea-four-market-calculation.mjs';
 export class Rev7FscStore {
  constructor(db,options={}){this.db=db;this.leaseMs=options.leaseMs??600000;this.active=false;this.now=options.now??Date.now;this.runId=null;}
  async acquireLease(id=crypto.randomUUID()){
@@ -60,7 +61,7 @@ export class Rev7FscStore {
   if(!prior){await this.write('derived',date,result);return true;}
   const version='kr-fg-kofia-r7-1.0.0',p=result.publicProjection;
   const valid=n=>Number.isFinite(n)&&n>=0&&n<=100;
-  if(prior.methodologyVersion!=='kr-fg-cnn-r7-1.0.0'||result.methodologyVersion!==version||
+  if((prior.methodologyVersion!=='kr-fg-cnn-r7-1.0.0'&&!isAdditiveFourMarketUpgrade(prior,result))||result.methodologyVersion!==version||
    result.status!=='READY'||!valid(result.score)||p?.methodologyVersion!==version||
    p.productionEligible!==true||p.researchOnly!==false||p.composite?.status!=='READY'||
    p.composite.observationDate!==date||p.composite.score!==result.score||

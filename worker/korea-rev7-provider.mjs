@@ -66,7 +66,7 @@ async function bokValue(item,date,key,fetchImpl,policy) {
   return required(values.get(date),'BOK_DAILY_VALUE_MISSING');
 }
 function exact(rows,key,value) { return rows.find(row=>String(row?.[key]??'').trim()===value) ?? null; }
-function stockRows(rows,date) {
+export function stockRows(rows,date) {
   const seen=new Set(),result=[];
   for(const row of rows) {
     if(String(row.basDt??'')!==date) throw Error('KOSPI_STOCK_DATE_MISMATCH');
