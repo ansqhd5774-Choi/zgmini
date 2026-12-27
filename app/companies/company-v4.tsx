@@ -15,6 +15,18 @@ function TradingView({symbol,chart=false}:{symbol:string;chart?:boolean}){
  return()=>{host.replaceChildren()};},[symbol,chart]);
  return <><div ref={ref} className={chart?'zg-v4-chart':'zg-v4-quote'}/><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView 제공</a></>;
 }
+function Radar({summary}:{summary:NonNullable<V4Snapshot>['tabs']['summary']}){
+ const keys=['axis_g','axis_p','axis_c','axis_q','axis_s','axis_v','axis_r'] as const;
+ const values=keys.map(k=>summary[k]);
+ const point=(i:number,v:number)=>{const a=i*2*Math.PI/7-Math.PI/2;return [140+82*v/100*Math.cos(a),125+82*v/100*Math.sin(a)]};
+ const polygon=(vs:number[])=>vs.map((v,i)=>point(i,v).join(',')).join(' ');
+ const complete=values.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100);
+ return <figure style={{margin:0}}><svg viewBox="0 0 280 250" role="img" aria-label="7축 분석 점수" style={{width:'100%',maxWidth:420}}>
+ {[25,50,75,100].map(v=><polygon key={v} points={polygon(keys.map(()=>v))} fill="none" stroke="currentColor" opacity={0.2}/>)}
+ {keys.map((k,i)=>{const [x,y]=point(i,100),[lx,ly]=point(i,125);return <g key={k}><line x1={140} y1={125} x2={x} y2={y} stroke="currentColor" opacity={0.25}/><text x={lx} y={ly} textAnchor="middle" dominantBaseline="middle" fontSize={10} fill="currentColor">{labels[k]}</text></g>})}
+ {complete&&<polygon points={polygon(values as number[])} fill="#38bdf8" fillOpacity={0.18} stroke="#38bdf8" strokeWidth={2}/>}
+ </svg>{!complete&&<figcaption>일부 축 점수 미제공</figcaption>}</figure>;
+}
 export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=null}:{name:string;ticker:string;exchange:string;snapshot:V4Snapshot;targetPrice?:V4TargetPrice}){
  const [tab,setTab]=useState<(typeof tabs)[number]>('summary');
  const symbol=(exchange==='NYSE AMERICAN'?'AMEX':exchange)+':'+ticker;
@@ -25,6 +37,6 @@ export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=nul
  <div className="zg-v4-prices"><section><h2>현재가</h2><TradingView symbol={symbol}/></section><section><h2>ZGMINI 목표가</h2><p>{targetPrice?.status==='READY'&&targetPrice.target_price!==null?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(targetPrice.target_price):'—'}</p><small>{targetPrice?.status==='READY'?targetPrice.as_of_date:'산출 자료 미제공'}</small></section></div>
  <section><h2>주가 차트</h2><TradingView symbol={symbol} chart/></section>
  <nav aria-label="분석 항목">{tabs.map((key,i)=><button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)}>{titles[i]}</button>)}</nav>
- <section><h2>{titles[tabs.indexOf(tab)]}</h2><dl>{Object.entries(data).filter(([k])=>Object.hasOwn(labels,k)).map(([k,v])=><div key={k}><dt>{labels[k]}</dt><dd>{typeof v==='number'?v.toLocaleString('ko-KR',{maximumFractionDigits:2}):typeof v==='string'?v:'—'}</dd></div>)}</dl>{!snapshot&&<p>공개 분석 자료가 없습니다.</p>}</section>
+ <section><h2>{titles[tabs.indexOf(tab)]}</h2>{tab==='summary'&&snapshot&&<Radar summary={snapshot.tabs.summary}/>}<dl>{Object.entries(data).filter(([k])=>Object.hasOwn(labels,k)).map(([k,v])=><div key={k}><dt>{labels[k]}</dt><dd>{typeof v==='number'?v.toLocaleString('ko-KR',{maximumFractionDigits:2}):typeof v==='string'?v:'—'}</dd></div>)}</dl>{!snapshot&&<p>공개 분석 자료가 없습니다.</p>}</section>
  </section>;
 }
