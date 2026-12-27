@@ -17,19 +17,21 @@ export function acceptanceIndex(document){
  for(const a of conflicts)out.delete(a);
  return out;
 }
-// Only explicit US GAAP USD mappings. No debt component summation or currency conversion.
+// Only explicit US GAAP USD mappings (plus standard share count tags). No currency conversion.
 const tags={
  revenue:['RevenueFromContractWithCustomerExcludingAssessedTax','Revenues','SalesRevenueNet'],
+ cost_of_revenue:['CostOfRevenue','CostOfGoodsAndServicesSold','CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization'],
  gross_profit:['GrossProfit'],operating_income:['OperatingIncomeLoss'],net_income:['NetIncomeLoss'],
  pretax_income:['IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest'],
  income_tax:['IncomeTaxExpenseBenefit'],ocf:['NetCashProvidedByUsedInOperatingActivities'],
- capex:['PaymentsToAcquirePropertyPlantAndEquipment'],da:['DepreciationDepletionAndAmortization'],
+ capex:['PaymentsToAcquirePropertyPlantAndEquipment'],da:['DepreciationDepletionAndAmortization','DepreciationAndAmortization'],
  interest_expense:['InterestExpense'],cash:['CashAndCashEquivalentsAtCarryingValue'],
- short_term_investments:['ShortTermInvestments'],total_debt:['DebtCurrentAndNoncurrent','DebtLongtermAndShorttermCombinedAmount'],debt_current:['DebtCurrent'],debt_noncurrent:['LongTermDebtNoncurrent'],
+ short_term_investments:['ShortTermInvestments'],total_debt:['DebtCurrentAndNoncurrent','DebtLongtermAndShorttermCombinedAmount','LongTermDebt'],debt_current:['DebtCurrent','LongTermDebtCurrent'],debt_noncurrent:['LongTermDebtNoncurrent'],
  current_assets:['AssetsCurrent'],current_liabilities:['LiabilitiesCurrent'],total_assets:['Assets'],
  stockholders_equity:['StockholdersEquity']
 };
-const flows=new Set(['revenue','gross_profit','operating_income','net_income','pretax_income','income_tax','ocf','capex','da','interest_expense']);
+const shareTags=['WeightedAverageNumberOfDilutedSharesOutstanding','CommonStockSharesOutstanding'];
+const flows=new Set(['revenue','cost_of_revenue','gross_profit','operating_income','net_income','pretax_income','income_tax','ocf','capex','da','interest_expense']);
 export function convertCompanyFacts(doc,submissions,cik,asOf){
  if(!/^\d{10}$/.test(cik)||String(doc?.cik).padStart(10,'0')!==cik||String(submissions?.cik).padStart(10,'0')!==cik||!Number.isFinite(stamp(asOf)))throw Error('V4_IDENTITY_OR_CUTOFF_INVALID');
  const index=acceptanceIndex(submissions), selected=new Map(), conflicts=new Set();
@@ -49,8 +51,35 @@ export function convertCompanyFacts(doc,submissions,cik,asOf){
    selected.set(key,value);
   }
  }
+ // Point-in-time share count (unit: shares) for internal EV / target price calculation only.
+ for(const tag of shareTags){
+  const rows=doc.facts?.['us-gaap']?.[tag]?.units?.shares;
+  if(!Array.isArray(rows))continue;
+  for(const r of rows){
+   const a=index.get(r.accn);
+   if(!a||a.form_type!==r.form||a.filed!==r.filed||stamp(a.acceptance_at)>stamp(asOf)||!day(r.end)||r.end>r.filed||!Number.isFinite(r.val)||r.val<=0)continue;
+   if(r.start!=null)continue;
+   const key=JSON.stringify(['shares_diluted',r.accn,null,r.end]);
+   if(!selected.has(key)){
+    selected.set(key,{cik,metric_key:'shares_diluted',unit:'shares',value_num:r.val,period_start:null,period_end:r.end,frame_duration_days:null,accession_number:r.accn,acceptance_at:a.acceptance_at,form_type:a.form_type});
+   }
+  }
+ }
  for(const k of conflicts)selected.delete(k);
  const values=[...selected.values()];
+ // Derive gross_profit = revenue - cost_of_revenue when gross_profit is absent for the same filing & period.
+ const gpGroups=new Map();
+ for(const f of values.filter(f=>['revenue','cost_of_revenue','gross_profit'].includes(f.metric_key))){
+  const key=JSON.stringify([f.accession_number,f.period_start,f.period_end]);
+  const g=gpGroups.get(key)??{};g[f.metric_key]=f;gpGroups.set(key,g);
+ }
+ for(const g of gpGroups.values()){
+  if(!g.gross_profit&&g.revenue&&g.cost_of_revenue&&Number.isFinite(g.revenue.value_num)&&Number.isFinite(g.cost_of_revenue.value_num)){
+   const gp=g.revenue.value_num-g.cost_of_revenue.value_num;
+   if(Number.isFinite(gp))values.push({...g.revenue,metric_key:'gross_profit',value_num:gp});
+  }
+ }
+ // Debt component sum requires identical accession and period (never sum mismatched dates).
  const groups=new Map();
  for(const f of values.filter(f=>['total_debt','debt_current','debt_noncurrent'].includes(f.metric_key))){
   const key=f.accession_number+':'+f.period_end;
@@ -62,7 +91,7 @@ export function convertCompanyFacts(doc,submissions,cik,asOf){
    if(Number.isFinite(sum))values.push({...g.debt_current,metric_key:'total_debt',value_num:sum});
   }
  }
- return values.filter(f=>!['debt_current','debt_noncurrent'].includes(f.metric_key));
+ return values.filter(f=>!['debt_current','debt_noncurrent','cost_of_revenue'].includes(f.metric_key));
 }
 
 import {paidDates,readPaidDaily,readPaidProjection} from '../pc-writer/marketparquet-paid-store.mjs';
