@@ -20,7 +20,8 @@ export function resolveCompanyIdentity(tickerDoc, symbol) {
   const [rawCik, name, , exchange] = rows[0];
   const cik = String(rawCik).padStart(10, '0');
   if (!/^\d{10}$/.test(cik) || Number(cik) <= 0 || !name || !['NYSE','Nasdaq','NASDAQ','NYSE American'].includes(exchange)) throw Error('V4_SYMBOL_IDENTITY_INVALID');
-  if (tickerDoc.data.filter(r => String(r[0]).padStart(10,'0') === cik).length !== 1) throw Error('V4_CIK_MULTIPLE_SECURITIES');
+  // SEC registrants may list multiple securities. The requested symbol must remain unique.
+  // The caller independently checks the SEC submissions ticker and CIK.
   return {cik, symbol, name, exchange};
 }
 export function parseSymbolArg(args) {
