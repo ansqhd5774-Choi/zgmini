@@ -31,3 +31,27 @@ test('stored submissions ZIP fallback and fail closed',()=>{
  assert.throws(()=>readStoredSubmission(root,cik,'IONQ'),/V4_SUBMISSION_MISSING/);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+function zip64(value){
+ const classic=zip(value),e=Buffer.from(classic.subarray(-22)),body=classic.subarray(0,-22);
+ const z=Buffer.alloc(56),loc=Buffer.alloc(20);
+ z.writeUInt32LE(0x06064b50);z.writeBigUInt64LE(44n,4);z.writeUInt16LE(45,12);z.writeUInt16LE(45,14);
+ z.writeBigUInt64LE(1n,24);z.writeBigUInt64LE(1n,32);z.writeBigUInt64LE(BigInt(e.readUInt32LE(12)),40);z.writeBigUInt64LE(BigInt(e.readUInt32LE(16)),48);
+ loc.writeUInt32LE(0x07064b50);loc.writeBigUInt64LE(BigInt(body.length),8);loc.writeUInt32LE(1,16);
+ e.writeUInt16LE(65535,8);e.writeUInt16LE(65535,10);
+ return Buffer.concat([body,z,loc,e]);
+}
+test('ZIP64 submissions directory validates locator and entry count',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'v4-sub64-'));
+ try{
+ const file=path.join(root,'submissions.zip'),good=zip64(doc);
+ fs.writeFileSync(file,good);
+ assert.deepEqual(readStoredSubmission(root,cik,'IONQ'),doc);
+ const bad=Buffer.from(good);bad.writeUInt32LE(2,bad.length-22-20+16);
+ fs.writeFileSync(file,bad);
+ assert.throws(()=>readStoredSubmission(root,cik,'IONQ'),/ZIP64_LOCATOR_INVALID/);
+ const mismatch=Buffer.from(good);mismatch.writeBigUInt64LE(2n,mismatch.length-22-20-56+32);
+ fs.writeFileSync(file,mismatch);
+ assert.throws(()=>readStoredSubmission(root,cik,'IONQ'),/ZIP64_EOCD_INVALID/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
