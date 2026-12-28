@@ -2,7 +2,7 @@
 // Never writes to E:\ZGmini. Public allowlisted SQL is only emitted when --emit-sql=<path> is passed.
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {withCompanyFactsArchive} from '../../lib/company-facts-archive-readonly.mjs';
+import {withCompanyFactsArchive,withSubmissionsArchive} from '../../lib/company-facts-archive-readonly.mjs';
 import nodePath from 'node:path';
 import {convertCompanyFacts, classifySic, readMarketInputs, acceptanceIndex} from './company-analysis-v4-readonly.mjs';
 import {paidDates, readPaidProjection} from '../pc-writer/marketparquet-paid-store.mjs';
@@ -26,10 +26,14 @@ export function resolveCompanyIdentity(tickerDoc, symbol) {
 }
 export function readStoredSubmission(incoming, cik, symbol) {
   const file = nodePath.join(incoming,'submissions','CIK'+cik+'.json');
-  let raw;
-  try { raw = fs.readFileSync(file,'utf8'); }
-  catch (err) { if (err.code === 'ENOENT') throw Error('V4_SUBMISSION_MISSING'); throw err; }
-  const doc = JSON.parse(raw.replace(/^\uFEFF/,''));
+  let doc;
+  try { doc = JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')); }
+  catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+    try { doc = withSubmissionsArchive(nodePath.join(incoming,'submissions.zip'), read => read(cik)); }
+    catch (archiveErr) { if (archiveErr.code === 'ENOENT') throw Error('V4_SUBMISSION_MISSING'); throw archiveErr; }
+    if (!doc) throw Error('V4_SUBMISSION_MISSING');
+  }
   if (String(doc.cik).padStart(10,'0') !== cik || !doc.tickers?.includes(symbol)) throw Error('V4_SUBMISSION_IDENTITY_MISMATCH');
   return doc;
 }
