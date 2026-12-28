@@ -338,3 +338,35 @@ test('#2882 verified Christmas hold is horizontal and all five period deltas upd
  const covered=calendarScoreDisplayWindow({key:B1_R5_METHOD,rows:[...rows,{date:'2026-11-27',score:40,holdUntil:'2026-11-29'},{date:'2026-12-29',score:65}],displayDay:'2026-12-29',state:'UNKNOWN'});
  assert.deepEqual(covered.periods,{week:25,month:25,threeMonth:25,sixMonth:25,year:25});
 });
+
+test('#2882 full stored reader and breadth adapter preserve Christmas hold and update all five deltas',async()=>{
+ const {isMarketSession}=await import('../lib/market-score/breadth-b1-r3-calendar.mjs');
+ const {breadthCalendarDisplayWindow}=await import('../lib/economic-breadth-calendar-display-r1.mjs');
+ const rows=[];
+ for(let t=Date.parse('2025-12-22');t<=Date.parse('2026-12-24');t+=86400000){
+  const label=new Date(t).toISOString().slice(0,10);
+  if(isMarketSession(label))rows.push({label,value:40});
+ }
+ const record=base('2026-12-24',40);
+ record.runtime={asOfDate:'2026-12-25',observationDate:'2026-12-24',lagTradingSessions:0};
+ record.trend=rows;
+ const prior=await fixture({record,asOf:'2026-12-25',time:'2026-12-25T07:21:04.958Z'});
+ const before=structuredClone(prior.domain);
+ const held=breadthCalendarDisplayWindow(prior.domain,'2026-12-28','2026-12-28');
+ assert.ok(held);
+ assert.equal(held.latestPoint.date,'2026-12-24');
+ assert.ok(held.retentionSegments.some(s=>s.kind==='VERIFIED_HOLD'&&s.from.date==='2026-12-24'&&s.to.date==='2026-12-28'&&s.from.score===40&&s.to.score===40));
+ assert.deepEqual(held.periods,{week:0,month:0,threeMonth:0,sixMonth:0,year:0});
+ assert.deepEqual(prior.domain,before);
+ const nextRecord=base('2026-12-28',60);
+ nextRecord.runtime={asOfDate:'2026-12-29',observationDate:'2026-12-28',lagTradingSessions:0};
+ nextRecord.trend=[...rows,{label:'2026-12-28',value:60}];
+ const next=await fixture({record:nextRecord,asOf:'2026-12-29',time:'2026-12-29T07:21:04.958Z'});
+ const updated=breadthCalendarDisplayWindow(next.domain,'2026-12-29','2026-12-29');
+ assert.ok(updated);
+ assert.deepEqual(updated.latestPoint,{date:'2026-12-28',score:50});
+ assert.deepEqual(updated.periods,{week:10,month:10,threeMonth:10,sixMonth:10,year:10});
+ const failed=breadthCalendarDisplayWindow(prior.domain,'2026-12-28','2026-12-28','1Y',true);
+ assert.ok(failed);
+ assert.ok(failed.retentionSegments.every(s=>s.kind!=='VERIFIED_HOLD'));
+});
