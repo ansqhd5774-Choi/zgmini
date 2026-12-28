@@ -23,12 +23,14 @@ function readStable(file){
   return bytes;
  }finally{fs.closeSync(fd);}
 }
-export function inspectRetainedCompanyRegistry({base,now=Date.now()}={}){
+export function inspectRetainedCompanyRegistry({base,now=Date.now(),ciks=null}={}){
  if(!path.isAbsolute(base??'')||!Number.isSafeInteger(now)||now<1||!Number.isFinite(new Date(now).getTime()))throw Error('REGISTRY_SCOPE_INVALID');
+ if(ciks!==null&&(!Array.isArray(ciks)||ciks.length>100||ciks.some(c=>typeof c!=='string'||!/^\d{10}$/.test(c))))throw Error('REGISTRY_SCOPE_INVALID');
+ const selected=ciks===null?null:new Set(ciks.map(c=>'CIK'+c+'.json'));
  const home=path.resolve(base);
  const root=path.join(home,'manual-input','e1-r5','incoming','submissions');
  directory(root);
- const entries=()=>fs.readdirSync(root,{withFileTypes:true}).filter(x=>/^CIK\d{10}\.json$/.test(x.name)).sort((a,b)=>a.name.localeCompare(b.name));
+ const entries=()=>fs.readdirSync(root,{withFileTypes:true}).filter(x=>/^CIK\d{10}\.json$/.test(x.name)&&(!selected||selected.has(x.name))).sort((a,b)=>a.name.localeCompare(b.name));
  const before=entries();if(before.length>MAX_FILES)throw Error('REGISTRY_FILE_COUNT_LIMIT');
  const records=[],readErrors={};
  for(const entry of before){
