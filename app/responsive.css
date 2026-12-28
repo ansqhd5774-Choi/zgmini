@@ -1290,5 +1290,6 @@
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector [data-market-label]{text-align:center;justify-self:stretch;white-space:nowrap}
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector [data-market-score]{justify-items:center;justify-self:stretch;grid-template-columns:1fr}
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector [data-market-score]>span{justify-self:center}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector [data-market-score-text]{color:var(--usa-score-color,currentColor);opacity:1}
 }
 .kr-detail-market-selector .kr-desktop-market-row{height:auto;max-height:none}

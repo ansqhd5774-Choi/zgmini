@@ -1,6 +1,6 @@
 "use client";
 import {createChartInspectionStore,type ChartInspectionStore} from '../components/chart-inspection-observer';
-import {lazy,Suspense,useMemo,useState,useSyncExternalStore} from 'react';
+import {lazy,Suspense,useMemo,useState,useSyncExternalStore,type CSSProperties} from 'react';
 import {useKoreaFunds,type Composite} from './korea-funds-store';
 import {DEFAULT_KOREA_MARKET_PERIOD,getMarketPeriodConfig,getMarketPeriodDays,type MarketPeriod} from './market-card-shared';
 import {MarketPeriodControls} from './market-period-controls';
@@ -253,7 +253,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
   const value=markets[m.key],ready=value?.status==='READY';
   return <button key={m.id} className={marketSelectorStyles.tab} type="button" data-kr-market={m.id} title={m.key==='KONEX'?'비교 가능 종목집합 · 자체 7팩터 지수(PCR·신용잔고 대체)':undefined} disabled={!ready} aria-pressed={selectedMarkets.includes(m.id)&&ready} onClick={()=>{inspectionStore.publish(null);setSelectedMarkets(prev=>prev.includes(m.id)?prev.filter(id=>id!==m.id):[...prev,m.id]);}}>
    <span className={marketSelectorStyles.dot} aria-hidden="true" style={{background:m.color}}/>
-   <span className={marketSelectorStyles.label}><span data-market-label>{m.label}</span><span className={marketSelectorStyles.score} data-market-score><span data-market-score-text style={{color:ready?fearGreedStateColor(value!.score!<25?'극단적 공포':value!.score!<45?'공포':value!.score!<=55?'중립':value!.score!<=75?'탐욕':'극단적 탐욕'):undefined}}>{ready?value?.score?.toFixed(1)??'—':'—'}</span></span></span>
+   <span className={marketSelectorStyles.label}><span data-market-label>{m.label}</span><span className={marketSelectorStyles.score} data-market-score><span data-market-score-text style={{'--usa-score-color':ready?fearGreedStateColor(value!.score!<25?'극단적 공포':value!.score!<45?'공포':value!.score!<=55?'중립':value!.score!<=75?'탐욕':'극단적 탐욕'):undefined} as CSSProperties}>{ready?value?.score?.toFixed(1)??'—':'—'}</span></span></span>
   </button>;
  });
  const [selectedPeriod,setSelectedPeriod]=useState<MarketPeriod>(DEFAULT_KOREA_MARKET_PERIOD);
