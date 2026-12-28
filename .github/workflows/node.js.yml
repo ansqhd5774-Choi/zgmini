@@ -159,6 +159,8 @@ jobs:
       - name: Provider connection regression tests
         run: node --test tests/api-connection-health.test.mjs tests/functional-provider-runtime.test.mjs tests/functional-paid-download-anchor.test.mjs tests/functional-provider-publication.test.mjs tests/functional-provider-counts.test.mjs tests/functional-connection-display.test.mjs
       # Regression includes the synthetic D1 data contract (ci-data-contract-r2.test.mjs).
+      - name: 2784 historical context regression
+        run: node --test tests/2784-ionq-historical-context.test.mjs
       - name: Regression tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
