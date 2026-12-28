@@ -146,7 +146,6 @@ function loadLocalPeerBasket(mpBase, asOfIso, targetCik, maxPeers = 80) {
   const subDir = nodePath.join(incoming, 'submissions');
   const cfArchive = nodePath.join(incoming, 'companyfacts.zip');
   const tickerPath = nodePath.join(incoming, 'company_tickers_exchange.json');
-  if (!fs.existsSync(subDir) || !fs.existsSync(cfArchive) || !fs.existsSync(tickerPath)) return [];
 
   const tickerDoc = JSON.parse(fs.readFileSync(tickerPath, 'utf8'));
   const tickerByCik = new Map();
