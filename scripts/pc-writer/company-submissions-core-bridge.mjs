@@ -40,6 +40,23 @@ async function importReadonlyZipFallback(identity,incoming){
  if(!doc||String(doc.cik).padStart(10,'0')!==identity.cik||!doc.tickers?.includes(identity.ticker))throw Error('CORE_ZIP_IDENTITY_INVALID');
  return {status:'ZIP_READ_VERIFIED',document:doc,source:{kind:'SEC_SUBMISSIONS_ZIP',entry:record.entry,sha256:record.sha256,bytes:record.bytes,crc32:record.crc32}};
 }
+// Existing Core caller supplies the shared quota-protected transport.
+export async function collectApprovedCoreForm4({identity,document,guard,secSharedGuard,fetchImpl,now=Date.now()}={}){
+ if(!APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker)||secSharedGuard!==true||guard?.flagState!=='TRUE'||guard?.rootStatus!=='EXISTS_VERIFIED'||guard?.ledgerStatus!=='VALID'||typeof fetchImpl!=='function')return {status:'SEC_SHARED_GUARD_REQUIRED',providerRequests:0};
+ if(String(document?.cik).padStart(10,'0')!==identity.cik||!document?.tickers?.includes(identity.ticker))return {status:'IDENTITY_UNVERIFIED',providerRequests:0};
+ let calls=0;
+ const {fetchForm4Aggregate}=await import('../research/company-v4-targeted.mjs');
+ const aggregate=await fetchForm4Aggregate(document,identity.cik,new Date(now).toISOString().slice(0,10),40,async({cik,accession,file})=>{
+  if(cik!==identity.cik||!/^\d{10}-\d{2}-\d{6}$/.test(accession)||!/^[A-Za-z0-9_.-]+\.xml$/.test(file))throw Error('FORM4_SCOPE_INVALID');
+  calls++;
+  const response=await fetchImpl('https://www.sec.gov/Archives/edgar/data/'+Number(cik)+'/'+accession.replace(/-/g,'')+'/'+file,{method:'GET',redirect:'error',headers:{'User-Agent':'ZGMINI/1.0 (+https://zgmini.kr)','Accept':'application/xml,text/xml'},signal:AbortSignal.timeout(20000)});
+  if(!response.ok||!response.body)throw Error('FORM4_HTTP_FAILED');
+  const limit=8*1024*1024,reader=response.body.getReader(),chunks=[];let size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw Error('FORM4_SIZE_LIMIT');}chunks.push(Buffer.from(value));}}finally{reader.releaseLock();}
+  return Buffer.concat(chunks).toString('utf8');
+ });
+ return {...aggregate,providerRequests:calls,publicationAllowed:false};
+}
 export async function loadApprovedCoreCollectionScope({base,now=Date.now()}={}){
  try{
   const {inspectRetainedCompanyRegistry}=await import('./company-stored-registry-readonly.mjs');
