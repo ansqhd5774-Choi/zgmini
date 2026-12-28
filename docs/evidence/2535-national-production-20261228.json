@@ -1,0 +1,103 @@
+{
+  "schema": "ZGMINI_KOREA_NATIONAL_PRODUCTION_EVIDENCE_V1",
+  "status": "PASS",
+  "observedAt": "2026-12-28T00:25:38.773Z",
+  "candidateMain": "511947a1b9bf1f5425b16a2d9ed44978e2bb2eb1",
+  "scopeIssue": 8836,
+  "preimageIssue": 8837,
+  "effectPr": 8838,
+  "installIssue": 8839,
+  "nativeSource": "094b7b0527cec1766610a9939e7c3f9d2350d6ec",
+  "nativeFileCount": 9,
+  "nativeFilesVerified": true,
+  "coreCycleId": "99a9f13c-5ae3-4e90-96b4-48bd697c89fe",
+  "writerAt": "2026-12-27T22:23:40.927Z",
+  "writerStatus": "VERIFIED",
+  "koreaPublication": {
+    "id": "koreaFearGreed",
+    "status": "LOCAL_READY"
+  },
+  "methodologyVersion": "kr-fg-national-cap-r1.0.0",
+  "score": 53.56137902205707,
+  "displayScore": 53.6,
+  "date": "20261223",
+  "weightDate": "20261222",
+  "weights": {
+    "KOSPI": 0.9079129124950621,
+    "KOSDAQ": 0.0913059092890064,
+    "KONEX": 0.0007811782159314889
+  },
+  "components": [
+    {
+      "id": "KOSPI",
+      "score": 53.57417816302318,
+      "weight": 0.9079129124950621,
+      "weightedContribution": 48.64068813051973
+    },
+    {
+      "id": "KOSDAQ",
+      "score": 53.37908758001746,
+      "weight": 0.0913059092890064,
+      "weightedContribution": 4.873826128511003
+    },
+    {
+      "id": "KONEX",
+      "score": 59.99240899268182,
+      "weight": 0.0007811782159314889,
+      "weightedContribution": 0.046864763026335396
+    }
+  ],
+  "history": {
+    "count": 270,
+    "first": "20251118",
+    "last": "20261223"
+  },
+  "previousKospiAggregateArchived": true,
+  "previousKospiAggregateScore": 53.57417816302318,
+  "unchangedMarketReadyPoints": {
+    "KOSPI": 276,
+    "KOSDAQ": 276,
+    "KONEX": 276
+  },
+  "capImport": {
+    "status": "COMPLETE",
+    "rows": 281,
+    "manifestSha256": "042fa70a28b8716082a8f3cbeef3e54ccc7b32b3c27ce5e6a79e5362c8e94c4b"
+  },
+  "publicApi": "https://zgmini.kr/api/indicators/korea-funds",
+  "publicPayloadSha256": "5ca017f1bba0cc48305cce98cacca828a8cfe65d8404ab37527bdfe1739a5aa9",
+  "publicMatchesStoredProjection": true,
+  "verificationWrites": 0,
+  "verificationProviderCalls": 0,
+  "uiVerification": {
+    "status": "PASS",
+    "observedAt": "2026-12-28T00:51:11.3027700Z",
+    "detailMain": "4248ecb4d075f4f8d00f9e522dc6a2972c8d89de",
+    "cloudflareVersion": "2452fbf1-9cb8-4e2e-b167-ae2f864baa64",
+    "desktop1280": "PASS",
+    "mobile390": "PASS",
+    "mobileHorizontalOverflow": false,
+    "detailMarketCount": "3/3",
+    "nationalPrecision": "53.561379",
+    "componentPrecision": [
+      "53.574178",
+      "53.379088",
+      "59.992409"
+    ],
+    "primaryNationalToggle": false,
+    "comparisonColors": [
+      "#3b82f6",
+      "#ec4899",
+      "#a855f7"
+    ],
+    "dashboardHeightDesktop": {
+      "korea": 158,
+      "usa": 158
+    },
+    "dashboardHeightMobile": {
+      "korea": 124,
+      "usa": 124
+    },
+    "dashboardPeriodYearAndToggle": "PASS"
+  }
+}
