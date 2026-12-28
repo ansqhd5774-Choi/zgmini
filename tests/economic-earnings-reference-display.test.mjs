@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {E1_R5_SCORE_KEYS,E1_R5_WEIGHTS} from '../lib/market-score/earnings-e1-r5.mjs';
 import {
  EARNINGS_REFERENCE_DISPLAY_MODE,verifiedEconomicEarningsReferenceChart,
- isEconomicEarningsChartCurrent,
+ isEconomicEarningsChartCurrent,earningsGapGuides,
 } from '../lib/economic-earnings-stored-display-r4.mjs';
+import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
 const asOf='2026-12-11',fingerprint='a'.repeat(64);
 function currentDomain(){
  const indicators=E1_R5_SCORE_KEYS.map(id=>({id,status:'READY',score:70,asOfDate:asOf}));
@@ -30,6 +31,18 @@ function validHistory(){
 function display(){
  const d=currentDomain();d.earningsReferenceHistory=validHistory();return d;
 }
+test('detail guides and dashboard connect only bounded gaps without fabricating observations',()=>{
+ const d=display(),before=structuredClone(d);
+ const points=verifiedEconomicEarningsReferenceChart(d,asOf,d.score);
+ const guides=earningsGapGuides(points);
+ assert.deepEqual(guides,[{from:{date:'2026-11-29',score:65},to:{date:'2026-12-01',score:65}}]);
+ const view=readyEconomicCalendarDisplayWindow(d,asOf,asOf,'1Y');
+ assert.ok(view.mini.gapPath.startsWith('M'));
+ assert.equal(view.points.find(p=>p.date==='2026-11-30').score,null);
+ assert.deepEqual(d,before);
+ assert.deepEqual(earningsGapGuides([{date:'2026-01-01',score:null},{date:'2026-01-02',score:0},{date:'2026-01-03',score:null}]),[]);
+ assert.deepEqual(earningsGapGuides([{date:'2026-01-01',score:0},{date:'2026-01-02',score:1}]),[]);
+});
 test('verified one-year reference display preserves daily dates, PARTIAL gaps and actual priority',()=>{
  const d=display(),chart=verifiedEconomicEarningsReferenceChart(d,asOf,d.score);
  assert.equal(chart.length,366);
