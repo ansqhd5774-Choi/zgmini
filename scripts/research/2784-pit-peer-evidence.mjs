@@ -29,3 +29,26 @@ export function inventoryHistoricalPeers(base,{cutoffs}){
  }
  return {files:names.length,invalidFiles,quarters,replayEligible:false,operationalWrites:0,publicationAllowed:false};
 }
+
+import {calculateTargetPriceV4,calculateFcfRunwayMonths} from '../../lib/company-analysis-v4/target-price.mjs';
+import {evaluateUniverse} from '../../lib/company-analysis-v4/engine.mjs';
+const fullStamp=x=>typeof x==='string'&&/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(x)?Date.parse(x):NaN;
+// Evidence must be independently authenticated by the caller; a current SEC profile is not historical proof.
+export function eligiblePeerEvidence(records,cutoff){
+ const ms=fullStamp(cutoff);
+ if(!Number.isFinite(ms)||!Array.isArray(records))throw Error('PIT_SCOPE_INVALID');
+ const byCik=new Map(),duplicates=new Set();
+ for(const r of records){
+  if(!/^\d{10}$/.test(r?.cik??'')||r.cik==='0001824920'||r.profile!=='GENERAL'||!r.sector||!['NYSE','NASDAQ'].includes(r.exchange)||!Number.isFinite(fullStamp(r.observedAt))||fullStamp(r.observedAt)>ms||!Number.isFinite(fullStamp(r.validFrom))||fullStamp(r.validFrom)>ms||(r.validUntil!=null&&(!Number.isFinite(fullStamp(r.validUntil))||fullStamp(r.validUntil)<=ms))||! /^[a-f0-9]{64}$/.test(r.sourceSha256??''))continue;
+  if(byCik.has(r.cik))duplicates.add(r.cik);
+  byCik.set(r.cik,r);
+ }
+ return [...byCik.values()].filter(r=>!duplicates.has(r.cik));
+}
+export function evaluateHistoricalQuarter({facts,market,peers=[],cutoff,qRev=null}){
+ const runway=calculateFcfRunwayMonths(facts);
+ // No target or score until authenticated peer inputs and market provenance are integrated.
+ const missing={score:null,target:null,fcfRunway:runway,peerCount:0,replayEligible:false,provenance:'RECONSTRUCTED'};
+ if(!Number.isFinite(fullStamp(cutoff))||facts?.cik!=='0001824920')throw Error('PIT_SCOPE_INVALID');
+ return missing;
+}
