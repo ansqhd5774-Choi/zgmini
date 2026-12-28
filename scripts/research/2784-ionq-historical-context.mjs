@@ -80,3 +80,17 @@ export async function readCompositeArchive(db,cutoff){
  }
  return {observations,historicalPublicationVerified:false,publicationAllowed:false,operationalWrites:0};
 }
+
+ // Latest filing receipt proves filing publication only, never a V4 score.
+export function inspectFilingReceipt(bytes,cutoff){
+ if(!Buffer.isBuffer(bytes)||!Number.isFinite(stamp(cutoff)))throw Error('FILING_RECEIPT_INVALID');
+ const r=JSON.parse(bytes.toString('utf8'));
+ const verified=r.status==='VERIFIED'&&Number.isSafeInteger(r.storedAt)&&r.storedAt>0&&r.storedAt<=stamp(cutoff)&&typeof r.body==='string';
+ return {status:verified?'FILING_READBACK_VERIFIED':'UNVERIFIED',sourceSha256:sha(bytes),bodySha256:verified?sha(r.body):null,storedAt:verified?new Date(r.storedAt).toISOString():null,scorePublicationVerified:false};
+}
+export function inspectRotationReceipt(bytes,cutoff){
+ if(!Buffer.isBuffer(bytes)||!Number.isFinite(stamp(cutoff)))throw Error('ROTATION_RECEIPT_INVALID');
+ const r=JSON.parse(bytes.toString('utf8'));
+ const verified=r.rotationActivity?.status==='VERIFIED'&&Number.isFinite(stamp(r.at))&&stamp(r.at)<=stamp(cutoff);
+ return {status:verified?'LATEST_WRITER_VERIFIED':'UNVERIFIED',sourceSha256:sha(bytes),at:verified?r.at:null,historicalPublicationVerified:false};
+}
