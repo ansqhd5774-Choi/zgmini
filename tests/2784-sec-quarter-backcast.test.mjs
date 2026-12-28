@@ -21,3 +21,14 @@ test('SP500 membership cannot certify V4 industry or peers',()=>{
  assert.equal(r.v4PeerUniverseVerified,false);
  assert.equal(r.v4IndustryVerified,false);
 });
+
+import {createHash} from 'node:crypto';
+import {verifySubmissions} from '../scripts/research/2784-sec-quarter-backcast.mjs';
+test('retained submissions require exact hash and identity',()=>{
+ const bytes=Buffer.from(JSON.stringify(submissions)),hash=createHash('sha256').update(bytes).digest('hex');
+ assert.deepEqual(verifySubmissions(bytes,hash,from,through),submissions);
+ assert.throws(()=>verifySubmissions(bytes,'0'.repeat(64),from,through),/SHA_MISMATCH/);
+ const bad=Buffer.from(JSON.stringify({...submissions,cik:1}));
+ assert.throws(()=>verifySubmissions(bad,createHash('sha256').update(bad).digest('hex'),from,through),/BACKCAST_INPUT_INVALID/);
+ assert.throws(()=>verifySubmissions(bytes,hash,'2024-01-01T00:00:00Z','2024-12-31T23:59:59Z'),/NO_VALID_ACCEPTANCE/);
+});
