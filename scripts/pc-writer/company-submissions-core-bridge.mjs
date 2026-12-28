@@ -18,7 +18,7 @@ export const APPROVED_CORE_COLLECTION=Object.freeze([Object.freeze({
 })]);
 // Read-only ZIP fallback for the explicitly approved Core company collection.
 // Normal guarded initial intake and publication source verification remain unchanged.
-export function readApprovedCoreSubmissionFromZip({base,identity}={}){
+export async function readApprovedCoreSubmissionFromZip({base,identity}={}){
  if(!APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker))throw Error('CORE_ZIP_SCOPE_UNAPPROVED');
  if(!path.isAbsolute(base??''))throw Error('CORE_ZIP_SCOPE_INVALID');
  const incoming=path.join(base,'manual-input','e1-r5','incoming');
@@ -32,13 +32,12 @@ export function readApprovedCoreSubmissionFromZip({base,identity}={}){
  // No file is extracted or written. The ZIP cannot bypass the approved identity.
  return importReadonlyZipFallback(base,identity,incoming);
 }
-function importReadonlyZipFallback(base,identity,incoming){
+async function importReadonlyZipFallback(identity,incoming){
  // The ZIP reader must be called from an async Core cycle, not a second collector.
  return import('../../lib/company-facts-archive-readonly.mjs').then(({withSubmissionsArchive})=>{
   const doc=withSubmissionsArchive(path.join(incoming,'submissions.zip'),read=>read(identity.cik));
   if(!doc||String(doc.cik).padStart(10,'0')!==identity.cik||!doc.tickers?.includes(identity.ticker))throw Error('CORE_ZIP_IDENTITY_INVALID');
   return {status:'ZIP_READ_VERIFIED',document:doc};
- });
 }
 export async function loadApprovedCoreCollectionScope({base,now=Date.now()}={}){
  try{
