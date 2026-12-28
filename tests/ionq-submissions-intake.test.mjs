@@ -45,7 +45,7 @@ test('Core hook uses the existing protected fetch after normal collection, outsi
  assert.ok(hook>source.indexOf('if(importOnly)return'));
  assert.ok(hook>source.indexOf("const feed=await runPublicFeeds"));
  assert.ok(hook<source.indexOf('report.ionqSubmissions=ionqSubmissions'));
- assert.match(source,/if\(lane==='core'\)\{\s*try\{\s*const \{collectCompanySubmissionsCycle\}/);
+ assert.match(source,/if\(lane==='core'\)\{\s*try\{\s*const \{collectCompanySubmissionsCycle,loadApprovedCoreCollectionScope\}=await import\('\.\/company-submissions-core-bridge\.mjs'\);\s*const scope=await loadApprovedCoreCollectionScope\(\{base\}\);/);
  assert.ok(source.includes('collectCompanySubmissionsCycle({base,...scope,secSharedGuard:secGuardOptions.secSharedGuard,guard:inspectSecGuardRuntimeContext(),fetchImpl:globalThis.fetch})'));
  assert.match(source,/\}catch\{\s*ionqSubmissions=\{status:'FAILED_PRESERVE_EXISTING',providerRequests:0\};\s*ionqSubmissionsRefresh=\{status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null\};\s*\}/);
  assert.ok(source.includes("const legacy=companySubmissions.find(x=>x.securityKey==='NYSE|IONQ');"));
