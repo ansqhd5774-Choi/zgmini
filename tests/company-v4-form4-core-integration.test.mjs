@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {ReadableStream} from 'node:stream/web';
+import {
+ APPROVED_CORE_COLLECTION,collectApprovedCoreForm4Once,collectApprovedCoreForm4,
+ collectRegisteredCompanySubmissions
+} from '../scripts/pc-writer/company-submissions-core-bridge.mjs';
+import {fetchForm4Aggregate} from '../scripts/research/company-v4-targeted.mjs';
+const identity=APPROVED_CORE_COLLECTION[0],now=Date.parse('2026-12-28T10:00:00Z');
+const guard={flagState:'TRUE',rootStatus:'EXISTS_VERIFIED',ledgerStatus:'VALID'};
+const accession='0001838359-26-000123',acceptedAt='2026-12-20T12:00:00Z';
+const doc={cik:identity.cik,tickers:[identity.ticker],filings:{recent:{
+ accessionNumber:[accession],filingDate:['2026-12-20'],form:['4'],primaryDocument:['ownership.xml'],acceptanceDateTime:[acceptedAt]
+}}};
+const xml=`<?xml version="1.0"?><ownershipDocument><documentType>4</documentType><periodOfReport>2026-12-19</periodOfReport><issuer><issuerCik>1838359</issuerCik></issuer><reportingOwner><reportingOwnerId><rptOwnerCik>1234567</rptOwnerCik></reportingOwnerId></reportingOwner><nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-12-19</value></transactionDate><transactionCoding><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>100</value></transactionShares><transactionAcquiredDisposedCode><value>A</value></transactionAcquiredDisposedCode></transactionAmounts></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>`;
+function fixture(){
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'v4-form4-integration-'));
+ const dir=path.join(base,'manual-input','e1-r5','incoming','submissions');
+ fs.mkdirSync(dir,{recursive:true});
+ fs.writeFileSync(path.join(dir,'CIK'+identity.cik+'.json'),JSON.stringify(doc));
+ return {base,dir,dispose:()=>fs.rmSync(base,{recursive:true,force:true})};
+}
+const stream=(body)=>new ReadableStream({start(controller){controller.enqueue(Buffer.from(body));controller.close();}});
+const response=(body,status=200)=>({status,ok:status===200,body:stream(body)});
+test('Form 4 guarded adapter rejects access before any provider request',async()=>{
+ let count=0;
+ const got=await collectApprovedCoreForm4({identity,document:doc,guard:{},secSharedGuard:true,fetchImpl:async()=>{count++;return response(xml);},now});
+ assert.equal(got.status,'SEC_SHARED_GUARD_REQUIRED');
+ assert.equal(got.providerRequests,0);assert.equal(count,0);
+});
+test('Form 4 XML success uses injected quota transport and emits no public write',async()=>{
+ let count=0;
+ const got=await collectApprovedCoreForm4({identity,document:doc,guard,secSharedGuard:true,fetchImpl:async(url,init)=>{
+  count++;assert.match(url,/www\.sec\.gov\/Archives\/edgar\/data\/1838359\/000183835926000123\/ownership\.xml$/);
+  assert.equal(init.method,'GET');return response(xml);
+ },now});
+ assert.equal(count,1);assert.equal(got.providerRequests,1);assert.equal(got.status,'READY');
+ assert.equal(got.buy_count,1);assert.equal(got.buy_shares,100);
+ assert.equal(got.publicationAllowed,false);
+});
+test('Form 4 XML transport failure is MISSING, not a false READY',async()=>{
+ const got=await collectApprovedCoreForm4({identity,document:doc,guard,secSharedGuard:true,fetchImpl:async()=>response('not XML'),now});
+ assert.equal(got.status,'MISSING');assert.equal(got.providerRequests,1);
+ assert.equal(got.buy_count,null);
+});
+test('Form 4 missing accession metadata fails closed with no requests',async()=>{
+ let count=0;
+ const bad=structuredClone(doc);bad.filings.recent.accessionNumber=['invalid'];
+ const got=await fetchForm4Aggregate(bad,identity.cik,'2026-12-28',40,async()=>{count++;return xml;});
+ assert.equal(got.status,'MISSING');assert.equal(count,0);
+});
+test('Core one-day durable claim blocks duplicate including failed XML',async()=>{
+ const f=fixture();let count=0;
+ try{
+  const fetchImpl=async()=>{count++;return response('not XML');};
+  const first=await collectApprovedCoreForm4Once({base:f.base,identity,guard,secSharedGuard:true,fetchImpl,now});
+  const second=await collectApprovedCoreForm4Once({base:f.base,identity,guard,secSharedGuard:true,fetchImpl,now});
+  assert.equal(first.status,'MISSING');assert.equal(count,1);
+  assert.equal(second.status,'FORM4_ALREADY_ATTEMPTED_KST_DATE');
+  assert.equal(second.providerRequests,0);
+  assert.equal(fs.readdirSync(f.dir).filter(x=>x.includes('.form4-')).length,1);
+ }finally{f.dispose();}
+});
+test('Core Form 4 denied before daily claim leaves no transport effects',async()=>{
+ const f=fixture();let calls=0;
+ try{
+  const got=await collectApprovedCoreForm4Once({base:f.base,identity,guard:{},secSharedGuard:true,fetchImpl:async()=>{calls++;return response(xml)},now});
+  assert.equal(got.status,'SEC_SHARED_GUARD_REQUIRED');assert.equal(calls,0);
+  assert.equal(fs.readdirSync(f.dir).filter(x=>x.includes('.form4-')).length,0);
+ }finally{f.dispose();}
+});
