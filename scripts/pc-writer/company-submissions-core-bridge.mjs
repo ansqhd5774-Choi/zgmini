@@ -30,14 +30,13 @@ export async function readApprovedCoreSubmissionFromZip({base,identity}={}){
   return {status:'INDIVIDUAL_VERIFIED',document:doc};
  }catch(error){if(error?.code!=='ENOENT')throw error;}
  // No file is extracted or written. The ZIP cannot bypass the approved identity.
- return importReadonlyZipFallback(base,identity,incoming);
+ return importReadonlyZipFallback(identity,incoming);
 }
 async function importReadonlyZipFallback(identity,incoming){
- // The ZIP reader must be called from an async Core cycle, not a second collector.
- return import('../../lib/company-facts-archive-readonly.mjs').then(({withSubmissionsArchive})=>{
-  const doc=withSubmissionsArchive(path.join(incoming,'submissions.zip'),read=>read(identity.cik));
-  if(!doc||String(doc.cik).padStart(10,'0')!==identity.cik||!doc.tickers?.includes(identity.ticker))throw Error('CORE_ZIP_IDENTITY_INVALID');
-  return {status:'ZIP_READ_VERIFIED',document:doc};
+ const {withSubmissionsArchive}=await import('../../lib/company-facts-archive-readonly.mjs');
+ const doc=withSubmissionsArchive(path.join(incoming,'submissions.zip'),read=>read(identity.cik));
+ if(!doc||String(doc.cik).padStart(10,'0')!==identity.cik||!doc.tickers?.includes(identity.ticker))throw Error('CORE_ZIP_IDENTITY_INVALID');
+ return {status:'ZIP_READ_VERIFIED',document:doc};
 }
 export async function loadApprovedCoreCollectionScope({base,now=Date.now()}={}){
  try{
