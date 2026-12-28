@@ -1,6 +1,6 @@
 "use client";
 import {createChartInspectionStore,type ChartInspectionStore} from '../components/chart-inspection-observer';
-import {lazy,Suspense,useMemo,useState,useSyncExternalStore,type CSSProperties} from 'react';
+import {lazy,Suspense,useMemo,useState,useSyncExternalStore} from 'react';
 import {useKoreaFunds,type Composite} from './korea-funds-store';
 import {DEFAULT_KOREA_MARKET_PERIOD,getMarketPeriodConfig,getMarketPeriodDays,type MarketPeriod} from './market-card-shared';
 import {MarketPeriodControls} from './market-period-controls';
@@ -9,7 +9,7 @@ import {FearGreedCardShell} from './fear-greed-card-shell';
 import {MarketBreadthStrip} from './market-breadth-strip';
 import {MarketCardInsight} from './market-card-insight';
 import {MarketFearGreedChart,type MarketFearGreedChartPoint,type MarketFearGreedChartValidPoint} from './market-fear-greed-chart';
-import {fearGreedStateColor} from '../lib/fear-greed-state-color.mjs';
+import {KoreanMarketButtons,KOREA_MARKETS} from './korea-market-selector';
 import marketSelectorStyles from './fear-greed/usa/market-selector.module.css';
 import {HELP} from './help-copy';
 import {koreaRev7DisplayDayMs,koreaRev7VisibleHistoryDays,koreaRev7ChartScore} from '../lib/korea-rev7-display-day-r4.mjs';
@@ -247,15 +247,9 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
  const {composite:c,loading,markets}=useKoreaFunds();
  const [selectedMarkets,setSelectedMarkets]=useState<string[]>([]);
  const inspectionStore=useMemo(()=>createChartInspectionStore(),[]);
- const marketOptions=([{id:'kospi',key:'KOSPI',label:'코스피',color:'#3b82f6'},{id:'kosdaq',key:'KOSDAQ',label:'코스닥',color:'#ec4899'},{id:'konex',key:'KONEX',label:'코넥스',color:'#a855f7'}] as const);
+ const marketOptions=KOREA_MARKETS;
  const comparisonLines=marketOptions.filter(m=>selectedMarkets.includes(m.id)&&markets[m.key]?.status==='READY').map(m=>({id:m.id,color:m.color,values:new Map((markets[m.key]?.history??[]).map(p=>[p.date,p.score]))}));
- const renderMarketButtons=()=>marketOptions.map(m=>{
-  const value=markets[m.key],ready=value?.status==='READY';
-  return <button key={m.id} className={marketSelectorStyles.tab} type="button" data-kr-market={m.id} title={m.key==='KONEX'?'비교 가능 종목집합 · 자체 7팩터 지수(PCR·신용잔고 대체)':undefined} disabled={!ready} aria-pressed={selectedMarkets.includes(m.id)&&ready} onClick={()=>{inspectionStore.publish(null);setSelectedMarkets(prev=>prev.includes(m.id)?prev.filter(id=>id!==m.id):[...prev,m.id]);}}>
-   <span className={marketSelectorStyles.dot} aria-hidden="true" style={{background:m.color}}/>
-   <span className={marketSelectorStyles.label}><span data-market-label>{m.label}</span><span className={marketSelectorStyles.score} data-market-score><span data-market-score-text style={{'--usa-score-color':ready?fearGreedStateColor(value!.score!<25?'극단적 공포':value!.score!<45?'공포':value!.score!<=55?'중립':value!.score!<=75?'탐욕':'극단적 탐욕'):undefined} as CSSProperties}>{ready?value?.score?.toFixed(1)??'—':'—'}</span></span></span>
-  </button>;
- });
+ const renderMarketButtons=()=> <KoreanMarketButtons markets={markets} selected={selectedMarkets} store={inspectionStore} onToggle={id=>setSelectedMarkets(prev=>prev.includes(id)?prev.filter(value=>value!==id):[...prev,id])}/>;
  const [selectedPeriod,setSelectedPeriod]=useState<MarketPeriod>(DEFAULT_KOREA_MARKET_PERIOD);
  const valid=typeof c?.displayScore==='number'&&Number.isFinite(c.displayScore)&&c.displayScore>=0&&c.displayScore<=100
   &&Number.isFinite(koreaRev7DisplayDayMs(c?.observationDate));
@@ -370,7 +364,7 @@ export function KoreanCountryCard({detail=false,showBreadth=false}:{detail?:bool
   />}
   chart={<><div className={detail?"kr-detail-market-selector":"kr-desktop-market-selector"}><div className={'kr-desktop-market-row '+marketSelectorStyles.row} role="group" aria-label="한국 시장 비교 선택">{renderMarketButtons()}</div></div><MarketFearGreedChart
    showExtrema
-   onInspectPoint={detail?undefined:inspectionStore.publish}
+   onInspectPoint={inspectionStore.publish}
    axisDateOnly={!detail}
    color="#cbd5e1"
    data={chartHistory}
