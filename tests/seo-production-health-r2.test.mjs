@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {SEO_RUNTIME_MARKERS,inspectCanonicalRedirect,inspectCrawlResponse,inspectGuideInboundLink,inspectHtml,jsonLdTypes,liveSitemapEntries} from '../scripts/seo-production-health.mjs';
 
 const detailUrl='https://zgmini.kr/fear-greed/korea/';
-const detailDescription='한국 공포탐욕지수의 최근 점수와 504개 유효 관측치 기준창을 확인하세요.';
+const detailDescription='한국 공포탐욕지수는 세 시장 점수를 전일 상장시가총액 비중으로 종합합니다.';
 const detailHtml=`<!doctype html><html><head>
 <title>한국 공포탐욕지수 | ZGmini</title>
 <meta name="description" content="${detailDescription}">
@@ -15,7 +15,7 @@ const detailHtml=`<!doctype html><html><head>
 <meta name="twitter:title" content="한국 공포탐욕지수 | ZGmini">
 <meta name="twitter:description" content="${detailDescription}">
 <link rel="canonical" href="${detailUrl}">
-</head><body><h1>한국 공포탐욕지수</h1><p>한국 공탐지수라고도 부르며 국내 시장 투자심리를 보여줍니다.</p>
+</head><body><h1>한국 공포탐욕지수</h1><p>한국 공탐지수라고도 부르며 코스피·코스닥·코넥스의 투자심리를 종합합니다.</p>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage"}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList"}</script>
 </body></html>`;
@@ -25,6 +25,10 @@ test('production SEO inspector accepts the detail-page contract',()=>{
   assert.deepEqual(result.errors,[]);
   assert.ok(result.types.includes('WebPage'));
   assert.ok(result.types.includes('BreadcrumbList'));
+});
+test('Korea SEO rejects obsolete KOSPI-only methodology text',()=>{
+ const old=detailHtml.replaceAll(detailDescription,'한국 공포탐욕지수의 최근 점수와 504개 유효 관측치 기준창을 확인하세요.');
+ assert.ok(inspectHtml(old,detailUrl).errors.includes('description_stale:전일 상장시가총액 비중'));
 });
 
 test('robots inspection rejects negative directives instead of matching index inside noindex',()=>{
