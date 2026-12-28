@@ -109,3 +109,5 @@
 
 - `2026-12-28`: Stage 1 진행 — 표시 수정 `2c07c26d`, 오류 차단 `c0875a03`, 회귀시험 `393ea767`, `13522d18`, `e1564fb7`. 과거 PR 6건 병합 SHA 일치 확인. 달력 공통 함수 시험 추가; 실제 Breadth 어댑터 수평 유지 및 기간 변화량 통합 검증 미완료. 기존 API asOfDate 12/25인 경우 상단도 12/25이며 12/28 표시는 아직 입증되지 않음.
 - `2026-12-28`: Stage 2 진행 — Draft [PR #2884](https://github.com/ansqhd5774-Choi/zgmini/pull/2884), 조회 HEAD `e1564fb754638ed6dc9839993ef8e6e58c8702da`, workflow runs 0건 반환. CI Run ID 및 PASS 미확인. 원장 커밋 이후 새 HEAD 재검증 필요. Stage 0만 DONE.
+
+- `2026-12-28`: HEAD `271ffd0e` Node.js CI 52250134544 failed one new-session assertion; fixture calendar alignment fixed in `9a9113c6db4287b2376048a5dd9f93a85dd25413`. Exact HEAD CI 4/4 PASS: Node.js 52251022501, CodeQL 52251022470, Source Secret Scan 52251022472, Credit macro stress contracts 52251022462. Job log confirms all six #2882 tests PASS. Stage 1 remains IN PROGRESS pending actual adapter five-period/hold integration and evaluation-date UI verification; Stage 2 remains IN PROGRESS pending exact HEAD recheck after this ledger commit. No merge or live verification.
