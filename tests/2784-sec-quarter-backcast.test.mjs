@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {filingCutoffs} from '../scripts/research/2784-sec-quarter-backcast.mjs';
+const from='2025-01-01T00:00:00Z',through='2025-05-01T23:59:59Z';
+const submissions={cik:1824920,filings:{recent:{accessionNumber:['0001824920-25-000001','0001824920-25-000002','0001824920-25-000003'],acceptanceDateTime:['2025-03-01T12:00:00Z','2025-05-02T12:00:00Z','2025-04-01T12:00:00Z'],form:['10-K','10-K/A','8-K'],filingDate:['2025-03-01','2025-05-02','2025-04-01']}}};
+test('future amendment and nonperiodic filing are excluded at cutoff',()=>{
+ assert.deepEqual(filingCutoffs(submissions,from,through).map(([a])=>a),['0001824920-25-000001']);
+ assert.equal(filingCutoffs(submissions,from,'2025-05-02T12:00:00Z').length,2);
+});
+test('reject invalid identity and ambiguous date-only cutoff',()=>{
+ assert.throws(()=>filingCutoffs({...submissions,cik:1},from,through),/BACKCAST_INPUT_INVALID/);
+ assert.throws(()=>filingCutoffs(submissions,from,'2025-05-01'),/BACKCAST_INPUT_INVALID/);
+});
