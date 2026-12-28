@@ -1,0 +1,73 @@
+{
+  "schema": "ZGMINI_RATE_SERVICE_PRODUCTION_EVIDENCE_V1",
+  "status": "PASS",
+  "observedAt": "2026-12-28T00:43:41.792Z",
+  "nativeSource": "094b7b0527cec1766610a9939e7c3f9d2350d6ec",
+  "nativeFilesVerified": 4,
+  "writerAt": "2026-12-27T22:23:40.927Z",
+  "writerStatus": "VERIFIED",
+  "coreCycleId": "99a9f13c-5ae3-4e90-96b4-48bd697c89fe",
+  "rateJob": {
+    "status": "COMPLETE",
+    "finishedAt": "2026-12-27T21:33:12.162Z"
+  },
+  "sourceKinds": {
+    "DGS3MO": "TREASURY_XML",
+    "DGS2": "TREASURY_XML",
+    "DGS10": "TREASURY_XML",
+    "DFII10": "TREASURY_XML"
+  },
+  "treasuryChecks": [
+    {
+      "kind": "nominal",
+      "year": "2026",
+      "status": "READY"
+    },
+    {
+      "kind": "real",
+      "year": "2026",
+      "status": "READY"
+    }
+  ],
+  "modelVersion": "RATE_R3",
+  "score": 13.154819696412506,
+  "updatedAt": "2026-12-24",
+  "trend": {
+    "count": 520,
+    "first": {
+      "label": "2024-11-27",
+      "value": 15.109103020726446
+    },
+    "last": {
+      "label": "2026-12-24",
+      "value": 13.154819696412506
+    }
+  },
+  "comparisons": {
+    "week": -0.3,
+    "month": -1.3,
+    "threeMonth": -2.4,
+    "sixMonth": -6.8,
+    "year": -11.7
+  },
+  "comparisonBasis": "RATE_R3_CURRENT_VINTAGE_OBSERVATION_HISTORY",
+  "publicApi": "https://zgmini.kr/api/market-score",
+  "publicPayloadSha256": "9bae876640fd26f5affc04becd1cf19c963212dd13d4870050157183bbe579a0",
+  "publicMatchesStoredInputsAndInstalledCalculator": true,
+  "ui": {
+    "desktop1280": "PASS",
+    "mobile390": "PASS",
+    "headline": 13.2,
+    "allFiveComparisons": "PASS",
+    "mainYearCurve": "PASS",
+    "latestStoredDate": "2026-12-24"
+  },
+  "verificationWrites": 0,
+  "verificationProviderCalls": 0,
+  "nonBlockingObservations": [
+    {
+      "code": "POLICY_RANGE_AUXILIARY_SPARKLINE",
+      "scope": "Auxiliary policy-range mini-chart shows insufficient data; main rates curve and five comparisons verified. This is not classified as provider rejection."
+    }
+  ]
+}
