@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {convertCompanyFacts} from '../scripts/research/company-analysis-v4-readonly.mjs';
-import {calculateTargetPriceV4, targetPriceBandV4} from '../lib/company-analysis-v4/target-price.mjs';
+import {calculateFcfRunwayMonths, calculateTargetPriceV4, targetPriceBandV4} from '../lib/company-analysis-v4/target-price.mjs';
 import {serializeCompanyV4, serializeTargetPriceV4} from '../lib/company-analysis-v4/public-read.mjs';
 import {attachInternalValuation, computePeerAxes, buildPublicD1Sql, extractFinancialPeriods} from '../scripts/research/ionq-v4-golden-case.mjs';
 
@@ -220,4 +220,78 @@ test('attachInternalValuation, computePeerAxes, extractFinancialPeriods, and bui
   for (const forbidden of ['market_cap', 'ev_to_sales', 'ev_to_ebitda', 'upside', 'base_score', 'effective_weight', 'survival_cap', 'raw_value']) {
     assert.equal(sql.includes(forbidden), false, `forbidden leak: ${forbidden}`);
   }
+});
+
+test('SPEC v2.0 Phase 1 finish: V01 +25% cap, long_term_marketable_securities, dei cover shares fallback, and FCF runway', () => {
+  // V01 +25% EBITDA growth cap (cyclical peak protection)
+  const v01Capped = calculateTargetPriceV4({
+    facts: {
+      cik: '0000000001',
+      revenue: 2_000_000_000,
+      prior_revenue: 1_000_000_000,
+      operating_income: 400_000_000,
+      prior_operating_income: 200_000_000,
+      da: 100_000_000,
+      cash: 100_000_000,
+      short_term_investments: 0,
+      long_term_marketable_securities: 50_000_000,
+      total_debt: 100_000_000,
+      shares_diluted: 100_000_000,
+    },
+    evaluation: { status: 'READY', finalScore: 50 },
+    peerMultiples: { evToEbitdaMedian: 10, evToSalesMedian: 4 },
+    asOf: DAY,
+  });
+  // gYoY = +100% -> gFwd = +40%, opGrowth*0.40 = +40% -> V01 capped at +25%!
+  // rawEbitda = 500M * 1.25 = 625M, qualityMult = 1.0, impliedEv = 6.25B, netCash = 100 + 50 - 100 = 50M
+  // equity = 6.30B / 100M = 63.00
+  assert.equal(v01Capped.status, 'READY');
+  assert.equal(v01Capped.target_price, 63);
+
+  // FCF runway (IONQ case: $932.3M / $688.5M * 12 = 16.25m, profitable case null)
+  assert.equal(
+    calculateFcfRunwayMonths({
+      cash: 209_500_000,
+      short_term_investments: 788_400_000,
+      total_debt: 65_600_000,
+      ocf: -600_000_000,
+      capex: 88_500_000,
+      operating_income: -1_200_000_000,
+    }),
+    16.25,
+  );
+  assert.equal(
+    calculateFcfRunwayMonths({ cash: 100, ocf: 50, capex: 20, operating_income: 10 }),
+    null,
+  );
+  assert.equal(
+    calculateFcfRunwayMonths({ operating_income: -100 }),
+    null,
+  );
+
+  // Non-current marketable securities + dei cover shares fallback in convertCompanyFacts
+  const accn = '0001193125-26-449829';
+  const submissions = {
+    cik: 1824920,
+    filings: { recent: { accessionNumber: [accn], acceptanceDateTime: ['2026-11-05T21:00:00Z'], form: ['10-Q'], filingDate: ['2026-11-05'] } },
+  };
+  const doc = {
+    cik: 1824920,
+    facts: {
+      'us-gaap': {
+        MarketableSecuritiesNoncurrent: {
+          units: { USD: [{ accn, form: '10-Q', filed: '2026-11-05', end: '2026-09-30', val: 42_000_000 }] },
+        },
+      },
+      dei: {
+        EntityCommonStockSharesOutstanding: {
+          units: { shares: [{ accn, form: '10-Q', filed: '2026-11-05', end: '2026-09-30', val: 410_000_000 }] },
+        },
+      },
+    },
+  };
+  const converted = convertCompanyFacts(doc, submissions, IONQ_CIK, AS_OF);
+  const byKey = Object.fromEntries(converted.map(f => [f.metric_key, f]));
+  assert.equal(byKey.long_term_marketable_securities.value_num, 42_000_000);
+  assert.equal(byKey.shares_diluted.value_num, 410_000_000);
 });

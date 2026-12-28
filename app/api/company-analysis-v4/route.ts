@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers';
-import {readCompanyV4, readTargetPriceV4} from '../../../lib/company-analysis-v4/public-read.mjs';
-import {targetPriceBandV4} from '../../../lib/company-analysis-v4/target-price.mjs';
+import {readCompanyV4, readTargetPriceSeriesV4, readTargetPriceV4} from '../../../lib/company-analysis-v4/public-read.mjs';
+import {calculateFcfRunwayMonths, targetPriceBandV4} from '../../../lib/company-analysis-v4/target-price.mjs';
 
 // Read-only public allowlisted API for #2782 Company Analysis V4.
 // No external fetch(), no DB writes, no raw prices, no multiples, no weights, no metric codes.
@@ -59,9 +59,10 @@ export async function GET(request: Request) {
   }
 
   const asOf = new Date().toISOString().slice(0, 10);
-  const [v4, target] = await Promise.all([
+  const [v4, target, targetSeries] = await Promise.all([
     readCompanyV4(db, cik, asOf),
     readTargetPriceV4(db, cik, asOf),
+    readTargetPriceSeriesV4(db, cik, asOf),
   ]);
 
   if (!v4) {
@@ -74,6 +75,12 @@ export async function GET(request: Request) {
   const s = v4.tabs.summary;
   const readyTarget = target?.status === 'READY' ? target.target_price : null;
   const band = readyTarget !== null ? targetPriceBandV4(readyTarget) : null;
+  const fcfRunwayMonths = calculateFcfRunwayMonths({
+    ...v4.tabs.earnings,
+    ...v4.tabs.cash,
+    ...v4.tabs.financial,
+  });
+  const isOperatingLoss = typeof v4.tabs.earnings.operating_income === 'number' && v4.tabs.earnings.operating_income < 0;
   return Response.json(
     {
       status: v4.status,
@@ -98,6 +105,9 @@ export async function GET(request: Request) {
       target_price_low: band?.low ?? null,
       target_price_high: band?.high ?? null,
       target_price_status: target?.status ?? 'MISSING',
+      target_price_series: targetSeries,
+      fcf_runway_months: fcfRunwayMonths,
+      is_operating_loss: isOperatingLoss,
       currency: 'USD',
     },
     {status: 200, headers: {'Cache-Control': 'no-store'}},
