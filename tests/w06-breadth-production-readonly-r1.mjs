@@ -9,7 +9,6 @@ const base='https://zgmini.kr', output='artifacts/w06-breadth-production';
 const labels=['1주','1개월','3개월','6개월','1년'];
 const keys=['week','month','threeMonth','sixMonth','year'];
 const dateLabel=d=>d.replaceAll('-','. ')+'.';
-const dayMs=d=>Date.parse(d+'T00:00:00Z');
 // Match the genuine visible date-axis readout; no synthetic responses or simulated data.
 const delta=v=>Number.isFinite(v)?(Math.abs(v)<.05?'0.0':(v>0?'+':'')+v.toFixed(1)):'—';
 mkdirSync(output,{recursive:true});
