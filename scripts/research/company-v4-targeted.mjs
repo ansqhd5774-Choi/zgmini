@@ -24,6 +24,15 @@ export function resolveCompanyIdentity(tickerDoc, symbol) {
   // The caller independently checks the SEC submissions ticker and CIK.
   return {cik, symbol, name, exchange};
 }
+export function readStoredSubmission(incoming, cik, symbol) {
+  const file = nodePath.join(incoming,'submissions','CIK'+cik+'.json');
+  let raw;
+  try { raw = fs.readFileSync(file,'utf8'); }
+  catch (err) { if (err.code === 'ENOENT') throw Error('V4_SUBMISSION_MISSING'); throw err; }
+  const doc = JSON.parse(raw.replace(/^\uFEFF/,''));
+  if (String(doc.cik).padStart(10,'0') !== cik || !doc.tickers?.includes(symbol)) throw Error('V4_SUBMISSION_IDENTITY_MISMATCH');
+  return doc;
+}
 export function parseSymbolArg(args) {
   const matches = args.filter(a => a.startsWith('--symbol='));
   if (matches.length !== 1 || !/^[A-Z][A-Z0-9.-]{0,14}$/.test(matches[0].slice(9))) throw Error('V4_SYMBOL_REQUIRED');
@@ -436,8 +445,7 @@ export async function runTargetedCompanyV4({
   const incoming = nodePath.join(mpBase,'manual-input','e1-r5','incoming');
   const identity = resolveCompanyIdentity(JSON.parse(fs.readFileSync(nodePath.join(incoming,'company_tickers_exchange.json'),'utf8').replace(/^\uFEFF/,'')), symbol);
   const {cik, name, exchange} = identity;
-  const submissions = JSON.parse(fs.readFileSync(nodePath.join(incoming,'submissions','CIK'+cik+'.json'),'utf8').replace(/^\uFEFF/,''));
-  if (!submissions.tickers?.includes(symbol)) throw Error('V4_SUBMISSION_SYMBOL_MISMATCH');
+  const submissions = readStoredSubmission(incoming,cik,symbol);
   const companyfacts = withCompanyFactsArchive(nodePath.join(incoming,'companyfacts.zip'), read => read(cik));
   if (!companyfacts) throw Error('V4_COMPANYFACTS_MISSING');
 
