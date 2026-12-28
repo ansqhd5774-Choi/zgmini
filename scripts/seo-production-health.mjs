@@ -19,7 +19,7 @@ export const SEO_RUNTIME_MARKERS=new Map([
   [`${SITE_ORIGIN}/usage/`,{descriptionIncludes:'5단계로 알아보세요'}],
   [`${SITE_ORIGIN}/data-sources/`,{descriptionIncludes:'관측일·발표일·갱신 시각 및 잠정치 기준'}],
   [`${SITE_ORIGIN}/investment-notice/`,{descriptionIncludes:'투자 판단 시 확인할 사항'}],
-  [`${SITE_ORIGIN}/fear-greed/korea/`,{descriptionIncludes:'504개 유효 관측치 기준창',htmlIncludes:['한국 공탐지수라고도 부르며']}],
+  [`${SITE_ORIGIN}/fear-greed/korea/`,{descriptionIncludes:'전일 상장시가총액 비중',htmlIncludes:['한국 공탐지수라고도 부르며','코스피·코스닥·코넥스']}],
   [`${SITE_ORIGIN}/fear-greed/usa/`,{descriptionIncludes:'미국 CNN 공포탐욕지수의 점수·관측일·기간별 차트와 7개 구성요소를 확인하세요.',htmlIncludes:['미국 공탐 지수는 CNN이 제공하는']}],
   [`${SITE_ORIGIN}/sector-fear-greed/`,{descriptionIncludes:'5개 핵심 신호와 252거래일 데이터'}],
   [`${SITE_ORIGIN}/inflation/`,{descriptionIncludes:'미국 인플레이션 압력과 재가속·지속성 위험',htmlIncludes:['기조 물가의 재가속·지속 압력','미국 소비자물가(CPI) 원문','미국 PCE 물가 원문']}],

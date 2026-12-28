@@ -45,7 +45,7 @@ test('Korea detail reuses the proven home-market card without changing data cont
  assert.doesNotMatch(panel,/bg-slate-50/);
  assert.match(shared,/export function KoreanCountryCard/);
  assert.match(shared,/useKoreaFunds\(\)/);
- assert.match(kr,/504개 유효 관측치 기준창/);
- assert.match(kr,/한국거래소 통계정보와 한국은행 ECOS/);
+ assert.match(kr,/직전 거래일 상장시가총액 비중/);
+ assert.match(kr,/금융위원회 공공데이터와 금융투자협회 통계/);
  assert.equal((kr.match(/<h1\b/g)||[]).length,1);
 });
