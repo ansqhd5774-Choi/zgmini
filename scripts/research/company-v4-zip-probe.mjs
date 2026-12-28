@@ -7,7 +7,9 @@ export function verifyNewSymbolZip(root){
  for(const symbol of ['QBTS','ACHR','JOBY','LUNR','AMPX','ABCL']){
  const {cik}=resolveCompanyIdentity(mapping,symbol);
  try{fs.statSync(path.join(incoming,'submissions','CIK'+cik+'.json'));continue;}catch(e){if(e.code!=='ENOENT')throw e;}
- const doc=readStoredSubmission(incoming,cik,symbol);
+ let doc;
+ try{doc=readStoredSubmission(incoming,cik,symbol);}
+ catch(e){return {symbol,cik,individualFileExists:false,zipFallbackVerified:false,diagnosticCode:/^[A-Z][A-Z0-9_]+$/.test(e.message)?e.message:(e.code??e.name),publicationAllowed:false};}
  return {symbol,cik,individualFileExists:false,zipFallbackVerified:true,filingCount:doc.filings.recent.accessionNumber.length,publicationAllowed:false};
  }
  throw Error('NO_MISSING_INDIVIDUAL_CANDIDATE');
