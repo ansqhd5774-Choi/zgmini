@@ -57,6 +57,20 @@ export async function collectApprovedCoreForm4({identity,document,guard,secShare
  });
  return {...aggregate,providerRequests:calls,publicationAllowed:false};
 }
+// Durable daily claim, including uncertain outcomes; no automatic retry.
+export async function collectApprovedCoreForm4Once({base,identity,guard,secSharedGuard,fetchImpl,now=Date.now()}={}){
+ if(!APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker)||secSharedGuard!==true||guard?.flagState!=='TRUE'||guard?.rootStatus!=='EXISTS_VERIFIED'||guard?.ledgerStatus!=='VALID'||typeof fetchImpl!=='function')return skipped('SEC_SHARED_GUARD_REQUIRED');
+ if(!Number.isSafeInteger(now)||now<1)return skipped('INVALID_TIME');
+ const kst=new Date(now+9*3600000).toISOString();
+ if(Number(kst.slice(11,13))<18)return skipped('BEFORE_KST_18');
+ const retained=await readApprovedCoreSubmissionFromZip({base,identity});
+ const {target}=targetFor(base,identity),dir=path.dirname(target);
+ if(!fs.lstatSync(dir).isDirectory()||fs.lstatSync(dir).isSymbolicLink()||fs.realpathSync.native(dir)!==dir)throw Error('FORM4_PATH_UNSAFE');
+ const claim=path.join(dir,'CIK'+identity.cik+'.form4-'+kst.slice(0,10)+'.attempt.json');
+ try{fs.writeFileSync(claim,JSON.stringify({schema:'ZGMINI_FORM4_ATTEMPT_V1',at:new Date(now).toISOString(),source:retained.source}),{flag:'wx'});}
+ catch(e){if(e.code==='EEXIST')return skipped('FORM4_ALREADY_ATTEMPTED_KST_DATE');throw e;}
+ return collectApprovedCoreForm4({identity,document:retained.document,guard,secSharedGuard,fetchImpl,now});
+}
 export async function loadApprovedCoreCollectionScope({base,now=Date.now()}={}){
  try{
   const {inspectRetainedCompanyRegistry}=await import('./company-stored-registry-readonly.mjs');
@@ -105,7 +119,7 @@ export async function collectRegisteredCompanySubmissions({base,identities=ACTIV
    results.push({securityKey:identity.securityKey,initial:skipped(status),refresh:skipped(status),sharedIssuerSecurityKey:prior.securityKey});
    continue;
   }
-  let initial,refresh,retainedSource;
+  let initial,refresh,retainedSource,form4;
   if(APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker)){
    try{const retained=await readApprovedCoreSubmissionFromZip({base,identity});retainedSource={status:retained.status,...retained.source};}
    catch(error){retainedSource={status:'RETAINED_SOURCE_UNVERIFIED',code:error?.code??error?.message};}
@@ -116,8 +130,12 @@ export async function collectRegisteredCompanySubmissions({base,identities=ACTIV
   try{
    refresh=await refreshRegisteredCompanySubmissions({base,identity,initial,guard,fetchImpl,now});
   }catch{refresh={status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null};}
+  if(APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker)){
+   try{form4=await collectApprovedCoreForm4Once({base,identity,guard,secSharedGuard,fetchImpl,now});}
+   catch{form4={status:'FORM4_OUTCOME_UNVERIFIED',providerRequests:null,publicationAllowed:false};}
+  }
   if(ns&&initial?.status!=='IDENTITY_UNVERIFIED')issuerOutcomes.set(identity.cik,{legacy:ns.legacy,securityKey:identity.securityKey});
-  results.push({securityKey:identity?.securityKey??null,initial,refresh,...(retainedSource?{retainedSource}:{})});
+  results.push({securityKey:identity?.securityKey??null,initial,refresh,...(retainedSource?{retainedSource}:{}),...(form4?{form4}:{})});
  }
  return results;
 }
