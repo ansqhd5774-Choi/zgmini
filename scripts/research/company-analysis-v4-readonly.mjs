@@ -26,7 +26,7 @@ const tags={
  income_tax:['IncomeTaxExpenseBenefit'],ocf:['NetCashProvidedByUsedInOperatingActivities'],
  capex:['PaymentsToAcquirePropertyPlantAndEquipment'],da:['DepreciationDepletionAndAmortization','DepreciationAndAmortization','DepreciationAmortizationAndAccretionNet','Depreciation'],
  interest_expense:['InterestExpense'],cash:['CashAndCashEquivalentsAtCarryingValue'],
- short_term_investments:['ShortTermInvestments'],total_debt:['DebtCurrentAndNoncurrent','DebtLongtermAndShorttermCombinedAmount','LongTermDebt'],debt_current:['DebtCurrent','LongTermDebtCurrent'],debt_noncurrent:['LongTermDebtNoncurrent'],
+ short_term_investments:['ShortTermInvestments'],long_term_marketable_securities:['MarketableSecuritiesNoncurrent','AvailableForSaleSecuritiesDebtSecuritiesNoncurrent'],total_debt:['DebtCurrentAndNoncurrent','DebtLongtermAndShorttermCombinedAmount','LongTermDebt'],debt_current:['DebtCurrent','LongTermDebtCurrent'],debt_noncurrent:['LongTermDebtNoncurrent'],
  current_assets:['AssetsCurrent'],current_liabilities:['LiabilitiesCurrent'],total_assets:['Assets'],
  stockholders_equity:['StockholdersEquity']
 };
@@ -53,6 +53,7 @@ export function convertCompanyFacts(doc,submissions,cik,asOf){
   }
  }
  // Point-in-time share count (unit: shares) for internal EV / target price calculation only.
+ const sharePeriods=new Set();
  for(const tag of shareTags){
   const rows=doc.facts?.['us-gaap']?.[tag]?.units?.shares;
   if(!Array.isArray(rows))continue;
@@ -63,6 +64,22 @@ export function convertCompanyFacts(doc,submissions,cik,asOf){
    const key=JSON.stringify(['shares_diluted',r.accn,null,r.end]);
    if(!selected.has(key)){
     selected.set(key,{cik,metric_key:'shares_diluted',unit:'shares',value_num:r.val,period_start:null,period_end:r.end,frame_duration_days:null,accession_number:r.accn,acceptance_at:a.acceptance_at,form_type:a.form_type});
+    sharePeriods.add(`${r.accn}:${r.end}`);
+   }
+  }
+ }
+ // Cover-page fallback via dei:EntityCommonStockSharesOutstanding when us-gaap share count is absent for a filing/period.
+ const deiShareRows=doc.facts?.dei?.EntityCommonStockSharesOutstanding?.units?.shares;
+ if(Array.isArray(deiShareRows)){
+  for(const r of deiShareRows){
+   const a=index.get(r.accn);
+   if(!a||a.form_type!==r.form||a.filed!==r.filed||stamp(a.acceptance_at)>stamp(asOf)||!day(r.end)||r.end>r.filed||!Number.isFinite(r.val)||r.val<=0)continue;
+   if(r.start!=null)continue;
+   if(sharePeriods.has(`${r.accn}:${r.end}`))continue;
+   const key=JSON.stringify(['shares_diluted',r.accn,null,r.end]);
+   if(!selected.has(key)){
+    selected.set(key,{cik,metric_key:'shares_diluted',unit:'shares',value_num:r.val,period_start:null,period_end:r.end,frame_duration_days:null,accession_number:r.accn,acceptance_at:a.acceptance_at,form_type:a.form_type});
+    sharePeriods.add(`${r.accn}:${r.end}`);
    }
   }
  }
