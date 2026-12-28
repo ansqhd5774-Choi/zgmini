@@ -103,6 +103,7 @@ export async function GET(request: Request) {
       },
       target_price: readyTarget,
       target_price_low: band?.low ?? null,
+      target_price_mid: band?.base ?? null,
       target_price_high: band?.high ?? null,
       target_price_status: target?.status ?? 'MISSING',
       target_price_series: targetSeries,

@@ -26,7 +26,7 @@ const tags={
  income_tax:['IncomeTaxExpenseBenefit'],ocf:['NetCashProvidedByUsedInOperatingActivities'],
  capex:['PaymentsToAcquirePropertyPlantAndEquipment'],da:['DepreciationDepletionAndAmortization','DepreciationAndAmortization','DepreciationAmortizationAndAccretionNet','Depreciation'],
  interest_expense:['InterestExpense'],cash:['CashAndCashEquivalentsAtCarryingValue'],
- short_term_investments:['ShortTermInvestments'],long_term_marketable_securities:['MarketableSecuritiesNoncurrent','AvailableForSaleSecuritiesDebtSecuritiesNoncurrent'],total_debt:['DebtCurrentAndNoncurrent','DebtLongtermAndShorttermCombinedAmount','LongTermDebt'],debt_current:['DebtCurrent','LongTermDebtCurrent'],debt_noncurrent:['LongTermDebtNoncurrent'],
+ short_term_investments:['ShortTermInvestments'],long_term_marketable_securities:['MarketableSecuritiesNoncurrent','AvailableForSaleSecuritiesDebtSecuritiesNoncurrent','AvailableForSaleSecuritiesDebtMaturitiesAfterOneThroughFiveYearsFairValue'],total_debt:['DebtCurrentAndNoncurrent','DebtLongtermAndShorttermCombinedAmount','LongTermDebt'],debt_current:['DebtCurrent','LongTermDebtCurrent'],debt_noncurrent:['LongTermDebtNoncurrent'],
  current_assets:['AssetsCurrent'],current_liabilities:['LiabilitiesCurrent'],total_assets:['Assets'],
  stockholders_equity:['StockholdersEquity']
 };
