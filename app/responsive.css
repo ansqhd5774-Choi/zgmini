@@ -1284,7 +1284,7 @@
 .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card [data-kr-market][aria-pressed=false]>span:first-child{opacity:.46}
 .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector button{font-size:12px;color:#f1f5f9}
 @media(max-width:959px){
- .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector{left:calc(-1 * var(--fg-shared-left) - 6px);grid-template-rows:repeat(3,22px);container-type:normal}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector{left:calc(-1 * var(--fg-shared-left) - 12px);grid-template-rows:repeat(3,22px);container-type:normal}
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector button{height:22px;max-height:none;grid-template-columns:8px minmax(0,3fr) minmax(0,2fr) 26px;line-height:1;gap:2px}
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector button>span:nth-child(2){display:contents}
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector [data-market-label]{text-align:center;justify-self:stretch;white-space:nowrap}
