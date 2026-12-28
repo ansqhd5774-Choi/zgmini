@@ -10,7 +10,7 @@ test('US gauge consumes inspected score and restores latest when inspection clea
 });
 test('Korean gauge consumes chart inspection and clears on period change',()=>{
  const s=read('app/korea-composite-view.tsx');
- assert.ok(s.includes('onInspectPoint={detail?undefined:inspectionStore.publish}'));
+ assert.ok(s.includes('onInspectPoint={inspectionStore.publish}'));
  assert.ok(s.includes('score={score===null?value:score.toFixed(1)}'));
  assert.ok(s.includes('inspectionStore.publish(null);setSelectedPeriod(period)'));
 });
@@ -21,13 +21,15 @@ test('US desktop selector has bounded three-column layout',()=>{
  assert.ok(!s.includes('[data-us-market="russell"]{justify-self:end}'));
 });
 
-test('Korean inspection subscription is confined to the gauge leaf',()=>{
+test('Korean inspection subscriptions stay in gauge and selector leaves, not chart parent',()=>{
  const s=read('app/korea-composite-view.tsx');
  const [leaf,parent]=s.split('export function KoreanCountryCard');
  assert.ok(leaf.includes('useSyncExternalStore(store.subscribe,store.getSnapshot,store.getServerSnapshot)'));
  assert.ok(!parent.includes('useSyncExternalStore('));
  assert.ok(!parent.includes('setInspectedPoint'));
  assert.ok(parent.includes('scoreOverride={!detail?<KoreanInspectedGauge'));
+ assert.ok(parent.includes('<KoreanMarketButtons markets={markets} selected={selectedMarkets} store={inspectionStore}'));
+ assert.ok(read('app/korea-market-selector.tsx').includes('useSyncExternalStore(store.subscribe,store.getSnapshot,store.getServerSnapshot)'));
  const store=read('components/chart-inspection-observer.tsx');
  assert.ok(store.includes('point.date===next.date&&point.score===next.score'));
 });

@@ -163,6 +163,8 @@ test('Korea independent API markets survive store refresh without borrowing comp
  await store.load();assert.equal(store.snapshot().markets.KOSPI.score,0);assert.equal(store.snapshot().markets.KOSDAQ.score,null);assert.equal(store.snapshot().markets.KOSPI.history[0].score,0);
  const ui=read('app/korea-composite-view.tsx');assert.match(ui,/comparisonLines=\{comparisonLines\}/);
  assert.doesNotMatch(ui,/id:'korea',key:'KOREA'/,'national composite is fixed like the USA primary series');
- assert.match(ui,/const value=markets\[m.key\],ready=value\?\.status==='READY'/);
- assert.match(ui,/disabled=\{!ready\}/,'unavailable markets cannot be selected');
+ assert.match(ui,/<KoreanMarketButtons markets=\{markets\}/);
+ const selector=read('app/korea-market-selector.tsx');
+ assert.match(selector,/const market=markets\[m.key\],ready=market\?\.status==='READY'/);
+ assert.match(selector,/disabled=\{!ready\}/,'unavailable markets cannot be selected');
 });
