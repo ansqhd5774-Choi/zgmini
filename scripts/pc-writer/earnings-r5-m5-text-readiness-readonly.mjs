@@ -28,6 +28,7 @@ export function inspectM5RetainedTextReadonly(base,{asOf,retained,includeReviewP
  return {version:'E1-R5-M5-ACTUAL-TEXT-READINESS-R3',sampleSha256:sources.sampleSha256,manifestSha256:sources.manifestSha256,
   sourceFilings:sources.report.length,verifiedEnvelopes:sources.report.filter(f=>f.status==='VERIFIED_ENVELOPE').length,
   completeInventories:sources.report.filter(f=>f.inventoryComplete).length,
+  unassessedGraphics:sources.filings.reduce((n,f)=>n+f.documents.filter(d=>d.type==='GRAPHIC').length,0),
   embeddedDocuments:sources.filings.reduce((n,f)=>n+f.documents.length,0),eligibleDocuments:rows.length,textReady:rows.filter(r=>r.status==='TEXT_READY').length,
   extractedRecords:rows.reduce((n,r)=>n+(r.extractedRecords??0),0),rows,metrics:null,independentReferenceDocuments:0,m5Complete:false,
   ...(includeReviewPacket?{reviewPacket}:{}),productionActivation:false,operationalWrites:0,providerCalls:0};

@@ -38,5 +38,7 @@
     "sourceAsOf": "2026-10-13T20:35:15.530Z",
     "sampleFingerprint": "c43ff371781fd5846333002c8eee71659d36c35f104977ce8e8b19de4a554642",
     "validForCurrent168Sample": false
-  }
+  },
+  "unassessedGraphics": 1224,
+  "graphicsReviewStatus": "RELEVANCE_TRIAGE_NOT_PERFORMED"
 }
