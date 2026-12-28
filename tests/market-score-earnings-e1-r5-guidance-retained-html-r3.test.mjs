@@ -15,6 +15,11 @@ test('bad source, truncated roots and invalid numeric entities remain explicit f
  assert.equal(review('<html>truncated').reason,'HTML_ROOT_INCOMPLETE');
  assert.equal(review('<html><body>&#0;</body></html>').reason,'ENTITY_INVALID');
 });
+test('removed comments and hidden XBRL do not concatenate surrounding tokens into markup or invented words',()=>{
+ const r=review('<html><body><p>GA<!-- comment -->AP</p><p>EPS<ix:hidden>999</ix:hidden>USD/SHARE</p></body></html>');
+ assert.equal(r.complete,true);assert.ok(r.text.includes('GA AP'));assert.ok(!r.text.includes('GAAP'));
+ assert.ok(r.text.includes('EPS USD/SHARE'));
+});
 test('review packet preserves full normalized text but never populates its own expected labels',()=>{
  const bytes=Buffer.from('<html><body><p>Guidance FY2027 GAAP EPS (USD/SHARE): 1 to 2</p></body></html>');
  const retained={sampleSha256:'s',manifestSha256:'m',report:[{status:'VERIFIED_ENVELOPE',inventoryComplete:true}],filings:[{
