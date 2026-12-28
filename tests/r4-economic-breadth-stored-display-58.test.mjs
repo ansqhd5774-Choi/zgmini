@@ -269,7 +269,7 @@ test('B1-R5 calendar is opt-in only for breadth detail UI, preserving other econ
  const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
  assert.match(panel,/id==="breadth"&&breadthChartCurrent\?breadthCalendarDisplayWindow\(/);
  assert.match(panel,/consumptionWindow\?\?creditCalendarWindow\?\?breadthCalendarWindow\?\?readyCalendarWindow/);
- assert.match(panel,/retentionSegments=\{(?:calendarWindow|activeCalendarWindow)\?\.retentionSegments/);
+ assert.ok(panel.includes("id==='breadth'?breadthCalendarWindow?.displayRetentionSegments:activeCalendarWindow?.retentionSegments"));
 });
 
 test('#2882 separates verified evaluation date from actual observation date',()=>{
@@ -358,6 +358,10 @@ test('#2882 full stored reader and breadth adapter preserve Christmas hold and u
  assert.ok(held.retentionSegments.some(s=>s.kind==='VERIFIED_HOLD'&&s.from.date==='2026-12-24'&&s.to.date==='2026-12-28'&&s.from.score===40&&s.to.score===40));
  assert.deepEqual(held.periods,{week:0,month:0,threeMonth:0,sixMonth:0,year:0});
  assert.deepEqual(prior.domain,before);
+ assert.deepEqual(held.displayPoints.slice(-5),['24','25','26','27','28'].map(d=>({date:'2026-12-'+d,score:40})));
+ assert.equal(held.displayRetentionSegments.some(s=>s.to.date==='2026-12-28'),false);
+ const {inspectTimeAxisPoint,timeAxisInspectionRows}=await import('../lib/chart-time-axis-retention-r1.mjs');
+ assert.deepEqual(inspectTimeAxisPoint(timeAxisInspectionRows(held.displayPoints),held.timeAxis.domain,held.displayRetentionSegments,100,0,100),{date:'2026-12-28',score:40});
  const nextRecord=base('2026-12-28',60);
  nextRecord.runtime={asOfDate:'2026-12-29',observationDate:'2026-12-28',lagTradingSessions:0};
  nextRecord.trend=[...rows,{label:'2026-12-28',value:60}];
@@ -369,4 +373,5 @@ test('#2882 full stored reader and breadth adapter preserve Christmas hold and u
  const failed=breadthCalendarDisplayWindow(prior.domain,'2026-12-28','2026-12-28','1Y',true);
  assert.ok(failed);
  assert.ok(failed.retentionSegments.every(s=>s.kind!=='VERIFIED_HOLD'));
+ assert.deepEqual(failed.displayPoints,failed.points);
 });
