@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {resolveCompanyIdentity,parseSymbolArg} from '../scripts/research/company-v4-targeted.mjs';
+import {convertCompanyFacts} from '../scripts/research/company-analysis-v4-readonly.mjs';
+const registry={data:[[1838359,'Rigetti Computing','RGTI','Nasdaq'],[1824920,'IonQ','IONQ','NYSE']]};
+test('targeted symbol resolves without IONQ hardcoding',()=>{
+ assert.equal(resolveCompanyIdentity(registry,parseSymbolArg(['--symbol=RGTI'])).cik,'0001838359');
+ assert.equal(resolveCompanyIdentity(registry,'IONQ').cik,'0001824920');
+});
+test('missing, ambiguous and invalid symbols fail closed',()=>{
+ assert.throws(()=>parseSymbolArg([]));
+ assert.throws(()=>parseSymbolArg(['--symbol=RGTI','--symbol=IONQ']));
+ assert.throws(()=>resolveCompanyIdentity(registry,'UNKNOWN'));
+ assert.throws(()=>resolveCompanyIdentity({data:[...registry.data,registry.data[0]]},'RGTI'));
+});
+test('existing instant share contract ignores duration diluted shares and uses cover fallback',()=>{
+ const cik='0001838359',accn='0001838359-26-000001',filed='2026-11-10',end='2026-09-30',form='10-Q';
+ const row={accn,filed,end,form,val:100};
+ const sub={cik,filings:{recent:{accessionNumber:[accn],acceptanceDateTime:[filed+'T12:00:00Z'],form:[form],filingDate:[filed]}}};
+ const doc={cik,facts:{'us-gaap':{WeightedAverageNumberOfDilutedSharesOutstanding:{units:{shares:[{...row,start:'2026-07-01',val:80}]}},CommonStockSharesOutstanding:{units:{shares:[row]}}},dei:{EntityCommonStockSharesOutstanding:{units:{shares:[{...row,val:110}]}}}}};
+ const read=()=>convertCompanyFacts(doc,sub,cik,'2026-12-01T00:00:00Z').filter(x=>x.metric_key==='shares_diluted').map(x=>x.value_num);
+ assert.deepEqual(read(),[100]);
+ delete doc.facts['us-gaap'].CommonStockSharesOutstanding;
+ assert.deepEqual(read(),[110]);
+});
