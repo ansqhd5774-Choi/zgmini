@@ -10,7 +10,7 @@ import "../fear-greed-detail-r1.css";
 import "./korea-layout-parity-r1.css";
 
 const title = "한국 공포탐욕지수·공탐 지수 | 코스피·국내 주식 투자심리 - ZGmini";
-const description = "한국 공포탐욕지수(공탐 지수)의 최근 점수·관측일·기간별 차트와 7개 핵심 신호를 확인하세요. 한국 공포지수·코스피 공탐으로 국내 주식 투자심리를 살펴보는 ZGmini 자체 지표이며 504개 유효 관측치 기준창을 사용합니다.";
+const description = "한국 공포탐욕지수의 최근 점수·관측일·1년 차트와 코스피·코스닥·코넥스 구성시장 점수를 확인하세요. 세 시장의 심리 점수를 전일 상장시가총액 비중으로 합산하는 ZGmini 자체 전체시장 지표입니다.";
 const url = "https://zgmini.kr/fear-greed/korea/";
 export const metadata: Metadata = {
   title, description, alternates: { canonical:url }, robots:{index:true,follow:true},
@@ -23,9 +23,9 @@ export default async function KoreaPage() {
       <p className="zg-fg-eyebrow">DATA-DRIVEN KOREA MARKET SENTIMENT</p>
       <h1>한국 공포탐욕지수</h1>
       <KoreaIntroHeading>
-      <h2 className="zg-fg-subheading">코스피 투자심리를 0~100으로 읽는 데이터 지표</h2>
+      <h2 className="zg-fg-subheading">세 시장의 투자심리를 0~100으로 읽는 한국 종합 지표</h2>
       <p className="zg-fg-intro">한국 공포탐욕지수는 한국 공탐지수라고도 부르며, 코스피 등 국내 주식시장의 위험 선호와 위험 회피 흐름을 0~100 점수로 보여주는 ZGmini 자체 지표입니다. 점수가 낮을수록 공포, 높을수록 탐욕 방향으로 해석합니다.</p>
-      <p className="zg-fg-method">Momentum·Strength·Breadth·Put/Call·Volatility·Safe Haven·Junk Bond 등 <strong className="text-white">7개 핵심 신호</strong>를 각 신호의 최근 <strong className="text-white">504개 유효 관측치 기준창</strong>에서 비교해 한국 시장의 투자심리 흐름을 수치화합니다. CNN 미국 공포탐욕지수와는 입력 시장과 산출 방식이 다릅니다.</p>
+      <p className="zg-fg-method"><strong className="text-white">코스피·코스닥·코넥스</strong>의 기존 심리 점수에 <strong className="text-white">직전 거래일 상장시가총액 비중</strong>을 적용해 종합합니다. 개별 시장의 7팩터 계산은 그대로 유지하며, 코넥스는 비교 가능한 종목집합의 대체 모델을 사용합니다. 과거 이력은 현재 방법론으로 재구성한 값이며 CNN 미국 지수와 산출 방식이 다릅니다.</p>
       </KoreaIntroHeading>
       <nav className="zg-fg-country-tabs" aria-label="공포탐욕 국가별 상세페이지">
       <a href="/fear-greed/usa/">미국 · CNN</a>
@@ -38,8 +38,8 @@ export default async function KoreaPage() {
      <ArrowUpRight size={15} aria-hidden="true"/>
     </a>
     <div className="zg-fg-facts" aria-label="한국 공포탐욕 분석 범위">
-        <span className="bg-white/5 px-3 py-3"><strong className="block text-xl text-white">7</strong><small className="text-[11px] tracking-wider text-slate-400">SIGNALS</small></span>
-        <span className="bg-white/5 px-3 py-3"><strong className="block text-xl text-white">504</strong><small className="text-[11px] tracking-wider text-slate-400">WINDOW</small></span>
+        <span className="bg-white/5 px-3 py-3"><strong className="block text-xl text-white">3</strong><small className="text-[11px] tracking-wider text-slate-400">MARKETS</small></span>
+        <span className="bg-white/5 px-3 py-3"><strong className="block text-xl text-white">전일</strong><small className="text-[11px] tracking-wider text-slate-400">CAP WEIGHT</small></span>
         <span className="bg-white/5 px-3 py-3"><strong className="block text-xl text-white">0–100</strong><small className="text-[11px] tracking-wider text-slate-400">INDEX</small></span>
         <span className="bg-white/5 px-3 py-3"><strong className="block text-xl text-white">KR</strong><small className="text-[11px] tracking-wider text-slate-400">MARKET</small></span>
       </div>
@@ -48,10 +48,10 @@ export default async function KoreaPage() {
     <DataPanel/>
     <DetailReadingGuide title="한국 지수의 출처와 관측일" variant="beginner"
       sections={[
-        {title:"국내 시장을 위한 자체 지표",text:"한국 공포탐욕지수는 CNN 미국 지수를 그대로 복제한 값이 아닙니다. 화면의 출처 표시에 따라 한국거래소 통계정보와 한국은행 ECOS 등 국내 시장 자료를 ZGmini가 가공한 결과입니다. 방법론과 입력 시장이 다른 미국 지수와 점수 크기만으로 우열을 비교하지 마세요."},
+        {title:"국내 시장을 위한 자체 지표",text:"한국 공포탐욕지수는 금융위원회 공공데이터와 금융투자협회 통계로 계산한 세 시장의 심리 점수를 전일 상장시가총액 비중으로 합산합니다. CNN 미국 지수와는 방법론과 입력 시장이 다르므로 점수 크기만으로 우열을 비교하지 마세요."},
         {title:"관측 기준일과 갱신 지연을 구분하세요",text:"현재 점수 옆의 관측 기준일은 지수가 설명하는 데이터 시점입니다. 페이지를 연 날짜나 글 수정일과 다를 수 있습니다. 갱신이 지연되거나 일부 자료를 확인할 수 없는 경우에는 화면의 상태 안내를 함께 읽고, 누락을 0점으로 해석하지 마세요."},
       ]}
-      sources={[{href:"https://data.krx.co.kr/",label:"한국거래소 정보데이터시스템"},{href:"https://ecos.bok.or.kr/",label:"한국은행 ECOS"}]}
+      sources={[{href:"https://www.data.go.kr/",label:"공공데이터포털 · 금융위원회 및 금융투자협회 통계"}]}
       related={[{href:"/fear-greed/usa/",label:"미국 CNN 공포탐욕지수"}]}
     />
     <InvestorIntentGuide market="korea"/>

@@ -8,7 +8,7 @@ test('technical SEO sitemap includes every public route with truthful lastmod va
   const sitemap=read('public/sitemap.xml');
   assert.equal((sitemap.match(/<url>/g)||[]).length,36);
   for(const route of ["/about/","/sector-fear-greed/","/theme-fear-greed/","/stagflation-risk/","/credit-risk/","/debt-risk/","/inflation/","/recession/","/earnings-recession/","/asset-bubble/","/supply-shock/","/economic-indicators/inflation/","/economic-indicators/employment/","/economic-indicators/rates/","/economic-indicators/credit/","/economic-indicators/growth/","/economic-indicators/consumption/","/economic-indicators/earnings/","/economic-indicators/liquidity/","/economic-indicators/fund-flows/","/economic-indicators/breadth/","/economic-indicators/dollar-fx/","/economic-indicators/commodities/","/fear-greed/usa/","/fear-greed/korea/"])
-    assert.ok(sitemap.includes(`<loc>https://zgmini.kr${route}</loc><lastmod>2026-10-25</lastmod>`),route);
+    assert.ok(sitemap.includes(`<loc>https://zgmini.kr${route}</loc><lastmod>${route==='/fear-greed/korea/'?'2026-12-28':'2026-10-25'}</lastmod>`),route);
   for(const route of ["/","/outbreak/","/guides/fear-greed-buying/","/guides/cpi-pce-release/","/guides/fomc/"])
     assert.ok(sitemap.includes(`<loc>https://zgmini.kr${route}</loc><lastmod>2026-10-26</lastmod>`),route);
   for(const route of ["/usage/","/data-sources/","/investment-notice/"])

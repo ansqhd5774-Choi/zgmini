@@ -26,8 +26,8 @@ test('R2 Korea shows only public Revision 7 score and never exposes private weig
  for(const id of ['momentum','strength','breadth','putCall','volatility','safeHaven','junkBond'])assert.ok(korea.includes('id:"'+id+'"'));
  assert.ok(korea.includes('useKoreaFunds()'));
  assert.ok(korea.includes('c?.components??[]'));
- assert.ok(korea.includes('score:'));
- assert.ok(korea.includes('raw:null'));
+ assert.ok(korea.includes("c?.methodologyVersion==='kr-fg-national-cap-r1.0.0'"));
+ assert.ok(korea.includes('score.toFixed(6)'));
  assert.ok(data.includes('<KoreanCountryCard detail/>'));
  assert.ok(read('app/country-fear-greed.tsx').includes('<KoreanCountryCard showBreadth/>'));
  assert.ok(data.includes('<KoreaFactorAnalysisR2/>'));
