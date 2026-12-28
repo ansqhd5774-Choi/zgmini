@@ -58,3 +58,25 @@ export async function inspectCurrentStores(db) {
  }
  return {publicationAllowed:false,operationalWrites:0,stores:out};
 }
+
+export const COMPOSITE_ARCHIVE_READ = "SELECT snapshot_key,body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key LIKE 'composite-observed:%' ORDER BY snapshot_key ASC";
+// Calculation archive does not contain per-point public delivery receipts.
+// Preserve the observed calculation timestamp without promoting it to publication.
+export async function readCompositeArchive(db,cutoff){
+ if(!Number.isFinite(stamp(cutoff)))throw Error('HISTORICAL_CONTRACT_INVALID');
+ const {results}=await db.prepare(COMPOSITE_ARCHIVE_READ).all();
+ if(!Array.isArray(results))throw Error('ARCHIVE_READ_INVALID');
+ const observations=[];
+ for(const row of results){
+  const body=JSON.parse(row.body);
+  if(body.version!=='COMPOSITE_CALCULATED_SCORES_R1'||row.snapshot_key!=='composite-observed:'+body.date||!Array.isArray(body.points)||!Number.isSafeInteger(row.stored_at))throw Error('ARCHIVE_ROW_INVALID');
+  let previous=-Infinity;
+  for(const p of body.points){
+   const t=stamp(p.calculatedAt);
+   if(!Number.isFinite(t)||t<=previous||p.calculatedAt.slice(0,10)!==body.date||t>row.stored_at||typeof p.score!=='number'||!Number.isFinite(p.score)||p.score<0||p.score>100)throw Error('ARCHIVE_POINT_INVALID');
+   previous=t;
+   if(t<=stamp(cutoff))observations.push({category:'marketSignal',symbol:'IONQ',provenance:'OBSERVED_CALCULATION',calculatedAt:p.calculatedAt,value:p.score,source:row.snapshot_key,sourceSha256:sha(row.body)});
+  }
+ }
+ return {observations,historicalPublicationVerified:false,publicationAllowed:false,operationalWrites:0};
+}
