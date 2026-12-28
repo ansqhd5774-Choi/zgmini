@@ -18,17 +18,25 @@ export function reconstructQuarters(base,document,submissions,{from,through,meta
  return {accession,filedDate:v.filed,asOf,provenance:'RECONSTRUCTED',scorePublicationVerified:false,peerUniverseVerified:false,rows};
  });
 }
-export function runSecQuarterBackcast(base,{from='2024-01-01T00:00:00Z',through='2026-12-24T23:59:59Z'}={}){
+export function verifySubmissions(bytes,expectedSha256,from,through){
+ if(!Buffer.isBuffer(bytes)||!/^[a-f0-9]{64}$/.test(expectedSha256??'')||createHash('sha256').update(bytes).digest('hex')!==expectedSha256)throw Error('BACKCAST_SUBMISSIONS_SHA_MISMATCH');
+ const doc=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
+ if(!filingCutoffs(doc,from,through).length)throw Error('BACKCAST_NO_VALID_ACCEPTANCE');
+ return doc;
+}
+export function runSecQuarterBackcast(base,{source='incoming',expectedSha256,from='2024-01-01T00:00:00Z',through='2026-12-24T23:59:59Z'}={}){
  if(!path.isAbsolute(base))throw Error('BACKCAST_BASE_INVALID');
  const incoming=path.join(base,'manual-input','e1-r5','incoming');
- const bytes=fs.readFileSync(path.join(incoming,'submissions','CIK'+cik+'.json'));
- const submissions=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
+ if(!['incoming','intake'].includes(source))throw Error('BACKCAST_SOURCE_INVALID');
+ const sourcePath=source==='intake'?path.join(base,'ionq-submissions-intake','CIK'+cik+'.json'):path.join(incoming,'submissions','CIK'+cik+'.json');
+ const bytes=fs.readFileSync(sourcePath);
+ const submissions=verifySubmissions(bytes,expectedSha256,from,through);
  const quarters=withCompanyFactsArchive(path.join(incoming,'companyfacts.zip'),read=>{
  const document=read(cik);
  if(!document)throw Error('BACKCAST_FACTS_MISSING');
  return reconstructQuarters(base,document,submissions,{from,through,metadata:{profile:'UNKNOWN',sector:null}});
  });
- return {symbol,quarters,submissionsSha256:createHash('sha256').update(bytes).digest('hex'),replayEligible:false,publicationAllowed:false,operationalWrites:0};
+ return {symbol,source,quarters,submissionsSha256:createHash('sha256').update(bytes).digest('hex'),replayEligible:false,publicationAllowed:false,operationalWrites:0};
 }
 
 export function inspectPitMembership(csv){
