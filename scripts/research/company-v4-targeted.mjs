@@ -329,6 +329,7 @@ export async function fetchForm4Aggregate(submissions, cik, asOfDay, maxFilings 
   }
   const windowStart = new Date(Date.parse(asOfDay) - 105 * 86400000).toISOString().slice(0, 10);
   const candidates = [];
+  let metadataComplete = true;
   for (let i = 0; i < recent.accessionNumber.length; i++) {
     const form = recent.form?.[i];
     const filed = recent.filingDate?.[i];
