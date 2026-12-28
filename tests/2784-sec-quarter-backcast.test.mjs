@@ -11,3 +11,13 @@ test('reject invalid identity and ambiguous date-only cutoff',()=>{
  assert.throws(()=>filingCutoffs({...submissions,cik:1},from,through),/BACKCAST_INPUT_INVALID/);
  assert.throws(()=>filingCutoffs(submissions,from,'2025-05-01'),/BACKCAST_INPUT_INVALID/);
 });
+
+import {inspectPitMembership} from '../scripts/research/2784-sec-quarter-backcast.mjs';
+test('SP500 membership cannot certify V4 industry or peers',()=>{
+ const csv='symbol,sector,date_added,date_removed\n'+Array.from({length:500},(_,i)=>'T'+i+',information_technology,2020-01-01,').join('\n')+'\nIONQ,information_technology,2025-01-01,2026-01-01';
+ const r=inspectPitMembership(csv);
+ assert.equal(r.intervals.length,1);
+ assert.equal(r.intervals[0].dateRemoved,'2026-01-01');
+ assert.equal(r.v4PeerUniverseVerified,false);
+ assert.equal(r.v4IndustryVerified,false);
+});
