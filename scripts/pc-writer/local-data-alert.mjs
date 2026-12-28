@@ -51,7 +51,7 @@ function readVerifiedOptionalRoutes(base,now){
   const at=Date.parse(event?.at??'');
   const coreCycleId=coreCycleIdFromEnv({ZGMINI_CORE_CYCLE_ID:event?.coreCycleId});
   if(!coreCycleId||event?.lane!=='core'||!Number.isFinite(at)||at>now||now-at>24*3600_000||
-     !Array.isArray(event.resourceAssessments)||event.resourceAssessments.length>2)continue;
+     !Array.isArray(event.resourceAssessments)||event.resourceAssessments.length>3)continue;
   for(const rawAssessment of event.resourceAssessments){
    const assessment=safeResourceAssessment(rawAssessment);
    if(assessment?.resource!=='OPTIONAL_UNAVAILABLE'||!Array.isArray(assessment.optionalUnavailableRoutes)||

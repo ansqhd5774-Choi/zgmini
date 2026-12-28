@@ -6,7 +6,7 @@ import path from 'node:path';
 import {observeCommunicationFetch,appendProviderEndpointEvent,providerEndpointFingerprint,readProviderEndpointEvents} from '../scripts/pc-writer/provider-endpoint-fingerprint.mjs';
 import {classifyCommunication,refreshCommunicationAlerts,alertCollectionReport,updateDataAlert} from '../scripts/pc-writer/local-data-alert.mjs';
 import {appendCollectionEvent} from '../scripts/pc-writer/collection-events.mjs';
-import {assessFedResource,safeResourceAssessment} from '../lib/collection-resource-assessment.mjs';
+import {assessFedResource,assessFedHistoryResource,safeResourceAssessment} from '../lib/collection-resource-assessment.mjs';
 
 const url='https://apps.bea.gov/api/data?key=fixture-private',other='https://api.stlouisfed.org/fred/series/observations';
 const key=u=>{const x=providerEndpointFingerprint(u);return x.host+':'+x.id};
@@ -203,4 +203,46 @@ test('matching route with different Core cycle cannot suppress a 404 alert',asyn
   f.setNow(at+1);f.refresh();
   assert(!f.state().active[key(jan)],'same-cycle bounded evidence is accepted');
  }finally{f.close();}
+});
+
+test('verified same-run fed_fomc_history 404 retires exact past-month alert and rejects invalid months or 503',async()=>{
+ const april='https://www.federalreserve.gov/newsevents/2026-april.htm?view=calendar';
+ assert.equal(key(april),'www.federalreserve.gov:11d13e7c560a77287ad8d8ada54af57b');
+ assert.equal(safeResourceAssessment(assessFedHistoryResource({
+  currentMonth:'2026-12',past404Months:['2026-12'],outputVerified:true,source:{status:'READY',coveredMonths:['2026-12']}
+ })),null);
+ assert.equal(safeResourceAssessment(assessFedHistoryResource({
+  currentMonth:'2026-12',past404Months:['2027-01'],outputVerified:true,source:{status:'READY',coveredMonths:['2026-12']}
+ })),null);
+ assert.equal(safeResourceAssessment(assessFedHistoryResource({
+  currentMonth:'2026-12',past404Months:['2026-01','2026-02','2026-03','2026-04'],outputVerified:true,source:{status:'READY',coveredMonths:['2026-12']}
+ })),null);
+ const historyAssessment=safeResourceAssessment(assessFedHistoryResource({
+  currentMonth:'2026-12',past404Months:['2026-04'],outputVerified:true,source:{status:'READY',coveredMonths:['2026-12']}
+ }));
+ assert(historyAssessment);
+ assert.deepEqual(historyAssessment.optionalUnavailableRoutes,[{host:'www.federalreserve.gov',id:'11d13e7c560a77287ad8d8ada54af57b'}]);
+
+ // Same-run retirement works even when 3 assessments coexist in the same core event.
+ const f=fixture();try{
+  await f.record(april,[404]);f.refresh();
+  assert(f.state().active[key(april)]);
+  const at=time+3600_000;
+  const future=verifiedFedOptionalAssessment();
+  const sec={version:1,scope:'sec_earnings',raw:{ok:7,failed:2,unknown:0,total:9},resource:'UNVERIFIED'};
+  appendCollectionEvent(f.base,{coreCycleId,at:new Date(at).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[future,sec,historyAssessment]});
+  f.setNow(at);f.refresh();
+  assert(!f.state().active[key(april)],'3rd assessment (fed_fomc_history) must be preserved and retire exact 404');
+  assert.equal(f.state().communicationSeen[key(april)].outcome,'OPTIONAL_UNAVAILABLE');
+ }finally{f.close();}
+
+ // Refuses to retire a 503 alert on the exact same past-month route.
+ const f2=fixture();try{
+  await f2.record(april,[503]);f2.refresh();
+  assert(f2.state().active[key(april)]);
+  const at=time+3600_000;
+  appendCollectionEvent(f2.base,{coreCycleId,at:new Date(at).toISOString(),lane:'core',status:'COMPLETE',resourceAssessments:[historyAssessment]});
+  f2.setNow(at);f2.refresh();
+  assert(f2.state().active[key(april)],'OPTIONAL_UNAVAILABLE must never retire 503');
+ }finally{f2.close();}
 });
