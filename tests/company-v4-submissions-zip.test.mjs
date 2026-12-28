@@ -55,3 +55,21 @@ test('ZIP64 submissions directory validates locator and entry count',()=>{
  assert.throws(()=>readStoredSubmission(root,cik,'IONQ'),/ZIP64_EOCD_INVALID/);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+import {createHash} from 'node:crypto';
+import {withSubmissionsArchiveProvenance} from '../lib/company-facts-archive-readonly.mjs';
+test('ZIP provenance hashes exact uncompressed bytes and rejects CRC corruption',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'v4-prov-'));
+ try{
+ const file=path.join(root,'submissions.zip'),good=zip64(doc),raw=Buffer.from(JSON.stringify(doc));
+ fs.writeFileSync(file,good);
+ const record=withSubmissionsArchiveProvenance(file,read=>read(cik));
+ assert.deepEqual(record.document,doc);
+ assert.equal(record.entry,name);
+ assert.equal(record.sha256,createHash('sha256').update(raw).digest('hex'));
+ assert.equal(record.bytes,raw.length);
+ assert.equal(record.crc32,crc32(raw));
+ const bad=Buffer.from(good);bad[30+Buffer.byteLength(name)]^=1;fs.writeFileSync(file,bad);
+ assert.throws(()=>withSubmissionsArchiveProvenance(file,read=>read(cik)),/ENTRY_CRC_OR_LENGTH/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
