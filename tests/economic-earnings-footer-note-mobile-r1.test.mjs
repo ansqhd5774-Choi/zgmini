@@ -19,5 +19,5 @@ test('mobile disclosure override is restricted to the 12-domain earnings detail'
  assert.match(block,/\.economic-detail-page\[data-economic-domain="earnings"\]/);
  assert.doesNotMatch(block,/\.earnings-recession-target-card|\.fg-card\.fg-shared-shell\s+\.cnn-panel-note/);
  assert.match(panel,/data-testid=\{\"economic-\"\+id\+\"-hero\"\}/);
- assert.match(panel,/earningsReferenceComparisons\?\"실제 저장 E1-R5 점수 우선 · 과거 참조 이력은 현재 빈티지 관측기간 재구성\(NOT PIT\)\"/);
+ assert.match(panel,/earningsReferenceComparisons\?\"실제 저장 E1-R5 점수 우선 · 과거 참조 이력은 현재 빈티지 관측기간 재구성\(NOT PIT\) · 점선은 결측 구간 연결\"/);
 });
