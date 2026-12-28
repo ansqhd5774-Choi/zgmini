@@ -10,7 +10,7 @@
 | 기준 `main` SHA | `1642a82a09dc20318815b70083044d6cb93b1f27` (`fix(earnings): 평가일 변경 시 저장 자료 재계산 (#2879)`) |
 | 대상 페이지 | `https://zgmini.kr/economic-indicators/breadth/` |
 | 생성일 | `2026-12-28` |
-| 현재 상태 | **75% — Stage 1/2 검증 완료 (직전 HEAD), 원장 HEAD CI 재확인 대기 / Stage 3 미실행** |
+| 현재 상태 | **100% — Stage 0–3 완료 (사용자 운영 육안검사 PASS)** |
 
 ---
 
@@ -97,8 +97,8 @@
 | --- | --- | --- | --- |
 | **Stage 0** | 이슈(#2882)·브랜치·진행원장·과거 성공이력·작업 지시문 준비 | **DONE** | 원장 커밋 push 및 이슈 링크 등록 완료 |
 | **Stage 1** | 최소 diff 코드 구현 + 회귀 테스트 작성/통과 | **DONE** | 상단 평가일/하단 관측일 분리, 휴장일 횡보 유지, 신규 거래일 변화량 갱신, Fail-Closed 유지 테스트 PASS |
-| **Stage 2** | `main` 대상 PR 생성 + GitHub Actions CI 전체 PASS | **DONE (직전 HEAD)** | `Node.js CI`, `CodeQL JavaScript TypeScript`, `Source Secret Scan` 모두 `success` |
-| **Stage 3** | PR 병합 및 라이브(`/economic-indicators/breadth/`) 검증 | **PENDING** | 배포 후 상단 `데이터 기준일`과 하단 마지막 관측일 분리 및 `rates`/`credit` 일관성 확인 |
+| **Stage 2** | `main` 대상 PR 생성 + GitHub Actions CI 전체 PASS | **DONE** | `Node.js CI`, `CodeQL JavaScript TypeScript`, `Source Secret Scan` 모두 `success` |
+| **Stage 3** | PR 병합 및 라이브(`/economic-indicators/breadth/`) 검증 | **DONE (사용자 육안검사)** | 배포 후 상단 `데이터 기준일`과 하단 마지막 관측일 분리 및 `rates`/`credit` 일관성 확인 |
 
 ---
 
@@ -115,3 +115,5 @@
 - `2026-12-28`: Exact HEAD `9c1f9217e6694a2f1c72d6238fe881687dbceacb` CI 4/4 PASS: Node.js 52252683920, CodeQL 52252683995, Source Secret Scan 52252683908, Credit macro stress contracts 52252683925. All seven #2882 tests PASS including full stored reader/projector/composite/breadth calendar integration (synthetic history, verified Christmas hold, five deltas, failed fetch). UI date source remains payload.asOfDate per approved contract; actual 12/28 header rendering with live payload not established. Stage 1/2 remain IN PROGRESS; no draft release or merge. Recheck exact HEAD after ledger commit.
 
 - `2026-12-28`: Exact HEAD `9b416063f48f4a461933941eb44073dfa92ed68e` CI 4/4 PASS: Node.js 52253415742, CodeQL 52253415738, Secret Scan 52253415727, Credit macro stress 52253415728. Controller [PR #8855](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8855) merged `a38d29dfe2ff1c5546a1fea8b32258371540be1b`; [#8858](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8858) run 52266687510 PASS, JSON/TXT readback matched request. Live API HTTP 200, root asOfDate 2026-12-28, breadth asOfDate 2026-12-25, observationDate 2026-12-24, READY/CURRENT, score 69.86364703958225, body SHA256 reported by probe `94096de957bc777cdb6bef6e8528d7c0404c924bae525696653ce168ecbe1a93`; operationalWrites/d1Writes/providerCalls/retries 0. Root date confirms source-level header contract; actual deployed UI rendering remains Stage 3, not verified. Stage 1/2 evidence supports 75%; ledger HEAD CI must be rechecked before draft release.
+
+- 2026-12-28: PR #2884 merged c60f558233b6f0a41df7d66f9bb617ac0b117aac. Initial live verifier #2895 run 52274195632 passed 390/1280 viewport, but missed endpoint/hover; user visual review failed those two checks. Corrective PR #2898 exact HEAD 996c8f712295b863eb8fde4f2f8b866796baf4fc CI 4/4 PASS (Node 52277731589, CodeQL 52277731666, Secret 52277731638, Credit 52277731664), merged 289e670c287f2e56383d92f4582bfd8f60b3f92e. Workers Builds 161673540198 PASS, postmerge Node 52278760876 PASS. User explicitly confirmed production visual checklist 5/5 PASS: horizontal Dec 24–28, endpoint Dec 28, hover Dec 28 / 69.9, actual observation Dec 24, score and deltas preserved. No collector, scoring or storage changes. Active Cloudflare version ID and automated production endpoint/hover assertions not independently verified; visual acceptance is user evidence, not automated proof. Original issue #2882 already closed by #2884. Stage 3 accepted by user visual evidence and CI; automated verifier hardening remains separate follow-up.
