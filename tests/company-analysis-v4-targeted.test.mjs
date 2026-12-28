@@ -36,3 +36,11 @@ test('peer loader uses retained ZIP rather than extracted directory',()=>{
 test('historical peer share fallback is bounded by acceptance and period dates',()=>{
  assert.match(adapterSource,/latestSharesFromFacts\(p\.rawFacts\.filter\(f => Date\.parse\(f\.acceptance_at\) <= Date\.parse\(qeIso\) && f\.period_end <= qe\)\)/);
 });
+
+test('distinct securities under one CIK do not invalidate the requested unique ticker',()=>{
+ const multi={data:[...registry.data,[1838359,'Rigetti Computing','RGTIW','Nasdaq']]};
+ assert.equal(resolveCompanyIdentity(multi,'RGTI').cik,'0001838359');
+ assert.equal(resolveCompanyIdentity(multi,'RGTI').symbol,'RGTI');
+ assert.throws(()=>resolveCompanyIdentity({data:[...multi.data,[999999,'Other','RGTI','NYSE']]},'RGTI'));
+ assert.throws(()=>resolveCompanyIdentity({data:[[1838359,'Rigetti Computing','RGTI','OTC']]},'RGTI'));
+});
