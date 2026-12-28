@@ -47,8 +47,20 @@ export function eligiblePeerEvidence(records,cutoff){
 }
 export function evaluateHistoricalQuarter({facts,market,peers=[],cutoff,qRev=null}){
  const runway=calculateFcfRunwayMonths(facts);
- // No target or score until authenticated peer inputs and market provenance are integrated.
- const missing={score:null,target:null,fcfRunway:runway,peerCount:0,replayEligible:false,provenance:'RECONSTRUCTED'};
  if(!Number.isFinite(fullStamp(cutoff))||facts?.cik!=='0001824920')throw Error('PIT_SCOPE_INVALID');
- return missing;
+ const valid=eligiblePeerEvidence(peers.map(p=>p.evidence),cutoff);
+ const ids=new Set(valid.map(e=>e.cik));
+ const selected=peers.filter(p=>ids.has(p.evidence?.cik)&&p.facts?.cik===p.evidence.cik&&p.facts.profile==='GENERAL'&&p.facts.sector===p.evidence.sector&&p.asOf===cutoff);
+ const missing={score:null,target:null,fcfRunway:runway,peerCount:selected.length,replayEligible:false,provenance:'RECONSTRUCTED'};
+ if(selected.length<30)return missing;
+ const median=values=>{const a=values.filter(Number.isFinite).sort((a,b)=>a-b);return a.length<30?null:(a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2;};
+ const sales=[],ebitda=[];
+ for(const p of selected){
+  const ev=p.market?.ev,rev=p.facts.revenue,eb=p.facts.operating_income+p.facts.da;
+  if(Number.isFinite(ev)&&ev>0&&rev>0&&ev/rev<100)sales.push(ev/rev);
+  if(Number.isFinite(ev)&&ev>0&&Number.isFinite(eb)&&eb>0&&ev/eb<150)ebitda.push(ev/eb);
+ }
+ const evaluation=evaluateUniverse([{facts,market},...selected.map(p=>({facts:p.facts,market:p.market}))])[0];
+ const target=calculateTargetPriceV4({facts,evaluation,peerMultiples:{evToSalesMedian:median(sales),evToEbitdaMedian:median(ebitda)},qRev,asOf:new Date(fullStamp(cutoff)).toISOString().slice(0,10)});
+ return {...missing,score:evaluation.finalScore,target:target.target_price,scoreStatus:evaluation.status};
 }
