@@ -26,3 +26,25 @@ test('archive calculation remains distinct from publication and excludes future 
  assert.equal(result.operationalWrites,0);
  assert.equal(result.observations[0].sourceSha256,createHash('sha256').update(body).digest('hex'));
 });
+
+import {inspectFilingReceipt,inspectRotationReceipt} from '../scripts/research/2784-ionq-historical-context.mjs';
+test('filing readback is not a historical company score publication',()=>{
+ const receipt={status:'VERIFIED',storedAt:Date.parse('2026-04-02T20:00:00Z'),body:'{}'};
+ const bytes=Buffer.from(JSON.stringify(receipt));
+ const result=inspectFilingReceipt(bytes,cutoff);
+ assert.equal(result.status,'FILING_READBACK_VERIFIED');
+ assert.equal(result.scorePublicationVerified,false);
+ assert.equal(result.sourceSha256,createHash('sha256').update(bytes).digest('hex'));
+ for(const change of [{status:'SUBMITTING'},{storedAt:Date.parse('2026-04-03T00:00:00Z')},{body:null}]){
+ assert.equal(inspectFilingReceipt(Buffer.from(JSON.stringify({...receipt,...change})),cutoff).status,'UNVERIFIED');
+ }
+});
+test('latest rotation receipt cannot establish historical publication',()=>{
+ const receipt={at:'2026-04-02T20:00:00Z',rotationActivity:{status:'VERIFIED'}};
+ const result=inspectRotationReceipt(Buffer.from(JSON.stringify(receipt)),cutoff);
+ assert.equal(result.status,'LATEST_WRITER_VERIFIED');
+ assert.equal(result.historicalPublicationVerified,false);
+ for(const change of [{at:'2026-04-03T00:00:00Z'},{at:'2026-04-02'},{rotationActivity:{status:'BLOCKED'}}]){
+ assert.equal(inspectRotationReceipt(Buffer.from(JSON.stringify({...receipt,...change})),cutoff).status,'UNVERIFIED');
+ }
+});
