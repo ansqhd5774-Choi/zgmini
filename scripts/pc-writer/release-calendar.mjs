@@ -15,7 +15,7 @@ import {getFomcMonthCollectionPlan} from './fomc-month-collection-plan.mjs';
 import {publicFeedStore} from '../../worker/public-feed-store.mjs';
 import {marketOperationalStore} from '../../worker/market-operational-store.mjs';
 import {collectEarningsApiLocal,collectEarningsApiForwardLocal} from './earnings-api-local.mjs';
-import {assessFedResource,safeResourceAssessment} from '../../lib/collection-resource-assessment.mjs';
+import {assessFedResource,assessFedHistoryResource,safeResourceAssessment} from '../../lib/collection-resource-assessment.mjs';
 
 export function safeNyFedCalendarFailure(error){
  const code=error?.message;
@@ -299,6 +299,7 @@ async function collectMissingFomcMonths({
   planned:[],
   verified:[],
   failed:[],
+  past404Months:[],
   providerRequests:0
  };
  const prefix=key+':fed_calendar:';
@@ -394,6 +395,7 @@ async function collectMissingFomcMonths({
 
    }catch{
     if(receipt.status===404&&month<currentMonth){
+     report.past404Months.push(month);
      try{
       await store.writeInput(
        attemptRecordId,
@@ -886,10 +888,20 @@ export async function collectReleaseCalendar(db,{now=Date.now(),fetchImpl=fetch,
   await store.writeOutput(key,body,now);
   // Only the affected optional 404 path incurs one bounded existing-output read.
   // Diagnostics never alter a collector result or block another job.
-  if(typeof onResourceAssessment==='function'&&fedResourceAttempts?.slice(1).some(r=>r.status===404))try{
+  const hasFedFuture404=Boolean(fedResourceAttempts?.slice(1).some(r=>r.status===404));
+  const hasFedHistory404=Boolean(fomcMonthCollection?.past404Months?.length>0);
+  if(typeof onResourceAssessment==='function'&&(hasFedFuture404||hasFedHistory404))try{
    const saved=await store.readOutput(key);
-   const assessment=safeResourceAssessment(assessFedResource({currentMonth:fedResourceAttempts[0]?.month,attempts:fedResourceAttempts,outputVerified:saved?.storedAt===now&&JSON.stringify(saved?.body)===JSON.stringify(body),source:sources.fed_calendar}));
-   if(assessment)onResourceAssessment(assessment);
+   const outputVerified=saved?.storedAt===now&&JSON.stringify(saved?.body)===JSON.stringify(body);
+   if(hasFedFuture404){
+    const assessment=safeResourceAssessment(assessFedResource({currentMonth:fedResourceAttempts[0]?.month,attempts:fedResourceAttempts,outputVerified,source:sources.fed_calendar}));
+    if(assessment)onResourceAssessment(assessment);
+   }
+   if(hasFedHistory404){
+    const currentMonth=fedResourceAttempts?.[0]?.month??new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now)).slice(0,7);
+    const historyAssessment=safeResourceAssessment(assessFedHistoryResource({currentMonth,past404Months:fomcMonthCollection.past404Months,outputVerified,source:sources.fed_calendar}));
+    if(historyAssessment)onResourceAssessment(historyAssessment);
+   }
   }catch{}
   // Only the local SQLite input lane receives this non-sensitive diagnostic.
   // The public output body and normal six-hour attempt time remain untouched.

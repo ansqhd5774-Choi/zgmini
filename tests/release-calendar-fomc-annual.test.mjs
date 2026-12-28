@@ -452,3 +452,37 @@ test('FOMC historical month backfill permanently skips past-month 404 while stil
   db.close();
  }
 });
+
+test('FOMC historical past-month 404 emits verified OPTIONAL_UNAVAILABLE assessment in same run while 503 does not',async()=>{
+ const db=localDatabase(':memory:');
+ try{
+  const store=publicFeedStore(db);await store.initialize();
+  const now=Date.parse('2026-12-27T10:00:00Z');
+  const assessments=[];
+  const fetchImpl=async url=>{
+   if(url===RELEASE_SOURCES.fed_fomc.url)return new Response(officialFixture);
+   if(url===missingFomcMonthUrl('2026-04'))return new Response('Not Found',{status:404});
+   if(url===missingFomcMonthUrl('2026-03'))return new Response('Unavailable',{status:503});
+   const match=/\/newsevents\/(20\d\d)-([a-z]+)\.htm/.exec(url);
+   if(match){
+    const idx=names.findIndex(n=>n.toLowerCase()===match[2]);
+    const ym=`${match[1]}-${String(idx+1).padStart(2,'0')}`;
+    return new Response(historicalFomcMonthlyFixture(ym));
+   }
+   return new Response('Unavailable',{status:503});
+  };
+  await collectReleaseCalendar(db,{now,fetchImpl,onResourceAssessment:v=>assessments.push(v)});
+  const history=assessments.filter(a=>a.scope==='fed_fomc_history');
+  assert.equal(history.length,1);
+  assert.deepEqual(history[0],{
+   version:1,
+   scope:'fed_fomc_history',
+   raw:{ok:0,failed:1,unknown:0,total:1},
+   resource:'OPTIONAL_UNAVAILABLE',
+   verified:{currentMonth:'2026-12',missingMonths:['2026-04'],optional404:1},
+   optionalUnavailableRoutes:[{host:'www.federalreserve.gov',id:'11d13e7c560a77287ad8d8ada54af57b'}]
+  });
+ }finally{
+  db.close();
+ }
+});
