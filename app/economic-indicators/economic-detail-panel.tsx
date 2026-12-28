@@ -205,8 +205,8 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const breadthCalendarWindow=useMemo(()=>id==="breadth"&&breadthChartCurrent?breadthCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error)):null,[id,domain,payload?.asOfDate,breadthChartCurrent,calendarDay,error]);
  const employmentCalendarWindow=useMemo(()=>id==="employment"&&employmentChartCurrent&&dated(payload?.asOfDate)?calendarScoreDisplayWindow({key:"EMPLOYMENT:STORED_DAILY",rows:employmentChart.map(p=>({date:p.date,score:p.score})),displayDay:calendarDay??payload?.asOfDate,period:"1Y",state:error?"SOURCE_FAILED":"UNKNOWN"}):null,[id,employmentChartCurrent,employmentChart,payload?.asOfDate,calendarDay,error]);
  const rateComparisonUsable=useMemo(()=>id==="rates"&&isEconomicRateComparisonUsable(rateChart,payload?.asOfDate,score),[id,rateChart,payload?.asOfDate,score]);
-const calendarWindow=id==="earnings"&&domain?.methodologyVersion==="E1-R5"&&!earningsReferenceComparisons?null:consumptionWindow??creditCalendarWindow??breadthCalendarWindow??readyCalendarWindow;
- const activeCalendarWindow=calendarWindow??employmentCalendarWindow;
+const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWindow??readyCalendarWindow;
+ const activeCalendarWindow=id==="earnings"&&domain?.methodologyVersion==="E1-R5"&&!earningsReferenceComparisons?null:calendarWindow??employmentCalendarWindow;
  const core8DisplayChart:MarketFearGreedChartPoint[]=core8?fundFlowChart:[];
  const core8AxisLabels=new Map(core8DisplayChart.map(p=>[p.date,p.date.slice(5,7)]));
  const core8AxisTicks=Array.from(new Set(Array.from({length:Math.min(7,core8DisplayChart.length)},(_,i)=>core8DisplayChart[Math.round(i*(core8DisplayChart.length-1)/Math.max(1,Math.min(7,core8DisplayChart.length)-1))].date)));
