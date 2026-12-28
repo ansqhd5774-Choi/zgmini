@@ -1,3 +1,4 @@
+import {parseSectorFearGreedR3PitCsv} from '../../lib/market-score/sector-fear-greed-r3-rolling.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -28,4 +29,15 @@ export function runSecQuarterBackcast(base,{from='2024-01-01T00:00:00Z',through=
  return reconstructQuarters(base,document,submissions,{from,through,metadata:{profile:'UNKNOWN',sector:null}});
  });
  return {symbol,quarters,submissionsSha256:createHash('sha256').update(bytes).digest('hex'),replayEligible:false,publicationAllowed:false,operationalWrites:0};
+}
+
+export function inspectPitMembership(csv){
+ const pit=parseSectorFearGreedR3PitCsv(csv);
+ const intervals=pit.byTicker.IONQ??[];
+ return {intervals,memberCount:pit.entries.length,sourceUniverse:'SP500',v4PeerUniverseVerified:false,v4IndustryVerified:false};
+}
+export function runPitMembershipResearch(base){
+ if(!path.isAbsolute(base))throw Error('BACKCAST_BASE_INVALID');
+ const bytes=fs.readFileSync(path.join(base,'local-sector-fear-greed-r1-pit-gics.csv'));
+ return {...inspectPitMembership(bytes.toString('utf8')),sourceSha256:createHash('sha256').update(bytes).digest('hex'),operationalWrites:0,publicationAllowed:false};
 }
