@@ -43,11 +43,12 @@ test('duplicate, missing, or out-of-sample inputs cannot inflate coverage',()=>{
  assert.equal(replayGuidanceSampleR3(expanded).m5Complete,false);
  assert.throws(()=>replayGuidanceSampleR3({...f,asOf:'2026-02-30T00:00:00.000Z'}),/SAMPLE_INVALID/);
 });
-test('the same filing key in two attachments cannot pass a duplicate weighting target',()=>{
+test('same-key repeats are measured after actual timeline deduplication, not rejected merely for appearing twice',()=>{
  const f=fixture();f.documents.push({...f.documents[0],document:'duplicate.txt'});
  f.references.push({...f.references[0],document:'duplicate.txt'});
  f.filingInventories[0].documents.push({document:'duplicate.txt',sourceHash:f.documents[0].sourceHash});
- const r=replayGuidanceSampleR3(f);assert.equal(r.duplicateRecords,1);assert.equal(r.m5Complete,false);
+ const r=replayGuidanceSampleR3(f);assert.equal(r.duplicateRecords,1);assert.equal(r.comparisonSummary.duplicatesRemoved,1);
+ assert.equal(r.duplicateWeightedComparisons,0);assert.equal(r.m5Complete,true);
 });
 test('independently labeled nonnumeric text is reported without inventing a zero-unresolved gate',()=>{
  const f=fixture(),text='The company announces its results.';
