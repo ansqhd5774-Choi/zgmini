@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { ETF_GF_PUBLIC_CONTRACTS } from '../../worker/nasdaq-fg-public-r1.mjs';
 import { PAID_THEME_KEY } from '../../worker/theme-paid-contract.mjs';
 import { acceptanceIndex, convertCompanyFacts } from './company-analysis-v4-readonly.mjs';
 
@@ -43,6 +44,7 @@ const feedRead = key => Object.freeze({sql:THEME_READ.sql,bind:Object.freeze(['o
 export const CURRENT_READS = Object.freeze({
  themeFg:THEME_READ,
  sectorFg:feedRead('sector-fear-greed-r3'),
+ marketFg:feedRead(ETF_GF_PUBLIC_CONTRACTS.nasdaq.key),
  marketSignal:Object.freeze({sql:"SELECT body, stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=?",bind:Object.freeze(['current'])}),
  apiHealth:feedRead('api-connection-health'),
  sectorRotation:feedRead('sector-rotation-index-r2')
