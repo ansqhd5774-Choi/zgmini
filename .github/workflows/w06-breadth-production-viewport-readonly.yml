@@ -13,7 +13,7 @@ on:
       - 'tests/fixed-breadth-workflow-issue-bridge.test.cjs'
       - 'scripts/ci-browser-tools.sh'
       - 'tests/ci-browser-tools.test.mjs'
-      - '.github/workflows/w06-cnn-production-viewport-readonly.yml'
+      - '.github/workflows/w06-breadth-production-viewport-readonly.yml'
 
 permissions:
   contents: read
