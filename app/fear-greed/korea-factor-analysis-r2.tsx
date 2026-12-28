@@ -13,17 +13,24 @@ const factors=[
 ] as const;
 export default function KoreaFactorAnalysisR2(){
  const {composite:c,loading}=useKoreaFunds();
+ const national=c?.methodologyVersion==='kr-fg-national-cap-r1.0.0';
+ const definitions=national?[
+  {id:'KOSPI',name:'코스피',metric:'코스피 투자심리',meaning:'코스피 개별 시장의 기존 심리 점수입니다.',direction:'전일 상장시가총액 비중으로 한국 종합에 반영합니다.'},
+  {id:'KOSDAQ',name:'코스닥',metric:'코스닥 투자심리',meaning:'코스닥 개별 시장의 기존 심리 점수입니다.',direction:'전일 상장시가총액 비중으로 한국 종합에 반영합니다.'},
+  {id:'KONEX',name:'코넥스',metric:'비교 가능 종목집합',meaning:'코넥스 비교 가능 종목집합의 대체 7팩터 심리 점수입니다.',direction:'전일 상장시가총액 비중으로 한국 종합에 반영합니다.'},
+ ]:factors;
  const byId=new Map((c?.components??[]).map(item=>[item.id,item]));
- const rows:FactorR2[]=factors.map(def=>{
+ const rows:FactorR2[]=definitions.map(def=>{
   const stored=byId.get(def.id);
   const score=typeof stored?.score==="number"&&Number.isFinite(stored.score)&&stored.score>=0&&stored.score<=100?stored.score:null;
   return {id:def.id,name:def.name,metric:def.metric,meaning:def.meaning,direction:def.direction,
-   score,raw:null,
+   score,raw:national&&score!==null?score.toFixed(6):null,
    state:score===null?"미확인":c?.status==="STALE"?"갱신 지연":"관측됨",
    observedAt:score===null?null:c?.observationDate??null,
   };
  });
- return <FactorAnalysisR2 market="korea" factors={rows}
+ return <FactorAnalysisR2 market="korea" factors={rows} national={national}
+  summary={national?`한국 종합 정밀점수 ${typeof c?.score==='number'?c.score.toFixed(6):'—'} · 세 시장 점수에 전일 상장시가총액 비중을 적용합니다. 소수 첫째 자리 표시는 서로 같을 수 있습니다.`:undefined}
   source={c?.sourceAttribution??"금융위원회(공공데이터포털 · 금융투자협회종합통계정보)"}
   observedAt={c?.observationDate??null}
   sourceNote={loading?"공개 저장 데이터를 확인하고 있습니다.":c?.status==="WARMUP"?"계산 준비 기간입니다.":c?.status==="STALE"?"마지막 유효 자료이며 최신 관측 갱신이 지연됐습니다.":"본 지표는 공공데이터를 자체 산식으로 가공한 파생 점수(0~100)입니다."}/>;
