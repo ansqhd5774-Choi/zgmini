@@ -18,7 +18,7 @@ import {verifiedEconomicRateScore,verifiedEconomicRateChart,isEconomicRateChartC
 import {verifiedEconomicCreditScore,verifiedEconomicCreditChart,isEconomicCreditChartCurrent} from '../../lib/economic-credit-stored-display-r4.mjs';
 import {verifiedEconomicGrowthScore,verifiedEconomicGrowthChart,isEconomicGrowthChartCurrent} from '../../lib/economic-growth-stored-display-r4.mjs';
 import {verifiedEconomicConsumptionScore,verifiedEconomicConsumptionChart,isEconomicConsumptionChartCurrent,consumptionGapGuides,consumptionGapDisplayIndicators,verifiedConsumptionGapDisplay} from '../../lib/economic-consumption-stored-display-r4.mjs';
-import {verifiedEconomicEarningsScore,verifiedEconomicEarningsChart,verifiedEconomicEarningsReferenceChart,isEconomicEarningsChartCurrent,economicEarningsSourceDate,earningsGapGuides} from '../../lib/economic-earnings-stored-display-r4.mjs';
+import {verifiedEconomicEarningsScore,verifiedEconomicEarningsReferenceChart,isEconomicEarningsChartCurrent,economicEarningsSourceDate,earningsGapGuides,verifiedEconomicEarningsDisplayChart} from '../../lib/economic-earnings-stored-display-r4.mjs';
 import {verifiedEconomicLiquidityScore,verifiedEconomicLiquidityChart,isEconomicLiquidityChartCurrent} from '../../lib/economic-liquidity-stored-display-r4.mjs';
 import {verifiedCore8History} from '../../lib/market-score/fund-flow-core8-history-display.mjs';
 import {verifiedEconomicFundFlowCore8,verifiedEconomicFundFlowScore,verifiedEconomicFundFlowChart,isEconomicFundFlowChartCurrent,economicFundFlowSourceDate} from '../../lib/economic-fund-flow-stored-display-r4.mjs';
@@ -192,7 +192,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const consumptionChartCurrent=isEconomicConsumptionChartCurrent(consumptionChart,domain,payload?.asOfDate,score);
  const earningsReferenceChart=useMemo(()=>verifiedEconomicEarningsReferenceChart(domain,payload?.asOfDate,score),[domain,payload?.asOfDate,score]);
  const earningsReferenceComparisons=id==="earnings"&&earningsReferenceChart.length>0;
- const earningsChart=useMemo(()=>earningsReferenceComparisons?earningsReferenceChart:verifiedEconomicEarningsChart(domain,payload?.asOfDate,score),[earningsReferenceComparisons,earningsReferenceChart,domain,payload?.asOfDate,score]);
+ const earningsChart=useMemo(()=>earningsReferenceComparisons?earningsReferenceChart:verifiedEconomicEarningsDisplayChart(domain,payload?.asOfDate,score),[earningsReferenceComparisons,earningsReferenceChart,domain,payload?.asOfDate,score]);
  const earningsChartCurrent=isEconomicEarningsChartCurrent(earningsChart,domain,payload?.asOfDate,score);
  const liquidityChart=useMemo(()=>verifiedEconomicLiquidityChart(domain,payload?.asOfDate,score,liquidityDiagnostic),[domain,payload?.asOfDate,score,liquidityDiagnostic]);
  const liquidityChartCurrent=isEconomicLiquidityChartCurrent(liquidityChart,domain,payload?.asOfDate,score,liquidityDiagnostic);
@@ -206,7 +206,7 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const employmentCalendarWindow=useMemo(()=>id==="employment"&&employmentChartCurrent&&dated(payload?.asOfDate)?calendarScoreDisplayWindow({key:"EMPLOYMENT:STORED_DAILY",rows:employmentChart.map(p=>({date:p.date,score:p.score})),displayDay:calendarDay??payload?.asOfDate,period:"1Y",state:error?"SOURCE_FAILED":"UNKNOWN"}):null,[id,employmentChartCurrent,employmentChart,payload?.asOfDate,calendarDay,error]);
  const rateComparisonUsable=useMemo(()=>id==="rates"&&isEconomicRateComparisonUsable(rateChart,payload?.asOfDate,score),[id,rateChart,payload?.asOfDate,score]);
 const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWindow??readyCalendarWindow;
- const activeCalendarWindow=calendarWindow??employmentCalendarWindow;
+ const activeCalendarWindow=id==="earnings"&&domain?.methodologyVersion==="E1-R5"&&!earningsReferenceComparisons?null:calendarWindow??employmentCalendarWindow;
  const core8DisplayChart:MarketFearGreedChartPoint[]=core8?fundFlowChart:[];
  const core8AxisLabels=new Map(core8DisplayChart.map(p=>[p.date,p.date.slice(5,7)]));
  const core8AxisTicks=Array.from(new Set(Array.from({length:Math.min(7,core8DisplayChart.length)},(_,i)=>core8DisplayChart[Math.round(i*(core8DisplayChart.length-1)/Math.max(1,Math.min(7,core8DisplayChart.length)-1))].date)));

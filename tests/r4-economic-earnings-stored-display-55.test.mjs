@@ -5,7 +5,7 @@ import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar
 import {E1_R5_SCORE_KEYS,E1_R5_WEIGHTS} from '../lib/market-score/earnings-e1-r5.mjs';
 import {
  verifiedEconomicEarningsScore,verifiedEconomicEarningsChart,
- isEconomicEarningsChartCurrent,economicEarningsSourceDate,
+ isEconomicEarningsChartCurrent,economicEarningsSourceDate,verifiedEconomicEarningsDisplayChart,
 } from '../lib/economic-earnings-stored-display-r4.mjs';
 
 const asOf='2026-11-17',current='2026-11-16';
@@ -135,7 +135,7 @@ test('economic detail page uses source guards for headline, history, comparisons
  const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
  for(const term of [
   'id==="earnings"?verifiedEconomicEarningsScore(domain,payload?.asOfDate)',
-  'verifiedEconomicEarningsChart(domain,payload?.asOfDate,score)',
+  'verifiedEconomicEarningsDisplayChart(domain,payload?.asOfDate,score)',
   'isEconomicEarningsChartCurrent(earningsChart,domain,payload?.asOfDate,score)',
   'id==="earnings"?earningsChart',
   'id!=="earnings"||(score!==null&&earningsChartCurrent)',
@@ -218,4 +218,10 @@ test('E1-R5 thirteen-factor earnings headline uses the existing READY calendar a
 assert.ok(panel.includes('const readyCalendarWindow=useMemo(()=>isEconomicCalendarReadyId(id)?readyEconomicCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate??null,"1Y",Boolean(error),liquidityDiagnostic):null'));
  assert.match(panel,/id==="earnings"\?earningsChart/);
   assert.match(panel,/id==="earnings"\&\&\(score===null\|\|!earningsChartCurrent\)/);
+});
+
+
+test('R4 presentation still renders its verified saved history without an R5 reference',()=>{
+ const d=makeR4();
+ assert.deepEqual(verifiedEconomicEarningsDisplayChart(d,asOf,d.score),verifiedEconomicEarningsChart(d,asOf,d.score));
 });

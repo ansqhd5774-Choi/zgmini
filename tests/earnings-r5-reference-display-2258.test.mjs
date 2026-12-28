@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {E1_R5_SCORE_KEYS,E1_R5_WEIGHTS} from '../lib/market-score/earnings-e1-r5.mjs';
 import {EARNINGS_REFERENCE_MODE} from '../lib/market-score/earnings-e1-r5-reference-history.mjs';
-import {verifiedEconomicEarningsReferenceChart} from '../lib/economic-earnings-stored-display-r4.mjs';
+import {verifiedEconomicEarningsReferenceChart,earningsGapGuides} from '../lib/economic-earnings-stored-display-r4.mjs';
 import {readEarningsReferenceDisplay2258} from '../scripts/pc-writer/earnings-r5-reference-display-2258.mjs';
 import {referenceInspection2258,referenceDates2258} from '../scripts/pc-writer/earnings-r5-reference-refresh-2258.mjs';
 import {resolveEarningsReferenceCache} from '../scripts/pc-writer/earnings-r5-reference-cache-store.mjs';
@@ -162,7 +162,7 @@ test('busy refresh lock during rollover still serves verified carryover cache',a
  assert.equal(r.status,'READY_CARRYOVER');
  assert.equal(fs.existsSync(lockDir),true);
 });
-test('carryover fails closed when cache is tampered, expired (>14d), or gap day is missing',async t=>{
+test('carryover rejects tampered or expired cache and keeps an unobserved day null',async t=>{
  const f1=fixture(t);
  const s1=await seedYesterdayCache(f1.opts.base);
  const cacheFile=path.join(f1.opts.base,'earnings-reference-2258','earnings-reference-cache-r1.json');
@@ -188,5 +188,29 @@ test('carryover fails closed when cache is tampered, expired (>14d), or gap day 
  const c3=domain(s3.today,74);
  const r3=await readEarningsReferenceDisplay2258({base:f3.opts.base,body:{status:'SUCCESS',asOfDate:s3.today,domains:[c3]},
   storedHistory:[],inspect:async()=>s3.todayInspected});
- assert.notEqual(r3.status,'READY_CARRYOVER');assert.equal(c3.earningsReferenceHistory,undefined);
+ assert.equal(r3.status,'READY_CARRYOVER');
+ assert.equal(c3.earningsReferenceHistory.points.find(p=>p.date===s3.yesterday).score,null);
+});
+
+
+test('four-day Christmas/weekend rollover retains daily reference with null holiday slots',async t=>{
+ const f=fixture(t);
+ const {yesterday,today,todayInspected}=await seedYesterdayCache(f.opts.base,{yesterday:'2026-12-24',today:'2026-12-28'});
+ const current=domain(today,74),before=structuredClone(current);
+ const r=await readEarningsReferenceDisplay2258({base:f.opts.base,
+  body:{status:'SUCCESS',asOfDate:today,domains:[current]},
+  storedHistory:[{date:yesterday,storedAt:Date.parse(yesterday+'T15:00:00Z'),body:{status:'SUCCESS',asOfDate:yesterday,domains:[domain(yesterday,73)]}}],
+  inspect:async()=>todayInspected});
+ assert.equal(r.status,'READY_CARRYOVER');
+ assert.equal(r.productionWrites,0);
+ const points=current.earningsReferenceHistory.points;
+ for(const date of ['2026-12-25','2026-12-26','2026-12-27']){
+  assert.deepEqual(points.find(p=>p.date===date),{date,score:null,kind:EARNINGS_REFERENCE_MODE});
+ }
+ assert.deepEqual(points.at(-1),{date:today,score:74,kind:'VERIFIED_ACTUAL'});
+ const chart=verifiedEconomicEarningsReferenceChart(current,today,current.score);
+ assert.equal(chart.length,366);
+ assert.ok(earningsGapGuides(chart).some(g=>g.from.date===yesterday&&g.to.date===today));
+ assert.equal(current.score,before.score);
+ assert.deepEqual(current.indicators,before.indicators);
 });

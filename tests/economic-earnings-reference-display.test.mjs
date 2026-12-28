@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {E1_R5_SCORE_KEYS,E1_R5_WEIGHTS} from '../lib/market-score/earnings-e1-r5.mjs';
 import {
  EARNINGS_REFERENCE_DISPLAY_MODE,verifiedEconomicEarningsReferenceChart,
- isEconomicEarningsChartCurrent,earningsGapGuides,
+ isEconomicEarningsChartCurrent,earningsGapGuides,verifiedEconomicEarningsDisplayChart,verifiedEconomicEarningsChart,
 } from '../lib/economic-earnings-stored-display-r4.mjs';
 import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
 const asOf='2026-12-11',fingerprint='a'.repeat(64);
@@ -86,6 +86,25 @@ test('detail panel selects only the verified reference chart and labels its non-
  const fs=await import('node:fs');
  const source=fs.readFileSync('app/economic-indicators/economic-detail-panel.tsx','utf8');
  assert.match(source,/verifiedEconomicEarningsReferenceChart\(domain,payload\?\.asOfDate,score\)/);
- assert.match(source,/earningsReferenceComparisons\?earningsReferenceChart:verifiedEconomicEarningsChart/);
+ assert.match(source,/earningsReferenceComparisons\?earningsReferenceChart:verifiedEconomicEarningsDisplayChart/);
  assert.match(source,/현재 빈티지 관측기간 재구성\(NOT PIT\)/);
+});
+
+
+test('R5 presentation never falls back to sparse actual history when reference is missing or rejected',()=>{
+ for(const corrupt of [d=>{delete d.earningsReferenceHistory;},d=>{d.earningsReferenceHistory.sourceFingerprint='bad';}]){
+  const d=display();d.trend=[{label:asOf,value:d.score}];corrupt(d);
+  assert.equal(verifiedEconomicEarningsChart(d,asOf,d.score).length,1,'explicit saved-history reader stays compatible');
+  assert.deepEqual(verifiedEconomicEarningsDisplayChart(d,asOf,d.score),[]);
+ }
+ const d=display();
+ assert.deepEqual(verifiedEconomicEarningsDisplayChart(d,asOf,d.score),verifiedEconomicEarningsReferenceChart(d,asOf,d.score));
+});
+test('both UI entry points block R5 calendar and sparse-trend bypasses',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const panel=readFileSync('app/economic-indicators/economic-detail-panel.tsx','utf8');
+ const dashboard=readFileSync('app/dashboard-ui.tsx','utf8');
+ assert.ok(panel.includes('id==="earnings"&&domain?.methodologyVersion==="E1-R5"&&!earningsReferenceComparisons?null:'));
+ assert.ok(dashboard.includes("if(earningsDomain.methodologyVersion==='E1-R5'&&!verifiedEconomicEarningsDisplayChart(earningsDomain,asOf,earningsDomain.score).length)return null;"));
+ assert.ok(dashboard.includes("if(id==='earnings'&&domain?.methodologyVersion==='E1-R5')return [];"));
 });
