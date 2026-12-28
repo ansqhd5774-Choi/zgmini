@@ -2,7 +2,7 @@
 // Never writes to E:\ZGmini. Public allowlisted SQL is only emitted when --emit-sql=<path> is passed.
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {withCompanyFactsArchive,withSubmissionsArchive} from '../../lib/company-facts-archive-readonly.mjs';
+import {withCompanyFactsArchive,withSubmissionsArchiveProvenance} from '../../lib/company-facts-archive-readonly.mjs';
 import nodePath from 'node:path';
 import {convertCompanyFacts, classifySic, readMarketInputs, acceptanceIndex} from './company-analysis-v4-readonly.mjs';
 import {paidDates, readPaidProjection} from '../pc-writer/marketparquet-paid-store.mjs';
@@ -30,7 +30,7 @@ export function readStoredSubmission(incoming, cik, symbol) {
   try { doc = JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')); }
   catch (err) {
     if (err.code !== 'ENOENT') throw err;
-    try { doc = withSubmissionsArchive(nodePath.join(incoming,'submissions.zip'), read => read(cik)); }
+    try { doc = withSubmissionsArchiveProvenance(nodePath.join(incoming,'submissions.zip'), read => read(cik))?.document; }
     catch (archiveErr) { if (archiveErr.code === 'ENOENT') throw Error('V4_SUBMISSION_MISSING'); throw archiveErr; }
     if (!doc) throw Error('V4_SUBMISSION_MISSING');
   }
@@ -159,6 +159,7 @@ function loadLocalPeerBasket(mpBase, asOfIso, targetCik, maxPeers = 80) {
   const subFiles = [...tickerByCik.keys()].filter(cik => /^\d{10}$/.test(cik)).map(cik => `CIK${cik}.json`).sort();
   return withCompanyFactsArchive(cfArchive, read => {
   const candidates = [];
+  let metadataComplete = true;
   for (const f of subFiles) {
     if (candidates.length >= maxPeers) break;
     const cik = f.slice(3, 13);
@@ -321,7 +322,7 @@ export function extractFinancialPeriods(companyfacts, submissions, cik, asOfDay)
 /**
  * Fetches SEC Form 4 XML filings within the last ~105 days and runs strict aggregateForm4V4().
  */
-async function fetchForm4Aggregate(submissions, cik, asOfDay, maxFilings = 40) {
+export async function fetchForm4Aggregate(submissions, cik, asOfDay, maxFilings = 40, readXml = null) {
   const recent = submissions?.filings?.recent;
   if (!Array.isArray(recent?.accessionNumber)) {
     return { as_of_date: asOfDay, status: 'MISSING', buy_count: null, sell_count: null, buy_shares: null, sell_shares: null, fetchedCount: 0 };
@@ -335,13 +336,13 @@ async function fetchForm4Aggregate(submissions, cik, asOfDay, maxFilings = 40) {
     const acceptedAt = recent.acceptanceDateTime?.[i];
     const primaryDoc = recent.primaryDocument?.[i];
     if (!['4', '4/A'].includes(form) || !filed || filed > asOfDay || filed < windowStart) continue;
-    if (!accn || !acceptedAt || !primaryDoc) continue;
+    if (!/^\d{10}-\d{2}-\d{6}$/.test(accn??'') || !acceptedAt || !primaryDoc) {metadataComplete=false;continue;}
     const rawFile = String(primaryDoc).split('/').pop();
-    if (!rawFile || !rawFile.endsWith('.xml')) continue;
+    if (!/^[A-Za-z0-9_.-]+\.xml$/.test(rawFile??'')) {metadataComplete=false;continue;}
     candidates.push({ accn, acceptedAt, form, filed, rawFile });
   }
   const selected = candidates.slice(0, maxFilings);
-  const coverageComplete = candidates.length <= maxFilings;
+  const coverageComplete = metadataComplete && candidates.length <= maxFilings;
   const cikNum = String(Number(cik));
   const parsedFilings = [];
   let fetchOk = true;
@@ -349,10 +350,11 @@ async function fetchForm4Aggregate(submissions, cik, asOfDay, maxFilings = 40) {
     const adshNoDash = item.accn.replace(/-/g, '');
     const url = `https://www.sec.gov/Archives/edgar/data/${cikNum}/${adshNoDash}/${item.rawFile}`;
     try {
-      const xml = await fetchSec(url, 'application/xml,text/xml,*/*');
+      const xml = readXml ? await readXml({cik,accession:item.accn,file:item.rawFile}) : await fetchSec(url, 'application/xml,text/xml,*/*');
+      if(typeof xml!=='string'||!xml.length||Buffer.byteLength(xml)>8*1024*1024)throw Error('V4_FORM4_XML_INVALID');
       const parsed = parseForm4Xml(xml);
       parsedFilings.push({ accession: item.accn, acceptedAt: item.acceptedAt, parsed });
-      await sleep(120);
+      if(!readXml)await sleep(120);
     } catch {
       fetchOk = false;
       break;
@@ -444,6 +446,7 @@ export async function runTargetedCompanyV4({
   asOfIso = new Date().toISOString(),
   mpBase = 'E:\\ZGmini\\data\\pc-writer',
   maxPeers = 120,
+  readForm4Xml = null,
 } = {}) {
   const asOfDay = asOfIso.slice(0, 10);
   if (!Number.isFinite(Date.parse(asOfIso))) throw Error('V4_CUTOFF_INVALID');
@@ -586,7 +589,7 @@ export async function runTargetedCompanyV4({
 
   // Extract validated 8Q + 4Y SEC financial periods & Form 4 90-day insider summary.
   const financialPeriods = extractFinancialPeriods(companyfacts, submissions, cik, asOfDay);
-  const form4 = storedOnly ? {as_of_date:asOfDay,status:'MISSING',buy_count:null,sell_count:null,buy_shares:null,sell_shares:null,fetchedCount:0} : await fetchForm4Aggregate(submissions, cik, asOfDay);
+  const form4 = storedOnly && !readForm4Xml ? {as_of_date:asOfDay,status:'MISSING',buy_count:null,sell_count:null,buy_shares:null,sell_shares:null,fetchedCount:0} : await fetchForm4Aggregate(submissions, cik, asOfDay,40,readForm4Xml);
 
   const sql = buildPublicD1Sql({
     cik: cik,
