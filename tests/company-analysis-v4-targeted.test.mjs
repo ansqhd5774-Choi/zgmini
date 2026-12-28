@@ -44,3 +44,22 @@ test('distinct securities under one CIK do not invalidate the requested unique t
  assert.throws(()=>resolveCompanyIdentity({data:[...multi.data,[999999,'Other','RGTI','NYSE']]},'RGTI'));
  assert.throws(()=>resolveCompanyIdentity({data:[[1838359,'Rigetti Computing','RGTI','OTC']]},'RGTI'));
 });
+
+import {readStoredSubmission} from '../scripts/research/company-v4-targeted.mjs';
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+test('stored submission validates identity and fails closed on missing file',()=>{
+ const root=mkdtempSync(join(tmpdir(),'v4-submission-'));
+ try {
+ const cik='0001838359';
+ mkdirSync(join(root,'submissions'));
+ assert.throws(()=>readStoredSubmission(root,cik,'RGTI'),/V4_SUBMISSION_MISSING/);
+ const file=join(root,'submissions','CIK'+cik+'.json');
+ writeFileSync(file,JSON.stringify({cik:1838359,tickers:['RGTI','RGTIW']}));
+ assert.equal(readStoredSubmission(root,cik,'RGTI').cik,1838359);
+ assert.throws(()=>readStoredSubmission(root,cik,'IONQ'),/V4_SUBMISSION_IDENTITY_MISMATCH/);
+ writeFileSync(file,JSON.stringify({cik:1824920,tickers:['RGTI']}));
+ assert.throws(()=>readStoredSubmission(root,cik,'RGTI'),/V4_SUBMISSION_IDENTITY_MISMATCH/);
+ } finally {rmSync(root,{recursive:true,force:true});}
+});
