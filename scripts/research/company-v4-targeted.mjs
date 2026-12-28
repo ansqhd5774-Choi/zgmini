@@ -155,7 +155,8 @@ function loadLocalPeerBasket(mpBase, asOfIso, targetCik, maxPeers = 80) {
     if (ticker && !tickerByCik.has(cik)) tickerByCik.set(cik, ticker);
   }
 
-  const subFiles = fs.readdirSync(subDir).filter(f => /^CIK\d{10}\.json$/.test(f)).sort();
+  // Enumerate mapped CIKs in the same filename order; only existing individual files qualify.
+  const subFiles = [...tickerByCik.keys()].filter(cik => /^\d{10}$/.test(cik)).map(cik => `CIK${cik}.json`).sort();
   return withCompanyFactsArchive(cfArchive, read => {
   const candidates = [];
   for (const f of subFiles) {
@@ -177,8 +178,9 @@ function loadLocalPeerBasket(mpBase, asOfIso, targetCik, maxPeers = 80) {
         normalized.shares_diluted = latestSharesFromFacts(rawFacts);
       }
       candidates.push({ cik, symbol, metadata, rawFacts, normalized });
-    } catch {
-      // Skip malformed local peer file cleanly.
+    } catch (error) {
+      if (error?.code === 'ERR_ACCESS_DENIED' || error?.code === 'EACCES' || error?.code === 'EPERM') throw error;
+      // Skip absent or malformed local peer file cleanly.
     }
   }
   return candidates;
