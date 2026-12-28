@@ -130,9 +130,9 @@ function readLatestCloseBySymbol(mpBase, symbols, beforeDay) {
 function loadLocalPeerBasket(mpBase, asOfIso, targetCik, maxPeers = 80) {
   const incoming = nodePath.join(mpBase, 'manual-input', 'e1-r5', 'incoming');
   const subDir = nodePath.join(incoming, 'submissions');
-  const cfDir = nodePath.join(incoming, 'companyfacts');
+  const cfArchive = nodePath.join(incoming, 'companyfacts.zip');
   const tickerPath = nodePath.join(incoming, 'company_tickers_exchange.json');
-  if (!fs.existsSync(subDir) || !fs.existsSync(cfDir) || !fs.existsSync(tickerPath)) return [];
+  if (!fs.existsSync(subDir) || !fs.existsSync(cfArchive) || !fs.existsSync(tickerPath)) return [];
 
   const tickerDoc = JSON.parse(fs.readFileSync(tickerPath, 'utf8'));
   const tickerByCik = new Map();
@@ -143,6 +143,7 @@ function loadLocalPeerBasket(mpBase, asOfIso, targetCik, maxPeers = 80) {
   }
 
   const subFiles = fs.readdirSync(subDir).filter(f => /^CIK\d{10}\.json$/.test(f)).sort();
+  return withCompanyFactsArchive(cfArchive, read => {
   const candidates = [];
   for (const f of subFiles) {
     if (candidates.length >= maxPeers) break;
@@ -150,13 +151,12 @@ function loadLocalPeerBasket(mpBase, asOfIso, targetCik, maxPeers = 80) {
     if (cik === targetCik) continue;
     const symbol = tickerByCik.get(cik);
     if (!symbol) continue;
-    const cfPath = nodePath.join(cfDir, f);
-    if (!fs.existsSync(cfPath)) continue;
     try {
       const submissions = JSON.parse(fs.readFileSync(nodePath.join(subDir, f), 'utf8').replace(/^\uFEFF/, ''));
       const metadata = classifySic(submissions.sic, submissions);
       if (metadata.profile !== 'GENERAL') continue;
-      const companyfacts = JSON.parse(fs.readFileSync(cfPath, 'utf8').replace(/^\uFEFF/, ''));
+      const companyfacts = read(cik);
+      if (!companyfacts) continue;
       const rawFacts = convertCompanyFacts(companyfacts, submissions, cik, asOfIso);
       const normalized = normalizeCompany(rawFacts, asOfIso, cik, metadata);
       if (!Number.isFinite(normalized.revenue) || normalized.revenue <= 0) continue;
@@ -169,6 +169,7 @@ function loadLocalPeerBasket(mpBase, asOfIso, targetCik, maxPeers = 80) {
     }
   }
   return candidates;
+  });
 }
 
 const PERIOD_FLOW_TAGS = {
@@ -534,7 +535,7 @@ export async function runTargetedCompanyV4({
     for (const p of localPeers) {
       const pNorm = normalizeCompany(p.rawFacts, qeIso, p.cik, p.metadata);
       if (!Number.isFinite(pNorm.revenue) || pNorm.revenue <= 0) continue;
-      if (!Number.isFinite(pNorm.shares_diluted)) pNorm.shares_diluted = latestSharesFromFacts(p.rawFacts);
+      if (!Number.isFinite(pNorm.shares_diluted)) pNorm.shares_diluted = latestSharesFromFacts(p.rawFacts.filter(f => Date.parse(f.acceptance_at) <= Date.parse(qeIso) && f.period_end <= qe));
       const pMkt = attachInternalValuation(pNorm, qeMarket.get(p.symbol), qeClose.get(p.symbol));
       if (Number.isFinite(pMkt.ev) && pMkt.ev > 0) {
         const evs = pMkt.ev / pNorm.revenue;
