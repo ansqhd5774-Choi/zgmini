@@ -10,6 +10,19 @@ import {publishStoredCompanySubmissions} from './company-submissions-publication
 // Only the previously verified and authorized IONQ pilot is registered.
 // #6742 actual UTC observation 2026-12-10; do not fabricate a newer identity date.
 export const ACTIVE_COMPANY_SUBMISSIONS=Object.freeze([Object.freeze({...IONQ_SUBMISSIONS_IDENTITY,asOf:'2026-12-10',sourceSymbols:Object.freeze(['IONQ'])})]);
+// #2782: owner-authorized collection only; never extend the publication pilot.
+export const APPROVED_CORE_COLLECTION=Object.freeze([Object.freeze({
+ status:'RESOLVED',ticker:'RGTI',exchange:'NASDAQ',cik:'0001838359',
+ securityKey:'NASDAQ|RGTI',issuerKey:'SEC:0001838359',
+ asOf:'2026-12-28',sourceSymbols:Object.freeze(['RGTI'])
+})]);
+export async function loadApprovedCoreCollectionScope({base,now=Date.now()}={}){
+ try{
+  const {inspectRetainedCompanyRegistry}=await import('./company-stored-registry-readonly.mjs');
+  const {registry}=inspectRetainedCompanyRegistry({base,now,ciks:APPROVED_CORE_COLLECTION.map(i=>i.cik)});
+  return {registry,approvedCollection:APPROVED_CORE_COLLECTION};
+ }catch{return {registry:null,approvedCollection:[]};}
+}
 function targetFor(base,identity){
  if(!path.isAbsolute(base??''))throw Error('SUBMISSIONS_CORE_SCOPE_INVALID');
  const pcHome=fs.realpathSync.native(base),ns=companySubmissionsNamespace(identity);
