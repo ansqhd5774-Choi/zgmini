@@ -99,6 +99,11 @@ export async function readEarningsReferenceDisplay2258({
     if(p.date>=windowStart&&p.date<currentDate)byDate.set(p.date,{date:p.date,score:p.score,kind:EARNINGS_REFERENCE_MODE});
    }
    for(const a of actual)byDate.set(a.date,{date:a.date,score:a.score,kind:'VERIFIED_ACTUAL'});
+   // Calendar coverage is explicit even when no actual observation was stored
+   // between the verified cache and current assessment. Never invent scores.
+   for(let date=windowStart;date<currentDate;date=dayBefore(date,-1)){
+    if(!byDate.has(date))byDate.set(date,{date,score:null,kind:EARNINGS_REFERENCE_MODE});
+   }
    const points=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date));
    const display={
     mode:EARNINGS_REFERENCE_MODE,universeMode:'CURRENT_UNIVERSE',methodologyVersion:'E1-R5',

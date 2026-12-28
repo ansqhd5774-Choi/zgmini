@@ -24,6 +24,7 @@ import {appendPublishedDomainCurrent,verifiedPublishedDomainCurrentR4} from '../
 import {inflationChartDisplay} from '../lib/economic-inflation-stored-display-r4.mjs';
 import {verifiedConsumptionGapDisplay,consumptionGapDisplayIndicators} from '../lib/economic-consumption-stored-display-r4.mjs';
 import {useChartCalendarDay} from '../hooks/use-chart-calendar-day';
+import {verifiedEconomicEarningsDisplayChart} from '../lib/economic-earnings-stored-display-r4.mjs';
 import {readyEconomicCalendarDisplayWindow} from '../lib/economic-ready-calendar-display-r1.mjs';
 import {economicCreditCalendarDisplayWindow} from '../lib/economic-credit-calendar-display-r1.mjs';
 import {consumptionAcceptedDisplayWindow,consumptionReadyDisplayWindow} from '../lib/consumption-accepted-display-window.mjs';
@@ -323,6 +324,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const earningsCalendar=useMemo(()=>{
   if(!earningsDomain)return null;
   const asOf=earningsDomain.asOfDate??market?.asOfDate;
+  if(earningsDomain.methodologyVersion==='E1-R5'&&!verifiedEconomicEarningsDisplayChart(earningsDomain,asOf,earningsDomain.score).length)return null;
   return readyEconomicCalendarDisplayWindow(earningsDomain,asOf,calendarDay??asOf,periodDays<=1?'1D':periodDays<=7?'1W':periodDays<=31?'1M':periodDays<=93?'3M':periodDays<=186?'6M':'1Y',Boolean(marketError));
  },[earningsDomain,market?.asOfDate,calendarDay,periodDays,marketError]);
  const creditDomain=market?.domains?.find(d=>d.id==='credit');
@@ -342,6 +344,7 @@ export const CompositeMarketSection=memo(function CompositeMarketSection({demo}:
  const domainChartTrends=useMemo(()=>r55DomainIds.map(id=>{
   if(id==='fundFlows'&&dashboardCore8)return marketTrendWindowR1(dashboardCore8History.flatMap((p:{date:string;score:number|null})=>validPublicScore(p.score)?[{label:p.date,value:p.score}]:[]),domainChartDays,{includeBoundaryCarry:false});
   const domain=market?.domains?.find(d=>d.id===id);
+  if(id==='earnings'&&domain?.methodologyVersion==='E1-R5')return [];
   const inflationDisplay=id==='inflation'&&domain?inflationChartDisplay(domain,domain.asOfDate,domain.score):null;
   const gap=id==='consumption'?verifiedConsumptionGapDisplay(domain,domain?.asOfDate):null;
   const displayTrend=gap?.trend??(inflationDisplay?.reconstructed?inflationDisplay.points:domain?.trend);
