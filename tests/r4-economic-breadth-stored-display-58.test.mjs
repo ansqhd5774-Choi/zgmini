@@ -301,7 +301,7 @@ test('#2882 new session updates verified score and latest point',async()=>{
  const prior=await fixture({record:base('2026-10-02',100),asOf:'2026-10-02',time:'2026-10-02T21:00:00.000Z'});
  const next=await fixture();
  const {breadthCalendarDisplayWindow}=await import('../lib/economic-breadth-calendar-display-r1.mjs');
- const a=breadthCalendarDisplayWindow(prior.domain,'2026-10-02');
+ const a=breadthCalendarDisplayWindow(prior.domain,snap,snap);
  const b=breadthCalendarDisplayWindow(next.domain,snap);
  assert.ok(a&&b);
  assert.equal(a.latestPoint.score,75);
