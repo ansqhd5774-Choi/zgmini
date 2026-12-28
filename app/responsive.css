@@ -1270,9 +1270,11 @@
 
 /* #2535 correction: fixed national series and three comparison controls; US dot/type and toggle palette. */
 @media(min-width:960px){
- .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-selector{height:24px;flex-basis:24px}
- .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row{height:24px;min-height:24px;max-height:24px;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:24px}
- .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row>button{grid-row:auto;grid-column:auto;border:0;color:#f1f5f9}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-selector{height:24px;flex-basis:24px;margin-inline:0 14px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row{height:24px;min-height:24px;max-height:24px;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:24px;gap:6px;container-type:inline-size}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row>button{grid-row:1;grid-column:auto;border:0;color:#f1f5f9;justify-content:center;gap:2px;max-width:100%;font-size:clamp(9px,3.8cqi,12px)}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row [data-market-score]{font-size:inherit;line-height:16px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row [data-market-score]::before{content:none}
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row>button>span:first-child{width:9px;height:9px;flex:0 0 9px}
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row>button::after{content:"";display:inline-block;width:24px;height:12px;flex:0 0 24px;border:0;border-radius:6px;background:radial-gradient(circle at 6px 50%,#8499a7 0 4px,transparent 4.5px),#304655}
  .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-desktop-market-row>button[aria-pressed=true]::after{background:radial-gradient(circle at 18px 50%,#ffffff 0 4px,transparent 4.5px),#9cb8cb}
@@ -1281,4 +1283,13 @@
 .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card [data-kr-market][aria-pressed=false] [data-market-label],
 .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card [data-kr-market][aria-pressed=false]>span:first-child{opacity:.46}
 .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector button{font-size:12px;color:#f1f5f9}
+@media(max-width:959px){
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector{left:calc(-1 * var(--fg-shared-left) - 6px);grid-template-rows:repeat(3,22px);container-type:normal}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector button{height:22px;max-height:none;grid-template-columns:8px minmax(0,3fr) minmax(0,2fr) 26px;line-height:1;gap:2px}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector button>span:nth-child(2){display:contents}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector [data-market-label]{text-align:center;justify-self:stretch;white-space:nowrap}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector [data-market-score]{justify-items:center;justify-self:stretch;grid-template-columns:1fr}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector [data-market-score]>span{justify-self:center}
+ .zg-dashboard[data-view="dashboard"] .fg-card.korea-target-card .kr-mobile-selector [data-market-score-text]{color:var(--usa-score-color,currentColor);opacity:1}
+}
 .kr-detail-market-selector .kr-desktop-market-row{height:auto;max-height:none}
