@@ -38,3 +38,21 @@ export function extractObserved(bytes, expectedSha256, category, cutoff) {
  Number.isFinite(stamp(r.publishedAt)) && Number.isFinite(stamp(r.availableAt)) &&
  stamp(r.publishedAt) <= stamp(r.availableAt) && stamp(r.availableAt) <= stamp(cutoff));
 }
+
+const feedRead = key => Object.freeze({sql:THEME_READ.sql,bind:Object.freeze(['output',key,'current'])});
+export const CURRENT_READS = Object.freeze({
+ themeFg:THEME_READ,
+ sectorFg:feedRead('sector-fear-greed-r3'),
+ marketSignal:Object.freeze({sql:"SELECT body, stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=?",bind:Object.freeze(['current'])}),
+ apiHealth:feedRead('api-connection-health'),
+ sectorRotation:feedRead('sector-rotation-index-r2')
+});
+// Diagnostic inventory only. Current records cannot prove historical availability.
+export async function inspectCurrentStores(db) {
+ const out={};
+ for(const [category,contract] of Object.entries(CURRENT_READS)){
+  const row=await db.prepare(contract.sql).bind(...contract.bind).first();
+  out[category]={status:row?'CURRENT_ONLY':'MISSING',historicalPublicationVerified:false,sourceSha256:typeof row?.body==='string'?sha(row.body):null};
+ }
+ return {publicationAllowed:false,operationalWrites:0,stores:out};
+}
