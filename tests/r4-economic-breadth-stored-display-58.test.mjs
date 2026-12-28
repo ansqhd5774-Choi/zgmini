@@ -296,3 +296,28 @@ test('#2882 Christmas closure preserves real observations without fabricating De
  assert.notEqual(failed.status,'VERIFIED_HOLD');
  assert.equal(breadthCalendarDisplayWindow({...f.domain,status:'PARTIAL'},asOf,'2026-12-28'),null);
 });
+
+test('#2882 new session updates verified score and latest point',async()=>{
+ const prior=await fixture({record:base('2026-10-02',100),asOf:'2026-10-02',time:'2026-10-02T21:00:00.000Z'});
+ const next=await fixture();
+ const {breadthCalendarDisplayWindow}=await import('../lib/economic-breadth-calendar-display-r1.mjs');
+ const a=breadthCalendarDisplayWindow(prior.domain,'2026-10-02');
+ const b=breadthCalendarDisplayWindow(next.domain,snap);
+ assert.ok(a&&b);
+ assert.equal(a.latestPoint.score,75);
+ assert.equal(b.latestPoint.score,47.5);
+ assert.equal(b.latestPoint.date,snap);
+});
+
+test('#2882 rejects excessive completed-session lag',async()=>{
+ const f=await fixture();
+ const stale={...f.domain,updatedAt:'2026-10-09T21:00:00.000Z',freshness:'LAG_4_SESSIONS'};
+ assert.equal(score(stale,'2026-10-09'),null);
+ const {breadthCalendarDisplayWindow}=await import('../lib/economic-breadth-calendar-display-r1.mjs');
+ assert.equal(breadthCalendarDisplayWindow(stale,'2026-10-09'),null);
+});
+
+test('#2882 API error suppresses cached breadth score in panel',()=>{
+ const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
+ assert.ok(panel.includes('const score=id==="breadth"&&error?null:'));
+});
