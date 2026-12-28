@@ -77,7 +77,7 @@ test('calculateTargetPriceV4 supports V04 (NTM EV/Sales + burn adjustment) and V
   assert.equal(ionqTarget.status, 'READY');
   assert.equal(ionqTarget.currency, 'USD');
   assert.equal(ionqTarget.target_price, 9.49);
-  assert.deepEqual(targetPriceBandV4(ionqTarget.target_price), { low: 7.59, base: 9.49, high: 12.81 });
+  assert.deepEqual(targetPriceBandV4(ionqTarget.target_price), { intrinsic: 9.49, low: 11.59, base: 14.16, high: 17.29 });
   assert.equal(targetPriceBandV4(null), null);
   for (const forbidden of ['upside', 'currentPrice', 'peerMedian', 'evToSalesMedian', 'impliedEv', 'weights']) {
     assert.equal(Object.hasOwn(ionqTarget, forbidden), false);
@@ -282,6 +282,9 @@ test('SPEC v2.0 Phase 1 finish: V01 +25% cap, long_term_marketable_securities, d
         MarketableSecuritiesNoncurrent: {
           units: { USD: [{ accn, form: '10-Q', filed: '2026-11-05', end: '2026-09-30', val: 42_000_000 }] },
         },
+        AvailableForSaleSecuritiesDebtMaturitiesAfterOneThroughFiveYearsFairValue: {
+          units: { USD: [{ accn, form: '10-Q', filed: '2026-11-05', end: '2026-06-30', val: 671_522_000 }] },
+        },
       },
       dei: {
         EntityCommonStockSharesOutstanding: {
@@ -292,6 +295,9 @@ test('SPEC v2.0 Phase 1 finish: V01 +25% cap, long_term_marketable_securities, d
   };
   const converted = convertCompanyFacts(doc, submissions, IONQ_CIK, AS_OF);
   const byKey = Object.fromEntries(converted.map(f => [f.metric_key, f]));
-  assert.equal(byKey.long_term_marketable_securities.value_num, 42_000_000);
+  const ltms2026q3 = converted.find(f => f.metric_key === 'long_term_marketable_securities' && f.period_end === '2026-09-30');
+  const ltms2026q2 = converted.find(f => f.metric_key === 'long_term_marketable_securities' && f.period_end === '2026-06-30');
+  assert.equal(ltms2026q3.value_num, 42_000_000);
+  assert.equal(ltms2026q2.value_num, 671_522_000);
   assert.equal(byKey.shares_diluted.value_num, 410_000_000);
 });

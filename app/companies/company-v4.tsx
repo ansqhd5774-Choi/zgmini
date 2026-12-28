@@ -288,12 +288,12 @@ export default function CompanyV4({name,ticker,exchange,snapshot,targetPrice=nul
      <div className="zg-v4-gauge-wrap" aria-hidden="true">
       <div className="zg-v4-gauge-track">
        <div className="zg-v4-gauge-fill"/>
-       {band&&<div className="zg-v4-gauge-dot" style={{left:'36.4%'}}/>}
+       {band&&<div className="zg-v4-gauge-dot" style={{left:'50%'}}/>}
       </div>
       <div className="zg-v4-gauge-ticks zg-v4-num">
-       <span>{band?`저평가 ${fmtBand(band.low)}`:'저평가 —'}</span>
-       <span>{band?`기준 ${fmtBand(band.base)}`:'기준 —'}</span>
-       <span>{band?`선반영 ${fmtBand(band.high)}`:'선반영 —'}</span>
+       <span>{band?`저평가(25) ${fmtBand(band.low)}`:'저평가(25) —'}</span>
+       <span>{band?`기준(50) ${fmtBand(band.base)}`:'기준(50) —'}</span>
+       <span>{band?`선반영(75) ${fmtBand(band.high)}`:'선반영(75) —'}</span>
       </div>
      </div>
     </div>
