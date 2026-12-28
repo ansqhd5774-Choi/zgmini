@@ -23,3 +23,16 @@ test('existing instant share contract ignores duration diluted shares and uses c
  delete doc.facts['us-gaap'].CommonStockSharesOutstanding;
  assert.deepEqual(read(),[110]);
 });
+
+import {readFileSync} from 'node:fs';
+const adapterSource=readFileSync(new URL('../scripts/research/company-v4-targeted.mjs',import.meta.url),'utf8');
+test('peer loader uses retained ZIP rather than extracted directory',()=>{
+ const body=adapterSource.slice(adapterSource.indexOf('function loadLocalPeerBasket'),adapterSource.indexOf('const PERIOD_FLOW_TAGS'));
+ assert.match(body,/withCompanyFactsArchive\(cfArchive, read =>/);
+ assert.match(body,/companyfacts\.zip/);
+ assert.match(body,/const companyfacts = read\(cik\)/);
+ assert.doesNotMatch(body,/cfDir|cfPath/);
+});
+test('historical peer share fallback is bounded by acceptance and period dates',()=>{
+ assert.match(adapterSource,/latestSharesFromFacts\(p\.rawFacts\.filter\(f => Date\.parse\(f\.acceptance_at\) <= Date\.parse\(qeIso\) && f\.period_end <= qe\)\)/);
+});
