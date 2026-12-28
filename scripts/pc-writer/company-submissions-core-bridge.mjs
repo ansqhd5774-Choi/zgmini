@@ -1,5 +1,6 @@
 // #1883 D246-5: reuse existing Core and Writer lanes, no task or network client.
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import {collectCompanySubmissionsOnce} from './ionq-submissions-intake.mjs';
 import path from 'node:path';
 import {refreshCompanySubmissions} from '../../lib/company-submissions-refresh.mjs';
@@ -27,16 +28,17 @@ export async function readApprovedCoreSubmissionFromZip({base,identity}={}){
   const bytes=fs.readFileSync(individual);
   const doc=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
   if(String(doc?.cik).padStart(10,'0')!==identity.cik||!doc.tickers?.includes(identity.ticker))throw Error('CORE_ZIP_IDENTITY_INVALID');
-  return {status:'INDIVIDUAL_VERIFIED',document:doc};
+  return {status:'INDIVIDUAL_VERIFIED',document:doc,source:{kind:'INDIVIDUAL',sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length}};
  }catch(error){if(error?.code!=='ENOENT')throw error;}
  // No file is extracted or written. The ZIP cannot bypass the approved identity.
  return importReadonlyZipFallback(identity,incoming);
 }
 async function importReadonlyZipFallback(identity,incoming){
- const {withSubmissionsArchive}=await import('../../lib/company-facts-archive-readonly.mjs');
- const doc=withSubmissionsArchive(path.join(incoming,'submissions.zip'),read=>read(identity.cik));
+ const {withSubmissionsArchiveProvenance}=await import('../../lib/company-facts-archive-readonly.mjs');
+ const record=withSubmissionsArchiveProvenance(path.join(incoming,'submissions.zip'),read=>read(identity.cik));
+ const doc=record?.document;
  if(!doc||String(doc.cik).padStart(10,'0')!==identity.cik||!doc.tickers?.includes(identity.ticker))throw Error('CORE_ZIP_IDENTITY_INVALID');
- return {status:'ZIP_READ_VERIFIED',document:doc};
+ return {status:'ZIP_READ_VERIFIED',document:doc,source:{kind:'SEC_SUBMISSIONS_ZIP',entry:record.entry,sha256:record.sha256,bytes:record.bytes,crc32:record.crc32}};
 }
 export async function loadApprovedCoreCollectionScope({base,now=Date.now()}={}){
  try{
@@ -86,7 +88,11 @@ export async function collectRegisteredCompanySubmissions({base,identities=ACTIV
    results.push({securityKey:identity.securityKey,initial:skipped(status),refresh:skipped(status),sharedIssuerSecurityKey:prior.securityKey});
    continue;
   }
-  let initial,refresh;
+  let initial,refresh,retainedSource;
+  if(APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker)){
+   try{const retained=await readApprovedCoreSubmissionFromZip({base,identity});retainedSource={status:retained.status,...retained.source};}
+   catch(error){retainedSource={status:'RETAINED_SOURCE_UNVERIFIED',code:error?.code??error?.message};}
+  }
   try{
    initial=await collectCompanySubmissionsOnce({base,identity,secSharedGuard,fetchImpl,now});
   }catch{initial={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}
@@ -94,7 +100,7 @@ export async function collectRegisteredCompanySubmissions({base,identities=ACTIV
    refresh=await refreshRegisteredCompanySubmissions({base,identity,initial,guard,fetchImpl,now});
   }catch{refresh={status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null};}
   if(ns&&initial?.status!=='IDENTITY_UNVERIFIED')issuerOutcomes.set(identity.cik,{legacy:ns.legacy,securityKey:identity.securityKey});
-  results.push({securityKey:identity?.securityKey??null,initial,refresh});
+  results.push({securityKey:identity?.securityKey??null,initial,refresh,...(retainedSource?{retainedSource}:{})});
  }
  return results;
 }
