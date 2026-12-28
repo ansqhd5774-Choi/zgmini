@@ -74,13 +74,16 @@ try {
    assert.equal(window.points.at(-1)?.date,observed,'underlying observation remains unchanged');
    assert.ok(endpoint.path&&!/NaN|Infinity/.test(endpoint.path),'valid chart geometry');
    // Hover the actual projected end pixel, with browser mouse (not a mocked event).
-   await page.mouse.move(endpoint.marker.x-2,endpoint.marker.y);
+   // On a one-year axis at 390px, two pixels span several sessions.
+   // Inspect the actual endpoint pixel; offsetting by 2px reads an older day.
+   await page.mouse.move(endpoint.marker.x,endpoint.marker.y);
    // This economic detail chart does not opt into axisDateOnly. Recharts therefore
    // exposes its real pointer inspection in .cnn-history-tooltip (not the date-axis hook).
    const tooltip=page.locator('.fg-chart-slot .cnn-history-tooltip').first();
    await tooltip.waitFor({state:'visible',timeout:10000});
    const renderedHover=(await tooltip.locator('span').first().innerText()).trim();
    const renderedScore=(await tooltip.locator('strong').first().innerText()).trim();
+   console.log('BREADTH_ENDPOINT_HOVER '+JSON.stringify({width,displayDay,observed,marker:endpoint.marker,plotRight:endpoint.plotRight,renderedHover,renderedScore}));
    assert.equal(renderedHover,dateLabel(displayDay),'hover must refer to display end date');
    assert.equal(renderedScore,domain.score.toFixed(1),'hover must show unchanged stored score');
    const hover={date:renderedHover,score:renderedScore,marker:endpoint.marker,plotRight:endpoint.plotRight};
