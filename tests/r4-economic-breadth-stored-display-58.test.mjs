@@ -321,3 +321,20 @@ test('#2882 API error suppresses cached breadth score in panel',()=>{
  const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
  assert.ok(panel.includes('const score=id==="breadth"&&error?null:'));
 });
+
+test('#2882 verified Christmas hold is horizontal and all five period deltas update on new observation',async()=>{
+ const {calendarScoreDisplayWindow}=await import('../lib/calendar-score-display-window-r1.mjs');
+ const rows=['2025-12-29','2026-06-29','2026-09-29','2026-11-30','2026-12-22','2026-12-24'].map(date=>({date,score:40}));
+ const held=calendarScoreDisplayWindow({key:B1_R5_METHOD,rows,displayDay:'2026-12-28',state:'MARKET_CLOSED'});
+ assert.ok(held.retentionSegments.some(s=>s.kind==='VERIFIED_HOLD'&&s.from.date==='2026-12-24'&&s.to.date==='2026-12-28'&&s.from.score===40&&s.to.score===40));
+ assert.equal(held.points.some(p=>p.date==='2026-12-28'),false);
+ const next=calendarScoreDisplayWindow({key:B1_R5_METHOD,rows:[...rows,{date:'2026-12-29',score:65}],displayDay:'2026-12-29',state:'UNKNOWN'});
+ // November 29 is Sunday; explicitly verified effective coverage is required.
+ assert.equal(next.periods.week,25);
+ assert.equal(next.periods.threeMonth,25);
+ assert.equal(next.periods.sixMonth,25);
+ assert.equal(next.periods.year,25);
+ assert.equal(next.periods.month,null);
+ const covered=calendarScoreDisplayWindow({key:B1_R5_METHOD,rows:[...rows,{date:'2026-11-27',score:40,holdUntil:'2026-11-29'},{date:'2026-12-29',score:65}],displayDay:'2026-12-29',state:'UNKNOWN'});
+ assert.deepEqual(covered.periods,{week:25,month:25,threeMonth:25,sixMonth:25,year:25});
+});
