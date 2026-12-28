@@ -9,6 +9,8 @@ const base='https://zgmini.kr', output='artifacts/w06-breadth-production';
 const labels=['1주','1개월','3개월','6개월','1년'];
 const keys=['week','month','threeMonth','sixMonth','year'];
 const dateLabel=d=>d.replaceAll('-','. ')+'.';
+const dayMs=d=>Date.parse(d+'T00:00:00Z');
+// Match the genuine visible date-axis readout; no synthetic responses or simulated data.
 const delta=v=>Number.isFinite(v)?(Math.abs(v)<.05?'0.0':(v>0?'+':'')+v.toFixed(1)):'—';
 mkdirSync(output,{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -50,9 +52,40 @@ try {
    const geometry=await chart.evaluate(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,paths:[...el.querySelectorAll('path.recharts-area-curve,path.recharts-line-curve')].map(p=>p.getAttribute('d'))}));
    assert.ok(geometry.width>0&&geometry.height>0);
    assert.ok(geometry.paths.some(p=>p&&/^M/.test(p)&&/[CLQ]/.test(p.slice(1))&&!/NaN|Infinity/.test(p)));
+   // Inspect the actual SVG endpoint and the browser's pointer-driven hover date.
+   const endpoint=await chart.evaluate(svg=>{
+    const marker=svg.querySelector('.cnn-latest-point');
+    const circle=marker?.tagName.toLowerCase()==='circle'?marker:marker?.querySelector('circle');
+    const path=svg.querySelector('path.recharts-area-curve');
+    const clip=svg.querySelector('defs clipPath rect');
+    const surface=svg.getBoundingClientRect();
+    const rect=circle?.getBoundingClientRect();
+    const scale=surface.width/(svg.viewBox.baseVal.width||surface.width);
+    const left=clip?Number(clip.getAttribute('x'))*scale:0;
+    const plotWidth=clip?Number(clip.getAttribute('width'))*scale:surface.width;
+    return {markerCount:svg.querySelectorAll('.cnn-latest-point').length,
+      marker:rect?{x:rect.left+rect.width/2,y:rect.top+rect.height/2}:null,
+      path:path?.getAttribute('d')??null,plotRight:surface.left+left+plotWidth,plotLeft:surface.left+left};
+   });
+   assert.equal(endpoint.markerCount,1,'one visible latest marker');
+   assert.ok(endpoint.marker&&Number.isFinite(endpoint.marker.x)&&Number.isFinite(endpoint.marker.y),'latest marker geometry');
+   assert.ok(Math.abs(endpoint.marker.x-endpoint.plotRight)<5,'latest marker must end at the current display day');
+   assert.equal(window.displayPoints.at(-1)?.date,displayDay,'verified projected display endpoint');
+   assert.equal(window.displayPoints.at(-1)?.score,domain.score,'display endpoint preserves measured score');
+   assert.equal(window.points.at(-1)?.date,observed,'underlying observation remains unchanged');
+   assert.ok(endpoint.path&&!/NaN|Infinity/.test(endpoint.path),'valid chart geometry');
+   // Hover the actual projected end pixel, with browser mouse (not a mocked event).
+   await page.mouse.move(endpoint.marker.x,endpoint.marker.y);
+   const hoverDate=page.locator('[data-testid="market-hover-axis-date"]');
+   await hoverDate.waitFor({state:'visible',timeout:10000});
+   const renderedHover=await hoverDate.getAttribute('data-hover-date');
+   assert.ok(renderedHover&&renderedHover.includes(displayDay),'hover must refer to display end date');
+   const pointScore=await chart.locator('.cnn-latest-point').count();
+   assert.equal(pointScore,1);
+   const hover={date:renderedHover,marker:endpoint.marker,plotRight:endpoint.plotRight};
    const dimensions=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
    assert.ok(dimensions.scroll<=width+2);assert.deepEqual(errors,[]);
-   const result={width,asOfDate:body.asOfDate,observed,score:domain.score,comparisons:expected,geometry,dimensions,header:await header.innerText(),footer:await footer.innerText()};
+   const result={width,asOfDate:body.asOfDate,observed,score:domain.score,comparisons:expected,geometry,hover,dimensions,header:await header.innerText(),footer:await footer.innerText()};
    results.push(result);console.log('BREADTH_PRODUCTION_READBACK '+JSON.stringify(result));
    await page.screenshot({path:output+'/'+width+'.png',fullPage:true});
   }finally{await context.close();}
