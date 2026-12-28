@@ -13,6 +13,7 @@ M4 development checkpoint remains **50%**; M5 has not passed. Draft PR #2837 rem
 - Actual M4 applicability exposed a real gap: the synthetic-only HTML reviewer initially deferred all359 relevant documents. A separate retained-SEC HTML adapter now reuses the existing visible-text normalizer, supports attributes/inline XBRL/numeric entities and preserves table cell/row boundaries without inferring headers.358 HTML documents are text-ready;1 PDF needs binary review. The strict M2 grammar still extracts0 records from this real prose. **Normalization readiness is not successful guidance extraction.**
 - Precision/recall remain `null`, not0% or100%; independent labels are not yet supplied. Existing87.6% audit is a different measure and remains unchanged. M5 is not complete.
 - A scoped search found the prior19-pair manual-review PASS and matching review pack from2026-10-13. Its fingerprint and sample count differ from the fixed168 sample. Preserve it for that original audit; do not relabel it as the new168-filing independent benchmark.
+- Private review packets have been materialized at the operating user's temporary `2783-m5-independent-review/` directory:168 filings /358 full normalized HTML documents /9 chunks of up to20 filings. `index.json` is the resume entry. Each document carries original, parent and text hashes plus a deliberately unreviewed reference draft (`expected:null`, `independentReview:false`). The packets contain source text and must not be committed or published as new benchmark truth. The PDF remains a separate review item. Reuse the packets while the source hashes remain valid instead of re-reading the whole corpus for every resume.
 - New offline replay consumes exact source text, independently reviewed source-bound labels and a complete attachment inventory. It reports TP/FP/FN, precision/recall, unresolved exclusions, future outputs and duplicate records. Uncovered/empty data cannot satisfy M5. A supplied boolean alone is not evidence that real filings were reviewed.
 - `prepareM5ReplayReadonly(base,{asOf,documents,references,filingInventories,retained})` reuses existing sample/inventory readers plus the retained-submission reader; pass a prior valid `retained` result to avoid repeated hashing. It performs no fetch and no writes. `inspectM5RetainedTextReadonly()` measures actual reviewer/extractor applicability and explicitly is not an accuracy benchmark. `replayGuidanceSampleR3()` is pure; no operating imports or formula changes.
 
@@ -21,6 +22,16 @@ M4 development checkpoint remains **50%**; M5 has not passed. Draft PR #2837 rem
 2. Improve real-prose extraction without inventing missing basis/units/periods. Bind M4 reviewed text to original bytes and hashes. Prepare independent expected records with reviewer/time and exact text spans; do not generate benchmark truth from the extractor or legacy parser under test. A diagnostic probe found22 legacy EPS candidates in17 documents, including questionable cross-context cases: these are not labels or accepted R3 outputs.
 3. Invoke the existing offline replay with all168 identities, verified reviewed documents, complete filing inventories and independent references at an explicit UTC cutoff. Preserve all unresolved evidence. Only the existing G15 thresholds and coverage can promote M5 to60%.
 4. Continue M6 historical replay and M7 shadow checks. G10 aggregation approval and M8 operational activation remain distinct from M5 development. No production activation, main merge, SQLite/D1 mutation or Controller installation was performed for this checkpoint.
+
+Read-only resume inventory (no Provider calls or operating writes):
+```js
+import fs from 'node:fs';
+import path from 'node:path';
+const root=path.join(process.env.TEMP,'2783-m5-independent-review');
+const index=JSON.parse(fs.readFileSync(path.join(root,'index.json'),'utf8'));
+// Review the next chunk's entire source text; expected:null is not no-guidance.
+const chunk=JSON.parse(fs.readFileSync(path.join(root,'chunk-01.json'),'utf8'));
+```
 ## Findings
 R1 history collector defaults to 550 days and 2 prior filings per issuer; R3 uses 730 days and 6. Both use recent submissions and first matching HTML/TXT exhibit. Production and reference forward modules share blob 438d93a2c00e16ba6a9043d026357c442033c90a. Reuse module also selects latest filing and requires found.length===1. Native parser is separate. Do not infer installed version from repository source.
 ## Requirements
