@@ -1,26 +1,42 @@
 {
-  "schema": "E1_R5_M5_OFFLINE_READINESS_V1",
-  "observedAt": "2026-12-28T01:58:02.384Z",
+  "schema": "E1_R5_M5_OFFLINE_READINESS_V2",
+  "observedAt": "2026-12-28T06:04:44.841Z",
   "sampleSha256": "65e5f656a9884006b8c6543ec692be5f33d4c22892b2b46deb912b91c3343d7a",
-  "sampleBytes": 58884,
-  "sampleCount": 168,
-  "archiveLedgerEntries": {
-    "current": 499,
-    "historyR1": 995,
-    "historyR2": 1984,
-    "historyR3": 2961
-  },
-  "matchedSampleLedgerEntries": 0,
-  "retainedSampleDocuments": 0,
-  "sourceMissingFilings": 168,
-  "independentLabeledDocuments": 0,
-  "replayedDocuments": 0,
+  "legacyArchiveMatches": 0,
+  "retainedSubmissionEnvelopes": 168,
+  "verifiedPrimaryDocuments": 168,
+  "embeddedDocuments": 3371,
+  "completeDirectoryInventories": 167,
+  "unresolvedDirectoryInventories": [
+    {
+      "cik": "0000916076",
+      "accession": "0000950157-25-001042",
+      "issues": [
+        {
+          "name": "form8-k.htm",
+          "reason": "ATTACHMENT_REFERENCE_MISSING",
+          "expectedIndexBytes": 32566,
+          "embeddedBodyBytes": 32562
+        }
+      ]
+    }
+  ],
+  "eligibleGuidanceDocuments": 359,
+  "textReady": 358,
+  "binaryReviewPending": 1,
+  "extractedRecords": 0,
+  "independentReferenceDocuments": 0,
   "metrics": null,
   "m5Complete": false,
   "officialProgressUnchanged": "50% M4",
   "existingAuditUnchanged": "87.6%",
-  "acquisitionManifestSha256": "7b80adb4ff38bdfbd680555379509feaa387c8852872eb4930efd522440188bc",
   "productionActivation": false,
   "operationalWrites": 0,
-  "providerCalls": 0
+  "providerCalls": 0,
+  "previousIndependentReview": {
+    "sampleCount": 19,
+    "sourceAsOf": "2026-10-13T20:35:15.530Z",
+    "sampleFingerprint": "c43ff371781fd5846333002c8eee71659d36c35f104977ce8e8b19de4a554642",
+    "validForCurrent168Sample": false
+  }
 }

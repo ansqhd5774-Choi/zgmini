@@ -18,7 +18,7 @@ test('synthetic independent reference scores exact range including zero, without
 test('candidate list without originals or labels cannot become 100% accuracy',()=>{
  const f=fixture();const r=replayGuidanceSampleR3({...f,documents:[],references:[],filingInventories:[]});
  assert.equal(r.metrics,null);assert.equal(r.scoredDocuments,0);assert.equal(r.m5Complete,false);
- assert.equal(r.unresolved[0].reason,'SOURCE_DOCUMENTS_MISSING');
+ assert.equal(r.unresolved[0].reason,'REVIEWED_DOCUMENTS_MISSING');
 });
 test('incomplete filing inventory or unverified reference cannot pass',()=>{
  let f=fixture();assert.equal(replayGuidanceSampleR3({...f,filingInventories:[]}).m5Complete,false);
@@ -48,4 +48,12 @@ test('the same filing key in two attachments cannot pass a duplicate weighting t
  f.references.push({...f.references[0],document:'duplicate.txt'});
  f.filingInventories[0].documents.push({document:'duplicate.txt',sourceHash:f.documents[0].sourceHash});
  const r=replayGuidanceSampleR3(f);assert.equal(r.duplicateRecords,1);assert.equal(r.m5Complete,false);
+});
+test('independently labeled nonnumeric text is reported without inventing a zero-unresolved gate',()=>{
+ const f=fixture(),text='The company announces its results.';
+ const doc={...f.documents[0],document:'other.txt',text,sourceHash:createHash('sha256').update(text).digest('hex')};
+ f.documents.push(doc);f.references.push({...f.references[0],document:doc.document,sourceHash:doc.sourceHash,expected:[]});
+ f.filingInventories[0].documents.push({document:doc.document,sourceHash:doc.sourceHash});
+ const r=replayGuidanceSampleR3(f);assert.equal(r.m5Complete,true);assert.equal(r.metrics.recall,1);
+ assert.ok(r.unresolved.some(x=>x.reason==='EXPLICIT_CONTEXT_UNRESOLVED'));
 });
