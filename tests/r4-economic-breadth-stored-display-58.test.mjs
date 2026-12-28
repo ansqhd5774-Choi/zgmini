@@ -271,3 +271,28 @@ test('B1-R5 calendar is opt-in only for breadth detail UI, preserving other econ
  assert.match(panel,/consumptionWindow\?\?creditCalendarWindow\?\?breadthCalendarWindow\?\?readyCalendarWindow/);
  assert.match(panel,/retentionSegments=\{(?:calendarWindow|activeCalendarWindow)\?\.retentionSegments/);
 });
+
+test('#2882 separates verified evaluation date from actual observation date',()=>{
+ const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
+ assert.ok(panel.includes('id==="breadth"?score!==null&&!error&&economicBreadthSourceDate(domain,payload?.asOfDate)&&dated(payload?.asOfDate)?payload.asOfDate:null:'));
+ assert.ok(panel.includes('마지막 거래 관측일 ${dateLabel(economicBreadthSourceDate(domain,payload?.asOfDate))}'));
+});
+
+test('#2882 Christmas closure preserves real observations without fabricating December 28',async()=>{
+ const day='2026-12-24',asOf='2026-12-25';
+ const record=base(day,60);
+ record.runtime={asOfDate:asOf,observationDate:day,lagTradingSessions:0};
+ record.trend=[{label:day,value:60}];
+ const f=await fixture({record,asOf,time:'2026-12-25T07:21:04.958Z'});
+ const {breadthCalendarDisplayWindow}=await import('../lib/economic-breadth-calendar-display-r1.mjs');
+ const window=breadthCalendarDisplayWindow(f.domain,asOf,'2026-12-28');
+ assert.ok(window);
+ assert.equal(window.points.at(-1).date,day);
+ assert.equal(window.points.at(-1).score,f.domain.score);
+ assert.equal(window.points.some(p=>p.date==='2026-12-28'),false);
+ assert.equal(economicBreadthSourceDate(f.domain,asOf),day);
+ const failed=breadthCalendarDisplayWindow(f.domain,asOf,'2026-12-28','1Y',true);
+ assert.ok(failed);
+ assert.notEqual(failed.status,'VERIFIED_HOLD');
+ assert.equal(breadthCalendarDisplayWindow({...f.domain,status:'PARTIAL'},asOf,'2026-12-28'),null);
+});
