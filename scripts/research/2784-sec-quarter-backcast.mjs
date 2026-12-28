@@ -1,0 +1,31 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {acceptanceIndex,evaluateStoredInputs} from './company-analysis-v4-readonly.mjs';
+import {withCompanyFactsArchive} from '../../lib/company-facts-archive-readonly.mjs';
+const cik='0001824920',symbol='IONQ';
+const stamp=s=>typeof s==='string'&&/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(s)?Date.parse(s):NaN;
+export function filingCutoffs(submissions,from,through){
+ if(String(submissions?.cik).padStart(10,'0')!==cik||!Number.isFinite(stamp(from))||!Number.isFinite(stamp(through))||stamp(from)>stamp(through))throw Error('BACKCAST_INPUT_INVALID');
+ return [...acceptanceIndex(submissions)].filter(([,v])=>stamp(v.acceptance_at)>=stamp(from)&&stamp(v.acceptance_at)<=stamp(through)).sort((a,b)=>stamp(a[1].acceptance_at)-stamp(b[1].acceptance_at)||a[0].localeCompare(b[0]));
+}
+export function reconstructQuarters(base,document,submissions,{from,through,metadata}){
+ if(String(document?.cik).padStart(10,'0')!==cik)throw Error('BACKCAST_IDENTITY_INVALID');
+ return filingCutoffs(submissions,from,through).map(([accession,v])=>{
+ const asOf=v.acceptance_at;
+ const rows=evaluateStoredInputs(base,[{cik,symbol,document,submissions,metadata}],asOf);
+ return {accession,filedDate:v.filed,asOf,provenance:'RECONSTRUCTED',scorePublicationVerified:false,peerUniverseVerified:false,rows};
+ });
+}
+export function runSecQuarterBackcast(base,{from='2024-01-01T00:00:00Z',through='2026-12-24T23:59:59Z'}={}){
+ if(!path.isAbsolute(base))throw Error('BACKCAST_BASE_INVALID');
+ const incoming=path.join(base,'manual-input','e1-r5','incoming');
+ const bytes=fs.readFileSync(path.join(incoming,'submissions','CIK'+cik+'.json'));
+ const submissions=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
+ const quarters=withCompanyFactsArchive(path.join(incoming,'companyfacts.zip'),read=>{
+ const document=read(cik);
+ if(!document)throw Error('BACKCAST_FACTS_MISSING');
+ return reconstructQuarters(base,document,submissions,{from,through,metadata:{profile:'UNKNOWN',sector:null}});
+ });
+ return {symbol,quarters,submissionsSha256:createHash('sha256').update(bytes).digest('hex'),replayEligible:false,publicationAllowed:false,operationalWrites:0};
+}
