@@ -10,7 +10,7 @@
 | 기준 `main` SHA | `1642a82a09dc20318815b70083044d6cb93b1f27` (`fix(earnings): 평가일 변경 시 저장 자료 재계산 (#2879)`) |
 | 대상 페이지 | `https://zgmini.kr/economic-indicators/breadth/` |
 | 생성일 | `2026-12-28` |
-| 현재 상태 | **Stage 0 준비 완료 (코드 수정 전)** |
+| 현재 상태 | **Stage 1 검증 진행 중 / Stage 2 Draft PR 생성** |
 
 ---
 
@@ -96,8 +96,8 @@
 | 단계 | 내용 | 상태 | Pass Gate |
 | --- | --- | --- | --- |
 | **Stage 0** | 이슈(#2882)·브랜치·진행원장·과거 성공이력·작업 지시문 준비 | **DONE** | 원장 커밋 push 및 이슈 링크 등록 완료 |
-| **Stage 1** | 최소 diff 코드 구현 + 회귀 테스트 작성/통과 | **PENDING** | 상단 평가일/하단 관측일 분리, 휴장일 횡보 유지, 신규 거래일 변화량 갱신, Fail-Closed 유지 테스트 PASS |
-| **Stage 2** | `main` 대상 PR 생성 + GitHub Actions CI 전체 PASS | **PENDING** | `Node.js CI`, `CodeQL JavaScript TypeScript`, `Source Secret Scan` 모두 `success` |
+| **Stage 1** | 최소 diff 코드 구현 + 회귀 테스트 작성/통과 | **IN PROGRESS** | 상단 평가일/하단 관측일 분리, 휴장일 횡보 유지, 신규 거래일 변화량 갱신, Fail-Closed 유지 테스트 PASS |
+| **Stage 2** | `main` 대상 PR 생성 + GitHub Actions CI 전체 PASS | **IN PROGRESS** | `Node.js CI`, `CodeQL JavaScript TypeScript`, `Source Secret Scan` 모두 `success` |
 | **Stage 3** | PR 병합 및 라이브(`/economic-indicators/breadth/`) 검증 | **PENDING** | 배포 후 상단 `데이터 기준일`과 하단 마지막 관측일 분리 및 `rates`/`credit` 일관성 확인 |
 
 ---
@@ -106,3 +106,6 @@
 
 - `2026-12-28`: **Stage 0 완료** — 실측 조사(`breadth` 원자료 `2026-12-24` 정상 수집 확인, `economic-detail-panel.tsx:298` 기준일 불일치 특정), 이슈 `#2882` 생성, 브랜치 `feat/breadth-current-day-display-20261228` 생성(기준 SHA `1642a82a`), 본 진행원장 작성.
 - *(Stage 1~3 진행 시 작업자가 커밋 SHA / PR URL / CI Run ID / 검증 결과를 아래에 추가 기록)*
+
+- `2026-12-28`: Stage 1 진행 — 표시 수정 `2c07c26d`, 오류 차단 `c0875a03`, 회귀시험 `393ea767`, `13522d18`, `e1564fb7`. 과거 PR 6건 병합 SHA 일치 확인. 달력 공통 함수 시험 추가; 실제 Breadth 어댑터 수평 유지 및 기간 변화량 통합 검증 미완료. 기존 API asOfDate 12/25인 경우 상단도 12/25이며 12/28 표시는 아직 입증되지 않음.
+- `2026-12-28`: Stage 2 진행 — Draft [PR #2884](https://github.com/ansqhd5774-Choi/zgmini/pull/2884), 조회 HEAD `e1564fb754638ed6dc9839993ef8e6e58c8702da`, workflow runs 0건 반환. CI Run ID 및 PASS 미확인. 원장 커밋 이후 새 HEAD 재검증 필요. Stage 0만 DONE.
