@@ -1,6 +1,7 @@
 // #2782 IONQ Golden Case (read-only research script).
 // Never writes to E:\ZGmini. Public allowlisted SQL is only emitted when --emit-sql=<path> is passed.
 import fs from 'node:fs';
+import {pathToFileURL} from 'node:url';
 import nodePath from 'node:path';
 import {convertCompanyFacts, classifySic, readMarketInputs, acceptanceIndex} from './company-analysis-v4-readonly.mjs';
 import {paidDates, readPaidProjection} from '../pc-writer/marketparquet-paid-store.mjs';
@@ -24,6 +25,28 @@ async function fetchSec(url, accept = 'application/json') {
   const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: accept } });
   if (!res.ok) throw new Error(`SEC_HTTP_${res.status}: ${url}`);
   return accept === 'application/json' ? res.json() : res.text();
+}
+
+export function resolveSecIdentity(doc, symbol) {
+  const ticker = String(symbol ?? '').trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9.-]{0,14}$/.test(ticker)) throw Error('INVALID_SYMBOL');
+  const fields = doc?.fields;
+  if (!Array.isArray(fields) || !Array.isArray(doc?.data)) throw Error('SEC_MAPPING_INVALID');
+  const indexes = ['cik','name','ticker','exchange'].map(k => fields.indexOf(k));
+  if (indexes.some(i => i < 0)) throw Error('SEC_MAPPING_INVALID');
+  const matches = doc.data.filter(r => Array.isArray(r) && String(r[indexes[2]]).toUpperCase() === ticker);
+  if (matches.length !== 1) throw Error('SEC_SYMBOL_UNRESOLVED');
+  const [rawCik,name,,rawExchange] = indexes.map(i => matches[0][i]);
+  const exchange = String(rawExchange).toUpperCase();
+  if (!/^\d{1,10}$/.test(String(rawCik)) || Number(rawCik) <= 0 || !['NYSE','NASDAQ'].includes(exchange) || typeof name !== 'string' || !name.trim()) throw Error('SEC_IDENTITY_INVALID');
+  return {cik:String(rawCik).padStart(10,'0'),symbol:ticker,exchange,name};
+}
+
+export function parseSymbolArg(args) {
+  const matches = args.filter(a => a === '--symbol' || a.startsWith('--symbol='));
+  if (!matches.length) return IONQ_SYMBOL;
+  if (matches.length !== 1 || !/^--symbol=[A-Za-z][A-Za-z0-9.-]{0,14}$/.test(matches[0])) throw Error('INVALID_SYMBOL');
+  return matches[0].slice(9).toUpperCase();
 }
 
 function median(nums) {
@@ -112,7 +135,7 @@ function readLatestCloseBySymbol(mpBase, symbols, beforeDay) {
   return out;
 }
 
-function loadLocalPeerBasket(mpBase, asOfIso, maxPeers = 80) {
+function loadLocalPeerBasket(mpBase, asOfIso, maxPeers = 80, excludedCik = IONQ_CIK) {
   const incoming = nodePath.join(mpBase, 'manual-input', 'e1-r5', 'incoming');
   const subDir = nodePath.join(incoming, 'submissions');
   const cfDir = nodePath.join(incoming, 'companyfacts');
@@ -132,7 +155,7 @@ function loadLocalPeerBasket(mpBase, asOfIso, maxPeers = 80) {
   for (const f of subFiles) {
     if (candidates.length >= maxPeers) break;
     const cik = f.slice(3, 13);
-    if (cik === IONQ_CIK) continue;
+    if (cik === excludedCik) continue;
     const symbol = tickerByCik.get(cik);
     if (!symbol) continue;
     const cfPath = nodePath.join(cfDir, f);
@@ -407,27 +430,32 @@ export function buildPublicD1Sql({
   return stmts.join('\n') + '\n';
 }
 
-export async function runIonqGoldenCase({
+export async function runCompanyGoldenCase({
+  symbol = IONQ_SYMBOL,
   asOfIso = new Date().toISOString(),
   mpBase = 'E:\\ZGmini\\data\\pc-writer',
   maxPeers = 120,
 } = {}) {
+  const identity = symbol === IONQ_SYMBOL ? {cik:IONQ_CIK,symbol:IONQ_SYMBOL,exchange:'NYSE',name:'아이온큐'} : resolveSecIdentity(await fetchSec('https://www.sec.gov/files/company_tickers_exchange.json'), symbol);
+  const {cik,symbol:ticker,exchange,name} = identity;
   const asOfDay = asOfIso.slice(0, 10);
   const [submissions, companyfacts] = await Promise.all([
-    fetchSec(`https://data.sec.gov/submissions/CIK${IONQ_CIK}.json`),
-    fetchSec(`https://data.sec.gov/api/xbrl/companyfacts/CIK${IONQ_CIK}.json`),
+    fetchSec(`https://data.sec.gov/submissions/CIK${cik}.json`),
+    fetchSec(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`),
   ]);
 
+  if (String(submissions.cik).padStart(10,'0') !== cik || String(companyfacts.cik).padStart(10,'0') !== cik || !submissions.tickers?.some((t,i) => t.toUpperCase() === ticker && String(submissions.exchanges?.[i]).toUpperCase() === exchange)) throw Error('SEC_IDENTITY_MISMATCH');
   const metadata = classifySic(submissions.sic, submissions);
-  const rawFacts = convertCompanyFacts(companyfacts, submissions, IONQ_CIK, asOfIso);
-  const normalized = normalizeCompany(rawFacts, asOfIso, IONQ_CIK, metadata);
+  if (metadata.profile !== 'GENERAL') throw Error('UNSUPPORTED_PROFILE');
+  const rawFacts = convertCompanyFacts(companyfacts, submissions, cik, asOfIso);
+  const normalized = normalizeCompany(rawFacts, asOfIso, cik, metadata);
   if (!Number.isFinite(normalized.shares_diluted)) {
     normalized.shares_diluted = latestSharesFromFacts(rawFacts);
   }
 
   // Load real local GENERAL peer basket (read-only) once and reuse across current + 8Q PIT snapshots.
-  const localPeers = loadLocalPeerBasket(mpBase, asOfIso, maxPeers);
-  const allSymbols = [...new Set([IONQ_SYMBOL, ...localPeers.map(p => p.symbol)])];
+  const localPeers = loadLocalPeerBasket(mpBase, asOfIso, maxPeers, cik);
+  const allSymbols = [...new Set([ticker, ...localPeers.map(p => p.symbol)])];
 
   let marketBySymbol = new Map();
   let latestCloseBySymbol = new Map();
@@ -435,7 +463,7 @@ export async function runIonqGoldenCase({
   try {
     marketBySymbol = readMarketInputs(mpBase, allSymbols, asOfIso);
     latestCloseBySymbol = readLatestCloseBySymbol(mpBase, allSymbols, asOfDay);
-    const ionqMkt = marketBySymbol.get(IONQ_SYMBOL);
+    const ionqMkt = marketBySymbol.get(ticker);
     marketSource = Number.isFinite(ionqMkt?.volatility)
       ? 'MARKETPARQUET_PAID_READONLY_COMPLETE'
       : 'MARKETPARQUET_PAID_READONLY_PARTIAL';
@@ -468,10 +496,10 @@ export async function runIonqGoldenCase({
   const realEvToSalesMedian = peerEvToSales.length >= 30 ? median(peerEvToSales) : null;
   const realEvToEbitdaMedian = peerEvToEbitda.length >= 30 ? median(peerEvToEbitda) : null;
 
-  const ionqMarket = attachInternalValuation(normalized, marketBySymbol.get(IONQ_SYMBOL), latestCloseBySymbol.get(IONQ_SYMBOL));
+  const ionqMarket = attachInternalValuation(normalized, marketBySymbol.get(ticker), latestCloseBySymbol.get(ticker));
   const evaluated = evaluateUniverse([{ facts: normalized, market: ionqMarket }, ...peerUniverseEntries]);
-  const evaluation = evaluated.find(r => r.cik === IONQ_CIK);
-  const peerEvaluations = evaluated.filter(r => r.cik !== IONQ_CIK && r.status !== 'EXCLUDED' && r.status !== 'MISSING');
+  const evaluation = evaluated.find(r => r.cik === cik);
+  const peerEvaluations = evaluated.filter(r => r.cik !== cik && r.status !== 'EXCLUDED' && r.status !== 'MISSING');
   const peerAxes = computePeerAxes(peerEvaluations);
 
   const target = calculateTargetPriceV4({
@@ -485,7 +513,7 @@ export async function runIonqGoldenCase({
     asOf: asOfDay,
   });
 
-  const snapshot = publicSnapshot(evaluation, { cik: IONQ_CIK, as_of_date: asOfDay }, normalized);
+  const snapshot = publicSnapshot(evaluation, { cik: cik, as_of_date: asOfDay }, normalized);
 
   // Compute PIT 8-quarter score series & target price history (strictly < asOfDay).
   const quarterSnapshots = [];
@@ -501,8 +529,8 @@ export async function runIonqGoldenCase({
     } catch {
       // Leave empty if stock_daily window doesn't cover this quarter.
     }
-    const qRaw = convertCompanyFacts(companyfacts, submissions, IONQ_CIK, qeIso);
-    const qNorm = normalizeCompany(qRaw, qeIso, IONQ_CIK, metadata);
+    const qRaw = convertCompanyFacts(companyfacts, submissions, cik, qeIso);
+    const qNorm = normalizeCompany(qRaw, qeIso, cik, metadata);
     if (!Number.isFinite(qNorm.shares_diluted)) qNorm.shares_diluted = latestSharesFromFacts(qRaw);
     if (!Number.isFinite(qNorm.revenue) || !Number.isFinite(qNorm.total_assets) || qNorm.total_assets <= 0) continue;
 
@@ -527,10 +555,10 @@ export async function runIonqGoldenCase({
       }
       qPeerEntries.push({ facts: pNorm, market: pMkt });
     }
-    const qIonqMkt = attachInternalValuation(qNorm, qeMarket.get(IONQ_SYMBOL), qeClose.get(IONQ_SYMBOL));
-    const qEval = evaluateUniverse([{ facts: qNorm, market: qIonqMkt }, ...qPeerEntries]).find(r => r.cik === IONQ_CIK);
+    const qIonqMkt = attachInternalValuation(qNorm, qeMarket.get(ticker), qeClose.get(ticker));
+    const qEval = evaluateUniverse([{ facts: qNorm, market: qIonqMkt }, ...qPeerEntries]).find(r => r.cik === cik);
     if (qEval && ['READY', 'PARTIAL'].includes(qEval.status) && Number.isFinite(qEval.finalScore)) {
-      quarterSnapshots.push(publicSnapshot(qEval, { cik: IONQ_CIK, as_of_date: qe }, qNorm));
+      quarterSnapshots.push(publicSnapshot(qEval, { cik: cik, as_of_date: qe }, qNorm));
       const qt = calculateTargetPriceV4({
         facts: qNorm,
         evaluation: qEval,
@@ -548,16 +576,16 @@ export async function runIonqGoldenCase({
   }
 
   // Extract validated 8Q + 4Y SEC financial periods & Form 4 90-day insider summary.
-  const financialPeriods = extractFinancialPeriods(companyfacts, submissions, IONQ_CIK, asOfDay);
-  const form4 = await fetchForm4Aggregate(submissions, IONQ_CIK, asOfDay);
+  const financialPeriods = extractFinancialPeriods(companyfacts, submissions, cik, asOfDay);
+  const form4 = await fetchForm4Aggregate(submissions, cik, asOfDay);
 
   const sql = buildPublicD1Sql({
-    cik: IONQ_CIK,
-    ticker: IONQ_SYMBOL,
-    nameKo: '아이온큐',
+    cik: cik,
+    ticker: ticker,
+    nameKo: name,
     sic: String(submissions.sic ?? ''),
     sector: metadata.sector ?? '',
-    exchange: 'NYSE',
+    exchange,
     snapshot,
     peerAxes,
     target,
@@ -570,8 +598,8 @@ export async function runIonqGoldenCase({
 
   return {
     publicationAllowed: false,
-    symbol: IONQ_SYMBOL,
-    cik: IONQ_CIK,
+    symbol: ticker,
+    cik: cik,
     asOfDay,
     sector: metadata.sector ?? null,
     profile: metadata.profile ?? null,
@@ -607,9 +635,13 @@ export async function runIonqGoldenCase({
   };
 }
 
-if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}`) {
+export function runIonqGoldenCase(options = {}) {
+  return runCompanyGoldenCase({...options,symbol:IONQ_SYMBOL});
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const emitArg = process.argv.find(a => a.startsWith('--emit-sql='));
-  runIonqGoldenCase()
+  Promise.resolve().then(() => runCompanyGoldenCase({symbol:parseSymbolArg(process.argv.slice(2))}))
     .then(out => {
       if (emitArg) {
         const dest = emitArg.slice('--emit-sql='.length);
