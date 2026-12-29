@@ -11,7 +11,7 @@ import {evaluateUniverse} from '../../lib/company-analysis-v4/engine.mjs';
 import {calculateTargetPriceV4} from '../../lib/company-analysis-v4/target-price.mjs';
 import {publicSnapshot} from '../../lib/company-analysis-v4/public-guard.mjs';
 import {quarterEndsV4, serializeFinancialPeriodV4} from '../../lib/company-analysis-v4/public-read.mjs';
-import {parseForm4Xml, aggregateForm4V4} from '../../lib/company-analysis-v4/form4.mjs';
+import {aggregateForm4FromSubmissions} from '../../lib/company-analysis-v4/form4.mjs';
 
 export function resolveCompanyIdentity(tickerDoc, symbol) {
   if (typeof symbol !== 'string' || !/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)) throw Error('V4_SYMBOL_INVALID');
@@ -322,60 +322,11 @@ export function extractFinancialPeriods(companyfacts, submissions, cik, asOfDay)
 /**
  * Fetches SEC Form 4 XML filings within the last ~105 days and runs strict aggregateForm4V4().
  */
-export async function fetchForm4Aggregate(submissions, cik, asOfDay, maxFilings = 40, readXml = null) {
-  const recent = submissions?.filings?.recent;
-  if (!Array.isArray(recent?.accessionNumber)) {
-    return { as_of_date: asOfDay, status: 'MISSING', buy_count: null, sell_count: null, buy_shares: null, sell_shares: null, fetchedCount: 0 };
-  }
-  const windowStart = new Date(Date.parse(asOfDay) - 105 * 86400000).toISOString().slice(0, 10);
-  const candidates = [];
-  let metadataComplete = true;
-  for (let i = 0; i < recent.accessionNumber.length; i++) {
-    const form = recent.form?.[i];
-    const filed = recent.filingDate?.[i];
-    const accn = recent.accessionNumber?.[i];
-    const acceptedAt = recent.acceptanceDateTime?.[i];
-    const primaryDoc = recent.primaryDocument?.[i];
-    if (!['4', '4/A'].includes(form) || !filed || filed > asOfDay || filed < windowStart) continue;
-    if (!/^\d{10}-\d{2}-\d{6}$/.test(accn??'') || !acceptedAt || !primaryDoc) {metadataComplete=false;continue;}
-    const rawFile = String(primaryDoc).split('/').pop();
-    if (!/^[A-Za-z0-9_.-]+\.xml$/.test(rawFile??'')) {metadataComplete=false;continue;}
-    candidates.push({ accn, acceptedAt, form, filed, rawFile });
-  }
-  const selected = candidates.slice(0, maxFilings);
-  const coverageComplete = metadataComplete && candidates.length <= maxFilings;
-  const cikNum = String(Number(cik));
-  const parsedFilings = [];
-  let fetchOk = true;
-  for (const item of selected) {
-    const adshNoDash = item.accn.replace(/-/g, '');
-    const url = `https://www.sec.gov/Archives/edgar/data/${cikNum}/${adshNoDash}/${item.rawFile}`;
-    try {
-      const xml = readXml ? await readXml({cik,accession:item.accn,file:item.rawFile}) : await fetchSec(url, 'application/xml,text/xml,*/*');
-      if(typeof xml!=='string'||!xml.length||Buffer.byteLength(xml)>8*1024*1024)throw Error('V4_FORM4_XML_INVALID');
-      const parsed = parseForm4Xml(xml);
-      parsedFilings.push({ accession: item.accn, acceptedAt: item.acceptedAt, parsed });
-      if(!readXml)await sleep(120);
-    } catch {
-      fetchOk = false;
-      break;
-    }
-  }
-  const agg = aggregateForm4V4({
-    issuerCik: cik,
-    asOf: asOfDay,
-    filings: parsedFilings,
-    coverageComplete: coverageComplete && fetchOk,
-  });
-  return {
-    as_of_date: asOfDay,
-    status: agg.status,
-    buy_count: agg.status === 'READY' ? agg.buy_count : null,
-    sell_count: agg.status === 'READY' ? agg.sell_count : null,
-    buy_shares: agg.status === 'READY' ? agg.buy_shares : null,
-    sell_shares: agg.status === 'READY' ? agg.sell_shares : null,
-    fetchedCount: parsedFilings.length,
-  };
+export async function fetchForm4Aggregate(submissions,cik,asOfDay,maxFilings=40,readXml=null){
+ return aggregateForm4FromSubmissions(submissions,cik,asOfDay,maxFilings,readXml??(async({cik,accession,file})=>{
+  const xml=await fetchSec('https://www.sec.gov/Archives/edgar/data/'+Number(cik)+'/'+accession.replace(/-/g,'')+'/'+file,'application/xml,text/xml,*/*');
+  await sleep(120);return xml;
+ }));
 }
 
 export function buildPublicD1Sql({
