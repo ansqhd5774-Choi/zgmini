@@ -98,13 +98,14 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  const [pickerOpen,setPickerOpen]=useState(false);
  const [manuallyPickedThemeIds,setManuallyPickedThemeIds]=useState<Set<string>>(()=>new Set());
  const toggleThemePicker=()=>setPickerOpen(open=>!open);
- // Apply immediately on selection; preserve at least one visible theme.
+ const clearThemeSelection=()=>{dashboardThemeDefaultApplied.current=true;setHidden(new Set(series.map(item=>item.id)));setManuallyPickedThemeIds(new Set());};
+ // Apply immediately; dashboard themes may all be cleared.
  const toggleThemePickerItem=(id:string)=>{
   setManuallyPickedThemeIds(previous=>new Set(previous).add(id));
   setHidden(previous=>{
   const next=new Set(previous);
   if(next.has(id))next.delete(id);else next.add(id);
-  if(series.length>0&&series.every(item=>next.has(item.id)))return previous;
+  if(!dashboardThemeScores&&series.length>0&&series.every(item=>next.has(item.id)))return previous;
   return next;
   });
  };
@@ -210,14 +211,14 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  }).sort((a,b)=>b.score-a.score||a.index-b.index):[];
  const rankedThemeSeries=rankedThemeEntries.map(({item})=>item);
  const themeLegendSeries=showDashboardThemeScores?dashboardThemeLegend(rankedThemeSeries,hidden,manuallyPickedThemeIds):shownSeries;
- // Select the highest published score once, without overriding later manual toggles.
+ // Select the highest eight once, without overriding later manual toggles.
  useEffect(()=>{
   if(!showDashboardThemeScores||dashboardThemeDefaultApplied.current||!rankedThemeEntries.some(({score})=>score>=0))return;
   let cancelled=false;
   queueMicrotask(()=>{
    if(cancelled||dashboardThemeDefaultApplied.current)return;
    dashboardThemeDefaultApplied.current=true;
-   const selected=new Set(rankedThemeEntries.filter(({score})=>score>=0).slice(0,1).map(({item})=>item.id));
+   const selected=new Set(rankedThemeEntries.filter(({score})=>score>=0).slice(0,8).map(({item})=>item.id));
    setHidden(new Set(series.filter(({id})=>!selected.has(id)).map(({id})=>id)));
    const list=legendRef.current;
    if(list)list.scrollLeft=0;
@@ -297,6 +298,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   {themePicker?<>
    <div className="zg-theme-picker-clip">
    <div id="zg-theme-picker-options" className={`zg-theme-picker-panel${pickerOpen?' is-open':''}`} role="region" aria-label="테마 선택" aria-hidden={!pickerOpen} inert={!pickerOpen} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setPickerOpen(false);}}}>
+    {showDashboardThemeScores&&<div className="zg-theme-picker-toolbar"><button type="button" onClick={clearThemeSelection} disabled={series.every(item=>hidden.has(item.id))}>전체 해제</button></div>}
     <div className="zg-theme-picker-options">
      {(showDashboardThemeScores?rankedThemeSeries:series).map(item=><button key={item.id} type="button" aria-pressed={!hidden.has(item.id)} onClick={()=>toggleThemePickerItem(item.id)} title={item.name}><span aria-hidden="true" style={{background:item.color}}/><span className="zg-theme-picker-name">{item.name}</span>{showDashboardThemeScores&&<SectorLegendScore sector={item} latestRow={rows.findLast(row=>typeof row[item.id]==='number'&&Number.isFinite(row[item.id]))} visibleRows={visibleRows} inspectionStore={inspectionStore}/>}</button>)}
     </div>

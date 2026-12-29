@@ -158,3 +158,6 @@
 .zg-theme-picker-legend .zg-theme-next>svg{transition:transform 180ms}
 .zg-theme-picker-legend .zg-theme-next[aria-expanded=true]>svg{transform:rotate(45deg)}
 @media(prefers-reduced-motion:reduce){.zg-theme-picker-legend .zg-theme-next>svg{transition:none}}
+.zg-theme-picker-toolbar{display:flex;justify-content:flex-end;flex:none;height:22px}
+.zg-theme-picker-toolbar button{height:22px;padding:0 7px;border:1px solid #426176;border-radius:3px;background:#153447;color:#e2e8f0;font-size:10px;cursor:pointer}
+.zg-theme-picker-toolbar button:disabled{opacity:.4;cursor:default}
