@@ -14,3 +14,7 @@ test('T05 same accession across quarters requested once',()=>{const c=candidate(
 test('T06 future filing excluded',()=>{const c=candidate(1);c.filing.acceptedAt=later;assert.equal(run([c]).requests.length,0)});
 test('T07 mismatched CIK or accession rejected',()=>{const c=candidate(1),f=fixture(candidate(2));assert.equal(verifyRetained(f.raw,c,day,f.expectedSha256),null);const d=candidate(1);d.filing.accession=d.cik+'-25-000002';const g=fixture(d);assert.equal(verifyRetained(g.raw,c,day,g.expectedSha256),null)});
 test('T08 insufficient candidates never eligible',()=>{const p=run([candidate(1)]);assert.equal(p.coverage[0].selected,1);assert.equal(p.coverage[0].eligiblePeers,0);assert.equal(p.replayEligible,false);assert.equal(p.publicationAllowed,false);assert.equal(p.operationalWrites,0)});
+
+test('T09 IONQ historical SIC 7373 is default and verified exact SIC wins',()=>{const a=candidate(99),b=candidate(98),others=Array.from({length:30},(_,i)=>candidate(i+1));const p=run([...others,b,a],{perQuarter:30,retained:x=>x.cik===a.cik?fixture(a,'7373'):x.cik===b.cik?fixture(b,'7372'):null});assert.equal(p.targetSic,'7373');assert.deepEqual(p.reused.map(x=>x.priority),[0,1]);assert.equal(p.requests.length,28)});
+test('T10 unverified SIC cannot gain historical priority',()=>{const c={...candidate(1),sic:'7373'};const p=run([c]);assert.equal(p.requests[0].priority,3);assert.equal(p.coverage[0].eligiblePeers,0)});
+test('T11 invalid SIC rejected',()=>assert.throws(()=>run([],{targetSic:'737'}),/PRIORITY_SIC_INVALID/));
