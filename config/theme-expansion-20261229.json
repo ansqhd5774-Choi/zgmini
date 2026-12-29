@@ -250,6 +250,22 @@
           "operatorGrade": "B"
         }
       ]
+    },
+    {
+      "id": "silicon-photonics",
+      "label": "실리콘 포토닉스",
+      "scopeNote": "리소그래피·광학·실리콘 포토닉스 가치사슬. 공식 페이지의 최신 AUM은 USD millions 단위이며 그 기준일 이전 점수를 소급 생성하지 않음",
+      "etfs": [
+        {
+          "ticker": "EUV",
+          "aumUsd": 209520000,
+          "aumAsOf": "2026-12-28",
+          "sourceUrl": "https://corgiam.com/euv",
+          "seriesName": "Corgi Lithography & Semiconductor Photonics ETF",
+          "holdingsUrl": "https://corgiam.com/euv",
+          "operatorGrade": "B"
+        }
+      ]
     }
   ]
 }
