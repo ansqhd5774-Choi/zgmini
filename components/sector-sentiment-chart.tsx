@@ -1,4 +1,5 @@
 "use client";
+import {dashboardThemeLegend} from '../lib/theme-legend-selection.mjs';
 import {beginChartPointer,chartPointerMayLeave} from '../lib/chart-pointer-capture.mjs';
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import {useCallback,useEffect,useRef,useState,useSyncExternalStore,type CSSProperties} from 'react';
@@ -8,7 +9,7 @@ import {buildSectorRotationIndexR1,mergeSectorRotationScoresByDate} from '../lib
 import {rotationBands} from '../lib/market-score/sector-rotation-bands.mjs';
 import {rotationColorsByDate} from '../lib/market-score/sector-rotation-colors.mjs';
 import {useSectorRotationR2} from '../lib/market-score/use-sector-rotation-r2';
-import {ArrowUpRight,ChevronRight,ChevronUp,ChevronDown,Layers3,Sparkles} from 'lucide-react';
+import {ArrowUpRight,ChevronRight,Plus,Layers3,Sparkles} from 'lucide-react';
 import {Bar,Cell,ComposedChart,Line,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot,ReferenceArea} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import ChartExtremumPoint from './chart-extremum-point';
@@ -95,14 +96,18 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  const dashboardThemeDefaultApplied=useRef(false);
  const [atEnd,setAtEnd]=useState(false);
  const [pickerOpen,setPickerOpen]=useState(false);
+ const [manuallyPickedThemeIds,setManuallyPickedThemeIds]=useState<Set<string>>(()=>new Set());
  const toggleThemePicker=()=>setPickerOpen(open=>!open);
  // Apply immediately on selection; preserve at least one visible theme.
- const toggleThemePickerItem=(id:string)=>setHidden(previous=>{
+ const toggleThemePickerItem=(id:string)=>{
+  setManuallyPickedThemeIds(previous=>new Set(previous).add(id));
+  setHidden(previous=>{
   const next=new Set(previous);
   if(next.has(id))next.delete(id);else next.add(id);
   if(series.length>0&&series.every(item=>next.has(item.id)))return previous;
   return next;
- });
+  });
+ };
 
  const [touchTooltip,setTouchTooltip]=useState<boolean|null>(null);
  const heldPointer=useRef<number|null>(null);
@@ -203,7 +208,8 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   const value=lastObserved?.[item.id];
   return {item,index,score:typeof value==='number'&&Number.isFinite(value)?Math.round(value):-1};
  }).sort((a,b)=>b.score-a.score||a.index-b.index):[];
- const themeLegendSeries=showDashboardThemeScores?rankedThemeEntries.map(({item})=>item):shownSeries;
+ const rankedThemeSeries=rankedThemeEntries.map(({item})=>item);
+ const themeLegendSeries=showDashboardThemeScores?dashboardThemeLegend(rankedThemeSeries,hidden,manuallyPickedThemeIds):shownSeries;
  // Select the highest published score once, without overriding later manual toggles.
  useEffect(()=>{
   if(!showDashboardThemeScores||dashboardThemeDefaultApplied.current||!rankedThemeEntries.some(({score})=>score>=0))return;
@@ -292,7 +298,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
    <div className="zg-theme-picker-clip">
    <div id="zg-theme-picker-options" className={`zg-theme-picker-panel${pickerOpen?' is-open':''}`} role="region" aria-label="테마 선택" aria-hidden={!pickerOpen} inert={!pickerOpen} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setPickerOpen(false);}}}>
     <div className="zg-theme-picker-options">
-     {(showDashboardThemeScores?themeLegendSeries:series).map(item=><button key={item.id} type="button" aria-pressed={!hidden.has(item.id)} onClick={()=>toggleThemePickerItem(item.id)} title={item.name}><span aria-hidden="true" style={{background:item.color}}/><span className="zg-theme-picker-name">{item.name}</span>{showDashboardThemeScores&&<SectorLegendScore sector={item} latestRow={rows.findLast(row=>typeof row[item.id]==='number'&&Number.isFinite(row[item.id]))} visibleRows={visibleRows} inspectionStore={inspectionStore}/>}</button>)}
+     {(showDashboardThemeScores?rankedThemeSeries:series).map(item=><button key={item.id} type="button" aria-pressed={!hidden.has(item.id)} onClick={()=>toggleThemePickerItem(item.id)} title={item.name}><span aria-hidden="true" style={{background:item.color}}/><span className="zg-theme-picker-name">{item.name}</span>{showDashboardThemeScores&&<SectorLegendScore sector={item} latestRow={rows.findLast(row=>typeof row[item.id]==='number'&&Number.isFinite(row[item.id]))} visibleRows={visibleRows} inspectionStore={inspectionStore}/>}</button>)}
     </div>
    </div>
    </div>
@@ -307,7 +313,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
      {!showDashboardThemeScores&&!shownSeries.length&&<span className="zg-theme-picker-empty">표시 가능한 테마 없음</span>}
     </div>
     <button type="button" className="zg-theme-next" aria-label={pickerOpen?'테마 목록 닫기':'테마 목록 펼치기'} aria-controls="zg-theme-picker-options" aria-expanded={pickerOpen} onClick={toggleThemePicker} disabled={!rows.length||!series.length}>
-     {pickerOpen?<ChevronDown size={16} aria-hidden="true"/>:<ChevronUp size={16} aria-hidden="true"/>}
+     <Plus size={16} aria-hidden="true"/>
     </button>
    </div>
   </>:  <div className={`zg-legend-row${draggable?' has-next':''}`}><div ref={legendRef} className={`zg-sector-chart-legend${draggable?' is-draggable':''}${compactSectorScores?' zg-sector-compact-legend':''}`} aria-label={draggable?'표시할 테마 선택':'표시할 섹터 선택'} onScroll={event=>{const list=event.currentTarget;setAtEnd(list.scrollLeft+list.clientWidth>=list.scrollWidth-2)}} onPointerDown={event=>{if(!draggable||event.pointerType!=='mouse'||event.button!==0)return;drag.current={x:event.clientX,left:event.currentTarget.scrollLeft,active:true,moved:false}}} onPointerMove={event=>{if(!drag.current.active)return;const dx=event.clientX-drag.current.x;if(Math.abs(dx)>5){drag.current.moved=true;event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.scrollLeft=drag.current.left-dx;event.preventDefault()}}} onPointerUp={()=>{drag.current.active=false}} onPointerCancel={()=>{drag.current.active=false}} onLostPointerCapture={()=>{drag.current.active=false}} onClickCapture={event=>{if(drag.current.moved){event.preventDefault();event.stopPropagation();drag.current.moved=false}}}>{legendSeries.map(sector=><button key={sector.id} type="button" title={sector.name} aria-label={sector.name} aria-pressed={!hidden.has(sector.id)} onClick={()=>toggle(sector.id)} style={compactSectorScores?undefined:{borderBottomColor:sector.color}}>{compactSectorScores?<><span className="zg-sector-legend-name">{sector.shortName??SHORT_NAMES[sector.id as SectorId]??sector.name}</span><span className="zg-sector-legend-color" style={{backgroundColor:sector.color}} aria-hidden="true"/><SectorLegendScore sector={sector} latestRow={latestSectorRow} visibleRows={visibleRows} inspectionStore={inspectionStore}/></>:sector.shortName??SHORT_NAMES[sector.id as SectorId]??sector.name}</button>)}</div>{draggable&&<button type="button" className="zg-theme-next" aria-label="다음 테마로 이동" onClick={nextKeyword} disabled={atEnd}><ChevronRight size={16} aria-hidden="true"/></button>}</div>}

@@ -97,9 +97,9 @@ test('dashboard-only theme legend uses left-to-right descending displayed scores
  assert.match(shared,/const rankedThemeEntries=showDashboardThemeScores\?series\.map\(\(item,index\)=>\{/);
  assert.match(shared,/rows\.findLast\(row=>typeof row\[item\.id\]==='number'&&Number\.isFinite\(row\[item\.id\]\)\)/);
  assert.match(shared,/\.sort\(\(a,b\)=>b\.score-a\.score\|\|a\.index-b\.index\):\[\];/);
- assert.match(shared,/const themeLegendSeries=showDashboardThemeScores\?rankedThemeEntries\.map\(\(\{item\}\)=>item\):shownSeries;/);
+ assert.match(shared,/const themeLegendSeries=showDashboardThemeScores\?dashboardThemeLegend\(rankedThemeSeries,hidden,manuallyPickedThemeIds\):shownSeries;/);
  assert.match(shared,/\{themeLegendSeries\.map\(item=>\{/);
- assert.match(shared,/\{\(showDashboardThemeScores\?themeLegendSeries:series\)\.map\(item=><button key=\{item\.id\}/);
+ assert.match(shared,/\{\(showDashboardThemeScores\?rankedThemeSeries:series\)\.map\(item=><button key=\{item\.id\}/);
  const sampled=[{item:'방산',index:0,score:46},{item:'AI·반도체',index:1,score:26},{item:'바이오·신약',index:2,score:23},{item:'원전·SMR',index:3,score:26}];
  assert.deepEqual(sampled.sort((a,b)=>b.score-a.score||a.index-b.index).map(({item})=>item),['방산','AI·반도체','원전·SMR','바이오·신약']);
 });
@@ -110,7 +110,7 @@ test('dashboard theme initially shows only the leftmost highest one and opens it
  assert.match(shared,/rankedThemeEntries\.filter\(\(\{score\}\)=>score>=0\)\.slice\(0,1\)\.map\(\(\{item\}\)=>item\.id\)/);
  assert.match(shared,/setHidden\(new Set\(series\.filter\(\(\{id\}\)=>!selected\.has\(id\)\)\.map\(\(\{id\}\)=>id\)\)\)/);
  assert.match(shared,/list\.scrollLeft=0/);
- assert.match(shared,/const toggleThemePickerItem=\(id:string\)=>setHidden\(previous=>\{/);
+ assert.match(shared,/const toggleThemePickerItem=\(id:string\)=>\{[\s\S]*?setHidden\(previous=>\{/);
 });
 test('dashboard sector initially enables only the leftmost highest-score item and preserves later manual toggles',()=>{
  const shared=fs.readFileSync('components/sector-sentiment-chart.tsx','utf8');
@@ -133,16 +133,16 @@ test('R156 picker applies selections immediately without a chart-view button',()
  const shared=fs.readFileSync('components/sector-sentiment-chart.tsx','utf8');
  const css=fs.readFileSync('components/sector-sentiment-chart.css','utf8');
  assert.match(shared,/themePicker=false/);
- assert.match(shared,/pickerOpen\?<ChevronDown size=\{16\} aria-hidden="true"\/>:<ChevronUp size=\{16\} aria-hidden="true"\/>/);
+ assert.match(shared,/<Plus size=\{16\} aria-hidden="true"\/>/);
  assert.match(shared,/className=\{`zg-theme-picker-panel\$\{pickerOpen\?' is-open':''\}`\}/);
  assert.match(shared,/className="zg-theme-picker-options"/);
  assert.match(shared,/onClick=\{\(\)=>toggleThemePickerItem\(item.id\)\}/);
- assert.match(shared,/const toggleThemePickerItem=\(id:string\)=>setHidden\(previous=>\{/);
+ assert.match(shared,/const toggleThemePickerItem=\(id:string\)=>\{[\s\S]*?setHidden\(previous=>\{/);
  assert.match(shared,/series.every\(item=>next.has\(item.id\)\)/);
  assert.doesNotMatch(shared,/draftHidden|applyThemePicker|zg-theme-picker-apply|차트 보기/);
  assert.doesNotMatch(css,/zg-theme-picker-apply/);
  assert.match(css,/\.zg-theme-picker-options\{display:grid;flex:1;/);
- assert.match(shared,/\(showDashboardThemeScores\?themeLegendSeries:series\)\.map\(item=><button key=\{item.id\}/);
+ assert.match(shared,/\(showDashboardThemeScores\?rankedThemeSeries:series\)\.map\(item=><button key=\{item.id\}/);
  assert.match(css,/\.zg-theme-picker-panel\{position:absolute/);
  assert.match(css,/overflow-y:auto/);
 });
