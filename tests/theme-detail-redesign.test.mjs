@@ -17,7 +17,7 @@ const feed={status:'READY',observationDate:days.at(-1),phase:'CONFIRMED',themes:
  sample('로봇·자동화',40),sample('바이오·신약',50),sample('클라우드·SaaS',60),sample('핀테크',70),
 ]};
 function render(payload,error=null,filter={},configured=null){
- const file=new URL('../app/theme-fear-greed/theme-detail-charts.tsx',import.meta.url),module={exports:{}};
+ const file=new URL('../app/theme-fear-greed/theme-detail-charts.tsx',import.meta.url),testModule={exports:{}};
  const script=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const require=createRequire(file);
  new Function('require','module','exports',script)(id=>{
@@ -33,11 +33,13 @@ function render(payload,error=null,filter={},configured=null){
   if(id==='../../components/market-explorer-catalog')return catalog.exports;
   if(id==='../../components/use-stored-index')return {useStoredIndex:url=>url==='/api/theme-configured'?({payload:configured,error:null,loading:false}):({payload,error,loading:false})};
   return require(id);
- },module,module.exports);
- return renderToStaticMarkup(React.createElement(module.exports.default));
+ },testModule,testModule.exports);
+ return renderToStaticMarkup(React.createElement(testModule.exports.default));
 }
 test('theme screen uses sector comparison structure and dynamic top-one selection',()=>{
- assert.equal(names.length,30);
+ assert.equal(names.length,37);
+ assert.equal(new Set(names).size,37);
+ for(const name of ['수자원','구리 채굴','농업·푸드체인','리튬·배터리','풍력','미국 인프라','전자상거래'])assert.ok(names.includes(name));
  const html=render(feed);
  const rows=[...html.matchAll(/class="zg-sfg-rank-row"[^>]*aria-label="([^"]+)"/g)].map(m=>m[1]);
  assert.deepEqual(rows.map(s=>s.match(/^\d+위 ([^,]+)/)?.[1]),['핀테크','클라우드·SaaS','바이오·신약','로봇·자동화']);
