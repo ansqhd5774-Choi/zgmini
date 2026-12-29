@@ -34,8 +34,8 @@
 ## 회귀검사
 
 ```powershell
-& E:/ZGmini/runtime/node.exe --test tests/theme-expansion-more.test.mjs tests/theme-expansion-short-history.test.mjs tests/theme-dashboard-r154.test.mjs tests/theme-series-colors.test.mjs tests/theme-legend-selection.test.mjs
+& E:/ZGmini/runtime/node.exe --test tests/theme-detail-redesign.test.mjs tests/market-explorer-pages.test.mjs tests/theme-expansion-more.test.mjs tests/theme-expansion-short-history.test.mjs tests/theme-dashboard-r154.test.mjs tests/theme-series-colors.test.mjs tests/theme-legend-selection.test.mjs
 & E:/ZGmini/runtime/node.exe node_modules/typescript/bin/tsc --noEmit
 ```
 
-35개 시험 PASS 및 TypeScript PASS. 30개 선택지 규모의 서로 다른 색상, 신규 항목 단독 선택, 전체 해제, 실제 짧은 이력 보존을 검증한다. 이는 실서비스 게시·브라우저 검증을 대체하지 않는다.
+52개 시험 PASS 및 TypeScript PASS. 30개 선택지 규모의 서로 다른 색상, 신규 항목 단독 선택, 전체 해제, 실제 짧은 이력 보존을 검증한다. 이는 실서비스 게시·브라우저 검증을 대체하지 않는다.
