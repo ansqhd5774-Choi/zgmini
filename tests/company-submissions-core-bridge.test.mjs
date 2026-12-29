@@ -147,3 +147,28 @@ test('approved stored issuers publish through common cycle and resolve the same 
  assert.equal((await publishCompanyDirectoryCycle(args)).status,'UNCHANGED');
  assert.equal(writes,4);assert.equal(m.calls,0);
 });
+
+test('RGTI retained scope is collection-only and preserves pilot on missing input',async t=>{
+ const m=fixture(t);
+ const {loadApprovedCoreCollectionScope,APPROVED_CORE_COLLECTION}=await import('../scripts/pc-writer/company-submissions-core-bridge.mjs');
+ const at=Date.parse('2026-12-28T07:15:00Z');
+ const dir=path.join(m.base,'manual-input','e1-r5','incoming','submissions');
+ fs.mkdirSync(dir,{recursive:true});
+ const [rgti]=APPROVED_CORE_COLLECTION;
+ const target=path.join(dir,'CIK0001838359.json');
+ const raw=JSON.stringify({...old,cik:1838359,tickers:['RGTI','RGTIW'],exchanges:['NASDAQ','NASDAQ']});
+ fs.writeFileSync(target,raw);
+ fs.writeFileSync(path.join(dir,'CIK0000000001.json'),JSON.stringify({...old,cik:1,tickers:['AAA'],exchanges:['NASDAQ']}));
+ const scope=await loadApprovedCoreCollectionScope({base:m.base,now:at});
+ assert.equal(scope.registry.counts.records,1);
+ const work=resolveCompanySubmissionsCycleWork(scope);
+ assert.deepEqual(work.collection,[identity,rgti]);
+ assert.deepEqual(work.publication,[identity]);
+ const results=await collectCompanySubmissionsCycle({base:m.base,...scope,secSharedGuard:true,guard,now:at,fetchImpl:async()=>{throw Error('unexpected provider call');}});
+ assert.equal(results.length,2);
+ assert.equal(results[1].initial.status,'ALREADY_STORED');
+ assert.equal(results[1].refresh.status,'BEFORE_KST_18');
+ assert.equal(fs.readFileSync(target,'utf8'),raw);
+ fs.unlinkSync(target);
+ assert.deepEqual(resolveCompanySubmissionsCycleWork(await loadApprovedCoreCollectionScope({base:m.base,now:at})).collection,[identity]);
+});

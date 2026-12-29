@@ -1,5 +1,6 @@
 // #1883 D246-5: reuse existing Core and Writer lanes, no task or network client.
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import {collectCompanySubmissionsOnce} from './ionq-submissions-intake.mjs';
 import path from 'node:path';
 import {refreshCompanySubmissions} from '../../lib/company-submissions-refresh.mjs';
@@ -10,6 +11,73 @@ import {publishStoredCompanySubmissions} from './company-submissions-publication
 // Only the previously verified and authorized IONQ pilot is registered.
 // #6742 actual UTC observation 2026-12-10; do not fabricate a newer identity date.
 export const ACTIVE_COMPANY_SUBMISSIONS=Object.freeze([Object.freeze({...IONQ_SUBMISSIONS_IDENTITY,asOf:'2026-12-10',sourceSymbols:Object.freeze(['IONQ'])})]);
+// #2782: owner-authorized collection only; never extend the publication pilot.
+export const APPROVED_CORE_COLLECTION=Object.freeze([Object.freeze({
+ status:'RESOLVED',ticker:'RGTI',exchange:'NASDAQ',cik:'0001838359',
+ securityKey:'NASDAQ|RGTI',issuerKey:'SEC:0001838359',
+ asOf:'2026-12-28',sourceSymbols:Object.freeze(['RGTI'])
+})]);
+// Read-only ZIP fallback for the explicitly approved Core company collection.
+// Normal guarded initial intake and publication source verification remain unchanged.
+export async function readApprovedCoreSubmissionFromZip({base,identity}={}){
+ if(!APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker))throw Error('CORE_ZIP_SCOPE_UNAPPROVED');
+ if(!path.isAbsolute(base??''))throw Error('CORE_ZIP_SCOPE_INVALID');
+ const incoming=path.join(base,'manual-input','e1-r5','incoming');
+ const individual=path.join(incoming,'submissions','CIK'+identity.cik+'.json');
+ try{
+  const bytes=fs.readFileSync(individual);
+  const doc=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
+  if(String(doc?.cik).padStart(10,'0')!==identity.cik||!doc.tickers?.includes(identity.ticker))throw Error('CORE_ZIP_IDENTITY_INVALID');
+  return {status:'INDIVIDUAL_VERIFIED',document:doc,source:{kind:'INDIVIDUAL',sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length}};
+ }catch(error){if(error?.code!=='ENOENT')throw error;}
+ // No file is extracted or written. The ZIP cannot bypass the approved identity.
+ return importReadonlyZipFallback(identity,incoming);
+}
+async function importReadonlyZipFallback(identity,incoming){
+ const {withSubmissionsArchiveProvenance}=await import('../../lib/company-facts-archive-readonly.mjs');
+ const record=withSubmissionsArchiveProvenance(path.join(incoming,'submissions.zip'),read=>read(identity.cik));
+ const doc=record?.document;
+ if(!doc||String(doc.cik).padStart(10,'0')!==identity.cik||!doc.tickers?.includes(identity.ticker))throw Error('CORE_ZIP_IDENTITY_INVALID');
+ return {status:'ZIP_READ_VERIFIED',document:doc,source:{kind:'SEC_SUBMISSIONS_ZIP',entry:record.entry,sha256:record.sha256,bytes:record.bytes,crc32:record.crc32}};
+}
+// Existing Core caller supplies the shared quota-protected transport.
+export async function collectApprovedCoreForm4({identity,document,guard,secSharedGuard,fetchImpl,now=Date.now()}={}){
+ if(!APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker)||secSharedGuard!==true||guard?.flagState!=='TRUE'||guard?.rootStatus!=='EXISTS_VERIFIED'||guard?.ledgerStatus!=='VALID'||typeof fetchImpl!=='function')return {status:'SEC_SHARED_GUARD_REQUIRED',providerRequests:0};
+ if(String(document?.cik).padStart(10,'0')!==identity.cik||!document?.tickers?.includes(identity.ticker))return {status:'IDENTITY_UNVERIFIED',providerRequests:0};
+ let calls=0;
+ const {fetchForm4Aggregate}=await import('../research/company-v4-targeted.mjs');
+ const aggregate=await fetchForm4Aggregate(document,identity.cik,new Date(now).toISOString().slice(0,10),40,async({cik,accession,file})=>{
+  if(cik!==identity.cik||!/^\d{10}-\d{2}-\d{6}$/.test(accession)||!/^[A-Za-z0-9_.-]+\.xml$/.test(file))throw Error('FORM4_SCOPE_INVALID');
+  calls++;
+  const response=await fetchImpl('https://www.sec.gov/Archives/edgar/data/'+Number(cik)+'/'+accession.replace(/-/g,'')+'/'+file,{method:'GET',redirect:'error',headers:{'User-Agent':'ZGMINI/1.0 (+https://zgmini.kr)','Accept':'application/xml,text/xml'},signal:AbortSignal.timeout(20000)});
+  if(!response.ok||!response.body)throw Error('FORM4_HTTP_FAILED');
+  const limit=8*1024*1024,reader=response.body.getReader(),chunks=[];let size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw Error('FORM4_SIZE_LIMIT');}chunks.push(Buffer.from(value));}}finally{reader.releaseLock();}
+  return Buffer.concat(chunks).toString('utf8');
+ });
+ return {...aggregate,providerRequests:calls,publicationAllowed:false};
+}
+// Durable daily claim, including uncertain outcomes; no automatic retry.
+export async function collectApprovedCoreForm4Once({base,identity,guard,secSharedGuard,fetchImpl,now=Date.now()}={}){
+ if(!APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker)||secSharedGuard!==true||guard?.flagState!=='TRUE'||guard?.rootStatus!=='EXISTS_VERIFIED'||guard?.ledgerStatus!=='VALID'||typeof fetchImpl!=='function')return skipped('SEC_SHARED_GUARD_REQUIRED');
+ if(!Number.isSafeInteger(now)||now<1)return skipped('INVALID_TIME');
+ const kst=new Date(now+9*3600000).toISOString();
+ if(Number(kst.slice(11,13))<18)return skipped('BEFORE_KST_18');
+ const retained=await readApprovedCoreSubmissionFromZip({base,identity});
+ const {target}=targetFor(base,identity),dir=path.dirname(target);
+ if(!fs.lstatSync(dir).isDirectory()||fs.lstatSync(dir).isSymbolicLink()||fs.realpathSync.native(dir)!==dir)throw Error('FORM4_PATH_UNSAFE');
+ const claim=path.join(dir,'CIK'+identity.cik+'.form4-'+kst.slice(0,10)+'.attempt.json');
+ try{fs.writeFileSync(claim,JSON.stringify({schema:'ZGMINI_FORM4_ATTEMPT_V1',at:new Date(now).toISOString(),source:retained.source}),{flag:'wx'});}
+ catch(e){if(e.code==='EEXIST')return skipped('FORM4_ALREADY_ATTEMPTED_KST_DATE');throw e;}
+ return collectApprovedCoreForm4({identity,document:retained.document,guard,secSharedGuard,fetchImpl,now});
+}
+export async function loadApprovedCoreCollectionScope({base,now=Date.now()}={}){
+ try{
+  const {inspectRetainedCompanyRegistry}=await import('./company-stored-registry-readonly.mjs');
+  const {registry}=inspectRetainedCompanyRegistry({base,now,ciks:APPROVED_CORE_COLLECTION.map(i=>i.cik)});
+  return {registry,approvedCollection:APPROVED_CORE_COLLECTION};
+ }catch{return {registry:null,approvedCollection:[]};}
+}
 function targetFor(base,identity){
  if(!path.isAbsolute(base??''))throw Error('SUBMISSIONS_CORE_SCOPE_INVALID');
  const pcHome=fs.realpathSync.native(base),ns=companySubmissionsNamespace(identity);
@@ -51,15 +119,23 @@ export async function collectRegisteredCompanySubmissions({base,identities=ACTIV
    results.push({securityKey:identity.securityKey,initial:skipped(status),refresh:skipped(status),sharedIssuerSecurityKey:prior.securityKey});
    continue;
   }
-  let initial,refresh;
+  let initial,refresh,retainedSource,form4;
+  if(APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker)){
+   try{const retained=await readApprovedCoreSubmissionFromZip({base,identity});retainedSource={status:retained.status,...retained.source};}
+   catch(error){retainedSource={status:'RETAINED_SOURCE_UNVERIFIED',code:error?.code??error?.message};}
+  }
   try{
    initial=await collectCompanySubmissionsOnce({base,identity,secSharedGuard,fetchImpl,now});
   }catch{initial={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}
   try{
    refresh=await refreshRegisteredCompanySubmissions({base,identity,initial,guard,fetchImpl,now});
   }catch{refresh={status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null};}
+  if(APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker)){
+   try{form4=await collectApprovedCoreForm4Once({base,identity,guard,secSharedGuard,fetchImpl,now});}
+   catch{form4={status:'FORM4_OUTCOME_UNVERIFIED',providerRequests:null,publicationAllowed:false};}
+  }
   if(ns&&initial?.status!=='IDENTITY_UNVERIFIED')issuerOutcomes.set(identity.cik,{legacy:ns.legacy,securityKey:identity.securityKey});
-  results.push({securityKey:identity?.securityKey??null,initial,refresh});
+  results.push({securityKey:identity?.securityKey??null,initial,refresh,...(retainedSource?{retainedSource}:{}),...(form4?{form4}:{})});
  }
  return results;
 }
