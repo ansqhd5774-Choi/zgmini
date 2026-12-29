@@ -152,3 +152,9 @@
 .zg-theme-score-card .zg-theme-picker-options button{display:grid;grid-template-columns:6px minmax(0,1fr) auto;align-items:center}
 .zg-theme-score-card .zg-theme-picker-options button>.zg-theme-picker-name{width:auto;height:auto;border-radius:0;text-align:center;overflow:hidden;text-overflow:ellipsis}
 .zg-theme-score-card .zg-theme-picker-options button>strong{text-align:right;font-variant-numeric:tabular-nums}
+/* Eight initial slots on desktop; extra chosen themes use the same drag row. */
+.zg-theme-score-card .zg-theme-picker-legend .zg-sector-chart-legend button.zg-theme-selected-label.has-score{flex:0 0 calc((100% - 21px)/8)}
+.zg-theme-score-card .zg-theme-legend-name{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.zg-theme-picker-legend .zg-theme-next>svg{transition:transform 180ms}
+.zg-theme-picker-legend .zg-theme-next[aria-expanded=true]>svg{transform:rotate(45deg)}
+@media(prefers-reduced-motion:reduce){.zg-theme-picker-legend .zg-theme-next>svg{transition:none}}
