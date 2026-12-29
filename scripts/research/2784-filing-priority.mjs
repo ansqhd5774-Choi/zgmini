@@ -3,6 +3,7 @@ import {extractHistoricalIdentity} from './2784-sec-filing-identity.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
+export const IONQ_HISTORICAL_SIC='7373';
 const key=c=>c.cik+'|'+c.filing.accession;
 export function verifyRetained(raw,c,cutoff,expectedSha256){
  if(!/^[a-f0-9]{64}$/.test(expectedSha256??''))return null;
@@ -11,8 +12,9 @@ export function verifyRetained(raw,c,cutoff,expectedSha256){
   return e.identityMatched&&e.industryEvidencePresent&&e.listingEvidencePresent&&e.exchanges.every(x=>/^(NYSE|NASDAQ|New York Stock Exchange|The Nasdaq Stock Market LLC)$/i.test(x))?e:null;
  }catch{return null;}
 }
-export function prioritizeFilings(quarters,{perQuarter=45,sectorId=null,targetSic=null,retained=()=>null}={}){
+export function prioritizeFilings(quarters,{perQuarter=45,sectorId=null,targetSic=IONQ_HISTORICAL_SIC,retained=()=>null}={}){
  if(!Number.isInteger(perQuarter)||perQuarter<30||perQuarter>500||!Array.isArray(quarters))throw Error('PRIORITY_SCOPE_INVALID');
+ if(targetSic!==null&&!/^\d{4}$/.test(targetSic))throw Error('PRIORITY_SIC_INVALID');
  const selected=new Map(),coverage=[];
  for(const q of [...quarters].sort((a,b)=>a.asOf.localeCompare(b.asOf))){
   const cutoff=Date.parse(q.asOf);if(!Number.isFinite(cutoff))throw Error('PRIORITY_CUTOFF_INVALID');
