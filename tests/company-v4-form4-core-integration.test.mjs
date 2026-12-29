@@ -72,3 +72,12 @@ test('Core Form 4 denied before daily claim leaves no transport effects',async()
   assert.equal(fs.readdirSync(f.dir).filter(x=>x.includes('.form4-')).length,0);
  }finally{f.dispose();}
 });
+
+import {aggregateForm4FromSubmissions} from '../lib/company-analysis-v4/form4.mjs';
+test('shared Form4 aggregate matches Research adapter and Core uses allowed dependency',async()=>{
+ const read=async()=>xml;
+ assert.deepEqual(await aggregateForm4FromSubmissions(doc,identity.cik,'2026-12-28',40,read),await fetchForm4Aggregate(doc,identity.cik,'2026-12-28',40,read));
+ const source=fs.readFileSync(new URL('../scripts/pc-writer/company-submissions-core-bridge.mjs',import.meta.url),'utf8');
+ assert.ok(!source.includes('../research/'));
+ assert.ok(source.includes('../../lib/company-analysis-v4/form4.mjs'));
+});
