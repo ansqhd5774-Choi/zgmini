@@ -1,0 +1,137 @@
+{
+  "schema": "ZGMINI_THEME_EXPANSION_REVIEW_V1",
+  "reviewedAt": "2026-12-29",
+  "sourcePolicy": "EXISTING_R32_DATED_ISSUER_AUM_WITH_MARKETPARQUET_PAID_HOURLY",
+  "themes": [
+    {
+      "id": "water",
+      "label": "수자원",
+      "scopeNote": "정수·절수·수처리 기업, 물 원자재 가격 지수 아님",
+      "etfs": [
+        {
+          "ticker": "PHO",
+          "aumUsd": 2058555403.01,
+          "aumAsOf": "2025-04-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1209466/000175272425161244/primary_doc.xml",
+          "seriesName": "Invesco Water Resources ETF",
+          "holdingsUrl": "https://www.invesco.com/us/en/financial-products/etfs/invesco-water-resources-etf.html",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "CGW",
+          "aumUsd": 904211397.67,
+          "aumAsOf": "2025-01-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1378872/000175272425073150/primary_doc.xml",
+          "seriesName": "Invesco S&P Global Water Index ETF",
+          "holdingsUrl": "https://www.invesco.com/us/en/financial-products/etfs/invesco-sp-global-water-etf.html",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "copper-miners",
+      "label": "구리 채굴",
+      "scopeNote": "구리 채굴 기업 주식이며 구리 현물·선물 가격의 직접 지수 아님",
+      "etfs": [
+        {
+          "ticker": "COPX",
+          "aumUsd": 2086864893.68,
+          "aumAsOf": "2025-04-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000175272425162128/primary_doc.xml",
+          "seriesName": "Global X Copper Miners ETF",
+          "holdingsUrl": "https://www.globalxetfs.com/funds/copx/",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "agribusiness",
+      "label": "농업·푸드체인",
+      "scopeNote": "농기계·비료·종자·농산업 기업, 농산물 선물 가격 대체 아님",
+      "etfs": [
+        {
+          "ticker": "MOO",
+          "aumUsd": 567409685.3,
+          "aumAsOf": "2025-03-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000175272425119591/primary_doc.xml",
+          "seriesName": "VanEck Agribusiness ETF",
+          "holdingsUrl": "https://www.vaneck.com/us/en/investments/agribusiness-etf-moo/overview/",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "lithium-battery",
+      "label": "리튬·배터리",
+      "scopeNote": "리튬 채굴·소재·배터리·저장장치 및 전기차 가치사슬, 전고체 전용 아님",
+      "etfs": [
+        {
+          "ticker": "LIT",
+          "aumUsd": 1015516018.8,
+          "aumAsOf": "2025-01-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000175272425078032/primary_doc.xml",
+          "seriesName": "Global X Lithium and Battery Tech ETF",
+          "holdingsUrl": "https://www.globalxetfs.com/funds/lit/",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "BATT",
+          "aumUsd": 65835383.77,
+          "aumAsOf": "2024-12-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1633061/000114554925009831/primary_doc.xml",
+          "seriesName": "Amplify Lithium & Battery Technology ETF",
+          "holdingsUrl": "https://amplifyetfs.com/batt/",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "wind-energy",
+      "label": "풍력",
+      "scopeNote": "풍력발전 설비·부품·전력 기업",
+      "etfs": [
+        {
+          "ticker": "FAN",
+          "aumUsd": 130403044.02,
+          "aumAsOf": "2025-03-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1364608/000175272425116259/primary_doc.xml",
+          "seriesName": "First Trust Global Wind Energy ETF",
+          "holdingsUrl": "https://www.ftportfolios.com/retail/etf/etfsummary.aspx?ticker=FAN",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "us-infrastructure",
+      "label": "미국 인프라",
+      "scopeNote": "미국 인프라 개발 관련 건설·소재·장비 기업",
+      "etfs": [
+        {
+          "ticker": "PAVE",
+          "aumUsd": 9715978260.17,
+          "aumAsOf": "2024-11-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000175272425016362/primary_doc.xml",
+          "seriesName": "Global X U.S. Infrastructure Development ETF",
+          "holdingsUrl": "https://www.globalxetfs.com/funds/pave/",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "ecommerce",
+      "label": "전자상거래",
+      "scopeNote": "온라인 유통·플랫폼·관련 서비스 기업",
+      "etfs": [
+        {
+          "ticker": "EBIZ",
+          "aumUsd": 69890085.95,
+          "aumAsOf": "2024-04-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000175272424152224/primary_doc.xml",
+          "seriesName": "Global X E-commerce ETF",
+          "holdingsUrl": "https://www.globalxetfs.com/funds/ebiz/",
+          "operatorGrade": "A"
+        }
+      ]
+    }
+  ]
+}
