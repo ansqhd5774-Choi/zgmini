@@ -239,6 +239,7 @@ function queueRecovery(base,report,now){
  state.pending[key]={label:names[key],since,lastSeen:now,failures,nextAttemptAt:now+COLLECTION_RECOVERY_POLICY.intervalMs};
  state.events.push({at:now,key,status:'RECOVERY_PENDING',failures});writeState(base,state);return true;
 }
+export const RECOVERY_REVERIFY_INTERVAL_MS=150*60_000;
 // Called by the existing core lane. No extra daemon, remote write or unbounded retry.
 export function dueCollectionRecovery(base,now=Date.now(),notify=launchLocalWarning){
  const state=loadState(base,now);
@@ -247,6 +248,12 @@ export function dueCollectionRecovery(base,now=Date.now(),notify=launchLocalWarn
   if(now-item.since>=COLLECTION_RECOVERY_POLICY.maxAgeMs||!healthyPublication(base,now)){updateRecoveryState(base,{key,failed:true,now});return dueCollectionRecovery(base,now,notify);}
   if(item.nextAttemptAt<=now){item.nextAttemptAt=now+COLLECTION_RECOVERY_POLICY.intervalMs;writeState(base,state);return key;}
  }
+ const activeList=Object.entries(state.recoveryActive??{})
+  .filter(([key,item])=>MARKET_COLLECTION_JOBS.includes(key)&&item&&typeof item==='object')
+  .map(([key,item])=>({key,last:Number.isSafeInteger(item.lastSeen)?item.lastSeen:(Number.isSafeInteger(item.since)?item.since:0)}))
+  .filter(x=>now-x.last>=RECOVERY_REVERIFY_INTERVAL_MS)
+  .sort((a,b)=>a.last-b.last);
+ if(activeList.length)return activeList[0].key;
  return null;
 }
 export const FUNCTIONAL_FAILURE_CONFIRM_COUNT=3;

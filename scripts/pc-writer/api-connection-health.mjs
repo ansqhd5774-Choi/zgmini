@@ -346,7 +346,22 @@ const MONTHS=['january','february','march','april','may','june','july','august',
   const old=evidence.get(key);
   if(!old||at>old.at||(at===old.at&&outcome==='FAILED'))evidence.set(key,{at,outcome});
  }
- const groupVerdict=values=>values.includes('FAILED')?'failed':values.includes('OK')?'normal':'unknown';
+export const TRANSIENT_ERROR_CODES=new Set(['429','500','502','503','504','TIMEOUT','NETWORK_ERROR']);
+export const MONTHLY_QUARTERLY_HOSTS=new Set(['apps.bea.gov','www.bea.gov','api.bls.gov','www.bls.gov','api.census.gov','www.census.gov','data.bis.org','thedocs.worldbank.org','www.usda.gov','www.eia.gov','ir.eia.gov','www.cftc.gov','oui.doleta.gov']);
+export const TRANSIENT_DAILY_GRACE_MS=6*3600_000;
+export const TRANSIENT_MONTHLY_GRACE_MS=24*3600_000;
+
+export function isWithinTransientGrace(host,activeEntry,now){
+ if(!object(activeEntry)||typeof activeEntry.detail!=='string'||!activeEntry.detail.trim())return false;
+ const codes=activeEntry.detail.split(',').map(c=>c.trim()).filter(Boolean);
+ if(!codes.length||codes.some(c=>!TRANSIENT_ERROR_CODES.has(c)))return false;
+ const since=Number.isSafeInteger(activeEntry.since)?activeEntry.since:activeEntry.lastSeen;
+ if(!Number.isSafeInteger(since)||now<since)return false;
+ const graceMs=MONTHLY_QUARTERLY_HOSTS.has(String(host??'').toLowerCase())?TRANSIENT_MONTHLY_GRACE_MS:TRANSIENT_DAILY_GRACE_MS;
+ return (now-since)<graceMs;
+}
+
+const groupVerdict=values=>values.includes('FAILED')?'failed':values.includes('OK')?'normal':'unknown';
  const counts=values=>({normal:values.filter(v=>v==='normal').length,failed:values.filter(v=>v==='failed').length,
   unknown:values.filter(v=>v==='unknown').length,total:values.length});
  export function buildCommunicationStateProjection(state,hostSnapshot,now=Date.now(),{transportEvidence=null}={}){
@@ -354,6 +369,7 @@ const MONTHS=['january','february','march','april','may','june','july','august',
    throw Error('COMMUNICATION_STATE_UNAVAILABLE');
   const groups=new Map([...MONITORED_CALENDAR_SOURCES,...MONITORED_DIRECT_ENDPOINTS].map(id=>[id,[]]));
   const hosts=new Map(),hostLatestAt=new Map(),maps=new Map(),mappedHosts=new Set();let invalid=0,unmappedActive=0;
+  const transientWarnings=[];
   const noteHostAt=(host,ts)=>{if(Number.isSafeInteger(ts)&&ts>0){const prev=hostLatestAt.get(host);if(prev===undefined||ts>prev)hostLatestAt.set(host,ts);}};
   const keys=new Set([...Object.keys(state.communicationSeen),...Object.keys(state.active)]);
    const historical=transportEvidence instanceof Map?transportEvidence:new Map();
@@ -369,7 +385,9 @@ const MONTHS=['january','february','march','april','may','june','july','august',
    const good=object(v)&&Number.isSafeInteger(v.at)&&v.at>0&&v.at<=now&&
     ['OK','FAILED'].includes(v.outcome)&&((v.outcome==='FAILED')===active)&&
     (!active||(object(a)&&a.lastSeen===v.at));
-   const outcome=good?v.outcome:active?'FAILED':'UNKNOWN';
+   const withinTransient=good&&active&&isWithinTransientGrace(host,a,now);
+   const outcome=withinTransient?'OK':good?v.outcome:active?'FAILED':'UNKNOWN';
+   if(withinTransient)transientWarnings.push({host,detail:a.detail,since:Number.isSafeInteger(a.since)?a.since:a.lastSeen});
    if(!good)invalid++;
    if(!hosts.has(host))hosts.set(host,[]);
    hosts.get(host).push(outcome);
@@ -382,7 +400,7 @@ const MONTHS=['january','february','march','april','may','june','july','august',
     group=maps.get(day).get(key);
    }
    if(group){groups.get(group).push(outcome);mappedHosts.add(host);}
-   else if(active)unmappedActive++;
+   else if(active&&!withinTransient)unmappedActive++;
   }
   // The PC's actual verdict (including malformed active entries) always wins for
   // the same endpoint. Historical evidence only fills never-observed identities;
@@ -425,7 +443,7 @@ const MONTHS=['january','february','march','april','may','june','july','august',
   const status=api.failed||(http?.failed??0)?'partial':api.unknown||!http||http.unknown?'unknown':'healthy';
   return {version:1,scope:'monitored-source-endpoints',source:'PC_COMMUNICATION_STATE_V1',
    coverage:'PARTIAL',inventoryVerified:true,limitedCoverage:false,observedAt:new Date(now).toISOString(),
-   api,http,monitored:internal,status,diagnostics:{invalidStateIdentities:invalid,unmappedActive,activeOutsideRoster,historicalUsed}};
+   api,http,monitored:internal,status,diagnostics:{invalidStateIdentities:invalid,unmappedActive,activeOutsideRoster,historicalUsed,transientWarnings}};
  }
  export function readCommunicationState(base,{fileSystem=fs}={}){
   const file=path.join(path.basename(base)==='pc-writer'?base:path.join(base,'pc-writer'),'data-alert-state.json');
