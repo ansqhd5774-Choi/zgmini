@@ -47,6 +47,7 @@ test('actual R3 calculator to CM-R1 adapter to published composite verifies with
  const {domain,asOfDate,source}=publishedFromApprovedR3();
  assert.equal(domain.modelVersion,'RATE_R3');
  assert.deepEqual(domain.sourceObservationDates,source.sourceObservationDates,'RATE_R3 -> adapter -> CM-R1 metadata survives');
+ assert.deepEqual(domain.sourcePublicationKinds,source.sourcePublicationKinds,'transport provenance survives CM-R1 publication');
  assert.deepEqual(JSON.parse(JSON.stringify(domain)).sourceObservationDates,source.sourceObservationDates,'public JSON serialization preserves source dates');
  assert.equal(verifiedEconomicRateScore(domain,asOfDate),source.score);
  assert.equal(isEconomicRateChartCurrent(verifiedEconomicRateChart(domain,asOfDate,source.score),asOfDate,source.score),true);
@@ -155,11 +156,13 @@ test('stored /api/market-score GET JSON and NDJSON retain approved source dates 
  assert.equal(res.status,200);
  const body=await res.json();
  assert.deepEqual(body.domains[0].sourceObservationDates,source.sourceObservationDates);
+ assert.deepEqual(body.domains[0].sourcePublicationKinds,source.sourcePublicationKinds);
  assert.equal(body.domains[0].score,source.score);
  const ndjson=await storedMarketResponse(new Request(url,{headers:{accept:'application/x-ndjson'}}),{store,now:storedAt+1000});
  assert.equal(ndjson.status,200);
  const packet=JSON.parse((await ndjson.text()).trim());
  assert.deepEqual(packet.body.domains[0].sourceObservationDates,source.sourceObservationDates);
+ assert.deepEqual(packet.body.domains[0].sourcePublicationKinds,source.sourcePublicationKinds);
  assert.equal(JSON.stringify(snapshot),unchanged);
  assert.equal(reads,2,'GET never triggers source reads or operational writes');
 });
