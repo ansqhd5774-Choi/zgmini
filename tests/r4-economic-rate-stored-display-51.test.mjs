@@ -45,6 +45,8 @@ test('approved R3 public four-component published score and previous dates prese
 test('actual R3 calculator to CM-R1 adapter to published composite verifies without synthetic source metadata',()=>{
  const {domain,asOfDate,source}=publishedFromApprovedR3();
  assert.equal(domain.modelVersion,'RATE_R3');
+ assert.deepEqual(domain.sourceObservationDates,source.sourceObservationDates,'RATE_R3 -> adapter -> CM-R1 metadata survives');
+ assert.deepEqual(JSON.parse(JSON.stringify(domain)).sourceObservationDates,source.sourceObservationDates,'public JSON serialization preserves source dates');
  assert.equal(verifiedEconomicRateScore(domain,asOfDate),source.score);
  assert.equal(isEconomicRateChartCurrent(verifiedEconomicRateChart(domain,asOfDate,source.score),asOfDate,source.score),true);
 });
