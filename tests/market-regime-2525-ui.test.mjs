@@ -32,6 +32,10 @@ test('composite gauge shares typography and chart inspection contract',()=>{
  assert.ok(ui.includes('onInspectPoint={onInspectPoint}'));
  assert.ok(chart.includes('setHoverPoint(point)'));
  assert.ok(chart.includes('onInspectPoint?.({date:point.label,score:point.value})'));
- assert.ok(chart.includes('onMouseLeave={()=>{if(chartPointerMayLeave(heldPointer)){setHoverPoint(null);onInspectPoint?.(null);}}}'));
+ assert.ok(chart.includes('onMouseLeave={clearInspection}'));
+ assert.match(chart,/const clearInspection=useCallback\(\(\)=>\{setHoverPoint\(null\);setTouchedLatestAt\(null\);onInspectPoint\?\.\(null\);\}/);
+ assert.ok(chart.includes('chartPointerInsidePlot(plotScreenBounds(plot),clientX,clientY)'));
+ assert.ok(chart.includes("window.addEventListener('blur',clearInspection)"));
+ assert.ok(chart.includes("window.removeEventListener('blur',clearInspection)"));
  assert.ok(css.includes('.zg-composite-gauge-status,.zg-composite-gauge-regime{'));
 });
