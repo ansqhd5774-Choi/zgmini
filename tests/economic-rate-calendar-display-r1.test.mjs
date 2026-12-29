@@ -70,7 +70,7 @@ test('asynchronous December 29 release holds new last observation without reweig
  const at=Date.parse('2026-12-29T03:00:00Z'),d=fixture();
  d.sourceObservationDates={policy:'2026-12-24',nominal:'2026-12-28',real:'2026-12-28',curveTen:'2026-12-28',curveThree:'2026-12-28',curve:'2026-12-28'};
  d.trend.push({label:'2026-12-28',value:40});d.updatedAt='2026-12-28';
- const saved=JSON.stringify(d),v=view(d,'2026-12-29','2026-12-29',false,at);
+ const saved=JSON.stringify(d),v=view(d,'2026-12-28','2026-12-29',false,at);
  assert.ok(v);assert.equal(v.points.at(-1).date,'2026-12-28');
  assert.equal(v.displayPoints.at(-1).date,'2026-12-29');
  assert.deepEqual(inspectTimeAxisPoint(timeAxisInspectionRows(v.displayPoints),v.timeAxis.domain,v.displayRetentionSegments,100,0,100),{date:'2026-12-29',score:40});
