@@ -44,12 +44,13 @@ export async function collectFullFilings({base,requests,expectedPlanSha256,maxRe
 }
 
  // Production entry: no implicit local quota scope and no unguarded fallback.
-export async function runApprovedFullFilingCollection(options){
+export async function runApprovedFullFilingCollection(options,{transport}={}){
+ if(typeof transport!=='function')throw Error('SEC_APPROVED_TRANSPORT_REQUIRED');
  const {secGuardOptionsFromEnv,inspectSecGuardRuntimeContext}=await import('../pc-writer/sec-guard-runtime-config.mjs');
  const {createCompatibleSecQuotaFetch}=await import('../pc-writer/sec-legacy-quota-bridge.mjs');
  const guard=secGuardOptionsFromEnv();
  const state=inspectSecGuardRuntimeContext();
  if(guard.secSharedGuard!==true||state.rootStatus!=='EXISTS_VERIFIED'||state.ledgerStatus!=='VALID')throw Error('SEC_SHARED_GUARD_NOT_VERIFIED');
- const quota=createCompatibleSecQuotaFetch({base:options.base,mode:'enforce',...guard});
+ const quota=createCompatibleSecQuotaFetch({base:options.base,originalFetch:transport,mode:'enforce',...guard});
  return collectFullFilings({...options,fetchImpl:quota.fetch});
 }
