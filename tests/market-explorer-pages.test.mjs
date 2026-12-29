@@ -104,3 +104,21 @@ test('shared header provides the agreed menu order on both dashboard and detail 
   assert.doesNotMatch(html.split('class="zg-fomc-bar"')[1],/<a /);
  }
 });
+
+test('new paid themes render actual short history counts and canonical Korean names',()=>{
+ const payload={status:'READY',observationDate:'2026-12-28',themes:[
+  {theme:'반도체',etfs:['SMH','SOXX'],score:18.71,history:Array.from({length:40},(_,i)=>({date:new Date(Date.UTC(2026,10,19+i)).toISOString().slice(0,10),score:18.71}))},
+  {theme:'양자컴퓨터',etfs:['QTUM','WQTM'],score:30.03,history:[{date:'2026-12-28',score:30.03}]},
+ ]};
+ const Theme=load('../app/theme-fear-greed/theme-explorer.tsx',{
+  '../../components/market-explorer-catalog':catalog,
+  '../../components/use-stored-index':{useStoredIndex:()=>({payload,error:null,loading:false})},
+ }).default;
+ const html=renderToStaticMarkup(React.createElement(Theme));
+ assert.match(html,/반도체 40거래일 점수 추이/);
+ assert.match(html,/양자컴퓨터 1거래일 점수 추이/);
+ assert.match(html,/18\.7<\/strong>/);
+ assert.match(html,/30\.0<\/strong>/);
+ assert.doesNotMatch(html,/반도체 252거래일 점수 추이/);
+ assert.equal((html.match(/<article /g)??[]).length,30);
+});
