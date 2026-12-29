@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {RATE_R3_CONTRACT,buildRateR3} from '../lib/market-score/rate-r3.mjs';
 import {buildCmR1DomainResults} from '../lib/market-score/domain-adapter-r1.mjs';
 import {buildCompositeMarketScore} from '../lib/market-score/composite-model-r1.mjs';
+import {storedMarketResponse} from '../worker/market-operational-store.mjs';
 import {verifiedEconomicRateScore,verifiedEconomicRateChart,isEconomicRateChartCurrent} from '../lib/economic-rate-stored-display-r4.mjs';
 
 const panel=readFileSync(new URL('../app/economic-indicators/economic-detail-panel.tsx',import.meta.url),'utf8');
@@ -140,4 +141,25 @@ test('page applies R3 guard and keeps inflation, employment and other ten domain
  assert.match(panel,/id==="rates"\?rateChart:id==="credit"\?creditChart:id==="growth"\?growthChart:id==="consumption"\?consumptionChart:id==="earnings"\?earningsChart:id==="liquidity"\?liquidityChart:id==="fundFlows"\?fundFlowChart:id==="breadth"\?breadthChart:id==="dollarFx"\?dollarFxChart:id==="commodities"\?commodityChart:economicOneYearChart/);
  assert.match(panel,/useStoredIndex<EmploymentR6Display>\("\/api\/employment-r6\/observations"/);
  assert.match(panel,/id==="inflation"\?inflationChart:id==="employment"\?employmentChart:id==="rates"\?rateChart/);
+});
+
+test('stored /api/market-score GET JSON and NDJSON retain approved source dates without D1 writes',async()=>{
+ const {domain,source,asOfDate}=publishedFromApprovedR3();
+ const snapshot={status:'SUCCESS',asOfDate,modelVersion:'CM-R1',
+  overall:{status:'PARTIAL',score:null,trend:[]},domains:[domain],dataQuality:{overallComputable:false}};
+ const storedAt=Date.parse(asOfDate+'T12:00:00Z'),unchanged=JSON.stringify(snapshot);
+ let reads=0;
+ const store={readScore:async()=>{reads++;return {body:snapshot,storedAt};}};
+ const url='https://zgmini.kr/api/market-score';
+ const res=await storedMarketResponse(new Request(url),{store,now:storedAt+1000});
+ assert.equal(res.status,200);
+ const body=await res.json();
+ assert.deepEqual(body.domains[0].sourceObservationDates,source.sourceObservationDates);
+ assert.equal(body.domains[0].score,source.score);
+ const ndjson=await storedMarketResponse(new Request(url,{headers:{accept:'application/x-ndjson'}}),{store,now:storedAt+1000});
+ assert.equal(ndjson.status,200);
+ const packet=JSON.parse((await ndjson.text()).trim());
+ assert.deepEqual(packet.body.domains[0].sourceObservationDates,source.sourceObservationDates);
+ assert.equal(JSON.stringify(snapshot),unchanged);
+ assert.equal(reads,2,'GET never triggers source reads or operational writes');
 });
