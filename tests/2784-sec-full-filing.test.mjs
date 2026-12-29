@@ -19,3 +19,10 @@ test('tampered retained bytes fail closed',async t=>{const o=setup(t),a=await co
 
 test('residual lock fails closed without network',async t=>{const o=setup(t),root=path.join(o.base,'manual-input','e1-r5','research','2784','full-filings',o.expectedPlanSha256);fs.mkdirSync(root,{recursive:true});fs.writeFileSync(path.join(root,'collection.lock'),'');await assert.rejects(collectFullFilings({...o,fetchImpl:()=>{throw Error('unexpected network')}}),/COLLECTION_LOCK_REQUIRES_OPERATOR_VERIFICATION/);assert.ok(fs.existsSync(path.join(root,'collection.lock')))});
 test('untracked raw quarantined and independently recollected',async t=>{const o=setup(t),root=path.join(o.base,'manual-input','e1-r5','research','2784','full-filings',o.expectedPlanSha256);fs.mkdirSync(root,{recursive:true});const file=path.join(root,cik+'_'+accession+'.txt');fs.writeFileSync(file,'orphan');const a=await collectFullFilings(o);assert.equal(a.calls,1);assert.equal(fs.readFileSync(file+'.unverified','utf8'),'orphan');assert.equal(fs.readFileSync(file,'utf8'),raw)});
+
+test('approved entry rejects disabled shared guard before network or storage',async t=>{
+ const {runApprovedFullFilingCollection}=await import('../scripts/research/2784-sec-full-filing.mjs');
+ const o=setup(t),key='ZGMINI_SEC_SHARED_GUARD_ENABLED',old=process.env[key];
+ try{process.env[key]='false';await assert.rejects(runApprovedFullFilingCollection(o),/SEC_SHARED_GUARD_NOT_VERIFIED/);assert.deepEqual(fs.readdirSync(o.base),[])}
+ finally{if(old===undefined)delete process.env[key];else process.env[key]=old}
+});
