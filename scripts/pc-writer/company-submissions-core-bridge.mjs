@@ -45,8 +45,8 @@ export async function collectApprovedCoreForm4({identity,document,guard,secShare
  if(!APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker)||secSharedGuard!==true||guard?.flagState!=='TRUE'||guard?.rootStatus!=='EXISTS_VERIFIED'||guard?.ledgerStatus!=='VALID'||typeof fetchImpl!=='function')return {status:'SEC_SHARED_GUARD_REQUIRED',providerRequests:0};
  if(String(document?.cik).padStart(10,'0')!==identity.cik||!document?.tickers?.includes(identity.ticker))return {status:'IDENTITY_UNVERIFIED',providerRequests:0};
  let calls=0;
- const {fetchForm4Aggregate}=await import('../research/company-v4-targeted.mjs');
- const aggregate=await fetchForm4Aggregate(document,identity.cik,new Date(now).toISOString().slice(0,10),40,async({cik,accession,file})=>{
+ const {aggregateForm4FromSubmissions}=await import('../../lib/company-analysis-v4/form4.mjs');
+ const aggregate=await aggregateForm4FromSubmissions(document,identity.cik,new Date(now).toISOString().slice(0,10),40,async({cik,accession,file})=>{
   if(cik!==identity.cik||!/^\d{10}-\d{2}-\d{6}$/.test(accession)||!/^[A-Za-z0-9_.-]+\.xml$/.test(file))throw Error('FORM4_SCOPE_INVALID');
   calls++;
   const response=await fetchImpl('https://www.sec.gov/Archives/edgar/data/'+Number(cik)+'/'+accession.replace(/-/g,'')+'/'+file,{method:'GET',redirect:'error',headers:{'User-Agent':'ZGMINI/1.0 (+https://zgmini.kr)','Accept':'application/xml,text/xml'},signal:AbortSignal.timeout(20000)});
