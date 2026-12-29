@@ -10,7 +10,7 @@ import {
   summarizeApiConnectionHealth,
 } from '../worker/api-connection-health.mjs';
 import { buildCommunicationStateProjection } from '../scripts/pc-writer/api-connection-health.mjs';
-import { RETIRED_PROVIDER_HOSTS, STALE_404_AUTO_RETIRE_MS, refreshCommunicationAlerts } from '../scripts/pc-writer/local-data-alert.mjs';
+import { RETIRED_PROVIDER_HOSTS, STALE_404_AUTO_RETIRE_MS, RECOVERY_REVERIFY_INTERVAL_MS, dueCollectionRecovery, refreshCommunicationAlerts } from '../scripts/pc-writer/local-data-alert.mjs';
 import { RELEASE_SOURCES } from '../lib/release-calendar.mjs';
 
 test('invariant: snapshot TTL must be >= 6 hours to exceed PT3H core scheduler', () => {
@@ -65,7 +65,7 @@ test('invariant: dynamic API and HTTP hosts outside fixed 14-item list auto-enro
       'data.sec.gov:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa': { at: now - 3000, outcome: 'STALE_404_RETIRED' },
     },
     active: {
-      [keyFailHttp]: { label: 'new-cdn.example', since: now - 5000, lastSeen: now - 2000, detail: '503' },
+      [keyFailHttp]: { label: 'new-cdn.example', since: now - 5000, lastSeen: now - 2000, detail: '403' },
     },
   };
   const projection = buildCommunicationStateProjection(
@@ -259,4 +259,104 @@ test('invariant: worker/ and app/ contain no new unmonitored direct external fet
   walk('worker');
   walk('app');
   assert.deepEqual(violations, []);
+});
+
+test('invariant: monthly/quarterly host transient 503 stays advisory for 24h and escalates after 24h', () => {
+  const now = Date.parse('2026-12-29T02:00:00Z');
+  const routeKey = 'apps.bea.gov:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const roster = { items: [{ host: 'apps.bea.gov', observedDays: 3, requests: 6 }] };
+
+  const at9h = now - 9 * 3600_000;
+  const s9h = {
+    communicationVersion: 1,
+    communicationSeen: { [routeKey]: { at: at9h, outcome: 'FAILED' } },
+    active: { [routeKey]: { label: 'apps.bea.gov', since: at9h, lastSeen: at9h, detail: '503' } },
+  };
+  const p9h = buildCommunicationStateProjection(s9h, roster, now);
+  assert.equal(p9h.http.failed, 0);
+  assert.equal(p9h.http.normal, 1);
+  assert.equal(p9h.api.failed, 0);
+  assert.equal(p9h.diagnostics.transientWarnings.length, 1);
+  assert.equal(p9h.diagnostics.transientWarnings[0].host, 'apps.bea.gov');
+
+  const at25h = now - 25 * 3600_000;
+  const s25h = {
+    communicationVersion: 1,
+    communicationSeen: { [routeKey]: { at: at25h, outcome: 'FAILED' } },
+    active: { [routeKey]: { label: 'apps.bea.gov', since: at25h, lastSeen: at25h, detail: '503' } },
+  };
+  const p25h = buildCommunicationStateProjection(s25h, roster, now);
+  assert.equal(p25h.http.failed, 1);
+  assert.equal(p25h.status, 'partial');
+});
+
+test('invariant: daily host transient 503 stays advisory for 6h and escalates after 6h', () => {
+  const now = Date.parse('2026-12-29T02:00:00Z');
+  const routeKey = 'api.stlouisfed.org:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  const roster = { items: [{ host: 'api.stlouisfed.org', observedDays: 5, requests: 20 }] };
+
+  const at3h = now - 3 * 3600_000;
+  const s3h = {
+    communicationVersion: 1,
+    communicationSeen: { [routeKey]: { at: at3h, outcome: 'FAILED' } },
+    active: { [routeKey]: { label: 'api.stlouisfed.org', since: at3h, lastSeen: at3h, detail: '503' } },
+  };
+  const p3h = buildCommunicationStateProjection(s3h, roster, now);
+  assert.equal(p3h.http.failed, 0);
+  assert.equal(p3h.diagnostics.transientWarnings.length, 1);
+  assert.equal(p3h.diagnostics.transientWarnings[0].host, 'api.stlouisfed.org');
+
+  const at7h = now - 7 * 3600_000;
+  const s7h = {
+    communicationVersion: 1,
+    communicationSeen: { [routeKey]: { at: at7h, outcome: 'FAILED' } },
+    active: { [routeKey]: { label: 'api.stlouisfed.org', since: at7h, lastSeen: at7h, detail: '503' } },
+  };
+  const p7h = buildCommunicationStateProjection(s7h, roster, now);
+  assert.equal(p7h.http.failed, 1);
+  assert.equal(p7h.status, 'partial');
+});
+
+test('invariant: permanent error codes (401/403/400/404) fail immediately even on monthly hosts', () => {
+  const now = Date.parse('2026-12-29T02:00:00Z');
+  const routeKey = 'apps.bea.gov:cccccccccccccccccccccccccccccccc';
+  const roster = { items: [{ host: 'apps.bea.gov', observedDays: 3, requests: 6 }] };
+  for (const code of ['401', '403', '400', '404']) {
+    const at = now - 1000;
+    const state = {
+      communicationVersion: 1,
+      communicationSeen: { [routeKey]: { at, outcome: 'FAILED' } },
+      active: { [routeKey]: { label: 'apps.bea.gov', since: at, lastSeen: at, detail: code } },
+    };
+    const p = buildCommunicationStateProjection(state, roster, now);
+    assert.equal(p.http.failed, 1, `code ${code} must fail immediately`);
+    assert.equal(p.status, 'partial', `code ${code} must mark partial`);
+  }
+});
+
+test('invariant: dueCollectionRecovery prioritizes recoveryActive jobs every 150m without waiting for round-robin', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-rec-pri-'));
+  try {
+    const now = Date.parse('2026-12-29T02:00:00Z');
+    const stale = now - RECOVERY_REVERIFY_INTERVAL_MS - 60_000;
+    const state = {
+      version: 2,
+      communicationVersion: 1,
+      active: {},
+      pending: {},
+      recoveryActive: {
+        consumption: { since: stale, lastSeen: stale },
+      },
+      communicationSeen: {},
+      events: [],
+    };
+    fs.writeFileSync(path.join(root, 'data-alert-state.json'), JSON.stringify(state));
+    assert.equal(dueCollectionRecovery(root, now), 'consumption');
+
+    state.recoveryActive.consumption.lastSeen = now - 60_000;
+    fs.writeFileSync(path.join(root, 'data-alert-state.json'), JSON.stringify(state));
+    assert.equal(dueCollectionRecovery(root, now), null);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

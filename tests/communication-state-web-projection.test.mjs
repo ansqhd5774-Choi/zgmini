@@ -10,7 +10,7 @@ const state=()=>({communicationVersion:1,communicationSeen:{},active:{}});
 const observe=(s,url,outcome,at=now-1000)=>{
  const fp=providerEndpointFingerprint(url),key=fp.host+':'+fp.id;
  s.communicationSeen[key]={at,outcome};
- if(outcome==='FAILED')s.active[key]={lastSeen:at,detail:'503'};
+ if(outcome==='FAILED')s.active[key]={lastSeen:at,detail:'403'};
  else delete s.active[key];
  return key;
 };
