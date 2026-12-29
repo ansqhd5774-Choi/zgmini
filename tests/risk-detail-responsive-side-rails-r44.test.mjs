@@ -26,7 +26,7 @@ test("eight risk routes remain mounted through header independently of dashboard
  for(const path of paths)assert.ok(catalog.includes("href:'"+path+"'"));
  assert.match(home,/<DashboardSideRails accountFavorites=/);
  assert.doesNotMatch(home,/<CommunityChat enabled\/>/);
- assert.match(read("components/dashboard-side-rails.tsx"),/<CommunityChat enabled sidebarMode sidebarOpen=\{rightVisible\}/);
+ assert.doesNotMatch(read("components/dashboard-side-rails.tsx"),/CommunityChat|community-chat/);
 });
 
 test("risk detail has one thumb-reachable navigation toggle, a translucent panel and Escape dismissal",()=>{
@@ -44,9 +44,10 @@ test("risk detail has one thumb-reachable navigation toggle, a translucent panel
  assert.match(css,/prefers-reduced-motion:reduce/);
 });
 
-test("only the dashboard mounts public chat; risk detail neither mounts nor imports a chat client",()=>{
+test("dashboard, economic and risk pages no longer mount market chat",()=>{
  const dashboardRails=read("components/dashboard-side-rails.tsx");
- assert.match(dashboardRails,/<CommunityChat enabled sidebarMode sidebarOpen=\{rightVisible\}/);
+ assert.doesNotMatch(dashboardRails,/CommunityChat|community-chat|MessageCircle|rightOpen/);
+ assert.doesNotMatch(read("app/economic-indicators/economic-detail-side-rails.tsx"),/CommunityChat|community-chat|MessageCircle|rightOpen|rightVisible/);
  assert.match(chat,/fetch\("\/api\/community\/messages"/);
  assert.match(chat,/turnstileToken:captchaToken/);
  assert.match(rails,/className="zg-risk-side-rails-root zg-risk-only-nav"/);

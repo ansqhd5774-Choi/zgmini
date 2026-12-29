@@ -6,16 +6,13 @@ const home=read("app/page.tsx");
 const rails=read("components/dashboard-side-rails.tsx");
 const css=read("components/dashboard-side-rails.css");
 const sources=read("components/dashboard-favorite-sources.ts");
-const chat=read("components/community-chat.tsx");
 
-test("dashboard embeds exactly one existing public chat in approved R44 side rails",()=>{
+test("dashboard keeps favorites but no longer mounts retired market chat",()=>{
  assert.match(home,/view==="dashboard"&&<DashboardSideRails accountFavorites=/);
- assert.doesNotMatch(home,/<CommunityChat enabled\/>/);
- assert.match(rails,/<CommunityChat enabled sidebarMode sidebarOpen=\{rightVisible\}/);
+ assert.doesNotMatch(home,/<CommunityChat/);
  assert.match(rails,/className="zg-risk-side-rails-root zg-dashboard-side-rails-root"/);
- assert.match(rails,/zg-risk-side-action is-right/);
- assert.match(chat,/fetch\("\/api\/community\/messages"/);
- assert.doesNotMatch(rails,/\/api\/community\/messages|ai-chat|assistant-response/);
+ assert.doesNotMatch(rails,/CommunityChat|community-chat|MessageCircle|zg-risk-side-action is-right|rightOpen|rightVisible/);
+ assert.doesNotMatch(rails,/\/api\/community\/|ai-chat|assistant-response/);
 });
 
 test("left rail shows only saved favorites, not a static category menu",()=>{
@@ -34,18 +31,14 @@ test("left rail shows only saved favorites, not a static category menu",()=>{
  assert.match(sources,/"debtGdp": "민간부채\/GDP"/);
 });
 
-test("mobile favorites and chat are independent toggles with veil, Escape and focus restoration",()=>{
- assert.match(rails,/setLeftOpen\(v=>!v\);if\(!wide\)setRightOpen\(false\)/);
- assert.match(rails,/setRightOpen\(v=>!v\);if\(!wide\)setLeftOpen\(false\)/);
+test("mobile favorites retain veil, Escape and focus restoration after chat removal",()=>{
+ assert.match(rails,/setLeftOpen\(v=>!v\)/);
  assert.match(rails,/aria-expanded=\{leftOpen\}/);
- assert.match(rails,/aria-expanded=\{rightOpen\}/);
  assert.match(rails,/e\.key!=="Escape"/);
  assert.match(rails,/leftButton\.current\?\.focus/);
- assert.match(rails,/rightButton\.current\?\.focus/);
  assert.match(rails,/zg-risk-side-veil/);
  assert.match(rails,/inert=\{!leftVisible\}/);
- assert.match(rails,/inert=\{!rightVisible\}/);
- assert.match(rails,/onSidebarClose=\{\(\)=>setRightOpen\(false\)\}/);
+ assert.doesNotMatch(rails,/rightButton|setRightOpen|onSidebarClose/);
 });
 
 test("favorite data is local/account read-only without score or writer edits",()=>{
