@@ -271,7 +271,7 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
  const consumptionDisplayComparisons=id==='consumption'&&consumptionWindow&&'reconstructed' in consumptionWindow&&consumptionWindow.reconstructed;
  const growthReferenceComparisons=id==='growth'&&readyCalendarWindow&&'reconstructed' in readyCalendarWindow;
  const growthReconstructed=Boolean(growthReferenceComparisons&&readyCalendarWindow.reconstructed);
- const comparisonPeriods=core8?computed:growthReferenceComparisons?readyCalendarWindow.periods:consumptionDisplayComparisons?consumptionWindow.periods:id==="consumption"&&score===null?consumptionWindow?.periods??periods:activeCalendarWindow&&id!=='dollarFx'?{
+ const comparisonPeriods=core8?computed:growthReferenceComparisons?readyCalendarWindow.periods:consumptionDisplayComparisons?consumptionWindow.periods:id==="consumption"&&score===null?consumptionWindow?.periods??periods:activeCalendarWindow?.periods&&id!=='dollarFx'?{
   week:activeCalendarWindow.periods.week??(score!==null?periods.week:null),
   month:activeCalendarWindow.periods.month??(score!==null?periods.month:null),
   threeMonth:activeCalendarWindow.periods.threeMonth??(score!==null?periods.threeMonth:null),
