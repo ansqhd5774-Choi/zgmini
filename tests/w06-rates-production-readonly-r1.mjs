@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {chromium} from 'playwright';
-import {economicRateCalendarDisplayWindow,verifiedRateSourceDates} from '../lib/economic-rate-calendar-display-r1.mjs';
+import {economicRateCalendarDisplayWindow,verifiedRateSourceDates,rateDueSourceDates} from '../lib/economic-rate-calendar-display-r1.mjs';
 import {verifiedEconomicRateChart,isEconomicRateChartCurrent,isEconomicRateComparisonUsable} from '../lib/economic-rate-stored-display-r4.mjs';
 import {liquidityStoredScoreComparisons} from '../worker/projection-builders/liquidity-stored-history.mjs';
 
@@ -31,9 +31,21 @@ try {
    const actual=verifiedEconomicRateChart(domain,body.asOfDate,domain.score);
    const observed=actual.at(-1)?.date;
    assert.ok(observed);
-   const displayDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
-   assert.ok(verifiedRateSourceDates(domain,displayDay),'source observation dates and ET publication deadlines must verify');
-   const window=economicRateCalendarDisplayWindow(domain,body.asOfDate,displayDay,false);
+   const evaluatedAt=Date.now();
+   const displayDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(evaluatedAt));
+   const due=rateDueSourceDates(displayDay,evaluatedAt,domain.sourcePublicationKinds);
+   const verifiedSources=verifiedRateSourceDates(domain,displayDay,evaluatedAt);
+   const differences=due?Object.entries(due).filter(([key,expected])=>domain.sourceObservationDates?.[key]!==expected)
+    .map(([key,expected])=>({key,expected,observed:domain.sourceObservationDates?.[key]??null})):null;
+   console.log('RATES_SOURCE_GUARD_READBACK '+JSON.stringify({
+    width,asOfDate:body.asOfDate,displayDay,observed,score:domain.score,status:domain.status,
+    freshness:domain.freshness,snapshotAt:response.headers()['x-market-snapshot-at']??null,
+    sourceObservationDates:domain.sourceObservationDates??null,
+    sourcePublicationKinds:domain.sourcePublicationKinds??null,
+    due,differences,verified:Boolean(verifiedSources)
+   }));
+   assert.ok(verifiedSources,'source observation dates and ET publication deadlines must verify');
+   const window=economicRateCalendarDisplayWindow(domain,body.asOfDate,displayDay,false,evaluatedAt);
    assert.ok(window,'verified calendar window required');
    const intro=page.locator('#zg-about-intro-dialog');
    if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
