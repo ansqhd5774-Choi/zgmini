@@ -31,3 +31,9 @@ test('separated initial palette follows score rank rather than registry order',(
  const hues=order.slice(0,8).map(id=>Number(colors[id].match(/hsl\(([^ ]+)/)[1])).sort((a,b)=>a-b);
  for(let i=1;i<8;i++)assert.equal(hues[i]-hues[i-1],45);
 });
+
+test('all 23 theme hues are separated by at least 15 degrees, including wraparound',()=>{
+ const colors=assignThemeColors(ids,{},()=>.123456);
+ const hues=Object.values(colors).map(color=>Number(color.match(/hsl\(([^ ]+)/)[1])).sort((a,b)=>a-b);
+ for(let i=0;i<hues.length;i++)assert.ok(((hues[(i+1)%hues.length]-hues[i]+360)%360)>=14.9999);
+});
