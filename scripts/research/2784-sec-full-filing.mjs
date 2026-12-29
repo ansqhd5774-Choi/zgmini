@@ -18,7 +18,7 @@ export async function collectFullFilings({base,requests,expectedPlanSha256,maxRe
  const rows=requests.map(row=>{const url=filingUrl(row.cik,row.accession);if(row.url!==url||!Array.isArray(row.cutoffs)||!row.cutoffs.length||!Number.isFinite(Date.parse(row.acceptedAt))||row.cutoffs.some(c=>!Number.isFinite(Date.parse(c))||Date.parse(c)<Date.parse(row.acceptedAt)))throw Error('INVALID_PLAN_ROW');return row});
  const root=path.join(base,'manual-input','e1-r5','research','2784','full-filings',expectedPlanSha256);
  fs.mkdirSync(root,{recursive:true});const checkpoint=path.join(root,'checkpoint.json'),lock=path.join(root,'collection.lock');
- const fd=fs.openSync(lock,'wx');let calls=0,last=0;
+ let fd;try{fd=fs.openSync(lock,'wx')}catch(error){if(error.code==='EEXIST')throw Error('COLLECTION_LOCK_REQUIRES_OPERATOR_VERIFICATION');throw error}let calls=0,last=0;
  try{
  const state=fs.existsSync(checkpoint)?JSON.parse(fs.readFileSync(checkpoint,'utf8')):{planSha256:expectedPlanSha256,completed:{}};
  if(state.planSha256!==expectedPlanSha256)throw Error('CHECKPOINT_MISMATCH');
@@ -26,7 +26,7 @@ export async function collectFullFilings({base,requests,expectedPlanSha256,maxRe
  const key=row.cik+'_'+row.accession,file=path.join(root,key+'.txt');
  if(state.completed[key]){const raw=fs.readFileSync(file);if(hash(raw)!==state.completed[key].sha256)throw Error('RETAINED_HASH_MISMATCH');continue}
  if(calls>=maxRequests)break;
- if(fs.existsSync(file))throw Error('UNTRACKED_RAW_FILE_REQUIRES_MANUAL_VERIFICATION');
+ if(fs.existsSync(file)){const orphan=fs.lstatSync(file);if(!orphan.isFile()||orphan.isSymbolicLink()||orphan.size<1||orphan.size>CONTRACT.maxBytes)throw Error('UNTRACKED_RAW_FILE_UNSAFE');const quarantine=file+'.unverified';if(fs.existsSync(quarantine))throw Error('QUARANTINE_ALREADY_EXISTS');fs.renameSync(file,quarantine);}
  if(last)await sleepImpl(Math.max(0,CONTRACT.intervalMs-(Date.now()-last)));
  last=Date.now();calls++;
  const res=await fetchImpl(row.url,{redirect:'error',headers:{'user-agent':userAgent,accept:'text/plain'},signal:AbortSignal.timeout(CONTRACT.timeoutMs)});
