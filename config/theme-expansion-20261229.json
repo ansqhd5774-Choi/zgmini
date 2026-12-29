@@ -1,0 +1,255 @@
+{
+  "schema": "ZGMINI_THEME_EXPANSION_REVIEW_V1",
+  "reviewedAt": "2026-12-29",
+  "sourcePolicy": "EXISTING_R32_DATED_ISSUER_AUM_WITH_MARKETPARQUET_PAID_HOURLY",
+  "themes": [
+    {
+      "id": "semiconductor",
+      "label": "반도체",
+      "scopeNote": null,
+      "etfs": [
+        {
+          "ticker": "SMH",
+          "aumUsd": 31551210503.07,
+          "aumAsOf": "2025-09-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000141036825028395/primary_doc.xml",
+          "seriesName": "VanEck Semiconductor ETF",
+          "holdingsUrl": "https://www.vaneck.com/us/en/investments/semiconductor-etf-smh/overview/",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "SOXX",
+          "aumUsd": 14727819251.01,
+          "aumAsOf": "2025-09-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1100663/000207169126015796/primary_doc.xml",
+          "seriesName": "iShares Semiconductor ETF",
+          "holdingsUrl": "https://www.ishares.com/us/products/239705/ishares-phlx-semiconductor-etf",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "blockchain-digital-assets",
+      "label": "블록체인·디지털자산",
+      "scopeNote": null,
+      "etfs": [
+        {
+          "ticker": "BLOK",
+          "aumUsd": 821969068.76,
+          "aumAsOf": "2024-12-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1633061/000114554925009837/primary_doc.xml",
+          "seriesName": "Amplify Transformational Data Sharing ETF",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1633061/000114554925009837/primary_doc.xml",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "BKCH",
+          "aumUsd": 238557515.58,
+          "aumAsOf": "2025-08-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000204825125001703/primary_doc.xml",
+          "seriesName": "Global X Blockchain ETF",
+          "holdingsUrl": "https://www.globalxetfs.com/funds/bkch",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "DAPP",
+          "aumUsd": 185592041,
+          "aumAsOf": "2024-12-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000175272425040983/primary_doc.xml",
+          "seriesName": "VanEck Digital Transformation ETF",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000175272425040983/primary_doc.xml",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "BITQ",
+          "aumUsd": 414459800.83,
+          "aumAsOf": "2025-09-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1452937/000204825125002943/primary_doc.xml",
+          "seriesName": "Bitwise Crypto Industry Innovators ETF",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1452937/000204825125002943/primary_doc.xml",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "FDIG",
+          "aumUsd": 135529415.55,
+          "aumAsOf": "2025-03-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/945908/000175272425121885/primary_doc.xml",
+          "seriesName": "Fidelity Crypto Industry and Digital Payments ETF",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/945908/000175272425121885/primary_doc.xml",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "ar-vr",
+      "label": "AR·VR",
+      "scopeNote": "메타버스 가치사슬의 AR·VR 노출을 포함하는 확장 범위",
+      "etfs": [
+        {
+          "ticker": "METV",
+          "aumUsd": 276147142.99,
+          "aumAsOf": "2025-03-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1683471/000114554925034420/primary_doc.xml",
+          "seriesName": "Roundhill Ball Metaverse ETF",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1683471/000114554925034420/primary_doc.xml",
+          "operatorGrade": "B"
+        },
+        {
+          "ticker": "ARVR",
+          "aumUsd": 31268549.29,
+          "aumAsOf": "2024-12-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/945908/000175272425037348/primary_doc.xml",
+          "seriesName": "Fidelity Metaverse ETF",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/945908/000175272425037348/primary_doc.xml",
+          "operatorGrade": "B"
+        }
+      ]
+    },
+    {
+      "id": "humanoid",
+      "label": "휴머노이드",
+      "scopeNote": null,
+      "etfs": [
+        {
+          "ticker": "HUMN",
+          "aumUsd": 34457293.28,
+          "aumAsOf": "2025-09-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1976517/000089418925015259/primary_doc.xml",
+          "seriesName": "Roundhill Humanoid Robotics ETF",
+          "holdingsUrl": "https://www.roundhillinvestments.com/etf/humn/",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "hydrogen",
+      "label": "수소",
+      "scopeNote": null,
+      "etfs": [
+        {
+          "ticker": "HYDR",
+          "aumUsd": 30750092.54,
+          "aumAsOf": "2025-02-28",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000175272425096543/primary_doc.xml",
+          "seriesName": "Global X Hydrogen ETF",
+          "holdingsUrl": "https://www.globalxetfs.com/funds/hydr",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "solar",
+      "label": "태양광",
+      "scopeNote": null,
+      "etfs": [
+        {
+          "ticker": "TAN",
+          "aumUsd": 773404492.07,
+          "aumAsOf": "2025-02-28",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1378872/000175272425091927/primary_doc.xml",
+          "seriesName": "Invesco Solar ETF",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1378872/000175272425091927/primary_doc.xml",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "rare-earth-critical-minerals",
+      "label": "희토류·핵심광물",
+      "scopeNote": null,
+      "etfs": [
+        {
+          "ticker": "REMX",
+          "aumUsd": 942148501.35,
+          "aumAsOf": "2025-09-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000141036825028386/primary_doc.xml",
+          "seriesName": "VanEck Rare Earth and Strategic Metals ETF",
+          "holdingsUrl": "https://www.vaneck.com/us/en/investments/rare-earth-strategic-metals-etf-remx/overview/",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "SETM",
+          "aumUsd": 28654876.91,
+          "aumAsOf": "2024-09-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1728683/000175272424271484/primary_doc.xml",
+          "seriesName": "Sprott Energy Transition Materials ETF",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1728683/000175272424271484/primary_doc.xml",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "medical-devices",
+      "label": "의료기기",
+      "scopeNote": null,
+      "etfs": [
+        {
+          "ticker": "IHI",
+          "aumUsd": 4615904379.83,
+          "aumAsOf": "2025-06-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1100663/000175272425204357/primary_doc.xml",
+          "seriesName": "iShares U.S. Medical Devices ETF",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1100663/000175272425204357/primary_doc.xml",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "digital-health",
+      "label": "디지털헬스",
+      "scopeNote": "데이터 분석·원격의료를 포함한 헬스케어 기술 가치사슬",
+      "etfs": [
+        {
+          "ticker": "HTEC",
+          "aumUsd": 50325443.95,
+          "aumAsOf": "2025-10-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1452937/000204825125003552/primary_doc.xml",
+          "seriesName": "ROBO Global Healthcare Technology and Innovation ETF",
+          "holdingsUrl": "https://www.roboglobaletfs.com/htec",
+          "operatorGrade": "B"
+        }
+      ]
+    },
+    {
+      "id": "gaming-esports",
+      "label": "게임·e스포츠",
+      "scopeNote": null,
+      "etfs": [
+        {
+          "ticker": "ESPO",
+          "aumUsd": 516661888.07,
+          "aumAsOf": "2025-09-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000141036825028364/primary_doc.xml",
+          "seriesName": "VanEck Video Gaming and eSports ETF",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000141036825028364/primary_doc.xml",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "HERO",
+          "aumUsd": 163316139.22,
+          "aumAsOf": "2025-08-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000204825125001677/primary_doc.xml",
+          "seriesName": "Global X Video Games & Esports ETF",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000204825125001677/primary_doc.xml",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "drone-uam",
+      "label": "드론·UAM",
+      "scopeNote": "상업·군사용 드론 및 첨단 항공 모빌리티, 방산 중첩 포함",
+      "etfs": [
+        {
+          "ticker": "DRNZ",
+          "aumUsd": 24609435.75,
+          "aumAsOf": "2025-12-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2043954/000089418926006229/primary_doc.xml",
+          "seriesName": "REX Drone ETF",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/2043954/000089418926006229/primary_doc.xml",
+          "operatorGrade": "B"
+        }
+      ]
+    }
+  ]
+}
