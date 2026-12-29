@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {prioritizeFilings,verifyRetained} from '../scripts/research/2784-filing-priority.mjs';
+const day='2026-02-25T21:11:14Z',later='2026-05-07T20:06:47Z';
+const candidate=(n,sectorId='other')=>{const cik=String(n).padStart(10,'0');return {cik,sectorId,filing:{accession:cik+'-25-000001',acceptedAt:'2025-12-01T12:00:00Z'}}};
+const fixture=(c,sic='3571')=>{const raw=Buffer.from('<SEC-HEADER>\nACCESSION NUMBER: '+c.filing.accession+'\nCENTRAL INDEX KEY: '+c.cik+'\nCOMPANY CONFORMED NAME: Example\nSTANDARD INDUSTRIAL CLASSIFICATION: Example ['+sic+']\n</SEC-HEADER><ix:nonNumeric name="dei:EntityCentralIndexKey">'+c.cik+'</ix:nonNumeric><ix:nonNumeric name="dei:TradingSymbol">EX</ix:nonNumeric><ix:nonNumeric name="dei:SecurityExchangeName">NYSE</ix:nonNumeric>');return {raw,expectedSha256:createHash('sha256').update(raw).digest('hex')}};
+const run=(candidates,options={})=>prioritizeFilings([{asOf:day,candidates}],options);
+test('T01 exact SIC outranks lower CIK candidates',()=>{const c=candidate(99),others=Array.from({length:30},(_,i)=>candidate(i+1));const p=run([...others,c],{perQuarter:30,targetSic:'3571',retained:x=>x.cik===c.cik?fixture(c):null});assert.equal(p.reused[0].cik,c.cik);assert.equal(p.reused[0].priority,0);assert.equal(p.requests.length,29)});
+test('T02 industry group then sector then other',()=>{const a=candidate(4),b=candidate(3),c=candidate(2,'tech'),d=candidate(1);const p=run([d,c,b,a],{targetSic:'3571',sectorId:'tech',retained:x=>x.cik===a.cik?fixture(a):x.cik===b.cik?fixture(b,'3572'):null});assert.deepEqual(p.reused.map(x=>x.priority),[0,1]);assert.deepEqual(p.requests.map(x=>x.priority),[2,3])});
+test('T03 mismatched SHA cannot reuse',()=>{const c=candidate(1),f=fixture(c);assert.equal(verifyRetained(f.raw,c,day,'0'.repeat(64)),null);assert.equal(run([c],{retained:()=>({...f,expectedSha256:'0'.repeat(64)})}).requests.length,1)});
+test('T04 pinned valid retained filing excluded',()=>{const c=candidate(1),p=run([c],{retained:()=>fixture(c)});assert.equal(p.requests.length,0);assert.equal(p.reused.length,1);assert.equal(p.coverage[0].reused,1)});
+test('T05 same accession across quarters requested once',()=>{const c=candidate(1),p=prioritizeFilings([{asOf:day,candidates:[c,c]},{asOf:later,candidates:[c]}]);assert.equal(p.requests.length,1);assert.deepEqual(p.requests[0].cutoffs,[day,later])});
+test('T06 future filing excluded',()=>{const c=candidate(1);c.filing.acceptedAt=later;assert.equal(run([c]).requests.length,0)});
+test('T07 mismatched CIK or accession rejected',()=>{const c=candidate(1),f=fixture(candidate(2));assert.equal(verifyRetained(f.raw,c,day,f.expectedSha256),null);const d=candidate(1);d.filing.accession=d.cik+'-25-000002';const g=fixture(d);assert.equal(verifyRetained(g.raw,c,day,g.expectedSha256),null)});
+test('T08 insufficient candidates never eligible',()=>{const p=run([candidate(1)]);assert.equal(p.coverage[0].selected,1);assert.equal(p.coverage[0].eligiblePeers,0);assert.equal(p.replayEligible,false);assert.equal(p.publicationAllowed,false);assert.equal(p.operationalWrites,0)});
