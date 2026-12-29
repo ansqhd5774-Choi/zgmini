@@ -1,0 +1,66 @@
+name: Guidance Attachment Review R3
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/guidance-attachment-review/**'
+      - 'lib/market-score/earnings-e1-r5-guidance-attachments-r3.mjs'
+      - '.github/workflows/guidance-attachment-review-r3.yml'
+  push:
+    branches: [feat/e1-r5-guidance-completeness-20261227]
+    paths:
+      - 'tools/guidance-attachment-review/**'
+      - 'lib/market-score/earnings-e1-r5-guidance-attachments-r3.mjs'
+      - '.github/workflows/guidance-attachment-review-r3.yml'
+permissions:
+  contents: read
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/guidance-attachment-review
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Resolve isolated lockfile
+        run: |
+          test -f package-lock.json
+          sha256sum package-lock.json
+      - name: Audit dependencies
+        run: npm audit --audit-level=low --json > audit.json
+      - name: Frozen installation
+        run: npm ci --ignore-scripts --no-audit
+      - name: Install authenticated OCR language model
+        run: |
+          sudo apt-get update
+          apt-get download tesseract-ocr-eng
+          deb="$(find . -maxdepth 1 -name 'tesseract-ocr-eng_*.deb' -print -quit)"
+          test -n "$deb"
+          version="$(dpkg-deb -f "$deb" Version)"
+          expected="$(apt-cache show "tesseract-ocr-eng=$version" | awk '/^SHA256: / {print $2; exit}')"
+          test "${#expected}" -eq 64
+          printf '%s  %s\n' "$expected" "$deb" | sha256sum -c -
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/guidance-ocr"
+          model="$(find "$RUNNER_TEMP/guidance-ocr" -name eng.traineddata -type f -print -quit)"
+          test -s "$model"
+          sha256sum "$model" | tee model-sha256.txt
+          printf 'GUIDANCE_OCR_LANG_PATH=%s\n' "$(dirname "$model")" >> "$GITHUB_ENV"
+      - name: Run real attachment integration tests
+        run: |
+          sha256sum -c model-sha256.txt
+          node --test reviewers.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: guidance-dependency-evidence
+          path: |
+            tools/guidance-attachment-review/package-lock.json
+            tools/guidance-attachment-review/audit.json
+            tools/guidance-attachment-review/model-sha256.txt
+          if-no-files-found: error

@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {reviewGuidanceHtmlTableR3} from "../lib/market-score/earnings-e1-r5-guidance-html-table-r3.mjs";
+import {buildAttachmentGuidancePipelineR3} from "../lib/market-score/earnings-e1-r5-guidance-attachments-r3.mjs";
+const cells=["Guidance","FY2026","GAAP","EPS","USD/SHARE","2"];
+const html=(values=cells)=>"<table><tbody><tr>"+values.map(x=>"<td>"+x+"</td>").join("")+"</tr></tbody></table>";
+const input=(day,value)=>{const bytes=Buffer.from(html([...cells.slice(0,5),value]));return {inventoryComplete:true,filing:{cik:"0000000001",accession:"0000000001-26-00000"+day,form:"8-K",acceptedAt:"2026-01-0"+day+"T00:00:00Z"},entries:[{name:"ex99.htm",bytes,sha256:createHash("sha256").update(bytes).digest("hex")}]};};
+test("explicit table cells survive extraction and comparison",()=>{const r=buildAttachmentGuidancePipelineR3([input(1,"2"),input(2,"3")],"2026-01-20T00:00:00Z",{HTML:reviewGuidanceHtmlTableR3});assert.equal(r.pipeline.comparisons.length,1);assert.equal(r.pipeline.comparisons[0].direction,"UP");});
+test("merged, missing, nested and ambiguous cells fail closed",()=>{for(const s of [html(cells.slice(1)),html().replace("<td>","<td colspan='2'>"),html().replace("Guidance","Guidance|extra"),html().replace("Guidance","<table>nested</table>")])assert.equal(reviewGuidanceHtmlTableR3(Buffer.from(s),{sha256:"x"}).complete,false);});

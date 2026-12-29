@@ -1,0 +1,44 @@
+{
+  "schema": "E1_R5_M5_OFFLINE_READINESS_V2",
+  "observedAt": "2026-12-28T06:04:44.841Z",
+  "sampleSha256": "65e5f656a9884006b8c6543ec692be5f33d4c22892b2b46deb912b91c3343d7a",
+  "legacyArchiveMatches": 0,
+  "retainedSubmissionEnvelopes": 168,
+  "verifiedPrimaryDocuments": 168,
+  "embeddedDocuments": 3371,
+  "completeDirectoryInventories": 167,
+  "unresolvedDirectoryInventories": [
+    {
+      "cik": "0000916076",
+      "accession": "0000950157-25-001042",
+      "issues": [
+        {
+          "name": "form8-k.htm",
+          "reason": "ATTACHMENT_REFERENCE_MISSING",
+          "expectedIndexBytes": 32566,
+          "embeddedBodyBytes": 32562
+        }
+      ]
+    }
+  ],
+  "eligibleGuidanceDocuments": 359,
+  "textReady": 358,
+  "binaryReviewPending": 1,
+  "extractedRecords": 0,
+  "independentReferenceDocuments": 0,
+  "metrics": null,
+  "m5Complete": false,
+  "officialProgressUnchanged": "50% M4",
+  "existingAuditUnchanged": "87.6%",
+  "productionActivation": false,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "previousIndependentReview": {
+    "sampleCount": 19,
+    "sourceAsOf": "2026-10-13T20:35:15.530Z",
+    "sampleFingerprint": "c43ff371781fd5846333002c8eee71659d36c35f104977ce8e8b19de4a554642",
+    "validForCurrent168Sample": false
+  },
+  "unassessedGraphics": 1224,
+  "graphicsReviewStatus": "RELEVANCE_TRIAGE_NOT_PERFORMED"
+}
