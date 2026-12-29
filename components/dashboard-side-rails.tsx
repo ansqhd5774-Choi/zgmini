@@ -1,8 +1,7 @@
 "use client";
 
 import {useEffect,useRef,useState} from "react";
-import {MessageCircle,Star,X} from "lucide-react";
-import CommunityChat from "./community-chat";
+import {Star,X} from "lucide-react";
 import {RISK_FAVORITE_SOURCES} from "./dashboard-favorite-sources";
 import {ECONOMIC_DETAIL_CATALOG} from "../lib/economic-detail-catalog";
 import {getEconomicFavoritePreview,getRiskFavoritePreview,RISK_FAVORITE_ENDPOINTS,type DashboardFavoritePreview} from "./dashboard-favorite-preview";
@@ -49,21 +48,19 @@ function browserFavorites():FavoriteRow[]{
 export default function DashboardSideRails({accountFavorites}:{accountFavorites:DashboardFavoriteLink[]}){
  const [wide,setWide]=useState(false);
  const [leftOpen,setLeftOpen]=useState(false);
- const [rightOpen,setRightOpen]=useState(false);
  const [saved,setSaved]=useState<FavoriteRow[]>([]);
  const [previews,setPreviews]=useState<Record<string,DashboardFavoritePreview|null>>({});
  const leftButton=useRef<HTMLButtonElement>(null);
- const rightButton=useRef<HTMLButtonElement>(null);
  useEffect(()=>{
   const media=window.matchMedia(WIDE_QUERY);
-  const update=()=>{setWide(media.matches);setLeftOpen(false);setRightOpen(false);};
+  const update=()=>{setWide(media.matches);setLeftOpen(false);};
   update();media.addEventListener("change",update);
   return()=>media.removeEventListener("change",update);
  },[]);
  useEffect(()=>{
   const refresh=()=>setSaved(browserFavorites());
   const onStorage=(e:StorageEvent)=>{if(!e.key||e.key.startsWith("zgmini:"))refresh();};
-  const onPageShow=()=>{setLeftOpen(false);setRightOpen(false);refresh();};
+  const onPageShow=()=>{setLeftOpen(false);refresh();};
   refresh();
   window.addEventListener("storage",onStorage);
   window.addEventListener("focus",refresh);
@@ -138,15 +135,14 @@ export default function DashboardSideRails({accountFavorites}:{accountFavorites:
   const onKey=(e:KeyboardEvent)=>{
    if(e.key!=="Escape")return;
    if(leftOpen){setLeftOpen(false);leftButton.current?.focus();}
-   if(rightOpen){setRightOpen(false);rightButton.current?.focus();}
   };
   window.addEventListener("keydown",onKey);
   return()=>window.removeEventListener("keydown",onKey);
- },[wide,leftOpen,rightOpen]);
+ },[wide,leftOpen]);
  const all=[...saved,...accountFavorites];
- const leftVisible=leftOpen,rightVisible=rightOpen;
+ const leftVisible=leftOpen;
  return <div className="zg-risk-side-rails-root zg-dashboard-side-rails-root" data-wide={wide?"true":"false"}>
-  {!wide&&(leftOpen||rightOpen)&&<button type="button" className="zg-risk-side-veil" aria-label="열린 패널 닫기" tabIndex={-1} onClick={()=>{setLeftOpen(false);setRightOpen(false);}}/>}
+  {!wide&&leftOpen&&<button type="button" className="zg-risk-side-veil" aria-label="열린 패널 닫기" tabIndex={-1} onClick={()=>{setLeftOpen(false);}}/>}
   <aside id="zg-dashboard-favorites-panel" className="zg-risk-side-rail zg-risk-side-left" data-open={leftVisible?"true":"false"} aria-label="내 즐겨찾기 지표" aria-hidden={!leftVisible} inert={!leftVisible}>
    <div className="zg-risk-side-head"><Star size={19} aria-hidden="true"/><strong>즐겨찾기</strong><span className="zg-dashboard-favorite-count" aria-label={"즐겨찾기 "+all.length+"개"}>{all.length}</span><button type="button" className="zg-risk-rail-close" aria-label="즐겨찾기 닫기" onClick={()=>setLeftOpen(false)}><X size={18}/></button></div>
    {all.length?<nav aria-label="즐겨찾기한 지표 이동">
@@ -180,12 +176,8 @@ export default function DashboardSideRails({accountFavorites}:{accountFavorites:
     })}
    </nav>:<p className="zg-dashboard-favorites-empty">즐겨찾기한 지표가 없습니다. 지표 상세페이지의 별표(☆)로 추가할 수 있습니다.</p>}
   </aside>
-  <aside className="zg-risk-side-rail zg-risk-side-right" data-open={rightVisible?"true":"false"} aria-label="시장 채팅" aria-hidden={!rightVisible} inert={!rightVisible}>
-   <CommunityChat enabled sidebarMode sidebarOpen={rightVisible} onSidebarClose={()=>setRightOpen(false)}/>
-  </aside>
   <div className="zg-risk-side-actions" aria-label="대시보드 도구">
-   <button ref={leftButton} type="button" className="zg-risk-side-action is-left" aria-label={leftOpen?"즐겨찾기 닫기":"즐겨찾기 열기"} aria-controls="zg-dashboard-favorites-panel" aria-expanded={leftOpen} onClick={()=>{setLeftOpen(v=>!v);if(!wide)setRightOpen(false);}}><Star size={22}/><span className="zg-dashboard-rail-state" aria-hidden="true">{leftOpen?"ON":"OFF"}</span></button>
-   <button ref={rightButton} type="button" className="zg-risk-side-action is-right" aria-label={rightOpen?"시장 채팅 닫기":"시장 채팅 열기"} aria-controls="zg-community-chat-panel" aria-expanded={rightOpen} onClick={()=>{setRightOpen(v=>!v);if(!wide)setLeftOpen(false);}}><MessageCircle size={22}/><span className="zg-dashboard-rail-state" aria-hidden="true">{rightOpen?"ON":"OFF"}</span></button>
+   <button ref={leftButton} type="button" className="zg-risk-side-action is-left" aria-label={leftOpen?"즐겨찾기 닫기":"즐겨찾기 열기"} aria-controls="zg-dashboard-favorites-panel" aria-expanded={leftOpen} onClick={()=>{setLeftOpen(v=>!v);}}><Star size={22}/><span className="zg-dashboard-rail-state" aria-hidden="true">{leftOpen?"ON":"OFF"}</span></button>
   </div>
  </div>;
 }
