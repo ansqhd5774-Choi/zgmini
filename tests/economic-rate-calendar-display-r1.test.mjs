@@ -4,7 +4,7 @@ import {economicRateCalendarDisplayWindow as view,rateReleaseBusinessDay,rateExp
 import {verifiedEconomicRateChart} from '../lib/economic-rate-stored-display-r4.mjs';
 import {inspectTimeAxisPoint,timeAxisInspectionRows} from '../lib/chart-time-axis-retention-r1.mjs';
 const day='2026-12-28';
-const fixture=()=>({sourceObservationDates:{policy:'2026-12-24',nominal:'2026-12-23',real:'2026-12-23',curveTen:'2026-12-23',curveThree:'2026-12-23',curve:'2026-12-23'},id:'rates',status:'READY',modelVersion:'RATE_R3',freshness:'CURRENT',score:40,updatedAt:'2026-12-24',missingFactors:[],interpretation:'금리 R3: 정책금리 20% + 2년물 25% + 10년 실질금리 30% + 10Y-3M 장단기 금리차 25%.',indicators:['policy','nominal','real','curve'].map(componentId=>({componentId,status:'READY',score:40,asOfDate:'2026-12-24'})),trend:[{label:'2026-12-21',value:35},{label:'2026-12-24',value:40}]});
+const fixture=()=>({sourcePublicationKinds:{policy:'NYFED_EFFR',nominal:'FED_BOARD_H15',real:'FED_BOARD_H15',curveTen:'FED_BOARD_H15',curveThree:'FED_BOARD_H15',curve:'DERIVED_INTERSECTION'},sourceObservationDates:{policy:'2026-12-24',nominal:'2026-12-23',real:'2026-12-23',curveTen:'2026-12-23',curveThree:'2026-12-23',curve:'2026-12-23'},id:'rates',status:'READY',modelVersion:'RATE_R3',freshness:'CURRENT',score:40,updatedAt:'2026-12-24',missingFactors:[],interpretation:'금리 R3: 정책금리 20% + 2년물 25% + 10년 실질금리 30% + 10Y-3M 장단기 금리차 25%.',indicators:['policy','nominal','real','curve'].map(componentId=>({componentId,status:'READY',score:40,asOfDate:'2026-12-24'})),trend:[{label:'2026-12-21',value:35},{label:'2026-12-24',value:40}]});
 test('official Christmas exception separates board and banking days',()=>{
  assert.equal(rateReleaseBusinessDay('2026-12-24'),true);
  assert.equal(rateReleaseBusinessDay('2026-12-24',true),false);
@@ -75,4 +75,34 @@ test('asynchronous December 29 release holds new last observation without reweig
  assert.equal(v.displayPoints.at(-1).date,'2026-12-29');
  assert.deepEqual(inspectTimeAxisPoint(timeAxisInspectionRows(v.displayPoints),v.timeAxis.domain,v.displayRetentionSegments,100,0,100),{date:'2026-12-29',score:40});
  assert.equal(JSON.stringify(d),saved);
+});
+
+test('Treasury XML December 24 observation is distinct from closed Board H.15',()=>{
+ const d=fixture();
+ for(const key of ['nominal','real','curveTen','curveThree']){
+  d.sourcePublicationKinds[key]='TREASURY_XML';
+  d.sourceObservationDates[key]='2026-12-24';
+ }
+ d.sourceObservationDates.curve='2026-12-24';
+ const at=Date.parse('2026-12-28T14:01:00Z');
+ const expected=rateDueSourceDates(day,at,d.sourcePublicationKinds);
+ assert.deepEqual(expected,d.sourceObservationDates);
+ assert.ok(view(d,day,day,false,at),'24 Dec verified Treasury quotes must not be treated as missing H.15');
+ const missing=structuredClone(d);missing.sourceObservationDates.real='2026-12-23';
+ assert.equal(view(missing,day,day,false,at),null,'Treasury source missing latest due observation');
+ const unknown=structuredClone(d);unknown.sourcePublicationKinds.real='UNKNOWN';
+ assert.equal(view(unknown,day,day,false,at),null,'unapproved provenance');
+ const missingKind=structuredClone(d);delete missingKind.sourcePublicationKinds;
+ assert.equal(view(missingKind,day,day,false,at),null,'missing transport identity');
+});
+test('mixed H15/Treasury curve is an intersection, not a fictional newer point',()=>{
+ const d=fixture(),at=Date.parse('2026-12-28T14:02:00Z');
+ d.sourcePublicationKinds.curveTen='TREASURY_XML';
+ d.sourceObservationDates.curveTen='2026-12-24';
+ // Curve intersection remains Dec 23 because the 3-month H.15 leg is closed.
+ assert.equal(rateDueSourceDates(day,at,d.sourcePublicationKinds).curve,'2026-12-23');
+ assert.deepEqual(verifiedRateSourceDates(d,day,at),d.sourceObservationDates);
+ assert.ok(view(d,day,day,false,at));
+ d.sourceObservationDates.curve='2026-12-24';
+ assert.equal(view(d,day,day,false,at),null,'intersection date cannot jump to newer leg');
 });
