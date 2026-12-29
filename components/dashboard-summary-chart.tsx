@@ -1,7 +1,7 @@
 'use client';
-import {beginChartPointer,chartPointerMayLeave,endChartPointer} from '../lib/chart-pointer-capture.mjs';
+import {beginChartPointer,chartPointerMayLeave,endChartPointer,chartPointerInsidePlot} from '../lib/chart-pointer-capture.mjs';
 import {type ChartInspectionHandler} from './chart-inspection-observer';
-import {memo,useId,useState,useRef} from 'react';
+import {memo,useId,useState,useRef,useCallback,useEffect} from 'react';
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
 import {MarketHoverAxisDate,MarketHoverAxisTick} from './market-hover-axis-date';
 import ChartExtremumPoint from './chart-extremum-point';
@@ -110,12 +110,37 @@ function summaryAxisConfig(points:Array<DashboardPoint&{ts:number}>,start:number
  return {ticks:[...labels.keys()],labels};
 }
 
+// SVG clip definitions do not expose a reliable client bounding box.
+function plotScreenBounds(plot:Element){
+ const matrix=(plot as SVGRectElement).getScreenCTM();if(!matrix)return null;
+ const x=Number(plot.getAttribute('x')),y=Number(plot.getAttribute('y'));
+ const first=new DOMPoint(x,y).matrixTransform(matrix);
+ const last=new DOMPoint(x+Number(plot.getAttribute('width')),y+Number(plot.getAttribute('height'))).matrixTransform(matrix);
+ return {left:Math.min(first.x,last.x),top:Math.min(first.y,last.y),width:Math.abs(last.x-first.x),height:Math.abs(last.y-first.y)};
+}
+
 const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calendarEndDay,regimePoints,onInspectPoint}:{onInspectPoint?:ChartInspectionHandler;regimePoints?:{date:string;leading:number;lagging:number;q1:number;q3:number}[];data:DashboardPoint[];label:string;color:string;periodDays:number;calendarEndDay?:string|null;currentPublished?:{updatedAt:string;displayScore:number;modelVersion:string}|null}){
  const mobileAxisRight=useDashboardMobileAxis();
+ const plotRef=useRef<HTMLDivElement>(null);
  const touching=useRef(false);
  const heldPointer=useRef<number|null>(null);
  const [hoverPoint,setHoverPoint]=useState<(DashboardPoint&{ts:number})|null>(null);
  const [touchedLatestAt,setTouchedLatestAt]=useState<number|null>(null);
+ const clearInspection=useCallback(()=>{setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null);},[onInspectPoint]);
+ const inspecting=hoverPoint!==null;
+ useEffect(()=>{
+  if(!inspecting)return;
+  const outside=(event:PointerEvent)=>{
+   if(event.pointerType!=='mouse')return;
+   const plot=plotRef.current?.querySelector('svg.recharts-surface clipPath rect');
+   if(!plot||!chartPointerInsidePlot(plotScreenBounds(plot),event.clientX,event.clientY))clearInspection();
+  };
+  const leaveWindow=(event:PointerEvent)=>{if(event.pointerType==='mouse'&&event.relatedTarget===null)clearInspection();};
+  window.addEventListener('pointermove',outside);
+  window.addEventListener('pointerout',leaveWindow);
+  window.addEventListener('blur',clearInspection);
+  return ()=>{window.removeEventListener('pointermove',outside);window.removeEventListener('pointerout',leaveWindow);window.removeEventListener('blur',clearInspection);};
+ },[inspecting,clearInspection]);
  const scaled=calendarEndDay?timeScaledCalendarTrend(data,periodDays,calendarEndDay):timeScaledTrend(data,periodDays),latest=scaled.points.at(-1),axis=summaryAxisConfig(scaled.points,scaled.start,scaled.end,periodDays);
  const singlePointLabel=scaled.points.length===1&&latest?`${summaryTooltipDate(latest)} · ${latest.value.toFixed(1)}점`:null;
  const gradientId=`summary-${useId().replace(/:/g,'')}`;
@@ -124,9 +149,10 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
  const chartRows=regimeChartRows(scaled.points,regimePoints??[],scaled.start,scaled.end,periodDays);
  const [selected,setSelected]=useState<string[]>([]);
  const groups=[{label:"공포·탐욕",items:[{id:"usa",label:"미국",color:"#fbbf24"},{id:"korea",label:"한국",color:"#a78bfa"}]},{label:"주가지수",items:[{id:"sp500",label:"S&P",color:"#38bdf8"},{id:"kospi",label:"코스피",color:"#fb7185"}]}];
- const inspectCoordinate=(target:HTMLDivElement,clientX:number)=>{
+ const inspectCoordinate=(target:HTMLDivElement,clientX:number,clientY:number,clampOutside=false)=>{
    const plot=target.querySelector('svg.recharts-surface clipPath rect');
-   if(!plot||!scaled.points.length)return;
+   if(!plot||!scaled.points.length){clearInspection();return;}
+   if(!clampOutside&&!chartPointerInsidePlot(plotScreenBounds(plot),clientX,clientY)){clearInspection();return;}
    const matrix=(plot as SVGRectElement).getScreenCTM();if(!matrix)return;
    const left=new DOMPoint(Number(plot.getAttribute('x')),0).matrixTransform(matrix).x;
    const right=new DOMPoint(Number(plot.getAttribute('x'))+Number(plot.getAttribute('width')),0).matrixTransform(matrix).x;
@@ -136,18 +162,18 @@ const SummaryTrend=memo(function SummaryTrend({data,label,color,periodDays,calen
    setHoverPoint(point);
    onInspectPoint?.({date:point.label,score:point.value});
  };
- return <><div className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative",touchAction:"none"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
-  onTouchMove={event=>{const touch=event.touches.item(0);if(touch)inspectCoordinate(event.currentTarget,touch.clientX);}}
-  onPointerDown={event=>{if(beginChartPointer(heldPointer,event))inspectCoordinate(event.currentTarget,event.clientX);}}
-  onPointerMove={event=>{if(heldPointer.current===event.pointerId||event.pointerType==='mouse'&&chartPointerMayLeave(heldPointer))inspectCoordinate(event.currentTarget,event.clientX);}}
+ return <><div ref={plotRef} className="zg-spark zg-r55-mini-chart zg-r55-summary-mini-chart" style={{height:mobileAxisRight?120:149,minHeight:mobileAxisRight?120:149,maxHeight:mobileAxisRight?120:149,position:"relative",touchAction:"none"}} aria-label={`${label} 관측 추이${singlePointLabel?` · 단일 실제 관측점 ${singlePointLabel}`:""}`} title={singlePointLabel??undefined} data-w06-touch-tooltip-ready="true"
+  onTouchMove={event=>{const touch=event.touches.item(0);if(touch)inspectCoordinate(event.currentTarget,touch.clientX,touch.clientY,true);}}
+  onPointerDown={event=>{if(beginChartPointer(heldPointer,event))inspectCoordinate(event.currentTarget,event.clientX,event.clientY,event.pointerType!=='mouse');}}
+  onPointerMove={event=>{if(heldPointer.current===event.pointerId||event.pointerType==='mouse'&&chartPointerMayLeave(heldPointer))inspectCoordinate(event.currentTarget,event.clientX,event.clientY,event.pointerType!=='mouse');}}
   onPointerUp={event=>{if(endChartPointer(heldPointer,event)){setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null);}}}
   onPointerCancel={event=>{if(endChartPointer(heldPointer,event)){setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null);}}}
   onLostPointerCapture={event=>{if(endChartPointer(heldPointer,event)){setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null);}}}
-  onPointerLeave={()=>{if(chartPointerMayLeave(heldPointer)){setHoverPoint(null);onInspectPoint?.(null);}}}
-  onMouseLeave={()=>{if(chartPointerMayLeave(heldPointer)){setHoverPoint(null);onInspectPoint?.(null);}}} onTouchEnd={()=>{touching.current=false;setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null)}} onTouchCancel={()=>{touching.current=false;setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null)}}
+  onPointerLeave={event=>{if(event.pointerType==='mouse'||chartPointerMayLeave(heldPointer))clearInspection();}}
+  onMouseLeave={clearInspection} onTouchEnd={()=>{touching.current=false;setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null)}} onTouchCancel={()=>{touching.current=false;setHoverPoint(null);setTouchedLatestAt(null);onInspectPoint?.(null)}}
   onClick={event=>{if(latest&&touchedLatestAt===latest.ts)event.stopPropagation();}}
   onTouchStart={event=>{
-   touching.current=true;setHoverPoint(null);const initialTouch=event.touches.item(0);if(initialTouch)inspectCoordinate(event.currentTarget,initialTouch.clientX);
+   touching.current=true;setHoverPoint(null);const initialTouch=event.touches.item(0);if(initialTouch)inspectCoordinate(event.currentTarget,initialTouch.clientX,initialTouch.clientY,true);
    // Recharts does not reliably open its hover tooltip for a real touch tap.
    // Keep an invisible touch target at the latest real observation, not a visible dot.
    const touch=event.touches.item(0);
