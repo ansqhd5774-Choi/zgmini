@@ -26,7 +26,7 @@ export async function collectFullFilings({base,requests,expectedPlanSha256,maxRe
  const key=row.cik+'_'+row.accession,file=path.join(root,key+'.txt');
  if(state.completed[key]){const raw=fs.readFileSync(file);if(hash(raw)!==state.completed[key].sha256)throw Error('RETAINED_HASH_MISMATCH');continue}
  if(calls>=maxRequests)break;
- if(fs.existsSync(file))throw Error('UNTRACKED_RAW_FILE');
+ if(fs.existsSync(file))throw Error('UNTRACKED_RAW_FILE_REQUIRES_MANUAL_VERIFICATION');
  if(last)await sleepImpl(Math.max(0,CONTRACT.intervalMs-(Date.now()-last)));
  last=Date.now();calls++;
  const res=await fetchImpl(row.url,{redirect:'error',headers:{'user-agent':userAgent,accept:'text/plain'},signal:AbortSignal.timeout(CONTRACT.timeoutMs)});
@@ -37,7 +37,7 @@ export async function collectFullFilings({base,requests,expectedPlanSha256,maxRe
  const raw=Buffer.concat(chunks);if(!raw.length)throw Error('EMPTY_DOCUMENT');
  const sha256=hash(raw),evidence=inspectFiling(raw,row,row.cutoffs[0],sha256);
  if(!evidence.identityMatched)throw Error('FILING_IDENTITY_UNVERIFIED');
- atomic(file,raw);state.completed[key]={sha256,bytes:raw.length,evidence,cutoffs:row.cutoffs};atomic(checkpoint,JSON.stringify(state));
+ atomic(file,raw);state.completed[key]={sha256,bytes:raw.length,evidence,cutoffs:row.cutoffs};try{atomic(checkpoint,JSON.stringify(state))}catch(error){fs.rmSync(file,{force:true});throw error}
  }
  return {calls,completed:Object.keys(state.completed).length,total:rows.length,checkpoint,publicationAllowed:false,replayEligible:false};
  }finally{fs.closeSync(fd);fs.rmSync(lock,{force:true})}
