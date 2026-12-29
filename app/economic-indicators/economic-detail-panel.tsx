@@ -14,6 +14,7 @@ import {calendarScoreDisplayWindow} from "../../lib/calendar-score-display-windo
 import {verifiedEconomicInflationScore,verifiedEconomicInflationChart,inflationChartDisplay} from '../../lib/economic-inflation-stored-display-r4.mjs';
 import {INFLATION30_BACKCAST_POLICY} from '../../lib/market-score/inflation30-v1.mjs';
 import {verifiedEconomicEmploymentScore,verifiedEconomicEmploymentChart,isEconomicEmploymentChartCurrent} from '../../lib/economic-employment-stored-display-r4.mjs';
+import {economicDollarFxCalendarDisplayWindow} from '../../lib/economic-dollar-fx-calendar-display-r1.mjs';
 import {economicRateCalendarDisplayWindow} from '../../lib/economic-rate-calendar-display-r1.mjs';
 import {verifiedEconomicRateScore,verifiedEconomicRateChart,isEconomicRateChartCurrent,isEconomicRateComparisonUsable} from '../../lib/economic-rate-stored-display-r4.mjs';
 import {verifiedEconomicCreditScore,verifiedEconomicCreditChart,isEconomicCreditChartCurrent} from '../../lib/economic-credit-stored-display-r4.mjs';
@@ -208,7 +209,8 @@ export default function EconomicDetailPanel({id}:{id:EconomicDomainId}){
  const employmentCalendarWindow=useMemo(()=>id==="employment"&&employmentChartCurrent&&dated(payload?.asOfDate)?calendarScoreDisplayWindow({key:"EMPLOYMENT:STORED_DAILY",rows:employmentChart.map(p=>({date:p.date,score:p.score})),displayDay:calendarDay??payload?.asOfDate,period:"1Y",state:error?"SOURCE_FAILED":"UNKNOWN"}):null,[id,employmentChartCurrent,employmentChart,payload?.asOfDate,calendarDay,error]);
  const rateComparisonUsable=useMemo(()=>id==="rates"&&isEconomicRateComparisonUsable(rateChart,payload?.asOfDate,score),[id,rateChart,payload?.asOfDate,score]);
 const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWindow??readyCalendarWindow;
- const activeCalendarWindow=id==="earnings"&&domain?.methodologyVersion==="E1-R5"&&!earningsReferenceComparisons?null:calendarWindow??employmentCalendarWindow;
+ const dollarFxCalendarWindow=useMemo(()=>id==='dollarFx'?economicDollarFxCalendarDisplayWindow(domain,payload?.asOfDate,calendarDay??payload?.asOfDate,Boolean(error)):null,[id,domain,payload?.asOfDate,calendarDay,error]);
+ const activeCalendarWindow=id==='dollarFx'&&dollarFxCalendarWindow?{...dollarFxCalendarWindow,points:dollarFxCalendarWindow.displayPoints,retentionSegments:dollarFxCalendarWindow.displayRetentionSegments}:id==="earnings"&&domain?.methodologyVersion==="E1-R5"&&!earningsReferenceComparisons?null:calendarWindow??employmentCalendarWindow;
  const core8DisplayChart:MarketFearGreedChartPoint[]=core8?fundFlowChart:[];
  const core8AxisLabels=new Map(core8DisplayChart.map(p=>[p.date,p.date.slice(5,7)]));
  const core8AxisTicks=Array.from(new Set(Array.from({length:Math.min(7,core8DisplayChart.length)},(_,i)=>core8DisplayChart[Math.round(i*(core8DisplayChart.length-1)/Math.max(1,Math.min(7,core8DisplayChart.length)-1))].date)));
@@ -269,7 +271,7 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
  const consumptionDisplayComparisons=id==='consumption'&&consumptionWindow&&'reconstructed' in consumptionWindow&&consumptionWindow.reconstructed;
  const growthReferenceComparisons=id==='growth'&&readyCalendarWindow&&'reconstructed' in readyCalendarWindow;
  const growthReconstructed=Boolean(growthReferenceComparisons&&readyCalendarWindow.reconstructed);
- const comparisonPeriods=core8?computed:growthReferenceComparisons?readyCalendarWindow.periods:consumptionDisplayComparisons?consumptionWindow.periods:id==="consumption"&&score===null?consumptionWindow?.periods??periods:activeCalendarWindow?{
+ const comparisonPeriods=core8?computed:growthReferenceComparisons?readyCalendarWindow.periods:consumptionDisplayComparisons?consumptionWindow.periods:id==="consumption"&&score===null?consumptionWindow?.periods??periods:activeCalendarWindow?.periods&&id!=='dollarFx'?{
   week:activeCalendarWindow.periods.week??(score!==null?periods.week:null),
   month:activeCalendarWindow.periods.month??(score!==null?periods.month:null),
   threeMonth:activeCalendarWindow.periods.threeMonth??(score!==null?periods.threeMonth:null),
@@ -297,7 +299,7 @@ const calendarWindow=consumptionWindow??creditCalendarWindow??breadthCalendarWin
  const highCount=Math.min(3,Math.ceil(ranked.length/2)),lowCount=Math.min(3,Math.floor(ranked.length/2));
  const strongest=ranked.slice(0,highCount);
  const weakest=ranked.slice(ranked.length-lowCount).reverse();
- const date=id==="commodities"?score!==null?economicCommoditySourceDate(domain,payload?.asOfDate):null:id==="dollarFx"?score!==null?economicDollarFxSourceDate(domain,payload?.asOfDate):null:id==="breadth"?score!==null&&!error&&economicBreadthSourceDate(domain,payload?.asOfDate)&&dated(payload?.asOfDate)?payload.asOfDate:null:id==="earnings"&&score!==null?economicEarningsSourceDate(domain,payload?.asOfDate):id==="fundFlows"?core8?(Object.values(core8.rows)[0] as {as_of:string}).as_of.slice(0,10):score!==null?economicFundFlowSourceDate(domain,payload?.asOfDate):null:dated(domain?.asOfDate)?domain.asOfDate:dated(payload?.asOfDate)?payload.asOfDate:null;
+ const date=id==="commodities"?score!==null?economicCommoditySourceDate(domain,payload?.asOfDate):null:id==="dollarFx"?dollarFxCalendarWindow?payload?.asOfDate:score!==null?economicDollarFxSourceDate(domain,payload?.asOfDate):null:id==="breadth"?score!==null&&!error&&economicBreadthSourceDate(domain,payload?.asOfDate)&&dated(payload?.asOfDate)?payload.asOfDate:null:id==="earnings"&&score!==null?economicEarningsSourceDate(domain,payload?.asOfDate):id==="fundFlows"?core8?(Object.values(core8.rows)[0] as {as_of:string}).as_of.slice(0,10):score!==null?economicFundFlowSourceDate(domain,payload?.asOfDate):null:dated(domain?.asOfDate)?domain.asOfDate:dated(payload?.asOfDate)?payload.asOfDate:null;
  const v11=id==="breadth"&&domain?.methodologyVersion==="BREADTH_V11_FIXED_5F_OBSERVED_EMA3_CONTINUITY";
  const v9=v11||(id==="breadth"&&domain?.methodologyVersion==="BREADTH_R10_V9_FIXED_5F_VALID_OBSERVATION_SHADOW");
  const v9Pending=v9&&domain?.dataPhase==="CARRY_FORWARD";
