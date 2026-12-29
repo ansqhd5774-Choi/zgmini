@@ -24,12 +24,12 @@ test('render-only horizontal tail and exact endpoint hover preserve original obs
 test('failure, stale, mismatch, overdue, unknown and future evaluation fail closed',()=>{
  assert.equal(view(fixture(),day,day,true),null);
  for(const patch of [{freshness:'SOFT_STALE'},{status:'UNAVAILABLE'},{trend:[{label:'2026-12-24',value:39}]},{trend:[{label:'2026-12-23',value:40}]}])assert.equal(view({...fixture(),...patch},day),null);
- assert.equal(view(fixture(),'2026-12-29'),null);
- assert.equal(view(fixture(),day,'2026-12-29'),null);
+ assert.equal(view(fixture(),'2026-12-29','2026-12-29',false,Date.parse('2026-12-29T03:00:00Z')),null);
+ assert.equal(view(fixture(),day,'2026-12-29',false,Date.parse('2026-12-29T03:00:00Z')),null);
 });
 test('new actual observation wins, no synthetic extension over same-day observation',()=>{
  const d=fixture();d.trend.push({label:day,value:40});
- assert.equal(view(d,day),null);
+ assert.equal(view(d,day,day,false,Date.parse('2026-12-28T14:01:00Z')),null);
  assert.equal(verifiedEconomicRateChart(d,day,40).at(-1).date,day);
 });
 
