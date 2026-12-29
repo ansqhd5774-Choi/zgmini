@@ -23,6 +23,8 @@ test('untracked raw quarantined and independently recollected',async t=>{const o
 test('approved entry rejects disabled shared guard before network or storage',async t=>{
  const {runApprovedFullFilingCollection}=await import('../scripts/research/2784-sec-full-filing.mjs');
  const o=setup(t),key='ZGMINI_SEC_SHARED_GUARD_ENABLED',old=process.env[key];
- try{process.env[key]='false';await assert.rejects(runApprovedFullFilingCollection(o),/SEC_SHARED_GUARD_NOT_VERIFIED/);assert.deepEqual(fs.readdirSync(o.base),[])}
+ try{process.env[key]='false';await assert.rejects(runApprovedFullFilingCollection(o,{transport:()=>{throw Error('unexpected network')}}),/SEC_SHARED_GUARD_NOT_VERIFIED/);assert.deepEqual(fs.readdirSync(o.base),[])}
  finally{if(old===undefined)delete process.env[key];else process.env[key]=old}
 });
+
+test('approved entry requires bounded receiver transport',async t=>{const {runApprovedFullFilingCollection}=await import('../scripts/research/2784-sec-full-filing.mjs');await assert.rejects(runApprovedFullFilingCollection(setup(t)),/SEC_APPROVED_TRANSPORT_REQUIRED/)});
