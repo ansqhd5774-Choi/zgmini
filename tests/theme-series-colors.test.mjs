@@ -19,7 +19,7 @@ test('random palettes differ between sessions and keep existing colors on update
 });
 test('dashboard clears all selections without the non-dashboard minimum-one guard',()=>{
  const source=fs.readFileSync('components/sector-sentiment-chart.tsx','utf8');
- assert.match(source,/const clearThemeSelection=\(\)=>\{dashboardThemeDefaultApplied.current=true;setHidden\(new Set\(series.map\(item=>item.id\)\)\);setManuallyPickedThemeIds\(new Set\(\)\);\}/);
+ assert.match(source,/const clearThemeSelection=\(\)=>\{dashboardThemeDefaultApplied.current=true;setHidden\(new Set\(series.map\(item=>item.id\)\)\);\}/);
  assert.match(source,/onClick=\{clearThemeSelection\} disabled=\{series.every\(item=>hidden.has\(item.id\)\)\}>전체 해제<\/button>/);
  assert.match(source,/if\(!dashboardThemeScores&&series.length>0&&series.every/);
 });

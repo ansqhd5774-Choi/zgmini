@@ -97,7 +97,7 @@ test('dashboard-only theme legend uses left-to-right descending displayed scores
  assert.match(shared,/const rankedThemeEntries=showDashboardThemeScores\?series\.map\(\(item,index\)=>\{/);
  assert.match(shared,/rows\.findLast\(row=>typeof row\[item\.id\]==='number'&&Number\.isFinite\(row\[item\.id\]\)\)/);
  assert.match(shared,/\.sort\(\(a,b\)=>b\.score-a\.score\|\|a\.index-b\.index\):\[\];/);
- assert.match(shared,/const themeLegendSeries=showDashboardThemeScores\?dashboardThemeLegend\(rankedThemeSeries,hidden,manuallyPickedThemeIds\):shownSeries;/);
+ assert.match(shared,/const themeLegendSeries=showDashboardThemeScores\?dashboardThemeLegend\(rankedThemeSeries,hidden\):shownSeries;/);
  assert.match(shared,/\{themeLegendSeries\.map\(item=>\{/);
  assert.match(shared,/\{\(showDashboardThemeScores\?rankedThemeSeries:series\)\.map\(item=><button key=\{item\.id\}/);
  const sampled=[{item:'방산',index:0,score:46},{item:'AI·반도체',index:1,score:26},{item:'바이오·신약',index:2,score:23},{item:'원전·SMR',index:3,score:26}];

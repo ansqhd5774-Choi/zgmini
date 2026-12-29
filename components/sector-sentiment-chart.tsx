@@ -96,12 +96,10 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
  const dashboardThemeDefaultApplied=useRef(false);
  const [atEnd,setAtEnd]=useState(false);
  const [pickerOpen,setPickerOpen]=useState(false);
- const [manuallyPickedThemeIds,setManuallyPickedThemeIds]=useState<Set<string>>(()=>new Set());
  const toggleThemePicker=()=>setPickerOpen(open=>!open);
- const clearThemeSelection=()=>{dashboardThemeDefaultApplied.current=true;setHidden(new Set(series.map(item=>item.id)));setManuallyPickedThemeIds(new Set());};
+ const clearThemeSelection=()=>{dashboardThemeDefaultApplied.current=true;setHidden(new Set(series.map(item=>item.id)));};
  // Apply immediately; dashboard themes may all be cleared.
  const toggleThemePickerItem=(id:string)=>{
-  setManuallyPickedThemeIds(previous=>new Set(previous).add(id));
   setHidden(previous=>{
   const next=new Set(previous);
   if(next.has(id))next.delete(id);else next.add(id);
@@ -210,7 +208,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='ì„¹í
   return {item,index,score:typeof value==='number'&&Number.isFinite(value)?Math.round(value):-1};
  }).sort((a,b)=>b.score-a.score||a.index-b.index):[];
  const rankedThemeSeries=rankedThemeEntries.map(({item})=>item);
- const themeLegendSeries=showDashboardThemeScores?dashboardThemeLegend(rankedThemeSeries,hidden,manuallyPickedThemeIds):shownSeries;
+ const themeLegendSeries=showDashboardThemeScores?dashboardThemeLegend(rankedThemeSeries,hidden):shownSeries;
  // Select the highest eight once, without overriding later manual toggles.
  useEffect(()=>{
   if(!showDashboardThemeScores||dashboardThemeDefaultApplied.current||!rankedThemeEntries.some(({score})=>score>=0))return;
