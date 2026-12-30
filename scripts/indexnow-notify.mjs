@@ -50,7 +50,7 @@ export function deriveAffectedUrls(files,publicUrls){
   if(allFiles.has('app/search-intent-intro.tsx')){
     const introPaths=new Set([
       '/credit-risk/',
-      '/liquidity-crisis/',
+      '/stagflation-risk/',
       '/debt-risk/',
       '/inflation/',
       '/recession/',
