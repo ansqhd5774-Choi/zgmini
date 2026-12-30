@@ -51,23 +51,23 @@ test('stagflation uses its own stored score; legacy liquidity cannot fill its mi
  const economic=html();assert.ok(economic.includes('스태그플레이션 위험'));
  assert.ok(catalog.ECONOMIC_CARDS.some(c=>c.id==='liquidity'&&c.href==='/economic-indicators/liquidity/'));
 });
-test('theme overview retains the expanded 37 cards, prioritizes 7 ETF-only research themes and withholds unpublished scores',()=>{
- assert.equal(new Set(catalog.THEME_GROUPS.flatMap(g=>g.items)).size,37);
+test('theme overview retains the expanded 46 cards, prioritizes 7 ETF-only research themes and withholds unpublished scores',()=>{
+ assert.equal(new Set(catalog.THEME_GROUPS.flatMap(g=>g.items)).size,46);
  const Theme=load('../app/theme-fear-greed/theme-explorer.tsx',{
   '../../components/market-explorer-catalog':catalog,
   '../../components/use-stored-index':{useStoredIndex:()=>({payload:null,loading:false,error:null})},
  }).default;
  const html=renderToStaticMarkup(React.createElement(Theme));
- assert.equal((html.match(/<article /g)??[]).length,37);
+ assert.equal((html.match(/<article /g)??[]).length,46);
  assert.match(html,/ETF 전용 3축 연구 · 공개 데이터 대기/);
  assert.match(html,/ETF · 공개 대기/);
  assert.equal((html.match(/ETF 3축 252일 검증 · 2026\.10\.16/g)??[]).length,7);
  assert.equal((html.match(/ETF 입력 보완 중/g)??[]).length,2);
  assert.equal((html.match(/ETF 연구 대상 · 데이터 준비 중/g)??[]).length,3);
- assert.equal((html.match(/데이터 준비 중<\/small>/g)??[]).length,28);
+ assert.equal((html.match(/데이터 준비 중<\/small>/g)??[]).length,37);
  const ordered=html.match(/<article [\s\S]*?<\/article>/g)??[];
  const firstNine=['로봇·자동화','클라우드·SaaS','자율주행','바이오·신약','원전·SMR','방산','핀테크','사이버보안','게임·e스포츠'];
- assert.equal(ordered.length,37);
+ assert.equal(ordered.length,46);
  for(let i=0;i<firstNine.length;i++)assert.ok(ordered[i].includes(firstNine[i]),firstNine[i]);
  assert.doesNotMatch(html,/<strong>\d+(?:\.\d+)?<\/strong>/);
 });
@@ -120,5 +120,5 @@ test('new paid themes render actual short history counts and canonical Korean na
  assert.match(html,/18\.7<\/strong>/);
  assert.match(html,/30\.0<\/strong>/);
  assert.doesNotMatch(html,/반도체 252거래일 점수 추이/);
- assert.equal((html.match(/<article /g)??[]).length,37);
+ assert.equal((html.match(/<article /g)??[]).length,46);
 });

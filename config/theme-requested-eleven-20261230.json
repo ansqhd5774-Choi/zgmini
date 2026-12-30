@@ -1,0 +1,226 @@
+{
+  "schema": "ZGMINI_THEME_EXPANSION_REVIEW_V1",
+  "reviewedAt": "2026-12-30",
+  "sourcePolicy": "EXISTING_R32_DATED_ISSUER_AUM_WITH_MARKETPARQUET_PAID_HOURLY",
+  "themes": [
+    {
+      "id": "airlines",
+      "label": "항공산업",
+      "scopeNote": "항공사·항공기 제조·공항 및 항공 관련 서비스 기업",
+      "etfs": [
+        {
+          "ticker": "JETS",
+          "aumUsd": 736037970.5,
+          "aumAsOf": "2025-03-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1540305/000114554925038248/primary_doc.xml",
+          "seriesName": "U.S. Global Jets ETF",
+          "holdingsUrl": "https://usglobaletfs.com/JETS/",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "travel-tourism",
+      "label": "여행·관광",
+      "scopeNote": "온라인 예약·가격 비교·차량 공유 등 여행 기술 기업 중심",
+      "etfs": [
+        {
+          "ticker": "AWAY",
+          "aumUsd": 48595001.19,
+          "aumAsOf": "2025-06-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1633061/000114554925054855/primary_doc.xml",
+          "seriesName": "Amplify Travel Tech ETF",
+          "holdingsUrl": "https://amplifyetfs.com/away/",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "casino-sports-betting",
+      "label": "카지노·스포츠베팅",
+      "scopeNote": "스포츠베팅·온라인 카지노 기업 중심. BJK는 GENZ로 전략 전환되어 제외",
+      "etfs": [
+        {
+          "ticker": "BETZ",
+          "aumUsd": 81320121.77,
+          "aumAsOf": "2025-09-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1683471/000089418925014674/primary_doc.xml",
+          "seriesName": "Roundhill Sports Betting & iGaming ETF",
+          "holdingsUrl": "https://www.roundhillinvestments.com/etf/betz/",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "pet-care",
+      "label": "반려동물 산업",
+      "scopeNote": "반려동물 사료·용품·진료·진단·보험 및 관련 서비스 기업",
+      "etfs": [
+        {
+          "ticker": "PAWZ",
+          "aumUsd": 57253742.49,
+          "aumAsOf": "2025-02-28",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1174610/000175272425089569/primary_doc.xml",
+          "seriesName": "ProShares Pet Care ETF",
+          "holdingsUrl": "https://www.proshares.com/our-etfs/strategic/pawz",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "obesity-treatment",
+      "label": "비만 치료제",
+      "scopeNote": "GLP-1·비만 치료와 관련 심장·대사질환 및 의료기술 기업 포함",
+      "etfs": [
+        {
+          "ticker": "OZEM",
+          "aumUsd": 37103075.73,
+          "aumAsOf": "2025-03-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1976517/000114554925034559/primary_doc.xml",
+          "seriesName": "Roundhill GLP-1 & Weight Loss ETF",
+          "holdingsUrl": "https://www.roundhillinvestments.com/etf/ozem/",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "HRTS",
+          "aumUsd": 64928161.32,
+          "aumAsOf": "2024-05-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1944285/000114554924044118/primary_doc.xml",
+          "seriesName": "Tema Obesity and Cardiometabolic ETF",
+          "holdingsUrl": "https://temaetfs.com/hrts",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "genomics-gene-editing",
+      "label": "유전자 편집·유전체",
+      "scopeNote": "유전자 편집·시퀀싱·유전의학·관련 바이오 기술. 기존 바이오·신약과 ETF가 겹치지만 별도 좁은 구성",
+      "etfs": [
+        {
+          "ticker": "GNOM",
+          "aumUsd": 54528331.4,
+          "aumAsOf": "2025-11-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000204825126000846/primary_doc.xml",
+          "seriesName": "Global X Genomics & Biotechnology ETF",
+          "holdingsUrl": "https://www.globalxetfs.com/funds/gnom/",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "ARKG",
+          "aumUsd": 1311049617.82,
+          "aumAsOf": "2025-10-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1579982/000094040025014991/primary_doc.xml",
+          "seriesName": "ARK Genomic Revolution ETF",
+          "holdingsUrl": "https://www.ark-funds.com/funds/arkg",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "aging-population",
+      "label": "고령화 산업",
+      "scopeNote": "고령층 의료·제약·시니어 주거 및 삶의 질 개선 기업",
+      "etfs": [
+        {
+          "ticker": "AGNG",
+          "aumUsd": 61683545.21,
+          "aumAsOf": "2025-02-28",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000175272425096571/primary_doc.xml",
+          "seriesName": "Global X Aging Population ETF",
+          "holdingsUrl": "https://www.globalxetfs.com/funds/agng/",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "cannabis",
+      "label": "대마 산업",
+      "scopeNote": "미국 및 글로벌 대마 관련 상장 기업 ETF. 상품·대마 사용 권고 아님",
+      "etfs": [
+        {
+          "ticker": "MSOS",
+          "aumUsd": 350811275.73,
+          "aumAsOf": "2025-03-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1408970/000175272425117808/primary_doc.xml",
+          "seriesName": "AdvisorShares Pure US Cannabis ETF",
+          "holdingsUrl": "https://advisorshares.com/etfs/msos/",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "MJ",
+          "aumUsd": 112422385.2,
+          "aumAsOf": "2025-03-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1633061/000114554925036861/primary_doc.xml",
+          "seriesName": "Amplify Alternative Harvest ETF",
+          "holdingsUrl": "https://amplifyetfs.com/mj/",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "environmental-services-waste",
+      "label": "환경서비스·폐기물",
+      "scopeNote": "사용자 확인으로 자원 재활용에서 명칭 정정. 환경서비스·폐기물·수처리·환경복원 기업이며 재활용 전용 지수가 아님",
+      "etfs": [
+        {
+          "ticker": "EVX",
+          "aumUsd": 91490456.87,
+          "aumAsOf": "2025-09-30",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000141036825028365/primary_doc.xml",
+          "seriesName": "VanEck Environmental Services ETF",
+          "holdingsUrl": "https://www.vaneck.com/us/en/investments/enviromental-services-etf-evx/overview/",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "data-center-liquid-cooling",
+      "label": "데이터센터 액체냉각",
+      "scopeNote": "액체냉각·열관리·전력공급 시스템 가치사슬 포함. 폐쇄된 TEMP 제외",
+      "etfs": [
+        {
+          "ticker": "COOL",
+          "aumUsd": 522800.85,
+          "aumAsOf": "2026-08-31",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2043390/000200032426005767/primary_doc.xml",
+          "seriesName": "Vegashares AI Thermal, Cooling & Power Management ETF",
+          "holdingsUrl": "https://vegasharesetfs.com/COOL",
+          "operatorGrade": "B"
+        }
+      ]
+    }
+  ],
+  "excludedETFs": [
+    {
+      "ticker": "BJK",
+      "reason": "STRATEGY_AND_TICKER_CONVERTED_TO_GENZ_20260409",
+      "sourceUrl": "https://www.vaneck.com/us/en/press-releases/vaneck-converts-gaming-etf-into-genz-etf-targeting-digital-native-economy/"
+    },
+    {
+      "ticker": "LUX",
+      "reason": "FUND_TERMINATED_202508",
+      "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1944285/000119312526223851/primary_doc.xml"
+    },
+    {
+      "ticker": "WWOW",
+      "reason": "LIQUIDATED_LAST_TRADE_20220923",
+      "sourceUrl": "https://infomemo.theocc.com/infomemos?number=50956"
+    },
+    {
+      "ticker": "TEMP",
+      "reason": "JPMORGAN_CLIMATE_CHANGE_SOLUTIONS_LIQUIDATED_NOT_COOLING_ETF",
+      "sourceUrl": "https://www.prnewswire.com/news-releases/jp-morgan-asset-management-announces-liquidation-of-jpmorgan-carbon-transition-us-equity-etf-jctr-and-jpmorgan-climate-change-solutions-etf-temp-302532603.html"
+    }
+  ],
+  "deferredThemes": [
+    {
+      "id": "luxury-premium-consumption",
+      "label": "명품·프리미엄 소비",
+      "requestedETFs": [
+        "LUX"
+      ],
+      "reason": "REQUESTED_ETF_TERMINATED_NO_SUBSTITUTION"
+    }
+  ]
+}
