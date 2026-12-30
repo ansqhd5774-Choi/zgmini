@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SEO_RUNTIME_MARKERS,inspectCanonicalRedirect,inspectCrawlResponse,inspectGuideInboundLink,inspectHtml,jsonLdTypes,liveSitemapEntries} from '../scripts/seo-production-health.mjs';
+import {SEO_RUNTIME_MARKERS,inspectCanonicalRedirect,inspectCrawlResponse,inspectGuideInboundLink,inspectHtml,inspectRiskLinkTargets,jsonLdTypes,liveSitemapEntries} from '../scripts/seo-production-health.mjs';
 
 const detailUrl='https://zgmini.kr/fear-greed/korea/';
 const detailDescription='한국 공포탐욕지수는 세 시장 점수를 전일 상장시가총액 비중으로 종합합니다.';
@@ -231,4 +231,29 @@ test('outbreak has a self-canonical server document and a distinct SEO contract'
  const script=readFileSync('scripts/seo-production-health.mjs','utf8');
  assert.match(script,/SEO_HEALTH_OUTBREAK_BARE_PASS/);
  assert.match(script,/\?view=scenarios/);
+});
+
+test('risk HTML archive checks actual anchors and removes retired liquidity hrefs',()=>{
+ const url='https://zgmini.kr/credit-risk/';
+ const safe='<a href="/stagflation-risk/">스태그플레이션 위험</a><a href="https://zgmini.kr/recession/">경기침체</a>';
+ assert.deepEqual(inspectRiskLinkTargets(safe,url),{legacyLinks:[],replacementLinks:['/stagflation-risk/'],errors:[]});
+ const legacy=safe+'<a href="https://zgmini.kr/liquidity-crisis/?ref=credit">이전 지표</a>';
+ const result=inspectRiskLinkTargets(legacy,url);
+ assert.deepEqual(result.legacyLinks,['https://zgmini.kr/liquidity-crisis/?ref=credit']);
+ assert.deepEqual(result.errors,['retired_link_present:1']);
+ const noReplacement=inspectRiskLinkTargets('<a href="/recession/">경기침체</a>',url);
+ assert.deepEqual(noReplacement.errors,['replacement_link_missing']);
+ assert.deepEqual(inspectRiskLinkTargets('<script>"/liquidity-crisis/"</script>'+safe,url).errors,[],'non-anchor mentions must not fail the audit');
+});
+
+test('fixed guide audit archives raw risk HTML with SHA256 and fails closed on stale active href',()=>{
+ const source=readFileSync('scripts/seo-production-health.mjs','utf8');
+ const workflow=readFileSync('.github/workflows/seo-fixed-guide-audit.yml','utf8');
+ assert.ok(source.includes("risk-'+path.slice(1,-1)+'-'+agent+'.html"));
+ assert.ok(source.includes("await save(name,bytes)"));
+ assert.ok(source.includes("result.sha256=hash(bytes)"));
+ assert.ok(source.includes("report.riskPages.some(r=>r.errors?.length)"));
+ assert.ok(source.includes("inspectHtml(html,url)"));
+ assert.ok(workflow.includes('sha256sum -c SHA256SUMS'));
+ assert.ok(workflow.includes('name: seo-guide-audit'));
 });
