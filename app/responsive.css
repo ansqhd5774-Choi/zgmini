@@ -181,7 +181,7 @@
    These viewport rules intentionally follow the generic card container rules. */
 @media(max-width:959px){
  .zg-dashboard[data-view="dashboard"]{--zg-ui-period-width:28px;--zg-ui-period-height:28px;--zg-ui-period-font:11px;--zg-ui-info-size:40px;--zg-ui-gauge-width:112px;--zg-ui-gauge-score:36px;--zg-ui-master-score:42px}
- .zg-dashboard[data-view="dashboard"] .zg-container{width:calc(100% - 20px)}
+ :is(.zg-dashboard[data-view="dashboard"],.zg-company-page)>.zg-container{width:calc(100% - 20px)}
  .zg-dashboard[data-view="dashboard"] .zg-section{padding:8px;margin-top:8px}
  .zg-dashboard[data-view="dashboard"] .zg-section-heading{margin-bottom:8px;gap:6px}
  .zg-dashboard[data-view="dashboard"] .zg-section-heading :is(h1,h2){font-size:17px;line-height:1.3}
@@ -1307,3 +1307,10 @@
 .zg-dashboard[data-view="dashboard"] .zg-dashboard-secondary{margin-top:8px}
 .zg-dashboard[data-view="dashboard"] #strength{margin-top:0;gap:8px}
 .zg-dashboard[data-view="dashboard"] details[aria-labelledby="investor-search-dashboard-title"]{margin-top:8px}
+
+/* Shared wide content geometry; independent of side rail mounting. */
+@media(min-width:1650px){
+ :is(.zg-dashboard[data-view="dashboard"],.zg-company-page)>.zg-container{
+  width:calc(100% - 670px);max-width:1152px;margin-inline:auto;transform:translateX(-30px);min-width:0;
+ }
+}
