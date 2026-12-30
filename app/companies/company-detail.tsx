@@ -55,7 +55,7 @@ export default function CompanyDetail({company,stored=null,history=null,suppleme
  const facts=(stored?.fields??[]).map((f:StoredField):Fact=>({label:f.id==='operatingCashFlow'?form.startsWith('10-K')?'영업현금흐름(연간)':'영업현금흐름(누적)':labels[f.id],value:f.value,unit:f.unit==='USD/shares'?'USD/share':f.unit==='shares'?'shares':'USD',period:f.start?f.start+' ~ '+f.end:f.end}));
  const filing=stored?{name:company.name,ticker:company.ticker,periodEnd:stored.periodEnd,filed:stored.filed,source:stored.source,sections:[{id:'earnings',title:'실적',facts:facts.slice(0,5)},{id:'financials',title:'재무',facts:facts.slice(5,11)},{id:'ownership',title:'발행주식',facts:facts.slice(11)}]}:fallback??{...company,periodEnd:history?.anchor.periodEnd??'—',filed:history?.anchor.filed??'—',source:companySecFilingUrl(company.cik,history?.anchor.accession),sections:[]};
  const overviewMetrics=overviewFromFiling(stored?.fields,fallback);
- return <><SiteHeader/><main className="zg-company-page"><section className="zg-company-frame zg-ionq-detail">
+ return <><SiteHeader/><main className="zg-company-page"><section className="zg-container zg-company-frame zg-ionq-detail">
   <CompanyV4 name={company.name} ticker={company.ticker} exchange={exchange} snapshot={v4} targetPrice={targetPrice} targetPriceSeries={targetPriceSeries} quarterSeries={quarterSeries} form4={form4} quarters={quarters} years={years} peerAxes={peerAxes} filings={submissions??[]}/>
   {!v4&&<><CompanyOverview name={filing.name} ticker={filing.ticker} form={form} periodEnd={filing.periodEnd} source={filing.source} fallback={overviewMetrics} history={history as unknown as HistoryData|null} supplemental={supplemental as unknown as SupplementalData|null}/>
   {!stored&&!fallback&&!history&&<p>공개된 재무 자료가 없습니다.</p>}
