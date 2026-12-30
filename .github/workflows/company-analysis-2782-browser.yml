@@ -73,6 +73,7 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:5173/ -o /dev/null || { cat "$RUNNER_TEMP/market-regime-local.log"; exit 1; }
+          CHAT_PREVIEW_URL=http://127.0.0.1:5173 node tests/company-analysis-v4-browser-shared-layout.mjs
           CHAT_PREVIEW_URL=http://127.0.0.1:5173 node tests/company-analysis-v4-browser.mjs
           CHAT_PREVIEW_URL=http://127.0.0.1:5173 node tests/company-analysis-v4-browser-tradingview.mjs
       - name: Upload branch fixture evidence
