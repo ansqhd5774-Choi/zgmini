@@ -266,7 +266,7 @@ export async function collectLocal(base,{lane='core',importOnly=false,job=null,m
     core8SecUsd={status:saved?.body?.rows?.length?'REUSED_STORED':'SKIPPED_SEC_STORED_UNAVAILABLE'};
    }catch{core8SecUsd={status:'FAILED_PRESERVE_EXISTING'};}
   }
-  if(lane==='core'&&!job){
+  if(lane==='core'&&!explicitJob){
    try{const k=await collectKorea();koreaRev7={status:k.status,providerRequests:k.providerRequests??null};}
    catch{koreaRev7={status:'FAILED_PRESERVE_EXISTING'};}
   }
