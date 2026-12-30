@@ -77,15 +77,6 @@
  flex:none;color:#86a7ba;font-size:10px;font-variant-numeric:tabular-nums;
 }
 
-@media(min-width:1650px){
- .zg-dashboard[data-view="dashboard"]>.zg-container{
-  width:calc(100% - 670px);
-  max-width:1152px;
-  margin-left:auto;margin-right:auto;
-  transform:translateX(-30px);
-  min-width:0;
- }
-}
 @media(max-width:1649px){
  .zg-dashboard-side-rails-root .zg-dashboard-favorite-link{min-height:79px}
 }

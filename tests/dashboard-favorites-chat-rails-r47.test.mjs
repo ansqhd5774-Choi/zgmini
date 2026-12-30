@@ -51,10 +51,9 @@ test("favorite data is local/account read-only without score or writer edits",()
  assert.match(home,/href:kind==="sector"\?"\/sector-fear-greed\/":"\/theme-fear-greed\/"/);
 });
 
-test("dashboard-only wide layout preserves other routes and small-screen main content",()=>{
- assert.match(css,/@media\(min-width:1650px\)/);
- assert.match(css,/\.zg-dashboard\[data-view="dashboard"\]>\.zg-container/);
- assert.match(css,/width:calc\(100% - 670px\)/);
+test("shared dashboard and company wide layout preserves other routes and small-screen main content",()=>{
+ assert.match(readFileSync("app/responsive.css","utf8"),/@media\(min-width:1650px\)\{\s*:is\(\.zg-dashboard\[data-view="dashboard"\],\.zg-company-page\)>\.zg-container\{\s*width:calc\(100% - 670px\);max-width:1152px;margin-inline:auto;transform:translateX\(-30px\);min-width:0;/);
+ assert.match(read("app/responsive.css"),/:is\(\.zg-dashboard\[data-view="dashboard"\],\.zg-company-page\)>\.zg-container\{width:calc\(100% - 20px\)\}/);
  assert.match(css,/@media\(max-width:1649px\)/);
  assert.doesNotMatch(css,/\.zg-risk-side-rails-root\+main/);
 });
