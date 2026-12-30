@@ -311,10 +311,24 @@ async function main(){
 }
 
 if(import.meta.url===new URL(process.argv[1], 'file:').href){
-  (process.argv.includes('--guide-audit')?runGuideAudit().then(report=>{if(report.agentDifferences.length||report.results.some(r=>r.error||r.seo?.errors.length||r.crawlErrors?.length||r.legacyLinks?.length)||report.documents.some(d=>d.error||d.status!==200||!d.equal))process.exitCode=1;}):main()).catch(error=>{
+  (process.argv.includes('--guide-audit')?runGuideAudit().then(report=>{if(report.agentDifferences.length||report.results.some(r=>r.error||r.seo?.errors.length||r.crawlErrors?.length||r.legacyLinks?.length)||report.documents.some(d=>d.error||d.status!==200||!d.equal)||report.riskPages.some(r=>r.errors?.length))process.exitCode=1;}):main()).catch(error=>{
     console.error(error?.stack??String(error));
     process.exitCode=1;
   });
+}
+
+
+export function inspectRiskLinkTargets(html,baseUrl){
+ const links=tags(html,'a').map(tag=>attrs(tag).href).filter(Boolean);
+ const inPath=(href,path)=>{
+  try{return new URL(href,baseUrl).pathname.replace(/\/$/,'')===path;}catch{return false;}
+ };
+ const legacyLinks=links.filter(href=>inPath(href,'/liquidity-crisis'));
+ const replacementLinks=links.filter(href=>inPath(href,'/stagflation-risk'));
+ const errors=[];
+ if(legacyLinks.length)errors.push('retired_link_present:'+legacyLinks.length);
+ if(replacementLinks.length===0)errors.push('replacement_link_missing');
+ return {legacyLinks,replacementLinks,errors};
 }
 
 export async function runGuideAudit({directory='seo-audit-results',fetcher=fetch}={}){
@@ -340,6 +354,44 @@ export async function runGuideAudit({directory='seo-audit-results',fetcher=fetch
    results.push(result);
   }catch(e){results.push({url:test.url,agent:test.agent,expected:test.expected,error:String(e)});}
  }
+ const riskPages=[];
+ const riskHeaders={
+  browser:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+  googlebot:'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/131.0.0.0 Mobile Safari/537.36'
+ };
+ for(const path of ['/credit-risk/','/debt-risk/']){
+  for(const [agent,userAgent] of Object.entries(riskHeaders)){
+   const url=SITE_ORIGIN+path;
+   const requestUrl=url+'?seo_risk_audit='+encodeURIComponent((process.env.GITHUB_SHA??'manual').slice(0,12));
+   const result={url,requestUrl,agent};
+   try{
+    const response=await fetcher(requestUrl,{
+     redirect:'manual',signal:AbortSignal.timeout(20000),
+     headers:{'cache-control':'no-cache','pragma':'no-cache','user-agent':userAgent}
+    });
+    const bytes=Buffer.from(await response.arrayBuffer());
+    const name='risk-'+path.slice(1,-1)+'-'+agent+'.html';
+    await save(name,bytes);
+    const html=bytes.toString('utf8');
+    const inspected=inspectRiskLinkTargets(html,url);
+    result.status=response.status;
+    result.contentType=response.headers.get('content-type')??'';
+    result.cfRay=response.headers.get('cf-ray')??null;
+    result.htmlFile=name;
+    result.htmlBytes=bytes.length;
+    result.sha256=hash(bytes);
+    result.legacyLinks=inspected.legacyLinks;
+    result.replacementLinks=inspected.replacementLinks;
+    result.errors=[...inspected.errors];
+    if(response.status!==200)result.errors.push('http_status:'+response.status);
+    if(!result.contentType.toLowerCase().includes('text/html'))result.errors.push('content_type:'+result.contentType);
+    const seo=inspectHtml(html,url);
+    result.canonicalErrors=seo.errors.filter(error=>error.startsWith('canonical_'));
+    result.errors.push(...result.canonicalErrors);
+   }catch(error){result.errors=['fetch_error:'+String(error)];}
+   riskPages.push(result);
+  }
+ }
  const documents=[];
  for(const name of ['sitemap.xml','robots.txt']){
   try{
@@ -351,7 +403,7 @@ export async function runGuideAudit({directory='seo-audit-results',fetcher=fetch
   }catch(e){documents.push({name,error:String(e)});}
  }
  const agentDifferences=compareGuideAgents(results);
- const report={agentDifferences,observedAt:new Date().toISOString(),sourceSha:process.env.GITHUB_SHA??null,results,documents,files};
+ const report={agentDifferences,observedAt:new Date().toISOString(),sourceSha:process.env.GITHUB_SHA??null,results,riskPages,documents,files};
  await save('report.json',JSON.stringify(report,null,2));
  await writeFile(join(directory,'SHA256SUMS'),files.map(f=>f.sha256+'  '+f.name).join('\n')+'\n');
  return report;
