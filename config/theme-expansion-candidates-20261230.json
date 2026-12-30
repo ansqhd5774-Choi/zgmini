@@ -1,0 +1,609 @@
+{
+  "schema": "ZGMINI_THEME_EXPANSION_CANDIDATES_V1",
+  "status": "PENDING_REGISTRATION_EVIDENCE",
+  "reference": "config/theme-expansion-more-20261229.json",
+  "selectionBasis": "User-approved product-name mapping; MarketParquet-only universe; source membership not independently rechecked in this execution",
+  "sourcePolicy": "EXISTING_R32_DATED_ISSUER_AUM_WITH_MARKETPARQUET_PAID_HOURLY",
+  "themes": [
+    {
+      "id": "ai",
+      "label": "인공지능·생성형 AI",
+      "etfs": [
+        {
+          "ticker": "AIQ"
+        },
+        {
+          "ticker": "THNQ"
+        },
+        {
+          "ticker": "CHAT"
+        },
+        {
+          "ticker": "WTAI"
+        },
+        {
+          "ticker": "AGIX"
+        },
+        {
+          "ticker": "AIFD"
+        },
+        {
+          "ticker": "AIS"
+        },
+        {
+          "ticker": "FAI"
+        },
+        {
+          "ticker": "WISE"
+        },
+        {
+          "ticker": "XAIX"
+        },
+        {
+          "ticker": "BAI"
+        },
+        {
+          "ticker": "JHAI"
+        },
+        {
+          "ticker": "LRNZ"
+        },
+        {
+          "ticker": "IGPT"
+        }
+      ]
+    },
+    {
+      "id": "software",
+      "label": "소프트웨어",
+      "etfs": [
+        {
+          "ticker": "IGV"
+        },
+        {
+          "ticker": "XSW"
+        }
+      ]
+    },
+    {
+      "id": "iot",
+      "label": "사물인터넷",
+      "etfs": [
+        {
+          "ticker": "SNSR"
+        }
+      ]
+    },
+    {
+      "id": "social-media",
+      "label": "소셜미디어",
+      "etfs": [
+        {
+          "ticker": "SOCL"
+        }
+      ]
+    },
+    {
+      "id": "ecommerce",
+      "label": "전자상거래",
+      "etfs": [
+        {
+          "ticker": "IBUY"
+        },
+        {
+          "ticker": "ONLN"
+        },
+        {
+          "ticker": "EBIZ"
+        },
+        {
+          "ticker": "ISHP"
+        }
+      ]
+    },
+    {
+      "id": "renewable-energy",
+      "label": "종합 신재생에너지",
+      "etfs": [
+        {
+          "ticker": "ICLN"
+        },
+        {
+          "ticker": "ACES"
+        },
+        {
+          "ticker": "PBW"
+        },
+        {
+          "ticker": "PBD"
+        },
+        {
+          "ticker": "FRNW"
+        },
+        {
+          "ticker": "RNRG"
+        },
+        {
+          "ticker": "VCLN"
+        },
+        {
+          "ticker": "SMOG"
+        }
+      ]
+    },
+    {
+      "id": "oil-gas-production",
+      "label": "석유·가스 생산",
+      "etfs": [
+        {
+          "ticker": "XOP"
+        },
+        {
+          "ticker": "IEO"
+        },
+        {
+          "ticker": "FTXN"
+        },
+        {
+          "ticker": "PXE"
+        }
+      ]
+    },
+    {
+      "id": "oil-services",
+      "label": "유전 서비스·시추",
+      "etfs": [
+        {
+          "ticker": "OIH"
+        },
+        {
+          "ticker": "XES"
+        },
+        {
+          "ticker": "PXJ"
+        },
+        {
+          "ticker": "IEZ"
+        }
+      ]
+    },
+    {
+      "id": "energy-pipelines",
+      "label": "에너지 파이프라인·인프라",
+      "etfs": [
+        {
+          "ticker": "ENFR"
+        },
+        {
+          "ticker": "MLPX"
+        },
+        {
+          "ticker": "TPYP"
+        },
+        {
+          "ticker": "AMLP"
+        },
+        {
+          "ticker": "EMLP"
+        }
+      ]
+    },
+    {
+      "id": "refining",
+      "label": "정유",
+      "etfs": [
+        {
+          "ticker": "CRAK"
+        }
+      ]
+    },
+    {
+      "id": "natural-gas-production",
+      "label": "천연가스 생산",
+      "etfs": [
+        {
+          "ticker": "FCG"
+        }
+      ]
+    },
+    {
+      "id": "gold-miners",
+      "label": "금 채굴",
+      "etfs": [
+        {
+          "ticker": "GDX"
+        },
+        {
+          "ticker": "GDXJ"
+        },
+        {
+          "ticker": "RING"
+        },
+        {
+          "ticker": "SGDM"
+        },
+        {
+          "ticker": "SGDJ"
+        },
+        {
+          "ticker": "AUMI"
+        }
+      ]
+    },
+    {
+      "id": "silver-miners",
+      "label": "은 채굴",
+      "etfs": [
+        {
+          "ticker": "SIL"
+        },
+        {
+          "ticker": "SILJ"
+        },
+        {
+          "ticker": "AGMI"
+        },
+        {
+          "ticker": "SLVP"
+        }
+      ]
+    },
+    {
+      "id": "steel",
+      "label": "철강",
+      "etfs": [
+        {
+          "ticker": "SLX"
+        }
+      ]
+    },
+    {
+      "id": "metals-mining",
+      "label": "종합 금속·광업",
+      "etfs": [
+        {
+          "ticker": "XME"
+        },
+        {
+          "ticker": "PICK"
+        },
+        {
+          "ticker": "METL"
+        }
+      ]
+    },
+    {
+      "id": "timber",
+      "label": "목재·산림",
+      "etfs": [
+        {
+          "ticker": "WOOD"
+        },
+        {
+          "ticker": "CUT"
+        }
+      ]
+    },
+    {
+      "id": "shipping",
+      "label": "해운",
+      "etfs": [
+        {
+          "ticker": "BOAT"
+        }
+      ]
+    },
+    {
+      "id": "transport-logistics",
+      "label": "종합 운송·물류",
+      "etfs": [
+        {
+          "ticker": "IYT"
+        },
+        {
+          "ticker": "XTN"
+        },
+        {
+          "ticker": "FTXR"
+        },
+        {
+          "ticker": "SEA"
+        }
+      ]
+    },
+    {
+      "id": "homebuilding",
+      "label": "주택 건설",
+      "etfs": [
+        {
+          "ticker": "XHB"
+        },
+        {
+          "ticker": "ITB"
+        }
+      ]
+    },
+    {
+      "id": "residential-reit",
+      "label": "주거용 부동산",
+      "etfs": [
+        {
+          "ticker": "REZ"
+        }
+      ]
+    },
+    {
+      "id": "industrial-reit",
+      "label": "산업용 부동산",
+      "etfs": [
+        {
+          "ticker": "INDS"
+        }
+      ]
+    },
+    {
+      "id": "banks",
+      "label": "은행",
+      "etfs": [
+        {
+          "ticker": "KBE"
+        },
+        {
+          "ticker": "KBWB"
+        },
+        {
+          "ticker": "FTXO"
+        },
+        {
+          "ticker": "GSIB"
+        }
+      ]
+    },
+    {
+      "id": "regional-banks",
+      "label": "지역은행",
+      "etfs": [
+        {
+          "ticker": "KRE"
+        },
+        {
+          "ticker": "IAT"
+        },
+        {
+          "ticker": "QABA"
+        }
+      ]
+    },
+    {
+      "id": "capital-markets",
+      "label": "증권·자본시장",
+      "etfs": [
+        {
+          "ticker": "IAI"
+        },
+        {
+          "ticker": "KCE"
+        }
+      ]
+    },
+    {
+      "id": "insurance",
+      "label": "보험",
+      "etfs": [
+        {
+          "ticker": "KIE"
+        },
+        {
+          "ticker": "IAK"
+        },
+        {
+          "ticker": "KBWP"
+        }
+      ]
+    },
+    {
+      "id": "healthcare-services",
+      "label": "헬스케어 서비스",
+      "etfs": [
+        {
+          "ticker": "IHF"
+        },
+        {
+          "ticker": "XHS"
+        }
+      ]
+    },
+    {
+      "id": "pharma",
+      "label": "제약",
+      "etfs": [
+        {
+          "ticker": "PPH"
+        },
+        {
+          "ticker": "IHE"
+        },
+        {
+          "ticker": "PJP"
+        },
+        {
+          "ticker": "XPH"
+        },
+        {
+          "ticker": "FTXH"
+        }
+      ]
+    },
+    {
+      "id": "psychedelics",
+      "label": "사이키델릭 치료제",
+      "etfs": [
+        {
+          "ticker": "PSIL"
+        }
+      ]
+    },
+    {
+      "id": "neuroscience",
+      "label": "신경과학·뇌질환",
+      "etfs": [
+        {
+          "ticker": "IBRN"
+        }
+      ]
+    },
+    {
+      "id": "food-beverage",
+      "label": "식품·음료",
+      "etfs": [
+        {
+          "ticker": "PBJ"
+        },
+        {
+          "ticker": "FTXG"
+        }
+      ]
+    },
+    {
+      "id": "retail",
+      "label": "소매 유통",
+      "etfs": [
+        {
+          "ticker": "XRT"
+        },
+        {
+          "ticker": "RTH"
+        }
+      ]
+    },
+    {
+      "id": "natural-resources",
+      "label": "종합 천연자원",
+      "etfs": [
+        {
+          "ticker": "GNR"
+        },
+        {
+          "ticker": "FTRI"
+        },
+        {
+          "ticker": "NANR"
+        },
+        {
+          "ticker": "CCNR"
+        },
+        {
+          "ticker": "CSNR"
+        },
+        {
+          "ticker": "HAP"
+        },
+        {
+          "ticker": "IGE"
+        },
+        {
+          "ticker": "NRES"
+        },
+        {
+          "ticker": "TURF"
+        }
+      ]
+    },
+    {
+      "id": "nanotech",
+      "label": "나노기술",
+      "etfs": [
+        {
+          "ticker": "TINY"
+        }
+      ]
+    },
+    {
+      "id": "coal",
+      "label": "석탄",
+      "etfs": [
+        {
+          "ticker": "COAL"
+        }
+      ]
+    },
+    {
+      "id": "telecom",
+      "label": "통신 서비스",
+      "etfs": [
+        {
+          "ticker": "IYZ"
+        },
+        {
+          "ticker": "XTL"
+        },
+        {
+          "ticker": "FCOM"
+        },
+        {
+          "ticker": "VOX"
+        },
+        {
+          "ticker": "XLC"
+        }
+      ]
+    },
+    {
+      "id": "internet",
+      "label": "글로벌 인터넷",
+      "etfs": [
+        {
+          "ticker": "FDN"
+        },
+        {
+          "ticker": "FDNI"
+        },
+        {
+          "ticker": "OGIG"
+        },
+        {
+          "ticker": "PNQI"
+        }
+      ]
+    },
+    {
+      "id": "supply-chain",
+      "label": "공급망 혁신",
+      "etfs": [
+        {
+          "ticker": "SUPP"
+        }
+      ]
+    },
+    {
+      "id": "global-infrastructure",
+      "label": "글로벌 인프라",
+      "etfs": [
+        {
+          "ticker": "BILD"
+        },
+        {
+          "ticker": "GII"
+        },
+        {
+          "ticker": "IGF"
+        },
+        {
+          "ticker": "NFRA"
+        },
+        {
+          "ticker": "TOLZ"
+        },
+        {
+          "ticker": "RIFR"
+        },
+        {
+          "ticker": "BILT"
+        },
+        {
+          "ticker": "IPAV"
+        }
+      ]
+    }
+  ]
+}
