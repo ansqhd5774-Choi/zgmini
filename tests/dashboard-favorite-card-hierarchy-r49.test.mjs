@@ -43,7 +43,7 @@ test("new styles are scoped to dashboard, readable, accessible and non-animated 
  assert.doesNotMatch(css,/data-tone="neutral"[^\n]*#e8cf90/);
  assert.match(css,/\.zg-dashboard-favorite-count/);
  assert.match(css,/background:#f5bc45;color:#071a2d/);
- assert.match(css,/\.zg-dashboard\[data-view="dashboard"\]>\.zg-container/);
+ assert.match(readFileSync("app/responsive.css","utf8"),/@media\(min-width:1650px\)\{\s*:is\(\.zg-dashboard\[data-view="dashboard"\],\.zg-company-page\)>\.zg-container\{\s*width:calc\(100% - 670px\);max-width:1152px;margin-inline:auto;transform:translateX\(-30px\);min-width:0;/);
  assert.match(css,/@media\(max-width:1649px\)/);
  assert.doesNotMatch(css,/\.zg-risk-side-rails-root\+main/);
 });
