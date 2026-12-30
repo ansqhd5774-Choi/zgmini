@@ -63,7 +63,7 @@ export async function traceGuide(test,fetcher=fetch){
   const location=response.headers.get('location');
   const headers=Object.fromEntries(['content-type','x-robots-tag','cf-cache-status','x-zgmini-render-mode'].map(k=>[k,response.headers.get(k)]));
   hops.push({url,status:response.status,location,headers});
-  if(response.status===200){const html=await response.text();return {...test,hops,html,error:url!==test.expected?'final_url_mismatch':!headers['content-type']?.includes('text/html')?'content_type':null};}
+  if(response.status===200){const htmlBytes=Buffer.from(await response.arrayBuffer());const html=htmlBytes.toString('utf8');return {...test,hops,html,htmlBytes,error:url!==test.expected?'final_url_mismatch':!headers['content-type']?.includes('text/html')?'content_type':null};}
   await response.body?.cancel();
   if(![301,308].includes(response.status)||!location)return {...test,hops,error:'invalid_redirect'};
   url=new URL(location,url).href;
