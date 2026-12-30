@@ -50,7 +50,7 @@ test('IndexNow R1 expands only known shared surfaces',()=>{
   );
   const introPaths=new Set([
     '/credit-risk/',
-    '/liquidity-crisis/',
+    '/stagflation-risk/',
     '/debt-risk/',
     '/inflation/',
     '/recession/',
