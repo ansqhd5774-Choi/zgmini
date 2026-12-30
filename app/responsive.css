@@ -1303,7 +1303,9 @@
 
 /* Dashboard panels share the card edges and one 8px spacing rhythm. */
 .zg-dashboard[data-view="dashboard"] #market{border:0;background:transparent;box-shadow:none;padding:0}
-.zg-dashboard[data-view="dashboard"] #market .zg-r55-component-panel{border:0;border-radius:0;background:transparent;box-shadow:none;padding:0}
+@media(min-width:541px){
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-component-panel{border:0;border-radius:0;background:transparent;box-shadow:none;padding:0}
+}
 .zg-dashboard[data-view="dashboard"] .zg-dashboard-secondary{margin-top:8px}
 .zg-dashboard[data-view="dashboard"] #strength{margin-top:0;gap:8px}
 .zg-dashboard[data-view="dashboard"] details[aria-labelledby="investor-search-dashboard-title"]{margin-top:8px}

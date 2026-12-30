@@ -6,6 +6,7 @@ on:
     paths:
       - 'tests/company-analysis-v4-browser*.mjs'
       - 'app/companies/**'
+      - 'app/responsive.css'
       - 'lib/company-analysis-v4/**'
       - '.github/workflows/company-analysis-2782-browser.yml'
 
@@ -73,6 +74,7 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:5173/ -o /dev/null || { cat "$RUNNER_TEMP/market-regime-local.log"; exit 1; }
+          CHAT_PREVIEW_URL=http://127.0.0.1:5173 node tests/company-analysis-v4-browser-economic-frame.mjs
           CHAT_PREVIEW_URL=http://127.0.0.1:5173 node tests/company-analysis-v4-browser-shared-layout.mjs
           CHAT_PREVIEW_URL=http://127.0.0.1:5173 node tests/company-analysis-v4-browser.mjs
           CHAT_PREVIEW_URL=http://127.0.0.1:5173 node tests/company-analysis-v4-browser-tradingview.mjs
