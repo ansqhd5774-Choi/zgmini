@@ -41,3 +41,14 @@ test("structured WebPage/Breadcrumb schema and SEO live health monitor retain al
  assert.match(notes,/<WebPageJsonLd/);
  for(const key of keys)assert.ok(health.includes("/"+key+"/"),key+" runtime monitor");
 });
+
+ test("retired liquidity route is excluded from active risk SEO links",()=>{
+ const sitemap=read("public/sitemap.xml");
+ assert.ok(!sitemap.includes("<loc>https://zgmini.kr/liquidity-crisis/</loc>"));
+ for(const key of keys) assert.ok(sitemap.includes("<loc>https://zgmini.kr/"+key+"/</loc>"),key);
+ for(const path of ["app/credit-risk/page.tsx","app/debt-risk/page.tsx","app/detail-reading-guide.tsx"]) assert.ok(!read(path).includes('href:"/liquidity-crisis/"'),path);
+ assert.ok(!read("app/detail-investor-notes.tsx").includes('related:["liquidity-crisis"'));
+ assert.ok(!read("app/detail-investor-notes.tsx").includes('related:["credit-risk","liquidity-crisis"'));
+ assert.ok(!read("scripts/indexnow-notify.mjs").includes("'/liquidity-crisis/'"));
+ assert.ok(read("scripts/indexnow-notify.mjs").includes("'/stagflation-risk/'"));
+ });

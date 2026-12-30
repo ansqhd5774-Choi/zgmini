@@ -28,7 +28,7 @@ export default function CreditRiskPage(){return <><SiteHeader/><main className="
   {href:"https://www.chicagofed.org/research/data/nfci/current-data",label:"시카고 연은 NFCI",description:"금융여건과 신용 부문 주간 지수 원문"},
   {href:"https://www.federalreserve.gov/releases/h15/",label:"연준 H.15 국채금리",description:"국채금리와 공식 발표 주기 확인"},
  ]}
- related={[{href:"/liquidity-crisis/",label:"미국 유동성 위기 지표"},{href:"/recession/",label:"미국 경기침체 지표"}]}
+ related={[{href:"/stagflation-risk/",label:"미국 스태그플레이션 위험 지표"},{href:"/recession/",label:"미국 경기침체 지표"}]}
  />
  <DetailInvestorNotes topic="credit-risk"/>
  <InvestorSearchGuide id="investor-search-credit-risk" copy={RISK_INVESTOR_SEARCH['credit-risk']}/>

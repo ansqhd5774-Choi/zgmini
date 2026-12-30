@@ -13,7 +13,7 @@ test('R1 related analysis links follow the planned topic graph',()=>{
     ['/guides/fomc/','FOMC 가이드'],
     ['/recession/','미국 경기침체 지표'],
     ['/credit-risk/','회사채·신용 위험 지표'],
-    ['/liquidity-crisis/','유동성 위기 지표'],
+    ['/stagflation-risk/','스태그플레이션 위험 지표'],
     ['/debt-risk/','부채 위험 지표'],
   ];
   for(const [href,label] of expected){

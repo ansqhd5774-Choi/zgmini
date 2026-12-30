@@ -46,11 +46,11 @@ const seoRelatedOverrides:Record<string,GuideLink[]|undefined>={
   ],
   "경기침체 점수와 고용·소비 신호 읽기":[
     {href:"/credit-risk/",label:"회사채·신용 위험 지표"},
-    {href:"/liquidity-crisis/",label:"유동성 위기 지표"},
+    {href:"/stagflation-risk/",label:"스태그플레이션 위험 지표"},
     {href:"/debt-risk/",label:"부채 위험 지표"},
   ],
   "회사채와 신용 위험 지표 읽기":[
-    {href:"/liquidity-crisis/",label:"유동성 위기 지표"},
+    {href:"/stagflation-risk/",label:"스태그플레이션 위험 지표"},
     {href:"/debt-risk/",label:"부채 위험 지표"},
     {href:"/recession/",label:"미국 경기침체 지표"},
   ],
