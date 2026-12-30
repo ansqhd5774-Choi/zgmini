@@ -7,6 +7,27 @@ import {secGuardOptionsFromEnv} from './sec-guard-runtime-config.mjs';
 import {readZipIndex,readZipEntryText,parseTsv} from './sec-dera-zip-r1.mjs';
 import {normalizeSecDate} from './backfill-sec-fund-flow-raw-r1.mjs';
 
+
+export function parseSeriesCsv(input){
+ const rows=[];let row=[],field='',quoted=false,closed=false;
+ const endField=()=>{row.push(field);field='';closed=false;};
+ const endRow=()=>{endField();if(row.some(Boolean))rows.push(row);row=[];};
+ const str=String(input).replace(/^\uFEFF/,'');
+ for(let i=0;i<str.length;i++){
+  const c=str[i];
+  if(quoted){if(c==='"'){if(str[i+1]==='"'){field+='"';i++;}else{quoted=false;closed=true;}}else field+=c;continue;}
+  if(c===','){endField();continue;}
+  if(c==='\r'||c==='\n'){if(c==='\r'&&str[i+1]==='\n')i++;endRow();continue;}
+  if(closed)throw Error('CSV_AFTER_QUOTE');
+  if(c==='"'){if(field)throw Error('CSV_INVALID_QUOTE');quoted=true;}else field+=c;
+ }
+ if(quoted)throw Error('CSV_UNCLOSED_QUOTE');
+ if(field||row.length||closed)endRow();
+ const headers=rows.shift()?.map(x=>x.trim())??[];
+ if(!headers.includes('Class Ticker')||!headers.includes('Series ID')||new Set(headers).size!==headers.length)throw Error('SEC_CSV_HEADER');
+ return rows.map(r=>{if(r.length!==headers.length)throw Error('SEC_CSV_ROW_WIDTH');return Object.fromEntries(headers.map((h,i)=>[h,r[i]]));});
+}
+
 export function extractAum(targets,mapping,funds,submissions){
  const ids=new Map(), best=new Map();
  for(const row of mapping){
@@ -33,7 +54,9 @@ export async function downloadNport({base,output,quarter}){
  const response=await quota.fetch(url,{headers:{'user-agent':'ZGMINI/1.0 (+https://zgmini.kr)'},redirect:'error',signal:AbortSignal.timeout(1800000)});
  if(!response.ok||!response.body)throw Error('SEC_HTTP_'+response.status);
  let bytes=0;const limit=new Transform({transform(chunk,enc,cb){bytes+=chunk.length;cb(bytes>800000000?Error('SIZE_LIMIT'):null,chunk)}});
- const tmp=output+'.partial';await pipeline(Readable.fromWeb(response.body),limit,fs.createWriteStream(tmp,{flags:'wx'}));readZipIndex(tmp);fs.linkSync(tmp,output);fs.unlinkSync(tmp);return {url,bytes};
+ const tmp=output+'.partial';const handle=await fs.promises.open(tmp,'wx');
+ try{await pipeline(Readable.fromWeb(response.body),limit,handle.createWriteStream());readZipIndex(tmp);fs.linkSync(tmp,output);return {url,bytes};}
+ finally{await handle.close();fs.unlinkSync(tmp);}
 }
 export function extractFromZip(targets,mapping,zip){
  const index=readZipIndex(zip);
