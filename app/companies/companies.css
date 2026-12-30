@@ -48,7 +48,7 @@
 .zg-v4-fact-label{font-size:11px;font-weight:700;color:#f87171;white-space:nowrap}
 
 .zg-v4-prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
-.zg-v4-quote-body{padding:4px 8px;height:96px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.zg-v4-quote-body{padding:4px 8px;height:130px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
 .zg-v4-quote{width:100%;height:100%;min-height:80px;overflow:hidden}
 .zg-v4-chart-body{height:360px;display:flex;flex-direction:column;background:#081d2c}
 .zg-v4-chart{width:100%;height:100%;flex:1;min-height:0;overflow:hidden}
