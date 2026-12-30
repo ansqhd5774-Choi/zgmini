@@ -9,6 +9,7 @@ export const DAILY_THEME_INPUTS=Object.freeze({
  'travel-tourism':['AWAY'], 'casino-sports-betting':['BETZ'],
  'pet-care':['PAWZ'], 'obesity-treatment':['OZEM','HRTS'],
  'environmental-services-waste':['EVX'],
+ 'ai-software-etf':['WISE','IGV','XSW','AIQ'], 'ecommerce':['EBIZ'],
 });
 export const hasDailyThemeInput=t=>Object.hasOwn(DAILY_THEME_INPUTS,t.id)&&
  JSON.stringify(t.etfs)===JSON.stringify(DAILY_THEME_INPUTS[t.id]);

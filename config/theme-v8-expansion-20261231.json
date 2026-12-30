@@ -1,0 +1,94 @@
+{
+  "schema": "ZGMINI_THEME_V8_EXPANSION_V1",
+  "researchLedgerSha256": "8d84fd221e8220ebf9d2701205dc5b204cbedf8a31f511aa842cbd8198b2fa4c",
+  "researchETFCount": 98,
+  "existingPublicThemes": 38,
+  "themes": [
+    {
+      "id": "ai-software-etf",
+      "label": "AI·소프트웨어",
+      "scopeNote": "생성형 AI·AI 기술 및 소프트웨어/서비스 ETF 묶음. 기존 클라우드·SaaS 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "WISE",
+          "aumUsd": 33584626.33,
+          "aumAsOf": "2026-06-30",
+          "seriesId": "S000081040",
+          "seriesName": "Themes Generative Artificial Intelligence ETF",
+          "accession": "0000894189-26-022854",
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1976322/000089418926022854/generativeai.htm",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "B"
+        },
+        {
+          "ticker": "IGV",
+          "aumUsd": 13912004803.15,
+          "aumAsOf": "2026-09-30",
+          "seriesId": "S000004355",
+          "seriesName": "iShares Expanded Tech-Software Sector ETF",
+          "accession": "0002071691-26-029089",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1100663/000207169126029089/primary_doc.xml",
+          "holdingsUrl": "https://www.ishares.com/us/products/239771/ishares-north-american-techsoftware-etf",
+          "evidenceSha256": "c51234b886f8874e0e0a8029bef9fe37e80854ee4a81545df6baa75e9e045823",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "XSW",
+          "aumUsd": 696870854.12,
+          "aumAsOf": "2026-12-29",
+          "seriesId": "S000012329",
+          "seriesName": "State Street SPDR S&P Software & Services ETF",
+          "accession": null,
+          "sourceUrl": "https://www.ssga.com/us/en/individual/etfs/state-street-spdr-sp-software-services-etf-xsw",
+          "holdingsUrl": "https://www.ssga.com/us/en/individual/etfs/state-street-spdr-sp-software-services-etf-xsw",
+          "evidenceSha256": "5ccd45029432bf2406d3eba22bcc91c24e20884f16c3e43ed000e54587977876",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "AIQ",
+          "aumUsd": 10174133930.26,
+          "aumAsOf": "2026-08-31",
+          "seriesId": "S000061326",
+          "seriesName": "Global X Artificial Intelligence & Technology ETF",
+          "accession": "0002048251-26-009579",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000204825126009579/primary_doc.xml",
+          "holdingsUrl": "https://www.globalxetfs.com/funds/aiq",
+          "evidenceSha256": "78527391b2acf23267db99ae16aeeb1123456ab91d1b0da4c9894f74d23307e3",
+          "operatorGrade": "A"
+        }
+      ]
+    },
+    {
+      "id": "ecommerce",
+      "label": "전자상거래",
+      "scopeNote": "온라인 유통·상거래 플랫폼 및 관련 서비스 기업",
+      "etfs": [
+        {
+          "ticker": "EBIZ",
+          "aumUsd": 28408463.82,
+          "aumAsOf": "2026-07-31",
+          "seriesId": "S000062674",
+          "seriesName": "Global X E-commerce ETF",
+          "accession": "0002048251-26-008643",
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "holdingsUrl": "https://www.globalxetfs.com/funds/ebiz/",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A"
+        }
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "id": "data-center-liquid-cooling",
+      "ticker": "COOL",
+      "reason": "AUM_VERIFIED_BUT_LATEST_REAL_PRICE_OR_SCORE_NOT_READY"
+    },
+    {
+      "id": "luxury-premium-consumption",
+      "ticker": "LUX",
+      "reason": "FUND_TERMINATED_NO_SUBSTITUTION"
+    }
+  ]
+}
