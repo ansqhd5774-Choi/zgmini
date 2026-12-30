@@ -60,7 +60,7 @@ test("removing risk chat leaves both risk and dashboard content geometry unchang
  assert.match(css,/@media\(min-width:1650px\)/);
  assert.match(css,/\.zg-risk-side-rails-root\+main\{width:calc\(100% - 670px\);max-width:1152px;margin-left:auto;margin-right:auto;transform:translateX\(-30px\)/);
  assert.doesNotMatch(css,/\.zg-risk-side-rails-root\.zg-risk-only-nav\+main/);
- assert.match(read("components/dashboard-side-rails.css"),/width:calc\(100% - 670px\)/);
+ assert.match(readFileSync("app/responsive.css","utf8"),/@media\(min-width:1650px\)\{\s*:is\(\.zg-dashboard\[data-view="dashboard"\],\.zg-company-page\)>\.zg-container\{\s*width:calc\(100% - 670px\);max-width:1152px;margin-inline:auto;transform:translateX\(-30px\);min-width:0;/);
 });
 
  test("risk navigation waits for media initialization without resetting an initial click",()=>{
