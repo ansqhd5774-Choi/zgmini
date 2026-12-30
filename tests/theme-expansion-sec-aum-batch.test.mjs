@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseSeriesCsv,extractAum,downloadNport} from '../scripts/pc-writer/theme-expansion-sec-aum-batch.mjs';
+import {parseSeriesCsv,extractAum,downloadNport,storeDownload} from '../scripts/pc-writer/theme-expansion-sec-aum-batch.mjs';
 test('CSV BOM, quoted commas and escaped quotes',()=>{
  const rows=parseSeriesCsv('\uFEFFClass Ticker,Series ID,Name\r\nABC,S000000001,"Fund, ""A"""\r\n');
  assert.deepEqual(rows,[{'Class Ticker':'ABC','Series ID':'S000000001',Name:'Fund, "A"'}]);
@@ -21,3 +21,21 @@ test('select latest report and preserve amount',()=>{
  assert.equal(result.matched[0].aumUsd,101);assert.equal(result.matched[0].aumAsOf,'2026-06-30');
 });
 test('invalid quarter rejected before network',async()=>{await assert.rejects(downloadNport({quarter:'invalid'}),/INVALID_QUARTER/);});
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+test('failed download removes owned partial and preserves existing output',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'aum-test-'));const out=path.join(dir,'raw.zip');
+ try{
+ fs.writeFileSync(out,'original');
+ await assert.rejects(storeDownload(new Response('oversize').body,out,()=>{},2),/SIZE_LIMIT/);
+ assert.equal(fs.existsSync(out+'.partial'),false);
+ assert.equal(fs.readFileSync(out,'utf8'),'original');
+ await assert.rejects(storeDownload(new Response('data').body,out,()=>{throw Error('BAD_ZIP')}),/BAD_ZIP/);
+ assert.equal(fs.existsSync(out+'.partial'),false);
+ fs.writeFileSync(out+'.partial','other owner');
+ await assert.rejects(storeDownload(new Response('data').body,out,()=>{}),{code:'EEXIST'});
+ assert.equal(fs.readFileSync(out+'.partial','utf8'),'other owner');
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
