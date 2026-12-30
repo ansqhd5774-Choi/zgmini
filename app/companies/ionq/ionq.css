@@ -1,13 +1,12 @@
 /* ZGMINI official dark-navy minimalist styles scoped to IONQ company detail */
 .zg-company-page:has(.zg-ionq-detail) {
   color: #f8fafc;
-  padding: 20px 16px 40px;
+  padding: 20px 0 40px;
 }
 
 .zg-ionq-detail {
-  max-width: 1240px;
   margin: 0 auto;
-  padding: 0 8px;
+  padding: 0;
   background: transparent;
   border: 0;
   border-radius: 0;
