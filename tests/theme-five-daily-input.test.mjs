@@ -10,7 +10,7 @@ import {DAILY_THEME_INPUTS,PAID_DAILY_MODE,PAID_HOURLY_MODE,PAID_MIXED_MODE,vali
 const H='a'.repeat(64),method='ETF_ONLY_T40_R20_V40_ADAPTIVE_R2_DATED_ISSUER_AUM_R32';
 const dates=Array.from({length:800},(_,i)=>new Date(Date.UTC(2024,0,1+i)).toISOString().slice(0,10));
 function fixture(){
- const themes=[{id:'existing',label:'기존',etfs:['AAA']},...Object.entries(DAILY_THEME_INPUTS).filter(([id])=>!['ai-software-etf','ecommerce'].includes(id)).map(([id,etfs])=>({id,label:id,etfs}))].map(t=>({...t,enabled:true,public:true,methodologyVersion:method}));
+ const themes=[{id:'existing',label:'기존',etfs:['AAA']},...Object.entries(DAILY_THEME_INPUTS).filter(([id])=>['travel-tourism','casino-sports-betting','pet-care','obesity-treatment','environmental-services-waste'].includes(id)).map(([id,etfs])=>({id,label:id,etfs}))].map(t=>({...t,enabled:true,public:true,methodologyVersion:method}));
  const symbols=[...new Set(themes.flatMap(t=>t.etfs)),'SPY'];
  const series=Object.fromEntries(symbols.map((s,k)=>[s,dates.map((date,i)=>({date,close:100+i*(k+1)/20+Math.sin(i/(k+5))*3,timestamp:date+'T20:00:00Z'}))]));
  const dailySeries=Object.fromEntries(symbols.map((s,k)=>[s,dates.map((date,i)=>({date,close:100+i*(k+1)/25+Math.cos(i/(k+8))*5}))]));
