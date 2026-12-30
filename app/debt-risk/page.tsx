@@ -23,7 +23,7 @@ export default function DebtRiskPage(){return <><SiteHeader/><main className="mi
   {title:"이전 값·발표일·차트가 비어 있으면?",text:"‘—’는 0이 아니라 저장된 비교 자료나 확인된 공식 발표 일정이 없다는 뜻입니다. 점수 1년 이력을 개별 부채 지표의 이전 원자료로 대신 사용하지 않으며, 관측일과 평가일을 구분해야 합니다.",highlight:"점수 1년 이력을 개별 부채 지표의 이전 원자료로 대신 사용하지 않으며",bold:"‘—’는 0이 아니라"},
  ]}
  sources={[]}
- related={[{href:"/credit-risk/",label:"미국 신용 위험 지표"},{href:"/liquidity-crisis/",label:"미국 유동성 위기 지표"}]}
+ related={[{href:"/credit-risk/",label:"미국 신용 위험 지표"},{href:"/stagflation-risk/",label:"미국 스태그플레이션 위험 지표"}]}
  /><DetailInvestorNotes topic="debt-risk"/>
  <InvestorSearchGuide id="investor-search-debt-risk" copy={RISK_INVESTOR_SEARCH['debt-risk']}/>
 </div></main></>}
