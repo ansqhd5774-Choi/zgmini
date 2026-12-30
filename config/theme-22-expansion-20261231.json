@@ -1,0 +1,1169 @@
+{
+  "schema": "ZGMINI_THEME_22_EXPANSION_V1",
+  "existingPublicThemes": 40,
+  "requestedThemeCount": 22,
+  "themes": [
+    {
+      "id": "internet-of-things",
+      "label": "사물인터넷",
+      "candidateEtfs": [
+        "SNSR"
+      ],
+      "scopeNote": "사물인터넷 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "SNSR",
+          "seriesId": "S000054692",
+          "seriesName": "Global X Internet of Things ETF",
+          "accession": "0002048251-26-006478",
+          "aumUsd": 251415338.73,
+          "aumAsOf": "2026-05-31",
+          "filingDate": "2026-07-29",
+          "reportEndingPeriod": "30-NOV-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000204825126006478/"
+        }
+      ]
+    },
+    {
+      "id": "social-media",
+      "label": "소셜미디어",
+      "candidateEtfs": [
+        "SOCL"
+      ],
+      "scopeNote": "소셜미디어 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "SOCL",
+          "seriesId": "S000034155",
+          "seriesName": "Global X Social Media ETF",
+          "accession": "0002048251-26-008625",
+          "aumUsd": 90863864.63,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-29",
+          "reportEndingPeriod": "31-OCT-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000204825126008625/"
+        }
+      ]
+    },
+    {
+      "id": "renewable-energy",
+      "label": "종합 신재생에너지",
+      "candidateEtfs": [
+        "ICLN",
+        "ACES",
+        "PBW",
+        "PBD",
+        "FRNW",
+        "RNRG",
+        "VCLN",
+        "SMOG"
+      ],
+      "scopeNote": "종합 신재생에너지 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "ICLN",
+          "seriesId": "S000022498",
+          "seriesName": "iShares Global Clean Energy ETF",
+          "accession": "0001004726-26-008852",
+          "aumUsd": 2305895175.32,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-23",
+          "reportEndingPeriod": "30-APR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1100663/000100472626008852/"
+        },
+        {
+          "ticker": "ACES",
+          "seriesId": "S000062205",
+          "seriesName": "ALPS Clean Energy ETF",
+          "accession": "0001049169-26-001872",
+          "aumUsd": 145330593.76,
+          "aumAsOf": "2026-05-31",
+          "filingDate": "2026-07-29",
+          "reportEndingPeriod": "30-NOV-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1414040/000104916926001872/"
+        },
+        {
+          "ticker": "PBW",
+          "seriesId": "S000003053",
+          "seriesName": "Invesco WilderHill Clean Energy ETF",
+          "accession": "0001209466-26-001306",
+          "aumUsd": 419974013.1,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-28",
+          "reportEndingPeriod": "30-APR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1209466/000120946626001306/"
+        },
+        {
+          "ticker": "PBD",
+          "seriesId": "S000015279",
+          "seriesName": "Invesco Global Clean Energy ETF",
+          "accession": "0001378872-26-001618",
+          "aumUsd": 182698112.04,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-28",
+          "reportEndingPeriod": "31-OCT-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1378872/000137887226001618/"
+        },
+        {
+          "ticker": "FRNW",
+          "seriesId": "S000073597",
+          "seriesName": "Fidelity Clean Energy ETF",
+          "accession": "0000035402-26-005377",
+          "aumUsd": 153817163.61,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-24",
+          "reportEndingPeriod": "30-JUN-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/945908/000003540226005377/"
+        },
+        {
+          "ticker": "RNRG",
+          "seriesId": "S000049685",
+          "seriesName": "Global X Renewable Energy Producers ETF",
+          "accession": "0002048251-26-008606",
+          "aumUsd": 25996640.28,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-29",
+          "reportEndingPeriod": "31-OCT-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000204825126008606/"
+        },
+        {
+          "ticker": "VCLN",
+          "seriesId": "S000072510",
+          "seriesName": "Virtus Duff & Phelps Clean Energy ETF",
+          "accession": "0000940400-26-038967",
+          "aumUsd": 5482015.63,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-29",
+          "reportEndingPeriod": "31-JUL-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1648403/000094040026038967/"
+        },
+        {
+          "ticker": "SMOG",
+          "seriesId": "S000016884",
+          "seriesName": "VanEck Low Carbon Energy ETF",
+          "accession": "0001410368-26-086959",
+          "aumUsd": 143717133.92,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-26",
+          "reportEndingPeriod": "31-DEC-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000141036826086959/"
+        }
+      ]
+    },
+    {
+      "id": "oil-gas-production",
+      "label": "석유·가스 생산",
+      "candidateEtfs": [
+        "XOP",
+        "IEO",
+        "FTXN",
+        "PXE"
+      ],
+      "scopeNote": "석유·가스 생산 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "XOP",
+          "seriesId": "S000012319",
+          "seriesName": "State Street(R) SPDR(R) S&P(R) Oil & Gas Exploration & Production ETF",
+          "accession": "0001410368-26-089276",
+          "aumUsd": 2914506607.97,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-28",
+          "reportEndingPeriod": "30-JUN-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1064642/000141036826089276/"
+        },
+        {
+          "ticker": "IEO",
+          "seriesId": "S000009414",
+          "seriesName": "iShares U.S. Oil & Gas Exploration & Production ETF",
+          "accession": "0001004726-26-007037",
+          "aumUsd": 516133499.7,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-24",
+          "reportEndingPeriod": "31-MAR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1100663/000100472626007037/"
+        },
+        {
+          "ticker": "FTXN",
+          "seriesId": "S000053944",
+          "seriesName": "First Trust Nasdaq Oil & Gas ETF",
+          "accession": "0000940400-26-032720",
+          "aumUsd": 180676623.78,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-21",
+          "reportEndingPeriod": "31-MAR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1552740/000094040026032720/"
+        },
+        {
+          "ticker": "PXE",
+          "seriesId": "S000003041",
+          "seriesName": "Invesco Energy Exploration & Production ETF",
+          "accession": "0001209466-26-001325",
+          "aumUsd": 84672173.21,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-28",
+          "reportEndingPeriod": "30-APR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1209466/000120946626001325/"
+        }
+      ]
+    },
+    {
+      "id": "oilfield-services",
+      "label": "유전 서비스·시추",
+      "candidateEtfs": [
+        "OIH",
+        "XES",
+        "PXJ",
+        "IEZ"
+      ],
+      "scopeNote": "유전 서비스·시추 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "OIH",
+          "seriesId": "S000034408",
+          "seriesName": "VanEck Oil Services ETF",
+          "accession": "0001410368-26-086988",
+          "aumUsd": 1991713364.57,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-26",
+          "reportEndingPeriod": "31-DEC-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000141036826086988/"
+        },
+        {
+          "ticker": "XES",
+          "seriesId": "S000012334",
+          "seriesName": "State Street(R) SPDR(R) S&P(R) Oil & Gas Equipment & Services ETF",
+          "accession": "0001410368-26-089384",
+          "aumUsd": 467288772.7,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-28",
+          "reportEndingPeriod": "30-JUN-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1064642/000141036826089384/"
+        },
+        {
+          "ticker": "PXJ",
+          "seriesId": "S000003043",
+          "seriesName": "Invesco Oil & Gas Services ETF",
+          "accession": "0001209466-26-001338",
+          "aumUsd": 61586016.31,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-28",
+          "reportEndingPeriod": "30-APR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1209466/000120946626001338/"
+        },
+        {
+          "ticker": "IEZ",
+          "seriesId": "S000009416",
+          "seriesName": "iShares U.S. Oil Equipment & Services ETF",
+          "accession": "0001004726-26-007039",
+          "aumUsd": 376825189.63,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-24",
+          "reportEndingPeriod": "31-MAR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1100663/000100472626007039/"
+        }
+      ]
+    },
+    {
+      "id": "energy-midstream",
+      "label": "에너지 파이프라인·인프라",
+      "candidateEtfs": [
+        "ENFR",
+        "MLPX",
+        "TPYP",
+        "AMLP",
+        "EMLP"
+      ],
+      "scopeNote": "에너지 파이프라인·인프라 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "ENFR",
+          "seriesId": "S000042676",
+          "seriesName": "Alerian Energy Infrastructure ETF",
+          "accession": "0001049169-26-001860",
+          "aumUsd": 459781412.28,
+          "aumAsOf": "2026-05-31",
+          "filingDate": "2026-07-29",
+          "reportEndingPeriod": "30-NOV-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1414040/000104916926001860/"
+        },
+        {
+          "ticker": "MLPX",
+          "seriesId": "S000040076",
+          "seriesName": "Global X MLP and Energy Infrastructure ETF",
+          "accession": "0002048251-26-006501",
+          "aumUsd": 3542717525.13,
+          "aumAsOf": "2026-05-31",
+          "filingDate": "2026-07-29",
+          "reportEndingPeriod": "30-NOV-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000204825126006501/"
+        },
+        {
+          "ticker": "TPYP",
+          "seriesId": "S000092075",
+          "seriesName": "Tortoise North American Pipeline ETF",
+          "accession": "0000894189-26-021620",
+          "aumUsd": 838273017.03,
+          "aumAsOf": "2026-05-31",
+          "filingDate": "2026-07-29",
+          "reportEndingPeriod": "30-NOV-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/2034406/000089418926021620/"
+        },
+        {
+          "ticker": "AMLP",
+          "seriesId": "S000029786",
+          "seriesName": "Alerian MLP ETF",
+          "accession": "0001049169-26-001867",
+          "aumUsd": 12140240358.04,
+          "aumAsOf": "2026-05-31",
+          "filingDate": "2026-07-29",
+          "reportEndingPeriod": "30-NOV-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1414040/000104916926001867/"
+        },
+        {
+          "ticker": "EMLP",
+          "seriesId": "S000033458",
+          "seriesName": "First Trust North American Energy Infrastructure Fund",
+          "accession": "0000940400-26-038390",
+          "aumUsd": 4128263252.88,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-24",
+          "reportEndingPeriod": "31-OCT-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1517936/000094040026038390/"
+        }
+      ]
+    },
+    {
+      "id": "oil-refining",
+      "label": "정유",
+      "candidateEtfs": [
+        "CRAK"
+      ],
+      "scopeNote": "정유 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "CRAK",
+          "seriesId": "S000050231",
+          "seriesName": "VanEck Oil Refiners ETF",
+          "accession": "0001410368-26-086977",
+          "aumUsd": 145892928.0,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-26",
+          "reportEndingPeriod": "31-DEC-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000141036826086977/"
+        }
+      ]
+    },
+    {
+      "id": "natural-gas-production",
+      "label": "천연가스 생산",
+      "candidateEtfs": [
+        "FCG"
+      ],
+      "scopeNote": "천연가스 생산 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "FCG",
+          "seriesId": "S000017177",
+          "seriesName": "First Trust Natural Gas ETF",
+          "accession": "0000940400-26-033082",
+          "aumUsd": 589664531.38,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-21",
+          "reportEndingPeriod": "31-DEC-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1329377/000094040026033082/"
+        }
+      ]
+    },
+    {
+      "id": "gold-miners",
+      "label": "금 채굴",
+      "candidateEtfs": [
+        "GDX",
+        "GDXJ",
+        "RING",
+        "SGDM",
+        "SGDJ",
+        "AUMI"
+      ],
+      "scopeNote": "금 채굴 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "GDX",
+          "seriesId": "S000009191",
+          "seriesName": "VanEck Gold Miners ETF",
+          "accession": "0001410368-26-086986",
+          "aumUsd": 22753127495.38,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-26",
+          "reportEndingPeriod": "31-DEC-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000141036826086986/"
+        },
+        {
+          "ticker": "GDXJ",
+          "seriesId": "S000026955",
+          "seriesName": "VanEck Junior Gold Miners ETF",
+          "accession": "0001410368-26-086989",
+          "aumUsd": 7078291752.86,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-26",
+          "reportEndingPeriod": "31-DEC-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000141036826086989/"
+        },
+        {
+          "ticker": "RING",
+          "seriesId": "S000035882",
+          "seriesName": "iShares MSCI Global Gold Miners ETF",
+          "accession": "0001004726-26-006377",
+          "aumUsd": 2789690495.06,
+          "aumAsOf": "2026-05-31",
+          "filingDate": "2026-07-27",
+          "reportEndingPeriod": "31-AUG-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/930667/000100472626006377/"
+        },
+        {
+          "ticker": "SGDM",
+          "seriesName": "Sprott Gold Miners ETF",
+          "seriesId": "S000063708",
+          "accession": "0001049169-26-001962",
+          "aumUsd": 558742670.27,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-20",
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "holdingsUrl": "https://sprottetfs.com/sgdm-sprott-gold-miners-etf/",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "SGDJ",
+          "seriesName": "Sprott Junior Gold Miners ETF",
+          "seriesId": "S000063709",
+          "accession": "0001049169-26-001961",
+          "aumUsd": 265055994.36,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-20",
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "holdingsUrl": "https://sprottetfs.com/sgdj-sprott-junior-gold-miners-etf/",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "AUMI",
+          "seriesId": "S000081042",
+          "seriesName": "Themes Gold Miners ETF",
+          "accession": "0000894189-26-022857",
+          "aumUsd": 24714584.29,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-24",
+          "reportEndingPeriod": "30-SEP-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1976322/000089418926022857/"
+        }
+      ]
+    },
+    {
+      "id": "silver-miners",
+      "label": "은 채굴",
+      "candidateEtfs": [
+        "SIL",
+        "SILJ",
+        "AGMI",
+        "SLVP"
+      ],
+      "scopeNote": "은 채굴 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "SIL",
+          "seriesId": "S000028730",
+          "seriesName": "Global X Silver Miners ETF",
+          "accession": "0002048251-26-008595",
+          "aumUsd": 3947597210.83,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-29",
+          "reportEndingPeriod": "31-OCT-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000204825126008595/"
+        },
+        {
+          "ticker": "SILJ",
+          "seriesName": "Amplify Junior Silver Miners ETF",
+          "seriesId": "S000082279",
+          "accession": "0001193125-26-372658",
+          "aumUsd": 3404911392.01,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-28",
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "holdingsUrl": "https://amplifyetfs.com/silj/",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "AGMI",
+          "seriesId": "S000081028",
+          "seriesName": "Themes Silver Miners ETF",
+          "accession": "0000894189-26-022865",
+          "aumUsd": 10405849.33,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-24",
+          "reportEndingPeriod": "30-SEP-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1976322/000089418926022865/"
+        },
+        {
+          "ticker": "SLVP",
+          "seriesId": "S000035880",
+          "seriesName": "iShares MSCI Global Silver and Metals Miners ETF",
+          "accession": "0001004726-26-006400",
+          "aumUsd": 999437003.14,
+          "aumAsOf": "2026-05-31",
+          "filingDate": "2026-07-27",
+          "reportEndingPeriod": "31-AUG-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/930667/000100472626006400/"
+        }
+      ]
+    },
+    {
+      "id": "nextgen-telecom",
+      "label": "5G·차세대 통신",
+      "candidateEtfs": [
+        "FIVG",
+        "NXTG"
+      ],
+      "scopeNote": "5G·차세대 통신 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "NXTG",
+          "seriesId": "S000030172",
+          "seriesName": "First Trust Indxx NextG ETF",
+          "accession": "0000940400-26-032753",
+          "aumUsd": 563929504.35,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-21",
+          "reportEndingPeriod": "30-SEP-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1364608/000094040026032753/"
+        }
+      ]
+    },
+    {
+      "id": "digital-infrastructure",
+      "label": "디지털 인프라",
+      "candidateEtfs": [
+        "SRVR"
+      ],
+      "scopeNote": "디지털 인프라 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "SRVR",
+          "seriesId": "S000061573",
+          "seriesName": "Pacer Data & Infrastructure Real Estate ETF",
+          "accession": "0000894189-26-028996",
+          "aumUsd": 370709705.56,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-29",
+          "reportEndingPeriod": "30-APR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1616668/000089418926028996/"
+        }
+      ]
+    },
+    {
+      "id": "internet-platforms",
+      "label": "인터넷 플랫폼",
+      "candidateEtfs": [
+        "FDN",
+        "PNQI"
+      ],
+      "scopeNote": "인터넷 플랫폼 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "FDN",
+          "seriesId": "S000012479",
+          "seriesName": "First Trust Dow Jones Internet Index Fund",
+          "accession": "0000940400-26-033095",
+          "aumUsd": 4975951522.06,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-21",
+          "reportEndingPeriod": "31-DEC-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1329377/000094040026033095/"
+        },
+        {
+          "ticker": "PNQI",
+          "seriesId": "S000012109",
+          "seriesName": "Invesco NASDAQ Internet ETF",
+          "accession": "0001209466-26-001342",
+          "aumUsd": 512248084.94,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-28",
+          "reportEndingPeriod": "30-APR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1209466/000120946626001342/"
+        }
+      ]
+    },
+    {
+      "id": "smart-grid",
+      "label": "전력망·스마트그리드",
+      "candidateEtfs": [
+        "GRID"
+      ],
+      "scopeNote": "전력망·스마트그리드 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "GRID",
+          "seriesId": "S000026919",
+          "seriesName": "First Trust NASDAQ Clean Edge Smart Grid Infrastructure Index Fund",
+          "accession": "0000940400-26-032766",
+          "aumUsd": 12076603136.6,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-21",
+          "reportEndingPeriod": "30-SEP-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1364608/000094040026032766/"
+        }
+      ]
+    },
+    {
+      "id": "homebuilding",
+      "label": "건설·주택",
+      "candidateEtfs": [
+        "ITB",
+        "XHB"
+      ],
+      "scopeNote": "건설·주택 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "ITB",
+          "seriesId": "S000009415",
+          "seriesName": "iShares U.S. Home Construction ETF",
+          "accession": "0001004726-26-007002",
+          "aumUsd": 2602911737.44,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-24",
+          "reportEndingPeriod": "31-MAR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1100663/000100472626007002/"
+        },
+        {
+          "ticker": "XHB",
+          "seriesId": "S000010019",
+          "seriesName": "State Street(R) SPDR(R) S&P(R) Homebuilders ETF",
+          "accession": "0001410368-26-089580",
+          "aumUsd": 1630054792.72,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-28",
+          "reportEndingPeriod": "30-JUN-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1064642/000141036826089580/"
+        }
+      ]
+    },
+    {
+      "id": "steel",
+      "label": "철강",
+      "candidateEtfs": [
+        "SLX"
+      ],
+      "scopeNote": "철강 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "SLX",
+          "seriesId": "S000013721",
+          "seriesName": "VanEck Steel ETF",
+          "accession": "0001410368-26-086918",
+          "aumUsd": 169951156.05,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-26",
+          "reportEndingPeriod": "31-DEC-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1137360/000141036826086918/"
+        }
+      ]
+    },
+    {
+      "id": "shipping-logistics",
+      "label": "해운·물류",
+      "candidateEtfs": [
+        "BOAT",
+        "SEA"
+      ],
+      "scopeNote": "해운·물류 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "BOAT",
+          "seriesId": "S000072647",
+          "seriesName": "SonicShares(TM) Global Shipping ETF",
+          "accession": "0002000324-26-003765",
+          "aumUsd": 67047327.57,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-25",
+          "reportEndingPeriod": "31-MAR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1742912/000200032426003765/"
+        },
+        {
+          "ticker": "SEA",
+          "seriesId": "S000072692",
+          "seriesName": "U.S. Global Sea to Sky Cargo ETF",
+          "accession": "0001193125-26-370742",
+          "aumUsd": 17514281.85,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-27",
+          "reportEndingPeriod": "31-DEC-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1540305/000119312526370742/"
+        }
+      ]
+    },
+    {
+      "id": "generative-ai",
+      "label": "인공지능·생성형 AI",
+      "candidateEtfs": [
+        "AIQ",
+        "THNQ",
+        "CHAT",
+        "WTAI",
+        "AGIX",
+        "AIFD",
+        "AIS",
+        "FAI",
+        "WISE",
+        "XAIX",
+        "BAI",
+        "JHAI",
+        "LRNZ",
+        "IGPT"
+      ],
+      "scopeNote": "인공지능·생성형 AI 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "AIQ",
+          "aumUsd": 10174133930.26,
+          "aumAsOf": "2026-08-31",
+          "seriesId": "S000061326",
+          "seriesName": "Global X Artificial Intelligence & Technology ETF",
+          "accession": "0002048251-26-009579",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1432353/000204825126009579/primary_doc.xml",
+          "holdingsUrl": "https://www.globalxetfs.com/funds/aiq",
+          "evidenceSha256": "78527391b2acf23267db99ae16aeeb1123456ab91d1b0da4c9894f74d23307e3",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "THNQ",
+          "seriesId": "S000065729",
+          "seriesName": "ROBO Global Artificial Intelligence ETF",
+          "accession": "0002048251-26-008255",
+          "aumUsd": 416095178.75,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-28",
+          "reportEndingPeriod": "30-APR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1452937/000204825126008255/"
+        },
+        {
+          "ticker": "CHAT",
+          "seriesId": "S000080348",
+          "seriesName": "Roundhill Generative AI & Technology ETF",
+          "accession": "0002000324-26-004973",
+          "aumUsd": 1776140250.27,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-28",
+          "reportEndingPeriod": "30-APR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1924868/000200032426004973/"
+        },
+        {
+          "ticker": "WTAI",
+          "seriesId": "S000074466",
+          "seriesName": "WisdomTree Artificial Intelligence and Innovation Fund",
+          "accession": "0000940400-26-036215",
+          "aumUsd": 669490349.86,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-31",
+          "reportEndingPeriod": "30-JUN-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1350487/000094040026036215/"
+        },
+        {
+          "ticker": "AGIX",
+          "seriesId": "S000085506",
+          "seriesName": "KraneShares Artificial Intelligence and Technology Public and Private ETF",
+          "accession": "0002048251-26-007263",
+          "aumUsd": 807395410.39,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-28",
+          "reportEndingPeriod": "31-MAR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1547576/000204825126007263/"
+        },
+        {
+          "ticker": "AIFD",
+          "seriesId": "S000084288",
+          "seriesName": "TCW Artificial Intelligence ETF",
+          "accession": "0001003715-26-003510",
+          "aumUsd": 125282091.83,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-22",
+          "reportEndingPeriod": "31-OCT-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1831313/000100371526003510/"
+        },
+        {
+          "ticker": "AIS",
+          "seriesId": "S000087829",
+          "seriesName": "VistaShares Artificial Intelligence Supercycle ETF",
+          "accession": "0002000324-26-002916",
+          "aumUsd": 697229178.91,
+          "aumAsOf": "2026-05-31",
+          "filingDate": "2026-07-21",
+          "reportEndingPeriod": "30-NOV-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1722388/000200032426002916/"
+        },
+        {
+          "ticker": "FAI",
+          "seriesId": "S000087664",
+          "seriesName": "First Trust Bloomberg Artificial Intelligence ETF",
+          "accession": "0000940400-26-032757",
+          "aumUsd": 97283846.01,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-21",
+          "reportEndingPeriod": "30-SEP-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1364608/000094040026032757/"
+        },
+        {
+          "ticker": "WISE",
+          "aumUsd": 33584626.33,
+          "aumAsOf": "2026-06-30",
+          "seriesId": "S000081040",
+          "seriesName": "Themes Generative Artificial Intelligence ETF",
+          "accession": "0000894189-26-022854",
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1976322/000089418926022854/generativeai.htm",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "B"
+        },
+        {
+          "ticker": "XAIX",
+          "seriesId": "S000085311",
+          "seriesName": "Xtrackers Artificial Intelligence and Big Data ETF",
+          "accession": "0000940400-26-028790",
+          "aumUsd": 155888624.45,
+          "aumAsOf": "2026-05-31",
+          "filingDate": "2026-07-29",
+          "reportEndingPeriod": "31-MAY-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1503123/000094040026028790/"
+        },
+        {
+          "ticker": "BAI",
+          "seriesName": "iShares A.I. Innovation and Tech Active ETF",
+          "seriesId": "S000086268",
+          "accession": "0001410368-26-099895",
+          "aumUsd": 12959177913.04,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-25",
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "holdingsUrl": "https://www.ishares.com/us/products/339081/ishares-a-i-innovation-and-tech-active-etf",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "JHAI",
+          "seriesId": "S000094567",
+          "seriesName": "Janus Henderson Global Artificial Intelligence ETF",
+          "accession": "0002071691-26-023368",
+          "aumUsd": 23364535.68,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-25",
+          "reportEndingPeriod": "31-OCT-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1500604/000207169126023368/"
+        },
+        {
+          "ticker": "LRNZ",
+          "seriesId": "S000092123",
+          "seriesName": "TrueShares Technology, AI & Deep Learning ETF",
+          "accession": "0001936157-26-000398",
+          "aumUsd": 41915840.39,
+          "aumAsOf": "2026-06-30",
+          "filingDate": "2026-08-27",
+          "reportEndingPeriod": "31-DEC-2026",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1936157/000193615726000398/"
+        },
+        {
+          "ticker": "IGPT",
+          "seriesId": "S000003033",
+          "seriesName": "Invesco AI and Next Gen Software ETF",
+          "accession": "0001209466-26-001349",
+          "aumUsd": 1106560189.17,
+          "aumAsOf": "2026-07-31",
+          "filingDate": "2026-09-28",
+          "reportEndingPeriod": "30-APR-2027",
+          "assetsMinusLiabilitiesMatches": true,
+          "sourceUrl": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+          "evidenceSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+          "operatorGrade": "A",
+          "holdingsUrl": "https://www.sec.gov/Archives/edgar/data/1209466/000120946626001349/"
+        }
+      ]
+    },
+    {
+      "id": "software",
+      "label": "소프트웨어",
+      "candidateEtfs": [
+        "IGV",
+        "XSW"
+      ],
+      "scopeNote": "소프트웨어 관련 기업에 투자하는 ETF. 기존 테마 구성과 이력은 보존.",
+      "etfs": [
+        {
+          "ticker": "IGV",
+          "aumUsd": 13912004803.15,
+          "aumAsOf": "2026-09-30",
+          "seriesId": "S000004355",
+          "seriesName": "iShares Expanded Tech-Software Sector ETF",
+          "accession": "0002071691-26-029089",
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1100663/000207169126029089/primary_doc.xml",
+          "holdingsUrl": "https://www.ishares.com/us/products/239771/ishares-north-american-techsoftware-etf",
+          "evidenceSha256": "c51234b886f8874e0e0a8029bef9fe37e80854ee4a81545df6baa75e9e045823",
+          "operatorGrade": "A"
+        },
+        {
+          "ticker": "XSW",
+          "aumUsd": 696870854.12,
+          "aumAsOf": "2026-12-29",
+          "seriesId": "S000012329",
+          "seriesName": "State Street SPDR S&P Software & Services ETF",
+          "accession": null,
+          "sourceUrl": "https://www.ssga.com/us/en/individual/etfs/state-street-spdr-sp-software-services-etf-xsw",
+          "holdingsUrl": "https://www.ssga.com/us/en/individual/etfs/state-street-spdr-sp-software-services-etf-xsw",
+          "evidenceSha256": "5ccd45029432bf2406d3eba22bcc91c24e20884f16c3e43ed000e54587977876",
+          "operatorGrade": "A"
+        }
+      ]
+    }
+  ],
+  "pending": [
+    {
+      "id": "smart-cities",
+      "label": "스마트시티",
+      "candidateEtfs": [
+        "SMCT"
+      ],
+      "status": "PENDING_MAPPING",
+      "reason": "SMCT_IS_SINGLE_STOCK_SMCI_OPTIONS_NOT_SMART_CITY"
+    },
+    {
+      "id": "geothermal-energy",
+      "label": "지열에너지",
+      "candidateEtfs": [],
+      "status": "PENDING_MAPPING",
+      "reason": "NO_DEDICATED_US_ETF_VERIFIED"
+    },
+    {
+      "id": "energy-storage",
+      "label": "에너지 저장장치",
+      "candidateEtfs": [],
+      "status": "PENDING_MAPPING",
+      "reason": "NO_DEDICATED_US_ETF_VERIFIED"
+    }
+  ],
+  "excludedEtfs": [
+    {
+      "ticker": "FIVG",
+      "reason": "FORMER_TICKER_IDENTITY_CHANGED_NO_STITCHING",
+      "sourceUrl": "https://www.defianceetfs.com/wp-content/uploads/funddocs/sixg/SIXG-AnnualReport.pdf"
+    }
+  ],
+  "bulkAumSha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+  "bulkAumSource": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip"
+}
