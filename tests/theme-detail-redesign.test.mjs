@@ -37,8 +37,8 @@ function render(payload,error=null,filter={},configured=null){
  return renderToStaticMarkup(React.createElement(testModule.exports.default));
 }
 test('theme screen uses sector comparison structure and dynamic top-one selection',()=>{
- assert.equal(names.length,37);
- assert.equal(new Set(names).size,37);
+ assert.equal(names.length,46);
+ assert.equal(new Set(names).size,46);
  for(const name of ['수자원','구리 채굴','농업·푸드체인','리튬·배터리','풍력','미국 인프라','전자상거래'])assert.ok(names.includes(name));
  const html=render(feed);
  const rows=[...html.matchAll(/class="zg-sfg-rank-row"[^>]*aria-label="([^"]+)"/g)].map(m=>m[1]);
