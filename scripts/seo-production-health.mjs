@@ -311,7 +311,7 @@ async function main(){
 }
 
 if(import.meta.url===new URL(process.argv[1], 'file:').href){
-  (process.argv.includes('--guide-audit')?runGuideAudit().then(report=>{if(report.results.some(r=>r.error||r.seo?.errors.length||r.crawlErrors?.length||r.legacyLinks?.length)||report.documents.some(d=>d.error||d.status!==200||!d.equal))process.exitCode=1;}):main()).catch(error=>{
+  (process.argv.includes('--guide-audit')?runGuideAudit().then(report=>{if(report.agentDifferences.length||report.results.some(r=>r.error||r.seo?.errors.length||r.crawlErrors?.length||r.legacyLinks?.length)||report.documents.some(d=>d.error||d.status!==200||!d.equal))process.exitCode=1;}):main()).catch(error=>{
     console.error(error?.stack??String(error));
     process.exitCode=1;
   });
@@ -328,9 +328,9 @@ export async function runGuideAudit({directory='seo-audit-results',fetcher=fetch
  async function save(name,bytes){await writeFile(join(directory,name),bytes);files.push({name,sha256:hash(bytes)});}
  for(const [i,test] of guideCases().entries()){
   try{
-   const {html,userAgent,...result}=await traceGuide(test,fetcher);
+   const {html,htmlBytes,userAgent,...result}=await traceGuide(test,fetcher);
    if(typeof html==='string'){
-    await save('guide-'+i+'.html',html);
+    await save('guide-'+i+'.html',htmlBytes);
     result.htmlFile='guide-'+i+'.html';
     result.seo=inspectHtml(html,test.expected);
     result.links=tags(html,'a').map(t=>attrs(t).href).filter(Boolean);
@@ -350,8 +350,22 @@ export async function runGuideAudit({directory='seo-audit-results',fetcher=fetch
    documents.push({name,status:response.status,sha256:hash(bytes),sourceSha256:hash(local),equal:bytes.equals(local)});
   }catch(e){documents.push({name,error:String(e)});}
  }
- const report={observedAt:new Date().toISOString(),sourceSha:process.env.GITHUB_SHA??null,results,documents,files};
+ const agentDifferences=compareGuideAgents(results);
+ const report={agentDifferences,observedAt:new Date().toISOString(),sourceSha:process.env.GITHUB_SHA??null,results,documents,files};
  await save('report.json',JSON.stringify(report,null,2));
  await writeFile(join(directory,'SHA256SUMS'),files.map(f=>f.sha256+'  '+f.name).join('\n')+'\n');
  return report;
+}
+
+export function compareGuideAgents(results){
+ const differences=[];
+ for(const browser of results.filter(r=>r.agent==='browser')){
+  const bot=results.find(r=>r.url===browser.url&&r.agent==='googlebot');
+  if(!bot){differences.push({url:browser.url,fields:['missing_googlebot']});continue;}
+  const fields=[];
+  const signature=r=>(r.hops??[]).map(h=>({url:h.url,status:h.status,location:h.location,contentType:h.headers?.['content-type'],robots:h.headers?.['x-robots-tag']}));
+  for(const [key,a,b] of [['redirects',signature(browser),signature(bot)],['error',browser.error,bot.error],['seo',browser.seo,bot.seo],['crawlErrors',browser.crawlErrors,bot.crawlErrors],['legacyLinks',browser.legacyLinks,bot.legacyLinks]])if(JSON.stringify(a)!==JSON.stringify(b))fields.push(key);
+  if(fields.length)differences.push({url:browser.url,fields});
+ }
+ return differences;
 }
