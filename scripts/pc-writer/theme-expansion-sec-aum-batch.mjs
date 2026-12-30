@@ -53,11 +53,15 @@ export async function downloadNport({base,output,quarter}){
  const url='https://www.sec.gov/files/dera/data/form-n-port-data-sets/'+quarter+'_nport.zip';
  const response=await quota.fetch(url,{headers:{'user-agent':'ZGMINI/1.0 (+https://zgmini.kr)'},redirect:'error',signal:AbortSignal.timeout(1800000)});
  if(!response.ok||!response.body)throw Error('SEC_HTTP_'+response.status);
- let bytes=0;const limit=new Transform({transform(chunk,enc,cb){bytes+=chunk.length;cb(bytes>800000000?Error('SIZE_LIMIT'):null,chunk)}});
- const tmp=output+'.partial';const handle=await fs.promises.open(tmp,'wx');
- try{await pipeline(Readable.fromWeb(response.body),limit,handle.createWriteStream());readZipIndex(tmp);fs.linkSync(tmp,output);return {url,bytes};}
- finally{await handle.close();fs.unlinkSync(tmp);}
+ return {url,...await storeDownload(response.body,output,readZipIndex)};
 }
+export async function storeDownload(body,output,validate,maxBytes=800000000){
+ let bytes=0;const limit=new Transform({transform(chunk,enc,cb){bytes+=chunk.length;cb(bytes>maxBytes?Error('SIZE_LIMIT'):null,chunk)}});
+ const tmp=output+'.partial';const handle=await fs.promises.open(tmp,'wx');
+ try{await pipeline(Readable.fromWeb(body),limit,handle.createWriteStream());validate(tmp);fs.linkSync(tmp,output);return {bytes};}
+ finally{try{await handle.close();}finally{fs.unlinkSync(tmp);}}
+}
+
 export function extractFromZip(targets,mapping,zip){
  const index=readZipIndex(zip);
  return extractAum(targets,mapping,parseTsv(readZipEntryText(index,'FUND_REPORTED_INFO.tsv',{maxBytes:140000000})),parseTsv(readZipEntryText(index,'SUBMISSION.tsv',{maxBytes:30000000})));
