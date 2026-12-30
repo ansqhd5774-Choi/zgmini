@@ -311,8 +311,47 @@ async function main(){
 }
 
 if(import.meta.url===new URL(process.argv[1], 'file:').href){
-  main().catch(error=>{
+  (process.argv.includes('--guide-audit')?runGuideAudit().then(report=>{if(report.results.some(r=>r.error||r.seo?.errors.length||r.crawlErrors?.length||r.legacyLinks?.length)||report.documents.some(d=>d.error||d.status!==200||!d.equal))process.exitCode=1;}):main()).catch(error=>{
     console.error(error?.stack??String(error));
     process.exitCode=1;
   });
+}
+
+export async function runGuideAudit({directory='seo-audit-results',fetcher=fetch}={}){
+ const {mkdir,writeFile,readFile}=await import('node:fs/promises');
+ const {createHash}=await import('node:crypto');
+ const {join}=await import('node:path');
+ const {guideCases,traceGuide}=await import('./seo-canonical-edge-health.mjs');
+ await mkdir(directory,{recursive:true});
+ const files=[],results=[];
+ const hash=b=>createHash('sha256').update(b).digest('hex');
+ async function save(name,bytes){await writeFile(join(directory,name),bytes);files.push({name,sha256:hash(bytes)});}
+ for(const [i,test] of guideCases().entries()){
+  try{
+   const {html,userAgent,...result}=await traceGuide(test,fetcher);
+   if(typeof html==='string'){
+    await save('guide-'+i+'.html',html);
+    result.htmlFile='guide-'+i+'.html';
+    result.seo=inspectHtml(html,test.expected);
+    result.links=tags(html,'a').map(t=>attrs(t).href).filter(Boolean);
+    result.legacyLinks=result.links.filter(h=>{try{return new URL(h,test.expected).pathname.replace(/\/$/,'')==='/guide/fear-greed'}catch{return false}});
+    result.crawlErrors=inspectCrawlResponse({status:result.hops.at(-1).status,contentType:result.hops.at(-1).headers['content-type'],xRobotsTag:result.hops.at(-1).headers['x-robots-tag'],finalUrl:result.hops.at(-1).url},test.expected,{requireOriginalUrl:true});
+   }
+   results.push(result);
+  }catch(e){results.push({url:test.url,agent:test.agent,expected:test.expected,error:String(e)});}
+ }
+ const documents=[];
+ for(const name of ['sitemap.xml','robots.txt']){
+  try{
+   const response=await fetcher(SITE_ORIGIN+'/'+name,{redirect:'manual',signal:AbortSignal.timeout(20000)});
+   const bytes=Buffer.from(await response.arrayBuffer());
+   const local=await readFile('public/'+name);
+   await save(name,bytes);await save('source-'+name,local);
+   documents.push({name,status:response.status,sha256:hash(bytes),sourceSha256:hash(local),equal:bytes.equals(local)});
+  }catch(e){documents.push({name,error:String(e)});}
+ }
+ const report={observedAt:new Date().toISOString(),sourceSha:process.env.GITHUB_SHA??null,results,documents,files};
+ await save('report.json',JSON.stringify(report,null,2));
+ await writeFile(join(directory,'SHA256SUMS'),files.map(f=>f.sha256+'  '+f.name).join('\n')+'\n');
+ return report;
 }
