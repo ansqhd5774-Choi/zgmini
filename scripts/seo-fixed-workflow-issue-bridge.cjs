@@ -27,6 +27,9 @@ async function admit({github,context}){
  const marker='<!-- fixed-seo-audit-claim:'+request.requestId+':';
  if(comments.some(c=>['Bot','User'].includes(c.user?.type)&&c.user?.login==='github-actions[bot]'&&c.body?.startsWith(marker)))
   return {accepted:false,code:'EXISTING_CLAIM_NO_REEXECUTION'};
+ // Atomic repository-wide claim; never delete or reuse this ref.
+ const ref='refs/tags/seo-audit-claim/'+request.requestId;
+ await github.rest.git.createRef({...context.repo,ref,sha:context.sha});
  await github.rest.issues.createComment({...endpoint,body:marker+request.bodySha256+' -->\n'+
   'RUNNING: '+WORKFLOW+'; requestId='+request.requestId+'; Run '+context.runId+'.\n'+
   'https://github.com/'+REPOSITORY+'/actions/runs/'+context.runId+'\nThis claim is not execution success. Do not create a duplicate request while the outcome is unknown.'});
