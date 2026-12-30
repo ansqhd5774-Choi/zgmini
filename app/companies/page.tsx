@@ -16,7 +16,7 @@ export const dynamic='force-dynamic';
 export default async function CompaniesPage(){
  const db=(env as unknown as {DB_CORE?:D1Database;DB?:D1Database})?.DB_CORE??env?.DB;
  const companies=await loadCompanies(db);
- return <><SiteHeader/><main className="zg-company-page"><section className="zg-company-frame">
+ return <><SiteHeader/><main className="zg-company-page"><section className="zg-container zg-company-frame">
   <CompanyListView entries={companies}/>
  </section></main></>;
 }
