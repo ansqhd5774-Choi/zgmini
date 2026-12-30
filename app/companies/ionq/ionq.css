@@ -1,8 +1,5 @@
 /* ZGMINI official dark-navy minimalist styles scoped to IONQ company detail */
 .zg-company-page:has(.zg-ionq-detail) {
-  background-color: #071b2b;
-  background-image: radial-gradient(880px 300px at 85% -40px, rgba(109, 174, 209, 0.11), transparent 70%);
-  background-repeat: no-repeat;
   color: #f8fafc;
   padding: 20px 16px 40px;
 }
@@ -15,7 +12,7 @@
   border: 0;
   border-radius: 0;
   color: #f8fafc;
-  --zg-bg: #071b2b;
+  --zg-bg: var(--zg-page, #03121d);
   --zg-surface: #0a2033;
   --zg-surface-hover: #0e2940;
   --zg-hairline: rgba(109, 174, 209, 0.14);
