@@ -42,3 +42,31 @@ if(import.meta.url===new URL(process.argv[1],'file:').href){
     process.exitCode=1;
   });
 }
+
+
+export const guidePaths=Object.freeze(['/guides/fear-greed-buying/','/guides/cpi-pce-release/','/guides/fomc/','/guide/fear-greed/']);
+export const guideAgents=Object.freeze({
+ browser:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+ googlebot:'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+});
+export function guideCases(){
+ return guidePaths.flatMap(path=>['http','https'].flatMap(scheme=>[path,path.slice(0,-1)].flatMap(p=>Object.entries(guideAgents).map(([agent,userAgent])=>({url:scheme+'://zgmini.kr'+p,agent,userAgent,expected:'https://zgmini.kr'+(path===guidePaths[3]?guidePaths[0]:path)})))));
+}
+export async function traceGuide(test,fetcher=fetch){
+ const hops=[],seen=new Set();let url=test.url;
+ for(let i=0;i<8;i++){
+  if(seen.has(url))return {...test,hops,error:'redirect_loop'};
+  seen.add(url);
+  const parsed=new URL(url);
+  if(parsed.hostname!=='zgmini.kr'||!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password||parsed.port)return {...test,hops,error:'unexpected_destination'};
+  const response=await fetcher(url,{redirect:'manual',signal:AbortSignal.timeout(20000),headers:{'user-agent':test.userAgent,'cache-control':'no-cache'}});
+  const location=response.headers.get('location');
+  const headers=Object.fromEntries(['content-type','x-robots-tag','cf-cache-status','x-zgmini-render-mode'].map(k=>[k,response.headers.get(k)]));
+  hops.push({url,status:response.status,location,headers});
+  if(response.status===200){const html=await response.text();return {...test,hops,html,error:url!==test.expected?'final_url_mismatch':!headers['content-type']?.includes('text/html')?'content_type':null};}
+  await response.body?.cancel();
+  if(![301,308].includes(response.status)||!location)return {...test,hops,error:'invalid_redirect'};
+  url=new URL(location,url).href;
+ }
+ return {...test,hops,error:'hop_limit'};
+}
