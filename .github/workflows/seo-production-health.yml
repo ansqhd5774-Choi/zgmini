@@ -1,6 +1,7 @@
 name: Production SEO Health
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
 
@@ -22,8 +23,25 @@ jobs:
         with:
           node-version: '24'
       - name: Verify production SEO after Cloudflare deployment
+        if: github.event_name == 'push'
         env:
           SEO_HEALTH_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/seo-production-health.mjs
       - name: Verify canonical edge redirects
+        if: github.event_name == 'push'
         run: node scripts/seo-canonical-edge-health.mjs
+
+      - name: Read-only guide audit
+        if: github.event_name == 'workflow_dispatch'
+        run: node scripts/seo-production-health.mjs --guide-audit
+      - name: Verify evidence hashes
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: cd seo-audit-results && sha256sum -c SHA256SUMS
+      - name: Preserve public SEO evidence
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-guide-audit
+          path: seo-audit-results/
+          if-no-files-found: error
+          retention-days: 7
