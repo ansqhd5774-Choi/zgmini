@@ -37,6 +37,8 @@ try {
     if(quote.nodes[0].height<qFrame.height+8)throw Error('Single-quote iframe taller than padded parent: clipped');
     if(cFrame.width<chart.nodes[0].width-2)throw Error('Advanced chart iframe narrower than chart parent');
     if(cFrame.height<180)throw Error('Advanced chart iframe too short');
+    const chartContent=frameContents.find(f=>f.url.includes('/advanced-chart/'));
+    if(!chartContent||chartContent.readyState!=='complete'||chartContent.canvasCount<1)throw Error('TradingView chart content was not painted');
     const failedEmbeds=failures.filter(f=>['/embed-widget/','/ws/','/w/'].some(p=>f.url.includes('tradingview-widget.com'+p)));
     if(failedEmbeds.length)throw Error('Required TradingView widget resource failed: '+JSON.stringify(failedEmbeds.slice(0,3)));
     if(frameResponses.filter(r=>r.url.includes('/embed-widget/')&&r.status===200).length<2)throw Error('Embed document HTTP 200 missing');
