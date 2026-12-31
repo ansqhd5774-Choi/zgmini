@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {runSubmissionSourceEvidence} from '../scripts/research/2784-submissions-source-evidence.mjs';
+import {runSubmissionSourceEvidence,runRetainedSubmissionSourceEvidence} from '../scripts/research/2784-submissions-source-evidence.mjs';
 
 test('466 accession evidence rows preserve bytes, hash, missing and conflicting times',()=>{
  const base=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'submission-evidence-')));
@@ -18,6 +18,9 @@ test('466 accession evidence rows preserve bytes, hash, missing and conflicting 
   const raw=JSON.stringify({cik:1800,filings:{recent:{accessionNumber,acceptanceDateTime}}});
   const file=path.join(root,'CIK'+cik+'.json');fs.writeFileSync(file,raw);
   const result=runSubmissionSourceEvidence(base,{requests});
+  assert.deepEqual(runRetainedSubmissionSourceEvidence(base,{requests,targetSic:'7373',operationalWrites:0,publicationAllowed:false}),result);
+  assert.throws(()=>runRetainedSubmissionSourceEvidence(base,{requests,targetSic:'7373',operationalWrites:1,publicationAllowed:false}),/INVALID_RETAINED_RESULT/);
+  assert.throws(()=>runRetainedSubmissionSourceEvidence(base,{requests,targetSic:'0000',operationalWrites:0,publicationAllowed:false}),/INVALID_RETAINED_RESULT/);
   assert.equal(result.rows.length,466);assert.equal(result.sourceCount,1);assert.equal(result.matched,464);
   assert.equal(result.rows[0].sha256,createHash('sha256').update(raw).digest('hex'));
   assert.equal(result.rows[0].bytes,Buffer.byteLength(raw));
