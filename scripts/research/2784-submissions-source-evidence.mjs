@@ -33,3 +33,9 @@ export function runSubmissionSourceEvidence(base,options){
  }
  return {rows,sourceCount:cache.size,matched:rows.filter(r=>r.manifestMatch).length,operationalWrites:0,publicationAllowed:false,replayEligible:false};
 }
+
+// The controller authenticates the retained wrapper and passes only its value.
+export function runRetainedSubmissionSourceEvidence(base,retained){
+ if(!retained||retained.operationalWrites!==0||retained.publicationAllowed!==false||retained.targetSic!=='7373')throw Error('INVALID_RETAINED_RESULT');
+ return runSubmissionSourceEvidence(base,{requests:retained.requests});
+}
