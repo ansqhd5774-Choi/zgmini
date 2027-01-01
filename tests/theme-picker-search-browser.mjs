@@ -36,11 +36,13 @@ try{
    assert.equal(await options.last().getAttribute('aria-pressed'),pressed);
    const heights=await panel.locator('.zg-theme-picker-toolbar').evaluate(el=>Array.from(el.children).map(n=>n.getBoundingClientRect().height));
    assert.deepEqual(heights,Array(4).fill(width<=600?36:30));
+   await panel.getByRole('textbox',{name:'테마 검색'}).fill('반');
    const touch=width<=600?await panel.locator('.zg-theme-picker-toolbar').evaluate(el=>{
-    const targets=[...el.querySelectorAll('.zg-theme-picker-sort button'),el.querySelector(':scope > button'),el.querySelector('input')];
+    const targets=[...el.querySelectorAll('.zg-theme-picker-sort button'),el.querySelector(':scope > button'),el.querySelector('input'),el.querySelector('.zg-theme-picker-search button')];
     return targets.map(node=>{const r=node.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;const hits=Array.from({length:44},(_,i)=>{const hit=document.elementFromPoint(x,y-21.5+i);return hit===node||node.contains(hit)});return {label:node.getAttribute('aria-label')||node.textContent,height:r.height,hitPixels:hits.filter(Boolean).length};});
    }):[];
    if(width<=600)for(const target of touch)assert.equal(target.hitPixels,44,JSON.stringify(target));
+   await panel.getByRole('button',{name:'검색어 지우기'}).click();
    const metrics=await grid.evaluate(el=>({columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,overflow:el.scrollWidth>el.clientWidth+1}));
    assert.equal(metrics.columns,width<=600?3:4);assert.equal(metrics.overflow,false);
    const toolbar=panel.locator('.zg-theme-picker-toolbar');
