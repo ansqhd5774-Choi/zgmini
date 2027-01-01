@@ -98,6 +98,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  const [atEnd,setAtEnd]=useState(false);
  const [pickerOpen,setPickerOpen]=useState(false);
  const [themeQuery,setThemeQuery]=useState('');
+ const [themeSort,setThemeSort]=useState<'asc'|'desc'>('desc');
  const selectedThemeCount=series.filter(item=>!hidden.has(item.id)).length;
  const toggleThemePicker=()=>setPickerOpen(open=>!open);
  const clearThemeSelection=()=>{dashboardThemeDefaultApplied.current=true;setHidden(new Set(series.map(item=>item.id)));};
@@ -211,6 +212,7 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   return {item,index,score:typeof value==='number'&&Number.isFinite(value)?Math.round(value):-1};
  }).sort((a,b)=>b.score-a.score||a.index-b.index):[];
  const rankedThemeSeries=rankedThemeEntries.map(({item})=>item);
+ const pickerThemeSeries=themeSort==='desc'?rankedThemeSeries:[...rankedThemeEntries].sort((a,b)=>Number(a.score===-1)-Number(b.score===-1)||a.score-b.score||a.index-b.index).map(({item})=>item);
  const themeLegendSeries=showDashboardThemeScores?dashboardThemeLegend(rankedThemeSeries,hidden):shownSeries;
  // Select the highest eight once, without overriding later manual toggles.
  useEffect(()=>{
@@ -299,10 +301,10 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   {themePicker?<>
    <div className="zg-theme-picker-clip">
    <div id="zg-theme-picker-options" className={`zg-theme-picker-panel${pickerOpen?' is-open':''}`} role="region" aria-label="테마 선택" aria-hidden={!pickerOpen} inert={!pickerOpen} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setPickerOpen(false);}}}>
-    {showDashboardThemeScores&&<div className="zg-theme-picker-toolbar"><span className="zg-theme-picker-count">{selectedThemeCount?<>선택 <b>{selectedThemeCount}</b> / {series.length}</>:<>전체 {series.length}</>}</span><div className="zg-theme-picker-search"><Search size={12} aria-hidden="true"/><input aria-label="테마 검색" placeholder="테마 검색" value={themeQuery} onChange={event=>setThemeQuery(event.target.value)}/>{themeQuery&&<button type="button" aria-label="검색어 지우기" onClick={()=>setThemeQuery('')}><X size={12}/></button>}</div><button type="button" onClick={clearThemeSelection} disabled={!selectedThemeCount}>전체 해제{selectedThemeCount?` (${selectedThemeCount})`:''}</button></div>}
+    {showDashboardThemeScores&&<div className="zg-theme-picker-toolbar"><span className="zg-theme-picker-count" aria-label={`선택 ${selectedThemeCount} / ${series.length}`}><Layers3 size={12} aria-hidden="true"/><b>{selectedThemeCount}</b> / {series.length}<span className="zg-theme-picker-progress" aria-hidden="true"><span style={{width:`${series.length?selectedThemeCount/series.length*100:0}%`}}/></span></span><div className="zg-theme-picker-search"><Search size={12} aria-hidden="true"/><input aria-label="테마 검색" placeholder="테마 검색" value={themeQuery} onChange={event=>setThemeQuery(event.target.value)}/>{themeQuery&&<button type="button" aria-label="검색어 지우기" onClick={()=>setThemeQuery('')}><X size={12}/></button>}</div><div className="zg-theme-picker-sort" role="group" aria-label="점수 정렬"><button type="button" aria-pressed={themeSort==='asc'} onClick={()=>setThemeSort('asc')}>↑ 낮은순</button><button type="button" aria-pressed={themeSort==='desc'} onClick={()=>setThemeSort('desc')}>↓ 높은순</button></div><button type="button" onClick={clearThemeSelection} disabled={!selectedThemeCount}>전체 해제{selectedThemeCount?` (${selectedThemeCount})`:''}</button></div>}
     <div className="zg-theme-picker-options">
- {showDashboardThemeScores&&filterThemes(rankedThemeSeries,themeQuery).length===0&&<div className="zg-theme-picker-empty" role="status">검색 결과 없음</div>}
-     {(showDashboardThemeScores?filterThemes(rankedThemeSeries,themeQuery):series).map((item:SentimentSeries)=><button key={item.id} type="button" aria-pressed={!hidden.has(item.id)} onClick={()=>toggleThemePickerItem(item.id)} title={item.name}><span aria-hidden="true" style={{background:item.color}}/><span className="zg-theme-picker-name">{item.name}</span>{showDashboardThemeScores&&<SectorLegendScore sector={item} latestRow={rows.findLast(row=>typeof row[item.id]==='number'&&Number.isFinite(row[item.id]))} visibleRows={visibleRows} inspectionStore={inspectionStore}/>}</button>)}
+ {showDashboardThemeScores&&filterThemes(pickerThemeSeries,themeQuery).length===0&&<div className="zg-theme-picker-empty" role="status">검색 결과 없음</div>}
+     {(showDashboardThemeScores?filterThemes(pickerThemeSeries,themeQuery):series).map((item:SentimentSeries)=><button key={item.id} type="button" aria-pressed={!hidden.has(item.id)} onClick={()=>toggleThemePickerItem(item.id)} title={item.name}><span aria-hidden="true" style={{background:item.color}}/><span className="zg-theme-picker-name">{item.name}</span>{showDashboardThemeScores&&<SectorLegendScore sector={item} latestRow={rows.findLast(row=>typeof row[item.id]==='number'&&Number.isFinite(row[item.id]))} visibleRows={visibleRows} inspectionStore={inspectionStore}/>}</button>)}
     </div>
    </div>
    </div>
