@@ -18,6 +18,7 @@ try{
    await page.route('https://**',r=>r.abort());
    await page.route('**/api/**',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(new URL(r.request().url()).pathname==='/api/theme-fear-greed'?feed:{status:'UNAVAILABLE',user:null})}));
    await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+   await page.locator('#strength').scrollIntoViewIfNeeded({timeout:30000});
    const card=page.locator('.zg-theme-score-card').first();
    await card.getByRole('button',{name:'테마 목록 펼치기'}).click({timeout:30000});
    const panel=card.locator('.zg-theme-picker-panel');
@@ -37,7 +38,7 @@ try{
    await search.fill('zzzzzz');assert.equal(await options.count(),0);assert.equal(await panel.getByRole('status').innerText(),'검색 결과 없음');
    await panel.getByRole('button',{name:'검색어 지우기'}).click();
    assert.equal(await options.count(),names.length);assert.equal(await options.filter({hasText:'반도체'}).getAttribute('aria-pressed'),'true');
-   await panel.getByRole('button',{name:/전체 해제/}).click();assert.equal(await options.locator('[aria-pressed=true]').count(),0);
+   await panel.getByRole('button',{name:/전체 해제/}).click();assert.equal(await grid.locator('button[aria-pressed=true]').count(),0);
    assert.equal(await grid.locator('button[aria-pressed=true]').count(),0);
    assert.equal(await panel.locator('.zg-theme-picker-count').innerText(),'전체 '+names.length);
    assert.deepEqual(errors,[]);
