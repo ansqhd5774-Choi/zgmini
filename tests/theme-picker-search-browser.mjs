@@ -25,6 +25,7 @@ try{
    const grid=panel.locator('.zg-theme-picker-options');
    const options=grid.locator('button');
    await options.first().waitFor({state:'visible'});
+   await panel.evaluate(async node=>{await Promise.all(node.getAnimations().map(animation=>animation.finished));});
    assert.equal(await options.count(),names.length);
    const metrics=await grid.evaluate(el=>({columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,overflow:el.scrollWidth>el.clientWidth+1}));
    assert.equal(metrics.columns,width<=600?3:4);assert.equal(metrics.overflow,false);
