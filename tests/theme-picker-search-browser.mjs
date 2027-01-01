@@ -27,6 +27,15 @@ try{
    await options.first().waitFor({state:'visible'});
    await panel.evaluate(async node=>{await Promise.all(node.getAnimations().map(animation=>animation.finished));});
    assert.equal(await options.count(),names.length);
+   await panel.getByRole('button',{name:'↑ 낮은순'}).click();
+   assert.match(await options.first().innerText(),/우주·위성/);
+   await options.first().click();
+   const pressed=await options.first().getAttribute('aria-pressed');
+   await panel.getByRole('button',{name:'↓ 높은순'}).click();
+   assert.match(await options.first().innerText(),/반도체/);
+   assert.equal(await options.last().getAttribute('aria-pressed'),pressed);
+   const heights=await panel.locator('.zg-theme-picker-toolbar').evaluate(el=>Array.from(el.children).map(n=>n.getBoundingClientRect().height));
+   assert.deepEqual(heights,Array(4).fill(width<=600?36:30));
    const metrics=await grid.evaluate(el=>({columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,overflow:el.scrollWidth>el.clientWidth+1}));
    assert.equal(metrics.columns,width<=600?3:4);assert.equal(metrics.overflow,false);
    const toolbar=panel.locator('.zg-theme-picker-toolbar');
@@ -45,7 +54,7 @@ try{
    assert.equal(await options.count(),names.length);assert.equal(await options.filter({hasText:'반도체'}).getAttribute('aria-pressed'),'true');
    await panel.getByRole('button',{name:/전체 해제/}).click();assert.equal(await grid.locator('button[aria-pressed=true]').count(),0);
    assert.equal(await grid.locator('button[aria-pressed=true]').count(),0);
-   assert.equal(await panel.locator('.zg-theme-picker-count').innerText(),'전체 '+names.length);
+   assert.equal(await panel.locator('.zg-theme-picker-count').innerText(),'0 / '+names.length);
    assert.deepEqual(errors,[]);
    await page.screenshot({path:dir+'/'+width+'.png'});
    results.push({width,...metrics,status:'PASS'});
