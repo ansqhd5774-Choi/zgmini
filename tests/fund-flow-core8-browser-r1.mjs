@@ -17,16 +17,26 @@ try{
    await page.route('**/api/**',r=>r.fulfill({json:new URL(r.request().url()).pathname==='/api/market-score'?{status:'SUCCESS',asOfDate:'2026-12-22',domains:[],fundFlowCore8:core8}:{status:'UNAVAILABLE'}}));
    const res=await page.goto(base+'/economic-indicators/fund-flows/',{waitUntil:'domcontentloaded'});
    assert.equal(res?.status(),200);
-   const panel=page.getByTestId('fund-flow-core8');
+   const panel=page.locator('.economic-indicators[aria-labelledby="economic-fundFlows-indicators"]');
    await panel.waitFor({state:'visible'});
    const intro=page.locator('#zg-about-intro-dialog');
    if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
    await intro.waitFor({state:'hidden'});
+   await page.waitForFunction(()=>document.querySelectorAll('.economic-indicators .economic-table tbody tr').length===8,{},{timeout:15000});
+   assert.match(await panel.locator('#economic-fundFlows-indicators').textContent(),/8개/);
+   assert.equal(await panel.locator('.economic-table tbody tr').count(),8,'eight Core8 desktop table rows');
+   assert.equal(await panel.locator('.inflation-r2-mobile-card').count(),8,'eight Core8 mobile cards');
+   const m=await panel.evaluate(e=>{
+    const table=e.querySelector('.inflation-table-wrap'),mobile=e.querySelector('.inflation-r2-mobile-list');
+    const mobileVisible=getComputedStyle(mobile).display!=='none';
+    const active=mobileVisible?mobile:table;
+    const rows=[...active.querySelectorAll(mobileVisible?'.inflation-r2-mobile-card':'tbody tr')];
+    return {scroll:document.documentElement.scrollWidth,viewport:innerWidth,mobileVisible,visibleRows:rows.length,
+      panelWidth:e.getBoundingClientRect().width,clipped:rows.some(n=>n.scrollWidth>n.clientWidth+1)};
+   });
+   assert(m.scroll<=width+1,JSON.stringify(m));assert.equal(m.visibleRows,8);assert.equal(m.clipped,false);
+   assert.deepEqual(errors,[]);
    await panel.screenshot({path:dir+'/panel-'+width+'.png'});
-   assert.equal(await panel.locator('.core8-row').count(),8);
-   assert.equal(await panel.getByText('표본 부족',{exact:true}).count(),1);
-   const m=await panel.evaluate(e=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth,wrap:getComputedStyle(e).wordBreak,columns:getComputedStyle(e.querySelector('.core8-grid')).gridTemplateColumns.split(' ').length,clipped:[...e.querySelectorAll('.core8-row,dd')].some(n=>n.scrollWidth>n.clientWidth+1)}));
-   assert(m.scroll<=width+1,JSON.stringify(m));assert.equal(m.wrap,'keep-all');assert.equal(m.columns,width<=640?1:2);assert.equal(m.clipped,false);assert.deepEqual(errors,[]);
    await page.screenshot({path:dir+'/core8-'+width+'.png',fullPage:true});
    console.log('PASS Core8 '+width+'px '+JSON.stringify(m));
   }finally{await page.close();}

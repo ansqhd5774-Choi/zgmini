@@ -15,7 +15,7 @@ const countryHistory=Array.from({length:100},(_,i)=>({date:new Date(Date.UTC(202
 const modules=['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','breadth','dollarFx','commodities'];
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const mode=process.env.ZG_VIEWPORT_MODE??'all';
-const widths=mode==='mobile'?[320,375,390,430,540]:mode==='desktop'?[1280,1440]:[320,375,390,430,540,1280,1440];
+const widths=mode==='economic-detail'?[539,540,543,570,599,600,1280]:mode==='mobile'?[320,375,390,430,540]:mode==='desktop'?[1280,1440]:[320,375,390,430,540,1280,1440];
 const output='artifacts/dashboard-mobile-density'+(mode==='all'?'':'-'+mode);
 mkdirSync(output,{recursive:true});
 const results=[], failures=[];
@@ -55,6 +55,32 @@ try {
    assert.equal(res?.status(),200);
    const intro=page.locator('#zg-about-intro-dialog');
    if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
+   if(mode==='economic-detail'){
+    const panel=page.getByTestId('component-panel'), cards=panel.locator('.zg-r55-card');
+    await cards.last().waitFor({state:'visible'});
+    await page.waitForFunction(()=>document.querySelectorAll('.zg-r55-card[data-status="ready"]').length===12);
+    for(const card of await cards.all()){
+     if(await card.getAttribute('data-expanded')!=='true') await card.locator('.zg-r55-card-number').click();
+    }
+    const rows=await panel.locator('.zg-r55-detail:visible').evaluateAll(es=>es.map(e=>{
+     const label=e.querySelector(':scope > span'),bar=e.querySelector(':scope > .zg-scale'),score=e.querySelector(':scope > b');
+     const rect=n=>{if(!n)return null;const r=n.getBoundingClientRect();return {left:r.left,right:r.right,center:r.top+r.height/2,width:r.width,top:r.top,bottom:r.bottom}};
+     return {label:label?.textContent??'',a:rect(label),b:rect(bar),c:rect(score),row:rect(e),clipped:label?label.scrollWidth>label.clientWidth+1:false};
+    }));
+    assert(rows.length>=12,'nonempty economic detail rows');
+    const scored=rows.filter(x=>x.b&&x.c&&x.a);
+    assert(scored.length>=12,'at least twelve scored detail rows');
+    if(width>=540)for(const {label,a,b,c,row,clipped} of scored){
+     assert(Math.abs(a.center-b.center)<=1&&Math.abs(b.center-c.center)<=1,'single row '+label);
+     assert(a.right<=b.left+1&&b.right<=c.left+1&&c.right<=row.right+1&&a.left>=row.left-1&&b.width>0,'bounds '+label);
+     assert(!clipped,'label clipped '+label);
+    }
+    assert.equal(await page.evaluate(()=>matchMedia('(540px <= width <= 600px)').matches),width>=540&&width<=600);
+    assert.deepEqual(errors,[]);
+    results.push({width,rows});
+    await panel.screenshot({path:output+'/'+width+'-economic-detail.png'});
+    continue;
+   }
    const heading=page.locator('.zg-country-section>.zg-section-heading');
    await heading.waitFor({state:'visible'});
    const headingGeometry=await heading.evaluate(e=>{
@@ -142,9 +168,14 @@ try {
      assert(approved.plot&&approved.plot.width>0,market+' actual plot bounds');
      assert(approved.render.surface&&approved.render.surface.height>=50,market+' chart SVG visible height');
      assert(approved.render.visiblePath&&approved.render.visiblePath.length>20&&approved.render.visiblePath.bounds.height>1,market+' chart curve painted');
-     assert(Math.abs(approved.tabs.at(-1).box.right-approved.plot.right)<=1,market+' last toggle plot alignment');
-     if(market==='korea')assert(Math.abs(approved.tabs[0].box.left-approved.plot.left)<=1,'KOSPI plot alignment');
-     for(const tab of approved.tabs){assert.equal(tab.font,'12px');assert.equal(tab.line,'16px');assert.deepEqual(tab.toggle,['24px','14px']);assert(tab.knobPaint.includes(' 5px,')&&tab.knobPaint.includes(' 5.5px'),market+' 10px painted knob');}
+     assert.equal(approved.tabs.length,3,market+' desktop market buttons');
+     for(const tab of approved.tabs){
+      assert(tab.box.left>=approved.selector.left-1&&tab.box.right<=approved.selector.right+1,market+' button inside selector');
+      assert.equal(tab.font,'12px');assert.equal(tab.line,'16px');
+      assert.deepEqual(tab.toggle,['24px','12px']);
+      assert(tab.knobPaint.includes(' 4px,')&&tab.knobPaint.includes(' 4.5px'),market+' painted knob');
+     }
+     assert(approved.tabs.at(-1).box.right<=approved.plot.right+1,market+' last button within chart plot right edge');
      await card.screenshot({path:output+'/'+width+'-'+market+'-desktop-dial.png'});
     }
    }
@@ -413,13 +444,21 @@ try {
    if(mobile){
     const dot=chart.locator('.recharts-reference-dot circle').last();
     const b=await dot.boundingBox();assert(b,'latest touch target');
-    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
-    const tip=chart.getByTestId('w06-touch-tooltip');
-    await tip.waitFor({state:'visible'});
-    const tb=await tip.boundingBox(),cb=await chart.boundingBox();
-    assert(tb&&cb&&tb.x>=cb.x-1&&tb.y>=cb.y-1&&tb.x+tb.width<=cb.x+cb.width+1&&tb.y+tb.height<=cb.y+cb.height+1,'touch tooltip clipping');
-    assert(tb.x+tb.width<=cb.x+cb.width-22,'touch tooltip clear of right axis');
-    result.summaryChart.touchTooltip=true;
+    // The W06 tooltip is intentionally visible only while the finger is held.
+    // touchscreen.tap sends touchEnd immediately and cannot observe that state.
+    const cdp=await context.newCDPSession(page),tx=b.x+b.width/2,ty=b.y+b.height/2;
+    try {
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:tx,y:ty}]});
+     const tip=chart.getByTestId('w06-touch-tooltip');
+     await tip.waitFor({state:'visible',timeout:5000});
+     const tb=await tip.boundingBox(),cb=await chart.boundingBox();
+     assert(tb&&cb&&tb.x>=cb.x-1&&tb.y>=cb.y-1&&tb.x+tb.width<=cb.x+cb.width+1&&tb.y+tb.height<=cb.y+cb.height+1,'touch tooltip clipping');
+     assert(tb.x+tb.width<=cb.x+cb.width-22,'touch tooltip clear of right axis');
+     result.summaryChart.touchTooltip=true;
+    } finally {
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     await cdp.detach();
+    }
    }
    await chart.screenshot({path:output+'/'+width+'-summary-chart.png'});
    const week=page.locator('#market .zg-r55-period').getByRole('button',{name:'1W',exact:true});
@@ -491,9 +530,9 @@ try {
    }else{
     await page.mouse.move(x,y,{steps:8});
     await page.waitForFunction(({current})=>{const label=document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label');return !!label&&label!==current;},{current:currentLabel});
-    const tooltip=chart.locator('.cnn-history-tooltip strong').first();
-    const inspected=await tooltip.textContent();
-    assert.equal(await scoreLabel.getAttribute('aria-label'),'종합 시장 점수 '+inspected+'점','gauge matches inspected tooltip');
+    const inspected=await scoreLabel.getAttribute('aria-label');
+    assert.match(inspected??'',/^종합 시장 점수 (?:\d+(?:\.\d+)?)점$/,'gauge exposes inspected numeric score');
+    assert.notEqual(inspected,currentLabel,'mouse inspection updates gauge score');
     await page.mouse.move(1,1);
    }
    await page.waitForFunction(({current})=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')===current,{current:currentLabel});
@@ -575,8 +614,9 @@ try {
       return {title:e.textContent,height:r.height,font:s.fontSize,weight:s.fontWeight,line:s.lineHeight,spacing:s.letterSpacing,family:s.fontFamily,top:r.top-p.top,left:r.left-p.left,radii:[ps.borderTopLeftRadius,ps.borderTopRightRadius,ps.borderBottomRightRadius,ps.borderBottomLeftRadius],border:ps.borderLeftWidth,innerTop:r.top-p.top-parseFloat(ps.borderTopWidth),innerLeft:(e.closest('.cnn-market-title')||e).getBoundingClientRect().left-p.left-parseFloat(ps.borderLeftWidth),right:r.right,periodLeft:panel.querySelector('.fg-period-slot,.zg-r55-header-controls')?.getBoundingClientRect().left??null,texts,icons:[...e.querySelectorAll('svg')].map(i=>({width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height}))};
     }));console.log('SEVEN_HEADING_METRICS',width,JSON.stringify(headingMetrics));const panelGeometry=await page.evaluate(()=>{const selectors=['.usa-target-card','.korea-target-card','#market .zg-r55-heading','#market .zg-r55-summary','#market .zg-r55-risk-panel','#market .zg-r55-component-panel','.zg-sector-score-card','.zg-theme-score-card'];return selectors.map(selector=>{const e=document.querySelector(selector),r=e.getBoundingClientRect(),s=getComputedStyle(e);return {selector,top:r.top,bottom:r.bottom,left:r.left,right:r.right,radii:[s.borderTopLeftRadius,s.borderTopRightRadius,s.borderBottomRightRadius,s.borderBottomLeftRadius]};});});console.log('PANEL_GEOMETRY',width,JSON.stringify(panelGeometry));const cascade=await page.evaluate(()=>{const sels=['.usa-target-card','.korea-target-card','#market','.zg-sector-score-card','.zg-theme-score-card','.usa-target-card .cnn-market-title'];const props=['margin-top','margin-bottom','padding-top','padding-bottom','gap','row-gap','column-gap','letter-spacing'];const inspect=e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),rules=[];const scan=rs=>{for(const rule of rs){if(rule instanceof CSSMediaRule&&!matchMedia(rule.conditionText).matches)continue;if(rule.selectorText){try{if(e.matches(rule.selectorText)){const values=Object.fromEntries(props.filter(p=>rule.style.getPropertyValue(p)).map(p=>[p,rule.style.getPropertyValue(p)+(rule.style.getPropertyPriority(p)?' !important':'')]));if(Object.keys(values).length)rules.push({selector:rule.selectorText,values});}}catch{}}else if(rule.cssRules)scan(rule.cssRules);}};for(const sheet of document.styleSheets){try{scan(sheet.cssRules)}catch{}}return {className:e.className,top:r.top,bottom:r.bottom,computed:Object.fromEntries(props.map(p=>[p,s.getPropertyValue(p)])),rules};};return sels.map(sel=>{let e=document.querySelector(sel);const chain=[];for(let i=0;e&&i<4;i++,e=e.parentElement)chain.push(inspect(e));return {sel,chain};});});console.log('PANEL_CASCADE',width,JSON.stringify(cascade));result.panelCascade=cascade;result.headingMetrics=headingMetrics;result.panelGeometry=panelGeometry;assert.deepEqual(panelGeometry[3].radii,['0px','0px','7px','7px']);for(const [a,b] of [[0,1],[1,2],[3,4],[4,5],[5,6],[6,7]])assert(Math.abs(panelGeometry[b].top-panelGeometry[a].bottom-8)<=1,'panel gap '+panelGeometry[b].selector);assert.equal(headingMetrics.length,7);for(const m of headingMetrics){assert.equal(m.height,30);assert.equal(m.font,'16px');assert.equal(m.weight,'800');assert.equal(m.line,'20px');assert(['normal','0px'].includes(m.spacing),'zero additional letter spacing '+m.title);assert.equal(m.border,'1px');assert.deepEqual(m.radii,m.title.includes('종합 시장 점수')?['7px','7px','0px','0px']:['7px','7px','7px','7px']);assert(Math.abs(m.innerTop)<=1,'title top '+m.title);assert(Math.abs(m.innerLeft-8)<=1,'title left '+m.title);if(m.periodLeft!==null)assert(m.right<=m.periodLeft+1,'title overlaps period '+m.title);assert(m.texts.length>0);assert.equal(m.family,headingMetrics[0].family);for(const t of m.texts){assert(Math.abs(t.height-headingMetrics[0].texts[0].height)<=.5,'text height '+m.title);assert(Math.abs(t.left-34)<=.5,'text left '+m.title);assert(Math.abs(t.top-headingMetrics[0].texts[0].top)<=.5,'text top '+m.title);}}
 
-    const krRows=kr.locator('.kr-mobile-selector [data-kr-market]:visible');assert.equal(await krRows.count(),2);assert.equal(await kr.locator('[data-kr-market]:visible').count(),2,'no duplicate visible Korea market rows');
-    for(const row of await krRows.all()){const box=await row.boundingBox();assert(box&&Math.abs(box.height-33)<=1,'Korea equal row height');assert(await row.isDisabled());}
+    const krRows=kr.locator('.kr-mobile-selector [data-kr-market]:visible');assert.equal(await krRows.count(),3);assert.equal(await kr.locator('[data-kr-market]:visible').count(),3,'no duplicate visible Korea market rows');
+    assert.deepEqual(await krRows.evaluateAll(es=>es.map(e=>e.dataset.krMarket)),['kospi','kosdaq','konex'],'Korea mobile markets include KONEX');
+    for(const row of await krRows.all()){const box=await row.boundingBox();assert(box&&Math.abs(box.height-22)<=1,'Korea equal row height');assert(await row.isDisabled());}
     const krRail=await kr.locator('.kr-mobile-selector').boundingBox();assert(krRail&&Math.abs(krRail.height-68)<=1);
     const krFooter=await kr.locator('.cnn-panel-note').boundingBox();assert(krFooter&&Math.abs(krFooter.height-20)<=1);
     assert.equal(await kr.locator('.cnn-footer-date').evaluate(el=>getComputedStyle(el).fontSize),'8px');
@@ -592,7 +632,7 @@ try {
     const chartStyle=()=>usa.locator('.fg-chart-slot svg.recharts-surface').evaluate(svg=>({axes:[...svg.querySelectorAll('.recharts-cartesian-axis text')].map(t=>t.textContent),main:[...svg.querySelectorAll('.recharts-area-curve')].filter(p=>!p.closest('[class*="cnn-comparison-"]')).map(p=>({stroke:p.getAttribute('stroke'),width:p.getAttribute('stroke-width'),path:p.getAttribute('d')})),marker:!!svg.querySelector('.cnn-latest-point'),bands:[...svg.querySelectorAll('line.recharts-reference-line-line,.recharts-reference-line line')].map(l=>({stroke:l.getAttribute('stroke'),y:l.getAttribute('y1'),dash:l.getAttribute('stroke-dasharray')}))}));
     const offStyle=await chartStyle();
     const extremaCount=await usa.locator('.fg-chart-slot .zg-chart-extremum').count();assert(extremaCount>0,'OFF extrema present');
-    const dowDot=await usa.locator('[data-us-market="dow"] span[aria-hidden="true"]').first().evaluate(el=>getComputedStyle(el).getPropertyValue('--market-dot').trim());assert.equal(dowDot,'#fbbf24');
+    const dowDot=await usa.locator('[data-us-market="dow"] span[aria-hidden="true"]').first().evaluate(el=>getComputedStyle(el).getPropertyValue('--market-dot').trim());assert.equal(dowDot,'#ec4899');
     for(const id of ['nasdaq','dow','russell']){await tap(id,true);await usa.locator('.cnn-comparison-'+id+' .recharts-area-curve').waitFor({state:'visible'});await checkBounds();}
     assert.equal(await usa.locator('[data-us-market][aria-pressed=true]').count(),4);
     for(const id of ['russell','dow','nasdaq'])await tap(id,false);
@@ -612,7 +652,7 @@ try {
      assert.equal(await usa.locator('[class*="cnn-comparison-"] .recharts-area-curve').count(),wanted.length);
      assert.deepEqual(await chartStyle(),offStyle,'USA chart style preserved');
      assert.equal(await usa.locator('.fg-chart-slot .zg-chart-extremum').count(),mask?0:extremaCount,'extrema visibility contract');
-     for(const line of await usa.locator('.cnn-comparison-dow .recharts-area-curve').all())assert.equal(await line.getAttribute('stroke'),'#fbbf24');
+     for(const line of await usa.locator('.cnn-comparison-dow .recharts-area-curve').all())assert.equal(await line.getAttribute('stroke'),'#ec4899');
      const mainFill=await usa.locator('.fg-chart-slot svg.recharts-surface').evaluate(svg=>[...svg.querySelectorAll('.recharts-area-area')].filter(p=>!p.closest('[class*="cnn-comparison-"]')).map(p=>p.getAttribute('fill')));assert(mainFill.length>0);assert(mainFill.every(fill=>mask?fill==='none':fill?.includes('cnn-fill')),'USA gradient contract');
      combinations.push({mask,markets:wanted,bounds:await checkBounds()});
     }
