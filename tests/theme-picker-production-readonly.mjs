@@ -25,10 +25,15 @@ try{
    const names=await options.evaluateAll(nodes=>nodes.map(n=>n.title));
    assert.ok(names.length>1);assert.equal(new Set(names).size,names.length);
    const snapshot=()=>options.evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>[n.title,n.getAttribute('aria-pressed')])));
+   const scores=()=>options.evaluateAll(nodes=>nodes.map(n=>({name:n.title,score:n.querySelector('.zg-sector-legend-score')?.textContent?.trim()})));
+   const verifyOrder=(rows,asc)=>{let previous=null,missing=false,valid=0;for(const row of rows){if(row.score==='—'){missing=true;continue;}assert.match(row.score??'',/^\d+$/);const value=Number(row.score);assert.equal(missing,false,'Missing scores must be last');if(previous!==null)assert.ok(asc?value>=previous:value<=previous,JSON.stringify(row));previous=value;valid++;}assert.ok(valid>1);};
    const before=await snapshot();
+   const descending=await scores();verifyOrder(descending,false);
    await panel.getByRole('button',{name:'↑ 낮은순'}).click();
    assert.equal(await panel.getByRole('button',{name:'↑ 낮은순'}).getAttribute('aria-pressed'),'true');
    assert.deepEqual(await snapshot(),before);
+   const ascending=await scores();verifyOrder(ascending,true);
+   assert.deepEqual(Object.fromEntries(ascending.map(x=>[x.name,x.score])),Object.fromEntries(descending.map(x=>[x.name,x.score])));
    await panel.getByRole('button',{name:'↓ 높은순'}).click();
    assert.deepEqual(await snapshot(),before);
    assert.deepEqual(await options.evaluateAll(nodes=>nodes.map(n=>n.title)),names);
@@ -64,7 +69,7 @@ try{
    assert.equal((await panel.locator('.zg-theme-picker-count').innerText()).replace(/\s+/g,' ').trim(),'0 / '+names.length);
    assert.deepEqual(errors,[]);
    await page.screenshot({path:dir+'/'+width+'.png'});
-   results.push({width,themeCount:names.length,...metrics,heights,toolbarFits,touch,status:'PASS'});
+   results.push({width,themeCount:names.length,ascending,descending,...metrics,heights,toolbarFits,touch,status:'PASS'});
   }catch(e){await page.screenshot({path:dir+'/'+width+'-fail.png'}).catch(()=>{});throw e;}finally{await page.close();}
  }
 }finally{await browser.close();writeFileSync(dir+'/results.json',JSON.stringify(results,null,2));}
