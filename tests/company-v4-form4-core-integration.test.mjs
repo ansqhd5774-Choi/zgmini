@@ -113,3 +113,19 @@ test('symlink evidence is rejected without modifying external target',async()=>{
  assert.equal((await collectApprovedCoreForm4Once({...args,now:now+86400000})).status,'MISSING');assert.equal(fs.readFileSync(external,'utf8'),xml);
  }finally{f.dispose();}
 });
+
+test('Windows NTFS Junction blocks redirected submissions directory before transport',{skip:process.platform!=='win32'},async()=>{
+ const f=fixture();let calls=0;
+ const outside=path.join(f.base,'outside-submissions');
+ try{
+  fs.renameSync(f.dir,outside);
+  fs.symlinkSync(outside,f.dir,'junction');
+  assert.equal(fs.lstatSync(f.dir).isSymbolicLink(),true);
+  const before=fs.readdirSync(outside).sort();
+  const original=fs.readFileSync(path.join(outside,'CIK'+identity.cik+'.json'));
+  await assert.rejects(collectApprovedCoreForm4Once({base:f.base,identity,guard,secSharedGuard:true,fetchImpl:async()=>{calls++;return response(xml)},now}));
+  assert.equal(calls,0);
+  assert.deepEqual(fs.readdirSync(outside).sort(),before);
+  assert.deepEqual(fs.readFileSync(path.join(outside,'CIK'+identity.cik+'.json')),original);
+ }finally{if(fs.existsSync(f.dir)&&fs.lstatSync(f.dir).isSymbolicLink())fs.unlinkSync(f.dir);f.dispose();}
+});
