@@ -28,6 +28,10 @@ try{
    assert.equal(await options.count(),names.length);
    const metrics=await grid.evaluate(el=>({columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,overflow:el.scrollWidth>el.clientWidth+1}));
    assert.equal(metrics.columns,width<=600?3:4);assert.equal(metrics.overflow,false);
+   const toolbar=panel.locator('.zg-theme-picker-toolbar');
+   const toolbarFits=await toolbar.evaluate(el=>el.scrollWidth<=el.clientWidth+1);
+   assert.equal(toolbarFits,true,'Toolbar overflow at '+width+'px');
+   await page.screenshot({path:dir+'/'+width+'-open.png'});
    const search=panel.getByRole('textbox',{name:'테마 검색'});
    await panel.getByRole('button',{name:/전체 해제/}).click();
    await search.fill('반도체');await options.first().click();
