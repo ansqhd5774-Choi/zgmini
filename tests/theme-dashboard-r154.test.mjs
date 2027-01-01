@@ -99,7 +99,7 @@ test('dashboard-only theme legend uses left-to-right descending displayed scores
  assert.match(shared,/\.sort\(\(a,b\)=>b\.score-a\.score\|\|a\.index-b\.index\):\[\];/);
  assert.match(shared,/const themeLegendSeries=showDashboardThemeScores\?dashboardThemeLegend\(rankedThemeSeries,hidden\):shownSeries;/);
  assert.match(shared,/\{themeLegendSeries\.map\(item=>\{/);
- assert.match(shared,/\{\(showDashboardThemeScores\?rankedThemeSeries:series\)\.map\(item=><button key=\{item\.id\}/);
+ assert.match(shared,/\{\(showDashboardThemeScores\?filterThemes\(rankedThemeSeries,themeQuery\):series\)\.map\(\(item:SentimentSeries\)=><button key=\{item\.id\}/);
  const sampled=[{item:'방산',index:0,score:46},{item:'AI·반도체',index:1,score:26},{item:'바이오·신약',index:2,score:23},{item:'원전·SMR',index:3,score:26}];
  assert.deepEqual(sampled.sort((a,b)=>b.score-a.score||a.index-b.index).map(({item})=>item),['방산','AI·반도체','원전·SMR','바이오·신약']);
 });
@@ -142,7 +142,7 @@ test('R156 picker applies selections immediately without a chart-view button',()
  assert.doesNotMatch(shared,/draftHidden|applyThemePicker|zg-theme-picker-apply|차트 보기/);
  assert.doesNotMatch(css,/zg-theme-picker-apply/);
  assert.match(css,/\.zg-theme-picker-options\{display:grid;flex:1;/);
- assert.match(shared,/\(showDashboardThemeScores\?rankedThemeSeries:series\)\.map\(item=><button key=\{item.id\}/);
+ assert.match(shared,/\(showDashboardThemeScores\?filterThemes\(rankedThemeSeries,themeQuery\):series\)\.map\(\(item:SentimentSeries\)=><button key=\{item.id\}/);
  assert.match(css,/\.zg-theme-picker-panel\{position:absolute/);
  assert.match(css,/overflow-y:auto/);
 });

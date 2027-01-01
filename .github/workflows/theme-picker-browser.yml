@@ -1,0 +1,85 @@
+name: Theme Picker Isolated Browser
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'components/sector-sentiment-chart*'
+      - 'lib/theme-search*'
+      - 'tests/theme-picker-search-browser.mjs'
+      - 'tests/theme-search.test.mjs'
+      - '.github/workflows/theme-picker-browser.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify-branch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Korean font for visual regression
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk
+          fc-list :lang=ko | grep -i 'Noto Sans CJK' > "$RUNNER_TEMP/theme-picker-korean-fonts.log"
+          test -s "$RUNNER_TEMP/theme-picker-korean-fonts.log"
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-ubuntu24-${{ hashFiles('scripts/ci-browser-tools.sh') }}
+      - name: Install isolated test-only Playwright
+        run: bash scripts/ci-browser-tools.sh viewport
+      - name: Install Chromium
+        run: |
+          cli="$ZGMINI_BROWSER_TOOLS_DIR/node_modules/playwright/cli.js"
+          node "$cli" install chromium
+          probe() {
+            node --input-type=module -e 'import {chromium} from "playwright"; const browser=await chromium.launch({headless:true,args:["--no-sandbox"]}); try { const page=await browser.newPage(); await page.setContent("<p>ok</p>"); } finally { await browser.close(); }'
+          }
+          cd tests
+          if ! probe > "$RUNNER_TEMP/market-regime-browser-probe.log" 2>&1; then
+            cat "$RUNNER_TEMP/market-regime-browser-probe.log"
+            if ! grep -Ei 'missing dependencies|missing libraries|error while loading shared libraries|cannot open shared object file' "$RUNNER_TEMP/market-regime-browser-probe.log"; then
+              exit 1
+            fi
+            node "$cli" install-deps chromium
+            probe
+          fi
+      - name: Install locked application dependencies for branch fixture
+        if: github.event_name == 'pull_request'
+        run: npm ci
+      - name: Search unit tests
+        run: node --test tests/theme-search.test.mjs
+      - name: Verify exact branch theme picker
+        if: github.event_name == 'pull_request'
+        run: |
+          export GITHUB_SHA="$(git rev-parse HEAD)"
+          test "$GITHUB_SHA" = '${{ github.event.pull_request.head.sha }}'
+          npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > "$RUNNER_TEMP/market-regime-local.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:5173/ -o /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:5173/ -o /dev/null || { cat "$RUNNER_TEMP/market-regime-local.log"; exit 1; }
+          CHAT_PREVIEW_URL=http://127.0.0.1:5173 node tests/theme-picker-search-browser.mjs
+      - name: Upload branch fixture evidence
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: theme-picker-branch-fixture
+          path: artifacts/theme-picker-search/
+          if-no-files-found: warn
+          retention-days: 7

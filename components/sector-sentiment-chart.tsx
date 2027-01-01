@@ -1,4 +1,5 @@
 "use client";
+import {filterThemes} from '../lib/theme-search.mjs';
 import {dashboardThemeLegend} from '../lib/theme-legend-selection.mjs';
 import {beginChartPointer,chartPointerMayLeave} from '../lib/chart-pointer-capture.mjs';
 import {useDashboardMobileAxis} from '../hooks/use-dashboard-mobile-axis';
@@ -9,7 +10,7 @@ import {buildSectorRotationIndexR1,mergeSectorRotationScoresByDate} from '../lib
 import {rotationBands} from '../lib/market-score/sector-rotation-bands.mjs';
 import {rotationColorsByDate} from '../lib/market-score/sector-rotation-colors.mjs';
 import {useSectorRotationR2} from '../lib/market-score/use-sector-rotation-r2';
-import {ArrowUpRight,ChevronRight,Plus,Layers3,Sparkles} from 'lucide-react';
+import {ArrowUpRight,ChevronRight,Plus,Layers3,Sparkles,Search,X} from 'lucide-react';
 import {Bar,Cell,ComposedChart,Line,ResponsiveContainer,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,ReferenceDot,ReferenceArea} from 'recharts';
 import {chartExtrema,clampedChartIndex} from '../lib/chart-extrema.mjs';
 import ChartExtremumPoint from './chart-extremum-point';
@@ -38,7 +39,7 @@ export type SectorId=typeof SECTORS[number]['id'];
 const SHORT_NAMES:Record<SectorId,string>={technology:'기술',communication:'통신',discretionary:'재량',industrials:'산업',financials:'금융',utilities:'유틸',healthcare:'의료',materials:'소재',energy:'에너지',staples:'필수',realEstate:'부동산'};
 // Connect dated formula outputs here. Missing values stay null; no synthetic scores.
 export type SectorSentimentPoint={date:string}&Partial<Record<SectorId,number|null>>;
-export type SentimentSeries={id:string;name:string;color:string;shortName?:string};
+export type SentimentSeries={id:string;name:string;color:string;shortName?:string;nameEn?:string;aliases?:readonly string[]};
 type ChartInputRow={date:string;provisional?:boolean}&Record<string,string|number|boolean|null|undefined>;
 type EtfCalendarAxis={domain:[number,number];ticks:number[];labels:ReadonlyMap<number,string>};
 type EtfCalendarRetention=Record<string,Array<{from:{date:string;score:number};to:{date:string;score:number};sourceAt:number;kind:'VERIFIED_HOLD'|'OFFICIAL_GAP_RETAINED'|'UNVERIFIED_RETAINED'}>>;
@@ -96,6 +97,8 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
  const dashboardThemeDefaultApplied=useRef(false);
  const [atEnd,setAtEnd]=useState(false);
  const [pickerOpen,setPickerOpen]=useState(false);
+ const [themeQuery,setThemeQuery]=useState('');
+ const selectedThemeCount=series.filter(item=>!hidden.has(item.id)).length;
  const toggleThemePicker=()=>setPickerOpen(open=>!open);
  const clearThemeSelection=()=>{dashboardThemeDefaultApplied.current=true;setHidden(new Set(series.map(item=>item.id)));};
  // Apply immediately; dashboard themes may all be cleared.
@@ -296,9 +299,10 @@ export default function SectorSentimentChart({data=[],series=SECTORS,title='섹�
   {themePicker?<>
    <div className="zg-theme-picker-clip">
    <div id="zg-theme-picker-options" className={`zg-theme-picker-panel${pickerOpen?' is-open':''}`} role="region" aria-label="테마 선택" aria-hidden={!pickerOpen} inert={!pickerOpen} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setPickerOpen(false);}}}>
-    {showDashboardThemeScores&&<div className="zg-theme-picker-toolbar"><button type="button" onClick={clearThemeSelection} disabled={series.every(item=>hidden.has(item.id))}>전체 해제</button></div>}
+    {showDashboardThemeScores&&<div className="zg-theme-picker-toolbar"><span className="zg-theme-picker-count">{selectedThemeCount?<>선택 <b>{selectedThemeCount}</b> / {series.length}</>:<>전체 {series.length}</>}</span><div className="zg-theme-picker-search"><Search size={12} aria-hidden="true"/><input aria-label="테마 검색" placeholder="테마 검색" value={themeQuery} onChange={event=>setThemeQuery(event.target.value)}/>{themeQuery&&<button type="button" aria-label="검색어 지우기" onClick={()=>setThemeQuery('')}><X size={12}/></button>}</div><button type="button" onClick={clearThemeSelection} disabled={!selectedThemeCount}>전체 해제{selectedThemeCount?` (${selectedThemeCount})`:''}</button></div>}
     <div className="zg-theme-picker-options">
-     {(showDashboardThemeScores?rankedThemeSeries:series).map(item=><button key={item.id} type="button" aria-pressed={!hidden.has(item.id)} onClick={()=>toggleThemePickerItem(item.id)} title={item.name}><span aria-hidden="true" style={{background:item.color}}/><span className="zg-theme-picker-name">{item.name}</span>{showDashboardThemeScores&&<SectorLegendScore sector={item} latestRow={rows.findLast(row=>typeof row[item.id]==='number'&&Number.isFinite(row[item.id]))} visibleRows={visibleRows} inspectionStore={inspectionStore}/>}</button>)}
+ {showDashboardThemeScores&&filterThemes(rankedThemeSeries,themeQuery).length===0&&<div className="zg-theme-picker-empty" role="status">검색 결과 없음</div>}
+     {(showDashboardThemeScores?filterThemes(rankedThemeSeries,themeQuery):series).map((item:SentimentSeries)=><button key={item.id} type="button" aria-pressed={!hidden.has(item.id)} onClick={()=>toggleThemePickerItem(item.id)} title={item.name}><span aria-hidden="true" style={{background:item.color}}/><span className="zg-theme-picker-name">{item.name}</span>{showDashboardThemeScores&&<SectorLegendScore sector={item} latestRow={rows.findLast(row=>typeof row[item.id]==='number'&&Number.isFinite(row[item.id]))} visibleRows={visibleRows} inspectionStore={inspectionStore}/>}</button>)}
     </div>
    </div>
    </div>

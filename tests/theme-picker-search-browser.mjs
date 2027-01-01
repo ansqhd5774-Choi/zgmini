@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync} from 'node:fs';
+import {chromium} from 'playwright';
+const base=process.env.CHAT_PREVIEW_URL??'http://127.0.0.1:5173';
+assert.equal(new URL(base).hostname,'127.0.0.1');
+const names=['반도체','양자컴퓨터','원전·SMR','로봇·자동화','사이버보안','핀테크','자율주행','반려동물 산업','우주·위성'];
+const date='2026-12-29';
+const feed={version:'ZGMINI_THEME_PAID_HOURLY_V1',status:'READY',observationDate:date,themes:names.map((theme,i)=>({theme,score:90-i,history:[{date,score:90-i}]}))};
+const dir='artifacts/theme-picker-search';mkdirSync(dir,{recursive:true});
+const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+const results=[];
+try{
+ for(const width of [320,390,430,600,601,1280,1650]){
+  const page=await browser.newPage({viewport:{width,height:900},locale:'ko-KR',serviceWorkers:'block'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  try{
+   await page.addInitScript(()=>sessionStorage.setItem('zgmini-about-intro-dismissed-r1','1'));
+   await page.route('https://**',r=>r.abort());
+   await page.route('**/api/**',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(new URL(r.request().url()).pathname==='/api/theme-fear-greed'?feed:{status:'UNAVAILABLE',user:null})}));
+   await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+   await page.locator('#strength').scrollIntoViewIfNeeded({timeout:30000});
+   const card=page.locator('.zg-theme-score-card').first();
+   await card.getByRole('button',{name:'테마 목록 펼치기'}).click({timeout:30000});
+   const panel=card.locator('.zg-theme-picker-panel');
+   const grid=panel.locator('.zg-theme-picker-options');
+   const options=grid.locator('button');
+   await options.first().waitFor({state:'visible'});
+   await panel.evaluate(async node=>{await Promise.all(node.getAnimations().map(animation=>animation.finished));});
+   assert.equal(await options.count(),names.length);
+   const metrics=await grid.evaluate(el=>({columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,overflow:el.scrollWidth>el.clientWidth+1}));
+   assert.equal(metrics.columns,width<=600?3:4);assert.equal(metrics.overflow,false);
+   const toolbar=panel.locator('.zg-theme-picker-toolbar');
+   const toolbarFits=await toolbar.evaluate(el=>el.scrollWidth<=el.clientWidth+1);
+   assert.equal(toolbarFits,true,'Toolbar overflow at '+width+'px');
+   await page.screenshot({path:dir+'/'+width+'-open.png'});
+   const search=panel.getByRole('textbox',{name:'테마 검색'});
+   await panel.getByRole('button',{name:/전체 해제/}).click();
+   await search.fill('반도체');await options.first().click();
+   for(const q of ['반도체','Semiconductor','semi','chip','ㅂㄷㅊ','QKSEHCP','qksehcp']){
+    await search.fill(q);assert.equal(await options.count(),1,q);assert.equal(await options.first().getAttribute('aria-pressed'),'true',q);
+   }
+   for(const q of ['반','QKS']){await search.fill(q);assert.equal(await options.count(),2,q);}
+   await search.fill('zzzzzz');assert.equal(await options.count(),0);assert.equal(await panel.getByRole('status').innerText(),'검색 결과 없음');
+   await panel.getByRole('button',{name:'검색어 지우기'}).click();
+   assert.equal(await options.count(),names.length);assert.equal(await options.filter({hasText:'반도체'}).getAttribute('aria-pressed'),'true');
+   await panel.getByRole('button',{name:/전체 해제/}).click();assert.equal(await grid.locator('button[aria-pressed=true]').count(),0);
+   assert.equal(await grid.locator('button[aria-pressed=true]').count(),0);
+   assert.equal(await panel.locator('.zg-theme-picker-count').innerText(),'전체 '+names.length);
+   assert.deepEqual(errors,[]);
+   await page.screenshot({path:dir+'/'+width+'.png'});
+   results.push({width,...metrics,status:'PASS'});
+  }catch(e){await page.screenshot({path:dir+'/'+width+'-fail.png'}).catch(()=>{});throw e;}finally{await page.close();}
+ }
+}finally{await browser.close();writeFileSync(dir+'/results.json',JSON.stringify(results,null,2));}
