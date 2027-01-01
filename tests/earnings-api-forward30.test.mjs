@@ -120,74 +120,14 @@ test('legacy 14-day contract and checkpoint naming remain unchanged',async()=>{
  assert.ok(store.rows.has('release-calendar:earnings-api:attempt:2026-11-07'));
 });
 
-test('Core-local D+30 uses one GET then zero, with a separate status and unchanged legacy input',async()=>{
- const now=Date.parse('2026-11-07T14:00:00Z'),store=makeStore();
- const legacy={status:'READY',attemptedNyDay:'2026-11-07',recordCount:14,
-  coveredDays:['2026-11-07','2026-11-08']};
- await store.writeInput('release-calendar:earnings-api:status',legacy);
- const calls=[];
- const fetchImpl=async url=>{
-  calls.push(url);
-  return mockResponse(url,new URL(url).searchParams.get('date'));
- };
- const args={store,now,fetchImpl,apiKey,locks:makeLocks()};
- const first=await collectEarningsApiForwardLocal(args);
- const again=await collectEarningsApiForwardLocal(args);
- assert.equal(first.providerRequests,1);
- assert.equal(again.providerRequests,0);
- assert.equal(again.skipped,true);
- assert.equal(calls.length,1);
- assert.equal(new URL(calls[0]).searchParams.get('date'),'2026-12-07');
- assert.equal((await store.readInput(FORWARD_STATUS_KEY)).body.status,'READY');
- assert.deepEqual((await store.readInput('release-calendar:earnings-api:status')).body,legacy);
- assert.ok(store.rows.has('release-calendar:earnings-api:2026-12-07'));
-});
-
-test('Core-local D+30 HTTP failure cannot trigger another same-day GET',async()=>{
- const now=Date.parse('2026-11-07T14:00:00Z'),store=makeStore();
+test('retired Core entrypoints never enter fetch, even concurrently',async()=>{
+ const store=makeStore(),locks=makeLocks();
+ await store.writeInput(FORWARD_STATUS_KEY,{status:'READY'});
+ const before=JSON.stringify([...store.rows]);
  let requests=0;
- const args={store,now,apiKey,locks:makeLocks(),fetchImpl:async url=>{
-  requests++;
-  return mockResponse(url,'2026-12-07',{status:503});
- }};
- assert.equal((await collectEarningsApiForwardLocal(args)).status,'SOURCE_FAILED');
- assert.equal((await collectEarningsApiForwardLocal(args)).providerRequests,0);
- assert.equal(requests,1);
-});
-
-test('an attempt checkpoint without its saved status does not reuse yesterday READY',async()=>{
- const now=Date.parse('2026-11-07T14:00:00Z'),store=makeStore();
- await store.writeInput('release-calendar:earnings-api:forward-30-attempt:2026-11-07',
-  {attemptedNyDay:'2026-11-07',sourceUrl:EARNINGS_API_ENDPOINT});
- await store.writeInput(FORWARD_STATUS_KEY,{status:'READY',attemptedNyDay:'2026-11-06',
-  checkedAt:'2026-11-06T14:00:00.000Z',coveredDays:['2026-12-06']});
- const result=await collectEarningsApiForwardLocal({store,now,apiKey,locks:makeLocks(),
-  fetchImpl:async()=>{throw Error('GET_MUST_NOT_RUN');}});
- assert.equal(result.providerRequests,0);
- assert.equal(result.status,'SOURCE_FAILED');
- assert.deepEqual((await store.readInput(FORWARD_STATUS_KEY)).body.coveredDays,
-  ['2026-12-06']);
-});
-
-test('concurrent Core entrypoints serialize D+30 to one GET without extra scheduling',async()=>{
- const store=makeStore(),locks=makeLocks(),now=Date.parse('2026-11-07T14:00:00Z');
- let markEntered,releaseFetch;
- const entered=new Promise(resolve=>{markEntered=resolve;});
- const held=new Promise(resolve=>{releaseFetch=resolve;});
- let requests=0;
- const args={store,locks,now,apiKey,fetchImpl:async url=>{
-  requests++;markEntered();await held;
-  return mockResponse(url,new URL(url).searchParams.get('date'));
- }};
- const first=collectEarningsApiForwardLocal(args);
- await entered;
- const overlapping=await collectEarningsApiForwardLocal(args);
- assert.equal(overlapping.status,'RUNNING');
- assert.equal(overlapping.providerRequests,0);
- releaseFetch();
- const done=await first;
- assert.equal(done.status,'READY');
- assert.equal(done.providerRequests,1);
- assert.equal((await collectEarningsApiForwardLocal(args)).providerRequests,0);
- assert.equal(requests,1);
+ const args={store,locks,apiKey,fetchImpl:async()=>{requests++;throw Error('GET_MUST_NOT_RUN');}};
+ const results=await Promise.all([collectEarningsApiForwardLocal(args),collectEarningsApiForwardLocal(args)]);
+ for(const result of results){assert.equal(result.status,'SKIPPED_PROVIDER_RETIRED');assert.equal(result.providerRequests,0);}
+ assert.equal(requests,0);
+ assert.equal(JSON.stringify([...store.rows]),before);
 });
