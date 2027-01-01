@@ -15,7 +15,7 @@ const countryHistory=Array.from({length:100},(_,i)=>({date:new Date(Date.UTC(202
 const modules=['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','breadth','dollarFx','commodities'];
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const mode=process.env.ZG_VIEWPORT_MODE??'all';
-const widths=mode==='mobile'?[320,375,390,430,540]:mode==='desktop'?[1280,1440]:[320,375,390,430,540,1280,1440];
+const widths=mode==='economic-detail'?[539,540,543,570,599,600,1280]:mode==='mobile'?[320,375,390,430,540]:mode==='desktop'?[1280,1440]:[320,375,390,430,540,1280,1440];
 const output='artifacts/dashboard-mobile-density'+(mode==='all'?'':'-'+mode);
 mkdirSync(output,{recursive:true});
 const results=[], failures=[];
@@ -55,6 +55,30 @@ try {
    assert.equal(res?.status(),200);
    const intro=page.locator('#zg-about-intro-dialog');
    if(await intro.isVisible())await intro.getByRole('button',{name:'닫기',exact:true}).click();
+   if(mode==='economic-detail'){
+    const panel=page.getByTestId('component-panel'), cards=panel.locator('.zg-r55-card');
+    await cards.last().waitFor({state:'visible'});
+    await page.waitForFunction(()=>document.querySelectorAll('.zg-r55-card[data-status="ready"]').length===12);
+    for(const card of await cards.all()){
+     if(await card.getAttribute('data-expanded')!=='true') await card.locator('.zg-r55-card-number').click();
+    }
+    const rows=await panel.locator('.zg-r55-detail:visible').evaluateAll(es=>es.map(e=>{
+     const label=e.querySelector(':scope > span'),bar=e.querySelector(':scope > .zg-scale'),score=e.querySelector(':scope > b');
+     const rect=n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,center:r.top+r.height/2,width:r.width}};
+     return {label:label.textContent,a:rect(label),b:rect(bar),c:rect(score),row:rect(e),clipped:label.scrollWidth>label.clientWidth+1};
+    }));
+    assert(rows.length>=12,'nonempty economic detail rows');
+    if(width>=540)for(const {label,a,b,c,row,clipped} of rows){
+     assert(Math.abs(a.center-b.center)<=1&&Math.abs(b.center-c.center)<=1,'single row '+label);
+     assert(a.right<=b.left+1&&b.right<=c.left+1&&c.right<=row.right+1&&a.left>=row.left-1&&b.width>0,'bounds '+label);
+     assert(!clipped,'label clipped '+label);
+    }
+    assert.equal(await page.evaluate(()=>matchMedia('(540px <= width < 600px)').matches),width>=540&&width<600);
+    assert.deepEqual(errors,[]);
+    results.push({width,rows});
+    await panel.screenshot({path:output+'/'+width+'-economic-detail.png'});
+    continue;
+   }
    const heading=page.locator('.zg-country-section>.zg-section-heading');
    await heading.waitFor({state:'visible'});
    const headingGeometry=await heading.evaluate(e=>{
