@@ -81,3 +81,31 @@ test('shared Form4 aggregate matches Research adapter and Core uses allowed depe
  assert.ok(!source.includes('../research/'));
  assert.ok(source.includes('../../lib/company-analysis-v4/form4.mjs'));
 });
+
+test('daily Core retains exact XML and blocks duplicate transport',async()=>{
+ const f=fixture();let calls=0;
+ try{const args={base:f.base,identity,guard,secSharedGuard:true,fetchImpl:async()=>{calls++;return response(xml)},now};
+ const got=await collectApprovedCoreForm4Once(args);assert.equal(got.status,'READY');
+ const files=fs.readdirSync(f.dir).filter(x=>x.endsWith('.xml'));assert.equal(files.length,1);
+ assert.equal(fs.readFileSync(path.join(f.dir,files[0]),'utf8'),xml);
+ assert.equal((await collectApprovedCoreForm4Once(args)).providerRequests,0);assert.equal(calls,1);
+ }finally{f.dispose();}
+});
+test('tampered retained XML fails closed on next authorized day',async()=>{
+ const f=fixture();
+ try{const args={base:f.base,identity,guard,secSharedGuard:true,fetchImpl:async()=>response(xml),now};
+ assert.equal((await collectApprovedCoreForm4Once(args)).status,'READY');
+ const file=fs.readdirSync(f.dir).find(x=>x.endsWith('.xml'));fs.writeFileSync(path.join(f.dir,file),'x'.repeat(Buffer.byteLength(xml)));
+ assert.equal((await collectApprovedCoreForm4Once({...args,now:now+86400000})).status,'MISSING');
+ }finally{f.dispose();}
+});
+test('symlink evidence is rejected without modifying external target',async()=>{
+ if(process.platform==='win32')return;
+ const f=fixture();
+ try{const args={base:f.base,identity,guard,secSharedGuard:true,fetchImpl:async()=>response(xml),now};
+ await collectApprovedCoreForm4Once(args);
+ const file=path.join(f.dir,fs.readdirSync(f.dir).find(x=>x.endsWith('.xml')));
+ const external=path.join(f.base,'outside.xml');fs.writeFileSync(external,xml);fs.unlinkSync(file);fs.symlinkSync(external,file);
+ assert.equal((await collectApprovedCoreForm4Once({...args,now:now+86400000})).status,'MISSING');assert.equal(fs.readFileSync(external,'utf8'),xml);
+ }finally{f.dispose();}
+});
