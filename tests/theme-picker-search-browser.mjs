@@ -54,10 +54,10 @@ try{
    assert.equal(await options.count(),names.length);assert.equal(await options.filter({hasText:'반도체'}).getAttribute('aria-pressed'),'true');
    await panel.getByRole('button',{name:/전체 해제/}).click();assert.equal(await grid.locator('button[aria-pressed=true]').count(),0);
    assert.equal(await grid.locator('button[aria-pressed=true]').count(),0);
-   assert.equal(await panel.locator('.zg-theme-picker-count').innerText(),'0 / '+names.length);
+   assert.equal((await panel.locator('.zg-theme-picker-count').innerText()).replace(/\s+/g,' ').trim(),'0 / '+names.length);
    assert.deepEqual(errors,[]);
    await page.screenshot({path:dir+'/'+width+'.png'});
-   results.push({width,...metrics,status:'PASS'});
+   results.push({width,...metrics,heights,toolbarFits,status:'PASS'});
   }catch(e){await page.screenshot({path:dir+'/'+width+'-fail.png'}).catch(()=>{});throw e;}finally{await page.close();}
  }
 }finally{await browser.close();writeFileSync(dir+'/results.json',JSON.stringify(results,null,2));}
