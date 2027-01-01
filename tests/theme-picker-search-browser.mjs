@@ -39,9 +39,11 @@ try{
    await panel.getByRole('textbox',{name:'테마 검색'}).fill('반');
    const touch=width<=600?await panel.locator('.zg-theme-picker-toolbar').evaluate(el=>{
     const targets=[...el.querySelectorAll('.zg-theme-picker-sort button'),el.querySelector(':scope > button'),el.querySelector('input'),el.querySelector('.zg-theme-picker-search button')];
-    return targets.map(node=>{const r=node.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;const hits=Array.from({length:44},(_,i)=>{const hit=document.elementFromPoint(x,y-21.5+i);return hit===node||node.contains(hit)});return {label:node.getAttribute('aria-label')||node.textContent,height:r.height,hitPixels:hits.filter(Boolean).length};});
+    const regions=targets.map(node=>{const r=node.getBoundingClientRect();return {node,left:r.left,right:r.right,top:(r.top+r.bottom)/2-22,bottom:(r.top+r.bottom)/2+22};});
+    for(let i=0;i<regions.length;i++)for(let j=i+1;j<regions.length;j++){const a=regions[i],b=regions[j];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>0.5&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>0.5)throw Error('Touch target rectangle overlap: '+a.node.textContent+' / '+b.node.textContent);}
+    return targets.map(node=>{const r=node.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;const hits=Array.from({length:44},(_,i)=>{const hit=document.elementFromPoint(x,y-21.5+i);return hit===node||node.contains(hit)});const missed=[];for(let dx=1;dx<r.width-1;dx+=1)for(let dy=0;dy<44;dy++){const hit=document.elementFromPoint(r.left+dx,y-21.5+dy);if(hit!==node&&!node.contains(hit))missed.push([dx,dy]);}return {label:node.getAttribute('aria-label')||node.textContent,height:r.height,hitPixels:hits.filter(Boolean).length,missedPixels:missed.length};});
    }):[];
-   if(width<=600)for(const target of touch)assert.equal(target.hitPixels,44,JSON.stringify(target));
+   if(width<=600)for(const target of touch){assert.equal(target.hitPixels,44,JSON.stringify(target));assert.equal(target.missedPixels,0,JSON.stringify(target));}
    await panel.getByRole('button',{name:'검색어 지우기'}).click();
    const metrics=await grid.evaluate(el=>({columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,overflow:el.scrollWidth>el.clientWidth+1}));
    assert.equal(metrics.columns,width<=600?3:4);assert.equal(metrics.overflow,false);
