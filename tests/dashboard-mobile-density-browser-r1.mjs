@@ -168,17 +168,14 @@ try {
      assert(approved.plot&&approved.plot.width>0,market+' actual plot bounds');
      assert(approved.render.surface&&approved.render.surface.height>=50,market+' chart SVG visible height');
      assert(approved.render.visiblePath&&approved.render.visiblePath.length>20&&approved.render.visiblePath.bounds.height>1,market+' chart curve painted');
-     if(market==='korea'){
-      assert.equal(approved.tabs.length,3,'KOSPI KOSDAQ KONEX desktop buttons');
-      for(const tab of approved.tabs)assert(tab.box.left>=approved.selector.left-1&&tab.box.right<=approved.selector.right+1,'Korea buttons inside selector');
-      assert(approved.tabs.at(-1).box.right<=approved.plot.right+1,'Korea last button within chart plot right edge');
-     }else assert(Math.abs(approved.tabs.at(-1).box.right-approved.plot.right)<=1,'USA last toggle plot alignment');
+     assert.equal(approved.tabs.length,3,market+' desktop market buttons');
      for(const tab of approved.tabs){
+      assert(tab.box.left>=approved.selector.left-1&&tab.box.right<=approved.selector.right+1,market+' button inside selector');
       assert.equal(tab.font,'12px');assert.equal(tab.line,'16px');
-      assert.deepEqual(tab.toggle,market==='korea'?['24px','12px']:['24px','14px']);
-      const [knob,edge]=market==='korea'?[' 4px,',' 4.5px']:[' 5px,',' 5.5px'];
-      assert(tab.knobPaint.includes(knob)&&tab.knobPaint.includes(edge),market+' painted knob');
+      assert.deepEqual(tab.toggle,['24px','12px']);
+      assert(tab.knobPaint.includes(' 4px,')&&tab.knobPaint.includes(' 4.5px'),market+' painted knob');
      }
+     assert(approved.tabs.at(-1).box.right<=approved.plot.right+1,market+' last button within chart plot right edge');
      await card.screenshot({path:output+'/'+width+'-'+market+'-desktop-dial.png'});
     }
    }
