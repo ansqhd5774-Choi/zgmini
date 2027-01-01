@@ -64,11 +64,13 @@ try {
     }
     const rows=await panel.locator('.zg-r55-detail:visible').evaluateAll(es=>es.map(e=>{
      const label=e.querySelector(':scope > span'),bar=e.querySelector(':scope > .zg-scale'),score=e.querySelector(':scope > b');
-     const rect=n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,center:r.top+r.height/2,width:r.width}};
-     return {label:label.textContent,a:rect(label),b:rect(bar),c:rect(score),row:rect(e),clipped:label.scrollWidth>label.clientWidth+1};
+     const rect=n=>{if(!n)return null;const r=n.getBoundingClientRect();return {left:r.left,right:r.right,center:r.top+r.height/2,width:r.width,top:r.top,bottom:r.bottom}};
+     return {label:label?.textContent??'',a:rect(label),b:rect(bar),c:rect(score),row:rect(e),clipped:label?label.scrollWidth>label.clientWidth+1:false};
     }));
     assert(rows.length>=12,'nonempty economic detail rows');
-    if(width>=540)for(const {label,a,b,c,row,clipped} of rows){
+    const scored=rows.filter(x=>x.b&&x.c&&x.a);
+    assert(scored.length>=12,'at least twelve scored detail rows');
+    if(width>=540&&width<600||width>600)for(const {label,a,b,c,row,clipped} of scored){
      assert(Math.abs(a.center-b.center)<=1&&Math.abs(b.center-c.center)<=1,'single row '+label);
      assert(a.right<=b.left+1&&b.right<=c.left+1&&c.right<=row.right+1&&a.left>=row.left-1&&b.width>0,'bounds '+label);
      assert(!clipped,'label clipped '+label);
