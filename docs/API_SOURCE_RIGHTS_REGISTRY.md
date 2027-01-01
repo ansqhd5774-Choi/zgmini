@@ -141,4 +141,13 @@
 - 기존 `scripts/pc-writer/earnings-api-local.mjs` 권리 기록(2026-10-28): automatedFetch=true, pcStorage=true, publicDisplay=false, redistribution=false, commercialUse=false. 당시 기록 근거: https://www.earningsapi.com/docs/examples/calendar-backfill-sync (현재 약관 재확인 또는 공급자 승인으로 간주하지 않음).
 - 운영자 결정: EarningsAPI 신규 수집 및 캐시 재생, 공급자 기반 월별 자동 공개를 중단하고 기존 공개 실적 경로는 HTTP 204/no-store로 차단한다. 11·12월 HTML도 공급자 기반이다. 기존 저장 원본은 삭제하지 않는다.
 - 독립 SEC 분류 API 및 경제지표, CNN, MarketParquet는 이 폐기 범위에서 제외한다. SEC 기반 미래 실적 예정일이나 컨센서스를 임의 생성하지 않는다.
-- 상태: 후보 코드 검증 단계. Main 병합, Cloudflare 활성 버전, 운영 PC 설치 및 호출 중단 영수증은 별도 실제 증거 확보 후 기록한다. 이 기록은 운영 완료 선언이 아니다.
+- 상태: **운영 폐기 완료(100%)**. 기존 개발·설치 증거를 재사용하고, 아래 최종 실행·배포·공개 HTTP 증거로 종결했다.
+
+### 최종 운영 검증 완료 — 2027-01-02 KST
+
+- **진행률 100% / 폐기 완료.** [최종 검증 증거](evidence/earningsapi-retirement-final-20270102.json). 대상 기능 커밋: `49cad3284c2a29699109db204663a5cb3696cb33` ([PR #2994](https://github.com/ansqhd5774-Choi/zgmini/pull/2994)).
+- **운영 PC:** 설치된 중단 엔트리포인트를 2027-01-01 19:59:57 UTC 단회 호출했다. 캐시 재생과 자동 공개 모두 `SKIPPED_PROVIDER_RETIRED`, 공급자 호출 시도 0, 저장소 접근 0. 기존 Core cycle `854e5519-4505-427e-94a4-b1f99928cb9e`의 Writer 기록(19:22:33 UTC)도 `er1Future.status=SKIPPED_PROVIDER_RETIRED`, `months=[]`, `providerRequests=0`다. Native 운영 source `8be85bd4…`와 설치 후보 `49cad328…`를 구분한다.
+- **공식 배포:** 기존 `CF-W05-LOCAL-ATTESTATION-R1`을 19:57:58 UTC **1회만 실행, PASS**. 해당 기능 커밋의 공식 GitHub Cloudflare Build Check와 안정된 활성 Version 일치, 트래픽 **100%**, 도메인 확인. 활성 Version SHA256: `23abb75995ee18e187a001ffa4f469f7b870563ce381b8a20654a835da6fc9a6`. Builds API 인증 변경·재배포 없음. 증거는 명시된 관측 시점의 기능 소스에 귀속하며, 이후 문서 기록 커밋을 배포 검증한 것으로 표현하지 않는다.
+- **실제 공개 GET:** `https://zgmini.kr/api/earnings-calendar-display` → **204**, `Cache-Control: no-store`, 본문 0 bytes (응답 Date: 2027-01-01 19:54:02 UTC).
+- 기존 [#9002](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/9002)·[#9003](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/9003)의 반환 청크·전체 SHA256을 대조했다. #9003의 소스 인벤토리 PASS를 실제 캐시 중단 실행 증거로 오인하지 않고 위 설치 함수 실행 및 Core 기록으로 보완했다. 공식 경제지표 수집의 `releaseCalendar.status=CACHED`는 별도 공식 일정 캐시이며 EarningsAPI 캐시 재생 성공을 뜻하지 않는다.
+- 완료된 개발·CI·설치·최초 실행을 반복하지 않았다. 재설치, Core 재실행, 중복 검증 요청, 공급자 호출, 운영/D1 쓰기, 기존 데이터 삭제 **0건**. 독립 SEC·경제지표·CNN·MarketParquet 범위 유지. **미해결 항목 없음.**

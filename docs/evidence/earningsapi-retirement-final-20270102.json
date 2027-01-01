@@ -1,0 +1,82 @@
+{
+  "schema": "ZGMINI_EARNINGSAPI_RETIREMENT_FINAL_V1",
+  "status": "PASS",
+  "progress": 100,
+  "verifiedAt": "2027-01-01T19:59:57.637Z",
+  "scope": "EarningsAPI retirement only; independent SEC/economic/CNN/MarketParquet unchanged",
+  "retirementCommit": "49cad3284c2a29699109db204663a5cb3696cb33",
+  "runtime": {
+    "at": "2027-01-01T19:59:57.637Z",
+    "status": "PASS",
+    "runtimeSource": "8be85bd415dcf67391df7c6bc4d908bba3827bd2",
+    "installedCandidateSource": "49cad3284c2a29699109db204663a5cb3696cb33",
+    "verificationScope": "INSTALLED_RETIRED_ENTRYPOINTS_NO_OP_EXECUTION_AND_EXISTING_CORE_RECORD",
+    "cachedReplay": {
+      "status": "SKIPPED_PROVIDER_RETIRED",
+      "providerRequests": 0
+    },
+    "automaticPublication": {
+      "status": "SKIPPED_PROVIDER_RETIRED",
+      "months": [],
+      "providerRequests": 0
+    },
+    "providerAttempts": 0,
+    "storeAccesses": 0,
+    "existingCoreRecord": {
+      "writerAt": "2027-01-01T19:22:33.132Z",
+      "collectionAt": "2027-01-01T19:22:29.021Z",
+      "coreCycleId": "854e5519-4505-427e-94a4-b1f99928cb9e",
+      "sameCycle": true,
+      "er1Future": {
+        "status": "SKIPPED_PROVIDER_RETIRED",
+        "months": [],
+        "providerRequests": 0
+      },
+      "officialCalendarStatus": "CACHED"
+    },
+    "coreRerun": false
+  },
+  "cloudflare": {
+    "schema": "ZGMINI_W05_LOCAL_SOURCE_ATTESTATION_V1",
+    "at": "2027-01-01T19:57:58.194Z",
+    "status": "PASS",
+    "reason": "OFFICIAL_CHECK_AND_STABLE_ACTIVE_VERSION_MATCH",
+    "sourceSha": "49cad3284c2a29699109db204663a5cb3696cb33",
+    "sourceShaAttested": true,
+    "evidenceMethod": "GUARDED_W05_AND_AUTHENTICATED_GITHUB_CHECK",
+    "activeVersionSha256": "23abb75995ee18e187a001ffa4f469f7b870563ce381b8a20654a835da6fc9a6",
+    "trafficPercentage": 100,
+    "domainVerified": true,
+    "invocations": 1,
+    "operationalWrites": 0,
+    "d1Writes": 0
+  },
+  "publicHttp": {
+    "url": "https://zgmini.kr/api/earnings-calendar-display",
+    "method": "GET",
+    "responseDateHeader": "Fri, 01 Jan 2027 19:54:02 GMT",
+    "status": 204,
+    "cacheControl": "no-store",
+    "bodyBytes": 0
+  },
+  "existingEvidence": [
+    {
+      "issue": 9002,
+      "sha256": "40334569d2c673e729dddd04964f9d47af2cefd057bdd60f090dbb0f9c079a3d",
+      "partsVerified": 4
+    },
+    {
+      "issue": 9003,
+      "sha256": "8da72515cf6f9665474471cc5ca9b1a6c5488b7f69cce6b887c5090a6ca946cf",
+      "partsVerified": 4,
+      "scope": "Inventory/checkpoint receipt only; not substituted for runtime proof"
+    }
+  ],
+  "reinstallation": false,
+  "duplicateVerificationRequest": false,
+  "providerCalls": 0,
+  "operationalWrites": 0,
+  "d1Writes": 0,
+  "dataDeleted": 0,
+  "unresolved": []
+}
