@@ -40,8 +40,27 @@ async function importReadonlyZipFallback(identity,incoming){
  if(!doc||String(doc.cik).padStart(10,'0')!==identity.cik||!doc.tickers?.includes(identity.ticker))throw Error('CORE_ZIP_IDENTITY_INVALID');
  return {status:'ZIP_READ_VERIFIED',document:doc,source:{kind:'SEC_SUBMISSIONS_ZIP',entry:record.entry,sha256:record.sha256,bytes:record.bytes,crc32:record.crc32}};
 }
+
+// Immutable, issuer-local evidence; the existing daily claim owns the collection.
+function retainForm4Bytes(dir,cik,accession,file,bytes){
+ const canonical=p=>process.platform==='win32'?p.toLowerCase():p;
+ const checkDir=p=>{const s=fs.lstatSync(p);if(!s.isDirectory()||s.isSymbolicLink()||canonical(fs.realpathSync.native(p))!==canonical(p))throw Error('FORM4_PATH_UNSAFE');};
+ checkDir(dir);
+ const sha256=createHash('sha256').update(bytes).digest('hex');
+ const target=path.join(dir,'CIK'+cik+'.form4-'+accession+'-'+file+'-'+sha256+'.xml');
+ if(path.dirname(target)!==dir||!bytes.length||bytes.length>8*1024*1024)throw Error('FORM4_EVIDENCE_INVALID');
+ try{const fd=fs.openSync(target,'wx',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+ catch(e){if(e.code!=='EEXIST')throw e;}
+ checkDir(dir);
+ const before=fs.lstatSync(target);
+ if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size!==bytes.length)throw Error('FORM4_EVIDENCE_UNSAFE');
+ const fd=fs.openSync(target,'r');
+ try{const stamp=s=>JSON.stringify([s.dev,s.ino,s.size,s.mtimeMs,s.ctimeMs,s.nlink]);const opened=fs.fstatSync(fd);if(stamp(opened)!==stamp(before))throw Error('FORM4_EVIDENCE_CHANGED');const raw=fs.readFileSync(fd);if(stamp(fs.fstatSync(fd))!==stamp(before)||stamp(fs.lstatSync(target))!==stamp(before)||createHash('sha256').update(raw).digest('hex')!==sha256)throw Error('FORM4_EVIDENCE_CHANGED');return raw;}
+ finally{fs.closeSync(fd);}
+}
+
 // Existing Core caller supplies the shared quota-protected transport.
-export async function collectApprovedCoreForm4({identity,document,guard,secSharedGuard,fetchImpl,now=Date.now()}={}){
+export async function collectApprovedCoreForm4({identity,document,guard,secSharedGuard,fetchImpl,now=Date.now(),retainXml=null}={}){
  if(!APPROVED_CORE_COLLECTION.some(x=>x.cik===identity?.cik&&x.ticker===identity?.ticker)||secSharedGuard!==true||guard?.flagState!=='TRUE'||guard?.rootStatus!=='EXISTS_VERIFIED'||guard?.ledgerStatus!=='VALID'||typeof fetchImpl!=='function')return {status:'SEC_SHARED_GUARD_REQUIRED',providerRequests:0};
  if(String(document?.cik).padStart(10,'0')!==identity.cik||!document?.tickers?.includes(identity.ticker))return {status:'IDENTITY_UNVERIFIED',providerRequests:0};
  let calls=0;
@@ -53,7 +72,8 @@ export async function collectApprovedCoreForm4({identity,document,guard,secShare
   if(!response.ok||!response.body)throw Error('FORM4_HTTP_FAILED');
   const limit=8*1024*1024,reader=response.body.getReader(),chunks=[];let size=0;
   try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw Error('FORM4_SIZE_LIMIT');}chunks.push(Buffer.from(value));}}finally{reader.releaseLock();}
-  return Buffer.concat(chunks).toString('utf8');
+  const bytes=Buffer.concat(chunks);
+  return (retainXml?retainXml({cik,accession,file,bytes}):bytes).toString('utf8');
  });
  return {...aggregate,providerRequests:calls,publicationAllowed:false};
 }
@@ -69,7 +89,7 @@ export async function collectApprovedCoreForm4Once({base,identity,guard,secShare
  const claim=path.join(dir,'CIK'+identity.cik+'.form4-'+kst.slice(0,10)+'.attempt.json');
  try{fs.writeFileSync(claim,JSON.stringify({schema:'ZGMINI_FORM4_ATTEMPT_V1',at:new Date(now).toISOString(),source:retained.source}),{flag:'wx'});}
  catch(e){if(e.code==='EEXIST')return skipped('FORM4_ALREADY_ATTEMPTED_KST_DATE');throw e;}
- return collectApprovedCoreForm4({identity,document:retained.document,guard,secSharedGuard,fetchImpl,now});
+ return collectApprovedCoreForm4({identity,document:retained.document,guard,secSharedGuard,fetchImpl,now,retainXml:({cik,accession,file,bytes})=>retainForm4Bytes(dir,cik,accession,file,bytes)});
 }
 export async function loadApprovedCoreCollectionScope({base,now=Date.now()}={}){
  try{
