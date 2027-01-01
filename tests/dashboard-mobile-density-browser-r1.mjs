@@ -70,7 +70,7 @@ try {
     assert(rows.length>=12,'nonempty economic detail rows');
     const scored=rows.filter(x=>x.b&&x.c&&x.a);
     assert(scored.length>=12,'at least twelve scored detail rows');
-    if(width>=540&&width<600||width>600)for(const {label,a,b,c,row,clipped} of scored){
+    if(width>=540)for(const {label,a,b,c,row,clipped} of scored){
      assert(Math.abs(a.center-b.center)<=1&&Math.abs(b.center-c.center)<=1,'single row '+label);
      assert(a.right<=b.left+1&&b.right<=c.left+1&&c.right<=row.right+1&&a.left>=row.left-1&&b.width>0,'bounds '+label);
      assert(!clipped,'label clipped '+label);
