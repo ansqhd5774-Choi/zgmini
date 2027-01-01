@@ -55,14 +55,13 @@ test('December score selection remains separate from November',()=>{
  grade(earningsDisplayHtml(snap,{start:'2026-12-03',end:'2026-12-03'},prior,december,prior).html,decScore);
 });
 
-test('actual API route reads the November key separately and sends it to the ER1 reader',()=>{
+ test('retired route cannot replay November or other legacy cohorts',async()=>{
  const route=readFileSync(new URL('../app/api/earnings-calendar-display/route.ts',import.meta.url),'utf8');
- assert.match(route,/NOV2026_ER1_PUBLIC_KEY,withNov2026Display/);
- assert.match(route,/store\.readOutput\(NOV2026_ER1_PUBLIC_KEY\)/);
-  assert.match(route,/request\.url,er1,decemberER1,novemberER1,monthlyER1,marketCapR44,taxonomy,secTaxonomy\)/);
-  assert.match(route,/store\.readOutput\(DELTA_R44_OUTPUT_KEY\)/);
- assert.match(route,/store\.readOutput\(MARKET_CALENDAR_TAXONOMY_KEY\)/);
- assert.match(route,/er1MonthlyPublicKey\(month\)/);
- assert.match(route,/store\.readOutput\(ER1_EARNINGS_DISPLAY_PUBLIC_KEY\)/);
- assert.match(route,/store\.readOutput\(DEC2026_ER1_PUBLIC_KEY\)/);
+ assert.match(route,/return retiredEarningsCalendarResponse\(\)/);
+ assert.doesNotMatch(route,/readOutput|readInput|publicFeedStore|ER1_EARNINGS_DISPLAY_PUBLIC_KEY|NOV2026_ER1_PUBLIC_KEY|DEC2026_ER1_PUBLIC_KEY|FHS_R3_PUBLIC_KEY|R43_MARKET_IMPORTANCE_PUBLIC_KEY/);
+ const {retiredEarningsCalendarResponse}=await import('../lib/earningsapi-retirement.mjs');
+ const response=retiredEarningsCalendarResponse();
+ assert.equal(response.status,204);
+ assert.equal(response.headers.get('cache-control'),'no-store');
+ assert.equal(await response.text(),'');
 });

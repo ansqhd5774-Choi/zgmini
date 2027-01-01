@@ -9,7 +9,7 @@ const css=readFileSync(new URL('../app/market-calendar/market-calendar.css',impo
 test('market calendar is a distinct indexed route with the approved visible name',()=>{
  assert.match(page,/const path='\/market-calendar\/'/);
  assert.match(page,/<h1>시장 캘린더<\/h1>/);
- assert.match(page,/경제지표 · 기업 실적 발표 일정을 한눈에/);
+ assert.match(page,/경제지표 발표 일정을 한눈에/);
  assert.match(page,/SiteHeader/);
  assert.doesNotMatch(page,/mock-ribbon|시안 R2|통합 발표 캘린더|이번 선택 기간/);
 });

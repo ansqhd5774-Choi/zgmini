@@ -134,3 +134,11 @@
 - 공식 활용가이드 15쪽: 공공누리 제1유형, 출처표시 조건 상업적 이용 및 변형 허용. 신청 화면의 CC BY-SA 표시도 적용 범위에 따라 준수. 원자료 재배포는 이번 작업 범위 아님.
 - 사용자 신청 정보: GetDerivativeProductInfoService_V3/getOptionsPriceInfo_V3 및 getStockFuturesPriceInfo_V3, 각각 일 10000회. 공식 가이드 3/10/13/14쪽: T+1 영업일 13시 이후, 최대 10000행/페이지, 30 TPS, prdCtg/itmsNm/isinCd/trqu. 출처: 금융위원회·공공데이터포털.
 - 권리 판정: 상업적 파생 지표 이용 허용. 실제 인증·상품 범위·과거 이력은 미검증. KRX 직접 API 권리를 이 개방 데이터와 혼동하지 않음. 인증키 미기록.
+
+
+## 2027-01-02 EarningsAPI 폐기 정책 (PR #2994)
+
+- 기존 `scripts/pc-writer/earnings-api-local.mjs` 권리 기록(2026-10-28): automatedFetch=true, pcStorage=true, publicDisplay=false, redistribution=false, commercialUse=false. 당시 기록 근거: https://www.earningsapi.com/docs/examples/calendar-backfill-sync (현재 약관 재확인 또는 공급자 승인으로 간주하지 않음).
+- 운영자 결정: EarningsAPI 신규 수집 및 캐시 재생, 공급자 기반 월별 자동 공개를 중단하고 기존 공개 실적 경로는 HTTP 204/no-store로 차단한다. 11·12월 HTML도 공급자 기반이다. 기존 저장 원본은 삭제하지 않는다.
+- 독립 SEC 분류 API 및 경제지표, CNN, MarketParquet는 이 폐기 범위에서 제외한다. SEC 기반 미래 실적 예정일이나 컨센서스를 임의 생성하지 않는다.
+- 상태: 후보 코드 검증 단계. Main 병합, Cloudflare 활성 버전, 운영 PC 설치 및 호출 중단 영수증은 별도 실제 증거 확보 후 기록한다. 이 기록은 운영 완료 선언이 아니다.

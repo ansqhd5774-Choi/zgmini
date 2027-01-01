@@ -164,11 +164,16 @@ test('fixed 97 and 85 boundaries produce exclusive ★★★/★★/★ bands an
   .headers.get('x-display-count'),'5');
 });
 
-test('main keeps the economic calendar separate; only verified ER1 vendor display owns earnings stars',()=>{
+ test('economic calendar remains separate and retired earnings route cannot read vendor scores',async()=>{
  const source=fs.readFileSync(new URL('../app/market-calendar/market-calendar-client.tsx',import.meta.url),'utf8');
  assert.match(source,/kind:'economic'/);
  assert.match(source,/importance\.includes\(row\.importance\)/);
  const route=fs.readFileSync(new URL('../app/api/earnings-calendar-display/route.ts',import.meta.url),'utf8');
- assert.match(route,/ER1_EARNINGS_DISPLAY_PUBLIC_KEY/);
- assert.doesNotMatch(route,/FHS_R3_PUBLIC_KEY|R43_MARKET_IMPORTANCE_PUBLIC_KEY/);
+ assert.match(route,/return retiredEarningsCalendarResponse\(\)/);
+ assert.doesNotMatch(route,/readOutput|readInput|publicFeedStore|ER1_EARNINGS_DISPLAY_PUBLIC_KEY|NOV2026_ER1_PUBLIC_KEY|DEC2026_ER1_PUBLIC_KEY|FHS_R3_PUBLIC_KEY|R43_MARKET_IMPORTANCE_PUBLIC_KEY/);
+ const {retiredEarningsCalendarResponse}=await import('../lib/earningsapi-retirement.mjs');
+ const response=retiredEarningsCalendarResponse();
+ assert.equal(response.status,204);
+ assert.equal(response.headers.get('cache-control'),'no-store');
+ assert.equal(await response.text(),'');
 });
