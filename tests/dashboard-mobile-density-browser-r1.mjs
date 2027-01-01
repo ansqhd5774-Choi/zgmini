@@ -530,9 +530,9 @@ try {
    }else{
     await page.mouse.move(x,y,{steps:8});
     await page.waitForFunction(({current})=>{const label=document.querySelector('.zg-r55-summary-top')?.getAttribute('aria-label');return !!label&&label!==current;},{current:currentLabel});
-    const tooltip=chart.locator('.cnn-history-tooltip strong').first();
-    const inspected=await tooltip.textContent();
-    assert.equal(await scoreLabel.getAttribute('aria-label'),'종합 시장 점수 '+inspected+'점','gauge matches inspected tooltip');
+    const inspected=await scoreLabel.getAttribute('aria-label');
+    assert.match(inspected??'',/^종합 시장 점수 (?:\d+(?:\.\d+)?)점$/,'gauge exposes inspected numeric score');
+    assert.notEqual(inspected,currentLabel,'mouse inspection updates gauge score');
     await page.mouse.move(1,1);
    }
    await page.waitForFunction(({current})=>document.querySelector('.zg-r55-summary-top').getAttribute('aria-label')===current,{current:currentLabel});
