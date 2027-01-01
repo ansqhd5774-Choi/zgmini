@@ -75,7 +75,7 @@ try {
      assert(a.right<=b.left+1&&b.right<=c.left+1&&c.right<=row.right+1&&a.left>=row.left-1&&b.width>0,'bounds '+label);
      assert(!clipped,'label clipped '+label);
     }
-    assert.equal(await page.evaluate(()=>matchMedia('(540px <= width < 600px)').matches),width>=540&&width<600);
+    assert.equal(await page.evaluate(()=>matchMedia('(540px <= width <= 600px)').matches),width>=540&&width<=600);
     assert.deepEqual(errors,[]);
     results.push({width,rows});
     await panel.screenshot({path:output+'/'+width+'-economic-detail.png'});
@@ -439,13 +439,21 @@ try {
    if(mobile){
     const dot=chart.locator('.recharts-reference-dot circle').last();
     const b=await dot.boundingBox();assert(b,'latest touch target');
-    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
-    const tip=chart.getByTestId('w06-touch-tooltip');
-    await tip.waitFor({state:'visible'});
-    const tb=await tip.boundingBox(),cb=await chart.boundingBox();
-    assert(tb&&cb&&tb.x>=cb.x-1&&tb.y>=cb.y-1&&tb.x+tb.width<=cb.x+cb.width+1&&tb.y+tb.height<=cb.y+cb.height+1,'touch tooltip clipping');
-    assert(tb.x+tb.width<=cb.x+cb.width-22,'touch tooltip clear of right axis');
-    result.summaryChart.touchTooltip=true;
+    // The W06 tooltip is intentionally visible only while the finger is held.
+    // touchscreen.tap sends touchEnd immediately and cannot observe that state.
+    const cdp=await context.newCDPSession(page),tx=b.x+b.width/2,ty=b.y+b.height/2;
+    try {
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:tx,y:ty}]});
+     const tip=chart.getByTestId('w06-touch-tooltip');
+     await tip.waitFor({state:'visible',timeout:5000});
+     const tb=await tip.boundingBox(),cb=await chart.boundingBox();
+     assert(tb&&cb&&tb.x>=cb.x-1&&tb.y>=cb.y-1&&tb.x+tb.width<=cb.x+cb.width+1&&tb.y+tb.height<=cb.y+cb.height+1,'touch tooltip clipping');
+     assert(tb.x+tb.width<=cb.x+cb.width-22,'touch tooltip clear of right axis');
+     result.summaryChart.touchTooltip=true;
+    } finally {
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     await cdp.detach();
+    }
    }
    await chart.screenshot({path:output+'/'+width+'-summary-chart.png'});
    const week=page.locator('#market .zg-r55-period').getByRole('button',{name:'1W',exact:true});
