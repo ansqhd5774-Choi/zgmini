@@ -135,16 +135,7 @@ async function scoreSavedMonth(store,month,asOf,now,pcHome){
   sqliteDays:savedDays.length-privateDays,privateDays,aliasCoverage,providerRequests:0};
 }
 
-export async function refreshSavedER1MonthlyOutputs({store,now=Date.now(),
- pcHome=process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer')}={}){
- if(!store||typeof store.readInput!=='function'||
-  typeof store.readOutput!=='function'||typeof store.writeOutput!=='function'||
-  !Number.isSafeInteger(now)||now<1||typeof pcHome!=='string'||
-  !path.isAbsolute(pcHome))bad('ER1_AUTO_STORE_OR_CLOCK_INVALID');
- const asOf=earningsApiNewYorkDay(now),months=[];
- for(const month of futureER1Months(now)){
-  months.push(await scoreSavedMonth(store,month,asOf,now,pcHome));
- }
- return {status:months.some(x=>x.status==='READY_OUTPUT')?'UPDATED':'NO_NEW_OUTPUT',
-  months,providerRequests:0};
+// Retired vendor-backed forecast inputs must not be replayed into public scores.
+export async function refreshSavedER1MonthlyOutputs(){
+ return {status:'SKIPPED_PROVIDER_RETIRED',months:[],providerRequests:0};
 }
