@@ -61,7 +61,9 @@ test('Core one-day durable claim blocks duplicate including failed XML',async()=
   assert.equal(first.status,'MISSING');assert.equal(count,1);
   assert.equal(second.status,'FORM4_ALREADY_ATTEMPTED_KST_DATE');
   assert.equal(second.providerRequests,0);
-  assert.equal(fs.readdirSync(f.dir).filter(x=>x.includes('.form4-')).length,1);
+  assert.equal(fs.readdirSync(f.dir).filter(x=>x.endsWith('.attempt.json')).length,1);
+  assert.equal(fs.readdirSync(f.dir).filter(x=>x.endsWith('.xml')).length,1);
+  assert.equal(fs.readdirSync(f.dir).filter(x=>x.endsWith('.tmp')).length,0);
  }finally{f.dispose();}
 });
 test('Core Form 4 denied before daily claim leaves no transport effects',async()=>{
@@ -80,4 +82,50 @@ test('shared Form4 aggregate matches Research adapter and Core uses allowed depe
  const source=fs.readFileSync(new URL('../scripts/pc-writer/company-submissions-core-bridge.mjs',import.meta.url),'utf8');
  assert.ok(!source.includes('../research/'));
  assert.ok(source.includes('../../lib/company-analysis-v4/form4.mjs'));
+});
+
+test('daily Core retains exact XML and blocks duplicate transport',async()=>{
+ const f=fixture();let calls=0;
+ try{const args={base:f.base,identity,guard,secSharedGuard:true,fetchImpl:async()=>{calls++;return response(xml)},now};
+ const got=await collectApprovedCoreForm4Once(args);assert.equal(got.status,'READY');
+ const files=fs.readdirSync(f.dir).filter(x=>x.endsWith('.xml'));assert.equal(files.length,1);
+ assert.equal(fs.readFileSync(path.join(f.dir,files[0]),'utf8'),xml);
+ assert.equal(fs.readdirSync(f.dir).filter(x=>x.endsWith('.attempt.json')).length,1);
+ assert.equal(fs.readdirSync(f.dir).filter(x=>x.endsWith('.tmp')).length,0);
+ assert.equal((await collectApprovedCoreForm4Once(args)).providerRequests,0);assert.equal(calls,1);
+ }finally{f.dispose();}
+});
+test('tampered retained XML fails closed on next authorized day',async()=>{
+ const f=fixture();
+ try{const args={base:f.base,identity,guard,secSharedGuard:true,fetchImpl:async()=>response(xml),now};
+ assert.equal((await collectApprovedCoreForm4Once(args)).status,'READY');
+ const file=fs.readdirSync(f.dir).find(x=>x.endsWith('.xml'));fs.writeFileSync(path.join(f.dir,file),'x'.repeat(Buffer.byteLength(xml)));
+ assert.equal((await collectApprovedCoreForm4Once({...args,now:now+86400000})).status,'MISSING');
+ }finally{f.dispose();}
+});
+test('symlink evidence is rejected without modifying external target',async()=>{
+ if(process.platform==='win32')return;
+ const f=fixture();
+ try{const args={base:f.base,identity,guard,secSharedGuard:true,fetchImpl:async()=>response(xml),now};
+ await collectApprovedCoreForm4Once(args);
+ const file=path.join(f.dir,fs.readdirSync(f.dir).find(x=>x.endsWith('.xml')));
+ const external=path.join(f.base,'outside.xml');fs.writeFileSync(external,xml);fs.unlinkSync(file);fs.symlinkSync(external,file);
+ assert.equal((await collectApprovedCoreForm4Once({...args,now:now+86400000})).status,'MISSING');assert.equal(fs.readFileSync(external,'utf8'),xml);
+ }finally{f.dispose();}
+});
+
+test('Windows NTFS Junction blocks redirected submissions directory before transport',{skip:process.platform!=='win32'},async()=>{
+ const f=fixture();let calls=0;
+ const outside=path.join(f.base,'outside-submissions');
+ try{
+  fs.renameSync(f.dir,outside);
+  fs.symlinkSync(outside,f.dir,'junction');
+  assert.equal(fs.lstatSync(f.dir).isSymbolicLink(),true);
+  const before=fs.readdirSync(outside).sort();
+  const original=fs.readFileSync(path.join(outside,'CIK'+identity.cik+'.json'));
+  await assert.rejects(collectApprovedCoreForm4Once({base:f.base,identity,guard,secSharedGuard:true,fetchImpl:async()=>{calls++;return response(xml)},now}));
+  assert.equal(calls,0);
+  assert.deepEqual(fs.readdirSync(outside).sort(),before);
+  assert.deepEqual(fs.readFileSync(path.join(outside,'CIK'+identity.cik+'.json')),original);
+ }finally{if(fs.existsSync(f.dir)&&fs.lstatSync(f.dir).isSymbolicLink())fs.unlinkSync(f.dir);f.dispose();}
 });
