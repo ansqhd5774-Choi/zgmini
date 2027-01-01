@@ -1316,3 +1316,11 @@
   width:calc(100% - 670px);max-width:1152px;margin-inline:auto;transform:translateX(-30px);min-width:0;
  }
 }
+
+/* Economic detail rows only: retain the existing two-column cards at 540–599px. */
+@media (540px <= width < 600px){
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-detail{grid-template-columns:minmax(0,1fr) 24% 1.75rem;row-gap:0}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-detail>span{grid-column:1;grid-row:1;white-space:nowrap}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-detail>.zg-scale{grid-column:2;grid-row:1;min-width:0}
+ .zg-dashboard[data-view="dashboard"] #market .zg-r55-detail>b{grid-column:3!important;grid-row:1}
+}
