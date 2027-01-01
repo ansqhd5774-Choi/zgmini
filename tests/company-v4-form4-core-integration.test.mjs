@@ -61,7 +61,9 @@ test('Core one-day durable claim blocks duplicate including failed XML',async()=
   assert.equal(first.status,'MISSING');assert.equal(count,1);
   assert.equal(second.status,'FORM4_ALREADY_ATTEMPTED_KST_DATE');
   assert.equal(second.providerRequests,0);
-  assert.equal(fs.readdirSync(f.dir).filter(x=>x.includes('.form4-')).length,1);
+  assert.equal(fs.readdirSync(f.dir).filter(x=>x.endsWith('.attempt.json')).length,1);
+  assert.equal(fs.readdirSync(f.dir).filter(x=>x.endsWith('.xml')).length,1);
+  assert.equal(fs.readdirSync(f.dir).filter(x=>x.endsWith('.tmp')).length,0);
  }finally{f.dispose();}
 });
 test('Core Form 4 denied before daily claim leaves no transport effects',async()=>{
@@ -88,6 +90,8 @@ test('daily Core retains exact XML and blocks duplicate transport',async()=>{
  const got=await collectApprovedCoreForm4Once(args);assert.equal(got.status,'READY');
  const files=fs.readdirSync(f.dir).filter(x=>x.endsWith('.xml'));assert.equal(files.length,1);
  assert.equal(fs.readFileSync(path.join(f.dir,files[0]),'utf8'),xml);
+ assert.equal(fs.readdirSync(f.dir).filter(x=>x.endsWith('.attempt.json')).length,1);
+ assert.equal(fs.readdirSync(f.dir).filter(x=>x.endsWith('.tmp')).length,0);
  assert.equal((await collectApprovedCoreForm4Once(args)).providerRequests,0);assert.equal(calls,1);
  }finally{f.dispose();}
 });
