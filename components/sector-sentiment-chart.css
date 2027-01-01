@@ -175,3 +175,5 @@
 .zg-theme-picker-toolbar .zg-theme-picker-search button{display:grid;place-items:center;height:18px;width:18px;padding:0;border:0;background:transparent;flex:none}
 .zg-theme-picker-toolbar>button{flex:none;white-space:nowrap}
 @media(max-width:600px){.zg-theme-score-card .zg-theme-picker-options{grid-template-columns:repeat(3,minmax(0,1fr))}.zg-theme-score-card .zg-theme-picker-toolbar{gap:4px}.zg-theme-score-card .zg-theme-picker-options button{gap:3px;padding:2px 3px}}
+
+.zg-theme-picker-empty{grid-column:1/-1;text-align:center;color:#aebfd0;font-size:11px;padding:5px 0}
