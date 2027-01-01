@@ -194,3 +194,5 @@
 
 /* Keep mobile hit targets within their own grid row, including search. */
 @media(max-width:600px){.zg-theme-picker-search{position:relative}.zg-theme-picker-search input{height:44px}.zg-theme-picker-toolbar .zg-theme-picker-sort button::after{inset:-7px 0}.zg-theme-picker-toolbar .zg-theme-picker-search button{height:36px;min-width:24px}}
+
+@media(max-width:600px){.zg-theme-score-card .zg-theme-picker-toolbar{row-gap:12px;padding-block:6px}.zg-theme-score-card .zg-theme-picker-toolbar>button::after{inset:-6px 0}.zg-theme-picker-toolbar .zg-theme-picker-search button{position:relative;min-width:44px}.zg-theme-picker-toolbar .zg-theme-picker-search button::after{content:"";position:absolute;inset:-6px 0}}
