@@ -1,0 +1,30 @@
+name: Form4 Windows evidence verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/pc-writer/company-submissions-core-bridge.mjs'
+      - 'tests/company-v4-form4-core-integration.test.mjs'
+      - '.github/workflows/form4-windows-evidence.yml'
+permissions:
+  contents: read
+jobs:
+  windows-form4:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify NTFS temporary volume
+        shell: pwsh
+        run: |
+          $drive = [System.IO.Path]::GetPathRoot([System.IO.Path]::GetTempPath()).Substring(0,1)
+          $volume = Get-Volume -DriveLetter $drive
+          if ($volume.FileSystem -ne 'NTFS') { throw 'NTFS_REQUIRED' }
+          Write-Output "NTFS_VERIFIED"
+      - name: Run Form4 integration tests
+        run: node --test tests/company-v4-form4-core-integration.test.mjs
