@@ -1,5 +1,7 @@
 # #2782 일반 챗(ChatGPT) 전용 작업 지시문 (Track A/B 현행화 · 2026-12-28)
 
+> **2027-01-03 완료 체크포인트:** [Track B 실제 완료 기록](2782_TRACK_B_COMPLETION_20270103.md)을 우선한다. 아래의 PR 미병합·Track B 대기·미실행 및 당시 환경 불가 표기는 과거 작업 계획이다. 완료된 연구·설치·D1 발행을 반복하지 않는다. 일반 변경의 승인 기준은 저장소 AGENTS.md 최신 Owner 승인 면제 규칙을 따른다. 남은 자료 결측과 실제 관측된 NON_BLOCKING 제한은 완료 기록에 구분했다.
+
 > **추적 이슈**: [#2782](https://github.com/ansqhd5774-Choi/zgmini/issues/2782)
 > **대표 브랜치**: `feat/2782-company-analysis-engine-v4-20261227`
 > **기준 설계서**: `docs/2782_COMPANY_ANALYSIS_ENGINE_V4_DESIGN_20261227.md`

@@ -615,6 +615,11 @@ try{
    report.companySecRetained=await publishNativeCompanySecRetained({base,remote,coreDb:config.core,now,enabled:true});
    report.companyDirectory=report.companySecRetained.directory;
   });
+  // #2782: daily append-only archive, bounded/resumable under this Writer lease.
+  await attemptOutput(report,'company-v4-forward-archive',async()=>{
+   const {publishCompanyV4ForwardArchive}=await import('./company-v4-forward-archive.mjs');
+   report.companyV4ForwardArchive=await publishCompanyV4ForwardArchive({base,remote,coreDb:config.core,now,enabled:true});
+  });
   report.remote=remote.stats;
   save(path.join(base,'local-publication-ledger.json'),{status:report.failures?.length?'PARTIAL':'VERIFIED',
    source,at:Date.now(),er1FeedReadbacks,er1VintageReadbacks:er1VintageReadbacks
