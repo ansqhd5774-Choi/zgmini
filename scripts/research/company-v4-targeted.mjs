@@ -12,6 +12,7 @@ import {calculateTargetPriceV4} from '../../lib/company-analysis-v4/target-price
 import {publicSnapshot} from '../../lib/company-analysis-v4/public-guard.mjs';
 import {quarterEndsV4, serializeFinancialPeriodV4} from '../../lib/company-analysis-v4/public-read.mjs';
 import {aggregateForm4FromSubmissions} from '../../lib/company-analysis-v4/form4.mjs';
+import {readRetainedCompanyForm4} from './company-v4-retained-form4.mjs';
 
 export function resolveCompanyIdentity(tickerDoc, symbol) {
   if (typeof symbol !== 'string' || !/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)) throw Error('V4_SYMBOL_INVALID');
@@ -541,7 +542,8 @@ export async function runTargetedCompanyV4({
 
   // Extract validated 8Q + 4Y SEC financial periods & Form 4 90-day insider summary.
   const financialPeriods = extractFinancialPeriods(companyfacts, submissions, cik, asOfDay);
-  const form4 = storedOnly && !readForm4Xml ? {as_of_date:asOfDay,status:'MISSING',buy_count:null,sell_count:null,buy_shares:null,sell_shares:null,fetchedCount:0} : await fetchForm4Aggregate(submissions, cik, asOfDay,40,readForm4Xml);
+  const storedForm4Reader = storedOnly ? request => readRetainedCompanyForm4(nodePath.join(incoming,'submissions'),request) : null;
+  const form4 = await fetchForm4Aggregate(submissions, cik, asOfDay,40,readForm4Xml ?? storedForm4Reader);
 
   const sql = buildPublicD1Sql({
     cik: cik,
