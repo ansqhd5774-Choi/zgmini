@@ -8,7 +8,9 @@ export function forwardArchiveStatements(result,{cik,ticker,day}){
  // Only this existing generator is accepted; literals are never split on an
  // embedded semicolon. Each generated statement occupies its own physical line.
  const lines=result.sql.trim().split(/\r?\n/).filter(Boolean);
- if(!lines.length||lines.length>80)throw Error('COMPANY_V4_ARCHIVE_SQL_INVALID');
+ // One D1 batch per company: the daily score is never a checkpoint for only
+ // the first half of a company's publication. Current 8Q/4Y output fits 40.
+ if(!lines.length||lines.length>40)throw Error('COMPANY_V4_ARCHIVE_SQL_INVALID');
  return lines.map(line=>{
   const match=/^INSERT OR REPLACE INTO (company_[a-z0-9_]+) \(([a-z0-9_,]+)\) VALUES \((.*)\);$/.exec(line);
   if(!match||!tables.has(match[1])||/\b(?:market_cap|ev_to_sales|ev_to_ebitda|upside|gap_ratio|base_score|effective_weight|raw_value)\b/i.test(match[2]))throw Error('COMPANY_V4_ARCHIVE_SQL_INVALID');
@@ -32,7 +34,7 @@ export async function publishCompanyV4ForwardArchive({base,remote,coreDb,now=Dat
    const value=await calculate({symbol:item.ticker,storedOnly:true,asOfIso,mpBase:base});
    const statements=forwardArchiveStatements(value,{cik:item.cik,ticker:item.ticker,day});
    stage='APPEND_PUBLIC';
-   for(let offset=0;offset<statements.length;offset+=40)await remote.request(coreDb,statements.slice(offset,offset+40));
+   await remote.request(coreDb,statements);
    stage='READBACK';
    const readback=await remote.query(coreDb,'SELECT cik,as_of_date,final_score,status FROM company_scores_v4 WHERE cik=? AND as_of_date=? AND engine_version=?',[item.cik,day,'v4.0.0']);
    const row=readback.results[0];
